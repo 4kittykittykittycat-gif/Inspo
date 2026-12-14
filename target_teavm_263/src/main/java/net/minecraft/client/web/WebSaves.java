@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.teavm.classlib.java.nio.file.TVfs;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSFunctor;
@@ -29,6 +30,38 @@ public final class WebSaves {
 	static final String PACKS = "/resourcepacks";
 	static final String DOWNLOADS = "/downloads";
 	static final String CONFIG = "/config";
+
+	// An IndexedDB key range only. Keep files beside the game executable
+	// separate from identically named config files, worlds and jar mounts.
+	static final String GAME_DATA = "/_game-data";
+	private static Predicate<String> gameDataPath;
+
+	public static void trackGameData(Predicate<String> filter) {
+		gameDataPath = filter;
+	}
+
+	private static boolean tracksGameData() {
+		if (gameDataPath != null) {
+			for (String root : roots) {
+				if (CONFIG.equals(root)) return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean gameData(String path) {
+		return gameDataPath != null && path.indexOf('/', 1) < 0 && gameDataPath.test(path) && tracksGameData();
+	}
+
+	static String storagePath(String path) {
+		return gameData(path) ? GAME_DATA + path : path;
+	}
+
+	static String logicalPath(String key) {
+		if (key == null || !key.startsWith(GAME_DATA + "/")) return key;
+		String path = key.substring(GAME_DATA.length());
+		return gameData(path) ? path : null;
+	}
 
 	private static final String[] ROOTS = {SAVES, PACKS, DOWNLOADS, CONFIG};
 
@@ -118,6 +151,7 @@ public final class WebSaves {
 			}
 			sb.append(roots[i]);
 		}
+		if (tracksGameData()) sb.append('\n').append(GAME_DATA);
 		return sb.toString();
 	}
 
@@ -140,12 +174,12 @@ public final class WebSaves {
 		openAndRestore(DB, SCHEMA, wipe, joinRoots(), (key, data) -> {
 			try {
 				int index = pieceIndex(key);
-				String path = index < 0 ? key : piecePath(key);
+				String path = logicalPath(index < 0 ? key : piecePath(key));
 				if (path == null || !mirrored(path)) {
 					return;
 				}
 				if (index < 0) {
-					writeFile(key, data.copyToJavaArray());
+					writeFile(path, data.copyToJavaArray());
 				} else {
 					writePiece(path, index, data.copyToJavaArray());
 					Integer seen = restoredPieces.get(path);
@@ -228,7 +262,7 @@ public final class WebSaves {
 				return true;
 			}
 		}
-		return false;
+		return gameData(path);
 	}
 
 	public static void tick() {
@@ -364,7 +398,7 @@ public final class WebSaves {
 			int pieces = pieceCount(size);
 			int[] was = pieceHashes.get(path);
 			if (was == null) {
-				sink.remove(path);
+				sink.remove(storagePath(path));
 			}
 			int prevPieces = was == null ? 0 : was.length / 2;
 			Integer prevSize = mirroredSizes.get(path);
@@ -457,7 +491,7 @@ public final class WebSaves {
 	}
 
 	static void forget(final String path, final PieceSink sink) {
-		sink.remove(path);
+		sink.remove(storagePath(path));
 		int[] was = pieceHashes.remove(path);
 		mirroredSizes.remove(path);
 		dirtyPieces.remove(path);
@@ -470,7 +504,7 @@ public final class WebSaves {
 	}
 
 	static String pieceKey(final String path, final int index) {
-		return new StringBuilder().append('\u0001').append(path).append('\u0001')
+		return new StringBuilder().append('\u0001').append(storagePath(path)).append('\u0001')
 				.append(index).toString();
 	}
 
@@ -673,7 +707,7 @@ public final class WebSaves {
 				return true;
 			}
 		}
-		return false;
+		return gameData(path);
 	}
 
 	static String normalizePath(final String path) {
@@ -964,6 +998,17 @@ public final class WebSaves {
 	}
 
 	static void walk(final String path, final Map<String, long[]> out) {
+		// The page owns this small set of files. Never recurse from the
+		// root or walk the worker's saves to discover them.
+		if (CONFIG.equals(path) && tracksGameData()) {
+			String[] children = fs().getFile("/").listFiles();
+			if (children != null) {
+				for (String child : children) {
+					String key = "/" + child;
+					if (gameData(key) && fs().getFile(key).isFile()) walk(key, out);
+				}
+			}
+		}
 		VirtualFile file = fs().getFile(path);
 		if (file.isFile()) {
 			out.put(path, new long[]{file.length(), file.lastModified()});
@@ -1111,6 +1156,9 @@ public final class WebSaves {
 		void failed();
 	}
 
+	// Open immediately to overlap bootstrap. The worker cannot deliver an
+	// IndexedDB event until synchronous registry construction returns. Start
+	// the timeout budget on that next turn, preserving the actual deadlines.
 	@JSBody(params = {"name", "schema", "wipe", "rootsSpec", "onEntry", "onDone"}, script = ""
 		+ "var settled = false;"
 		+ "var timerId = 0;"
@@ -1123,7 +1171,7 @@ public final class WebSaves {
 		+ "try { isFileOrigin = !!(globalThis.location && globalThis.location.protocol === 'file:'); } catch (e) {}"
 		+ "var openTimeoutMs = isFileOrigin ? 1200 : 5000;"
 		+ "var hardCapMs = isFileOrigin ? 4000 : 20000;"
-		+ "var startedAt = Date.now();"
+		+ "var startedAt = 0;"
 		+ "var deadline = function() {"
 		+ "  if (settled) { return; }"
 		+ "  var elapsed = Date.now() - startedAt;"
@@ -1134,7 +1182,11 @@ public final class WebSaves {
 		+ "    + (isFileOrigin ? ' (file:// origin)' : '') + '; continuing without persistence');"
 		+ "  finish(false);"
 		+ "};"
-		+ "timerId = setTimeout(deadline, openTimeoutMs);"
+		+ "timerId = setTimeout(function() {"
+		+ "  if (settled) { return; }"
+		+ "  startedAt = Date.now();"
+		+ "  timerId = setTimeout(deadline, openTimeoutMs);"
+		+ "}, 0);"
 		+ "try {"
 		+ "  if (!globalThis.indexedDB) { fail(); return; }"
 		+ "  if (wipe) { globalThis.indexedDB.deleteDatabase(name); }"

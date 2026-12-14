@@ -76581,11 +76581,16 @@ const r=IDBKeyRange.bound(p+ENGINE_MODS,p+end,false,true);
 return Promise.all([os.getAllKeys(r),os.getAll(r)].map(function(q){return new Promise(function(ok,bad){q.onsuccess=function(){ok(q.result);};q.onerror=function(){bad(q.error);};});}));};
 Promise.all([ask(""),ask("\x01")]).then(function(v){finish(modFiles(v[0],v[1],states));},function(){finish([]);});
 }catch(_e){finish([]);}};});}
-/** The files mods keep under /config, from the page's storage: [{path,bytes}]. The folders the game fills itself
+// Match the engine file bridge's filter. Root data has its own IndexedDB range
+// so a file with the same name under /config remains independent.
+function gameDataFile(name){
+return typeof name==="string"&&/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:dat|nbt)$/.test(name)
+&&!/auth-vault|auth_vault|webcraft_vault|ms_token|microsoft_token|launcher_accounts/i.test(name);}
+/** The files mods keep under /config or directly in the game folder, from the page's storage. The folders the game fills itself
     (the jars, shader packs, mods of worlds) and the names kept from mods are left where they are; the keys are read
     first so that nothing of those is loaded. */
 function storedConfigs(){
-const ROOT="/config/",END="/config0",MAX=8388608;
+const ROOT="/config/",DATA="/_game-data/",MAX=8388608;
 const mine=function(rel){
 return rel!==""&&!/^(mods|shaderpacks|world-mods|weblod)(\/|$)/.test(rel)
 &&!/auth-vault|auth_vault|webcraft_vault|ms_token|microsoft_token|launcher_accounts/i.test(rel);};
@@ -76602,14 +76607,20 @@ try{
 const os=db.transaction("files","readonly").objectStore("files");
 const wait=function(q){return new Promise(function(ok,bad){q.onsuccess=function(){ok(q.result);};q.onerror=function(){bad(q.error);};});};
 const bytes=function(v){return v instanceof ArrayBuffer?new Uint8Array(v):new Uint8Array(v.buffer,v.byteOffset,v.byteLength);};
-Promise.all([wait(os.getAllKeys(IDBKeyRange.bound(ROOT,END,false,true))),wait(os.getAllKeys(IDBKeyRange.bound("\x01"+ROOT,"\x01"+END,false,true)))]).then(function(keys){
+const keys=function(prefix){return wait(os.getAllKeys(IDBKeyRange.bound(prefix,prefix.slice(0,-1)+"0",false,true)));};
+const path=function(s){
+if(s.startsWith(DATA)){const name=s.slice(DATA.length);return gameDataFile(name)?"/"+name:null;}
+if(!s.startsWith(ROOT))return null;
+const rel=s.slice(ROOT.length);
+return mine(rel)&&!/(?:^|\/)\.{0,2}(?:\/|$)|[\\\x00-\x1f]/.test(rel)?rel:null;};
+Promise.all([keys(ROOT),keys("\x01"+ROOT),keys(DATA),keys("\x01"+DATA)]).then(function(lists){
 const jobs=[],files=new Map(),parts=new Map();
-for(const k of keys[0]){
-const rel=String(k).slice(ROOT.length);
-if(mine(rel))jobs.push(wait(os.get(k)).then(function(v){if(v!=null)files.set(rel,bytes(v));}));}
-for(const k of keys[1]){
-const s=String(k),at=s.lastIndexOf("\x01"),rel=s.slice(1+ROOT.length,at);
-if(at<=1||!mine(rel))continue;
+for(const group of [lists[0],lists[2]])for(const k of group){
+const rel=path(String(k));
+if(rel!==null)jobs.push(wait(os.get(k)).then(function(v){if(v!=null)files.set(rel,bytes(v));}));}
+for(const group of [lists[1],lists[3]])for(const k of group){
+const s=String(k),at=s.lastIndexOf("\x01"),rel=path(s.slice(1,at));
+if(at<=1||rel===null||!/^\d+$/.test(s.slice(at+1)))continue;
 jobs.push(wait(os.get(k)).then(function(v){
 if(v==null)return;
 let p=parts.get(rel);
@@ -76620,12 +76631,13 @@ for(const[rel,p]of parts){
 p.sort(function(a,b){return a[0]-b[0];});
 let n=0;
 for(const x of p)n+=x[1].length;
+if(n>MAX||p.some(function(x,i){return x[0]!==i;})){files.delete(rel);continue;}
 const all=new Uint8Array(n);
 n=0;
 for(const x of p){all.set(x[1],n);n+=x[1].length;}
 files.set(rel,all);}
 const out=[];
-for(const[rel,b]of files)if(b.length<=MAX)out.push({path:rel,bytes:b});
+for(const[rel,b]of files)if(b.length<=MAX)out.push(rel[0]==="/"?{path:rel.slice(1),gameData:true,bytes:b}:{path:rel,bytes:b});
 out.sort(function(a,b){return a.path<b.path?-1:a.path>b.path?1:0;});
 finish(out);});}).catch(function(){finish([]);});
 }catch(_e){finish([]);}};});}
@@ -76752,7 +76764,8 @@ if(!fs||typeof fs.hasEngine!=="function"||!fs.hasEngine())return 0;
 let n=0;
 for(const f of list||[]){
 try{
-const p="/config/"+f.path;
+if(f.gameData===true&&!gameDataFile(f.path))throw new Error("Invalid game data filename");
+const p=(f.gameData===true?"/":"/config/")+f.path;
 fs.writeBytes(p,f.bytes,false);
 n++;
 }catch(x){warn("A config file could not be put in place: "+f.path,x);}}

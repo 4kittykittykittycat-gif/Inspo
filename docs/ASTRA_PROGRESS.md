@@ -106,6 +106,12 @@ The new observer records structure template names, pivots and rotations, with co
 
 On local-18, Escape on WorldWeaver's checked welcome screen reached the main menu. During creation I selected Yes through a separate mouse input after inspecting the experimental-world warning. Both steps are now explicit driver options. The server gave the player aeridium and reported the End advancement. A missing driver binding stopped the dimension check. The new regression requires client arrival, a loaded chunk and a server dimension match. This worker also lost persistence after 28.2 seconds on the old restore path. Keep this run separate from automated reruns.
 
+### Game directory files and slow startup
+
+The storage bridge now persists a narrow set of game-root files used for mod settings. It accepts plain .dat and .nbt names, keeps the existing access restrictions, and maps these files to a separate key range when the client owns config storage. It leaves the world directory, jar mounts and identical names in /config separate. The translator restores the files before mod initialization. The storage timeout now starts once the event loop can deliver the first IndexedDB callbacks. The deadline still applies to a stalled database. Under load, synchronous startup previously consumed between 20 and 68 seconds of that budget in several packs.
+
+Local-25 on site 8 retained the star across a full page reload. A screenshot and the Java tooltip both show Remove from Favorites on the saved world. The 32-byte NBT file in memory, IndexedDB and the newly initialized file system had the same SHA-256 digest. The action bar setting also saved as false. The clock check failed to obtain a continuous sample, so the run earns no pack credit. Repeat all three checks together. The isolated file, restore deadline, patch, translator, world-mod, WebGPU, SIMD and runtime checks passed.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
@@ -119,3 +125,5 @@ After compatibility work, optimize the translator for transfer size, startup tim
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
+
+Both branches touch WebSaves.java. Preserve NEON’s lazy restore and apply the logicalPath mapping in RestoreSession.accept after decoding the piece key. Start the opening timer and its initial progress timestamps on the first event-loop turn. Preserve NEON’s timeout for a genuine stall after progress.

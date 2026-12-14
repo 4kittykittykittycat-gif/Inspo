@@ -3,6 +3,7 @@ package net.minecraft.client.web.engine;
 
 import java.io.IOException;
 import java.util.Arrays;
+import net.minecraft.client.web.WebSaves;
 import org.teavm.classlib.java.nio.file.TVfs;
 import org.teavm.jso.JSObject;
 import org.teavm.runtime.fs.VirtualFile;
@@ -74,6 +75,20 @@ public final class FileExports {
 	/** The mod jars get their place in the file system. Called once, before the game starts. */
 	public static void x_fsMount() {
 		ModJarFs.install();
+		WebSaves.trackGameData(FileExports::gameData);
+	}
+
+	// Persistent root data for mod settings written through Files or
+	// NbtIo. Only plain filenames in the virtual game directory qualify.
+	static boolean gameData(String key) {
+		if (key.length() < 6 || key.charAt(0) != '/' || key.charAt(1) == '.'
+				|| !(key.endsWith(".dat") || key.endsWith(".nbt")) || blocked(key)) return false;
+		for (int i = 1; i < key.length(); i++) {
+			char ch = key.charAt(i);
+			if (ch != '-' && ch != '_' && ch != '.' && !(ch >= 'a' && ch <= 'z')
+					&& !(ch >= 'A' && ch <= 'Z') && !(ch >= '0' && ch <= '9')) return false;
+		}
+		return true;
 	}
 
 	/** 0 nothing there, 1 a file, 2 a folder. */
