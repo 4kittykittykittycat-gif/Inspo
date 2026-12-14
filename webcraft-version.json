@@ -11,13 +11,14 @@
       "version": "26.3.3-beta.3",
       "date": "2026-12-13",
       "changes": [
-        "Reduced repeated freezes from Java mod callbacks that exceed their loop budget",
-        "Fixed startup loading vanilla data without the tags supplied by active mod packs",
-        "Fixed crashes when Java mods wrap constructors that take arguments",
-        "Fixed mods losing game folder NBT settings after a page reload",
-        "Fixed slow mod startup triggering a false save storage timeout",
+        "Reduced freezes from slow mod callbacks and fixed crashes in wrapped Java constructors",
+        "Restored missing mod tags and server startup hooks used by structure generators",
+        "Fixed lost mod settings after page reloads and premature storage timeouts during startup",
         "Restored session hooks for privacy mods while keeping browser telemetry disabled",
-        "Kept terrain mesh workers running in packs with over 65,535 block states"
+        "Kept terrain mesh workers running in packs with over 65,535 block states",
+        "Fixed animation loading errors when Java collections returned arrays with the wrong type",
+        "Fixed incorrect limits on synchronized data fields for modded animals",
+        "Restored item frame and painting coordinates in older structure templates"
       ]
     },
     {

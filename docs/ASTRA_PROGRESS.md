@@ -206,6 +206,35 @@ The original single-target run for The Graveyard logged 91 GeckoLib animation fa
 
 Local-40 loaded all 16 models and 13 animation files on site 18. The archive contains 92 named animation definitions. No bake exception was logged. The world opened and the server granted an acacia coffin, but the client inventory check timed out. Check moving rendered entities separately before awarding gameplay credit.
 
+### Entity class and attachment data
+
+The spawn failure in local-39 came from the game’s synchronized data builder. An interface call to getClass returned the host wrapper class. Registration used the actual Java type, so the builder allocated too few slots. The weaver now handles Object.getClass on interface receivers the same way as virtual calls. Its regression failed on the previous engine jar. The newly woven jar passed the synthetic checks, the actual constructor check and the existing constructor data flow tests. An isolated weave changed 19 game classes. In the locked archives, 19 primary targets reference synchronized data registration, or 25 when including their dependency trees. These are possible beneficiaries.
+
+Two hanging entities in local-38 reported null attachment positions. The browser’s structure data fixer handled block palettes and omitted the conversion at data version 4314. The data fixer now converts the signed tile coordinates for legacy block-attached entities. This allows the regular structure placer to rotate and move the attachment. It leaves missing or malformed coordinates alone. One template for a jungle torch contained an empty entity record both before and after desktop data fixing. Keep the skipped entity warning and check the original archive when investigating.
+
+The coordinate comparison read the locked archives as data only. It processed each original entity record independently through the 26.3 Java data fixer and the browser twin. The legacy coordinate fields and the resulting block positions matched in all 863 cases across 241 templates in 21 archives, including 744 item frames, 42 glow item frames and 77 paintings. The two reports have SHA-256 `dccf39085cf2559db52178b158db4319611a5f22170f82cb20fe0305a3ad7988`. This only measures attachment position conversion. Other legacy fields, item components and placement in a live world need separate evidence.
+
+```sh
+base="$PWD"
+dest="$base/build/structure-fix"
+mkdir -p "$dest/probe" "$dest/twin"
+cp_game="$MC_JAR:$GAME_LIBS/*"
+javac -proc:none --release 25 -cp "$cp_game" -d "$dest/probe" \
+  scripts/mod_engine/probe/{StructureAttachments,StructureUpgradeCheck}.java
+javac -proc:none --release 25 -cp "$cp_game" -d "$dest/twin" \
+  target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java
+(
+  cd "$dest"
+  cp_port="twin:probe:$base/build/client-26.3-patched.jar:$GAME_LIBS/*"
+  java -cp "$cp_port" StructureUpgradeCheck
+  java -Xmx1200m -cp "$cp_port" StructureAttachments port port.tsv "$base"/build/mod-corpus/jars/*.jar
+  java -Xmx1550m -cp "probe:$cp_game" StructureAttachments vanilla vanilla.tsv "$base"/build/mod-corpus/jars/*.jar
+  cmp port.tsv vanilla.tsv
+)
+```
+
+The modified data fixer twin passed the composition proof and matched the raw reconstruction. The world checks passed 61 cases. The translator, WebGPU, SIMD and site 14 engine pack checks passed. Both Java comparisons still matched 4,426 of 4,427 with the documented Unicode name deviation.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

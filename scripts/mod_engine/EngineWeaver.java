@@ -1001,6 +1001,7 @@ public final class EngineWeaver {
 
     static void query(MethodInsnNode call, String owner, String name, String desc) {
         call.setOpcode(Opcodes.INVOKESTATIC);
+        call.itf = false;
         call.owner = owner;
         call.name = name;
         call.desc = desc;
@@ -1043,11 +1044,15 @@ public final class EngineWeaver {
     /** Asks for the class of an object so that mod objects answer with their own. */
     void adapt(Cls cls, MethodNode method) {
         for (AbstractInsnNode insn : method.instructions.toArray()) {
-            if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKEVIRTUAL && !call.owner.startsWith("[")) {
+            if (!(insn instanceof MethodInsnNode call) || call.owner.startsWith("[")) continue;
+            // An interface-typed receiver can use invokeinterface even for Object.getClass().
+            // In particular, SyncedDataHolder must identify the same class as the data key.
+            if ((call.getOpcode() == Opcodes.INVOKEVIRTUAL || call.getOpcode() == Opcodes.INVOKEINTERFACE)
+                    && call.name.equals("getClass") && call.desc.equals("()" + LCLASS)) {
+                query(call, H, "classOf", "(" + LOBJ + ")" + LCLASS);
+            } else if (call.getOpcode() == Opcodes.INVOKEVIRTUAL) {
                 Cls owner = load(call.owner);
-                if (call.name.equals("getClass") && call.desc.equals("()" + LCLASS)) {
-                    query(call, H, "classOf", "(" + LOBJ + ")" + LCLASS);
-                } else if (call.name.equals("getSuperclass") && call.owner.equals(CLASS)) {
+                if (call.name.equals("getSuperclass") && call.owner.equals(CLASS)) {
                     query(call, WEBCLASS, "superclassOf", "(" + LCLASS + ")" + LCLASS);
                 } else if (call.name.equals("isAssignableFrom") && call.owner.equals(CLASS)) {
                     query(call, WEBCLASS, "assignable", "(" + LCLASS + LCLASS + ")Z");

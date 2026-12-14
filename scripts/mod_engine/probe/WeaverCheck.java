@@ -19,11 +19,35 @@ public final class WeaverCheck implements Opcodes {
         new Analyzer<>(new BasicVerifier()).analyze(owner, body);
     }
 
+    private static void checkClassLookup(EngineWeaver tool, EngineWeaver.Cls cls) throws Exception {
+        String type = "()Ljava/lang/Class;";
+        for (int opcode : new int[]{INVOKEVIRTUAL, INVOKEINTERFACE}) {
+            MethodNode lookup = new MethodNode(ACC_PUBLIC, "lookup", type, null, null);
+            lookup.visitVarInsn(ALOAD, 0);
+            lookup.visitMethodInsn(opcode, cls.name, "getClass", type, opcode == INVOKEINTERFACE);
+            lookup.visitInsn(ARETURN);
+            lookup.visitMaxs(1, 1);
+            tool.adapt(cls, lookup);
+            verify(cls.name, lookup);
+            MethodInsnNode call = (MethodInsnNode) lookup.instructions.get(1);
+            require(call.getOpcode() == INVOKESTATIC && !call.itf && call.owner.equals(EngineWeaver.H)
+                && call.name.equals("classOf") && call.desc.equals("(Ljava/lang/Object;)Ljava/lang/Class;"),
+                "unadapted object class query, opcode " + opcode);
+        }
+        MethodNode overload = new MethodNode(ACC_PUBLIC, "lookup", type, null, null);
+        overload.visitMethodInsn(INVOKEINTERFACE, cls.name, "getClass", "(I)Ljava/lang/Class;", true);
+        tool.adapt(cls, overload);
+        MethodInsnNode call = (MethodInsnNode) overload.instructions.getFirst();
+        require(call.getOpcode() == INVOKEINTERFACE && call.itf, "rewrote an unrelated overload");
+        System.out.println("Virtual and interface class lookups passed");
+    }
+
     public static void main(String[] args) throws Exception {
         EngineWeaver tool = new EngineWeaver();
         EngineWeaver.Cls cls = new EngineWeaver.Cls();
         cls.name = "example/Host";
         tool.classes.put(cls.name, cls);
+        checkClassLookup(tool,cls);
         EngineWeaver.Cls box = new EngineWeaver.Cls();
         box.name = "example/Box";
         box.table = box.program = true;
@@ -87,6 +111,24 @@ public final class WeaverCheck implements Opcodes {
                 }
                 require(verified > 0, "no client constructors");
                 System.out.println("Client constructor data flow passed");
+                ClassNode builder = new ClassNode();
+                new ClassReader(jar.getInputStream(jar.getEntry("net/minecraft/network/syncher/SynchedEntityData$Builder.class")))
+                    .accept(builder, ClassReader.SKIP_FRAMES);
+                boolean counted = false;
+                for (MethodNode m : builder.methods) if (m.name.equals("<init>")) {
+                    verify(builder.name, m);
+                    for (AbstractInsnNode insn : m.instructions) {
+                        if (!(insn instanceof MethodInsnNode call) || !call.name.equals("getCount")
+                                || !call.owner.equals("net/minecraft/util/ClassTreeIdRegistry")) continue;
+                        require(call.getPrevious() instanceof MethodInsnNode lookup &&
+                            lookup.getOpcode() == INVOKESTATIC && !lookup.itf &&
+                            lookup.owner.equals(EngineWeaver.H) && lookup.name.equals("classOf"),
+                            "entity data sized by the host class");
+                        counted = true;
+                    }
+                }
+                require(counted, "no entity data count");
+                System.out.println("Entity data class lookup passed");
             }
         }
     }
