@@ -64,5 +64,10 @@
         "multiMod": "partial"
       }
     }
+  },
+  "site": {
+    "root": "build/site-astra-2",
+    "files": 5146,
+    "sha256": "25ac5722956fd8be1171299642c5e7eb43286d80a168e641cd1890f50ffd1a5a"
   }
 }

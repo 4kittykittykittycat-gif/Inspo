@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdirSync,mkdtempSync,renameSync,rmSync,symlinkSync,writeFileSync} from "node:fs";
+import {join} from "node:path";
+import {distribution,evidencePath} from "./evidence.mjs";
+import {summarize} from "./campaign.mjs";
+
+const planning = {corpus:"lock",results:["one","two","three"].map((slug,i)=>
+    ({project:"project-"+i,slug,rank:i+1,plan:"passed"}))};
+
+function pack(build,bytes,verdicts) {
+    const site = bytes && {sha256:bytes.repeat(64)};
+    const results = planning.results.map((t,i)=>({...t,...(verdicts[i]
+        ? {review:{evidence:build},status:verdicts[i]} : {status:"untested"})}));
+    return {report:{corpus:"lock",build,results},site};
+}
+
+test("only complete reviews of byte-identical sites contribute to one tally",()=>{
+    const separate = [pack("a","1",["verified"]),pack("b","2",[null,"verified"])];
+    const together = pack("c","1",[null,null,"verified"]);
+    assert.equal(summarize(planning,separate).summary.bestVerified,1);
+    const all = summarize(planning,[...separate,together]);
+    assert.equal(all.summary.targetsWithReviews,3);
+    assert.equal(all.summary.bestVerified,2);
+    assert.equal(all.summary.remaining,1);
+    assert.deepEqual(all.distributions[0].builds,["a","c"]);
+    assert.deepEqual(all.results[1].runs.map(r=>r.build),["b"]);
+    assert.equal(summarize(planning,[pack("a",undefined,["verified"]),
+        pack("b",undefined,[null,"verified"])]).summary.bestVerified,1);
+});
+
+test("partial evidence never gets stitched together or promoted over a conflicting result",()=>{
+    const a = pack("a","a",["partial","verified","verified"]);
+    const b = pack("b","a",["partial","failed","blocked"]);
+    a.report.results[0].clientInit="passed";
+    b.report.results[0].serverInit="passed";
+    for (const order of [[a,b],[b,a]]) {
+        const all = summarize(planning,order);
+        assert.equal(all.summary.bestVerified,0);
+        const [dist] = all.distributions;
+        assert.equal(dist.failed,1);
+        assert.equal(dist.partial,1);
+        assert.equal(dist.blocked,1);
+        assert.equal(all.results[0].runs.length,2);
+    }
+});
+
+test("duplicate labels, malformed fingerprints and foreign plans fail closed",()=>{
+    const a = pack("a","a",[]);
+    assert.throws(()=>summarize(planning,[a,a]),/duplicate build/);
+    assert.throws(()=>summarize(planning,[pack("b","z",[])]),/digest/);
+    a.report.results[0].rank++;
+    assert.throws(()=>summarize(planning,[a]),/target/);
+    a.report.corpus="foreign";
+    assert.throws(()=>summarize(planning,[a]),/corpus/);
+});
+
+test("distribution includes all relative paths and bytes and rejects links",t=>{
+    mkdirSync("build",{recursive:true});
+    const dir = mkdtempSync("build/test-evidence-");
+    t.after(()=>rmSync(dir,{recursive:true,force:true}));
+    const a=join(dir,"a"), b=join(dir,"b");
+    for (const folder of [a,b]) {
+        mkdirSync(join(folder,"sub"),{recursive:true});
+        writeFileSync(join(folder,"game.js"),"script");
+        writeFileSync(join(folder,"sub","asset.bin"),Buffer.alloc(550000,1));
+    }
+    const first = distribution(a);
+    assert.equal(first.files,2);
+    assert.equal(first.sha256,distribution(b).sha256);
+    writeFileSync(join(b,"sub","asset.bin"),Buffer.alloc(550001,1));
+    assert.notEqual(first.sha256,distribution(b).sha256);
+    renameSync(join(a,"sub"),join(a,"assets"));
+    assert.notEqual(first.sha256,distribution(a).sha256);
+    symlinkSync("assets",join(a,"linked"));
+    assert.throws(()=>distribution(a),/Non-regular/);
+    assert.throws(()=>evidencePath(join(a,"linked","asset.bin")),/Symbolic/);
+    assert.throws(()=>evidencePath("build/../private"),/Invalid/);
+});

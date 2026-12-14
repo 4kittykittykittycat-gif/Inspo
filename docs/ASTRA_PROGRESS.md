@@ -13,8 +13,15 @@ Run from the repository root after restoring the locked corpus as described in [
 ```sh
 node scripts/mod_engine/check_corpus.mjs --gameplay-first --out build/plan-check
 node scripts/mod_engine/compatibility.mjs --plans build/plan-check/corpus-report.json --out build/compatibility.json
+node scripts/mod_engine/campaign.mjs --plans build/plan-check/corpus-report.json --out build/campaign.json
 node --test scripts/mod_engine/*.test.mjs
 ```
+
+The campaign report reads the checked-in reviews, keeps a history for each of the 500 targets and groups verdicts by the SHA-256 digest of the complete served tree. Use `--live build/live-1 --build local-1` to include the frozen single-target sweep. Use `--verify-evidence` where the original sites, screenshots, logs and reports are available. A plain checkout can reproduce the recorded verdicts but cannot authenticate local observations without those files.
+
+Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
+
+At 36 completed single-target runs, local-1 had 33 world entries, 30 partial results and six failures. The two reviewed configurations covered ten more targets. The best single distribution still had **3 of 500 verified**, leaving 492 to reach the threshold. These numbers change as new evidence arrives.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 

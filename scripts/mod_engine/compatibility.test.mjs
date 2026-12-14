@@ -76,6 +76,21 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     supplied({...pack,serverLoader:[]});
     assert.throws(audit,/Unconfirmed server/);
     supplied(pack);
+    supplied({...pack,archives:{[primary.filename]:"different"}});
+    assert.throws(audit,/Mismatched locked archive/);
+    supplied(pack);
+    stages.classLoading = "inapplicable";
+    assert.throws(audit,/No active data-only pack/);
+    const resource = {...mod,defined:0,ran:[],expected:{}};
+    const data = {...pack,clientLoader:[resource],serverLoader:[resource],
+        dataOnly:{[primary.filename]:"resources"}};
+    stages.clientInit = stages.serverInit = "inapplicable";
+    supplied(data);
+    assert.throws(audit,/No active data-only pack/);
+    supplied({...data,serverPacks:["resources"]});
+    assert.equal(audit().summary.verified,1);
+    stages.classLoading = stages.clientInit = stages.serverInit = "passed";
+    supplied(pack);
     stages.multiMod = "passed";
     assert.throws(audit,/No pack/);
 });

@@ -150,5 +150,10 @@
         "multiMod": "partial"
       }
     }
+  },
+  "site": {
+    "root": "build/site-astra-3",
+    "files": 5146,
+    "sha256": "dcdf35f872fee71b27b76f984af8b97c8f07ef8c38ec6c06d5297f154578a5fe"
   }
 }

@@ -3,6 +3,7 @@ import {readFileSync, writeFileSync, existsSync} from "node:fs";
 import {join} from "node:path";
 import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
+import {auditFiles} from "./evidence.mjs";
 
 const {values: args} = parseArgs({options: {
     ...Object.fromEntries(["plans","live","build","reviews","out"].map(key => [key,{type:"string"}])),
@@ -68,19 +69,6 @@ if (args.live) for (const row of rows.values()) {
 }
 // A review is a human decision. These checks only validate provenance and
 // reject claims which conflict with the corresponding live run.
-function auditFiles(review) {
-    const reports = new Map();
-    if (!review.files || !Object.keys(review.files).length) throw Error("Missing evidence manifest");
-    for (const [path,digest] of Object.entries(review.files)) {
-        if (!/^build\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(path))
-            throw Error("Invalid evidence path " + path);
-        const data = readFileSync(path);
-        if (createHash("sha256").update(data).digest("hex") !== digest) throw Error("Evidence changed " + path);
-        if (path.endsWith(".json")) reports.set(path,JSON.parse(data));
-    }
-    return reports;
-}
-
 function auditReview(reports,review,row) {
     const run = reports.get(review.evidence);
     const slug = row.slug;
@@ -91,6 +79,12 @@ function auditReview(reports,review,row) {
         throw Error("Unclean run for " + slug);
     if (row.multiMod === "passed" && run.slugs.length < 2) throw Error("No pack for " + slug);
     const input = targets[row.project];
+    if (run.archives) {
+        for (const version of input.versions) {
+            const {filename,sha256} = files[version];
+            if (run.archives[filename] !== sha256) throw Error("Mismatched locked archive " + filename);
+        }
+    }
     const file = input.versions.map(v=>files[v]).find(f=>f.projectId === row.project);
     let loaded = false;
     for (const side of ["client","server"]) {
@@ -104,6 +98,11 @@ function auditReview(reports,review,row) {
             throw Error("Required " + side + " initialization for " + slug);
     }
     if (row.classLoading === "passed" && !loaded) throw Error("No owned class for " + slug);
+    if (row.classLoading === "inapplicable") {
+        const pack = run.dataOnly?.[file?.filename];
+        if (loaded || !pack || !run.serverPacks?.includes(pack))
+            throw Error("No active data-only pack for " + slug);
+    }
 }
 
 if (args.reviews) {
