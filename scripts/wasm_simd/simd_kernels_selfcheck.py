@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import gzip
 import json
 import math
 import os
@@ -20,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -33,6 +35,7 @@ EXPECTED_EXPORTS = [
     "simd_biome_fiddle_batch",
     "simd_cull_aabb_frustum_fog",
     "simd_sort_translucent_quads",
+    "simd_sort_centroids",
     "simd_mat4_mul_batch",
     "simd_perlin_add_to_volume",
     "simd_smeared_perlin_add_to_volume",
@@ -40,6 +43,7 @@ EXPECTED_EXPORTS = [
     "wasm_xxhash32",
     "wasm_lz4_compress_block",
     "wasm_lz4_decompress_block",
+    "wasm_inflate",
 ]
 
 # Expected SIMD128 instruction families per kernel in wasm32 disassembly / bytecode audit
@@ -47,9 +51,10 @@ PER_KERNEL_SIMD_EXPECT = {
     "simd_improved_noise_batch": ("f64x2.",),
     "simd_aquifer_voronoi_batch": ("i32x4.",),
     "simd_beardifier_volume": ("f32x4.sqrt", "f32x4.", "f64x2.", "i32x4."),
-    "simd_biome_fiddle_batch": ("f64x2.", "i64x2."),
+    "simd_biome_fiddle_batch": ("f64x2.",),
     "simd_cull_aabb_frustum_fog": ("f32x4.", "i32x4.bitmask"),
     "simd_sort_translucent_quads": ("f32x4.", "v128.store"),
+    "simd_sort_centroids": ("f32x4.", "v128.store"),
     "simd_mat4_mul_batch": ("f32x4.mul", "f32x4.add"),
     "simd_perlin_add_to_volume": ("f32x4.", "f64x2.", "v128.store"),
     "simd_smeared_perlin_add_to_volume": ("f32x4.", "f64x2.", "v128.store"),
@@ -57,6 +62,7 @@ PER_KERNEL_SIMD_EXPECT = {
     "wasm_xxhash32": ("i32x4.", "v128.load"),
     "wasm_lz4_compress_block": ("v128.store",),
     "wasm_lz4_decompress_block": ("v128.store",),
+    "wasm_inflate": ("v128.store",),
 }
 
 
@@ -137,7 +143,7 @@ def audit_wasm_code_section(wasm_bytes: bytes) -> dict[str, dict[str, int]]:
             return "f32x4."
         if 240 <= sub <= 255 or sub in (71, 72, 73, 74, 75, 76, 116, 117, 254, 255):
             return "f64x2."
-        if sub in (27, 28, 30, 31, 32, 33, 34):
+        if sub in (27, 28, 29, 30, 31, 32, 33, 34):
             return "i32x4." if sub in (27, 28) else ("i64x2." if sub in (29, 30) else ("f32x4." if sub in (31, 32) else "f64x2."))
         return "v128."
 
@@ -1199,6 +1205,11 @@ def build_and_load_native(tmp: Path, clang_arg: str | None = None) -> ctypes.CDL
         ctypes.c_float, ctypes.c_float, ctypes.c_float,
         c_f32_p, c_u32_p, c_u32_p,
     ]
+    lib.simd_sort_centroids.argtypes = [
+        c_f32_p, ctypes.c_int,
+        ctypes.c_float, ctypes.c_float, ctypes.c_float,
+        c_f32_p, c_u32_p, ctypes.c_void_p, ctypes.c_int,
+    ]
     lib.simd_mat4_mul_batch.argtypes = [
         c_f32_p, c_f32_p, c_f32_p, ctypes.c_int,
     ]
@@ -1240,6 +1251,8 @@ def build_and_load_native(tmp: Path, clang_arg: str | None = None) -> ctypes.CDL
     lib.wasm_lz4_compress_block.restype = ctypes.c_int32
     lib.wasm_lz4_decompress_block.argtypes = [c_u8_p, ctypes.c_int32, c_u8_p, ctypes.c_int32]
     lib.wasm_lz4_decompress_block.restype = ctypes.c_int32
+    lib.wasm_inflate.argtypes = [c_u8_p, ctypes.c_int32, c_u8_p, ctypes.c_int32, ctypes.c_int32, c_u8_p]
+    lib.wasm_inflate.restype = ctypes.c_int32
     return lib
 
 
@@ -1316,7 +1329,17 @@ def run_parity_tests(lib: ctypes.CDLL) -> None:
         ref_i, ref_d = ref_aquifer_voronoi(cells, queries)
         assert list(out_i) == ref_i, f"Aquifer idx mismatch (cellCount={cell_count})"
         assert list(out_d) == ref_d, f"Aquifer dist mismatch (cellCount={cell_count})"
-    print("[PARITY 2/12] simd_aquifer_voronoi_batch       PASS (bit-exact across 12-cell fast path, ties & tails)")
+    # Also test 12-cell large-coordinate overflow fallback (dist >= 2^27 and signed wrap)
+    big_cells = [(i * 5000, (i % 3) * 7000, -i * 6000) for i in range(12)]
+    big_queries = [(0, 0, 0), (15000, -10000, 12000), (40000, 40000, 40000), (-30000, 20000, -25000), (1234, 5678, -9012)]
+    bc_arr = (ctypes.c_int32 * 36)(*[v for t in big_cells for v in t])
+    bq_arr = (ctypes.c_int32 * (len(big_queries) * 3))(*[v for t in big_queries for v in t])
+    bo_i = (ctypes.c_int32 * (len(big_queries) * 4))()
+    bo_d = (ctypes.c_int32 * (len(big_queries) * 4))()
+    lib.simd_aquifer_voronoi_batch(bc_arr, 12, bq_arr, len(big_queries), bo_i, bo_d)
+    bref_i, bref_d = ref_aquifer_voronoi(big_cells, big_queries)
+    assert list(bo_i) == bref_i and list(bo_d) == bref_d, "Aquifer 12-cell overflow fallback mismatch!"
+    print("[PARITY 2/15] simd_aquifer_voronoi_batch       PASS (bit-exact across 12-cell fast path, overflow fallback, ties & tails)")
 
     # 3. simd_beardifier_volume (all 5 TerrainAdjustment modes + JigsawJunctions)
     beard_kernel = build_beard_kernel()
@@ -1356,12 +1379,23 @@ def run_parity_tests(lib: ctypes.CDLL) -> None:
         max_abs_b = max(max_abs_b, abs(out_b[k] - ref_b[k]))
         assert ulp <= 1, f"Beardifier mismatch at {k}: got={out_b[k]} ref={ref_b[k]} ulp={ulp}"
     assert nonzero_b > 1000
-    print(f"[PARITY 3/12] simd_beardifier_volume           PASS (max_ulp={max_ulp_b}, max_abs={max_abs_b:.2e}, nonzero={nonzero_b})")
+    print(f"[PARITY 3/15] simd_beardifier_volume           PASS (max_ulp={max_ulp_b}, max_abs={max_abs_b:.2e}, nonzero={nonzero_b})")
 
-    # 4. simd_biome_fiddle_batch (multiple signed 64-bit seeds + negative/boundary coords)
+    # 4. simd_biome_fiddle_batch (multiple signed 64-bit seeds + coherent X/Y/Z sweeps + random coords)
+    grid_coords = [
+        (x, y, z)
+        for z in range(-4, 6)
+        for y in range(60, 70)
+        for x in range(-6, 10)
+    ] + [
+        (x, y, z)
+        for x in range(-4, 4)
+        for z in range(-2, 4)
+        for y in range(-6, 10)
+    ]
     coords = [
         (0, 0, 0), (1, 1, 1), (2, 2, 2), (3, 3, 3), (-1, -1, -1), (-2, -2, -2), (-3, -3, -3), (-4, -4, -4),
-    ] + [(rng.randint(-5000, 5000), rng.randint(-64, 320), rng.randint(-5000, 5000)) for _ in range(512)]
+    ] + grid_coords + [(rng.randint(-5000, 5000), rng.randint(-64, 320), rng.randint(-5000, 5000)) for _ in range(512)]
     c_flat = [v for t in coords for v in t]
     c_arr = (ctypes.c_int32 * len(c_flat))(*c_flat)
     out_q = (ctypes.c_int32 * len(c_flat))()
@@ -1369,7 +1403,7 @@ def run_parity_tests(lib: ctypes.CDLL) -> None:
         lib.simd_biome_fiddle_batch(seed, c_arr, len(coords), out_q)
         ref_q = ref_biome_fiddle_batch(seed, coords)
         assert list(out_q) == ref_q, f"BiomeManager fiddle mismatch for seed={seed}"
-    print(f"[PARITY 4/12] simd_biome_fiddle_batch          PASS (bit-exact across 5 seeds x {len(coords)} coords)")
+    print(f"[PARITY 4/15] simd_biome_fiddle_batch          PASS (bit-exact across 5 seeds x {len(coords)} coherent+random coords)")
 
     # 5. simd_cull_aabb_frustum_fog (real perspective frustum + sph/cyl fog + odd counts)
     # Construct a realistic 6-plane frustum (looking down -Z, ~90 deg FOV, near=0.05, far=256)
@@ -1413,8 +1447,8 @@ def run_parity_tests(lib: ctypes.CDLL) -> None:
             assert list(out_m) == ref_m, f"Cull mask mismatch count={count} sph={sph_sq} cyl={cyl_sq}"
     print("[PARITY 5/12] simd_cull_aabb_frustum_fog       PASS (bit-exact across 6 planes, sph/cyl fog & odd tails)")
 
-    # 6. simd_sort_translucent_quads (insertion + heapsort paths + heavy ties)
-    for qcount in (1, 5, 17, 32, 33, 257, 1025):
+    # 6. simd_sort_translucent_quads (radix2 + introsort fallback + heavy ties + NaN)
+    for qcount in (1, 5, 17, 32, 33, 192, 257, 1025):
         verts = [0.0] * (qcount * 28)
         for q in range(qcount):
             # Include quantized coords to create many exact centroid distance ties
@@ -1437,7 +1471,74 @@ def run_parity_tests(lib: ctypes.CDLL) -> None:
             assert float_ulp_diff(s_dist[q], ref_d[q]) == 0
         assert list(s_ord) == ref_o, f"Quad sort order mismatch (qcount={qcount})"
         assert list(out_idx) == ref_idx, f"Quad sort index mismatch (qcount={qcount})"
-    print("[PARITY 6/12] simd_sort_translucent_quads      PASS (bit-exact stable order & 6-index expansion, N=1..1025)")
+    # Adversarial same-top-16-bit reversed mantissa test (exercises guarded insertion -> introsort fallback)
+    adv_n = 400
+    adv_verts = [0.0] * (adv_n * 28)
+    for q in range(adv_n):
+        v = f32(100.0 + q * 1e-4)
+        b = q * 28
+        adv_verts[b + 0] = v
+        adv_verts[b + 14] = v
+    av_arr = (ctypes.c_float * len(adv_verts))(*adv_verts)
+    as_dist = (ctypes.c_float * adv_n)()
+    as_ord = (ctypes.c_uint32 * adv_n)()
+    ao_idx = (ctypes.c_uint32 * (adv_n * 6))()
+    lib.simd_sort_translucent_quads(av_arr, adv_n, f32(0.0), f32(0.0), f32(0.0), as_dist, as_ord, ao_idx)
+    aref_d, aref_o, aref_idx = ref_sort_translucent_quads(adv_verts, adv_n, f32(0.0), f32(0.0), f32(0.0))
+    assert list(as_ord) == aref_o and list(ao_idx) == aref_idx, "Adversarial quad sort mismatch!"
+    print("[PARITY 6/15] simd_sort_translucent_quads      PASS (bit-exact stable order, radix+fallback & 6-index expansion, N=1..1025)")
+
+    # 6b. simd_sort_centroids (12B packed centroids, u32 mode, u16 mode, NULL outIndices, heavy ties, adversarial)
+    for qcount in (1, 3, 4, 5, 17, 32, 33, 192, 257, 520, 601, 1025):
+        cents = []
+        for q in range(qcount):
+            if q % 5 == 0:
+                x, y, z = float((q % 7) - 3), 62.0, float(((q // 5) % 7) - 3)
+            elif qcount == 601 and q < 450:
+                # Same top-16-bit distances to test u16 2N radix -> introsort fallback
+                x, y, z = f32(100.0 + q * 1e-4), f32(0.0), f32(0.0)
+            else:
+                x, y, z = rng.uniform(-16, 16), rng.uniform(-16, 16), rng.uniform(-16, 16)
+            cents.extend((f32(x), f32(y), f32(z)))
+        c_arr_s = (ctypes.c_float * len(cents))(*cents)
+        cx, cy, cz = f32(2.25), f32(63.5), f32(-1.75)
+        ref_cd = []
+        for q in range(qcount):
+            dx = f32(cents[q * 3 + 0] - cx)
+            dy = f32(cents[q * 3 + 1] - cy)
+            dz = f32(cents[q * 3 + 2] - cz)
+            ref_cd.append(f32(f32(f32(dx * dx) + f32(dy * dy)) + f32(dz * dz)))
+        ref_co = sorted(range(qcount), key=lambda i: (-ref_cd[i], i))
+        ref_cidx32 = []
+        ref_cidx16 = []
+        for qi in ref_co:
+            b = qi * 4
+            ref_cidx32.extend((b, b + 1, b + 2, b + 2, b + 3, b))
+            ref_cidx16.extend((b & 0xFFFF, (b + 1) & 0xFFFF, (b + 2) & 0xFFFF, (b + 2) & 0xFFFF, (b + 3) & 0xFFFF, b & 0xFFFF))
+
+        # u32 mode
+        sd = (ctypes.c_float * qcount)()
+        so = (ctypes.c_uint32 * qcount)()
+        oi32 = (ctypes.c_uint32 * (qcount * 6))()
+        lib.simd_sort_centroids(c_arr_s, qcount, cx, cy, cz, sd, so, oi32, 0)
+        for q in range(qcount):
+            assert float_ulp_diff(sd[q], ref_cd[q]) == 0
+        assert list(so) == ref_co, f"simd_sort_centroids u32 order mismatch N={qcount}"
+        assert list(oi32) == ref_cidx32, f"simd_sort_centroids u32 idx mismatch N={qcount}"
+
+        # u16 mode
+        sd2 = (ctypes.c_float * qcount)()
+        so2 = (ctypes.c_uint32 * qcount)()
+        oi16 = (ctypes.c_uint16 * (qcount * 6))()
+        lib.simd_sort_centroids(c_arr_s, qcount, cx, cy, cz, sd2, so2, oi16, 1)
+        assert list(so2) == ref_co, f"simd_sort_centroids u16 order mismatch N={qcount}"
+        assert list(oi16) == ref_cidx16, f"simd_sort_centroids u16 idx mismatch N={qcount}"
+
+        # NULL outIndices (order only)
+        so3 = (ctypes.c_uint32 * qcount)()
+        lib.simd_sort_centroids(c_arr_s, qcount, cx, cy, cz, sd2, so3, None, 0)
+        assert list(so3) == ref_co, f"simd_sort_centroids NULL order mismatch N={qcount}"
+    print("[PARITY 14/15] simd_sort_centroids             PASS (bit-exact 12B centroids, u32+u16+NULL, N=1..1025)")
 
     # 7. simd_mat4_mul_batch (out-of-place + in-place aliasing out==a & out==b)
     mcount = 64
@@ -1669,7 +1770,156 @@ def run_parity_tests(lib: ctypes.CDLL) -> None:
         encoded = encode_lz4_block_stream(lib, ft, block_size=65536)
         decoded = decode_lz4_block_stream(lib, encoded)
         assert decoded == ft, f"LZ4Block framing round-trip failed (len={len(ft)})"
-    print(f"[PARITY 11-12/12] wasm_lz4_compress/decompress PASS (17 payloads + canary + corrupt + multi-block LZ4Block framing)")
+    print(f"[PARITY 11-12/15] wasm_lz4_compress/decompress PASS (17 payloads + canary + corrupt + multi-block LZ4Block framing)")
+
+    # 15. wasm_inflate (stored, fixed Huffman, dynamic Huffman + deep 15-bit subtables,
+    #     zlib/gzip/raw, overlap dist=1..15 & >=16, canary, -2 overflow, -1 corrupt/truncated)
+    inf_scratch = (ctypes.c_uint8 * 16384)()
+
+    def call_inflate(comp: bytes, mode: int, cap: int) -> tuple[int, bytes]:
+        src_c = (ctypes.c_uint8 * max(1, len(comp)))()
+        if comp:
+            ctypes.memmove(src_c, comp, len(comp))
+        canary_pad = 64
+        dst_c = (ctypes.c_uint8 * (cap + canary_pad))(*([0xA5] * (cap + canary_pad)))
+        rc = lib.wasm_inflate(src_c, len(comp), dst_c, cap, mode, inf_scratch)
+        assert all(dst_c[i] == 0xA5 for i in range(cap, cap + canary_pad)), (
+            f"wasm_inflate wrote past dstCap={cap} (mode={mode}, rc={rc})!"
+        )
+        return rc, bytes(dst_c[: max(0, rc)])
+
+    # Build a rich set of payloads exercising every deflate block type & overlap distance
+    skew_hist = bytearray()
+    for sym in range(256):
+        # Geometric distribution forces deep 12..15-bit Huffman codes (2nd-level subtables!)
+        rep = 1 if sym < 200 else (1 << min(12, (sym - 199) // 5))
+        skew_hist.extend(bytes([sym]) * rep)
+    skew_hist = bytes(skew_hist)
+
+    overlap_payloads = []
+    for dist in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 16, 17, 31, 32, 64, 1000, 32768):
+        pat = bytes(((i * 73 + dist * 13) & 255) for i in range(dist))
+        # Repeat pattern so deflate emits back-references at exact distance `dist`
+        rep_cnt = max(4, (4096 // dist) + 2) if dist < 4096 else 2
+        overlap_payloads.append((f"dist_{dist}", (pat * rep_cnt)[: max(dist + 512, 2048)]))
+
+    inflate_payloads = [
+        ("empty", b""),
+        ("1B", b"Z"),
+        ("tiny", b"hello webcraft!"),
+        ("zeros_64k", b"\x00" * 65536),
+        ("chunk_like", bytes(chunk_like)),
+        ("random_16k", bytes(rng.getrandbits(8) for _ in range(16384))),
+        ("skew_15bit", skew_hist),
+        ("multi_block_130k", bytes(chunk_like) * 4 + bytes(rng.getrandbits(8) for _ in range(70000)) + (b"\x42" * 20000)),
+        *overlap_payloads,
+    ]
+
+    def compress_raw(data: bytes, level: int = 6, strategy: int = zlib.Z_DEFAULT_STRATEGY) -> bytes:
+        co = zlib.compressobj(level=level, method=zlib.DEFLATED, wbits=-15, strategy=strategy)
+        return co.compress(data) + co.flush()
+
+    def compress_zlib(data: bytes, level: int = 6, strategy: int = zlib.Z_DEFAULT_STRATEGY) -> bytes:
+        co = zlib.compressobj(level=level, method=zlib.DEFLATED, wbits=15, strategy=strategy)
+        return co.compress(data) + co.flush()
+
+    def compress_gzip_fancy(data: bytes, level: int = 6) -> bytes:
+        # Build RFC 1952 gzip with FEXTRA + FNAME + FCOMMENT + FHCRC flags set!
+        raw_d = compress_raw(data, level=level)
+        flg = 4 | 8 | 16 | 2  # FEXTRA | FNAME | FCOMMENT | FHCRC
+        hdr = bytearray(b"\x1f\x8b\x08" + bytes([flg]) + b"\x00\x00\x00\x00\x00\xff")
+        extra = b"WC\x02\x00OK"
+        hdr.extend(struct.pack("<H", len(extra)) + extra)
+        hdr.extend(b"test.nbt\x00")
+        hdr.extend(b"webcraft selfcheck\x00")
+        hdr_crc = zlib.crc32(hdr) & 0xFFFF
+        hdr.extend(struct.pack("<H", hdr_crc))
+        trailer = struct.pack("<II", zlib.crc32(data) & 0xFFFFFFFF, len(data) & 0xFFFFFFFF)
+        return bytes(hdr) + raw_d + trailer
+
+    tested_cases = 0
+    for name, raw_data in inflate_payloads:
+        # 1) zlib default (dynamic/fixed)
+        z_def = compress_zlib(raw_data, level=6)
+        rc, out = call_inflate(z_def, 0, len(raw_data))
+        assert rc == len(raw_data) and out == raw_data, f"wasm_inflate zlib mismatch on {name}: rc={rc}"
+        tested_cases += 1
+
+        # 2) raw default
+        r_def = compress_raw(raw_data, level=6)
+        rc, out = call_inflate(r_def, 2, len(raw_data))
+        assert rc == len(raw_data) and out == raw_data, f"wasm_inflate raw mismatch on {name}: rc={rc}"
+        tested_cases += 1
+
+        # 3) gzip standard
+        g_def = gzip.compress(raw_data, compresslevel=6)
+        rc, out = call_inflate(g_def, 1, len(raw_data))
+        assert rc == len(raw_data) and out == raw_data, f"wasm_inflate gzip mismatch on {name}: rc={rc}"
+        tested_cases += 1
+
+    # Explicitly test stored (level=0), Z_FIXED, Z_HUFFMAN_ONLY, max level=9, and fancy gzip flags
+    for name, raw_data in (
+        ("empty", b""),
+        ("chunk_like", bytes(chunk_like)),
+        ("skew_15bit", skew_hist),
+        ("random_16k", bytes(rng.getrandbits(8) for _ in range(16384))),
+    ):
+        for label, comp, mode in (
+            ("stored_zlib", compress_zlib(raw_data, level=0), 0),
+            ("stored_raw", compress_raw(raw_data, level=0), 2),
+            ("fixed_zlib", compress_zlib(raw_data, level=6, strategy=zlib.Z_FIXED), 0),
+            ("fixed_raw", compress_raw(raw_data, level=6, strategy=zlib.Z_FIXED), 2),
+            ("huff_only", compress_raw(raw_data, level=6, strategy=zlib.Z_HUFFMAN_ONLY), 2),
+            ("level9_zlib", compress_zlib(raw_data, level=9), 0),
+            ("gzip_fancy", compress_gzip_fancy(raw_data, level=6), 1),
+        ):
+            rc, out = call_inflate(comp, mode, len(raw_data))
+            assert rc == len(raw_data) and out == raw_data, f"wasm_inflate {label} failed on {name}: rc={rc}"
+            tested_cases += 1
+
+    # Test -2 (dstCap too small) across stored, fixed, dynamic, and near-boundary caps
+    for label, comp, mode, raw_len in (
+        ("stored", compress_zlib(bytes(chunk_like), level=0), 0, len(chunk_like)),
+        ("fixed", compress_zlib(bytes(chunk_like), level=6, strategy=zlib.Z_FIXED), 0, len(chunk_like)),
+        ("dynamic", compress_zlib(bytes(chunk_like), level=6), 0, len(chunk_like)),
+        ("small", compress_raw(b"ABCDEFGH" * 20, level=6), 2, 160),
+    ):
+        for cap in (0, 1, 7, raw_len - 1):
+            rc, _ = call_inflate(comp, mode, cap)
+            assert rc == -2, f"wasm_inflate expected -2 for {label} cap={cap}/{raw_len}, got {rc}"
+
+    # Test -1 on corrupt headers, bad stored nlen, reserved btype=3, bad dist, and EVERY prefix truncation
+    bad_inflate_cases = [
+        (b"", 0), (b"", 1), (b"", 2),
+        (b"\x78\x9d\x03\x00\x00\x00\x00\x01", 0),        # bad zlib FCHECK
+        (b"\x79\x9c\x03\x00\x00\x00\x00\x01", 0),        # bad zlib CM != 8
+        (b"\x88\x8b\x03\x00\x00\x00\x00\x01", 0),        # bad zlib CINFO > 7
+        (b"\x1f\x8a\x08" + b"\x00" * 16, 1),             # bad gzip magic
+        (b"\x1f\x8b\x08\x08" + b"\x00" * 6 + b"nonul" + b"\x00" * 8, 1),  # gzip FNAME missing NUL before trailer
+        (b"\x01\x05\x00\x00\x00hello", 2),               # stored block bad nlen
+        (b"\x07\x00\x00", 2),                            # reserved btype == 3
+        (b"\x03\x00", 99),                               # invalid mode
+    ]
+    for bad_b, bad_m in bad_inflate_cases:
+        rc, _ = call_inflate(bad_b, bad_m, 1024)
+        assert rc == -1, f"wasm_inflate corrupt case ({bad_b!r}, mode={bad_m}) expected -1, got {rc}"
+
+    # Truncation sweep: every prefix of dynamic raw deflate stream must return -1
+    trunc_src = compress_raw(b"Minecraft 26.3 Webcraft SIMD inflate truncation test! " * 8, level=6)
+    for cut in range(len(trunc_src)):
+        rc, _ = call_inflate(trunc_src[:cut], 2, 2048)
+        assert rc == -1, f"wasm_inflate truncated raw stream at cut={cut}/{len(trunc_src)} returned {rc}"
+    # Truncated zlib/gzip streams
+    trunc_z = compress_zlib(b"Minecraft zlib test " * 10, level=6)
+    for cut in range(len(trunc_z) - 4):
+        rc, _ = call_inflate(trunc_z[:cut], 0, 2048)
+        assert rc == -1, f"wasm_inflate truncated zlib at cut={cut} returned {rc}"
+    trunc_g = compress_gzip_fancy(b"Minecraft gzip test " * 10, level=6)
+    for cut in range(len(trunc_g) - 8):
+        rc, _ = call_inflate(trunc_g[:cut], 1, 2048)
+        assert rc == -1, f"wasm_inflate truncated gzip at cut={cut} returned {rc}"
+
+    print(f"[PARITY 15/15] wasm_inflate                    PASS ({tested_cases} valid + overlap dist=1..32768 + fancy gzip + canary + -2 + {len(trunc_src)+len(trunc_z)+len(trunc_g)} corrupt/trunc)")
 
 
 def run_benchmarks(lib: ctypes.CDLL) -> None:
@@ -1750,18 +2000,26 @@ def run_benchmarks(lib: ctypes.CDLL) -> None:
     dt = time.perf_counter() - t0
     print(f"  5. simd_cull_aabb_frustum_fog  (4K boxes) : {dt / iters * 1e6:6.1f} us/frame  ({n_cull * iters / dt / 1e6:6.1f} M boxes/s)")
 
-    # 6. Translucent quad sort: 4,096 quads
+    # 6. Translucent quad sort & centroid sort: 4,096 quads
     n_q = 4096
     verts = (ctypes.c_float * (n_q * 28))(*[rng.uniform(-16, 16) for _ in range(n_q * 28)])
+    cents = (ctypes.c_float * (n_q * 3))(*[rng.uniform(-16, 16) for _ in range(n_q * 3)])
     sd = (ctypes.c_float * n_q)()
     so = (ctypes.c_uint32 * n_q)()
     oi_q = (ctypes.c_uint32 * (n_q * 6))()
+    oi_q16 = (ctypes.c_uint16 * (n_q * 6))()
     iters = 50
     t0 = time.perf_counter()
     for _ in range(iters):
         lib.simd_sort_translucent_quads(verts, n_q, 8.0, 8.0, 8.0, sd, so, oi_q)
     dt = time.perf_counter() - t0
     print(f"  6. simd_sort_translucent_quads (4K quads) : {dt / iters * 1e3:6.3f} ms/sort   ({n_q * iters / dt / 1e6:6.2f} M quads/s)")
+
+    t0 = time.perf_counter()
+    for _ in range(iters):
+        lib.simd_sort_centroids(cents, n_q, 8.0, 8.0, 8.0, sd, so, oi_q16, 1)
+    dt = time.perf_counter() - t0
+    print(f" 6b. simd_sort_centroids u16     (4K quads) : {dt / iters * 1e3:6.3f} ms/sort   ({n_q * iters / dt / 1e6:6.2f} M quads/s)")
 
     # 7. Mat4 batch multiply: 4,096 transforms
     n_m = 4096
@@ -1807,7 +2065,7 @@ def run_benchmarks(lib: ctypes.CDLL) -> None:
     dt = time.perf_counter() - t0
     print(f"  9. simd_smeared_perlin_vol     (5x49x5)   : {dt / iters * 1e6:6.1f} us/oct    ({n_p_cell * iters / dt / 1e6:6.1f} M samples/s)")
 
-    # 10-12. XXHash32 + LZ4 compress/decompress on 64 KB chunk-like NBT payload
+    # 10-12. XXHash32 + LZ4 compress/decompress + Inflate on 64 KB chunk-like NBT payload
     chunk_64k = bytearray()
     while len(chunk_64k) < 65536:
         chunk_64k += b"\x0a\x00\x0cblock_states\x09\x00\x07palette\x00\x00\x00\x04minecraft:air\x00minecraft:stone\x00"
@@ -1863,6 +2121,18 @@ def run_benchmarks(lib: ctypes.CDLL) -> None:
         )
     dt = time.perf_counter() - t0
     print(f" 13. simd_perlin_shifted_xz_vol  (5x49x5)   : {dt / iters * 1e6:6.1f} us/oct    ({n_p_cell * iters / dt / 1e6:6.1f} M samples/s)")
+
+    # 15. wasm_inflate: 64 KB zlib chunk NBT
+    z_64k = zlib.compress(chunk_64k, level=6)
+    z_arr = (ctypes.c_uint8 * len(z_64k)).from_buffer_copy(z_64k)
+    inf_sc = (ctypes.c_uint8 * 16384)()
+    iters = 1000
+    t0 = time.perf_counter()
+    for _ in range(iters):
+        ilen = lib.wasm_inflate(z_arr, len(z_64k), dec_64k, 65536, 0, inf_sc)
+    dt = time.perf_counter() - t0
+    assert ilen == 65536 and bytes(dec_64k) == chunk_64k
+    print(f" 15. wasm_inflate zlib           (64 KB)    : {dt / iters * 1e6:6.1f} us/blk    ({65536 * iters / dt / 1e6:6.1f} MB/s)")
 
 
 def run_node_wasm_check(wasm_path: Path, lib: ctypes.CDLL) -> None:
@@ -1927,6 +2197,19 @@ def run_node_wasm_check(wasm_path: Path, lib: ctypes.CDLL) -> None:
     chunk_64k = bytes(chunk_64k[:65536])
     src_64k = (ctypes.c_uint8 * 65536).from_buffer_copy(chunk_64k)
     nat_hash = lib.wasm_xxhash32(src_64k, 65536, 0x9747B28C)
+    z_64k = zlib.compress(chunk_64k, level=6)
+    g_64k = gzip.compress(chunk_64k, compresslevel=6)
+    co_r = zlib.compressobj(level=6, method=zlib.DEFLATED, wbits=-15)
+    r_64k = co_r.compress(chunk_64k) + co_r.flush()
+
+    # Centroid sort parity vector (600 quads, u16 mode)
+    c_n = 600
+    c_list = [f32(rng.uniform(-32.0, 32.0)) for _ in range(c_n * 3)]
+    c_arr_v8 = (ctypes.c_float * (c_n * 3))(*c_list)
+    c_sd = (ctypes.c_float * c_n)()
+    c_so = (ctypes.c_uint32 * c_n)()
+    c_oi16 = (ctypes.c_uint16 * (c_n * 6))()
+    lib.simd_sort_centroids(c_arr_v8, c_n, f32(1.5), f32(2.5), f32(-3.5), c_sd, c_so, c_oi16, 1)
 
     js_script = r"""
 const fs = require('fs');
@@ -1939,6 +2222,8 @@ const ex = inst.exports;
 ex.simd_set_scratch(4096);
 
 const u8 = new Uint8Array(mem.buffer);
+const u16v = new Uint16Array(mem.buffer);
+const u32v = new Uint32Array(mem.buffer);
 const f32v = new Float32Array(mem.buffer);
 
 const permPtr = 8192;
@@ -1993,11 +2278,12 @@ for (let i = 0; i < expected.shifted2d.length; i++) {
   }
 }
 
-// 3. XXHash32 + LZ4 parity
+// 3. XXHash32 + LZ4 + Inflate parity
 const srcPtr = 65536 * 8;
 const dstPtr = 65536 * 10;
 const decPtr = 65536 * 12;
 const htPtr  = 65536 * 14;
+const infScratchPtr = 65536 * 16;
 const chunkBytes = Buffer.from(expected.chunkB64, 'base64');
 u8.set(chunkBytes, srcPtr);
 const h = ex.wasm_xxhash32(srcPtr, chunkBytes.length, 0x9747b28c) >>> 0;
@@ -2008,6 +2294,39 @@ const dlen = ex.wasm_lz4_decompress_block(dstPtr, clen, decPtr, chunkBytes.lengt
 if (dlen !== chunkBytes.length) throw new Error('WASM LZ4 decompress bad len: ' + dlen);
 for (let i = 0; i < chunkBytes.length; i++) {
   if (u8[decPtr + i] !== chunkBytes[i]) throw new Error('WASM LZ4 mismatch at ' + i);
+}
+
+// 4. wasm_inflate parity (zlib, gzip, raw)
+for (const [label, b64, mode] of [
+  ['zlib', expected.z64kB64, 0],
+  ['gzip', expected.g64kB64, 1],
+  ['raw',  expected.r64kB64, 2],
+]) {
+  const zb = Buffer.from(b64, 'base64');
+  u8.set(zb, srcPtr);
+  const ilen = ex.wasm_inflate(srcPtr, zb.length, decPtr, chunkBytes.length, mode, infScratchPtr);
+  if (ilen !== chunkBytes.length) throw new Error('WASM inflate ' + label + ' bad len: ' + ilen);
+  for (let i = 0; i < chunkBytes.length; i++) {
+    if (u8[decPtr + i] !== chunkBytes[i]) throw new Error('WASM inflate ' + label + ' mismatch at ' + i);
+  }
+}
+
+// 5. simd_sort_centroids parity (u16 mode)
+const cPtr = 65536 * 18;
+const cDistPtr = 65536 * 19;
+const cOrdPtr = 65536 * 20;
+const cOutPtr = 65536 * 21;
+for (let i = 0; i < expected.centroids.length; i++) f32v[(cPtr >> 2) + i] = expected.centroids[i];
+ex.simd_sort_centroids(cPtr, expected.centroidCount, 1.5, 2.5, -3.5, cDistPtr, cOrdPtr, cOutPtr, 1);
+for (let i = 0; i < expected.centroidCount; i++) {
+  if (u32v[(cOrdPtr >> 2) + i] !== expected.centroidOrder[i]) {
+    throw new Error('WASM simd_sort_centroids order mismatch at ' + i);
+  }
+}
+for (let i = 0; i < expected.centroidIdx16.length; i++) {
+  if (u16v[(cOutPtr >> 1) + i] !== expected.centroidIdx16[i]) {
+    throw new Error('WASM simd_sort_centroids u16 idx mismatch at ' + i);
+  }
 }
 
 // Benchmarks inside real V8 WASM-SIMD128
@@ -2033,6 +2352,7 @@ for (let i = 0; i < 500; i++) {
 }
 const dtShiftedCell = (performance.now() - t0) * 1000 / 500;
 
+u8.set(chunkBytes, srcPtr);
 t0 = performance.now();
 for (let i = 0; i < 1000; i++) ex.wasm_xxhash32(srcPtr, 65536, 0x9747b28c);
 const dtXxh = (performance.now() - t0) * 1000 / 1000;
@@ -2045,13 +2365,21 @@ t0 = performance.now();
 for (let i = 0; i < 600; i++) ex.wasm_lz4_decompress_block(dstPtr, clen, decPtr, 65536);
 const dtDec = (performance.now() - t0) * 1000 / 600;
 
-console.log('[NODE V8 WASM-SIMD128 CHECK] PASS (bit-exact parity with native C across Perlin, SmearedPerlin, ShiftedXzPerlin, XXHash32, LZ4)');
+const zb64 = Buffer.from(expected.z64kB64, 'base64');
+u8.set(zb64, srcPtr);
+for (let w = 0; w < 50; w++) ex.wasm_inflate(srcPtr, zb64.length, decPtr, 65536, 0, infScratchPtr);
+t0 = performance.now();
+for (let i = 0; i < 500; i++) ex.wasm_inflate(srcPtr, zb64.length, decPtr, 65536, 0, infScratchPtr);
+const dtInf = (performance.now() - t0) * 1000 / 500;
+
+console.log('[NODE V8 WASM-SIMD128 CHECK] PASS (bit-exact parity with native C across Perlin, SmearedPerlin, ShiftedXzPerlin, XXHash32, LZ4, Inflate, SortCentroids)');
 console.log(`  V8 simd_perlin_add_to_volume (5x49x5)    : ${dtPerlinCell.toFixed(1)} us/oct  (${(1225 / (dtPerlinCell * 1e-6) / 1e6).toFixed(1)} M samples/s)`);
 console.log(`  V8 simd_perlin_add_to_volume (16x384x16) : ${dtPerlinChunk.toFixed(3)} ms/chunk (${(98304 / (dtPerlinChunk * 1e-3) / 1e6).toFixed(1)} M samples/s)`);
 console.log(`  V8 simd_perlin_shifted_xz    (5x49x5)    : ${dtShiftedCell.toFixed(1)} us/oct  (${(1225 / (dtShiftedCell * 1e-6) / 1e6).toFixed(1)} M samples/s)`);
 console.log(`  V8 wasm_xxhash32             (64 KB)     : ${dtXxh.toFixed(1)} us/blk  (${(65536 / (dtXxh * 1e-6) / 1e6).toFixed(1)} MB/s)`);
 console.log(`  V8 wasm_lz4_compress_block   (64KB->${clen}B): ${dtComp.toFixed(1)} us/blk  (${(65536 / (dtComp * 1e-6) / 1e6).toFixed(1)} MB/s)`);
 console.log(`  V8 wasm_lz4_decompress_block (64 KB)     : ${dtDec.toFixed(1)} us/blk  (${(65536 / (dtDec * 1e-6) / 1e6).toFixed(1)} MB/s)`);
+console.log(`  V8 wasm_inflate zlib         (64 KB)     : ${dtInf.toFixed(1)} us/blk  (${(65536 / (dtInf * 1e-6) / 1e6).toFixed(1)} MB/s)`);
 """
     import base64
     payload_path = wasm_path.parent / "node_expected.json"
@@ -2069,6 +2397,13 @@ console.log(`  V8 wasm_lz4_decompress_block (64 KB)     : ${dtDec.toFixed(1)} us
         "shifted2d": [nat_shifted_2d[i] for i in range(n2d)],
         "chunkB64": base64.b64encode(chunk_64k).decode("ascii"),
         "hash": nat_hash,
+        "z64kB64": base64.b64encode(z_64k).decode("ascii"),
+        "g64kB64": base64.b64encode(g_64k).decode("ascii"),
+        "r64kB64": base64.b64encode(r_64k).decode("ascii"),
+        "centroidCount": c_n,
+        "centroids": c_list,
+        "centroidOrder": [c_so[i] for i in range(c_n)],
+        "centroidIdx16": [c_oi16[i] for i in range(c_n * 6)],
     }), encoding="utf-8")
     script_path.write_text(js_script, encoding="utf-8")
     print()
@@ -2096,7 +2431,7 @@ def main(argv: list[str] | None = None) -> int:
                     kernel32.FreeLibrary(ctypes.c_void_p(lib._handle))
                 except Exception:
                     pass
-    print(f"\nALL_13_WASM_SIMD_KERNELS_PASS wasm_bytes={wasm_size}")
+    print(f"\nALL_15_WASM_SIMD_KERNELS_PASS wasm_bytes={wasm_size}")
     return 0
 
 

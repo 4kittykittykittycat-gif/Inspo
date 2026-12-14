@@ -2,6 +2,7 @@
 
 package net.minecraft.client.web;
 
+import org.lwjgl.system.MemoryUtil;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.typedarrays.Int8Array;
 
@@ -19,7 +20,7 @@ public final class WebInflate {
 
 	public static byte[] zlib(final byte[] src, final int maxOutput) {
 		if (maxOutput < 0) throw new IllegalArgumentException("Negative inflate output limit");
-		return copy(nativeInflate(src, 0, src.length, 0, maxOutput), src.length);
+		return inflate(src, 0, src.length, 0, maxOutput);
 	}
 
 	public static byte[] zlib(final byte[] src, final int offset, final int length, final int maxOutput) {
@@ -27,15 +28,30 @@ public final class WebInflate {
 		if (offset < 0 || length < 0 || offset > src.length - length) {
 			throw new IndexOutOfBoundsException("Invalid inflate slice");
 		}
-		return copy(nativeInflate(src, offset, length, 0, maxOutput), length);
+		return inflate(src, offset, length, 0, maxOutput);
 	}
 
 	public static byte[] gzip(final byte[] src) {
-		return copy(nativeInflate(src, 0, src.length, 1, Integer.MAX_VALUE), src.length);
+		return inflate(src, 0, src.length, 1, Integer.MAX_VALUE);
 	}
 
 	public static byte[] raw(final byte[] src) {
-		return copy(nativeInflate(src, 0, src.length, 2, Integer.MAX_VALUE), src.length);
+		return inflate(src, 0, src.length, 2, Integer.MAX_VALUE);
+	}
+
+	private static byte[] inflate(
+		final byte[] src, final int offset, final int length, final int mode, final int maxOutput
+	) {
+		if (MemoryUtil.LINEAR && WebSimdKernels.inflateReady()) {
+			byte[] fast = WebSimdKernels.wasmInflate(src, offset, length, mode, maxOutput);
+			if (fast != null) {
+				calls++;
+				inBytes += length;
+				outBytes += fast.length;
+				return fast;
+			}
+		}
+		return copy(nativeInflate(src, offset, length, mode, maxOutput), length);
 	}
 
 	public static int[] churnCounters() {
@@ -130,19 +146,13 @@ public final class WebInflate {
 			return inflateRaw(src, off, srcEnd - 8, maxOutput);
 		}
 
-		function asU8(src) {
-			// A TeaVM byte[] arrives as a wrapper object, NOT a typed array: the
-			// payload is on .data, and the wrapper has no .length at all (element
-			// access compiles to .data[i], length to .data.length). Reading
-			// src.length here gave undefined, so new Uint8Array(undefined) made an
-			// EMPTY array and every inflate failed -- every PNG and every saved
-			// chunk. Unwrap first, then view; only a non-view falls back to a copy.
+		function asU8Slice(src, offset, length) {
 			var d = src && src.data ? src.data : src;
-			if (d instanceof Uint8Array) return d;
-			if (ArrayBuffer.isView(d)) return new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
-			var n = d.length, out = new Uint8Array(n);
-			for (var i = 0; i < n; i++) out[i] = d[i] & 255;
-			return out;
+			if (d instanceof Uint8Array) return { buf: d, off: offset };
+			if (ArrayBuffer.isView(d)) return { buf: new Uint8Array(d.buffer, d.byteOffset, d.byteLength), off: offset };
+			var out = new Uint8Array(length);
+			for (var i = 0; i < length; i++) out[i] = d[offset + i] & 255;
+			return { buf: out, off: 0 };
 		}
 
 		function Tree() {
@@ -554,17 +564,31 @@ public final class WebInflate {
 		tinf_build_bits_base(dist_bits, dist_base, 2, 1);
 		length_bits[28] = 0;
 		length_base[28] = 258;
-				return { asU8: asU8, raw: inflateRaw, zlib: inflateZlib, gzip: inflateGzip };
+				return { asU8Slice: asU8Slice, raw: inflateRaw, zlib: inflateZlib, gzip: inflateGzip };
 			})();
 		}
 		var f = globalThis.__minecraftInflate;
-		var u8 = f.asU8(src);
-		var end = offset + length;
-		var out = mode === 1 ? f.gzip(u8, offset, end, maxOutput) : (mode === 2 ? f.raw(u8, offset, end, maxOutput) : f.zlib(u8, offset, end, maxOutput));
-		if (typeof performance !== 'undefined' && performance.now) {
+		var sl = f.asU8Slice(src, offset, length);
+		var u8 = sl.buf;
+		var start = sl.off;
+		var simd = globalThis.__mcWebSimd || globalThis.__twitSimd;
+		if (simd && typeof simd.inflateJs === 'function') {
+			var wasmOut = simd.inflateJs(u8, start, length, mode, maxOutput);
+			if (wasmOut !== null) {
+				if (t0 > 0) {
+					var wdt = performance.now() - t0;
+					globalThis.__minecraftInflateMs = (globalThis.__minecraftInflateMs || 0) + wdt;
+					globalThis.__minecraftInflateMicros = (globalThis.__minecraftInflateMicros || 0) + wdt * 1000;
+				}
+				return wasmOut;
+			}
+		}
+		var end = start + length;
+		var out = mode === 1 ? f.gzip(u8, start, end, maxOutput) : (mode === 2 ? f.raw(u8, start, end, maxOutput) : f.zlib(u8, start, end, maxOutput));
+		if (t0 > 0) {
 			var dt = performance.now() - t0;
-			if (typeof globalThis.__minecraftInflateMicros !== 'number') globalThis.__minecraftInflateMicros = 0;
-			globalThis.__minecraftInflateMicros += dt;
+			globalThis.__minecraftInflateMs = (globalThis.__minecraftInflateMs || 0) + dt;
+			globalThis.__minecraftInflateMicros = (globalThis.__minecraftInflateMicros || 0) + dt * 1000;
 		}
 		return new Int8Array(out.buffer, out.byteOffset, out.length);
 		""")
