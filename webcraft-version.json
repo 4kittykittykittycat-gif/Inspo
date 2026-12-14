@@ -15,7 +15,9 @@
         "Reduced startup memory by deferring Java method signature parsing",
         "Reduced class loading time for mods that change access to game methods",
         "Reduced mod engine downloads by sharing repeated Java class data",
-        "Fixed the order Java initializes parent classes when loading modded animals"
+        "Fixed the order Java initializes parent classes when loading modded animals",
+        "Reduced memory use when downloading mod engine data and reading classes",
+        "Sped up Java atomic field operations during recipe loading"
       ]
     },
     {

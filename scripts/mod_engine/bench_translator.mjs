@@ -98,7 +98,7 @@ function checkAccess(rt,api,parsed,wideners,metrics) {
     return {files:wideners.length,loaded,gameClasses:targets.length,changed,flags:sha256(JSON.stringify(after))};
 }
 
-function runSample(path,config) {
+function runSample(path,config,host) {
     const {reference,dir,count,archives,roundTrips,bridge} = config;
     const source = readFileSync(path);
     const text = source.toString("utf8");
@@ -116,6 +116,12 @@ function runSample(path,config) {
     const ctx = vm.createContext({console,Uint8Array,TextEncoder,TextDecoder,URL,URLSearchParams,
         performance,setTimeout,clearTimeout,atob,btoa,crypto:globalThis.crypto});
     ctx.self=ctx.window=ctx;
+    if (host) {
+        const js=readFileSync(host.file);
+        assert.equal(sha256(js),host.sha256);
+        vm.runInContext(js.toString("utf8"),ctx,{filename:host.file});
+        assert.equal(typeof ctx.__webcraftAuthGuard?.isProtectedMember,"function");
+    }
     const metrics={};
     const base=snapshot();
     const measureHeap = name=>{
@@ -215,7 +221,7 @@ function summarize(samples) {
 function compare() {
     const {values:args} = parseArgs({options:{
         out:{type:"string"},translator:{type:"string"},against:{type:"string"},slugs:{type:"string"},bridge:{type:"string"},
-        pack:{type:"string"},table:{type:"string"},
+        pack:{type:"string"},table:{type:"string"},host:{type:"string"},"against-host":{type:"string"},
         rounds:{type:"string",default:"5"},count:{type:"string",default:"16384"},repeats:{type:"string",default:"96"}
     }});
     if(!args.out) throw Error("Supply --out build/translator-samples.json");
@@ -231,7 +237,12 @@ function compare() {
     const bridge={file,sha256:sha256(readFileSync(file))};
     const files = [args.against,args.translator || join(root,"target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js")]
         .filter(Boolean).map(path=>resolve(path));
-    const variants = files.map(file=>({sizes:sizes(file),samples:[]}));
+    if (args["against-host"] && !(args.host && args.against))
+        throw Error("--against-host requires --against and --host");
+    const variants = files.map((file,i)=>{
+        const host = (i===0 && args["against-host"]) || args.host;
+        return {sizes:sizes(file),host:host && sizes(resolve(host)),samples:[]};
+    });
     const dir = mkdtempSync(join(tmpdir(),"translator-benchmark-"));
     try {
         const probe = fileURLToPath(new URL("probe/TranslatorProbe.java",import.meta.url));
@@ -243,13 +254,14 @@ function compare() {
             assert.ok(name && Number.isInteger(Number(value)));
             return [name,Number(value)];
         }));
-        assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers"]);
+        assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers","atomics"]);
         const fixture=join(dir,"inputs.json");
         writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack,table}));
         let workload;
         for(let i=0;i<rounds;i++) {
             for(const variant of (i%2 ? [...variants].reverse() : variants)) {
-                const data = execFileSync(process.execPath,["--expose-gc",here,"--sample",variant.sizes.file,fixture],
+                const data = execFileSync(process.execPath,["--expose-gc",here,"--sample",variant.sizes.file,fixture,
+                    JSON.stringify(variant.host || null)],
                     {encoding:"utf8",stdio:["ignore","pipe","inherit"]});
                 const sample=JSON.parse(data);
                 assert.equal(sample.sha256,variant.sizes.sha256);
@@ -273,5 +285,5 @@ function compare() {
 }
 
 if(process.argv[2]==="--sample") {
-    console.log(JSON.stringify(runSample(process.argv[3],JSON.parse(readFileSync(process.argv[4])))));
+    console.log(JSON.stringify(runSample(process.argv[3],JSON.parse(readFileSync(process.argv[4])),JSON.parse(process.argv[5]))));
 } else compare();

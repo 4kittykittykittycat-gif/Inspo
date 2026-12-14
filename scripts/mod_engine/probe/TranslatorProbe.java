@@ -1,3 +1,5 @@
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -105,6 +107,39 @@ public final class TranslatorProbe {
         return result;
     }
 
+    interface Listener {}
+    interface Action {}
+    interface Value {}
+    static class Cell implements Value {
+        volatile int count, listeners, waiters;
+
+        static final VarHandle COUNT, LISTENERS, WAITERS;
+        static {
+            try {
+                var lookup = MethodHandles.lookup();
+                COUNT = lookup.findVarHandle(Cell.class, "count", int.class);
+                LISTENERS = lookup.findVarHandle(Cell.class, "listeners", int.class);
+                WAITERS = lookup.findVarHandle(Cell.class, "waiters", int.class);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+    }
+    static final class Completion extends Cell implements Listener, Action {}
+
+    // Declaring class, receiver and inherited interfaces all participate
+    // in the access checks on a successful update.
+    public static int atomics(int n) {
+        Completion cell = new Completion();
+        int sum = 0;
+        for (int i=0; i<(n >> 5); i++) {
+            if (Cell.COUNT.compareAndSet(cell, i, i+1)) sum++;
+            sum += (int) Cell.LISTENERS.getAndSet(cell, 1);
+            sum += (int) Cell.WAITERS.getAndSet(cell, 2);
+        }
+        return sum * 31 + cell.count;
+    }
+
     public static void main(String[] arguments) {
         int n = Integer.parseInt(arguments[0]);
         System.out.println("dispatch " + dispatch(n));
@@ -113,5 +148,6 @@ public final class TranslatorProbe {
         System.out.println("insertions " + insertions(n));
         System.out.println("allocations " + allocations(n));
         System.out.println("buffers " + buffers(n));
+        System.out.println("atomics " + atomics(n));
     }
 }

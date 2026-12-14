@@ -55,6 +55,10 @@ function check() {
     assert.ok(parts,"Missing engine parts");
     const hash=bytes=>createHash("sha256").update(bytes).digest("hex").slice(0,12);
     const wasm=readFileSync(join(o.engine,"classes263m.wasm"));
+    if (parts.sizes) {
+        const table=gunzipSync(readFileSync(join(o.site,parts.table.split("?")[0])));
+        assert.equal(parts.sizes.table,table.length,"decoded engine table size");
+    }
     for(const key of ["translator","bridge"]) {
         const file="minecraft-web-jvm-"+key+".js";
         assert.equal(parts[key],file+"?v="+hash(readFileSync(join(o.site,file))));
@@ -65,6 +69,7 @@ function check() {
         const gzip=readFileSync(join(o.site,file));
         assert.equal(parts[key],file+"?v="+hash(wasm)+"-"+hash(gzip));
         const packed=gunzipSync(gzip);
+        if (parts.sizes) assert.equal(parts.sizes[key],packed.length,"decoded "+name+" size");
         console.log(JSON.stringify({name,download:gzip.length,expanded:packed.length,...verify(api,raw,packed)}));
     }
 }

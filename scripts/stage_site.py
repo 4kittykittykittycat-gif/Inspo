@@ -944,7 +944,7 @@ def stage_mod_engine(args, out):
     engine.mkdir(exist_ok=True)
     parts = {"wasm": "wasm-gc/%s?v=%s" % (MOD_ENGINE_WASM, tag), "runtime": "wasm-gc/" + ENGINE_FILES[1],
              "simd": "minecraft-web-simd-kernels.js", "translator": "minecraft-web-jvm-translator.js",
-             "bridge": "minecraft-web-jvm-bridge.js"}
+             "bridge": "minecraft-web-jvm-bridge.js", "sizes": {}}
     sizes = []
     for key, name in MOD_ENGINE_PARTS:
         data = (folder / name).read_bytes()
@@ -968,6 +968,7 @@ def stage_mod_engine(args, out):
         (engine / (name + ".gz")).write_bytes(packed)
         parts[key] = "engine/%s.gz?v=%s-%s" % (name, tag, digest[:12])
         expanded = int.from_bytes(packed[-4:], "little")
+        parts["sizes"][key] = expanded
         sizes.append("%s %s (%s gzipped)" % (name, megabytes(expanded), megabytes(len(packed))))
     fabric = folder / MOD_ENGINE_FABRIC
     if fabric.is_file():

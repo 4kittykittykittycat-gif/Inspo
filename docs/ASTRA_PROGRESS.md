@@ -385,6 +385,27 @@ Six initialization tests cover parent order, shared interface ancestors, a paren
 
 In local-57 the worker finished installing 43 modules in 143.2 seconds after starting the mod loader. It was still registering content when the page stopped it 180 seconds after worker creation. Four browser profiles and local validation shared four CPU cores. No entity result can be inferred from this run. The next test will run with less contention.
 
+### Translator measurements on sites 26 and 28
+
+The translator is byte-identical on these sites. Site 28 uses an earlier Wasm link. The release minifier reduced the translator from 3,230,787 to 3,195,788 bytes against the site 23 source. Gzip fell from 855,630 to 853,018 bytes, Brotli quality 4 from 834,510 to 832,628 and Zstandard from 701,333 to 700,573. The new minified SHA-256 is `0b0cce30a7304c7b70b0e29409f11b810a68feffceefa60ba7a6f61a289a9d36`. Both builds used the same staging options. The comparison covers 405 exception definitions, 339 Unicode block fields, 782 names and aliases and all 1,114,112 code points.
+
+The WCP download path uses the expanded sizes in the site manifest. It streams the response into a single buffer, detects host decompression and rejects incomplete or oversized results. Four paired Chromium 156 runs of the isolated class download returned identical digests. Median sampled backing storage growth fell from 153.8 MB to 107.3 MB. Elapsed time fell from 2,312 to 783 ms. Keep `parts.sizes` when forwarding entries to the worker. The older buffered route remains available to pages without size metadata.
+
+The parser reuses short ASCII constants in a bounded table after checking their bytes. Field operations now skip redundant name conversion for internal JVM names. The shared change to `minecraft-web-auth-vault.js` only skips splitting strings without dots. Receiver, parent and member checks still run on each read and write, including the two halves of an atomic update.
+
+Six alternating pairs used Node 24.22.3, JDK 25, both host scripts, the same engine table and pack, and the [comparison runner](../scripts/mod_engine/README.md#compare-translator-builds) with 4,096 inputs and 12 repeats. JEI, Biomes O’ Plenty, GeckoLib, Architectury API and Farmer’s Delight Refabricated provided 5,461 classes and 39,285 methods.
+
+| Median | Site 24 | Site 28 |
+| --- | ---: | ---: |
+| Parse CPU, ms | 1,747 | 1,048 |
+| Retained heap after parsing, MB | 146.5 | 104.0 |
+| Atomic field workload CPU, ms | 803 | 225 |
+| Access rule workload CPU, ms | 217 | 89 |
+| Map insertion CPU, ms | 860 | 963 |
+| Bridge installation CPU, ms | 84 | 169 |
+
+The unrelated timings were variable with browsers and compilation running. In the two profiled Exploration runs (local-58 and local-64), JEI startup went from 4.522 to 2.275 minutes. Recipe registration went from 3.458 to 1.479 minutes. Of the sampled stacks inside JEI, 23,042 of 39,127 included the member hierarchy check before the change and 5,876 of 19,262 after it. These measurements do not establish frame rate or a whole-game speedup.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
