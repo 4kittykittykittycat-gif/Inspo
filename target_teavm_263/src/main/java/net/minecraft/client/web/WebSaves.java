@@ -32,8 +32,10 @@ public final class WebSaves {
 	static final String CONFIG = "/config";
 
 	private static final String[] ROOTS = {SAVES, PACKS, DOWNLOADS, CONFIG};
+	private static final String[] CANDIDATE_PREFIXES = {SAVES + "/", PACKS + "/", DOWNLOADS + "/", CONFIG + "/"};
 
 	private static String[] roots = ROOTS;
+	private static String[] rootPrefixes = CANDIDATE_PREFIXES;
 
 	private static boolean split;
 	private static boolean serverRoot;
@@ -45,6 +47,9 @@ public final class WebSaves {
 	private static final Map<String, long[]> snapshot = new HashMap<>();
 
 	static final int PIECE = 262144;
+	private static final int SIMD_HASH_MIN_LEN = 256;
+	private static final int XXH_SEED_1 = 0x9747b28c;
+	private static final int XXH_SEED_2 = 0x2c1b3c6d;
 
 	private static final Map<String, int[]> pieceHashes = new HashMap<>();
 
@@ -56,6 +61,8 @@ public final class WebSaves {
 
 	private static final Map<String, Integer> restoredPieces = new HashMap<>();
 
+	private static final Set<String> legacyKeys = new HashSet<>();
+
 	private static boolean enabled;
 	private static long lastFlushMs;
 	private static long lastFullWalkMs;
@@ -64,6 +71,10 @@ public final class WebSaves {
 	private static Runnable pendingRestoreNext;
 	private static int mutationCounter;
 	private static int lastFlushedMutation = -1;
+	private static int dirtyEpoch;
+
+	private static byte hashMode; // 0 = unchosen, 1 = WASM-SIMD128 xxHash32, 2 = pure-Java unrolled
+	private static long linearStagePtr;
 
 	private static int activeTxCount;
 	private static int txFailCount;
@@ -82,17 +93,65 @@ public final class WebSaves {
 		void remove(String key);
 	}
 
-	private static final PieceSink IDB_SINK = new PieceSink() {
+	private static final class LazyTxSink implements PieceSink {
+		final List<String> batchChanged;
+		final List<String> batchGone;
+		final Map<String, long[]> prevGoneSnapshot;
+		final Map<String, Integer> prevGonePieces;
+		boolean opened;
+		boolean failedOpen;
+
+		LazyTxSink(
+				final List<String> batchChanged,
+				final List<String> batchGone,
+				final Map<String, long[]> prevGoneSnapshot,
+				final Map<String, Integer> prevGonePieces) {
+			this.batchChanged = batchChanged;
+			this.batchGone = batchGone;
+			this.prevGoneSnapshot = prevGoneSnapshot;
+			this.prevGonePieces = prevGonePieces;
+		}
+
+		boolean ensureOpen() {
+			if (opened) {
+				return true;
+			}
+			if (failedOpen) {
+				return false;
+			}
+			if (!beginTx(
+					WebSaves::onTxComplete,
+					() -> onTxFailed(batchChanged, batchGone, prevGoneSnapshot, prevGonePieces))) {
+				failedOpen = true;
+				return false;
+			}
+			activeTxCount++;
+			opened = true;
+			return true;
+		}
+
 		@Override
 		public void put(final String key, final byte[] data, final int len) {
-			WebSaves.put(key, WebWorkerTransport.copySliceToInt8(data, 0, len));
+			if (ensureOpen()) {
+				WebSaves.put(key, WebWorkerTransport.copySliceToInt8(data, 0, len));
+			}
+		}
+
+		boolean putLinear(final String key, final int ptr, final int len) {
+			if (!ensureOpen()) {
+				return false;
+			}
+			WebSaves.putFromLinear(key, ptr, len);
+			return true;
 		}
 
 		@Override
 		public void remove(final String key) {
-			WebSaves.remove(key);
+			if (ensureOpen()) {
+				WebSaves.remove(key);
+			}
 		}
-	};
+	}
 
 	private WebSaves() {
 	}
@@ -164,7 +223,8 @@ public final class WebSaves {
 		}
 		final RestoreSession session = new RestoreSession(false, false, null);
 		final boolean lazyRegions = lazyRegionRestore && ownsSavesRoot();
-		openAndRestore(DB, SCHEMA, wipe, joinRoots(), lazyRegions, session::accept, ok -> {
+		final int stagePtr = (int) ensureLinearStage();
+		openAndRestore(DB, SCHEMA, wipe, joinRoots(), lazyRegions, stagePtr, session::accept, ok -> {
 			enabled = ok;
 			if (ok) {
 				session.finishActive();
@@ -207,13 +267,17 @@ public final class WebSaves {
 		serverRoot = inWorker;
 		if (inWorker) {
 			roots = new String[]{SAVES};
+			rootPrefixes = new String[]{SAVES + "/"};
 			TVfs.disown(PACKS);
 			TVfs.disown(DOWNLOADS);
 			split = true;
+			dirtyEpoch++;
 		} else if (savesOwnedByWorker) {
 			roots = new String[]{PACKS, DOWNLOADS, CONFIG};
+			rootPrefixes = new String[]{PACKS + "/", DOWNLOADS + "/", CONFIG + "/"};
 			TVfs.disown(SAVES);
 			split = true;
+			dirtyEpoch++;
 		}
 	}
 
@@ -225,8 +289,11 @@ public final class WebSaves {
 	public static void reclaimSavesForInProcess() {
 		TVfs.reown(SAVES);
 		roots = ROOTS;
+		rootPrefixes = CANDIDATE_PREFIXES;
 		split = false;
 		serverRoot = false;
+		evictedRegionWorlds.clear();
+		dirtyEpoch++;
 		installFsTracker();
 		markAllFullDirty();
 		mutationCounter++;
@@ -244,8 +311,8 @@ public final class WebSaves {
 	}
 
 	static boolean mirrored(final String path) {
-		for (String root : roots) {
-			if (path.startsWith(root + "/")) {
+		for (String prefix : rootPrefixes) {
+			if (path.startsWith(prefix)) {
 				return true;
 			}
 		}
@@ -346,27 +413,30 @@ public final class WebSaves {
 				prevGonePieces.put(path, count);
 			}
 		}
-		if (!beginTx(
-				WebSaves::onTxComplete,
-				() -> onTxFailed(batchChanged, batchGone, prevGoneSnapshot, prevGonePieces))) {
-			return;
-		}
-		activeTxCount++;
+		final LazyTxSink txSink = new LazyTxSink(batchChanged, batchGone, prevGoneSnapshot, prevGonePieces);
 		List<String> unread = null;
 		try {
 			for (String path : changed) {
-				if (!mirror(path)) {
+				if (!mirror(path, txSink)) {
 					if (unread == null) {
 						unread = new ArrayList<>();
 					}
 					unread.add(path);
 				}
+				if (txSink.failedOpen) {
+					return;
+				}
 			}
 			for (String path : gone) {
-				forget(path);
+				forget(path, txSink);
+				if (txSink.failedOpen) {
+					return;
+				}
 			}
 		} finally {
-			endTx();
+			if (txSink.opened) {
+				endTx();
+			}
 		}
 		if (doFullWalk) {
 			if (unread != null) {
@@ -399,6 +469,7 @@ public final class WebSaves {
 				fullDirtyPaths.add(path);
 				dirtyPieces.remove(path);
 			}
+			dirtyEpoch++;
 			mutationCounter++;
 		} else {
 			lastFlushedMutation = seenMutation;
@@ -413,10 +484,12 @@ public final class WebSaves {
 		candidates.addAll(dirtyPieces.keySet());
 		candidates.addAll(fullDirtyPaths);
 		VirtualFileSystem vfs = fs();
+		boolean removedStale = false;
 		for (String path : candidates) {
 			if (!mirrored(path)) {
 				dirtyPieces.remove(path);
 				fullDirtyPaths.remove(path);
+				removedStale = true;
 				continue;
 			}
 			VirtualFile f = vfs.getFile(path);
@@ -429,7 +502,11 @@ public final class WebSaves {
 			} else {
 				dirtyPieces.remove(path);
 				fullDirtyPaths.remove(path);
+				removedStale = true;
 			}
+		}
+		if (removedStale) {
+			dirtyEpoch++;
 		}
 	}
 
@@ -452,6 +529,7 @@ public final class WebSaves {
 		}
 		txFailCount++;
 		needsFullWalk = true;
+		dirtyEpoch++;
 		mutationCounter++;
 		for (String path : batchChanged) {
 			snapshot.remove(path);
@@ -544,6 +622,7 @@ public final class WebSaves {
 					fullDirtyPaths.remove(path);
 				}
 			}
+			dirtyEpoch++;
 		} finally {
 			evictingFromVfs = prevEvicting;
 		}
@@ -619,7 +698,8 @@ public final class WebSaves {
 		restoringWorlds.put(worldId, waiters);
 		final long start = System.currentTimeMillis();
 		final RestoreSession session = new RestoreSession(true, true, worldId);
-		restoreWorldPrefix(SAVES + "/" + worldId, session::accept, ok -> {
+		final int stagePtr = (int) ensureLinearStage();
+		restoreWorldPrefix(SAVES + "/" + worldId, stagePtr, session::accept, ok -> {
 			if (ok) {
 				session.finishActive();
 				evictedRegionWorlds.remove(worldId);
@@ -790,14 +870,14 @@ public final class WebSaves {
 			this.targetWorldId = targetWorldId;
 		}
 
-		void accept(final String key, final Int8Array data, final int hintMaxPiece) {
+		void accept(final String key, final Int8Array data, final int hintMaxPiece, final int stagedLen) {
 			try {
 				int index = pieceIndex(key);
 				String path = index < 0 ? key : piecePath(key);
 				if (path == null || !mirrored(path)) {
 					return;
 				}
-				if (data == null) {
+				if (stagedLen == -2 || (stagedLen < 0 && data == null)) {
 					if (!onlyWorldRegions && lazyRegionRestore && isAnyWorldRegionPath(path)) {
 						String wid = worldIdOf(path);
 						if (wid != null) {
@@ -817,21 +897,36 @@ public final class WebSaves {
 					}
 					return;
 				}
-				byte[] bytes = data.copyToJavaArray();
+				final byte[] bytes;
+				final int len;
+				final long stagedPtr;
+				if (stagedLen >= 0 && linearStagePtr != 0L && stagedLen <= PIECE) {
+					if (stagedLen > 0) {
+						copyLinearToBytes(linearStagePtr, pieceBuffer, stagedLen);
+					}
+					bytes = pieceBuffer;
+					len = stagedLen;
+					stagedPtr = linearStagePtr;
+				} else {
+					bytes = data.copyToJavaArray();
+					len = bytes.length;
+					stagedPtr = 0L;
+				}
 				boolean prevRestoring = restoringFromStore;
 				restoringFromStore = true;
 				try {
 					if (index < 0) {
 						finishActive();
-						writeFileFast(path, bytes);
+						writeFileFast(path, bytes, len);
 						// Legacy un-pieced key: keep pieceHashes absent so first write migrates and removes legacy key.
+						legacyKeys.add(path);
 						pieceHashes.remove(path);
 						mirroredSizes.remove(path);
 						if (recordSnapshot) {
 							recordFileSnapshot(path);
 						}
 					} else {
-						acceptPiece(path, index, bytes, hintMaxPiece);
+						acceptPiece(path, index, bytes, len, hintMaxPiece, stagedPtr);
 					}
 				} finally {
 					restoringFromStore = prevRestoring;
@@ -844,22 +939,28 @@ public final class WebSaves {
 
 		private void acceptPiece(final String path, final int index, final byte[] bytes, final int hintMaxPiece)
 				throws IOException {
+			acceptPiece(path, index, bytes, bytes.length, hintMaxPiece, 0L);
+		}
+
+		private void acceptPiece(
+				final String path, final int index, final byte[] bytes, final int len,
+				final int hintMaxPiece, final long stagedPtr) throws IOException {
 			if (!path.equals(activePath)) {
 				finishActive();
 				openActive(path, index, hintMaxPiece);
 			}
 			int offset = index * PIECE;
-			int need = offset + bytes.length;
+			int need = offset + len;
 			if (need > activeSize) {
 				activeAccessor.resize(need);
 				activeSize = need;
 			}
 			activeAccessor.seek(offset);
-			activeAccessor.write(bytes, 0, bytes.length);
+			activeAccessor.write(bytes, 0, len);
 			if (need > activeMaxEnd) {
 				activeMaxEnd = need;
 			}
-			if (bytes.length > PIECE) {
+			if (len > PIECE) {
 				activeInvalid = true;
 			} else if (!activeInvalid) {
 				ensureHashCapacity(index);
@@ -871,11 +972,15 @@ public final class WebSaves {
 					if (index > activeMaxIndex) {
 						activeMaxIndex = index;
 					}
-					if (bytes.length < PIECE) {
+					if (len < PIECE) {
 						activeShortCount++;
 						activeShortIndex = index;
 					}
-					hashPiece(bytes, bytes.length, activeHashes, index);
+					if (stagedPtr != 0L) {
+						hashPieceFromStaged(stagedPtr, bytes, len, activeHashes, index);
+					} else {
+						hashPiece(bytes, len, activeHashes, index);
+					}
 				}
 			} else if (index > activeMaxIndex) {
 				activeMaxIndex = index;
@@ -979,14 +1084,14 @@ public final class WebSaves {
 			activeSeen = null;
 		}
 
-		private void writeFileFast(final String path, final byte[] bytes) throws IOException {
+		private void writeFileFast(final String path, final byte[] bytes, final int len) throws IOException {
 			VirtualFileAccessor accessor = openForWriteFast(path);
 			try {
 				if (accessor.size() > 0) {
 					accessor.resize(0);
 				}
 				accessor.seek(0);
-				accessor.write(bytes, 0, bytes.length);
+				accessor.write(bytes, 0, len);
 			} finally {
 				close(accessor);
 			}
@@ -1025,10 +1130,6 @@ public final class WebSaves {
 
 	private static final byte[] pieceBuffer = new byte[PIECE];
 
-	private static boolean mirror(final String path) {
-		return mirror(path, IDB_SINK);
-	}
-
 	static boolean mirror(final String path, final PieceSink sink) {
 		VirtualFileAccessor accessor = fs().getFile(path).createAccessor(true, false, false);
 		if (accessor == null) {
@@ -1043,8 +1144,11 @@ public final class WebSaves {
 			}
 			int pieces = pieceCount(size);
 			int[] was = pieceHashes.get(path);
-			if (was == null) {
+			if (was == null && (restoreState != 2 || legacyKeys.remove(path))) {
 				sink.remove(path);
+				if (sink instanceof LazyTxSink && ((LazyTxSink) sink).failedOpen) {
+					return false;
+				}
 			}
 			int prevPieces = was == null ? 0 : was.length / 2;
 			Integer prevSize = mirroredSizes.get(path);
@@ -1085,11 +1189,17 @@ public final class WebSaves {
 			int had = Math.max(prevPieces, restored == null ? 0 : restored);
 			for (int i = pieces; i < had; i++) {
 				sink.remove(pieceKey(path, i));
+				if (sink instanceof LazyTxSink && ((LazyTxSink) sink).failedOpen) {
+					return false;
+				}
 			}
 			pieceHashes.put(path, now);
 			mirroredSizes.put(path, size);
-			dirtyPieces.remove(path);
-			fullDirtyPaths.remove(path);
+			boolean clearedDirty = dirtyPieces.remove(path) != null;
+			clearedDirty |= fullDirtyPaths.remove(path);
+			if (clearedDirty) {
+				dirtyEpoch++;
+			}
 			return true;
 		} finally {
 			close(accessor);
@@ -1107,6 +1217,26 @@ public final class WebSaves {
 		int len = Math.min(PIECE, Math.max(0, size - i * PIECE));
 		if (!readInto(accessor, i * PIECE, len)) {
 			return false;
+		}
+		if (sink instanceof LazyTxSink) {
+			LazyTxSink txSink = (LazyTxSink) sink;
+			long stagePtr = ensureLinearStage();
+			if (stagePtr != 0L) {
+				if (len > 0) {
+					copyBytesToLinear(pieceBuffer, stagePtr, len);
+				}
+				hashPieceFromStaged(stagePtr, pieceBuffer, len, now, i);
+				if (pieceChanged(was, now, i)) {
+					return txSink.putLinear(pieceKey(path, i), (int) stagePtr, len);
+				}
+				return true;
+			}
+			hashPiece(pieceBuffer, len, now, i);
+			if (pieceChanged(was, now, i)) {
+				txSink.put(pieceKey(path, i), pieceBuffer, len);
+				return !txSink.failedOpen;
+			}
+			return true;
 		}
 		hashPiece(pieceBuffer, len, now, i);
 		if (pieceChanged(was, now, i)) {
@@ -1132,16 +1262,16 @@ public final class WebSaves {
 		}
 	}
 
-	private static void forget(final String path) {
-		forget(path, IDB_SINK);
-	}
-
 	static void forget(final String path, final PieceSink sink) {
+		legacyKeys.remove(path);
 		sink.remove(path);
 		int[] was = pieceHashes.remove(path);
 		mirroredSizes.remove(path);
-		dirtyPieces.remove(path);
-		fullDirtyPaths.remove(path);
+		boolean clearedDirty = dirtyPieces.remove(path) != null;
+		clearedDirty |= fullDirtyPaths.remove(path);
+		if (clearedDirty) {
+			dirtyEpoch++;
+		}
 		Integer restored = restoredPieces.remove(path);
 		int pieces = Math.max(was == null ? 0 : was.length / 2, restored == null ? 0 : restored);
 		for (int i = 0; i < pieces; i++) {
@@ -1185,7 +1315,53 @@ public final class WebSaves {
 		return Math.max(1, (size + PIECE - 1) / PIECE);
 	}
 
+	private static long ensureLinearStage() {
+		if (!org.lwjgl.system.MemoryUtil.LINEAR || !hasTeavmMemory()) {
+			return 0L;
+		}
+		if (linearStagePtr == 0L) {
+			linearStagePtr = org.lwjgl.system.MemoryUtil.nmemAlloc((long) PIECE);
+		}
+		return linearStagePtr;
+	}
+
+	private static boolean useSimdHash() {
+		if (hashMode == 0) {
+			if (org.lwjgl.system.MemoryUtil.LINEAR && hasTeavmMemory() && hasSimdXxHash()) {
+				hashMode = 1;
+			} else {
+				hashMode = 2;
+			}
+		}
+		return hashMode == 1;
+	}
+
+	private static void hashPieceFromStaged(
+			final long stagePtr, final byte[] buf, final int len, final int[] out, final int index) {
+		if (len >= SIMD_HASH_MIN_LEN && useSimdHash()) {
+			int ptr = (int) stagePtr;
+			out[index * 2] = jsXxHash32(ptr, len, XXH_SEED_1);
+			out[index * 2 + 1] = jsXxHash32(ptr, len, XXH_SEED_2);
+			return;
+		}
+		hashPieceJava(buf, len, out, index);
+	}
+
 	static void hashPiece(final byte[] buf, final int len, final int[] out, final int index) {
+		if (len >= SIMD_HASH_MIN_LEN && len <= PIECE && useSimdHash()) {
+			long stagePtr = ensureLinearStage();
+			if (stagePtr != 0L) {
+				copyBytesToLinear(buf, stagePtr, len);
+				int ptr = (int) stagePtr;
+				out[index * 2] = jsXxHash32(ptr, len, XXH_SEED_1);
+				out[index * 2 + 1] = jsXxHash32(ptr, len, XXH_SEED_2);
+				return;
+			}
+		}
+		hashPieceJava(buf, len, out, index);
+	}
+
+	private static void hashPieceJava(final byte[] buf, final int len, final int[] out, final int index) {
 		int h1 = 0x811c9dc5 ^ len;
 		int h2 = 0x01000193 + len * 0x9e3779b1;
 		int at = 0;
@@ -1233,6 +1409,74 @@ public final class WebSaves {
 		out[index * 2 + 1] = h2 ^ (h1 >>> 1);
 	}
 
+	private static void copyBytesToLinear(final byte[] src, final long dstPtr, final int len) {
+		int i = 0;
+		int limit8 = len & ~7;
+		long p = dstPtr;
+		while (i < limit8) {
+			int lo = (src[i] & 0xFF)
+				| ((src[i + 1] & 0xFF) << 8)
+				| ((src[i + 2] & 0xFF) << 16)
+				| ((src[i + 3] & 0xFF) << 24);
+			int hi = (src[i + 4] & 0xFF)
+				| ((src[i + 5] & 0xFF) << 8)
+				| ((src[i + 6] & 0xFF) << 16)
+				| ((src[i + 7] & 0xFF) << 24);
+			org.lwjgl.system.MemoryUtil.memPutLong(p, (lo & 0xFFFFFFFFL) | (((long) hi) << 32));
+			p += 8L;
+			i += 8;
+		}
+		if (i + 4 <= len) {
+			int word = (src[i] & 0xFF)
+				| ((src[i + 1] & 0xFF) << 8)
+				| ((src[i + 2] & 0xFF) << 16)
+				| ((src[i + 3] & 0xFF) << 24);
+			org.lwjgl.system.MemoryUtil.memPutInt(p, word);
+			p += 4L;
+			i += 4;
+		}
+		while (i < len) {
+			org.lwjgl.system.MemoryUtil.memPutByte(p, src[i]);
+			p += 1L;
+			i++;
+		}
+	}
+
+	private static void copyLinearToBytes(final long srcPtr, final byte[] dst, final int len) {
+		int i = 0;
+		int limit8 = len & ~7;
+		long p = srcPtr;
+		while (i < limit8) {
+			long v = org.lwjgl.system.MemoryUtil.memGetLong(p);
+			int lo = (int) v;
+			int hi = (int) (v >>> 32);
+			dst[i] = (byte) lo;
+			dst[i + 1] = (byte) (lo >>> 8);
+			dst[i + 2] = (byte) (lo >>> 16);
+			dst[i + 3] = (byte) (lo >>> 24);
+			dst[i + 4] = (byte) hi;
+			dst[i + 5] = (byte) (hi >>> 8);
+			dst[i + 6] = (byte) (hi >>> 16);
+			dst[i + 7] = (byte) (hi >>> 24);
+			p += 8L;
+			i += 8;
+		}
+		if (i + 4 <= len) {
+			int word = org.lwjgl.system.MemoryUtil.memGetInt(p);
+			dst[i] = (byte) word;
+			dst[i + 1] = (byte) (word >>> 8);
+			dst[i + 2] = (byte) (word >>> 16);
+			dst[i + 3] = (byte) (word >>> 24);
+			p += 4L;
+			i += 4;
+		}
+		while (i < len) {
+			dst[i] = org.lwjgl.system.MemoryUtil.memGetByte(p);
+			p += 1L;
+			i++;
+		}
+	}
+
 	static void installFsTracker() {
 		VirtualFileSystem current = VirtualFileSystemProvider.getInstance();
 		if (current != null && !(current instanceof TrackingVirtualFileSystem)) {
@@ -1267,7 +1511,11 @@ public final class WebSaves {
 			bits = new BitSet(lastPiece + 1);
 			dirtyPieces.put(norm, bits);
 		}
-		bits.set(firstPiece, lastPiece + 1);
+		if (firstPiece == lastPiece) {
+			bits.set(firstPiece);
+		} else {
+			bits.set(firstPiece, lastPiece + 1);
+		}
 	}
 
 	public static void markFullDirty(final String path) {
@@ -1280,12 +1528,15 @@ public final class WebSaves {
 		}
 		mutationCounter++;
 		fullDirtyPaths.add(norm);
-		dirtyPieces.remove(norm);
+		if (dirtyPieces.remove(norm) != null) {
+			dirtyEpoch++;
+		}
 	}
 
 	static void markAllFullDirty() {
 		mutationCounter++;
 		needsFullWalk = true;
+		dirtyEpoch++;
 		fullDirtyPaths.addAll(dirtyPieces.keySet());
 		dirtyPieces.clear();
 		fullDirtyPaths.addAll(pieceHashes.keySet());
@@ -1298,8 +1549,14 @@ public final class WebSaves {
 		dirtyPieces.clear();
 		fullDirtyPaths.clear();
 		restoredPieces.clear();
+		legacyKeys.clear();
 		mutationCounter = 0;
 		lastFlushedMutation = -1;
+		dirtyEpoch++;
+		hashMode = 0;
+		roots = ROOTS;
+		rootPrefixes = CANDIDATE_PREFIXES;
+		split = false;
 		lastFlushMs = 0L;
 		lastFullWalkMs = 0L;
 		needsFullWalk = false;
@@ -1323,6 +1580,7 @@ public final class WebSaves {
 		}
 		Set<String> already = changed.size() > 8 ? new HashSet<>(changed) : null;
 		List<String> stale = null;
+		boolean removedStale = false;
 		for (String path : dirtyPieces.keySet()) {
 			if (current.containsKey(path)) {
 				if (already != null ? already.add(path) : !changed.contains(path)) {
@@ -1339,6 +1597,7 @@ public final class WebSaves {
 			for (String path : stale) {
 				dirtyPieces.remove(path);
 			}
+			removedStale = true;
 			stale.clear();
 		}
 		for (String path : fullDirtyPaths) {
@@ -1357,12 +1616,16 @@ public final class WebSaves {
 			for (String path : stale) {
 				fullDirtyPaths.remove(path);
 			}
+			removedStale = true;
+		}
+		if (removedStale) {
+			dirtyEpoch++;
 		}
 	}
 
 	static boolean isCandidateRoot(final String path) {
-		for (String root : ROOTS) {
-			if (path.startsWith(root + "/")) {
+		for (String prefix : CANDIDATE_PREFIXES) {
+			if (path.startsWith(prefix)) {
 				return true;
 			}
 		}
@@ -1570,10 +1833,67 @@ public final class WebSaves {
 	private static final class TrackingVirtualFileAccessor implements VirtualFileAccessor {
 		private final VirtualFileAccessor delegate;
 		private final String path;
+		private int cachedEpoch = -1;
+		private boolean cachedMirrored;
+		private boolean cachedFullDirty;
+		private BitSet cachedBits;
 
 		TrackingVirtualFileAccessor(final VirtualFileAccessor delegate, final String path) {
 			this.delegate = delegate;
 			this.path = path;
+		}
+
+		private void markNormalizedDirtyBounds(final int startOffset, final long endOffsetExclusive) {
+			if (endOffsetExclusive <= startOffset) {
+				return;
+			}
+			int firstPiece = startOffset / PIECE;
+			int lastPiece = (int) ((endOffsetExclusive - 1L) / PIECE);
+			if (this.cachedEpoch == dirtyEpoch) {
+				if (!this.cachedMirrored) {
+					return;
+				}
+				mutationCounter++;
+				if (this.cachedFullDirty) {
+					return;
+				}
+				if (firstPiece == lastPiece) {
+					if (!this.cachedBits.get(firstPiece)) {
+						this.cachedBits.set(firstPiece);
+					}
+				} else {
+					this.cachedBits.set(firstPiece, lastPiece + 1);
+				}
+				return;
+			}
+			boolean isMir = mirrored(this.path);
+			this.cachedMirrored = isMir;
+			if (!isMir) {
+				this.cachedFullDirty = false;
+				this.cachedBits = null;
+				this.cachedEpoch = dirtyEpoch;
+				return;
+			}
+			mutationCounter++;
+			if (fullDirtyPaths.contains(this.path)) {
+				this.cachedFullDirty = true;
+				this.cachedBits = null;
+				this.cachedEpoch = dirtyEpoch;
+				return;
+			}
+			BitSet bits = dirtyPieces.get(this.path);
+			if (bits == null) {
+				bits = new BitSet(lastPiece + 1);
+				dirtyPieces.put(this.path, bits);
+			}
+			if (firstPiece == lastPiece) {
+				bits.set(firstPiece);
+			} else {
+				bits.set(firstPiece, lastPiece + 1);
+			}
+			this.cachedFullDirty = false;
+			this.cachedBits = bits;
+			this.cachedEpoch = dirtyEpoch;
 		}
 
 		@Override
@@ -1592,9 +1912,9 @@ public final class WebSaves {
 			if (length > 0) {
 				int rangeStart = Math.max(0, Math.min(start, prevSize));
 				long rangeEnd = (long) start + (long) length;
-				markDirtyBounds(this.path, rangeStart, rangeEnd);
+				markNormalizedDirtyBounds(rangeStart, rangeEnd);
 			} else if (start > prevSize) {
-				markDirtyBounds(this.path, Math.max(0, prevSize), (long) start);
+				markNormalizedDirtyBounds(Math.max(0, prevSize), (long) start);
 			}
 		}
 
@@ -1629,10 +1949,10 @@ public final class WebSaves {
 				if (size <= 0) {
 					markFullDirty(this.path);
 				} else {
-					markDirtyBounds(this.path, Math.max(0, size - 1), (long) prevSize);
+					markNormalizedDirtyBounds(Math.max(0, size - 1), (long) prevSize);
 				}
 			} else if (size > prevSize) {
-				markDirtyBounds(this.path, Math.max(0, prevSize), (long) size);
+				markNormalizedDirtyBounds(Math.max(0, prevSize), (long) size);
 			}
 		}
 
@@ -1674,6 +1994,7 @@ public final class WebSaves {
 		snapshot.clear();
 		dirtyPieces.clear();
 		fullDirtyPaths.clear();
+		dirtyEpoch++;
 		for (String root : roots) {
 			walk(root, snapshot);
 		}
@@ -1819,7 +2140,7 @@ public final class WebSaves {
 
 	@JSFunctor
 	private interface EntryHandler extends JSObject {
-		void entry(String path, Int8Array data, int hintMaxPiece);
+		void entry(String path, Int8Array data, int hintMaxPiece, int stagedLen);
 	}
 
 	@JSFunctor
@@ -1832,7 +2153,7 @@ public final class WebSaves {
 		void run();
 	}
 
-	@JSBody(params = {"name", "schema", "wipe", "rootsSpec", "lazyRegions", "onEntry", "onDone"}, script = ""
+	@JSBody(params = {"name", "schema", "wipe", "rootsSpec", "lazyRegions", "stagePtr", "onEntry", "onDone"}, script = ""
 		+ "var settled = false;"
 		+ "var timerId = 0;"
 		+ "var finish = function(ok) { if (settled) { return; }"
@@ -1885,6 +2206,22 @@ public final class WebSaves {
 		+ "  if (sl <= 7 || sl + 1 >= p.length) { return null; }"
 		+ "  return isRegionRel(p.substring(sl + 1)) ? p.substring(7, sl) : null;"
 		+ "};"
+		+ "var sPtr = stagePtr >>> 0;"
+		+ "var deliverValue = function(k, val, hm) {"
+		+ "  if (!val) { return; }"
+		+ "  var src = ArrayBuffer.isView(val)"
+		+ "    ? new Uint8Array(val.buffer, val.byteOffset, val.byteLength)"
+		+ "    : new Uint8Array(val);"
+		+ "  var vlen = src.byteLength | 0;"
+		+ "  if (sPtr !== 0 && vlen <= 262144 && globalThis.__teavmMemory && globalThis.__teavmMemory.buffer) {"
+		+ "    if (vlen > 0) {"
+		+ "      new Uint8Array(globalThis.__teavmMemory.buffer, sPtr, vlen).set(src);"
+		+ "    }"
+		+ "    try { onEntry(k, null, hm, vlen); } catch (e) { console.error(e); }"
+		+ "  } else {"
+		+ "    try { onEntry(k, new Int8Array(src.buffer, src.byteOffset, vlen), hm, -1); } catch (e) { console.error(e); }"
+		+ "  }"
+		+ "};"
 		+ "try {"
 		+ "  if (!globalThis.indexedDB) { fail(); return; }"
 		+ "  if (wipe) { globalThis.indexedDB.deleteDatabase(name); }"
@@ -1921,16 +2258,59 @@ public final class WebSaves {
 		+ "      }"
 		+ "      var skippedWorlds = Object.create(null);"
 		+ "      var scanIndex = 0;"
+		+ "      var advanceRange = function() {"
+		+ "        if (ranges.length && scanIndex < ranges.length) { scanNext(); } else { finish(true); }"
+		+ "      };"
+		+ "      var fetchBatch = function(fetchKeys, maxByPath) {"
+		+ "        var total = fetchKeys.length;"
+		+ "        if (!total) { advanceRange(); return; }"
+		+ "        var pos = 0;"
+		+ "        var nextWindow = function() {"
+		+ "          if (settled) { return; }"
+		+ "          if (pos >= total) { advanceRange(); return; }"
+		+ "          touch();"
+		+ "          var end = pos + 16;"
+		+ "          if (end > total) { end = total; }"
+		+ "          var remaining = end - pos;"
+		+ "          for (var wi = pos; wi < end; wi++) {"
+		+ "            (function(fk) {"
+		+ "              var hm = -1;"
+		+ "              if (maxByPath && typeof fk === 'string' && fk.charCodeAt(0) === 1) {"
+		+ "                var sp = fk.lastIndexOf('\\u0001');"
+		+ "                if (sp > 1) {"
+		+ "                  var mv = maxByPath[fk.substring(1, sp)];"
+		+ "                  if (typeof mv === 'number') { hm = mv; }"
+		+ "                }"
+		+ "              }"
+		+ "              var gr = os.get(fk);"
+		+ "              gr.onsuccess = function() {"
+		+ "                if (settled) { return; }"
+		+ "                touch();"
+		+ "                deliverValue(fk, gr.result, hm);"
+		+ "                touch();"
+		+ "                if (--remaining === 0) { nextWindow(); }"
+		+ "              };"
+		+ "              gr.onerror = function() {"
+		+ "                if (settled) { return; }"
+		+ "                touch();"
+		+ "                if (--remaining === 0) { nextWindow(); }"
+		+ "              };"
+		+ "            })(fetchKeys[wi]);"
+		+ "          }"
+		+ "          pos = end;"
+		+ "        };"
+		+ "        nextWindow();"
+		+ "      };"
 		+ "      var runCursor = function(rangeObj, maxByPath) {"
 		+ "        if (settled) { return; }"
 		+ "        touch();"
 		+ "        var cur = rangeObj ? os.openCursor(rangeObj) : os.openCursor();"
-		+ "        cur.onerror = function() { touch(); if (ranges.length && scanIndex < ranges.length) { scanNext(); } else { finish(true); } };"
+		+ "        cur.onerror = function() { touch(); advanceRange(); };"
 		+ "        cur.onsuccess = function() {"
 		+ "          if (settled) { return; }"
 		+ "          touch();"
 		+ "          var c = cur.result;"
-		+ "          if (!c) { if (ranges.length && scanIndex < ranges.length) { scanNext(); } else { finish(true); } return; }"
+		+ "          if (!c) { advanceRange(); return; }"
 		+ "          var k = c.key;"
 		+ "          var p = k;"
 		+ "          var hm = -1;"
@@ -1949,14 +2329,14 @@ public final class WebSaves {
 		+ "            if (rw !== null) {"
 		+ "              if (!skippedWorlds[rw]) {"
 		+ "                skippedWorlds[rw] = 1;"
-		+ "                try { onEntry(k, null, -1); } catch (e) { console.error(e); }"
+		+ "                try { onEntry(k, null, -1, -2); } catch (e) { console.error(e); }"
 		+ "              }"
 		+ "              touch();"
 		+ "              c.continue();"
 		+ "              return;"
 		+ "            }"
 		+ "          }"
-		+ "          try { onEntry(k, new Int8Array(c.value), hm); } catch (e) { console.error(e); }"
+		+ "          deliverValue(k, c.value, hm);"
 		+ "          touch();"
 		+ "          c.continue();"
 		+ "        };"
@@ -1967,29 +2347,45 @@ public final class WebSaves {
 		+ "        if (!ranges.length) { runCursor(null, null); return; }"
 		+ "        if (scanIndex >= ranges.length) { finish(true); return; }"
 		+ "        var item = ranges[scanIndex++];"
-		+ "        if (item.pieced && typeof os.getAllKeys === 'function') {"
+		+ "        if (typeof os.getAllKeys === 'function') {"
 		+ "          var kr = os.getAllKeys(item.range);"
 		+ "          kr.onerror = function() { touch(); runCursor(item.range, null); };"
 		+ "          kr.onsuccess = function() {"
 		+ "            if (settled) { return; }"
 		+ "            touch();"
 		+ "            var keys = kr.result;"
-		+ "            var maxByPath = Object.create(null);"
-		+ "            if (keys && keys.length) {"
-		+ "              for (var ki = 0; ki < keys.length; ki++) {"
-		+ "                var kk = keys[ki];"
-		+ "                if (typeof kk !== 'string' || kk.charCodeAt(0) !== 1) { continue; }"
+		+ "            if (!keys || !keys.length) { advanceRange(); return; }"
+		+ "            var fetchKeys = [];"
+		+ "            var maxByPath = item.pieced ? Object.create(null) : null;"
+		+ "            for (var ki = 0; ki < keys.length; ki++) {"
+		+ "              var kk = keys[ki];"
+		+ "              if (typeof kk !== 'string') { continue; }"
+		+ "              var pp = kk;"
+		+ "              var idx = -1;"
+		+ "              if (item.pieced) {"
+		+ "                if (kk.charCodeAt(0) !== 1) { continue; }"
 		+ "                var sp2 = kk.lastIndexOf('\\u0001');"
 		+ "                if (sp2 <= 1) { continue; }"
-		+ "                var pp = kk.substring(1, sp2);"
-		+ "                if (lazyRegions && regionWorldOf(pp) !== null) { continue; }"
-		+ "                var idx = parseInt(kk.substring(sp2 + 1), 10);"
-		+ "                if (!(idx >= 0)) { continue; }"
+		+ "                pp = kk.substring(1, sp2);"
+		+ "                idx = parseInt(kk.substring(sp2 + 1), 10);"
+		+ "              }"
+		+ "              if (lazyRegions) {"
+		+ "                var rw2 = regionWorldOf(pp);"
+		+ "                if (rw2 !== null) {"
+		+ "                  if (!skippedWorlds[rw2]) {"
+		+ "                    skippedWorlds[rw2] = 1;"
+		+ "                    try { onEntry(kk, null, -1, -2); } catch (e) { console.error(e); }"
+		+ "                  }"
+		+ "                  continue;"
+		+ "                }"
+		+ "              }"
+		+ "              fetchKeys.push(kk);"
+		+ "              if (maxByPath && idx >= 0) {"
 		+ "                var prev = maxByPath[pp];"
 		+ "                if (prev === undefined || idx > prev) { maxByPath[pp] = idx; }"
 		+ "              }"
 		+ "            }"
-		+ "            runCursor(item.range, maxByPath);"
+		+ "            fetchBatch(fetchKeys, maxByPath);"
 		+ "          };"
 		+ "        } else {"
 		+ "          runCursor(item.range, null);"
@@ -2000,10 +2396,10 @@ public final class WebSaves {
 		+ "  };"
 		+ "} catch (e) { fail(); }")
 	private static native void openAndRestore(
-		String name, int schema, boolean wipe, String rootsSpec, boolean lazyRegions,
+		String name, int schema, boolean wipe, String rootsSpec, boolean lazyRegions, int stagePtr,
 		EntryHandler onEntry, DoneHandler onDone);
 
-	@JSBody(params = {"worldPrefix", "onEntry", "onDone"}, script = ""
+	@JSBody(params = {"worldPrefix", "stagePtr", "onEntry", "onDone"}, script = ""
 		+ "var settled = false;"
 		+ "var timerId = 0;"
 		+ "var finish = function(ok) { if (settled) { return; }"
@@ -2037,6 +2433,22 @@ public final class WebSaves {
 		+ "  }"
 		+ "  return false;"
 		+ "};"
+		+ "var sPtr = stagePtr >>> 0;"
+		+ "var deliverValue = function(k, val, hm) {"
+		+ "  if (!val) { return; }"
+		+ "  var src = ArrayBuffer.isView(val)"
+		+ "    ? new Uint8Array(val.buffer, val.byteOffset, val.byteLength)"
+		+ "    : new Uint8Array(val);"
+		+ "  var vlen = src.byteLength | 0;"
+		+ "  if (sPtr !== 0 && vlen <= 262144 && globalThis.__teavmMemory && globalThis.__teavmMemory.buffer) {"
+		+ "    if (vlen > 0) {"
+		+ "      new Uint8Array(globalThis.__teavmMemory.buffer, sPtr, vlen).set(src);"
+		+ "    }"
+		+ "    try { onEntry(k, null, hm, vlen); } catch (e) { console.error(e); }"
+		+ "  } else {"
+		+ "    try { onEntry(k, new Int8Array(src.buffer, src.byteOffset, vlen), hm, -1); } catch (e) { console.error(e); }"
+		+ "  }"
+		+ "};"
 		+ "try {"
 		+ "  var db = globalThis.__minecraftDb;"
 		+ "  if (!db || typeof IDBKeyRange === 'undefined' || typeof IDBKeyRange.bound !== 'function') { finish(false); return; }"
@@ -2048,16 +2460,59 @@ public final class WebSaves {
 		+ "    {range: IDBKeyRange.bound(p2, '\\u0001' + worldPrefix + '0', false, true), pieced: true}"
 		+ "  ];"
 		+ "  var scanIndex = 0;"
+		+ "  var advanceRange = function() {"
+		+ "    if (scanIndex < ranges.length) { scanNext(); } else { finish(true); }"
+		+ "  };"
+		+ "  var fetchBatch = function(fetchKeys, maxByPath) {"
+		+ "    var total = fetchKeys.length;"
+		+ "    if (!total) { advanceRange(); return; }"
+		+ "    var pos = 0;"
+		+ "    var nextWindow = function() {"
+		+ "      if (settled) { return; }"
+		+ "      if (pos >= total) { advanceRange(); return; }"
+		+ "      touch();"
+		+ "      var end = pos + 16;"
+		+ "      if (end > total) { end = total; }"
+		+ "      var remaining = end - pos;"
+		+ "      for (var wi = pos; wi < end; wi++) {"
+		+ "        (function(fk) {"
+		+ "          var hm = -1;"
+		+ "          if (maxByPath && typeof fk === 'string' && fk.charCodeAt(0) === 1) {"
+		+ "            var sp = fk.lastIndexOf('\\u0001');"
+		+ "            if (sp > 1) {"
+		+ "              var mv = maxByPath[fk.substring(1, sp)];"
+		+ "              if (typeof mv === 'number') { hm = mv; }"
+		+ "            }"
+		+ "          }"
+		+ "          var gr = os.get(fk);"
+		+ "          gr.onsuccess = function() {"
+		+ "            if (settled) { return; }"
+		+ "            touch();"
+		+ "            deliverValue(fk, gr.result, hm);"
+		+ "            touch();"
+		+ "            if (--remaining === 0) { nextWindow(); }"
+		+ "          };"
+		+ "          gr.onerror = function() {"
+		+ "            if (settled) { return; }"
+		+ "            touch();"
+		+ "            if (--remaining === 0) { nextWindow(); }"
+		+ "          };"
+		+ "        })(fetchKeys[wi]);"
+		+ "      }"
+		+ "      pos = end;"
+		+ "    };"
+		+ "    nextWindow();"
+		+ "  };"
 		+ "  var runCursor = function(rangeObj, maxByPath) {"
 		+ "    if (settled) { return; }"
 		+ "    touch();"
 		+ "    var cur = os.openCursor(rangeObj);"
-		+ "    cur.onerror = function() { touch(); if (scanIndex < ranges.length) { scanNext(); } else { finish(true); } };"
+		+ "    cur.onerror = function() { touch(); advanceRange(); };"
 		+ "    cur.onsuccess = function() {"
 		+ "      if (settled) { return; }"
 		+ "      touch();"
 		+ "      var c = cur.result;"
-		+ "      if (!c) { if (scanIndex < ranges.length) { scanNext(); } else { finish(true); } return; }"
+		+ "      if (!c) { advanceRange(); return; }"
 		+ "      var k = c.key;"
 		+ "      var p = k;"
 		+ "      var hm = -1;"
@@ -2072,7 +2527,7 @@ public final class WebSaves {
 		+ "        }"
 		+ "      }"
 		+ "      if (p.indexOf(p1) === 0 && isRegionRel(p.substring(p1.length))) {"
-		+ "        try { onEntry(k, new Int8Array(c.value), hm); } catch (e) { console.error(e); }"
+		+ "        deliverValue(k, c.value, hm);"
 		+ "      }"
 		+ "      touch();"
 		+ "      c.continue();"
@@ -2083,29 +2538,36 @@ public final class WebSaves {
 		+ "    touch();"
 		+ "    if (scanIndex >= ranges.length) { finish(true); return; }"
 		+ "    var item = ranges[scanIndex++];"
-		+ "    if (item.pieced && typeof os.getAllKeys === 'function') {"
+		+ "    if (typeof os.getAllKeys === 'function') {"
 		+ "      var kr = os.getAllKeys(item.range);"
 		+ "      kr.onerror = function() { touch(); runCursor(item.range, null); };"
 		+ "      kr.onsuccess = function() {"
 		+ "        if (settled) { return; }"
 		+ "        touch();"
 		+ "        var keys = kr.result;"
-		+ "        var maxByPath = Object.create(null);"
-		+ "        if (keys && keys.length) {"
-		+ "          for (var ki = 0; ki < keys.length; ki++) {"
-		+ "            var kk = keys[ki];"
-		+ "            if (typeof kk !== 'string' || kk.charCodeAt(0) !== 1) { continue; }"
+		+ "        if (!keys || !keys.length) { advanceRange(); return; }"
+		+ "        var fetchKeys = [];"
+		+ "        var maxByPath = item.pieced ? Object.create(null) : null;"
+		+ "        for (var ki = 0; ki < keys.length; ki++) {"
+		+ "          var kk = keys[ki];"
+		+ "          if (typeof kk !== 'string') { continue; }"
+		+ "          var pp = kk;"
+		+ "          var idx = -1;"
+		+ "          if (item.pieced) {"
+		+ "            if (kk.charCodeAt(0) !== 1) { continue; }"
 		+ "            var sp2 = kk.lastIndexOf('\\u0001');"
 		+ "            if (sp2 <= 1) { continue; }"
-		+ "            var pp = kk.substring(1, sp2);"
-		+ "            if (pp.indexOf(p1) !== 0 || !isRegionRel(pp.substring(p1.length))) { continue; }"
-		+ "            var idx = parseInt(kk.substring(sp2 + 1), 10);"
-		+ "            if (!(idx >= 0)) { continue; }"
+		+ "            pp = kk.substring(1, sp2);"
+		+ "            idx = parseInt(kk.substring(sp2 + 1), 10);"
+		+ "          }"
+		+ "          if (pp.indexOf(p1) !== 0 || !isRegionRel(pp.substring(p1.length))) { continue; }"
+		+ "          fetchKeys.push(kk);"
+		+ "          if (maxByPath && idx >= 0) {"
 		+ "            var prev = maxByPath[pp];"
 		+ "            if (prev === undefined || idx > prev) { maxByPath[pp] = idx; }"
 		+ "          }"
 		+ "        }"
-		+ "        runCursor(item.range, maxByPath);"
+		+ "        fetchBatch(fetchKeys, maxByPath);"
 		+ "      };"
 		+ "    } else {"
 		+ "      runCursor(item.range, null);"
@@ -2113,7 +2575,7 @@ public final class WebSaves {
 		+ "  };"
 		+ "  scanNext();"
 		+ "} catch (e) { finish(false); }")
-	private static native void restoreWorldPrefix(String worldPrefix, EntryHandler onEntry, DoneHandler onDone);
+	private static native void restoreWorldPrefix(String worldPrefix, int stagePtr, EntryHandler onEntry, DoneHandler onDone);
 
 	@JSBody(params = {"worldPrefix"}, script = ""
 		+ "var isRegionRel = function(rel) {"
@@ -2130,7 +2592,9 @@ public final class WebSaves {
 		+ "try {"
 		+ "  var db = globalThis.__minecraftDb;"
 		+ "  if (!db || typeof IDBKeyRange === 'undefined' || typeof IDBKeyRange.bound !== 'function') { return; }"
-		+ "  var tx = db.transaction('files', 'readwrite');"
+		+ "  var tx;"
+		+ "  try { tx = db.transaction('files', 'readwrite', {durability: 'relaxed'}); }"
+		+ "  catch (e0) { tx = db.transaction('files', 'readwrite'); }"
 		+ "  tx.onerror = function(e) { if (e && e.preventDefault) { e.preventDefault(); } };"
 		+ "  var os = tx.objectStore('files');"
 		+ "  var p1 = worldPrefix + '/';"
@@ -2138,7 +2602,7 @@ public final class WebSaves {
 		+ "  var ranges = [IDBKeyRange.bound(p1, worldPrefix + '0', false, true), IDBKeyRange.bound(p2, '\\u0001' + worldPrefix + '0', false, true)];"
 		+ "  var idx = 0;"
 		+ "  var next = function() {"
-		+ "    if (idx >= ranges.length) { return; }"
+		+ "    if (idx >= ranges.length) { try { if (typeof tx.commit === 'function') { tx.commit(); } } catch (e) {} return; }"
 		+ "    var rng = ranges[idx++];"
 		+ "    var cur = typeof os.openKeyCursor === 'function' ? os.openKeyCursor(rng) : os.openCursor(rng);"
 		+ "    cur.onerror = function() { next(); };"
@@ -2163,14 +2627,16 @@ public final class WebSaves {
 
 	@JSBody(params = {"onComplete", "onFail"}, script = ""
 		+ "try {"
-		+ "  var db = globalThis.__minecraftDb; if (!db) { globalThis.__minecraftTx = null; return false; }"
-		+ "  var tx = db.transaction('files', 'readwrite');"
+		+ "  var db = globalThis.__minecraftDb; if (!db) { globalThis.__minecraftTx = null; globalThis.__minecraftOs = null; return false; }"
+		+ "  var tx;"
+		+ "  try { tx = db.transaction('files', 'readwrite', {durability: 'relaxed'}); }"
+		+ "  catch (e0) { tx = db.transaction('files', 'readwrite'); }"
 		+ "  var settled = false;"
 		+ "  var handleFail = function(e) {"
 		+ "    if (e && e.preventDefault) { e.preventDefault(); }"
 		+ "    if (settled) { return; }"
 		+ "    settled = true;"
-		+ "    if (globalThis.__minecraftTx === tx) { globalThis.__minecraftTx = null; }"
+		+ "    if (globalThis.__minecraftTx === tx) { globalThis.__minecraftTx = null; globalThis.__minecraftOs = null; }"
 		+ "    if (!globalThis.__minecraftStoreWarned) {"
 		+ "      globalThis.__minecraftStoreWarned = 1;"
 		+ "      console.info('[26.3-web] IndexedDB write failed (quota/abort?); will retry on next flush');"
@@ -2180,50 +2646,111 @@ public final class WebSaves {
 		+ "  tx.oncomplete = function() {"
 		+ "    if (settled) { return; }"
 		+ "    settled = true;"
-		+ "    if (globalThis.__minecraftTx === tx) { globalThis.__minecraftTx = null; }"
+		+ "    if (globalThis.__minecraftTx === tx) { globalThis.__minecraftTx = null; globalThis.__minecraftOs = null; }"
 		+ "    try { if (onComplete) { onComplete(); } } catch (err) {}"
 		+ "  };"
 		+ "  tx.onerror = handleFail;"
 		+ "  tx.onabort = handleFail;"
 		+ "  globalThis.__minecraftTx = tx;"
+		+ "  globalThis.__minecraftOs = tx.objectStore('files');"
 		+ "  return true;"
-		+ "} catch (e) { globalThis.__minecraftTx = null; return false; }")
+		+ "} catch (e) { globalThis.__minecraftTx = null; globalThis.__minecraftOs = null; return false; }")
 	private static native boolean beginTx(TxHandler onComplete, TxHandler onFail);
 
-	@JSBody(params = {}, script = "globalThis.__minecraftTx = null;")
+	@JSBody(params = {}, script = ""
+		+ "var tx = globalThis.__minecraftTx;"
+		+ "globalThis.__minecraftTx = null;"
+		+ "globalThis.__minecraftOs = null;"
+		+ "try { if (tx && typeof tx.commit === 'function') { tx.commit(); } } catch (e) {}")
 	private static native void endTx();
+
+	@JSBody(params = {"path", "ptr", "len"}, script = ""
+		+ "try {"
+		+ "  var os = globalThis.__minecraftOs;"
+		+ "  if (!os) {"
+		+ "    var tx = globalThis.__minecraftTx;"
+		+ "    if (!tx) {"
+		+ "      var db = globalThis.__minecraftDb; if (!db) { return; }"
+		+ "      try { tx = db.transaction('files', 'readwrite', {durability: 'relaxed'}); }"
+		+ "      catch (e0) { tx = db.transaction('files', 'readwrite'); }"
+		+ "      tx.onerror = function(e) {"
+		+ "        if (e && e.preventDefault) { e.preventDefault(); }"
+		+ "        if (!globalThis.__minecraftStoreWarned) {"
+		+ "          globalThis.__minecraftStoreWarned = 1;"
+		+ "          console.info('[26.3-web] IndexedDB write failed (quota?); saves stay in RAM for this session');"
+		+ "        }"
+		+ "      };"
+		+ "    }"
+		+ "    os = tx.objectStore('files');"
+		+ "  }"
+		+ "  var n = len | 0;"
+		+ "  var base = ptr >>> 0;"
+		+ "  var memBuf = globalThis.__teavmMemory.buffer;"
+		+ "  var buf;"
+		+ "  if (n <= 0) {"
+		+ "    buf = new ArrayBuffer(0);"
+		+ "  } else if (typeof SharedArrayBuffer !== 'undefined' && memBuf instanceof SharedArrayBuffer) {"
+		+ "    var cp = new Uint8Array(n);"
+		+ "    cp.set(new Uint8Array(memBuf, base, n));"
+		+ "    buf = cp.buffer;"
+		+ "  } else {"
+		+ "    buf = memBuf.slice(base, base + n);"
+		+ "  }"
+		+ "  os.put(buf, path);"
+		+ "} catch (e) {}")
+	private static native void putFromLinear(String path, int ptr, int len);
 
 	@JSBody(params = {"path", "data"}, script = ""
 		+ "try {"
-		+ "  var tx = globalThis.__minecraftTx;"
-		+ "  if (!tx) {"
-		+ "    var db = globalThis.__minecraftDb; if (!db) { return; }"
-		+ "    tx = db.transaction('files', 'readwrite');"
-		+ "    tx.onerror = function(e) {"
-		+ "      if (e && e.preventDefault) { e.preventDefault(); }"
-		+ "      if (!globalThis.__minecraftStoreWarned) {"
-		+ "        globalThis.__minecraftStoreWarned = 1;"
-		+ "        console.info('[26.3-web] IndexedDB write failed (quota?); saves stay in RAM for this session');"
-		+ "      }"
-		+ "    };"
+		+ "  var os = globalThis.__minecraftOs;"
+		+ "  if (!os) {"
+		+ "    var tx = globalThis.__minecraftTx;"
+		+ "    if (!tx) {"
+		+ "      var db = globalThis.__minecraftDb; if (!db) { return; }"
+		+ "      try { tx = db.transaction('files', 'readwrite', {durability: 'relaxed'}); }"
+		+ "      catch (e0) { tx = db.transaction('files', 'readwrite'); }"
+		+ "      tx.onerror = function(e) {"
+		+ "        if (e && e.preventDefault) { e.preventDefault(); }"
+		+ "        if (!globalThis.__minecraftStoreWarned) {"
+		+ "          globalThis.__minecraftStoreWarned = 1;"
+		+ "          console.info('[26.3-web] IndexedDB write failed (quota?); saves stay in RAM for this session');"
+		+ "        }"
+		+ "      };"
+		+ "    }"
+		+ "    os = tx.objectStore('files');"
 		+ "  }"
 		+ "  var buf = (data.byteOffset === 0 && data.byteLength === data.buffer.byteLength)"
 		+ "    ? data.buffer : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);"
-		+ "  tx.objectStore('files').put(buf, path);"
+		+ "  os.put(buf, path);"
 		+ "} catch (e) {}")
 	private static native void put(String path, Int8Array data);
 
 	@JSBody(params = {"path"}, script = ""
 		+ "try {"
-		+ "  var tx = globalThis.__minecraftTx;"
-		+ "  if (!tx) {"
-		+ "    var db = globalThis.__minecraftDb; if (!db) { return; }"
-		+ "    tx = db.transaction('files', 'readwrite');"
-		+ "    tx.onerror = function(e) { if (e && e.preventDefault) { e.preventDefault(); } };"
+		+ "  var os = globalThis.__minecraftOs;"
+		+ "  if (!os) {"
+		+ "    var tx = globalThis.__minecraftTx;"
+		+ "    if (!tx) {"
+		+ "      var db = globalThis.__minecraftDb; if (!db) { return; }"
+		+ "      try { tx = db.transaction('files', 'readwrite', {durability: 'relaxed'}); }"
+		+ "      catch (e0) { tx = db.transaction('files', 'readwrite'); }"
+		+ "      tx.onerror = function(e) { if (e && e.preventDefault) { e.preventDefault(); } };"
+		+ "    }"
+		+ "    os = tx.objectStore('files');"
 		+ "  }"
-		+ "  tx.objectStore('files').delete(path);"
+		+ "  os.delete(path);"
 		+ "} catch (e) {}")
 	private static native void remove(String path);
+
+	@JSBody(script = "return !!(globalThis.__teavmMemory && globalThis.__teavmMemory.buffer);")
+	private static native boolean hasTeavmMemory();
+
+	@JSBody(script = "var e = globalThis.__mcSimdEx; return !!(e && typeof e.wasm_xxhash32 === 'function');")
+	private static native boolean hasSimdXxHash();
+
+	@JSBody(params = {"ptr", "len", "seed"}, script = ""
+		+ "return globalThis.__mcSimdEx.wasm_xxhash32(ptr >>> 0, len | 0, seed >>> 0) | 0;")
+	private static native int jsXxHash32(int ptr, int len, int seed);
 
 	@JSBody(params = {}, script = "try { var s = globalThis.location && globalThis.location.search;"
 		+ " return !!s && /[?&]wipe=1/.test(s); } catch (e) { return false; }")

@@ -17,11 +17,10 @@
 package org.teavm.classlib.java.util.zip;
 
 import com.jcraft.jzlib.Deflater;
-import com.jcraft.jzlib.GZIPException;
 import com.jcraft.jzlib.JZlib;
 import java.util.Arrays;
 
-// Classlib twin: only the Z_BUF_ERROR case in deflate() differs from upstream.
+// Classlib twin: fixes Z_BUF_ERROR handling and eliminates double-init / oversized jzlib allocations.
 public class TDeflater {
     public static final int BEST_COMPRESSION = 9;
     public static final int BEST_SPEED = 1;
@@ -34,11 +33,17 @@ public class TDeflater {
     static final int Z_NO_FLUSH = 0;
     static final int Z_SYNC_FLUSH = 2;
     static final int Z_FINISH = 4;
+    private static final byte[] EMPTY_BYTES = new byte[0];
+
     private int flushParm = Z_NO_FLUSH;
     private boolean finished;
     private int compressLevel = DEFAULT_COMPRESSION;
     private int strategy = DEFAULT_STRATEGY;
     private Deflater impl;
+    private boolean initialized;
+    private byte[] pendingIn;
+    private int pendingInOff;
+    private int pendingInLen;
     private int inRead;
     private int inLength;
     private boolean nowrap;
@@ -57,12 +62,62 @@ public class TDeflater {
             throw new IllegalArgumentException();
         }
         compressLevel = level;
-        try {
-            impl = new Deflater(compressLevel, noHeader);
-        } catch (GZIPException e) {
-            // do nothing
-        }
         nowrap = noHeader;
+        impl = new Deflater();
+    }
+
+    private void ensureInitialized(boolean oneShotFinish) {
+        if (initialized) {
+            return;
+        }
+        int wBits;
+        int memLevel;
+        if (compressLevel == NO_COMPRESSION) {
+            wBits = 9;
+            memLevel = 1;
+        } else if (oneShotFinish) {
+            // One-shot finish: exact input size is known up front, so size window/hash tables to fit
+            // (max match dist = (1 << wBits) - 262) without any compression ratio loss.
+            int n = pendingInLen;
+            if (n <= 250) {
+                wBits = 9;
+                memLevel = 2;
+            } else if (n <= 760) {
+                wBits = 10;
+                memLevel = 3;
+            } else if (n <= 1780) {
+                wBits = 11;
+                memLevel = 4;
+            } else if (n <= 3830) {
+                wBits = 12;
+                memLevel = 5;
+            } else if (n <= 7930) {
+                wBits = 13;
+                memLevel = 6;
+            } else if (n <= 16120) {
+                wBits = 14;
+                memLevel = 7;
+            } else {
+                wBits = 15;
+                memLevel = 7;
+            }
+        } else {
+            wBits = 15;
+            memLevel = 7;
+        }
+        impl.init(compressLevel, wBits, memLevel, nowrap ? JZlib.W_NONE : JZlib.W_ZLIB);
+        if (strategy != DEFAULT_STRATEGY) {
+            impl.params(compressLevel, strategy);
+        }
+        initialized = true;
+        if (pendingIn != null) {
+            impl.setInput(pendingIn, pendingInOff, pendingInLen, false);
+            pendingIn = null;
+            pendingInOff = 0;
+            pendingInLen = 0;
+        } else {
+            impl.setInput(EMPTY_BYTES, 0, 0, false);
+        }
     }
 
     public int deflate(byte[] buf) {
@@ -80,6 +135,10 @@ public class TDeflater {
         // avoid int overflow, check null buf
         if (off > buf.length || nbytes < 0 || off < 0 || buf.length - off < nbytes) {
             throw new ArrayIndexOutOfBoundsException();
+        }
+
+        if (!initialized) {
+            ensureInitialized(flushParam == Z_FINISH);
         }
 
         long sin = impl.total_in;
@@ -105,8 +164,18 @@ public class TDeflater {
         inRead += impl.total_in - sin;
         return (int) (impl.total_out - sout);
     }
+
     public void end() {
-        impl = null;
+        if (impl != null) {
+            if (initialized) {
+                impl.end();
+            }
+            impl = null;
+        }
+        initialized = false;
+        pendingIn = null;
+        pendingInOff = 0;
+        pendingInLen = 0;
     }
 
     @Override
@@ -126,24 +195,21 @@ public class TDeflater {
         if (impl == null) {
             throw new IllegalStateException();
         }
-
-        return (int) impl.getAdler();
+        return initialized ? (int) impl.getAdler() : 1;
     }
 
     public int getTotalIn() {
         if (impl == null) {
             throw new IllegalStateException();
         }
-
-        return (int) impl.getTotalIn();
+        return initialized ? (int) impl.getTotalIn() : 0;
     }
 
     public int getTotalOut() {
         if (impl == null) {
             throw new IllegalStateException();
         }
-
-        return (int) impl.getTotalOut();
+        return initialized ? (int) impl.getTotalOut() : 0;
     }
 
     public boolean needsInput() {
@@ -159,8 +225,14 @@ public class TDeflater {
         finished = false;
         inRead = 0;
         inLength = 0;
-        impl.init(compressLevel, 15, nowrap);
-        impl.params(compressLevel, strategy);
+        pendingIn = null;
+        pendingInOff = 0;
+        pendingInLen = 0;
+        if (initialized) {
+            impl.end();
+            impl = new Deflater();
+            initialized = false;
+        }
     }
 
     public void setDictionary(byte[] buf) {
@@ -173,7 +245,11 @@ public class TDeflater {
         }
         // avoid int overflow, check null buf
         if (off <= buf.length && nbytes >= 0 && off >= 0 && buf.length - off >= nbytes) {
-            impl.setDictionary(Arrays.copyOfRange(buf, off, buf.length), nbytes);
+            if (!initialized) {
+                ensureInitialized(false);
+            }
+            byte[] dict = off > 0 ? Arrays.copyOfRange(buf, off, off + nbytes) : buf;
+            impl.setDictionary(dict, nbytes);
         } else {
             throw new ArrayIndexOutOfBoundsException();
         }
@@ -191,10 +267,13 @@ public class TDeflater {
         if (off <= buf.length && nbytes >= 0 && off >= 0 && buf.length - off >= nbytes) {
             inLength = nbytes;
             inRead = 0;
-            if (impl.next_in == null) {
-                impl.init(compressLevel, 15, nowrap);
+            if (!initialized) {
+                pendingIn = buf;
+                pendingInOff = off;
+                pendingInLen = nbytes;
+            } else {
+                impl.setInput(buf, off, nbytes, false);
             }
-            impl.setInput(buf, off, nbytes, false);
         } else {
             throw new ArrayIndexOutOfBoundsException();
         }
@@ -205,6 +284,9 @@ public class TDeflater {
             throw new IllegalArgumentException();
         }
         compressLevel = level;
+        if (impl != null && initialized) {
+            impl.params(compressLevel, strategy);
+        }
     }
 
     public void setStrategy(int strategy) {
@@ -212,6 +294,9 @@ public class TDeflater {
             throw new IllegalArgumentException();
         }
         this.strategy = strategy;
+        if (impl != null && initialized) {
+            impl.params(compressLevel, strategy);
+        }
     }
 
     public long getBytesRead() {
@@ -219,7 +304,7 @@ public class TDeflater {
         if (impl == null) {
             throw new NullPointerException();
         }
-        return impl.getTotalIn();
+        return initialized ? impl.getTotalIn() : 0L;
     }
 
     public long getBytesWritten() {
@@ -227,6 +312,6 @@ public class TDeflater {
         if (impl == null) {
             throw new NullPointerException();
         }
-        return impl.getTotalOut();
+        return initialized ? impl.getTotalOut() : 0L;
     }
 }

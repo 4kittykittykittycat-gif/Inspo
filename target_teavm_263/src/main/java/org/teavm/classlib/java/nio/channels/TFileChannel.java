@@ -92,12 +92,41 @@ public class TFileChannel implements ByteChannel {
 	}
 
 	public int read(ByteBuffer dst) throws IOException {
-		long position = position();
-		int n = read(dst, position);
-		if (n > 0) {
-			position(position + n);
+		check();
+		if (!readable) {
+			throw new TNonReadableChannelException();
 		}
-		return n;
+		if (dst.isReadOnly()) {
+			throw new java.nio.ReadOnlyBufferException();
+		}
+		int want = dst.remaining();
+		if (want == 0) {
+			return 0;
+		}
+		if (dst.hasArray()) {
+			int pos = dst.position();
+			int n = accessor.read(dst.array(), dst.arrayOffset() + pos, want);
+			if (n <= 0) {
+				return -1;
+			}
+			dst.position(pos + n);
+			return n;
+		}
+		byte[] tmp = scratchBuffer(want);
+		int total = 0;
+		while (total < want) {
+			int chunk = Math.min(want - total, tmp.length);
+			int got = accessor.read(tmp, 0, chunk);
+			if (got <= 0) {
+				break;
+			}
+			dst.put(tmp, 0, got);
+			total += got;
+			if (got < chunk) {
+				break;
+			}
+		}
+		return total > 0 ? total : -1;
 	}
 
 	public int read(ByteBuffer dst, long position) throws IOException {
@@ -106,16 +135,21 @@ public class TFileChannel implements ByteChannel {
 		if (!readable) {
 			throw new TNonReadableChannelException();
 		}
+		if (dst.isReadOnly()) {
+			throw new java.nio.ReadOnlyBufferException();
+		}
 		int want = dst.remaining();
 		if (want == 0) {
 			return 0;
 		}
 		int previous = accessor.tell();
-		int n;
-		if (dst.hasArray() && !dst.isReadOnly()) {
+		if (dst.hasArray()) {
 			int pos = dst.position();
+			int n;
 			try {
-				accessor.seek(offset);
+				if (offset != previous) {
+					accessor.seek(offset);
+				}
 				n = accessor.read(dst.array(), dst.arrayOffset() + pos, want);
 			} finally {
 				accessor.seek(previous);
@@ -129,7 +163,9 @@ public class TFileChannel implements ByteChannel {
 		byte[] tmp = scratchBuffer(want);
 		int total = 0;
 		try {
-			accessor.seek(offset);
+			if (offset != previous) {
+				accessor.seek(offset);
+			}
 			while (total < want) {
 				int chunk = Math.min(want - total, tmp.length);
 				int got = accessor.read(tmp, 0, chunk);
@@ -149,10 +185,31 @@ public class TFileChannel implements ByteChannel {
 	}
 
 	public int write(ByteBuffer src) throws IOException {
-		long position = position();
-		int n = write(src, position);
-		position(position + n);
-		return n;
+		check();
+		if (!writable) {
+			throw new TNonWritableChannelException();
+		}
+		int n = src.remaining();
+		if (n == 0) {
+			return 0;
+		}
+		if (src.hasArray()) {
+			int pos = src.position();
+			accessor.write(src.array(), src.arrayOffset() + pos, n);
+			if (autoFlush) accessor.flush();
+			src.position(pos + n);
+			return n;
+		}
+		byte[] tmp = scratchBuffer(n);
+		int total = 0;
+		while (total < n) {
+			int chunk = Math.min(n - total, tmp.length);
+			src.get(tmp, 0, chunk);
+			accessor.write(tmp, 0, chunk);
+			total += chunk;
+		}
+		if (autoFlush) accessor.flush();
+		return total;
 	}
 
 	public int write(ByteBuffer src, long position) throws IOException {
@@ -169,7 +226,9 @@ public class TFileChannel implements ByteChannel {
 		if (src.hasArray()) {
 			int pos = src.position();
 			try {
-				accessor.seek(offset);
+				if (offset != previous) {
+					accessor.seek(offset);
+				}
 				accessor.write(src.array(), src.arrayOffset() + pos, n);
 				if (autoFlush) accessor.flush();
 			} finally {
@@ -181,7 +240,9 @@ public class TFileChannel implements ByteChannel {
 		byte[] tmp = scratchBuffer(n);
 		int total = 0;
 		try {
-			accessor.seek(offset);
+			if (offset != previous) {
+				accessor.seek(offset);
+			}
 			while (total < n) {
 				int chunk = Math.min(n - total, tmp.length);
 				src.get(tmp, 0, chunk);
