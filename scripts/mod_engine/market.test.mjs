@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {entityInteractions,noviceOffers,readMarket,tradeMatches,tradePreview} from "./market.mjs";
+import {entityInteractions,noviceOffers,readMarket,tradeButton,tradeMatches,tradePreview} from "./market.mjs";
 
 const cost={id:"minecraft:emerald",count:3},result={id:"sample:product",count:1};
 const recipe={cost,result,xp:2};
@@ -40,6 +40,17 @@ test("a known trade requires the price, output, use count and experience to matc
     }
     assert.throws(()=>noviceOffers({xp:2,rows:[offer]},spec.offers));
     assert.throws(()=>noviceOffers({xp:0,rows:[]},spec.offers));
+});
+
+test("select the active button for the offer after the display order changes",()=>{
+    const other={...offer,xp:1};
+    const menu={rows:[other,offer]};
+    const match={offerIndex:1,active:true,point:[24,60]};
+    const others=[{active:true},{offerIndex:0,active:true},{...match,active:false}];
+    assert.equal(tradeButton(menu,{buttons:[match,...others]},recipe),match);
+    assert.throws(()=>tradeButton(menu,{buttons:others},recipe),/active button/);
+    assert.throws(()=>tradeButton(menu,{buttons:[match,match]},recipe),/active button/);
+    assert.throws(()=>tradeButton({rows:[other]},{buttons:[match]},recipe),/missing/);
 });
 
 test("merchant previews cannot come from the cursor, extra cost or a player slot",()=>{

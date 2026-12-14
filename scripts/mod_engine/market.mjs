@@ -1,7 +1,7 @@
 import {entityProbe,validateAnimal} from "./animals.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
-import {stationMove,withdrawStation} from "./stations.mjs";
+import {withdrawStation} from "./stations.mjs";
 import {reopenWorld} from "./storage.mjs";
 import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
 
@@ -34,8 +34,16 @@ export function noviceOffers(menu,cases) {
     return menu.rows;
 }
 
-// Reading the screen never chooses an offer. Moving exactly one payment
-// from a player slot allows the normal merchant menu to select the trade.
+// Opening a different merchant can reorder the offers. Select by identity
+// in the newly opened menu and let the game's button send the selection.
+export function tradeButton(menu,widgets,selected) {
+    const index=menu.rows.findIndex(row=>tradeMatches(row,selected));
+    if (index<0) throw Error("Trade missing on reopening");
+    const visible=widgets.buttons.filter(b=>b.offerIndex===index && b.active);
+    if (visible.length!==1) throw Error("Expected one active button for offer "+index);
+    return visible[0];
+}
+
 export function tradePreview(menu,row) {
     if (!menu || menu.carried) return null;
     const slots=menu.slots.filter(s=>!s.player);
@@ -180,13 +188,14 @@ export async function checkMarket(driver,spec,report) {
         report.post.target=await aimAtShape(driver,report.platform,pos);
         report.opened=await open(spec.post.screen);
     } else report.opened=await direct();
-    if (!report.opened.rows.some(row=>tradeMatches(row,selected))) throw Error("Trade missing on reopening");
     await shot("market-open");
-    const move=stationMove(await ev(slots),{item:cost.id,count:cost.count,index:0},1);
-    await click(...move.from.point,move.from.index);
-    await waitEv("((s)=>s?.id==="+JSON.stringify(cost.id)+"&&s.count==="+cost.count+
-        ")(("+slots+").carried)",20000,"merchant payment pickup");
-    await click(...move.to.point,move.to.index);
+    const before=report.beforeSelection=await ev(slots);
+    if (before.carried || before.slots.some(s=>!s.player && s.stack) ||
+            before.slots.filter(s=>s.player && same(s.stack,cost)).length!==1)
+        throw Error("Expected one exact payment in inventory and an empty merchant menu");
+    report.buttons=(await ev(read("widgets"))).buttons;
+    const button=report.button=tradeButton(report.opened,{buttons:report.buttons},selected);
+    await click(...button.point);
     const output=report.preview=await waitEv("("+tradePreview+")("+slots+","+JSON.stringify(selected)+")",
         30000,"trade preview");
     await shot("market-preview");

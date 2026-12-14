@@ -770,6 +770,16 @@ Local-139 exposed a separate split in inherited list storage. The bridge omitted
 
 Site 42 linked in 1 h 20 min under load. Its Wasm SHA-256 is `0b3367b3a8d8e4cbd07f5f71ddd8913c4e2b9b3de1f9690c2f093ee2bbca8780`. The staged table has 12,486 classes and 146,905 callable methods. The linked probe rebuilt the schemas once, checked both readers and the version key 14600, collected a map and a set, and passed six boundary cases. A separate probe verified list size, insertion, removal, clearing and independence of the native copy. The engine table, class packs, compiler, collections, character names, factory bridge and runtime checks passed. These tests contribute no gameplay credit.
 
+The same six cases passed with Node's default stack. Strict JDK parity on site 42 matched all **4,432 cases in direct and fiber mode** with zero deviations. The translator portions took 57.6 s direct and 223.8 s in 8,746 fiber steps under concurrent load. These are correctness runs, unsuitable for isolated speed comparisons.
+
+## Moving storage and seating
+
+[Local-146](../scripts/mod_engine/reviews/relocate-local-146.json) verified five targets on site 43. An azalea slab accepted the modded seat at (5.5, 220.5, 0.5). Dismounting removed its UUID on the server and left the slab. The player carried a barrel containing seven amethyst shards, set it down two blocks away and reopened the world. The old position was air and the original stack was still in slot zero at the new position.
+
+The player also spawned and named a squirrel, penguin and coconut crab. The server confirmed movement and the squirrel's walk counter reached 2.671. All three original UUIDs, names and renderers returned on a second reload. All 40,472 block state IDs agreed before and after play. Each join received the synchronized settings. This distribution uses the preceding engine with the new translator, so these results stay separate from sites 34 and 42.
+
+Local-145 moved four seagrass into a merchant's payment slot, but no result appeared. The trading station selects its active merchant in the offer button handler. The driver now clicks the visible button at the matching index in the reopened list, then requires the real payment and output slots, inventory changes, XP and saved trade use.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

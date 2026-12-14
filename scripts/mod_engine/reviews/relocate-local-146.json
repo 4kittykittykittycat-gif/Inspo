@@ -1,0 +1,181 @@
+{
+  "build": "local-146",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-43/minecraft-web-jvm-translator.js": "f7cbc6aa75cd3c6411c74a5ea65a4bdb339790618aac7abba279ada20a4344b0",
+    "build/site-astra-43/wasm-gc/classes263m.wasm": "8cd207017835b837798db066785ff552185edc99f9db680022c2e01f225c7728",
+    "build/pack-local-146/relocate.json": "ab939711e5f47361990940a8077f71a4e4e0b875015c85410819fe2b2d4585f1",
+    "build/pack-local-146/relocate.log": "a8bf81917326eb9891b4b17cbd46bf6ac5d597ef9a61800f7f6168c9de42432b",
+    "build/pack-local-146/relocate-join.cpuprofile": "749c52e6b2c0b3d61434051ba74663f00ac7cddfd16c3e895268e4a0a0d70065",
+    "build/pack-local-146/relocate-join-methods.json": "d2be0e3cbd0fd3e6beb292175631a3d09bdc367d5fd39b8d0c314085658b2959",
+    "build/pack-local-146/relocate-server.cpuprofile": "bb941b46184b3abcf61f5bf8bfd5435713659efca89d8665184d7ac80640f614",
+    "build/pack-local-146/relocate-server-methods.json": "70f186059f9654805fbc504ae4c09a9fbf7181b8c07217c05daec5f4e5f66a87",
+    "build/pack-local-146/relocate-interactions.cpuprofile": "8756faadd3d7b43605b2bb031146c0c85509739e34fc488a479be31fdefe1b14",
+    "build/pack-local-146/relocate-interactions-methods.json": "f3e3ad3644539ecfd2906b6d2573cc3e21edbbf59196bbccb650d595baef34eb",
+    "build/pack-local-146/relocate-object-1-front.jpg": "a0e61ef49d96d236fea5bd8029e6179a619658d740cacad7824cb9bc35ae8e9b",
+    "build/pack-local-146/relocate-object-1-seated.jpg": "8220e659bf497c17934038cbc79dff33948b7fdcef44f744fe48e22b88b0b4f7",
+    "build/pack-local-146/relocate-object-1-dismounted.jpg": "df933335bbc80a7ff4bc99e297e8d653bf3ec551e2cfa36953a8871f8613ccc8",
+    "build/pack-local-146/relocate-object-2-before.jpg": "02e2cedc5b6ed7653d399d4aa9406288ae58671ac8ef0342da15518b01ed2f4b",
+    "build/pack-local-146/relocate-object-2-front.jpg": "b07d396085bb507d6b568e59c6218009dfcbfb9417ac470b9125debdb931b7b4",
+    "build/pack-local-146/relocate-object-2-carried.jpg": "34b6d1c9d59617accff436114e21a207a2a580754839c05d9b075f2d6d895f34",
+    "build/pack-local-146/relocate-object-2-placed.jpg": "f135015f3048ff6c49a20b5048c05cb3c28840fe20c8edb2784c5f9a9f2586cb",
+    "build/pack-local-146/relocate-object-2-restored.jpg": "54592b60a9482006c998cc4b95aa69297fc354b2f955ff994e17764723d2fccb",
+    "build/pack-local-146/relocate-animal-1.jpg": "f121a665e61e3832a5adb89bc4053dda2381c5c78adcd068b2d3b3416925a943",
+    "build/pack-local-146/relocate-animal-1-named.jpg": "b95a1d017697ffce20ae171b65ac030653cb494677f983471e23cb0a57360392",
+    "build/pack-local-146/relocate-animal-1-restored.jpg": "83248439c7df55075d460d8770d1166f418e462187ed2d2c349f233f8cc172ea",
+    "build/pack-local-146/relocate-animal-2.jpg": "d92fa78f5f76533b6f8098f4bb918e7eb51b0453af890d8b20b2349b607682b6",
+    "build/pack-local-146/relocate-animal-2-named.jpg": "977e21b8bbc282bf9092066a37b01f60cbeea6fda1fc65e820b111508cbeca97",
+    "build/pack-local-146/relocate-animal-2-restored.jpg": "db91f69b7ff282f21302d4384e71a8e39d046135533dd46c54d41d38a1d6a1d1",
+    "build/pack-local-146/relocate-animal-3.jpg": "80e62e5b6138b9b8a6ae4e2a7e763062a61828f01ab6416da3f01ca76047ac5a",
+    "build/pack-local-146/relocate-animal-3-named.jpg": "8a3fb922da9e2e112742060dbdc290727cc64ccad71858f18b6551dff3b47c9d",
+    "build/pack-local-146/relocate-animal-3-restored.jpg": "822ddd28c98a39e16a000d2481640eb3264ff245b0075d05f391e626b154a1e5",
+    "build/pack-local-146/relocate-animal-1-moved.jpg": "ae388eb65c4ff12084fa7b6b4195370158870b650a6338417742a0e3fd4cee5d"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8306/?webgl&seed=8675309",
+    "build": "local-146",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "handling": [
+      {
+        "block": "ecologics:azalea_slab",
+        "vehicle": "sit:entity_sit"
+      },
+      {
+        "block": "minecraft:barrel",
+        "item": "minecraft:amethyst_shard",
+        "count": 7
+      }
+    ],
+    "superflat": true,
+    "entities": [
+      {
+        "type": "ecologics:squirrel",
+        "egg": "ecologics:squirrel_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "ecologics:penguin",
+        "egg": "ecologics:penguin_spawn_egg"
+      },
+      {
+        "type": "ecologics:coconut_crab",
+        "egg": "ecologics:coconut_crab_spawn_egg"
+      }
+    ],
+    "waitTicking": true
+  },
+  "targets": {
+    "bl4cks-sit": {
+      "evidence": "build/pack-local-146/relocate.json",
+      "observation": "A right click on the Ecologics azalea slab at (5, 220, 0) mounted sit:entity_sit. The client recorded the seat at (5.5, 220.5, 0.5). The server and client both confirmed dismount and removal of the seat after Shift.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "bl4ckscor3/mod/sit/SitEntity.<init>"
+      ]
+    },
+    "carry-on": {
+      "evidence": "build/pack-local-146/relocate.json",
+      "observation": "The survival player moved a barrel from (5, 220, 0) to (5, 220, -2). The original position emptied and the carried block rendered in both camera views. The barrel still had seven amethyst shards in slot zero after placement and after rejoining. None entered the player's inventory.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "tschipp/carryon/client/render/CarriedObjectRender.drawBlock",
+        "tschipp/carryon/client/render/CarryingItemRenderLayer.submit"
+      ]
+    },
+    "ecologics": {
+      "evidence": "build/pack-local-146/relocate.json",
+      "observation": "The slab accepted a seat from another mod. Survival spawn eggs and name tags worked on a squirrel, penguin and coconut crab. All three rendered and remained targetable with their original names and UUIDs on reload. The server saw the squirrel move and its walk counter rose from 0 to 2.671.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "samebutdifferent/ecologics/client/renderer/entity/PenguinRenderer.extractRenderState",
+        "samebutdifferent/ecologics/client/renderer/entity/CoconutCrabRenderer.extractRenderState",
+        "samebutdifferent/ecologics/client/renderer/entity/SquirrelRenderer.getTextureLocation"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-146/relocate.json",
+      "observation": "The server opened the config files, Carry On loaded its lists and the server sent synchronized settings. The client parsed and accepted them. All three joins received the config_file message, including both world reloads.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncAllConfigs",
+        "net/neoforged/fml/config/ConfigTracker.openConfig"
+      ],
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-146/relocate.json",
+      "observation": "The server built the registry map and the client applied it. All 40,472 block state IDs and 175 entity types matched at entry and after the two reloads. The network addon received the synchronized settings while the player used a modded slab and transferred a filled barrel.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.receive"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-43",
+    "files": 5146,
+    "sha256": "2531741f491d50675ac1110a5573f924671f73dec9d1256ce24d9e581a49a423"
+  }
+}

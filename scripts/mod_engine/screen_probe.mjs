@@ -134,7 +134,12 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
                 } else if (mode !== "controls" || r.isInstanceOf(b,gui+"components/AbstractButton")) {
                     // An input's accessible name can match a button label.
                     const item = button(b);
-                    if (item) buttons.push(mode==="widgets" ? {...item,name:r._getClassName(b).split("/").pop()} : item);
+                    if (item && mode==="widgets") {
+                        item.name=r._getClassName(b).split("/").pop();
+                        if (r.isInstanceOf(b,gui+"screens/inventory/MerchantScreen$TradeOfferButton"))
+                            item.offerIndex=call(b,"getIndex","()I");
+                    }
+                    if (item) buttons.push(item);
                 }
             }
         }

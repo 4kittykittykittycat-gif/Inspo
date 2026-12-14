@@ -90,6 +90,11 @@ test("controls distinguish an edit box and a button with the same label and awai
     const data=runInNewContext(`(${screenProbe})("controls",r)`,{r,innerWidth:960,innerHeight:720});
     assert.deepEqual(JSON.parse(JSON.stringify(data.buttons)),[{active:true,label:"Search",point:[150,150]}]);
     assert.deepEqual(Array.from(data.lists),[2]);
+    r._getClassName=obj=>"test/"+obj.kind;
+    const offer={...button,kind:"MerchantScreen$TradeOfferButton",index:0};
+    screen.children=[input,button,offer,{...offer,index:1,visible:false}];
+    const widgets=runInNewContext(`(${screenProbe})("widgets",r)`,{r,innerWidth:960,innerHeight:720});
+    assert.deepEqual(Array.from(widgets.buttons,b=>b.offerIndex),[undefined,undefined,0]);
 });
 
 test("world creation only proceeds at the experimental world warning", () => {
