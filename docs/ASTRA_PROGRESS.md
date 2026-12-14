@@ -617,6 +617,12 @@ In local-105, opening the anvil no longer disconnected the player. The test then
 
 The staged engine passed 4,432 of 4,432 JDK checks in each of direct and fiber mode using the class pack, the full Unicode comparison, both class pack comparisons, collection checks and the call table check. The patch composition, world, Node, WebGPU, SIMD, translator and ZIP runtime checks also passed. The earlier descriptor and formatting change added 307 minified bytes, 141 gzip bytes and 97 Zstandard bytes under the same production compression settings.
 
+### Terrain retest on site 34
+
+[Local-107](../scripts/mod_engine/reviews/terrain-local-107.json) verified four targets together. The biome compass found Forested Highlands, the result survived a reload and both sides agreed on the biome during a separate visit. The wild ruin matched the 12 archive samples. The ocean village ship matched 64 of 64. Two grass blocks in the forest village became gravel under the street processor. The server agreed on six blocks per structure. An upward-facing frame in the library preserved its UUID and compass after reopening.
+
+The generated crafter at 137,-1,151 now contained two iron chains in each of slots 0 and 2. The previous run lost both stacks. The server and client confirmed remote placement and removal after the structure visits. Lithostitched remains partial pending independent evidence for one of its modifiers.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
