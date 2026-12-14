@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-54 review the best single distribution had **4 of 500 verified**, leaving 491 to reach the threshold. The frozen local-1 sweep had 62 completed runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-59 review the best single distribution had **13 of 500 verified**, leaving 482 to reach the threshold. The frozen local-1 sweep had 69 completed runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -336,6 +336,10 @@ Local-56 entered the 14-target building world on site 24. All 197,224 block stat
 An independent template extraction across nine more locked archives found two assumptions in the test tools. A 9.3 MB uncompressed cave template exceeded 64 MiB of NBT accounting. Nineteen samples used an unqualified block name. The standalone reader now permits up to 128 MiB per decoded template and resolves palette names once with Minecraft's identifier parser. The browser runtime limits are unchanged. All 62,218 samples from 1,658 templates and 6,215,937 source blocks passed archive and schema validation. They are references for later natural generation checks.
 
 A negative locate response now records the missing destination and continues the remaining visits. The run still fails. Malformed responses and errors during movement stop the group. All 15 structure and travel tests passed.
+
+Local-59 retested the nine construction targets from local-50 on site 24. The survival crafting table returned the expected outputs for all nine recipes. The server validated the exact increase in inventory, a one-item decrease on placement and removal of each placed block. The red text for a failed inventory query in two placement screenshots records the expected zero count after using the only stool or torch. Visual review confirmed the path boards, stepped roof, bridge deck and rails, horse fence post, striped candy block, concrete brickwork, stool legs, separate loft treads and torch flame. Client and server registry hashes matched before and after. No mesh failure recurred.
+
+The site fingerprint also matches local-54. Auditing both sets of raw evidence gives 13 verified targets on this distribution. The older nine partial reviews remain attached to their original site.
 
 ## Integration
 
