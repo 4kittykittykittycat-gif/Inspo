@@ -38,6 +38,20 @@ node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engin
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 
+### Check mod worker startup
+
+The integrated server can report two completed startup steps while the client waits. The first follows the download and decoding of the engine parts. The second follows class loading. Only the normal READY message connects the transport. An idle worker still gets 180 seconds. Replays, out-of-order messages and progress after the deadline earn no extra time.
+
+Run the controller check on a simulated clock and the loader check with a local worker fixture.
+
+```sh
+javac --release 25 -proc:none -d build/test-worker-boot \
+  target_teavm_263/src/main/java/net/minecraft/client/web/WebWorkerBoot.java \
+  scripts/mod_engine/probe/WorkerBootCheck.java
+java -cp build/test-worker-boot net.minecraft.client.web.WorkerBootCheck
+node --test scripts/mod_engine/worker_boot.test.mjs
+```
+
 ### Check a local method in the class pack
 
 Both `local` and `local-port` in `engine.txt` keep a method out of the native call table. Use `local` to run its original bytecode. Use `local-port` for an implementation that must come from the browser build. PortPack rejects a missing browser body or an unmatched original overload for the latter. Test both the woven hook and the actual class pack after rebuilding.

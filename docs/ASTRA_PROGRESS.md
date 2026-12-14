@@ -456,6 +456,14 @@ The test now places the player two blocks from the current animal, waits for a m
 
 The client and server matched all 4,624 items, 4,246 blocks, 163 entity types and 94,579 block states both before and after play. No dropped, unresolved or unverified injections. This gives site 29 nine reviewed targets, all already exercised on site 24.
 
+### Worker startup on site 30
+
+On local-51 and local-57 the server lost the initial three-minute race while loading mod packs. The [startup check](../scripts/mod_engine/README.md#check-mod-worker-startup) now covers two ordered milestones. A successful mod worker reports completion of the engine downloads and then the return from mod loading. Neither message carries game traffic or opens a connection. The client checks the elapsed time again on timeout. A stalled phase still expires after 180 seconds. Receivers ignore repeats, late messages and out-of-order progress. Failed and ordinary unmodded starts still have a fixed bound. The total can never earn more than two additional intervals.
+
+During local-76 the client began waiting at 134.0 seconds. The worker reported the parts at 158.1 and startup of 58 modules at 259.3. Its realm was ready at 307.8 and the client processed READY at 317.6, 183.6 seconds after it began waiting. This demonstrates handoff in a real browser under load. Gameplay checks continue independently.
+
+Site 30 has a new Wasm module with SHA-256 `e2af43e7987935b4ff6b5a5427a56ec4e4dbca294f04e1e6b3f5d182f5f50051`. The table, engine archive, Mixin archive and Fabric API match site 29 byte for byte. Direct and fiber strict JDK 25 comparisons each matched all 4,427 cases with the staged files. The controller clock tests, 156 Node tests, composition, WebGPU, SIMD, world, class pack, table and runtime checks passed. Three attempts at the translator self-check exceeded the 15-second Node deadline during concurrent compilation and gameplay. It passed with the same deadline after one browser exited.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
@@ -463,6 +471,8 @@ Reviewed NEON through ddcf221 including its second round of server, mesh and gen
 Both branches touch WebSaves.java. Preserve NEON’s lazy restore and apply the logicalPath mapping in RestoreSession.accept after decoding the piece key. Start the opening timer and its initial progress timestamps on the first event-loop turn. Preserve NEON’s timeout for a genuine stall after progress.
 
 Reviewed NEON again through de264dd. The pipelined database requests still feed RestoreSession.accept. Preserve the new batching and the inbox pacing changes when testing with packs.
+
+In WebWorkerNet.java keep the new last-progress check in finishBootTimeout and the shared WebWorkerBoot.TIMEOUT_MS at startup alongside NEON's packet pacing. The extra two-byte BOOT messages are produced by the translator only on a mod worker. No changes to the network message queue or to READY semantics.
 
 Both branches modify Web263MeshOffload.java. Keep NEON’s scheduling and buffer changes. The state table limit belongs in reset, idOf and define, which still share their original logic through de264dd. The protocol and worker are unchanged.
 

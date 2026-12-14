@@ -77098,6 +77098,10 @@ if(site.side==="server")serverRuntime=null;else sharedRuntime=null;
 loadedModsById.clear();
 loadedModsByFilename.clear();
 modsEpoch=(modsEpoch+1)|0;}
+// WebWorkerBoot accepts two strictly ordered progress messages. Neither
+// message announces READY or enables the transport.
+function modBootProgress(g,worker,phase){
+if(worker&&typeof g.postMessage==="function")g.postMessage({ch:"BOOT",dat:new Uint8Array([5,phase]).buffer});}
 function engineBegin(o){
 const g=globalScope,worker=o.worker===true,side=worker?"server":"client",parts={};
 // Addresses a worker can use as well.
@@ -77146,6 +77150,7 @@ return Promise.all([enginePart(parts.table,true,sizes.table),enginePart(parts.cl
 g.__minecraftMcClassPack=v[1];
 g.__minecraftMixinPack=v[2];
 if(v[4]!==null)jars.push({filename:"fabric-api.jar",bytes:v[4],bundled:true});
+modBootProgress(g,worker,1);
 say("parts are here, "+jars.length+" mod file(s)"+(v[4]!==null?", Fabric API added":""));
 return{table:v[0],jars,configs:v[3]};});});
 // The engine with mods is loaded here; any other one as before.
@@ -77175,6 +77180,7 @@ for(const r of records)if(r&&typeof r.filename==="string"&&r.runtimeStatus==="ac
 site.packs=!!(L&&L.byId&&(L.byId.has("fabric-resource-loader-v0")||L.byId.has("fabric-resource-loader-v1")));
 site.tags=!!(L&&L.byId&&L.byId.has("fabric-convention-tags-v2"));
 site.mode="engine";
+modBootProgress(g,worker,2);
 say("started with "+(L?L.mods.length:0)+" mod(s), "+put+" config file(s)"+(L&&L.mixins?", mixins left out "+L.mixins.dropped.length:""));
 for(const r of records)if(r.errors&&r.errors.length&&typeof console!=="undefined"&&console.warn)console.warn("[mods] "+r.id+": "+r.errors.slice(0,6).join(" | "));
 return tv;});

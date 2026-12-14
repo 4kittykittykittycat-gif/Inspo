@@ -15,11 +15,24 @@ public final class WebWorkerBoot {
 	private static final byte FAILED = 2;
 	private static final byte TIMEOUT = 3;
 	private static final byte CLIENT_TITLE = 4;
+	// Only the server-side mod loader sends these two ordered milestones.
+	// A repeated message cannot extend the deadline.
+	private static final byte MOD_PROGRESS = 5;
+	private static final int MOD_PHASES = 2;
+	static final int TIMEOUT_MS = 180000;
 
 	private boolean waiting;
+	private int phase;
+	private long lastProgress;
 
 	public void begin() {
+		begin(System.nanoTime());
+	}
+
+	void begin(long nowNanos) {
 		this.waiting = true;
+		this.phase = 0;
+		this.lastProgress = nowNanos;
 	}
 
 	public void reset() {
@@ -30,8 +43,24 @@ public final class WebWorkerBoot {
 		return this.waiting;
 	}
 
+	int remainingMillis(long nowNanos) {
+		if (!this.waiting) return 0;
+		long elapsed = Math.max(0L, nowNanos - this.lastProgress) / 1_000_000L;
+		return elapsed >= TIMEOUT_MS ? 0 : TIMEOUT_MS - (int) elapsed;
+	}
+
 	public int receive(final byte[] message) {
+		return receive(message, System.nanoTime());
+	}
+
+	int receive(final byte[] message, long nowNanos) {
 		if (!this.waiting || message == null || message.length < 1) {
+			return IGNORE;
+		}
+		if (message[0] == MOD_PROGRESS && message.length == 2 && this.phase < MOD_PHASES
+				&& message[1] == this.phase + 1 && remainingMillis(nowNanos) > 0) {
+			++this.phase;
+			this.lastProgress = nowNanos;
 			return IGNORE;
 		}
 		if (message[0] == READY) {

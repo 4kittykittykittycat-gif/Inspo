@@ -12,11 +12,11 @@
       "date": "2026-12-14",
       "changes": [
         "Fixed modded items and block states changing between the inventory and the world",
-        "Reduced startup memory by deferring Java method signature parsing",
+        "Reduced startup memory when downloading and reading mod engine classes",
         "Reduced class loading time for mods that change access to game methods",
         "Reduced mod engine downloads by sharing repeated Java class data",
         "Fixed the order Java initializes parent classes when loading modded animals",
-        "Reduced memory use when downloading mod engine data and reading classes",
+        "Fixed server startup timing out while large mod packs were still loading",
         "Sped up Java atomic field operations during recipe loading",
         "Added Java character name lookups for mods and regular expressions"
       ]
