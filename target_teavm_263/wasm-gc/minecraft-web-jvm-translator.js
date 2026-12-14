@@ -1020,12 +1020,13 @@ if(dataEnd>len||(method!==0&&method!==8)){
 continue;}
 entries.set(entryName,{method,compSize,uncompSize,dataStart,dataEnd});}
 return{bytes,entries};}
-// WCP1 is the site's class pack, never an input format for user JARs.
+// WCP is the site's class pack, never an input format for user JARs.
 // Keep the original ZIP path for existing sites and offline builds.
 function classDirectory(bytes){
-if(readU32LE(bytes,0)!==0x01504357)return scanZipDirectory(bytes);
+const magic=readU32LE(bytes,0),pool=magic===0x02504357;
+if(!pool&&magic!==0x01504357)return scanZipDirectory(bytes);
 const count=readU32LE(bytes,4),files=readU32LE(bytes,8);
-let p=12,data=0,codes=0,raw=0;
+let p=12,data=0,codes=0,raw=0,previous="";
 if(p+count*3+files*18>bytes.length)throw new Error("Truncated class pack");
 const entries=new Map();
 for(let i=0;i<files;i++){
@@ -1035,18 +1036,28 @@ p+=18;
 if(!n||p+n>bytes.length||size>0x7fffffff||tail+literals+ops>size||
 size>tail+literals+ops*65538||
 (!ops&&(tail!==size||literals)))throw new Error("Invalid class pack entry");
-const path=decodeUtf8Bytes(bytes.subarray(p,p+n));
+const shared=pool?bytes[p]:0;
+if(shared>previous.length)throw new Error("Invalid class pack path prefix");
+const path=previous.slice(0,shared)+decodeUtf8Bytes(bytes.subarray(pool?p+1:p,p+n));
+if(!path)throw new Error("Empty class pack path");
+previous=path;
 p+=n;
 if(entries.has(path))throw new Error("Duplicate class pack entry "+path);
-entries.set(path,{method:ops?1:0,uncompSize:size,dataStart:data,dataEnd:data+tail,
+entries.set(path,{method:ops?(pool?2:1):0,uncompSize:size,dataStart:data,dataEnd:data+tail,
 opStart:codes,opEnd:codes+ops,litStart:raw,litEnd:raw+literals});
 data+=tail;codes+=ops;raw+=literals;}
-// Dictionary entries include the tag and big-endian length of the class file.
+// A shared entry names a prefix of one plain record. No recursive expansion.
 const offsets=new Uint32Array(count+1);
 for(let i=0;i<count;i++){
-if(bytes[p]!==1||p+3>bytes.length)throw new Error("Invalid class pack constant");
 offsets[i]=p;
-p+=3+(bytes[p+1]<<8)+bytes[p+2];}
+const tag=bytes[p],len=(bytes[p+1]<<8)+bytes[p+2];
+if(tag===1)p+=3+len;
+else{
+const back=bytes[p+3],base=offsets[i-back];
+if(!pool||!tag||!back||i<back||bytes[base]!==1||tag-1>offsets[i-back+1]-base-3||
+tag-1+len>65535)throw new Error("Invalid class pack constant");
+p+=4+len;}
+if(p>bytes.length)throw new Error("Truncated class pack constant");}
 offsets[count]=p;
 if(p+codes+raw+data!==bytes.length)throw new Error("Class pack size mismatch");
 for(const e of entries.values()){
@@ -1054,7 +1065,77 @@ e.opStart+=p;e.opEnd+=p;
 e.litStart+=p+codes;e.litEnd+=p+codes;
 e.dataStart+=p+codes+raw;e.dataEnd+=p+codes+raw;}
 return{entries,bytes,offsets};}
+// WCP2 keeps only the requested class in expanded form. Token 21 and
+// above selects a UTF-8 record, otherwise the token is the original tag.
+// Short references use a one-byte delta relative to the current slot.
+function unpackPool(dir,entry){
+const b=dir.bytes,offsets=dir.offsets,end=entry.opEnd,limit=entry.litEnd;
+let p=entry.opStart,raw=entry.litStart,q=10,slot=1;
+const prefix=entry.uncompSize-(entry.dataEnd-entry.dataStart);
+function bad(){throw new Error("Invalid class pack pool");}
+if(prefix<10)throw new Error("Class pack output overflow");
+if(raw+10>limit||readU32LE(b,raw)!==0xbebafeca)bad();
+const count=(b[raw+8]<<8)+b[raw+9];
+if(count<2||count-1>2*(end-p))bad();
+const out=new Uint8Array(entry.uncompSize);
+for(let i=0;i<10;i++)out[i]=b[raw++];
+while(p<end){
+let tag=b[p++];
+if(tag&128){
+let v=b[p++];
+tag=(tag&127)|((v&127)<<7);
+if(v&128){
+v=b[p++];tag|=(v&127)<<14;
+if(v&128){
+v=b[p++];tag|=(v&127)<<21;
+if(v&128){v=b[p++];if(v>7)bad();tag|=v<<28;}}}
+if(p>end||v===0)bad();}
+if(tag>=21){
+const index=tag-21;
+if(index+1>=offsets.length)bad();
+let from=offsets[index];
+const stop=offsets[index+1],shared=b[from]-1;
+if(!shared){
+const length=stop-from;
+if(q+length>prefix)bad();
+if(length<48){while(from<stop)out[q++]=b[from++];}
+else{out.set(b.subarray(from,stop),q);q+=length;}
+}else{
+const tail=from+4,n=shared+stop-tail;
+if(q+3+n>prefix)bad();
+out[q++]=1;out[q++]=n>>8;out[q++]=n;
+from=offsets[index-b[from+3]]+3;
+if(shared<48){for(let i=0;i<shared;i++)out[q++]=b[from++];}
+else{out.set(b.subarray(from,from+shared),q);q+=shared;}
+if(stop-tail<48){for(let i=tail;i<stop;i++)out[q++]=b[i];}
+else{out.set(b.subarray(tail,stop),q);q+=stop-tail;}}
+}else{
+if(tag<3||tag===13||tag===14)bad();
+out[q++]=tag;
+if(tag<=6){
+const bytes=tag<5?4:8;
+if(bytes===8)slot++;
+for(let j=0;j<bytes;j++)out[q++]=b[raw++];
+}else{
+if(tag===15)out[q++]=b[raw++];
+else if(tag===17||tag===18){out[q++]=b[raw++];out[q++]=b[raw++];}
+const refs=tag>=9&&tag<=12?2:1;
+for(let j=0;j<refs;j++){
+let v=b[raw++];
+if(v<128)v+=slot-64;
+else{
+const h=b[raw++];
+v=(v&127)+((h&127)<<7)-128;
+if(h&128){const hi=b[raw++];if(!hi||hi>4)bad();v+=hi<<14;}}
+if(v<=0||v>=count)bad();
+out[q++]=v>>8;out[q++]=v;}}
+if(q>prefix||raw>limit)bad();}
+slot++;}
+if(slot!==count||q!==prefix||raw!==limit)bad();
+out.set(b.subarray(entry.dataStart,entry.dataEnd),q);
+return out;}
 function unpackClass(dir,entry){
+if(entry.method===2)return unpackPool(dir,entry);
 const b=dir.bytes,offsets=dir.offsets,end=entry.opEnd;
 let p=entry.opStart,raw=entry.litStart,q=0;
 const out=new Uint8Array(entry.uncompSize),prefix=out.length-(entry.dataEnd-entry.dataStart);
@@ -48998,6 +49079,7 @@ const memberAliasHierCache=new Map();
 let memberAliasHierCount=0;
 const MEMBER_ALIAS_HIER_CAP=262144;
 const fieldSlotCache=new Map();
+let fieldSlotCount=0;
 const lazyNativeResolvers=[];
 const resolvingLazyNatives=new Set();
 const accessWideners={classes:new Set(),methods:new Set(),fields:new Set()};
@@ -49350,7 +49432,7 @@ rt._cacheEpoch=cacheEpoch;
 if(fieldLayoutChanged!==false){
 fieldLayoutEpoch++;
 rt._fieldLayoutEpoch=fieldLayoutEpoch;
-fieldSlotCache.clear();}
+fieldSlotCache.clear();fieldSlotCount=0;}
 resolvedNameCache.clear();
 canonDescCache.clear();
 memberAliasHierCache.clear();memberAliasHierCount=0;
@@ -52285,11 +52367,31 @@ cls._mixinTargets=tgts;
 return tgts;},
 _resolveFieldSlot(ownerName,fieldName,desc,runtimeClsName){
 if(!ownerName||!fieldName)return fieldName;
-const cacheKey=ownerName+"\0"+fieldName+"\0"+(desc||"")+"\0"+(runtimeClsName||"");
-const cachedSlot=fieldSlotCache.get(cacheKey);
-if(cachedSlot!==undefined)return cachedSlot;
+// Most owner and field pairs see just one descriptor and receiver.
+// Keep that case inline. Field hiding, overloads and Mixin targets still
+// use all four components, without concatenating names on every access.
+const byField=fieldSlotCache.get(ownerName);
+const hit=byField&&byField.get(fieldName);
+if(hit){
+if(hit.desc===desc&&hit.type===runtimeClsName)return hit.slot;
+if(hit.more){
+const byType=hit.more.get(desc);
+if(byType){const slot=byType.get(runtimeClsName);if(slot!==undefined)return slot;}}}
 const putSlot=function(res){
-if(fieldSlotCache.size<16384)fieldSlotCache.set(cacheKey,res);
+if(fieldSlotCount>=16384)return res;
+// Resolving the class can materialize a pending definition and clear the cache.
+let fields=fieldSlotCache.get(ownerName);
+if(!fields){fields=new Map();fieldSlotCache.set(ownerName,fields);}
+const entry=fields.get(fieldName);
+if(!entry)fields.set(fieldName,{desc,type:runtimeClsName,slot:res,more:null});
+else if(entry.desc===desc&&entry.type===runtimeClsName){entry.slot=res;return res;}
+else{
+const extra=entry.more||(entry.more=new Map());
+let types=extra.get(desc);
+if(!types){types=new Map();extra.set(desc,types);}
+if(types.has(runtimeClsName))fieldSlotCount--;
+types.set(runtimeClsName,res);}
+fieldSlotCount++;
 return res;};
 let startCls=this._resolveClassNoInit(ownerName);
 if(!startCls)return putSlot(fieldName);

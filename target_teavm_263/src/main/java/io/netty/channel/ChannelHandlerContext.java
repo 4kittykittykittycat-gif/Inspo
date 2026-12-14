@@ -3,8 +3,17 @@
 package io.netty.channel;
 
 import io.netty.buffer.ByteBufAllocator;
+import io.netty.util.Attribute;
+import io.netty.util.AttributeKey;
+import io.netty.util.AttributeMap;
 
-public interface ChannelHandlerContext {
+public interface ChannelHandlerContext extends AttributeMap {
+	@Override
+	<T> Attribute<T> attr(AttributeKey<T> key);
+
+	@Override
+	<T> boolean hasAttr(AttributeKey<T> key);
+
 	Channel channel();
 
 	ChannelPipeline pipeline();

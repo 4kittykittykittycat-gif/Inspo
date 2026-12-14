@@ -8,4 +8,14 @@ public interface Attribute<T> {
 	T get();
 
 	void set(T value);
+
+	T getAndSet(T value);
+
+	T setIfAbsent(T value);
+
+	T getAndRemove();
+
+	boolean compareAndSet(T expected, T value);
+
+	void remove();
 }

@@ -140,6 +140,38 @@ public final class TranslatorProbe {
         return sum * 31 + cell.count;
     }
 
+    // The eight receiver classes share the declared field. Each also
+    // hides it. Visit enough distinct receivers to leave a short inline
+    // cache and exercise runtime resolution of both storage locations.
+    static class Slot { int remaining; }
+    static final class First extends Slot { int remaining = 3; }
+    static final class Second extends Slot { int remaining = 5; }
+    static final class Third extends Slot { int remaining = 7; }
+    static final class Fourth extends Slot { int remaining = 11; }
+    static final class Fifth extends Slot { int remaining = 13; }
+    static final class Sixth extends Slot { int remaining = 17; }
+    static final class Seventh extends Slot { int remaining = 19; }
+    static final class Eighth extends Slot { int remaining = 23; }
+
+    public static int fields(int n) {
+        Slot[] values = {new First(), new Second(), new Third(), new Fourth(),
+                         new Fifth(), new Sixth(), new Seventh(), new Eighth()};
+        int hash = 1;
+        for (int i=0; i<n; i++) {
+            Slot value = values[i & 7];
+            value.remaining += i;
+            hash = 31 * hash + value.remaining;
+        }
+        hash = 31 * hash + ((First)values[0]).remaining;
+        hash = 31 * hash + ((Second)values[1]).remaining;
+        hash = 31 * hash + ((Third)values[2]).remaining;
+        hash = 31 * hash + ((Fourth)values[3]).remaining;
+        hash = 31 * hash + ((Fifth)values[4]).remaining;
+        hash = 31 * hash + ((Sixth)values[5]).remaining;
+        hash = 31 * hash + ((Seventh)values[6]).remaining;
+        return 31 * hash + ((Eighth)values[7]).remaining;
+    }
+
     public static void main(String[] arguments) {
         int n = Integer.parseInt(arguments[0]);
         System.out.println("dispatch " + dispatch(n));
@@ -149,5 +181,6 @@ public final class TranslatorProbe {
         System.out.println("allocations " + allocations(n));
         System.out.println("buffers " + buffers(n));
         System.out.println("atomics " + atomics(n));
+        System.out.println("fields " + fields(n));
     }
 }

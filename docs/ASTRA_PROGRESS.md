@@ -474,6 +474,19 @@ The backpack appeared after the menu check expired. The hotbar still held all th
 
 Local-75 stopped after the player moved 0.63 blocks towards the next animal and remained out of reach. The driver now keeps walking until the animal moves and its walk cycle advances. In local-77 a block definition loader exceeded the existing execution limit during registry initialization in both realms. The watchdog is still in place. In local-79 a restored pause menu body called a method on ReportingContext missing from the engine table. The Save and Quit action failed. None of these runs count towards verification.
 
+### Channel attributes and translator measurements
+
+At 362.9 seconds in local-73 the server tried to attach state to a registry reply. The context lacked the attribute accessor and the channel disconnected on a null write. Contexts now share their channel’s attribute map. A key has one atomic slot per channel. Removing an old handle cannot remove a later replacement. Class member scans found attribute references in five primary archives and six dependency closures. This is an estimate of potential exposure. The [same Java probe](../scripts/mod_engine/README.md#compare-netty-channel-attributes) ran 30 checks against the 26.3 Netty libraries and the browser port classes on JDK 25. Browser negotiation and farming still need a live comparison.
+
+WCP2 keeps the class archive lazy and shares path and constant prefixes. It separates tags from operands and uses relative pool indices. A comparison using site 30 inputs checked every name and byte in all 36,150 engine entries and 4,710 Mixin entries. The new loader also read the unchanged WCP1 downloads. Six measured rounds per variant on Node 24 after warmup gave these medians for decompression, indexing and extracting every file. Times are CPU milliseconds. This measures file handling only.
+
+| Pack | Download before | Download after | Expanded before | Expanded after | CPU before | CPU after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Engine | 19,618,146 | 17,775,706 | 67,536,405 | 56,062,613 | 846.5 | 706 |
+| Mixins | 1,836,580 | 1,781,415 | 5,304,238 | 4,486,624 | 46.5 | 48.5 |
+
+In the local-76 join profile, 315 of 11,690 translator samples were in field slot resolution. The cache now looks up owner and field directly, with separate keys for descriptor and receiver. It keeps the 16,384 entry limit and invalidation on field layout changes. The translated Java probe hides an inherited field in eight classes. With 4,096 inputs and 12 passes the median of four paired CPU measurements fell from 6.321 to 4.375 ms. The JDK and both sites returned −302761009. This change alone added 374 bytes to the gzipped translator. The timings do not predict a frame rate.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
@@ -486,4 +499,4 @@ In WebWorkerNet.java keep the new last-progress check in finishBootTimeout and t
 
 Both branches modify Web263MeshOffload.java. Keep NEON’s scheduling and buffer changes. The state table limit belongs in reset, idOf and define, which still share their original logic through de264dd. The protocol and worker are unchanged.
 
-For class packs the shared changes are confined to staging the mod engine and its script URLs. Keep the content hashes for the translator and bridge in the engine parts passed to the client and integrated server. The optional script loader in index.html uses the same URLs. Ship the matching decoder with WCP1.
+For class packs the shared changes are confined to staging the mod engine and its script URLs. Keep the content hashes for the translator and bridge in the engine parts passed to the client and integrated server. The optional script loader in index.html uses the same URLs. Ship the matching decoder with WCP2.

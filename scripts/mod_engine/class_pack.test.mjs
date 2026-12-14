@@ -70,7 +70,7 @@ test("invalid directory lengths, missing constants and truncated streams fail",(
     assert.throws(()=>api.classDirectory(extra),/size/);
 });
 
-test("out-of-range references, empty runs and truncated or overflowing tokens fail",()=>{
+test("out-of-range references and truncated or overflowing tokens fail",()=>{
     for (const values of [[0],[255,127],[254,127],[128,128,128,128,16],[128,128,128,128,128,0]]) {
         const input=Buffer.from(bytes);
         const dir=api.classDirectory(input);
@@ -82,4 +82,106 @@ test("out-of-range references, empty runs and truncated or overflowing tokens fa
     const entry=dir.entries.get("example/Test.class");
     assert.throws(()=>api.extractZipEntry(dir,{...entry,opEnd:entry.opStart+1}),/class pack/i);
     assert.throws(()=>api.materializeLazyBuffer({classPack:dir,meta:{...entry,uncompSize:10}}),/overflow/);
+});
+
+test("legacy WCP1 literal and reference runs still expand lazily",()=>{
+    // One file named x. Twenty literal bytes, one UTF-8 constant and a tail.
+    const path=Buffer.from("x");
+    const raw=Buffer.alloc(20,7);
+    const record=Buffer.from([1,0,1,65]);
+    const tail=Buffer.from([0,42]);
+    const header=Buffer.alloc(30);
+    header.set([87,67,80,1]);
+    header.writeUInt32LE(1,4);
+    header.writeUInt32LE(1,8);
+    header.writeUInt16LE(path.length,12);
+    header.writeUInt32LE(raw.length+record.length+tail.length,14);
+    header.writeUInt32LE(tail.length,18);
+    header.writeUInt32LE(2,22);
+    header.writeUInt32LE(raw.length,26);
+    const legacy=Buffer.concat([header,path,record,Buffer.from([40,1]),raw,tail]);
+    const dir=api.classDirectory(legacy);
+    const meta=dir.entries.get("x");
+    const data=api.materializeLazyBuffer({classPack:dir,meta});
+    assert.deepEqual(Buffer.from(data),Buffer.concat([raw,record,tail]));
+    for (const values of [[0],[3],[42],[128,128]]) {
+        const copy=Buffer.from(legacy);
+        copy.set(values,meta.opStart);
+        assert.throws(()=>api.extractZipEntry(api.classDirectory(copy),meta,false),/class pack/i);
+    }
+});
+
+// Include every tag, both possible operand widths for bootstrap indices,
+// far forward and backward references, and near-maximum-length constants.
+// These fixtures exercise the binary codec without executing the classes.
+const wide=String.raw`
+import io, sys, zipfile, struct
+sys.path.insert(0,".")
+from class_pack import pack
+def s(b):
+    return b"\1"+struct.pack(">H",len(b))+b
+def ref(tag,*indices):
+    return bytes([tag])+struct.pack(">"+"H"*len(indices),*indices)
+rows=[s(b"regular"),ref(7,16600),ref(8,1)]
+rows += [bytes([i])+bytes(range(4 if i<5 else 8)) for i in range(3,7)]
+rows += [ref(i,2,1) for i in (9,10,11,12)]
+rows += [b"\x0f\x06\x00\x0a",ref(16,1),ref(17,0,12),ref(18,300,12)]
+rows += [ref(19,1),ref(20,1)]
+rows += [s(b"com/example/repeated/"+b"x"*60+str(i).encode()) for i in range(17000)]
+rows += [ref(7,1),ref(7,17010),s(b"z"*65535),s(b"z"*65534+b"f"),s(b"")]
+data=struct.pack(">IHHH",0xcafebabe,0,69,len(rows)+3)+b"".join(rows)+b"tail"
+f=io.BytesIO()
+with zipfile.ZipFile(f,"w") as z:
+    z.writestr("test/\u00e9/a.class",data)
+    z.writestr("test/\u00e9/b",b"foo")
+    z.writestr("test/\u00f1",b"")
+    z.writestr("test/plain","bar")
+    z.writestr("test/plain-prefix","baz")
+    z.writestr("test/tiny.class",bytes.fromhex("cafebabe000000450001"))
+original=f.getvalue()
+sys.stdout.buffer.write(struct.pack("<I",len(original))+original+pack(original))`;
+const wideResult=execFileSync("python3",["-I","-c",wide],{cwd,maxBuffer:8*1024*1024});
+const cut=4+wideResult.readUInt32LE();
+const widePack=wideResult.subarray(cut);
+
+test("WCP2 reconstructs all tags, long constants, 3-byte references and Unicode paths",()=>{
+    const dir=api.classDirectory(widePack);
+    assert.equal(dir.entries.get("test/é/a.class").method,2);
+    assert.equal(dir.entries.get("test/tiny.class").method,0);
+    assert.ok(dir.offsets.some(n=>widePack[n]===255));
+    const result=verify(api,wideResult.subarray(4,cut),widePack);
+    assert.equal(result.entries,6);
+    assert.equal(result.classes,2);
+    assert.ok(result.dictionary>16384);
+});
+
+test("WCP2 rejects broken path and dictionary prefixes and chained references",()=>{
+    const {offsets}=api.classDirectory(widePack);
+    const i=offsets.findIndex(p=>widePack[p]>1);
+    assert.ok(i>=8192);
+    const p=offsets[i];
+    assert.ok(widePack[offsets[i+1]]>1);
+    for (const [at,bytes] of [[30,[1]], [p,[0]], [p,[255]], [p+1,[255,255]], [p+3,[0]], [offsets[i+1]+3,[1]]]) {
+        const changed=Buffer.from(widePack);
+        changed.set(bytes,at);
+        assert.throws(()=>api.classDirectory(changed),/class pack/i);
+    }
+});
+
+test("WCP2 bounds constant slots, headers, operands and far references",()=>{
+    for (const [stream,offset,values] of [
+        ["opStart",0,[1]], ["opStart",0,[13]], ["opStart",0,[14]], ["opStart",0,[128,0]],
+        ["litStart",0,[0]], ["litStart",8,[0,1]], ["litStart",10,[0]],
+        ["litStart",10,[255,255,255]], ["litStart",10,[255,255,0]], ["litStart",10,[255,255,4]]
+    ]) {
+        const input=Buffer.from(widePack);
+        const dir=api.classDirectory(input);
+        const entry=dir.entries.get("test/é/a.class");
+        input.set(values,entry[stream]+offset);
+        assert.throws(()=>api.extractZipEntry(dir,entry,false),/class pack/i);
+    }
+    const dir=api.classDirectory(widePack);
+    const entry=dir.entries.get("test/é/a.class");
+    for (const litEnd of [entry.litStart+9,entry.litStart+11,entry.litEnd-1])
+        assert.throws(()=>api.extractZipEntry(dir,{...entry,litEnd},false),/class pack/i);
 });

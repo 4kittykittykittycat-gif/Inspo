@@ -3,14 +3,10 @@
 package io.netty.channel;
 
 import io.netty.buffer.ByteBufAllocator;
-import io.netty.util.Attribute;
-import io.netty.util.AttributeKey;
-import java.util.HashMap;
-import java.util.Map;
+import io.netty.util.DefaultAttributeMap;
 
-public abstract class AbstractChannel implements Channel {
+public abstract class AbstractChannel extends DefaultAttributeMap implements Channel {
 	private final DefaultChannelPipeline pipeline;
-	private final Map<AttributeKey<?>, Attribute<?>> attributes = new HashMap<>();
 	private final DefaultChannelPromise closeFuture;
 	private final ChannelPromise voidPromise;
 	private final ChannelConfig config = new AbstractChannel.Config();
@@ -133,17 +129,6 @@ public abstract class AbstractChannel implements Channel {
 		return this.pipeline.writeAndFlush(msg, promise);
 	}
 
-	@Override
-	@SuppressWarnings("unchecked")
-	public <T> Attribute<T> attr(final AttributeKey<T> key) {
-		return (Attribute<T>)this.attributes.computeIfAbsent(key, AbstractChannel.DefaultAttribute::new);
-	}
-
-	@Override
-	public <T> boolean hasAttr(final AttributeKey<T> key) {
-		return this.attributes.containsKey(key);
-	}
-
 	private final class HeadHandler implements ChannelOutboundHandler {
 		@Override
 		public void write(final ChannelHandlerContext ctx, final Object msg, final ChannelPromise promise) {
@@ -180,31 +165,6 @@ public abstract class AbstractChannel implements Channel {
 		@Override
 		public boolean setOption(final ChannelOption<?> option, final Object value) {
 			return true;
-		}
-	}
-
-	private static final class DefaultAttribute<T> implements Attribute<T> {
-		private final AttributeKey<T> key;
-		private T value;
-
-		@SuppressWarnings("unchecked")
-		DefaultAttribute(final AttributeKey<?> key) {
-			this.key = (AttributeKey<T>)key;
-		}
-
-		@Override
-		public AttributeKey<T> key() {
-			return this.key;
-		}
-
-		@Override
-		public T get() {
-			return this.value;
-		}
-
-		@Override
-		public void set(final T value) {
-			this.value = value;
 		}
 	}
 }

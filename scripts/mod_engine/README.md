@@ -17,7 +17,7 @@ node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-cla
 
 Pass `--mod-engine build/mod-engine` to `scripts/stage_site.py` with the normal site inputs. Serve that directory locally. The plain game module is still required for a site that runs without mods. Rebuild the class packs after changing bridge signatures, patched Java sources, the Mixin runner or game library versions.
 
-Staging converts the two generated ZIP archives to gzipped WCP1 class packs. Each pack shares identical class file UTF-8 constants and keeps a directory for on-demand reads. The loader also accepts the older ZIP format. User JARs and the inputs to the engine tools stay unchanged. To compare every path and byte with the build inputs and run the translated class checks against the staged download, use
+Staging converts the two generated ZIP archives to gzipped WCP2 class packs. Each pack shares identical class file UTF-8 constants and keeps a directory for on-demand reads. WCP2 also shares path and constant prefixes, groups tags and operands in separate streams and encodes nearby constant pool references as small offsets. The loader still accepts WCP1 and ZIP. Deploy the staged translator and packs together. User JARs and the inputs to the engine tools stay unchanged. To compare every path and byte with the build inputs and run the translated class checks against the staged download, use
 
 ```sh
 node scripts/mod_engine/check_class_pack.mjs --engine build/mod-engine --site build/site
@@ -50,6 +50,19 @@ javac --release 25 -proc:none -d build/test-worker-boot \
   scripts/mod_engine/probe/WorkerBootCheck.java
 java -cp build/test-worker-boot net.minecraft.client.web.WorkerBootCheck
 node --test scripts/mod_engine/worker_boot.test.mjs
+```
+
+### Compare Netty channel attributes
+
+After compiling the port, run the same bytecode first against the unmodified game libraries and then with the port classes first. The test uses disconnected local channels. It checks key identity, presence, atomic updates, removal, handler context delegation and isolation between channels.
+
+```sh
+classes="$PWD/target_teavm_263/build/classes/java/main"
+classlib=$(find "$PWD/build/teavm/maven/org/teavm" -name 'teavm-*-0.12.1-browserport.1.jar' -print | paste -sd ':')
+test -f "$classes/io/netty/util/DefaultAttributeMap.class"
+javac --release 25 -proc:none -d build/check-channel -cp "$GAME_LIBS/*" scripts/mod_engine/probe/ChannelAttributeCheck.java
+java -cp "build/check-channel:$GAME_LIBS/*" org.webcraft.probe.ChannelAttributeCheck
+java -cp "build/check-channel:$classes:$classlib:$GAME_LIBS/*" org.webcraft.probe.ChannelAttributeCheck
 ```
 
 ### Check a local method in the class pack
@@ -88,6 +101,8 @@ Use `--play` to extend the inventory check. The player travels to new terrain, w
 The browser check uses a fresh temporary profile, installs the requested JARs in local browser storage, creates a world and checks that the player remains in it. The JSON report records active Java reports, server data packs, dropped mixins, console errors and timings. Inspect the log and screenshots for each failure. A clean start cannot establish that every recipe, input, shader, menu or interaction works.
 
 ## Compare translator builds
+
+The field workload reads and writes an inherited field through eight concrete types that also hide it. The checksum includes both the base and hidden values. Run `node --test scripts/mod_engine/field_slots.test.mjs` for duplicate descriptors, Mixin targets, alias changes and cache limits.
 
 Stage both sites with the same settings and keep the old site intact. With JDK 25 and Node 22 or newer, run
 
