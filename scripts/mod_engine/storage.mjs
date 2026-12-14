@@ -73,6 +73,36 @@ export async function transferStack(driver, item, quantity, withdraw, prefix="")
     return {title:before.title, from:from.index, to:to.index};
 }
 
+// Run in the page while the menu is open. Count the entire menu to catch
+// ghost stacks, a stuck cursor or a move between two player slots.
+export function wheelSlots(menu,item,playerIndex,quantity,stored) {
+    if (!menu || menu.carried) return null;
+    const stacks = menu.slots.filter(slot => slot.stack?.id === item);
+    const source = stacks.find(slot => slot.index === playerIndex && slot.player);
+    const dest = stacks.find(slot => !slot.player);
+    if (stacks.length !== (stored ? 2 : 1) || source?.stack.count !== quantity-stored ||
+            (dest?.stack.count ?? 0) !== stored) return null;
+    return {player:source.index, carried:source.stack.count, container:dest?.index, stored};
+}
+
+export async function wheelTransfer(driver,item,quantity,withdraw) {
+    const {ev,wheel,shot,key,waitEv,inWorld} = driver;
+    const read = `(${screenProbe})("slots")`;
+    const menu = await ev(read);
+    const source = menu.slots.find(s => s.player && s.stack?.id === item);
+    if (!source || !wheelSlots(menu,item,source.index,quantity,withdraw ? 1 : 0))
+        throw Error("Unexpected inventory before scrolling " + item);
+    // SDL and GLFW scale one 100-pixel browser wheel delta to one step.
+    const deltaY = withdraw ? -100 : 100;
+    await wheel(...source.point,deltaY);
+    const args = [item,source.index,quantity,withdraw ? 0 : 1].map(v => JSON.stringify(v));
+    const after = await waitEv(`(${wheelSlots})(${read},${args})`,15000,"one item moved by wheel");
+    await shot(withdraw ? "wheel-withdrawn" : "wheel-deposited");
+    await key("Escape","Escape",27);
+    await waitEv(inWorld,15000,"closing container after scrolling");
+    return {deltaY,...after};
+}
+
 export async function storageRoundTrip(driver, position, block, evidence) {
     const {ask, count, shot, waitEv, sleep, press, screen} = driver;
     const at = position.join(" ");
@@ -93,14 +123,26 @@ export async function storageRoundTrip(driver, position, block, evidence) {
         const result = await transferStack(driver,item,quantity,withdraw);
         return {...result, server:await assertCounts(withdraw ? 0 : quantity)};
     }
+    async function reopen() {
+        await press("right",100);
+        await waitEv(`!!${screen}`,15000,"reopening the container");
+        await sleep(600);
+    }
+    if (driver.wheel) {
+        evidence.wheel = [];
+        for (const withdraw of [false,true]) {
+            const result = await wheelTransfer(driver,item,quantity,withdraw);
+            result.server = await assertCounts(withdraw ? 0 : 1);
+            evidence.wheel.push(result);
+            await reopen();
+        }
+    }
     evidence.deposit = await transfer(false);
     await reopenWorld(driver,evidence);
     evidence.blockRestored = await ask("block " + at + " " + block);
     if (!evidence.blockRestored) throw Error("Missing container after reload");
     evidence.restored = await assertCounts(quantity);
-    await press("right",100);
-    await waitEv(`!!${screen}`,15000,"reopening the saved container");
-    await sleep(600);
+    await reopen();
     await shot("storage-reopened");
     evidence.withdraw = await transfer(true);
 }

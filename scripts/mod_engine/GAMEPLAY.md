@@ -90,11 +90,13 @@ python3 scripts/mod_engine/probe/build.py --jar "$MC_JAR" --libraries "$GAME_LIB
   --fabric-loader "$FABRIC_LOADER_JAR" --fabric-api build/mod-engine/fabric-api.jar --out build/world-probe.jar
 node scripts/mod_engine/live_check.mjs --url "$url" --out build/storage --build storage-1 --name homestead \
   --slugs farmers-delight-refabricated,more-delight,appleskin,macaws-furniture,toms-storage,storagedrawers,mouse-tweaks \
-  --world-probe build/world-probe.jar --storage --item farmersdelight:acacia_cabinet
+  --world-probe build/world-probe.jar --storage --wheel --item farmersdelight:acacia_cabinet
 node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build visits-1 --name terrain \
   --slugs terralith,towns-and-towers,dungeons-and-taverns,natures-compass --world-probe build/world-probe.jar \
   --visit 'biome=#terralith:reference/all_with_structures,structure=#nova_structures:nova_structures_overworld,structure=#towns_and_towers:town'
 ```
+
+`--wheel` requires `--storage` and a pack that supports scrolling items between inventories. It sends one wheel step over the player’s stack, closes the menu and checks the server counts. It then scrolls the other way after reopening. Both actions must move exactly one item and leave the cursor empty before the normal deposit and reload.
 
 `--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
 

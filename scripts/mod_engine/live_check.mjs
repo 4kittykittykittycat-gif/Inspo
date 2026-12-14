@@ -32,6 +32,8 @@ const slugs = String(opt("slugs", "")).split(",").map((s) => s.trim()).filter(Bo
 const scratch = resolve(opt("scratch", outDir));
 const settle = Number(opt("settle", "12")) * 1000;
 const storage = args.includes("--storage");
+const wheel = args.includes("--wheel");
+if (wheel && !storage) throw Error("--wheel requires --storage");
 const profileStartup = args.includes("--profile-startup");
 const profileJoin = args.includes("--profile-join");
 const registryCheck = args.includes("--registry-check");
@@ -131,6 +133,7 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugg
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
+    wheel:wheel || undefined,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,registryCheck:registryCheck || undefined,
     frames:frames || undefined,uses:uses.length ? uses : undefined,
@@ -285,6 +288,11 @@ try {
 		}
 	};
 	const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+	const scroll = async (x,y,deltaY) => {
+		await move(x,y);
+		await sleep(500);
+		await send("Input.dispatchMouseEvent", {type:"mouseWheel",x,y,deltaX:0,deltaY});
+	};
 	const chord = async keys => {
 		const held = [];
 		try {
@@ -507,7 +515,7 @@ try {
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
 			const driver = {ev,chat,ask,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
-				inWorld,worldMs:worldTimeout};
+				inWorld,worldMs:worldTimeout,wheel:wheel ? scroll : null};
 			await checkFeatures(driver,steps,{
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
