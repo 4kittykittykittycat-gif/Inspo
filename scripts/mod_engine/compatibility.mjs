@@ -50,8 +50,18 @@ if (args.live) for (const row of rows.values()) {
     const report = run.reports?.[file?.filename];
     if (report?.[0] && report[1] === "active" && !run.dataOnly?.[file.filename])
         row.clientActive = true;
+    const sides = [];
+    for (const side of ["client","server"]) {
+        const mod = run[side+"Loader"]?.find(m => !m.parent && m.file === file?.filename);
+        if (!mod) continue;
+        sides.push(mod);
+        if (mod.errors.length || mod.missing.length) row[side+"Init"] = "failed";
+        else if (mod.ran.length) row[side+"Init"] = "passed";
+        else if (!Object.keys(mod.expected).length) row[side+"Init"] = "inapplicable";
+    }
+    if (sides.some(m => m.archiveChecked && m.defined > 0)) row.classLoading = "passed";
     // World entry alone says nothing about which entrypoints or features ran.
-    if (row.plan !== "failed") row.status = run.ok ? "partial" : "failed";
+    if (row.plan !== "failed") row.status = run.ok && !stages.some(k => row[k] === "failed") ? "partial" : "failed";
 }
 if (args.reviews) {
     const reviews = read(args.reviews);
@@ -65,6 +75,8 @@ if (args.reviews) {
             if (!stages.includes(key) || !["passed","failed","partial","blocked","inapplicable"].includes(value)
                     || (["gameplay","worldEntry"].includes(key) && value === "inapplicable"))
                 throw Error("Invalid stage for " + slug + ": " + key);
+            if (row[key] === "failed" && value !== "failed")
+                throw Error("Review contradicts failed " + key + " for " + slug);
             row[key] = value;
         }
         row.review = {evidence:review.evidence, observation:review.observation};

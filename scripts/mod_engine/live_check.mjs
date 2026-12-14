@@ -4,7 +4,8 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import {travelTarget} from "./travel.mjs";
+import {loaderEvidence} from "./loader_evidence.mjs";
+import {travelTarget, sampleTerrain} from "./travel.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -56,6 +57,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
 let closeBrowser;
+let captureFailure;
 let launchError;
 chrome.once("error", err => { launchError = err; });
 try {
@@ -127,6 +129,26 @@ try {
 		return r.result.value;
 	};
 	const shot = async (name) => { const r = await send("Page.captureScreenshot", { format: "jpeg", quality: 80 }); writeFileSync(join(outDir, `${runName}-${name}.jpg`), Buffer.from(r.data, "base64")); };
+	captureFailure = () => shot("failure");
+	const captureLoaders = async () => {
+		result.clientLoader = await ev("(" + loaderEvidence + ")(EaglerJvmTranslator.getSharedRuntime())");
+		for (const session of [...workers.keys()].reverse()) {
+			let snapshot;
+			try {
+				snapshot = await raw("Runtime.evaluate", {returnByValue:true,
+					expression:"globalThis.__minecraftEngineSite?.side === 'server' ? (" + loaderEvidence +
+						")(globalThis.__minecraftEngineSite.engine?.runtime) : null"}, session);
+			} catch (e) {
+				if (!workers.has(session) || /Session with given id not found/.test(e.message)) continue;
+				throw e;
+			}
+			if (snapshot.exceptionDetails) throw Error("Server evidence failed: " + snapshot.exceptionDetails.text);
+			if (snapshot.result.value) {
+				result.serverLoader = snapshot.result.value;
+				return;
+			}
+		}
+	};
 	const waitLog = async (re, ms, what, from = 0) => {
 		const end = Date.now() + ms;
 		for (;;) {
@@ -215,6 +237,7 @@ try {
 	phase("enterWorld", t);
 	result.enteredWorld = true;
 	await sleep(settle);
+	await captureLoaders();
 	if (!await ev(inWorld)) throw new Error("Left world during the settling period");
 	await shot("world");
 
@@ -285,29 +308,22 @@ try {
 			// Query generated terrain through the same public Java methods used
 			// by mods, then check a sample against the integrated server.
 			if (biomes.length) {
-				const observe = (x,z) => {
-					const r = globalThis.__minecraftEngineSite.engine.runtime;
-					const mc = "net/minecraft/client/Minecraft";
-					const client = r.invokeStatic(mc,"getInstance","()L"+mc+";",[]);
-					const level = r.getField(client,mc,"level","Lnet/minecraft/client/multiplayer/ClientLevel;");
-					const found = new Map();
-					for (let dx=-32;dx<=32;dx+=8) for (let dz=-32;dz<=32;dz+=8) {
-						const at = [x+dx,80,z+dz];
-						const pos = r.invokeStatic("net/minecraft/core/BlockPos","containing","(DDD)Lnet/minecraft/core/BlockPos;",at);
-						const holder = r.invokeVirtual(level,"getBiome","(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;",[pos]);
-						const opt = r.invokeInterface(holder,"net/minecraft/core/Holder","unwrapKey","()Ljava/util/Optional;",[]);
-						const key = r.invokeVirtual(opt,"get","()Ljava/lang/Object;",[]);
-						const id = r.invokeVirtual(key,"identifier","()Lnet/minecraft/resources/Identifier;",[]);
-						const name = String(r.invokeVirtual(id,"toString","()Ljava/lang/String;",[]));
-						if (!found.has(name)) found.set(name, at);
-					}
-					return [...found];
-				};
-				await sleep(2200);
-				steps.observed = await ev("(" + observe + ")(" + x + "," + z + ")");
+				const until = Date.now()+60000;
+				let terrain;
+				do {
+					terrain = await ev("(" + sampleTerrain + ")(" + x + "," + z + ")");
+					if (!steps.initialTerrain) steps.initialTerrain = terrain;
+					if (!terrain.pending) break;
+					await sleep(800);
+				} while (Date.now() < until);
+				steps.observed = terrain.observed;
+				steps.biomeSamples = terrain.samples;
+				steps.unloadedSamples = terrain.pending;
+				if (!terrain.samples) throw Error("Client did not receive the destination terrain");
 				const sample = steps.observed.find(([name]) => biomes.includes(name)) || steps.observed[0];
 				if (!sample || !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(sample[0])) throw Error("No biome at destination");
 				steps.checkedBiome = sample;
+				steps.checkedModdedBiome = biomes.includes(sample[0]);
 				steps.biomeMatches = await ask("biome " + sample[1].join(" ") + " " + sample[0]);
 				if (!steps.biomeMatches) throw Error("Client and server biome checks disagreed");
 			}
@@ -329,7 +345,16 @@ try {
 			steps.position = await ev("(({x,y,z}) => [x,y,z])(EaglerMods.getState().player)");
 			await sleep(1000);
 			await key("1","Digit1",49);
-			await sleep(250);
+			const readHand = `(() => {
+				const p = EaglerMods.getState().player;
+				return {yaw:p.yaw,pitch:p.pitch,slot:p.selectedHotbarSlot,item:p.mainHand};
+			})()`;
+			steps.hand = await ev(readHand);
+			await waitEv(`((hand) => hand.slot === 0 && hand.item === ${JSON.stringify(steps.block)})(${readHand})`,
+				15000, "placement item in selected slot");
+			steps.hand = await ev(readHand);
+			steps.serverHeld = await ask("items entity @s weapon.mainhand " + steps.block);
+			if (!steps.serverHeld) throw Error("Server selected item differs from the client");
 			await press("right",90);
 			steps.placed = await ask(`block ${x} ${y} ${z+1} ${steps.block}`);
 			await key("9","Digit9",57);
@@ -379,6 +404,7 @@ try {
 			left: mx?.left || [], sitesWrong: mx?.sitesWrong || []};
 	}+")("+JSON.stringify(installed)+")");
 	result.reports = snapshot.reports;
+	result.clientLoader = await ev("(" + loaderEvidence + ")(EaglerJvmTranslator.getSharedRuntime())");
 	result.dataOnly = snapshot.dataOnly;
 	result.unhooked = snapshot.unhooked;
 	result.bytecodeOnly = snapshot.bytecodeOnly;
@@ -408,6 +434,10 @@ try {
 		if (worker.exceptionDetails) throw Error("Server report failed: " + worker.exceptionDetails.text);
 		if (worker.result.value) {
 			result.server = worker.result.value;
+			const evidence = await raw("Runtime.evaluate", {returnByValue:true,
+				expression:"(" + loaderEvidence + ")(globalThis.__minecraftEngineSite.engine.runtime)"}, session);
+			if (evidence.exceptionDetails) throw Error("Server evidence failed: " + evidence.exceptionDetails.text);
+			result.serverLoader = evidence.result.value;
 			break;
 		}
 	}
@@ -425,13 +455,20 @@ try {
 		return !report;
 	});
 	result.dropped = log.filter(line => /mixins left out [1-9]|mixin .*left out:|no hook for |could not be applied/i.test(line));
-	result.ok = result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
+	if (!result.clientLoader || !result.serverLoader) throw Error("Missing live mod loader");
+	result.loaderFailures = ["client","server"].flatMap(side => result[side+"Loader"]
+		.filter(m => m.errors.length || m.missing.length)
+		.map(m => ({side, id:m.id, missing:m.missing, errors:m.errors})));
+	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
 		!result.server.sitesWrong.length && !result.server.failed.length && !errors.length && await ev(inWorld);
 	code = result.ok ? 0 : 1;
 } catch (e) {
 	result.error = String(e && e.message || e);
+	if (captureFailure && !/Timeout in |Chrome connection closed/.test(result.error)) {
+		try { await captureFailure(); } catch (err) { result.captureError = String(err); }
+	}
 	console.error("live_check " + runName + ": " + result.error);
 } finally {
 	try { await closeBrowser?.(); } catch { /* closing */ }

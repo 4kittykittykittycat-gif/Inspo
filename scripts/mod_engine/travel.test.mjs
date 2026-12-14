@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {travelTarget} from "./travel.mjs";
+import {travelTarget, sampleTerrain} from "./travel.mjs";
 
 test("travel, arrival and placement reference the same block across zero", () => {
     for (const x of [-812,-1,0,807]) for (const z of [-919,-1,0,1000]) {
@@ -15,4 +15,33 @@ test("travel, arrival and placement reference the same block across zero", () =>
         assert.equal(check(null),false);
     }
     assert.throws(() => travelTarget(NaN,220,0));
+});
+
+test("sampling never treats an absent client chunk as a biome", () => {
+    const cache = {}, level = {};
+    const seen = new Set();
+    const rt = {
+        invokeStatic: (_,method,desc,at) => method === "containing" ? at : {},
+        getField: () => level,
+        invokeVirtual(obj, method, desc, args) {
+            switch (method) {
+                case "getChunkSource": return cache;
+                case "hasChunk":
+                    assert.equal(obj,cache);
+                    return seen.has(args.join(","));
+                case "getBiome": return "minecraft:plains";
+                case "get": case "identifier": case "toString": return obj;
+                default: throw Error(method);
+            }
+        },
+        invokeInterface: obj => obj
+    };
+    const sample = () => runInNewContext(`(${sampleTerrain})(0,0,0,rt)`,{rt});
+    seen.add("0,0");
+    assert.equal(sample().samples,0);
+    assert.equal(sample().pending,1);
+    for (const x of [-1,0]) for (const z of [-1,0]) seen.add([x,z].join(","));
+    const result = sample();
+    assert.equal(result.samples,1);
+    assert.equal(result.observed[0][0],"minecraft:plains");
 });
