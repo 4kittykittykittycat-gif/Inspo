@@ -551,6 +551,12 @@ The data fixer now handles the change from a list of pottery items to named face
 
 The [probe](../scripts/mod_engine/probe/StructureContainers.java) matched the original game on 59 checks and all 3,056 sampled fields from locked structure templates. The two TSV files had SHA-256 `9d001a4e558e0c489d1f34a6b8d56c6994861eb0b07a11cf91a182e73fb9e75d`. Across 16 archives, 2,907 decorations changed. Seven chest stacks in ATI Structures needed short grass and two crafter stacks in Dungeons and Taverns needed iron chain. The vanilla probe logs a schema warning for its deliberately unknown `pack:crafter` control. A clean live retest is still required.
 
+### Nine structure packs in one world
+
+In [local-83](../scripts/mod_engine/reviews/overworld-local-83.json) on site 32, all nine visits had a real structure start, a client render section and six independent server block confirmations. Five pieces matched every sampled block. Two large pieces still had unloaded positions. The outpost and witch village also had differences in marker materials. The original harness returned success, but the full log has 29 decorated pot decode errors. All nine remain partial pending a clean retest.
+
+The two Structory archives had empty entrypoint objects and Mixin arrays. The old check missed both. New runs also accept empty declarations when there is a real data file, no Java class, nested JAR, access widener or initialization code and the server loaded the data pack. This only affects evidence about applicable stages. It gives no gameplay credit.
+
 ### Equipment and snow on site 32
 
 [Local-94](../scripts/mod_engine/reviews/snow-local-94.json) consumed an oak slab and a snow layer in survival. The server confirmed the resulting block at (1, 220, −1) and the snow rendered above the wood on both visits. The Kiwi library sent and received cosmetic packets during both joins. Both remote sources for its contributor list were unreachable under the browser restrictions. Retain partial credit for Kiwi.

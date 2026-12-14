@@ -1,3 +1,22 @@
+// Serialized into the browser. Empty Fabric metadata sections are common in
+// pack wrappers. Require a data file and independently check the archive.
+export function isDataOnly(mod) {
+    if (!mod?.json || mod.errors.length) return false;
+    const {entrypoints, languageAdapters, mixins, jars, accessWidener, initializer, initializers} = mod.json;
+    const emptyMap = x => x === undefined ||
+        (x !== null && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length === 0);
+    const emptyList = x => x === undefined || (Array.isArray(x) && !x.length);
+    if (!emptyMap(entrypoints) || !emptyMap(languageAdapters) || !emptyList(mixins) ||
+        !emptyList(jars) || accessWidener !== undefined || initializer !== undefined || !emptyList(initializers))
+        return false;
+    let data = false;
+    for (const name of mod.dir.entries.keys()) {
+        if (/\.(?:class|jar)$/i.test(name)) return false;
+        if (name.startsWith("data/") && !name.endsWith("/")) data = true;
+    }
+    return data;
+}
+
 // Passive snapshots. Do not resolve classes, call invokers or retain callbacks.
 // In a stable event the public invoker delegates to an updatable target.
 export function eventEvidence(runtime) {

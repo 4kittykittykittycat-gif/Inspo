@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import {eventEvidence, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+import {eventEvidence, isDataOnly, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
 import {selectSuperflat,checkSuperflat} from "./superflat.mjs";
@@ -616,24 +616,20 @@ try {
 	result.fps = JSON.parse(await ev(`(async () => { const t = performance.now(); let n = 0; await new Promise((r) => { const f = () => { n++; if (performance.now() - t < 4000) { requestAnimationFrame(f); } else { r(); } }; requestAnimationFrame(f); }); return JSON.stringify({ raf: Math.round(n / ((performance.now() - t) / 1000)), game: EaglerMods.getState().fps }); })()`));
 	result.site = await ev("(() => { try { const s = window.__minecraftEngineSite; return s ? JSON.stringify({ mode: s.mode, detail: s.detail, files: s.files, fabric: s.fabric, tries: localStorage.getItem('minecraft.webmods.engineTries'), last: localStorage.getItem('minecraft.webmods.engineLast'), hint: localStorage.getItem('minecraft.webmods.hasJavaMods'), parts: !!window.__minecraftEngineParts, wanted: window.__minecraftEngineWanted, imports: window.__minecraftWebSharedModule ? WebAssembly.Module.imports(window.__minecraftWebSharedModule).some((i) => i.module === 'webeng') : null }) : 'no site state'; } catch (e) { return 'ERR ' + e.message; } })()");
 	const installed = jars.map(p => basename(p));
-	const snapshot = await ev("("+function(names) {
+	const snapshot = await ev("("+function(names,isPack) {
 		const t = window.EaglerJvmTranslator, reports = {}, dataOnly = {};
 		const runtime = t.getSharedRuntime();
 		const mods = runtime._modLoader?.mods || [];
 		for (const n of names) {
 			const r = t.getModReport(n);
 			const m = mods.find(mod => mod.file === n);
-			if (m && !m.errors.length && !m.json.entrypoints && !m.json.mixins && !m.json.jars) {
-				const entries = [...m.dir.entries.keys()];
-				if (entries.some(e => e.startsWith("data/")) && !entries.some(e => e.endsWith(".class")))
-					dataOnly[n] = m.id;
-			}
+			if (isPack(m)) dataOnly[n] = m.id;
 			reports[n] = r ? [r.ok && !r.skippedDuplicate, r.runtimeStatus, r.runtimeReason || ""] : null;
 		}
 		const mx = runtime._engine?.mixins;
 		return {reports, dataOnly, unhooked: mx?.unhooked || [], bytecodeOnly: mx?.bytecodeOnly || {},
 			left: mx?.left || [], sitesWrong: mx?.sitesWrong || []};
-	}+")("+JSON.stringify(installed)+")");
+	}+")("+JSON.stringify(installed)+",("+isDataOnly+"))");
 	result.reports = snapshot.reports;
 	result.clientLoader = await ev("(" + loaderEvidence + ")(EaglerJvmTranslator.getSharedRuntime())");
 	result.dataOnly = snapshot.dataOnly;

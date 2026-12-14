@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {eventEvidence, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+import {eventEvidence, isDataOnly, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+
+test("only classless packs with data and no executable declarations can skip class evidence", () => {
+    const check = runInNewContext("("+isDataOnly+")");
+    const file = "data/example/structure/ship.nbt";
+    const mod = (json, files=[file], errors=[]) => ({json, errors, dir:{entries:new Map(files.map(f=>[f,{}]))}});
+    assert.equal(check(undefined),false);
+    assert.equal(check(mod({})),true);
+    assert.equal(check(mod({entrypoints:{},mixins:[],jars:[],languageAdapters:{}})),true);
+    assert.equal(check(mod({},[file],["failed"])),false);
+    assert.equal(check(mod({},["assets/t/icon.png","data/t/"])),false);
+    for (const filename of ["x/Init.class","META-INF/jars/lib.jar","nested.JAR"]) {
+        assert.equal(check(mod({},[file,filename])),false);
+    }
+    for (const json of [{entrypoints:[]},{entrypoints:{main:["a"]}},{mixins:"a.json"},{mixins:[{}]},
+        {jars:[{}]},{accessWidener:"a.aw"},{languageAdapters:{a:"z"}},{initializer:"Init"},{initializers:["Init"]}])
+        assert.equal(check(mod(json)),false);
+});
 
 test("Fabric listener evidence compares callback identity without dispatching or linking", () => {
     const root = "net/fabricmc/fabric/";
