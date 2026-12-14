@@ -1,12 +1,20 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.5",
+  "version": "26.3.3-beta.6",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-14",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.6",
+      "date": "2026-12-14",
+      "changes": [
+        "Fixed missing blocks and recipes when Fabric mods register startup callbacks during launch",
+        "Restored custom language adapters for dynamically added mod callbacks"
+      ]
+    },
     {
       "version": "26.3.3-beta.5",
       "date": "2026-12-14",

@@ -17139,18 +17139,24 @@ _R(_F+"loader/impl/util/DefaultLanguageAdapter",{
 interfaces:[_F+"loader/api/LanguageAdapter"],
 statics:{INSTANCE:defaultLangAdapterSingleton},
 methods:_ND[_F+"loader/api/LanguageAdapter"].methods});
+_R(_F+"loader/impl/metadata/EntrypointMetadata",{isInterface:true});
 _R(_F+"loader/impl/entrypoint/EntrypointStorage",{
 fields:{entryMap:null},
 methods:{
 add(mod,key,meta,adapters){
+var metadata=_F+"loader/impl/metadata/EntrypointMetadata",map=_JU+"Map",get="(Ljava/lang/Object;)Ljava/lang/Object;";
+var adName=rt.invokeInterface(meta,metadata,"getAdapter","()Ljava/lang/String;",[]);
+if(!rt.invokeInterface(adapters,map,"containsKey","(Ljava/lang/Object;)Z",[adName]))
+throw rt.makeException(_JL+"Exception","Could not find adapter '"+toJsStr(adName)+"' (mod "+mod._meta._id+"!)");
+var ad=rt.invokeInterface(adapters,map,"get",get,[adName]);
+var val=rt.invokeInterface(meta,metadata,"getValue","()Ljava/lang/String;",[]);
 if(!this.entryMap){this.entryMap=_O(_JU+"HashMap",{_entries:[]});}
-var k=toJsStr(key||"");
-var lst=this.entryMap.get(k);
-if(!lst){lst=_O(_JU+"ArrayList",{_arr:[]});this.entryMap.put(k,lst);}
-var val=(meta&&typeof meta.getValue==="function")?toJsStr(meta.getValue()):toJsStr(meta||"");
-var adName=(meta&&typeof meta.getAdapter==="function")?toJsStr(meta.getAdapter()):"default";
-var ad=(adapters&&typeof adapters.get==="function"&&adapters.get(adName))||defaultLangAdapterSingleton;
-if(lst&&Array.isArray(lst._arr)){lst._arr.push(_O(_F+"loader/impl/entrypoint/EntrypointStorage$NewEntry",{_mod:mod,_adapter:ad,_value:val}));}},
+var lst=rt.invokeInterface(this.entryMap,map,"get",get,[key]);
+if(!lst){
+lst=_O(_JU+"ArrayList",{_arr:[]});
+rt.invokeInterface(this.entryMap,map,"put","(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",[key,lst]);}
+var entry=_O(_F+"loader/impl/entrypoint/EntrypointStorage$NewEntry",{_mod:mod,_adapter:ad,_value:val});
+rt.invokeInterface(lst,_JU+"List","add","(Ljava/lang/Object;)Z",[entry]);},
 getEntrypointContainers(k,t){return flMethods.getEntrypointContainers.call(this,k,t);},
 getEntrypoints(k,t){return flMethods.getEntrypoints.call(this,k,t);}}});
 _R(_F+"loader/impl/entrypoint/EntrypointStorage$NewEntry",{

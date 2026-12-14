@@ -585,6 +585,12 @@ Six alternating pairs against 63e39c4 used Node 24, JDK 25, CPU 3, count 4,096 a
 
 Median retained heap after the descriptor workload fell from 117,795,740 to 114,709,244 bytes. Source grew 965 bytes, gzip grew 357 and Zstandard grew 180. The engine link and browsers were active. Other measurements varied substantially, including JSON decoding and Java class parsing, which these changes leave untouched. These numbers support only the measured microbenchmarks.
 
+### Late Fabric initializers
+
+The engine loader looked only at declarations collected during discovery. Fabric's Java entrypoint storage can receive further registrations from preLaunch. In local-98 a later registry initializer never ran and registry loading failed. In local-101 the client and worker both ran the new main entry. The client also ran the added client entry. The game exposed 119 mod blocks and items in each registry and the player crafted, placed and broke borderless glass. The run still failed due to model errors.
+
+The shared loader now snapshots the current entries per phase and shares the instance for each entry and requested type across queries and invocations. The bridge adds entries through Java collection operations and rejects an absent adapter. Regression tests cover custom adapters, errors, unknown providers, order, side and duplicate definitions. A bytecode string scan including nested JARs found references to entrypoint storage in six locked archives used by 13 targets. This estimates exposure only.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

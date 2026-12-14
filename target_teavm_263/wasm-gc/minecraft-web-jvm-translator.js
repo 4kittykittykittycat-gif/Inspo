@@ -76521,7 +76521,7 @@ return m===undefined?undefined:listFiles(m,path,deep);}};
 // ---- Entrypoints.
 /** Runs one kind of entrypoint of every mod, in order: (stage, interface, method). */
 function invoke(key,type,method){
-const list=(rt._modEntrypoints&&rt._modEntrypoints.get(key)||[]).slice(),prev=rt.currentModId;
+const list=entries(key).slice(),prev=rt.currentModId;
 let n=0;
 for(let i=0;i<list.length;i++){
 const e=list[i],m=byId.get(e.modId);
@@ -76550,7 +76550,31 @@ try{return instance(e,type);}catch(x){
 const j=rt.makeException(FLA+"EntrypointException","Exception while loading entries for entrypoint '"+key+"' provided by '"+e.modId+"'");
 j.cause=rt.wrapException(x);
 throw j;}}
-const entries=function(key){return rt._modEntrypoints&&rt._modEntrypoints.get(key)||[];};
+// The bridge exposes EntrypointStorage to Java reflection. A pre-launch
+// initializer can add a NewEntry after discovery, including for a later
+// side-specific phase. Keep the instance cache shared with API lookups.
+const extraEntries=new WeakMap();
+function entries(key){
+const declared=rt._modEntrypoints&&rt._modEntrypoints.get(key)||_EA;
+const loader=rt.__bridgeCtx&&rt.__bridgeCtx.fabricLoaderSingleton;
+const map=loader&&loader.entrypointStorage&&loader.entrypointStorage.entryMap;
+if(!map)return declared;
+const list=rt.invokeInterface(map,_MAP,"get",_DOO,[key]);
+if(!list)return declared;
+const n=rt.invokeInterface(list,_JU+"List","size","()I",_EA);
+if(!n)return declared;
+const result=declared.slice();
+for(let i=0;i<n;i++){
+const raw=rt.invokeInterface(list,_JU+"List","get","(I)Ljava/lang/Object;",[i]);
+if(!raw||!raw._mod||!raw._mod._meta||raw._value==null)throw badEntry("Invalid entrypoint in "+key+" at "+i);
+let e=extraEntries.get(raw);
+if(!e){
+const modId=String(raw._mod._meta._id);
+if(!byId.has(modId))throw badEntry("Unknown entrypoint provider "+modId+" for "+key);
+e={modId,spec:rt.asJsString(raw._value),stored:raw};
+extraEntries.set(raw,e);}
+result.push(e);}
+return result;}
 /** The parts of the loader's interface for mods that depend on where mods and their files are. */
 function installApi(){
 const own=function(cn,methods){
@@ -76601,11 +76625,12 @@ own(FLA+"entrypoint/EntrypointContainer",{
 const containers=function(key,type){
 const t=type?type._internalName:null;
 return entries(key).map(function(e){return{__cls:FLA+"entrypoint/EntrypointContainer",_key:key,_entry:e,_type:t};});};
-const loaderMethods={
+const queries={
 "getEntrypointContainers(Ljava/lang/String;Ljava/lang/Class;)Ljava/util/List;"(key,type){return listOf(containers(String(key),type));},
 "getEntrypoints(Ljava/lang/String;Ljava/lang/Class;)Ljava/util/List;"(key,type){
 const k=String(key),t=type?type._internalName:null;
-return listOf(entries(k).map(function(e){return entryOf(k,e,t);}));},
+return listOf(entries(k).map(function(e){return entryOf(k,e,t);}));}};
+const loaderMethods={...queries,
 "invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V"(key,type,f){
 const k=String(key),t=type?type._internalName:null;
 let bad=null;
@@ -76617,15 +76642,18 @@ else{bad=rt.makeException(_JL+"RuntimeException","Could not execute entrypoint s
 if(bad!==null)throw bad;}};
 own(FLA+"FabricLoader",loaderMethods);
 own("net/fabricmc/loader/impl/FabricLoaderImpl",loaderMethods);
+own("net/fabricmc/loader/impl/entrypoint/EntrypointStorage",{...queries,
+"hasEntrypoints(Ljava/lang/String;)Z"(key){return entries(String(key)).length?1:0;}});
 own("net/fabricmc/loader/FabricLoader",loaderMethods);}
 function create(e,type){
 const adapter=String(e.adapter||"default");
+let a=e.stored&&e.stored._adapter;
 if(adapter!=="default"&&!adapter.startsWith("kotlin")){
-const a=adapters.get(adapter);
-if(a===undefined)throw badEntry("Could not find adapter '"+adapter+"' (mod "+e.modId+"!)");
-if(a!==null){
+a=adapters.get(adapter);
+if(a===undefined)throw badEntry("Could not find adapter '"+adapter+"' (mod "+e.modId+"!)");}
+if(a&&a.__cls!=="net/fabricmc/loader/impl/util/DefaultLanguageAdapter"){
 return rt.invokeInterface(a,FLA+"LanguageAdapter","create","(Lnet/fabricmc/loader/api/ModContainer;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;",
-[container(e.modId),e.spec,rt.getClassObject(type)]);}}
+[e.stored?e.stored._mod:container(e.modId),e.spec,rt.getClassObject(type)]);}
 const parts=String(e.spec).split("::");
 if(parts.length>2)throw badEntry("Invalid handle format: "+e.spec);
 const cn=parts[0].trim().replace(/\./g,"/"),c=rt.loadClass(cn),kotlin=adapter.startsWith("kotlin");
