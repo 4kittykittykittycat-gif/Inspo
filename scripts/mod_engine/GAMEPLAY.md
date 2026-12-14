@@ -80,6 +80,8 @@ The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set
 
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.
 
+The crafting, armor, container and station checks wait for the game to highlight the requested slot before clicking it. Each click is sent once. For crafting the driver verifies the cursor, each ingredient source and the entire grid after pickup and deposit. The report records the ingredients still present at preview time. A timeout during a move leaves that recipe unverified.
+
 ```json
 [
   {"grid":["minecraft:acacia_log",null,"minecraft:acacia_fence"],"output":"mcwfurnitures:acacia_coffee_table"},

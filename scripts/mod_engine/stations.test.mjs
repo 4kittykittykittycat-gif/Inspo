@@ -78,11 +78,11 @@ test("a repair preview must reduce the original damage and consume no input earl
 test("click plans distinguish a menu index from a player inventory slot",()=>{
     const full=station(0,item,128);
     const menu={slots:[player,full]};
-    assert.deepEqual(stationMove(menu,input,11,true),{from:full.point,to:player.point});
+    assert.deepEqual(stationMove(menu,input,11,true),{from:full,to:player});
     assert.throws(()=>stationMove(menu,input,11,false));
     const source={...player,stack:{id:item,count:64}};
     const occupied={slots:[source,full]};
-    assert.deepEqual(stationMove(occupied,input,11),{from:player.point,to:full.point});
+    assert.deepEqual(stationMove(occupied,input,11),{from:source,to:full});
     assert.throws(()=>stationMove(occupied,input,11,true));
     assert.throws(()=>stationMove(occupied,input,0));
     assert.throws(()=>stationMove({...occupied,carried:full.stack},input,11));

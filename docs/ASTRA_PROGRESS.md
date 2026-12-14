@@ -639,6 +639,12 @@ The two missing pink blocks under the crane correspond to the explicit air featu
 
 Eight packs earned verification. ATI Structures remains partial. The inn matched 62 of 64 samples, but the game warned that the terrain pool was empty or missing. The locked archive lacks a matching pool file. This run averaged two game frames per second under concurrent load, with no real-time performance claim. The offline profile and Realms type warnings concern unavailable online features, outside these structure checks.
 
+### Incomplete interactions on site 34
+
+Local-110 restored the backpack, then hit the loop watchdog in the search index during the second world reload. Local-111 collected thirteen outputs but missed a stone move in the other recipe. In local-112 the server confirmed four recipes and three pieces of equipment. The boots were still in the hotbar when the driver timed out. None of these runs earned verification.
+
+The new driver waits for the actual hovered slot before pressing the mouse button. It checks grid contents, sources and cursor state between moves and records the ingredients at the preview. These waits only inspect live screens. They never repeat a click or alter the contents of a menu. The equipment, menu, station, crafting, screen and wheel suites passed all 33 checks.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

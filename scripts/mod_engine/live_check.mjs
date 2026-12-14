@@ -401,9 +401,13 @@ try {
 			await sleep(60);
 		}
 	};
-	const click = async (x, y) => {
+	const click = async (x, y, slot) => {
 		await move(x, y);
-		await sleep(250);
+		if (slot===undefined) await sleep(250);
+		else {
+			if (!Number.isInteger(slot) || slot<0) throw Error("Invalid menu slot");
+			await waitEv(`(${screenProbe})("hover")===${slot}`,20000,"hover on slot "+slot);
+		}
 		for (const type of ["mousePressed", "mouseReleased"]) {
 			await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
 			await sleep(60);

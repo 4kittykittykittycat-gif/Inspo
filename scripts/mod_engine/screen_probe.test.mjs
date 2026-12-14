@@ -3,6 +3,26 @@ import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {screenProbe,transferSlots,experimentalWorldButton} from "./screen_probe.mjs";
 
+test("hover reads the actual menu index, including result slot zero",()=>{
+    let screen=null;
+    const r={
+        invokeStatic:()=>({gui:{}}),
+        getField:(o,_,name)=>o[name],
+        isInstanceOf:(o,cls)=>o.container && cls.endsWith("/AbstractContainerScreen"),
+        invokeVirtual:(o,name)=>{assert.equal(name,"screen");return screen;}
+    };
+    const hover=runInNewContext("("+screenProbe+")");
+    assert.equal(hover("hover",r),null);
+    screen={container:false,hoveredSlot:{index:31,slot:3}};
+    assert.equal(hover("hover",r),null);
+    screen.container=true;
+    assert.equal(hover("hover",r),31);
+    screen.hoveredSlot={index:0};
+    assert.equal(hover("hover",r),0);
+    screen.hoveredSlot=null;
+    assert.equal(hover("hover",r),null);
+});
+
 test("controls distinguish an edit box and a button with the same label and await real list entries",()=>{
     const list={visible:true,kind:"AbstractSelectionList",children:[{},{}]};
     const input={visible:true,active:true,kind:"EditBox",message:"Search",x:120,y:10,width:100,height:20};

@@ -37,9 +37,26 @@ export function clickPlan(menu, grid, table=false) {
         const from = menu.slots.find(s => s.player && s.slot === slot);
         if (from?.stack?.id !== ingredient || from.stack.count !== 1)
             throw Error("Missing ingredient " + ingredient + " from inventory slot " + slot);
-        moves.push([from.point,empty(i+1).point]);
+        moves.push({from,to:empty(i+1)});
     }
     return moves;
+}
+
+// Serialized into the page. Require every prior move, empty gaps and the
+// expected cursor. A late packet or a missed click can undo a previous move.
+export function gridProgress(menu,grid,table,last,holding) {
+    if (!menu || !Number.isInteger(last) || !grid[last]) return false;
+    const same=(stack,id)=>id ? stack?.id===id && stack.count===1 : !stack;
+    if(!same(menu.carried,holding ? grid[last] : null)) return false;
+    for(let i=0;i<(table?9:4);i++){
+        const dest=menu.slots.find(s=>!s.player && s.index===i+1);
+        const filled=i<last || (i===last && !holding);
+        if(!dest || !same(dest.stack,filled ? grid[i] : null)) return false;
+        if(!grid[i]) continue;
+        const source=menu.slots.find(s=>s.player && s.slot===i+(table?9:1));
+        if(!source || !same(source.stack,i>last ? grid[i] : null)) return false;
+    }
+    return true;
 }
 
 // Read-only polling. The result and destination clicks are each sent once.
@@ -60,7 +77,9 @@ export async function waitForStack(menu,sleep,dest,recipe) {
 
 export async function craftRecipes(driver,recipes,observations) {
     const {ev,chat,ask,count,key,click,move,shot,waitEv,sleep,screen,inWorld} = driver;
-    const menu = () => ev(`(${screenProbe})("slots")`);
+    const probe = `(${screenProbe})("slots")`;
+    const menu = () => ev(probe);
+    const clickSlot = slot=>click(...slot.point,slot.index);
     let station;
     for (const recipe of recipes) {
         const {grid,output,eat,table,place} = recipe;
@@ -90,9 +109,13 @@ export async function craftRecipes(driver,recipes,observations) {
         }
         await sleep(600);
         const start = await menu();
-        for (const [from,to] of clickPlan(start,grid,table)) {
-            await click(...from);
-            await click(...to);
+        const moves=clickPlan(start,grid,table);
+        for (const {from,to} of moves) {
+            const progress=`(${gridProgress})(${probe},${JSON.stringify(grid)},${!!table},${to.index-1},`;
+            await clickSlot(from);
+            await waitEv(progress+"true)",20000,"picking up ingredient for "+output+" slot "+to.index);
+            await clickSlot(to);
+            await waitEv(progress+"false)",20000,"depositing ingredient for "+output+" slot "+to.index);
         }
         const end = Date.now()+15000;
         let prepared, result;
@@ -109,6 +132,10 @@ export async function craftRecipes(driver,recipes,observations) {
         }
         await shot("recipe-" + sequence);
         if (prepared.carried) throw Error("Cursor occupied after filling the grid for " + output);
+        if (!gridProgress(prepared,grid,table,moves.at(-1).to.index-1,false))
+            throw Error("Ingredient grid changed before crafting "+output);
+        report.ingredients=prepared.slots.filter(s=>!s.player && s.index>0 && s.stack)
+            .map(s=>({index:s.index,id:s.stack.id,count:s.stack.count}));
         if (result?.stack?.id !== output || result.stack.count !== recipe.count) {
             // Two installed recipes can have the same pattern. Never claim or
             // take the other output. Closing the empty-cursor menu returns the
@@ -125,8 +152,10 @@ export async function craftRecipes(driver,recipes,observations) {
             (eat || place ? s.slot === 5 : s.slot >= (table ? 18 : 9) && s.slot < 36));
         if (!dest) throw Error("No free destination for " + output);
         report.outputSlot = dest.slot;
-        await click(...result.point);
-        await click(...dest.point);
+        await clickSlot(result);
+        await waitEv(`((s)=>s?.id===${JSON.stringify(output)}&&s.count===${recipe.count})((${probe}).carried)`,
+            20000,"picking up "+output);
+        await clickSlot(dest);
         report.received = await waitForStack(menu,sleep,dest,recipe);
         await shot("crafted-" + sequence);
         await key("Escape","Escape",27);

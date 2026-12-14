@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readRecipes,clickPlan,craftRecipes,waitForStack} from "./crafting.mjs";
+import {runInNewContext} from "node:vm";
+import {readRecipes,clickPlan,craftRecipes,waitForStack,gridProgress} from "./crafting.mjs";
 import {openWorkbench,useCraftedBlock} from "./workbench.mjs";
 
 test("crafting uses the actual hotbar and preserves shaped ingredient positions", () => {
@@ -10,7 +11,7 @@ test("crafting uses the actual hotbar and preserves shaped ingredient positions"
     const slots = [0,1,2,3,4].map(index => ({index,point:[index,0],player:false}));
     slots.push({player:true,slot:3,point:[3,1],stack:{id:"test:fruit",count:1}},
         {player:true,slot:1,point:[1,1],stack:{id:"test:bean",count:1}});
-    assert.deepEqual(clickPlan({slots},recipe.grid),[[[1,1],[1,0]],[[3,1],[3,0]]]);
+    assert.deepEqual(clickPlan({slots},recipe.grid).map(m=>[m.from.point,m.to.point]),[[[1,1],[1,0]],[[3,1],[3,0]]]);
     slots[3].stack = {id:"test:extra",count:1};
     assert.throws(() => clickPlan({slots},recipe.grid),/empty/);
     for (const grid of [[null],[],["test:pie"],["test:bean 20"],[...example.grid,null,null]])
@@ -25,7 +26,7 @@ test("a 3x3 station uses main inventory slots for all nine ingredients",()=>{
     for (let i=0;i<9;i++) slots.push({player:true,slot:i+9,point:[i,1],stack:{id:grid[i],count:1}});
     const moves = clickPlan({slots},recipe.grid,true);
     assert.equal(moves.length,9);
-    assert.deepEqual(moves.at(-1),[[8,1],[9,0]]);
+    assert.deepEqual(moves.at(-1),{from:slots.at(-1),to:slots[9]});
     assert.throws(()=>clickPlan({slots},recipe.grid),/does not fit/);
     slots.at(-1).stack.count=2;
     assert.throws(()=>clickPlan({slots},recipe.grid,true),/Missing ingredient/);
@@ -52,6 +53,37 @@ test("crafted output can arrive across several frames but requires an empty curs
     await assert.rejects(read({slots:[dest]}),/did not arrive/);
 });
 
+test("ingredient clicks require the expected cursor, sources and every grid slot",()=>{
+    const progress=runInNewContext("("+gridProgress+")");
+    const stone={id:"minecraft:stone",count:1},grid=[stone.id,null,stone.id];
+    for(const table of [true,false]){
+        const first=table ? 9 : 1;
+        const slots=Array.from({length:table?10:5},(_,index)=>({index,player:false}));
+        const src={player:true,slot:first},last={player:true,slot:first+2,stack:stone};
+        slots.push(src,last);
+        const check=(n,held,cursor)=>progress({slots,carried:cursor},grid,table,n,held);
+        assert.equal(check(0,true,stone),true);
+        assert.equal(check(0,false),false);
+        assert.equal(check(0,true,{...stone,count:2}),false);
+        slots[1].stack=stone;
+        assert.equal(check(0,false),true);
+        assert.equal(check(2,true,stone),false);
+        last.stack=null;
+        assert.equal(check(2,true,stone),true);
+        slots[3].stack=stone;
+        assert.equal(check(2,false),true);
+        assert.equal(check(2,false,stone),false);
+        slots[2].stack=stone;
+        assert.equal(check(2,false),false);
+        slots[2].stack=null;
+        slots[1].stack=null;
+        assert.equal(check(2,false),false);
+        last.stack={...stone,count:2};
+        slots[3].stack=null;
+        assert.equal(check(2,false),false);
+    }
+});
+
 test("conflicting previews are never taken or credited, and later recipes still run",async t=>{
     t.mock.timers.enable({apis:["Date"]});
     const inputs = readRecipes(["test:slab","test:tile"].map(output=>({grid:["test:brick"],output})));
@@ -63,7 +95,8 @@ test("conflicting previews are never taken or credited, and later recipes still 
             {index:6,player:true,slot:9,point:[6,1]});
         snapshots.push({slots});
         const stack = {id:recipe.output==="test:slab" ? "other:slab" : recipe.output,count:1};
-        snapshots.push({slots:[{...slots[0],stack},...slots.slice(1)]});
+        snapshots.push({slots:[{...slots[0],stack},{...slots[1],stack:slots[5].stack},
+            ...slots.slice(2,5),{...slots[5],stack:null},slots[6]]});
         if (stack.id===recipe.output) snapshots.push({slots:[{...slots[6],stack}]});
     }
     const counts = [0,0,0,1];

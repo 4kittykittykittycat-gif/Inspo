@@ -75,7 +75,7 @@ export function stationMove(menu,input,hotbar,withdraw=false) {
             (!withdraw && from.stack.count!==input.count) ||
             (to.stack && (withdraw || to.stack.id!==input.item)))
         throw Error("Unexpected stack before station transfer");
-    return {from:from.point,to:to.point};
+    return {from,to};
 }
 
 export function stationInWorld(data,inputs) {
@@ -120,8 +120,10 @@ export async function runStations(driver,cases,report) {
     };
     const move=async(input,playerSlot,withdraw)=>{
         const {from,to}=stationMove(await ev(slots),input,playerSlot,withdraw);
-        await click(...from);
-        await click(...to);
+        await click(...from.point,from.index);
+        await waitEv("((s)=>s?.id==="+JSON.stringify(input.item)+"&&s.count==="+input.count+
+            ")(("+slots+").carried)",20000,"station pickup "+input.item);
+        await click(...to.point,to.index);
         // Check both ends, including the player slot, before the next click.
         await waitEv("((m)=>{const p=m.slots.find(s=>s.player&&s.slot==="+playerSlot+");return p&&!m.carried&&"+
             (withdraw?"p.stack?.id==="+JSON.stringify(input.item)+"&&p.stack.count==="+input.count:"!p.stack")+

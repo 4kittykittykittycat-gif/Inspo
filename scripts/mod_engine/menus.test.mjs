@@ -141,8 +141,9 @@ test("a pickup and deposit must update cursor and both slots",async()=>{
     const driver = views=>({ev:async()=>views.shift(), click:async(...point)=>clicks.push(point),
         sleep:async()=>{},shot:async()=>{},key:async()=>{},waitEv:async()=>true});
     assert.deepEqual(await transferStack(driver([before,mid,after]),stack.id,3,false),{title:"Pocket",from:5,to:8});
-    assert.deepEqual(clicks,[[30,60],[120,140]]);
-    await assert.rejects(transferStack(driver([before,before]),stack.id,3,false),/Cursor/);
+    assert.deepEqual(clicks,[[30,60,5],[120,140,8]]);
+    for (const wrong of [before,view(stack,stack,null),view(null,stack,stack),{...mid,slots:[]}])
+        await assert.rejects(transferStack(driver([before,wrong]),stack.id,3,false),/Cursor/);
     for (const wrong of [before,mid,view(stack,null,stack),view(null,stack,stack),view(null,null,{...stack,count:2})])
         await assert.rejects(transferStack(driver([before,mid,wrong]),stack.id,3,false),/Transfer/);
 });

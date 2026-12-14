@@ -55,12 +55,13 @@ export async function transferStack(driver, item, quantity, withdraw, prefix="")
     const before = await read();
     const {from,to} = transferSlots(before,item,withdraw);
     if (from.stack.count !== quantity) throw Error("Unexpected stack size before transfer");
-    await click(...from.point);
+    await click(...from.point,from.index);
     await sleep(300);
     const cursor = await read();
-    if (cursor?.carried?.id !== item || cursor.carried.count !== quantity)
+    const empty=slot=>cursor.slots.some(s=>s.index===slot.index && s.player===slot.player && !s.stack);
+    if (cursor?.carried?.id !== item || cursor.carried.count !== quantity || !empty(from) || !empty(to))
         throw Error("Cursor did not pick up " + item);
-    await click(...to.point);
+    await click(...to.point,to.index);
     await sleep(600);
     const after = await read();
     const source = after.slots.find(s => s.index === from.index);

@@ -116,9 +116,9 @@ export async function equipArmor(driver,armor,recipes,report) {
         const {from,dest}=equipmentPlan(before,piece,source);
         const entry={...piece,source};
         pieces.push(entry);
-        await click(...from.point);
+        await click(...from.point,from.index);
         await waitArmorClick(menu,sleep,from,dest,true);
-        await click(...dest.point);
+        await click(...dest.point,dest.index);
         await waitArmorClick(menu,sleep,from,dest,false);
         if (!wearing(await menu(),pieces)) throw Error("Inventory transfer failed for "+slot);
         await move(...dest.point);

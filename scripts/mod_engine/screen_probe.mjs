@@ -13,6 +13,11 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     const call = (obj, method, desc, args = []) => r.invokeVirtual(obj, method, desc, args);
     const screen = call(view, "screen", "()L" + base + ";");
     if (!screen) return null;
+    if (mode === "hover") {
+        if (!r.isInstanceOf(screen,playerMenu)) return null;
+        const hovered=r.getField(screen,playerMenu,"hoveredSlot","L"+slotType+";");
+        return hovered ? r.getField(hovered,slotType,"index","I") : null;
+    }
     const width = r.getField(screen, base, "width", "I");
     const height = r.getField(screen, base, "height", "I");
     if (!width || !height) return null;
