@@ -80,6 +80,8 @@ Pass `--market FILE` with a job site block, expected profession and the complete
 
 The driver places the job block in survival, checks an unemployed villager acquired the profession and opens the normal trade screen. When configured, it must see a changed offer list within four refreshes and trade through the second block. On reopening, the driver finds the required offer in the current list, clicks its active button and checks the exact payment and result slots before taking the output. It verifies server inventory changes and villager XP. After rejoining it checks the original UUID, profession, trade use and XP. World Probe 1.7 and later record main-hand interaction events on each side. An empty offer list fails even when both sides saw the interaction.
 
+The fixture sets the time to 13000 before payment so a daytime restock cannot clear the use count between observations. A server data predicate checks the same villager UUID, purchase, sale and single use both before saving and after rejoining. The report preserves both serialized offer lists.
+
 ### Landscape checks
 
 Pass `--landscape FILE --world-probe build/world-probe.jar` to check a known overworld location. Use regular terrain. The measured center is block (8, 80, 8) relative to the chunk's horizontal origin. For a biome replacement, also run the same seed without the rule and preserve the control's chunk events.

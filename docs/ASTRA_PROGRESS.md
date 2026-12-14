@@ -786,6 +786,12 @@ Local-145 moved four seagrass into a merchant's payment slot, but no result appe
 
 Sparse Structures doubled village spacing and separation to 68 and 16 chunks, and igloos to 64 and 16. The player visited a 162-piece plains village near (1424,66,-1600). Of 51 matching template samples, six were also checked on the server. BetterDays advanced the clock at twice the tick rate on both sides. The two dimension packs, the toast override and the prompt Mixin remain partial on this run. The experimental warning disappeared, but no owned definition or source trace of the transformation was captured.
 
+## Market transactions on site 42
+
+Local-150 paid five emeralds and received a water bucket through the trading station. The villager had five XP on reload but the offer showed zero uses. Villagers can restock during the workday. That run lacked a pre-save use check, so it cannot distinguish restocking from a failed save.
+
+[Local-152](../scripts/mod_engine/reviews/market-local-152.json) verified six targets together. The Oceanographer took the job at a survival-placed table. Cycling changed both offers. A second block opened the changed list, received four seagrass and gave one emerald. Outside working hours, the server reported one use of that exact offer before and after save. The same UUID, experience, inventory and both refreshed offers survived. The server profile captured trade cycling and trade notification, and the client drew the offers, clicked the selection and received the result. All 48,315 state IDs agreed at each check.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

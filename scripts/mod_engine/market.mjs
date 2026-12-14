@@ -176,6 +176,22 @@ export async function checkMarket(driver,spec,report) {
     }
     await close();
     const selected=report.selected=trades[0],{cost,result}=selected;
+    // Villagers can reset uses at their workstation during the working
+    // day. Test persistence outside work hours and record the actual
+    // serialized offers on both sides of the save boundary.
+    await chat("/time set 13000");
+    const used=async()=>{
+        const mark=driver.log.length;
+        const owner="entity "+report.first.uuid+" Offers";
+        if (!await ask("data "+owner)) throw Error("Merchant no longer has offers");
+        await chat("/data get "+owner);
+        const at=await driver.waitLog(/\[CHAT\].*has the following entity data:/,30000,
+            "saved merchant offers",mark);
+        const line=driver.log[at];
+        const path=".Recipes[{uses:1,buy:{id:"+JSON.stringify(cost.id)+"},sell:{id:"+
+            JSON.stringify(result.id)+"}}]";
+        return {line,matched:await ask("data "+owner+path)};
+    };
     const total=item=>count("entity @s container.* "+item.id);
     if (await total(cost) || await total(result) || await ask("items entity @s hotbar.1 *"))
         throw Error("Trade needs unused inventory items and an empty payment slot");
@@ -206,10 +222,14 @@ export async function checkMarket(driver,spec,report) {
     report.received=await total(result);
     if (report.remainingPayment!==0 || report.received!==result.count || !await ask(profession(spec.profession,selected.xp)))
         throw Error("Server trade quantities or experience disagree");
+    report.beforeSave=await used();
     await reopenWorld(driver,report);
     if (await total(cost) || await total(result)!==result.count || !await ask("entity "+report.first.uuid) ||
             !await ask(profession(spec.profession,selected.xp))) throw Error("Server lost the trade on reload");
+    report.afterSave=await used();
     report.restored=await direct();
+    if (!report.beforeSave.matched || !report.afterSave.matched)
+        throw Error("Expected one server use of the selected offer before and after rejoining");
     if (!report.restored.rows.some(row=>tradeMatches(row,selected,1)) || report.restored.xp!==selected.xp)
         throw Error("Trade usage or villager experience changed after rejoining");
     await shot("market-restored");
