@@ -100,7 +100,8 @@ public final class WebSavesIpc {
 	}
 
 	public static byte[] exportResult(final String levelId, final byte[] zip) {
-		return encode(out -> {
+		int cap = 16 + (levelId == null ? 0 : levelId.length() * 3) + (zip == null ? 0 : zip.length);
+		return encode(cap, out -> {
 			out.writeByte(EXPORT_RESULT);
 			out.writeUTF(levelId);
 			out.writeInt(zip == null ? 0 : zip.length);
@@ -111,7 +112,8 @@ public final class WebSavesIpc {
 	}
 
 	public static byte[] importRequest(final String filename, final byte[] zip) {
-		return encode(out -> {
+		int cap = 16 + (filename == null ? 0 : filename.length() * 3) + (zip == null ? 0 : zip.length);
+		return encode(cap, out -> {
 			out.writeByte(IMPORT);
 			out.writeUTF(filename);
 			out.writeInt(zip.length);
@@ -327,6 +329,20 @@ public final class WebSavesIpc {
 	}
 
 	public static void respond(final byte[] request) {
+		if (request != null && request.length > 0 && request[0] == EXPORT) {
+			Msg msg = decode(request);
+			if (msg != null && WebSaves.isWorldEvicted(msg.text)) {
+				final String levelId = msg.text;
+				WebSaves.ensureWorldRestored(levelId, () -> {
+					byte[] reply = exportResult(levelId, WebWorlds.buildArchive(levelId));
+					if (reply != null && pipe != null) {
+						pipe.post(reply);
+					}
+					WebSaves.evictWorldRegionFiles(levelId);
+				});
+				return;
+			}
+		}
 		byte[] reply = serve(request);
 		if (reply != null && pipe != null) {
 			pipe.post(reply);
@@ -338,7 +354,11 @@ public final class WebSavesIpc {
 	}
 
 	private static byte[] encode(final Body body) {
-		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		return encode(64, body);
+	}
+
+	private static byte[] encode(final int initialCapacity, final Body body) {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream(Math.max(32, initialCapacity));
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			body.write(out);
 		} catch (IOException e) {

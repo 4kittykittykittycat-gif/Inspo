@@ -23,12 +23,17 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 public class TInflater {
+    private static final int SCRATCH_SIZE = 65536;
+    private static final byte[] EMPTY_BYTES = new byte[0];
+    private static byte[] outScratch;
+
     private boolean finished;
     private boolean nowrap;
     int inLength;
     int inRead;
     private boolean needsDictionary;
     private Inflater impl;
+    private byte[] inScratch;
 
     public TInflater() {
         this(false);
@@ -43,10 +48,44 @@ public class TInflater {
         }
     }
 
+    private static byte[] outScratchBuffer(int want) {
+        int need = Math.min(want, SCRATCH_SIZE);
+        byte[] buf = outScratch;
+        if (buf == null || buf.length < need) {
+            int cap = buf == null ? 4096 : buf.length;
+            while (cap < need) {
+                cap <<= 1;
+            }
+            if (cap > SCRATCH_SIZE) {
+                cap = SCRATCH_SIZE;
+            }
+            buf = new byte[cap];
+            outScratch = buf;
+        }
+        return buf;
+    }
+
+    private byte[] inScratchBuffer(int need) {
+        byte[] buf = inScratch;
+        if (buf == null || buf.length < need) {
+            int cap = buf == null ? 4096 : buf.length;
+            while (cap < need) {
+                cap <<= 1;
+            }
+            if (cap > SCRATCH_SIZE) {
+                cap = SCRATCH_SIZE;
+            }
+            buf = new byte[cap];
+            inScratch = buf;
+        }
+        return buf;
+    }
+
     public void end() {
         inRead = 0;
         inLength = 0;
         impl = null;
+        inScratch = null;
     }
 
     public boolean finished() {
@@ -96,20 +135,33 @@ public class TInflater {
      * buffer's position by what was produced, which is the contract the caller measures.
      */
     public int inflate(ByteBuffer output) throws TDataFormatException {
+        if (output.isReadOnly()) {
+            throw new java.nio.ReadOnlyBufferException();
+        }
         int len = output.remaining();
         if (len == 0) {
             return 0;
         }
-        if (output.hasArray() && !output.isReadOnly()) {
+        if (output.hasArray()) {
             int pos = output.position();
             int produced = inflate(output.array(), output.arrayOffset() + pos, len);
             output.position(pos + produced);
             return produced;
         }
-        byte[] scratch = new byte[len];
-        int produced = inflate(scratch, 0, len);
-        output.put(scratch, 0, produced);
-        return produced;
+        byte[] scratch = outScratchBuffer(len);
+        int total = 0;
+        while (total < len) {
+            int chunk = Math.min(len - total, scratch.length);
+            int produced = inflate(scratch, 0, chunk);
+            if (produced > 0) {
+                output.put(scratch, 0, produced);
+                total += produced;
+            }
+            if (produced == 0 || finished || needsDictionary) {
+                break;
+            }
+        }
+        return total;
     }
 
     public int inflate(byte[] buf, int off, int nbytes) throws TDataFormatException {
@@ -199,15 +251,22 @@ public class TInflater {
 
     /** Consumes the buffer's remaining bytes, leaving position == limit. */
     public void setInput(ByteBuffer input) {
+        if (impl == null) {
+            throw new IllegalStateException();
+        }
         int len = input.remaining();
+        if (len == 0) {
+            setInput(EMPTY_BYTES, 0, 0);
+            return;
+        }
         if (input.hasArray()) {
             int pos = input.position();
             setInput(input.array(), input.arrayOffset() + pos, len);
             input.position(pos + len);
             return;
         }
-        byte[] scratch = new byte[len];
-        input.get(scratch);
+        byte[] scratch = len <= SCRATCH_SIZE ? inScratchBuffer(len) : new byte[len];
+        input.get(scratch, 0, len);
         setInput(scratch, 0, len);
     }
 

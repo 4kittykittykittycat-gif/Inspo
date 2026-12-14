@@ -141,12 +141,8 @@ class TByteBufferImpl extends TByteBuffer {
             throw new TReadOnlyBufferException();
         }
         int sz = remaining();
-        if (position > 0) {
-            int dst = start;
-            int src = start + position;
-            for (int i = 0; i < sz; ++i) {
-                array[dst++] = array[src++];
-            }
+        if (position > 0 && sz > 0) {
+            System.arraycopy(array, start + position, array, start, sz);
         }
         position = sz;
         limit = capacity;

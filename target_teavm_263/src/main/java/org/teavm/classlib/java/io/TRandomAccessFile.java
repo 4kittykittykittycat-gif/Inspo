@@ -69,9 +69,25 @@ public class TRandomAccessFile implements DataInput, DataOutput, Closeable {
             throw new FileNotFoundException();
         }
 
-        accessor = virtualFile.createAccessor(true, !readOnly, false);
+        // TeaVM's InMemoryVirtualFile truncates to 0 when writable && !append; open with append=!readOnly
+        // and seek(0) to preserve existing bytes and avoid spurious full-dirty invalidation in WebSaves.
+        accessor = virtualFile.createAccessor(true, !readOnly, !readOnly);
         if (accessor == null) {
             throw new FileNotFoundException();
+        }
+        if (!readOnly) {
+            try {
+                accessor.seek(0);
+            } catch (IOException error) {
+                try {
+                    accessor.close();
+                } catch (IOException ignored) {
+                }
+                accessor = null;
+                FileNotFoundException failure = new FileNotFoundException(file.getPath());
+                failure.initCause(error);
+                throw failure;
+            }
         }
         buff = new byte[16];
         channel = TFileChannel.forRandomAccessFile(TPath.of(file.getAbsolutePath()), accessor,
