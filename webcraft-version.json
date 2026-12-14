@@ -1,12 +1,22 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.7",
+  "version": "26.3.3-beta.8",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-14",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.8",
+      "date": "2026-12-14",
+      "changes": [
+        "Restored data migrations installed by mods during game initialization",
+        "Fixed missing villager offers when mods added trades through inherited list methods",
+        "Kept Java stream collectors connected to their callbacks",
+        "Preserved generic type information used when upgrading items and structure palettes"
+      ]
+    },
     {
       "version": "26.3.3-beta.7",
       "date": "2026-12-14",

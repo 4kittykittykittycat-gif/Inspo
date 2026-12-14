@@ -239,7 +239,7 @@ public final class EngineWeaver {
                     starts.put(part[1], part[2]);
                     startKinds.put(part[1], Integer.valueOf(part[3]));
                 }
-                case "mixin" -> {
+                case "mixin", "init-reader" -> {
                     (part[2].endsWith("*") ? mixinPrefixes : mixinTargets).add(part[1] + "." + part[2]);
                     mixinClasses.add(part[1]);
                 }
@@ -834,6 +834,15 @@ public final class EngineWeaver {
                 method.table = !hookOnly && !denied.contains(cls.name + "." + method.name) && !method.local && !method.js
                     && (named == null || cls.narrow ? (method.access & Opcodes.ACC_NATIVE) == 0
                         : named.contains(method.name) || method.initializer);
+                // A native Collector is opaque to translated streams. Keep
+                // all four callbacks in the runtime that consumes them.
+                // Only substitute actual, otherwise callable factory bodies.
+                if (method.table && !cls.jdk && method.isStatic() && !method.synthetic
+                        && (method.access & (Opcodes.ACC_NATIVE | Opcodes.ACC_ABSTRACT)) == 0
+                        && method.desc.endsWith(")Ljava/util/stream/Collector;")) {
+                    method.local = true;
+                    method.table = false;
+                }
                 if ((method.access & (Opcodes.ACC_NATIVE | Opcodes.ACC_BRIDGE)) != 0 || cls.jdk || method.js || method.initializer) {
                     continue;
                 }

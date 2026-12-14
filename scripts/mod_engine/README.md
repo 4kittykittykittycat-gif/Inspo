@@ -38,6 +38,24 @@ node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engin
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 
+### Check migration callbacks and stream collectors
+
+```sh
+node --stack-size=6000 scripts/mod_engine/probe/check_migrations.mjs --site build/site
+```
+
+The probe loads the staged client, assets, class pack and Wasm GC module. It redirects the original schema builder without changing its code to exercise the dispatch path. It checks that the builder runs once, both accessors work, an old schema is available and version boundaries affect the resulting NBT. It exercises both a translated item conversion and the native structure updater. It also collects a map and a FastUtil set through Java streams. This is a runtime regression check. It supplies no gameplay evidence for a mod.
+
+For a class whose port moved its static setup out of the initializer, `init-reader CLASS NAME_AND_DESCRIPTOR` in `engine.txt` declares a static reader. PortPack checks the fields read by each original accessor against the removed initializer's writes. The original setup and its readers become active only if a Mixin changes the removed initializer or a direct private setup helper. Unmodified classes retain lazy initialization. Rebuild both the engine table and the merged class pack when adding a reader.
+
+### Check native collection subclasses
+
+```sh
+node --stack-size=6000 scripts/mod_engine/probe/check_inherited_lists.mjs --site build/site
+```
+
+The probe builds a pair of offers in a fresh engine and mixes calls through the game class and the List interface. It verifies the native copy, entry order and identity, indexed insertion, removal and clearing. A successful Java return value alone cannot establish native mutation.
+
 ### Check factory callbacks and number formatting
 
 ```sh

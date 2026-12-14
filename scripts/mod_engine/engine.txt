@@ -12,6 +12,7 @@
 #   readonly C  no setters for this class
 #   local C M   no native entry, JavaScript runs the original method bytecode
 #   local-port C M   no native entry, JavaScript runs the browser method bytecode
+#   init-reader C K   hook the named static accessor when a Mixin needs a removed initializer or one of its helpers
 #   mixin C M   this method always gets its check
 #   open C M    access wideners let mods override this small private or final method
 #   start C F K mods start in C after its constructor sets the field F, or after a method calls F (Class.name), or in
@@ -108,6 +109,8 @@ skip com/mojang/datafixers/types/
 skip com/mojang/datafixers/functions/
 skip com/mojang/datafixers/DataFixerUpper
 skip com/mojang/datafixers/DataFixerBuilder
+# Its anonymous Guava TypeToken needs the class file's generic superclass.
+skip com/mojang/datafixers/FunctionType$Instance$Mu
 skip com/mojang/datafixers/RewriteResult
 skip com/mojang/datafixers/View
 skip com/mojang/datafixers/TypedOptic
@@ -139,6 +142,8 @@ keep net/minecraft/util/profiling/jfr/JvmProfiler
 keep net/minecraft/util/profiling/jfr/Environment
 keep net/minecraft/util/profiling/jfr/callback/
 keep net/minecraft/util/datafix/DataFixers
+init-reader net/minecraft/util/datafix/DataFixers getDataFixer()Lcom/mojang/datafixers/DataFixer;
+init-reader net/minecraft/util/datafix/DataFixers getFileFixer()Lnet/minecraft/util/filefix/FileFixerUpper;
 keep net/minecraft/util/filefix/FileFixerUpper
 keep net/minecraft/util/filefix/FileFixException
 keep net/minecraft/util/filefix/AbortedFileFixException

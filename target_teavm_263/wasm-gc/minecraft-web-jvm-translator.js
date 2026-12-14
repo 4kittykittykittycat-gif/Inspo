@@ -51085,7 +51085,7 @@ delete cls.methodDefs["<clinit>()V"];}
 cls.initState=2;
 }catch(err){
 _CH.sd=savedSd;
-if(cls._fromMcPack&&!(err&&(err.__jvmStepLimit||err.__bgYield))){
+if(cls._fromMcPack&&!cls._restoredInit&&!(err&&(err.__jvmStepLimit||err.__bgYield))){
 // A vanilla static initializer that trips over a missing facade member keeps whatever it set;
 // failing the class would break every mod that touches it, which the stub it replaces never did.
 cls.initState=2;
@@ -74116,7 +74116,10 @@ if(up&&up.startsWith(ENGINE_PORT)&&!classNo.has(up)){
 // A class of the port nobody here knows: the engine answers what its objects are.
 c.superName=_OBJ;
 c._engSample=null;
-}else if(up&&up!==_OBJ&&!classNo.has(up)){
+}else if(up&&up!==_OBJ&&(!classNo.has(up)||isJdk(classNo.get(up)))){
+// A JDK table row exposes callable methods, but the runtime still owns
+// that class. Insert the base for engine collections in both cases so
+// inherited mutations reach the same storage as the engine's reads.
 if(rt._isAssignableFrom(up,_JL+"Throwable"))c._engThrow=true;
 else{const b=jdkBase(up);if(b!==null)c.superName=b;}
 }else if(up&&classNo.has(up)){
@@ -75124,33 +75127,59 @@ replaceMethod(ci,id,fn);}
 // no compatible engine entry. Reconnect direct callers *after* all targets
 // have been transformed. Never replace a caller already changed by a mixin.
 function restoreCallers(){
-const sources=new Map();
-for(const key of Object.keys(mixins.bytecodeOnly)){
-const dot=key.indexOf("."),mine=portOf(key.slice(0,dot)),method=key.slice(dot+1);
-for(const line of mine[5]||_EA){
-const [target,name,k]=line.split(" ");
-if(target!==method||rt.isAuthProtectedClass(name))continue;
+const sources=new Map(),initialized=new Set();
+function restoredBody(name,k){
+if(rt.isAuthProtectedClass(name))return false;
 const ci=classNo.get(name);
-if(ci===undefined||isJdk(ci))continue;
+if(ci===undefined||isJdk(ci))return false;
 const id=keysOf(ci).get(k);
-if(id===undefined||(methodOf(id).bits&3)!==3)continue;
+if(id===undefined||(methodOf(id).bits&3)!==3)return false;
 const c=classDef(ci),set=changed.get(c);
-if(!c||!c.methodDefs[k]||set&&set.has(k))continue;
+if(!c||!c.methodDefs[k]||set&&set.has(k))return false;
 let source=sources.get(name);
 if(!source){
 const raw=officialBytes(name);
-if(!raw)continue;
+if(!raw)return false;
 const parsed=parseClass(raw);
 // Constant-pool indexes are relative to the original class, even though
 // field and method resolution must continue to use the live class.
 source=_OA(Object.create(c),{parsed,cp:parsed.cp,bootstrapMethods:parsed.bootstrapMethods});
 sources.set(name,source);}
 const md=source.parsed.methods.find(m=>m.name+m.descriptor===k);
-if(!md||!md.code||md.accessFlags&0x0020)continue;
-c.methodDefs[k]=_OA({},md,{_source:source});
+if(!md||!md.code||md.accessFlags&0x0020)return false;
+return _OA({},md,{_source:source});}
+function restore(name,k,body){
+const c=classDef(classNo.get(name));
+c.methodDefs[k]=body;
 forget(c,k);
 redirect(name,[k]);
-mixins.restoredCallers.push(name+"."+k);}}
+mixins.restoredCallers.push(name+"."+k);}
+for(const key of Object.keys(mixins.bytecodeOnly)){
+const dot=key.indexOf("."),owner=key.slice(0,dot),mine=portOf(owner),method=key.slice(dot+1);
+// A removed initializer may be the sole caller of a transformed helper.
+// Restore it lazily with all of its declared readers. Never replay an
+// existing engine initializer or use an independent copy of its fields.
+if(mine[6]&&mine[6].includes(method)&&!initialized.has(owner)){
+const ci=classNo.get(owner),init="<clinit>()V";
+const c=ci===undefined||isJdk(ci)||rt.isAuthProtectedClass(owner)?null:classDef(ci);
+if(!c||!c._engInit||!c._engInit.code||!originalOnly(owner,init)||keysOf(ci).has("web$init()V")||
+!mine[7]||!mine[7].length||c.initState!==2||c._engReady)throw Error("Cannot restore initializer for "+owner);
+const readers=mine[7].map(function(k){
+const body=restoredBody(owner,k);
+if(!body||!(body.accessFlags&ACC_STATIC))throw Error("Cannot restore initializer reader "+owner+"."+k);
+return body;});
+for(let i=0;i<readers.length;i++)restore(owner,mine[7][i],readers[i]);
+c.methodDefs[init]=c._engInit;
+c._engInit=null;
+c._restoredInit=true;
+c.initState=0;
+initialized.add(owner);
+mixins.restoredCallers.push(owner+"."+init);}
+for(const line of mine[5]||_EA){
+const [target,name,k]=line.split(" ");
+if(target===method){
+const body=restoredBody(name,k);
+if(body)restore(name,k,body);}}}
 if(mixins.restoredCallers.length)rt._invalidateCaches(false);}
 /** Hands the methods of a class whose bytecode changed over to JavaScript. */
 function redirect(name,keys){
@@ -75162,7 +75191,8 @@ if(set===undefined)changed.set(c,set=new Set());
 for(const k of keys){
 set.add(k);
 const at=counterpart(ci,k);
-if(at===null&&originalOnly(name,k)&&c.methodDefs[k]&&c.methodDefs[k].code){
+if(at===null&&originalOnly(name,k)&&(c.methodDefs[k]&&c.methodDefs[k].code||
+k==="<clinit>()V"&&c._engInit&&c._engInit.code&&portOf(name)[6]&&portOf(name)[6].includes(k))){
 // Restored callers reach this descriptor directly in translated bytecode.
 // A zero count means that this run has not demonstrated the fallback.
 mixins.bytecodeOnly[name+"."+k]=0;
@@ -75176,6 +75206,8 @@ const id=at.id,isStatic=(methodOf(id).access&ACC_STATIC)!==0;
 let f=null;
 if(counts!==null)counts.set(name+"."+k,0);
 const direct=function(r,self,...a){
+// A native active use bypasses the translated invokestatic instruction.
+if(isStatic&&c._restoredInit&&c.initState!==2)r._ensureInitialized(c);
 if(counts!==null)counts.set(name+"."+k,counts.get(name+"."+k)+1);
 if(f===null){
 const md=k==="<clinit>()V"?c._engInit:c.methodDefs[k];

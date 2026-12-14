@@ -760,6 +760,16 @@ The live driver can now record trade menus, server interactions after joining, d
 
 No gameplay credit was added from these runs.
 
+## Restoring data migrations and native list writes
+
+Local-102 exposed an unused Mixin in the original schema builder. Two locked archives used by three targets transform that builder. The browser normally defers initialization and uses a compact updater. For the affected case, PortPack now checks the original initializer, helpers and the static fields read by both declared readers. The translator restores these paths only when a transformation needs a removed method. It rejects missing readers, competing hooks, replay after an active use and any attempt to restore a protected owner. The ordinary compact updater stays available on the original fast path.
+
+The first native replay tried to cast a list to a map. A translated stream could not see the callbacks behind a native collector. EngineWeaver keeps the bytecode of 17 callable static collector factories with their consumers. Three archives covering six targets directly reference the affected game or FastUtil factories. The next failure came from Guava reading a generic superclass that was absent in the native class. The engine now reads the remaining FunctionType witness class from the original class pack, like its other generic witnesses.
+
+Local-139 exposed a separate split in inherited list storage. The bridge omitted a JDK base when it had an engine table row. An add could succeed in translated storage while the game's copy loop still saw zero offers. Both paths now reach the native collection. The corpus includes eight archives used by ten targets with calls to inherited offer mutations. These counts estimate exposure, including dependencies. They do not establish failures or passes for those targets.
+
+Site 42 linked in 1 h 20 min under load. Its Wasm SHA-256 is `0b3367b3a8d8e4cbd07f5f71ddd8913c4e2b9b3de1f9690c2f093ee2bbca8780`. The staged table has 12,486 classes and 146,905 callable methods. The linked probe rebuilt the schemas once, checked both readers and the version key 14600, collected a map and a set, and passed six boundary cases. A separate probe verified list size, insertion, removal, clearing and independence of the native copy. The engine table, class packs, compiler, collections, character names, factory bridge and runtime checks passed. These tests contribute no gameplay credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

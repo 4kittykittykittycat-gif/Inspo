@@ -5,10 +5,15 @@ import {join} from "node:path";
 import vm from "node:vm";
 import {gunzipSync} from "node:zlib";
 
-export async function loadEngine(site,{side="client",translator}={}){
+export async function loadEngine(site,{side="client",translator,assets=false}={}){
     const ctx=vm.createContext({console,TextEncoder,TextDecoder,URL,URLSearchParams,performance,
         setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask,atob,btoa,crypto:globalThis.crypto});
     ctx.self=ctx.window=ctx;
+    if (assets) {
+        // Bootstrap reads the same bundled resources as the live client.
+        ctx.__minecraftAssetsIndex=JSON.parse(gunzipSync(readFileSync(join(site,"assets_index.json.gz"))));
+        ctx.__minecraftAssetsBinRaw=gunzipSync(readFileSync(join(site,"assets.bin.gz")));
+    }
     const wasm=join(site,"wasm-gc");
     for(const path of [join(wasm,"classes263.wasm-runtime.js"),
             translator || join(site,"minecraft-web-jvm-translator.js"),join(site,"minecraft-web-jvm-bridge.js")])
