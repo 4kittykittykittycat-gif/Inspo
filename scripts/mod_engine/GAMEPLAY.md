@@ -120,6 +120,8 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/signals --build 
 
 Inspect the screenshots for changes in the HUD and lamp. This test alone cannot establish a change in snowfall or crop growth.
 
+Use `--canopy` in a cold biome or end the signal test in winter. In a fresh test world this builds a grass plot under a 12 by 12 roof of persistent leaves. It checks 100 empty interior columns, starts precipitation, then waits for snow on the ground. The client and server must agree on the grass, snow, gap and leaves. Inspect `canopy-snow` and the server log. The test never places snow or sets the snowy property. When combining this with `--uses`, finish the item and reload checks before the precipitation test. The driver leaves the weather clear.
+
 ### Storage and crafting
 
 For `--storage` the driver finds two items absent from the player's inventory and verifies the starting counts of three and one. This keeps earlier withdrawals from being counted as control items when combining `--terminal` and `--storage`. The driver records both IDs and checks exact inventory totals after each move and after rejoining.

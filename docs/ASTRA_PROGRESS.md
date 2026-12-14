@@ -675,6 +675,12 @@ On site 34, local-126 crafted three recipes and ate the burger. The drawer kept 
 
 Local-125 interrupted the equipment pack during the first crafting move. The browser stopped answering a read of the pointer lock for ten seconds while the server continued ticking. It left the ingredient in its original slot.
 
+### Seasonal signals and snow
+
+Local-124 entered the seasons pack on site 34. The earlier command argument disconnect did not recur. Winter, summer and autumn produced sensor power 0, 6 and 0 with matching HUD icons and lamp states. The summer query and lit lamp survived a world reload. The survival player then covered an oak slab with one snow layer. At the second reopen the client showed the original wood and the server no longer found a covered slab. The run remains unsuccessful. The seasonal and snow libraries both implement melting. The observation alone cannot distinguish a melt from lost state.
+
+The new `--canopy` check looks for natural snowfall on previously empty ground under persistent leaves. It compares the entire vertical column with the server, including snowy grass, three air blocks and the leaves. This is independent of the manual item interaction.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

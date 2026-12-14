@@ -32,6 +32,7 @@ import {readTerminal,terminalStorage} from "./terminal.mjs";
 import {checkFactories} from "./probe/factories.mjs";
 import {checkPairs,readPairs} from "./pairs.mjs";
 import {checkSignals,readSignals} from "./signals.mjs";
+import {checkCanopy} from "./canopy.mjs";
 import {handlingCases,readHandling} from "./handling.mjs";
 
 const args = process.argv.slice(2);
@@ -74,6 +75,7 @@ if (templateFile && !placedTemplate && !visits.some(v=>v.kind==="structure"))
 const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
 const usesFile = opt("uses", "");
+const canopy = args.includes("--canopy");
 const pairsFile = opt("pairs","");
 const pairs = pairsFile ? readPairs(JSON.parse(readFileSync(pairsFile,"utf8"))) : [];
 const signalsFile = opt("signals","");
@@ -112,7 +114,7 @@ const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || display || pairs.length || signals || handling || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
+    armor.length || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if (profileInteractions && !interact) throw Error("--profile-interactions requires an interaction mode");
 if (profileInteractions && scenario?.worldToggle?.reload)
@@ -196,7 +198,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     armor:armor.length ? armor : undefined,
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
-    signals,handling,
+    signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
@@ -637,6 +639,7 @@ try {
 				handling:handling && (()=>handlingCases(driver,handling,steps.handling=[])),
 				stations:stations.length && (()=>runStations(driver,stations,steps.stations={})),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
+				canopy:canopy && (()=>checkCanopy(driver,steps.canopy={})),
 				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),
 				faceStorage:faceBlock && (()=>faceStorage(driver,faceBlock,steps.faceStorage={})),
 				terminal:terminal && (()=>terminalStorage(driver,terminal,steps.terminal={})),
