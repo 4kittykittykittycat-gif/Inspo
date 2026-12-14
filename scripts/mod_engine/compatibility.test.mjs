@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync, readFileSync, writeFileSync, rmSync} from "node:fs";
+import {mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -17,7 +18,7 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     const output = join(dir,"report.json");
     const run = (...args) => {
         execFileSync(process.execPath, [fileURLToPath(new URL("compatibility.mjs",import.meta.url)),
-            "--out",output, "--build","test",...args], {stdio:"pipe"});
+            "--out",output, "--build","test",...args], {stdio:"pipe",cwd:dir});
         return JSON.parse(readFileSync(output));
     };
     const {results,corpus,summary} = run();
@@ -54,4 +55,27 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     assert.equal(reviewed().summary.verified,0);
     save(slug+".json",{...live,check:{build:"old"}});
     assert.throws(reviewed,/Mismatched run/);
+    mkdirSync(join(dir,"build"));
+    const path = "build/pack.json";
+    review.targets[slug].evidence = path;
+    stages.worldEntry = "passed";
+    const audit = () => run("--plans",plans,"--reviews",save("reviews.json",review),"--verify-evidence");
+    const pack = {...live,serverLoader:[mod],check:{build:"test",interact:true}};
+    const supplied = record => {
+        const file = save(path,record);
+        review.files = {[path]:createHash("sha256").update(readFileSync(file)).digest("hex")};
+    };
+    supplied(pack);
+    assert.equal(audit().summary.verified,1);
+    save(path,{...pack,ok:false});
+    assert.throws(audit,/Evidence changed/);
+    supplied({...pack,ok:false});
+    assert.throws(audit,/Unclean run/);
+    supplied({...pack,slugs:["other"]});
+    assert.throws(audit,/matching completed run/);
+    supplied({...pack,serverLoader:[]});
+    assert.throws(audit,/Unconfirmed server/);
+    supplied(pack);
+    stages.multiMod = "passed";
+    assert.throws(audit,/No pack/);
 });

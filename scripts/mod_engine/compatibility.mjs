@@ -4,8 +4,11 @@ import {join} from "node:path";
 import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
 
-const {values: args} = parseArgs({options: Object.fromEntries(
-    ["plans","live","build","reviews","out"].map(key => [key,{type:"string"}]))});
+const {values: args} = parseArgs({options: {
+    ...Object.fromEntries(["plans","live","build","reviews","out"].map(key => [key,{type:"string"}])),
+    "verify-evidence":{type:"boolean"}
+}});
+if (args["verify-evidence"] && !args.reviews) throw Error("--verify-evidence requires --reviews");
 if (!args.out || ((args.live || args.reviews) && !args.build))
     throw Error("Supply --out and, for live runs or reviews, --build");
 const read = path => JSON.parse(readFileSync(path, "utf8"));
@@ -63,10 +66,51 @@ if (args.live) for (const row of rows.values()) {
     // World entry alone says nothing about which entrypoints or features ran.
     if (row.plan !== "failed") row.status = run.ok && !stages.some(k => row[k] === "failed") ? "partial" : "failed";
 }
+// A review is a human decision. These checks only validate provenance and
+// reject claims which conflict with the corresponding live run.
+function auditFiles(review) {
+    const reports = new Map();
+    if (!review.files || !Object.keys(review.files).length) throw Error("Missing evidence manifest");
+    for (const [path,digest] of Object.entries(review.files)) {
+        if (!/^build\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(path))
+            throw Error("Invalid evidence path " + path);
+        const data = readFileSync(path);
+        if (createHash("sha256").update(data).digest("hex") !== digest) throw Error("Evidence changed " + path);
+        if (path.endsWith(".json")) reports.set(path,JSON.parse(data));
+    }
+    return reports;
+}
+
+function auditReview(reports,review,row) {
+    const run = reports.get(review.evidence);
+    const slug = row.slug;
+    if (!run?.finished || run.check?.build !== args.build || !run.slugs?.includes(slug))
+        throw Error("No matching completed run for " + slug);
+    if (row.worldEntry === "passed" && !run.enteredWorld) throw Error("No world entry for " + slug);
+    if (row.gameplay === "passed" && (!run.ok || !run.check.interact || run.errors || run.error))
+        throw Error("Unclean run for " + slug);
+    if (row.multiMod === "passed" && run.slugs.length < 2) throw Error("No pack for " + slug);
+    const input = targets[row.project];
+    const file = input.versions.map(v=>files[v]).find(f=>f.projectId === row.project);
+    let loaded = false;
+    for (const side of ["client","server"]) {
+        const mod = run[side+"Loader"]?.find(m=>!m.parent && m.file === file?.filename);
+        if (mod?.archiveChecked && mod.defined > 0) loaded = true;
+        const stage = row[side+"Init"];
+        if (stage === "passed" && (!mod?.ran.length || mod.missing.length || mod.errors.length))
+            throw Error("Unconfirmed " + side + " initialization for " + slug);
+        if (stage === "inapplicable" && (mod ? Object.keys(mod.expected).length :
+                input[side+"Side"] === "required"))
+            throw Error("Required " + side + " initialization for " + slug);
+    }
+    if (row.classLoading === "passed" && !loaded) throw Error("No owned class for " + slug);
+}
+
 if (args.reviews) {
     const reviews = read(args.reviews);
     if (reviews.build !== args.build || reviews.corpus !== corpus)
         throw Error("Review build or corpus mismatch");
+    const reports = args["verify-evidence"] ? auditFiles(reviews) : null;
     for (const [slug, review] of Object.entries(reviews.targets)) {
         const row = rows.get(slug);
         if (!row || !review.evidence?.trim() || !review.observation?.trim())
@@ -79,7 +123,8 @@ if (args.reviews) {
                 throw Error("Review contradicts failed " + key + " for " + slug);
             row[key] = value;
         }
-        row.review = {evidence:review.evidence, observation:review.observation};
+        if (reports) auditReview(reports,review,row);
+        row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports};
         const values = stages.map(k => row[k]);
         if (row.plan === "failed" || row.smoke === "failed" || values.includes("failed")) row.status = "failed";
         else if (values.includes("blocked")) row.status = "blocked";

@@ -60,6 +60,20 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build v
 
 See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
 
+### Configuration and clocks
+
+With `--scenario FILE`, the harness writes supplied test settings into the disposable profile before boot. Letter chords are actual key presses. Use a screen's simple class name for the expected result. The world-list offset is in GUI units relative to the left and vertical middle of the entry. A clock check needs the observer and compares both clocks over at least 80 ticks, allowing two ticks of rounding. A later success cannot erase a failed step.
+
+```sh
+cat >build/config-scenario.json <<'EOF'
+{"files":{"betterdays-common.toml":"[time]\ndaySpeed = 2.0\nnightSpeed = 2.0\n"},"clockRate":2,"hotkeys":[{"keys":["A","C"],"screen":"MaLiLibConfigGui"}],"worldToggle":{"offset":[-12,0],"before":"Add to Favorites","after":"Remove from Favorites"}}
+EOF
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/config --build config-1 --settle 5 --name config \
+  --slugs malilib,cherished-worlds,betterdays --world-probe build/world-probe.jar --scenario build/config-scenario.json
+```
+
+For a persistence check, add `"reload":true` to `worldToggle`. After saving, the harness reloads the page and waits for a new worker. The first world's tooltip must retain its changed value. A hotkey can also have an `edit` object. For example, `{"point":[205,126],"file":"malilib.json","path":["Generic","enableActionbarMessages","enabled"],"expected":false}` clicks the action bar setting on this version's Generic tab. The harness checks the saved value after closing the menu, then checks again and reopens the menu when testing a full page reload. Review the two screenshots to confirm the visible setting.
+
 ## Earlier local results on December 13, 2026
 
 All 500 client and server plans passed against 517 distinct archives. The full live sweep is incomplete. A plan only checks the loader's selection. A live inventory check alone leaves recipes, rendering, terrain generation and other feature behavior unverified.

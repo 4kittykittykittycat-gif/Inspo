@@ -27,9 +27,8 @@ export function clickPlan(menu, grid) {
 }
 
 export async function craftRecipes(driver,recipes,observations) {
-    const {ev,chat,ask,count,key,click,shot,waitEv,sleep,press,screen,inWorld} = driver;
+    const {ev,chat,ask,count,key,click,move,shot,waitEv,sleep,screen,inWorld} = driver;
     const menu = () => ev(`(${screenProbe})("slots")`);
-    const hunger = "EaglerMods.getState().player.food";
     for (const recipe of recipes) {
         const {grid,output,eat} = recipe;
         const report = {...recipe};
@@ -60,6 +59,10 @@ export async function craftRecipes(driver,recipes,observations) {
             if (result?.stack?.id === output && result.stack.count === recipe.count) break;
         } while (Date.now() < end);
         report.preview = result?.stack;
+        if (result) {
+            await move(...result.point);
+            await sleep(500);
+        }
         await shot("recipe-" + sequence);
         if (prepared.carried || result?.stack?.id !== output || result.stack.count !== recipe.count)
             throw Error("Wrong crafting result for " + output);
@@ -81,19 +84,50 @@ export async function craftRecipes(driver,recipes,observations) {
             await key("6","Digit6",54);
             await waitEv(`EaglerMods.getState().player.mainHand === ${JSON.stringify(output)}`,15000,"holding crafted food");
             if (!await ask("items entity @s weapon.mainhand " + output)) throw Error("Server hand differs before eating");
-            await chat("/effect give @s minecraft:hunger 12 255 true");
-            await waitEv(hunger + " <= 14",20000,"hunger before eating");
-            await chat("/effect clear @s minecraft:hunger");
-            await sleep(500);
-            report.foodBefore = await ev(hunger);
-            await shot("hungry-" + sequence);
-            await press("right",2300);
-            report.foodAfter = await ev(hunger);
-            report.remaining = await total();
-            await shot("ate-" + sequence);
+            await eatFood(driver,report,sequence,total);
             if (report.foodAfter <= report.foodBefore || report.remaining !== report.after-1)
                 throw Error("Expected to consume one " + output + " and restore hunger");
             await key("1","Digit1",49);
         }
     }
+}
+
+// Start in survival, facing away from usable blocks. The first click after
+// closing the inventory can be consumed by the browser grabbing the pointer.
+// A fixed wall-clock delay may also be shorter than a full eating animation.
+export async function eatFood(driver,report,sequence,total) {
+    const {chat,waitEv,click,ev,sleep,shot,press} = driver;
+    const hunger = "EaglerMods.getState().player.food";
+    const held = `(() => {
+        const {gameTime,player:p} = EaglerMods.getState();
+        return {gameTime,item:p.mainHand,food:p.food,remaining:p.useItemRemainingTicks,
+            using:p.isUsingItem,nutrition:p.mainHandFood?.nutrition,saturation:p.saturation};
+    })()`;
+    await chat("/tp @s ~ ~ ~ 0 -90");
+    await waitEv("EaglerMods.getState().player.pitch < -85",15000,"looking up");
+    await click(512,384);
+    await sleep(350);
+    await chat("/effect give @s minecraft:hunger 12 255 true");
+    await waitEv(hunger + " <= 14",20000,"hunger before eating");
+    await chat("/effect clear @s minecraft:hunger");
+    await sleep(700);
+    report.beforeUse = await ev(held);
+    report.foodBefore = report.beforeUse.food;
+    await shot("hungry-" + sequence);
+    await press("right",async () => {
+        const end = Date.now()+30000;
+        do {
+            await sleep(250);
+            const current = await ev(held);
+            if (current.using && !report.duringUse) {
+                report.duringUse = current;
+                await shot("eating-" + sequence);
+            }
+            if (current.food > report.foodBefore || current.item !== report.output) break;
+        } while (Date.now()<end);
+    });
+    report.remaining = await total();
+    report.afterUse = await ev(held);
+    report.foodAfter = report.afterUse.food;
+    await shot("ate-" + sequence);
 }

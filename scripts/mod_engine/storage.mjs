@@ -1,5 +1,21 @@
 import {screenProbe, transferSlots} from "./screen_probe.mjs";
 
+export async function openWorldList(driver) {
+    const {ev,click,waitEv,sleep,screen} = driver;
+    await sleep(1500);
+    await click(512,366);
+    await waitEv(`/SelectWorld/.test(${screen} || "")`,60000,"saved worlds screen");
+    const until = Date.now()+30000;
+    let worlds;
+    do {
+        worlds = await ev(`(${screenProbe})("worlds")`);
+        if (worlds) break;
+        await sleep(500);
+    } while (Date.now() < until);
+    if (worlds?.size !== 1 || !worlds.first) throw Error("Expected one named world after saving");
+    return worlds;
+}
+
 // The local profile starts empty. Use the one world that we just left. Exercise
 // the normal save and selection flows, including their worker shutdown/startup.
 export async function reopenWorld(driver, evidence) {
@@ -13,20 +29,11 @@ export async function reopenWorld(driver, evidence) {
     await click(...pause.disconnect.point);
     await waitEv(`/TitleScreen/.test(${screen} || "")`,worldMs,"return to title after saving");
     evidence.disconnected = true;
-    await sleep(1500);
     await shot("saved");
-    await click(512,366);
-    await waitEv(`/SelectWorld/.test(${screen} || "")`,60000,"saved worlds screen");
-    const until = Date.now()+30000;
-    let worlds;
-    do {
-        worlds = await read("worlds");
-        if (worlds) break;
-        await sleep(500);
-    } while (Date.now() < until);
-    if (worlds?.size !== 1 || !worlds.first) throw Error("Expected one named world after saving");
+    let worlds = await openWorldList(driver);
     evidence.world = worlds.first;
-    if (driver.worldSelection) await driver.worldSelection(worlds);
+    if (driver.worldSelection) worlds = await driver.worldSelection(worlds);
+    if (worlds.first !== evidence.world) throw Error("Selected world changed");
     await click(...worlds.point);
     await sleep(500);
     const selected = await read("worlds");

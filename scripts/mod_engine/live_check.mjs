@@ -10,6 +10,7 @@ import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
 import {parseVisits, visitWorld} from "./visits.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
+import {readScenario,runScenario} from "./scenario.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -25,12 +26,15 @@ const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
 const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
+const scenarioFile = opt("scenario", "");
+const scenario = scenarioFile ? readScenario(readFileSync(scenarioFile,"utf8")) : null;
+if (scenario?.clockRate !== undefined && !worldProbe) throw Error("clockRate requires --world-probe");
 if (visits.length && !worldProbe) throw Error("--visit requires --world-probe for generation evidence");
 const requestedItem = opt("item", "");
 if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
-const interact = play || visits.length > 0 || recipes.length > 0 || args.includes("--interact");
+const interact = play || visits.length > 0 || recipes.length > 0 || !!scenario || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
 const chromePath = opt("chrome", process.env.CHROME_PATH || (process.platform === "win32"
@@ -74,7 +78,7 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugg
 	"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--window-size=1024,900",
 	...(process.env.CHROME_FLAGS || "").split(" ").filter(Boolean), "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: "ignore" });
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
-result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes};
+result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes, scenario:scenario?.sha256};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
@@ -176,7 +180,7 @@ try {
 		for (;;) {
 			while (from < log.length) {
 				const line = log[from++];
-				if (/worker did not reach READY|the mods failed to start|Minecraft construction failed/i.test(line))
+				if (/worker did not reach READY|the mods (?:failed to|could not) start|Minecraft construction failed/i.test(line))
 					throw new Error(line.slice(0, 400));
 				if (re.test(line)) return from - 1;
 			}
@@ -202,6 +206,20 @@ try {
 		}
 	};
 	const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+	const chord = async keys => {
+		const held = [];
+		try {
+			for (const letter of keys) {
+				const event = {key:letter.toLowerCase(),code:"Key"+letter,windowsVirtualKeyCode:letter.charCodeAt(0)};
+				await send("Input.dispatchKeyEvent", {type:"rawKeyDown",...event});
+				held.push(event);
+				await sleep(120);
+			}
+			await sleep(350);
+		} finally {
+			for (const event of held.reverse()) await send("Input.dispatchKeyEvent", {type:"keyUp",...event});
+		}
+	};
 	const key = async (key, code, windowsVirtualKeyCode) => {
 		for (const type of ["rawKeyDown", "keyUp"]) {
 			await send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode });
@@ -231,6 +249,8 @@ try {
 		const stored = await ev(`(async () => { const db = await new Promise((ok, bad) => { const r = indexedDB.open("minecraft_web263", 1); r.onupgradeneeded = () => r.result.createObjectStore("files"); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 			const files = []; for (const f of document.getElementById("f").files) files.push([f.name, await f.arrayBuffer()]);
 			const tx = db.transaction("files", "readwrite"), os = tx.objectStore("files"); for (const [n, b] of files) os.put(b, "/config/mods/" + n);
+			for (const [key,value] of ${JSON.stringify(Object.entries(scenario?.files || {}))})
+				os.put(new TextEncoder().encode(value).buffer, "/config/" + key);
 			await new Promise((ok, bad) => { tx.oncomplete = ok; tx.onerror = () => bad(tx.error); }); db.close(); return files.length; })()`);
 		log.push("0.0 [driver] stored " + stored + " jars");
 	}
@@ -297,7 +317,7 @@ try {
 		await key("Escape", "Escape", 27);
 		await waitEv(inWorld, 12000, "return from inventory");
 		steps.returned = true;
-		if (play || visits.length || recipes.length) {
+		if (play || visits.length || recipes.length || scenario) {
 			const execute = async (condition, timeout = 20000) => {
 				const mark = log.length;
 				await chat("/execute if " + condition);
@@ -313,14 +333,27 @@ try {
 				return Number(match[1]);
 			};
 			const press = async (button, hold) => {
-				for (const type of ["mousePressed","mouseReleased"]) {
-					await send("Input.dispatchMouseEvent", {type, x:512, y:384, button, clickCount:1,
-						buttons:type === "mouseReleased" ? 0 : button === "left" ? 1 : 2});
-					await sleep(type === "mousePressed" ? hold : 800);
+				const mouse = (type,buttons)=>send("Input.dispatchMouseEvent",
+					{type,x:512,y:384,button,clickCount:1,buttons});
+				await mouse("mousePressed",button === "left" ? 1 : 2);
+				try {
+					if (typeof hold === "function") await hold();
+					else await sleep(hold);
+				} finally {
+					await mouse("mouseReleased",0);
 				}
+				await sleep(800);
 			};
-			const driver = {ev,chat,ask,count,key,click,shot,waitEv,sleep,press,screen:SCREEN,log,waitLog,phase,
+			const reloadProfile = async () => {
+				const mark = log.length;
+				await send("Page.reload");
+				const timeout = Number(process.env.TITLE_MS || 240000);
+				await waitLog(/ screen=TitleScreen overlay=- /,timeout,"reloaded title screen",mark);
+				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
+			};
+			const driver = {ev,chat,ask,count,key,chord,click,move,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:+(process.env.WORLD_MS || 240000)};
+			if (scenario) await runScenario(driver,scenario,steps.scenario={});
 			if (recipes.length) await craftRecipes(driver,recipes,steps.recipes=[]);
 			if (visits.length) await visitWorld(driver,visits,steps.visits=[]);
 			if (play) await testPlacement(driver,steps,blocks,biomes,storage);

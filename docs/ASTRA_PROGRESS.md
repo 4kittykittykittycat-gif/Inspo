@@ -45,6 +45,25 @@ The first 10 single-target results on local-1 had 10 world entries, **0 verified
 
 Local-3 through local-6 used the watchdog fix and the initial engine Wasm. Local-5 and local-6 included the optional test observer version 1.0. Neither the observer nor unreviewed pack members earn corpus credit. Use the [feature checks](../scripts/mod_engine/GAMEPLAY.md#feature-checks) to reproduce the interactions.
 
+### First reviewed result
+
+On local-8, Better Days ran with a nondefault clock rate of 2. Client time advanced 238 ticks in 119 game ticks. The server recorded 160 in 80, including a second sample after a save and reload. The MaLiLib A+C shortcut opened the correct settings page and displayed its controls. Clicking the Cherished Worlds star filled it in and changed the tooltip from Add to Favorites to Remove from Favorites. The player rejoined the world. No loader, shader, worker, resource or Mixin failures were recorded. **One verified, two partial, 497 untested on this build.** Test persistence across a browser reload for the two client features.
+
+```sh
+node scripts/mod_engine/compatibility.mjs --plans build/plan-check/corpus-report.json --build local-8 \
+  --reviews scripts/mod_engine/reviews/config-local-8.json --out build/compatibility-8.json
+```
+
+Add `--verify-evidence` on the machine holding the original local artifacts. It checks SHA-256 digests and matches review claims to the recorded pack, build, world, classes and entrypoints. The report without that flag retains the reviewed observations and marks them unaudited on that machine. All binaries, worlds, profiles and screenshots remain outside Git.
+
+### Crafting and storage
+
+On local-7 the server confirmed the three recipes. A timed right-click left hunger unchanged and the food in hand. The test now looks up, grabs the pointer and holds use until a change in item or hunger, then checks the server count. Local-11 reproduced all three server counts with the Homestead pack. A shaped recipe produced one acacia coffee table, a crate yielded nine cabbages and bread plus a Farmer’s Delight patty made a More Delight hamburger. Item use started with 30 ticks remaining. Eating restored hunger from 10 to 18 and saturation from 0 to 12.8. The server confirmed no burger remained. The cabinet round trip passed again at 785, 220, 858. The same missing-tag prewarm and six texture warnings remain on this engine. This run stays failed.
+
+### Sweep diagnostics
+
+After 17 targets on local-1, 15 entered worlds and 13 passed the single-target checks. BetterEnd and BetterNether both failed during Minecraft construction. In separate traces a wrapped constructor in the resource pack setup received a null array. WorldWeaver is a dependency of three targets including BCLib. A void site hook lacks access to the original operand stack. A shared fix is in development. Friends & Foes entered the world but never exercised the original data fixer registration on either side. The port uses a reduced initializer. A successful modern save would leave this unresolved.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
@@ -57,4 +76,4 @@ After compatibility work, optimize the translator for transfer size, startup tim
 
 ## Integration
 
-Reviewed NEON through 6245aeb and its benchmark notes. The only shared file changed is webcraft-version.json, adding a pending 26.3.3-beta.3 release entry. Reconcile any parallel prerelease entry before shipping. No rendering, scheduling, compiler or game patches changed.
+Reviewed NEON through 629be24 including its loading, world generation and save work. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack prewarm guard under test in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
