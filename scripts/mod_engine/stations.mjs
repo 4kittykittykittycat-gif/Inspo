@@ -9,8 +9,8 @@ const id=s=>typeof s==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s);
 const slot=s=>Number.isInteger(s) && s>=0 && s<256;
 export function readStations(list) {
     if (!Array.isArray(list) || !list.length || list.length>4) throw Error("Expected 1 to 4 stations");
-    return list.map(({block,screen,inputs,result,...rest})=>{
-        if (!id(block) || typeof screen!=="string" || !/^[\w$]+$/.test(screen) ||
+    return list.map(({block,item:source=block,screen,inputs,result,...rest})=>{
+        if (!id(block) || !id(source) || typeof screen!=="string" || !/^[\w$]+$/.test(screen) ||
                 !Array.isArray(inputs) || !inputs.length || inputs.length>5 || Object.keys(rest).length)
             throw Error("Invalid station");
         const seen=new Map();
@@ -24,12 +24,14 @@ export function readStations(list) {
             seen.set(index,stack);
             return stack;
         });
-        if (result===undefined) return {block,screen,inputs:stacks};
+        const station={block,screen,inputs:stacks};
+        if (source!==block) station.item=source;
+        if (result===undefined) return station;
         const {index,item,count=1,repair=false,...extra}=result;
         if (!slot(index) || seen.has(index) || !id(item) || !Number.isInteger(count) || count<1 ||
                 count>64 || typeof repair!=="boolean" || Object.keys(extra).length ||
                 (repair && !stacks.some(s=>s.item===item && s.damage))) throw Error("Invalid station result");
-        return {block,screen,inputs:stacks,result:{index,item,count,repair}};
+        return {...station,result:{index,item,count,repair}};
     });
 }
 
@@ -135,12 +137,13 @@ export async function runStations(driver,cases,report) {
         const s={...spec,at:[x+dx,y,z+dz]};
         entries.push(s);
         const prefix="station-"+(i+1);
-        await selectInput(driver,s.block);
-        if (await total(s.block)!==1 || await block(s)) throw Error("Unexpected station setup");
+        const item=s.item??s.block;
+        await selectInput(driver,item);
+        if (await total(item)!==1 || await block(s)) throw Error("Unexpected station setup");
         s.floor=await aim(driver,report.platform,yaw,60,[x+dx,y-1,z+dz]);
         if (s.floor.face!=="UP") throw Error("Missed station floor");
         await press("right",120);
-        if (!await block(s) || await total(s.block)!==0) throw Error("Failed to place "+s.block);
+        if (!await block(s) || await total(item)!==0) throw Error("Failed to place "+s.block);
         await waitForClient(s.at,s.block,waitEv);
         s.mesh=await waitEv("((hit)=>hit.layers && hit)(("+placementProbe+")("+s.at.join(",")+"))",
             worldMs,"render section for "+s.block);

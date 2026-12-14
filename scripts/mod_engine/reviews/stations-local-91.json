@@ -1,0 +1,150 @@
+{
+  "build": "local-91",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-33/minecraft-web-jvm-translator.js": "3182a4154edaf502c55b21bda98ebe8f13c685d8a8c033f6c928b038e971af52",
+    "build/site-astra-33/wasm-gc/classes263m.wasm": "e930beb45a5eea59c3fdbfa03b4714719bdeede49fc0d69ec0220bd0f7ccb109",
+    "build/pack-local-91/stations.json": "2d7149646448537332af1f87e6e09df4517f9ca1cde7edac39c8b4b67a1bcc07",
+    "build/pack-local-91/stations.log": "e2128c7cb5a9b98444dfb5686bdbd282336774a62ad7c74f53669d109a5f0e1d",
+    "build/pack-local-91/stations-join.cpuprofile": "e54e2d6b00af14cc41d6ed8e185d74c6e20673efd6eb08fa7eedcb6a1df562b4",
+    "build/pack-local-91/stations-join-methods.json": "c6b52a79bc07a0a846284253554fda80f076d149934fa4b6fb9e843293d8a36f",
+    "build/pack-local-91/stations-server.cpuprofile": "2d08fe987508816e2d68adac61a2307a18af1a59225a14be46ddeee65165dce0",
+    "build/pack-local-91/stations-server-methods.json": "17494b74f19eee6edad075a6326a45e1d8233fe57f03eedbf64430e58afbcba5",
+    "build/pack-local-91/stations-station-1-loaded.jpg": "eb42c1dd28b795e45ce7f0c4eff012aa158b278766764e706b587d685e802182",
+    "build/pack-local-91/stations-station-1-closed.jpg": "4b1d13dad273354b3e78be08f71dc877cc3b5f7ab2a2d148d264594bd7a17cf3",
+    "build/pack-local-91/stations-saved.jpg": "8ec04bdee35b9592a0e17444a56fa7b6487603de40754e99a57e0524bda0eac6",
+    "build/pack-local-91/stations-reopened.jpg": "d3c0f3195cd27fd4cef1770ebb57aee1c021129f3649a8890587896f0779fce5",
+    "build/pack-local-91/stations-station-1-restored.jpg": "c9b171cb0f58ab2735f128622c480771a4e833ac2c3b6f3d0b4e1b9dcc2ee460",
+    "build/pack-local-91/stations-station-1-taken.jpg": "160e93b7b8a1c64744415de228500133863284002d094e3b74f0b7facb4d2256"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8296/?webgl&seed=8675309",
+    "build": "local-91",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "stations": [
+      {
+        "block": "visualworkbench:minecraft/crafting_table",
+        "screen": "CraftingScreen",
+        "inputs": [
+          {
+            "index": 1,
+            "item": "minecraft:oak_log",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:crafting_table",
+        "result": {
+          "index": 0,
+          "item": "minecraft:oak_planks",
+          "count": 4,
+          "repair": false
+        }
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "visual-workbench": {
+      "evidence": "build/pack-local-91/stations.json",
+      "observation": "Both VMs bound the crafting table item to the replacement block. Placing it consumed one table. The oak log rendered on top after closing, stayed in the block after rejoining, and produced four planks. The server confirmed all four in inventory and empty inputs and result.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/visualworkbench/common/handler/BlockConversionHandler.onTagsUpdated",
+        "fuzs/visualworkbench/common/handler/BlockConversionHandler.setBlockForItem"
+      ],
+      "serverMethods": [
+        "fuzs/visualworkbench/common/handler/BlockConversionHandler.lambda$onServerResourcesLoad$0",
+        "fuzs/visualworkbench/common/handler/BlockConversionHandler.onTagsUpdated",
+        "fuzs/visualworkbench/common/handler/BlockConversionHandler.setBlockForItem"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-91/stations.json",
+      "observation": "Both VMs registered the lifecycle handlers before joining. Their profiles captured the server and client event dispatch and copying of bound tags. The crafting table binding agreed on both sides through a reload and the table retained the ingredient.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/puzzleslib/fabric/impl/client/event/FabricClientEventInvokers.lambda$registerEventHandlers$1",
+        "fuzs/puzzleslib/common/api/block/v1/BlockConversionHelper.copyBoundTags"
+      ],
+      "serverMethods": [
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventInvokers.lambda$registerEventHandlers$1",
+        "fuzs/puzzleslib/common/api/block/v1/BlockConversionHelper.copyBoundTags"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-91/stations.json",
+      "observation": "The server sent pending configuration at login. Client join samples captured reception and acceptance by the NeoForge tracker. The player used the replacement workstation on both sides of a reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncAllConfigs"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-91/stations.json",
+      "observation": "The server registry freeze ran before world entry. Both sides dispatched the tag callbacks and the client applied the synchronization packet. All 35,725 state IDs matched before and after the workstation reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply"
+      ],
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-33",
+    "files": 5146,
+    "sha256": "137cfe717e15e501d971fe1b0c32b166d141b9ba08d6dd283fba044a545277d0"
+  }
+}

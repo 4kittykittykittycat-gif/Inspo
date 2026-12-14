@@ -75931,7 +75931,7 @@ function createEngineMixins(rt,o){
 const EM=rt._engine,WM=MIXIN_NS+"WebMixin",HN=MIXIN_NS+"JsHost",pack=getMixinPack();
 const targets=new Set(),dropped=[],busy=[],early=new Set(),times=Object.create(null);
 const modOf=new Map();
-let owned=[],ready=false,applied=0;
+let owned=[],ready=false,applied=0,launcher=null;
 const clock=function(){return typeof performance!=="undefined"?performance.now():Date.now();};
 const java=function(name,desc,args){return rt.invokeStatic(WM,name,desc,args);};
 const signed=function(b){
@@ -76041,6 +76041,7 @@ busy.push(n);
 try{
 const out=java("transform","(Ljava/lang/String;[B)[B",[n.replace(/\//g,"."),input]);
 if(out===input||out===null)return raw;
+if(n===SERVER_MAIN)launcher=EM.options.edits();
 applied++;
 return new Uint8Array(out.buffer,out.byteOffset,out.byteLength);
 }catch(x){
@@ -76055,7 +76056,7 @@ function generate(n){
 if(!ready||busy.length!==0&&n.startsWith("java/"))return null;
 const b=java("generate","(Ljava/lang/String;)[B",[n.replace(/\//g,".")]);
 return b===null?null:new Uint8Array(b.buffer,b.byteOffset,b.byteLength);}
-return{arm,transform,generate,classBytes,targets,dropped,early,times,get applied(){return applied;},get packages(){return owned;}};}
+return{arm,transform,generate,classBytes,targets,dropped,early,times,get applied(){return applied;},get launcher(){return launcher;},get packages(){return owned;}};}
 /*engine-fabric-v1*/
 // Fabric API writes the classes that call an event's listeners with the JDK's class-file generator. Here the same
 // classes are put together directly; everything else of its event code runs as it is.
@@ -77058,26 +77059,110 @@ return v;};
 rt._engine.replace(W,K,startWorker);
 rt._engine.answer(W,K,startWorker);
 return before.length+after.length;}
+// The worker's entry point starts mods after Bootstrap.bootStrap, at the
+// same boundary as the server launcher. Keep just the instructions Mixin
+// inserted between bootstrap and settings. No launcher, CLI, service or
+// file setup runs here. The injected code creates its own CallbackInfo.
+const SERVER_MAIN=_MC+"server/Main",MAIN_KEY="main([Ljava/lang/String;)V";
+function workerEntry(c,edits,hooks){
+const md=c.methodDefs[MAIN_KEY];
+if(!md||!md.code||!(md.accessFlags&ACC_STATIC)||edits.length%3!==0)throw Error("Invalid server launcher");
+const b=md.code.bytes,at=insnStarts(b),cp=c.cp;
+const key=SERVER_MAIN+"."+MAIN_KEY;
+let text=null;
+for(let i=0;i<edits.length;i+=3)if(edits[i]===MAIN_KEY&&edits[i+1]===MAIN_KEY)text=edits[i+2];
+if(!at||!text)throw Error("Cannot locate the server launcher injections");
+const ci="org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
+const callback="L"+ci+";)V";
+const accept=function(start,end){
+const vars=new Set([0]);
+let calls=0;
+for(let k=start;k<end;k++){
+const p=at[k],op=b[p],l=localOf(b,p);
+if(l){
+const type=op===0xC4?b[p+1]:op;
+if(l[0]>=md.code.maxLocals||!(type===0x19||type===0x3A||(type>=0x2A&&type<=0x2D)||(type>=0x4B&&type<=0x4E)))return false;
+if(l[1]===1&&l[0]!==0)vars.add(l[0]);
+else if(l[1]!==0||!vars.has(l[0]))return false;
+continue;}
+if(op===0x01||op===0x03||op===0x04||op===0x59||op===0xB1)continue;
+if(op===0x12||op===0x13){
+const s=cp[op===0x12?b[p+1]:u2At(b,p+1)];
+if(!s||s.tag!==8)return false;
+continue;}
+if(op===0x99||op===0x9A){
+const target=p+s2At(b,p+1);
+if(target<=p||target>at[end]||!at.includes(target))return false;
+continue;}
+const ref=siteKeyAt(cp,b,p);
+if(ref==="N"+ci||ref==="M"+ci+".<init>(Ljava/lang/String;Z)V"||ref==="M"+ci+".isCancelled()Z")continue;
+if(op!==0xB8)return false;
+const call=cp[u2At(b,p+1)];
+if(!call||call.owner!==SERVER_MAIN||!call.name.startsWith("handler$")||
+(call.descriptor!=="("+callback&&call.descriptor!=="([Ljava/lang/String;"+callback))return false;
+const target=c.methodDefs[call.name+call.descriptor];
+if(!target||!(target.accessFlags&ACC_STATIC))return false;
+calls++;}
+return calls>0;};
+// A cancellation returns from main. Leave a zero below each callback's
+// operands so an early return reports cancellation instead of falling through.
+const out=[0x03],placed=[];
+let k=0,phase=0;
+for(const [op,n]of editRuns(text)){
+if(!Number.isSafeInteger(n)||n<=0)throw Error("Invalid server launcher edit length");
+if(op==="-"){
+hooks.left.push([key,"removed "+n+" instructions"]);
+continue;}
+const end=k+n;
+if(end>=at.length)throw Error("Invalid launcher edit range");
+if(op==="+"){
+const what=callsIn(c,b,at,[k,end]);
+if(phase!==1||!accept(k,end)){
+hooks.left.push([key,what]);
+k=end;
+continue;}
+for(;k<end;k++){
+const p=at[k];
+if(b[p]===0xB1)out.push(0xAC);
+else for(let i=p;i<at[k+1];i++)out.push(b[i]);}
+placed.push([key,what]);
+}else if(op==="="){
+for(;k<end;k++){
+const ref=siteKeyAt(cp,b,at[k]);
+if(ref==="M"+_MC+"server/Bootstrap.bootStrap()V")phase=1;
+if(ref==="N"+_MC+"server/dedicated/DedicatedServerSettings"&&phase===1)phase=2;}
+}else throw Error("Invalid server launcher edits");}
+if(k!==at.length-1||phase!==2)throw Error("Missing server bootstrap or settings boundary");
+if(!placed.length)return null;
+hooks.placed.push(...placed);
+out.push(0x57,0x04,0xAC);
+return{name:"web$bootstrap",descriptor:"([Ljava/lang/String;)Z",accessFlags:ACC_STATIC|0x1000,annotations:[],
+code:{bytes:new Uint8Array(out),exceptionTable:[],maxStack:md.code.maxStack+1,maxLocals:md.code.maxLocals}};}
+function startWorkerMods(rt,mixins){
+if(!mixins||!mixins.targets.has(SERVER_MAIN))return;
+const c=rt._resolveClassNoInit(SERVER_MAIN);
+if(!c._fromMcPack||!mixins.launcher)throw Error("Server launcher could not be transformed");
+const entry=workerEntry(c,mixins.launcher,rt._engine.mixins);
+if(!entry)return;
+rt._ensureInitialized(c);
+const args=rt._newObjectArray(_STR,0);
+if(!rt.compileMethod(c,entry)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");}
 /** Makes the runtime for an engine that is about to be loaded. */
 function engineMods(parts){
 const side=String(parts.side||"client").toLowerCase()==="server"?"server":"client",jars=parts.jars||[];
 const warn=function(text,x){if(typeof console!=="undefined"&&console.warn)console.warn("[mods] "+text,x&&x.stack||(x===undefined?"":formatErrorShort(x)));};
 let rt=null,records=[];
 /** The game has come to the point where its loader starts the mods. */
+let launched=false;
 const started=function(){
 const l=rt._modLoader;
-if(!l)return;
+if(!l||launched)return;
+launched=true;
 l.start();
-if(!l.byId.has("fabric-registry-sync-v0"))return;
-// The registry part of Fabric API adds these to the game's main method, which nothing calls in a browser, and to
-// the client's constructor right behind this start: where that one runs in its place, it does them itself.
-if(rt._engine.mixins.placed.some(function(p){return p[1].indexOf("fabric-registry-sync-v0$afterModInit")>=0;}))return;
-const steps=[["net/minecraft/core/registries/BuiltInRegistries","bootStrap"],["net/fabricmc/fabric/impl/registry/sync/trackers/vanilla/BlockInitTracker","postFreeze"],["net/minecraft/world/item/CreativeModeTabs","validate"]];
-for(const s of steps){
-try{rt.invokeStatic(s[0],s[1],"()V",_EA);}catch(x){l.failed("fabric-registry-sync-v0",s[1],x);}}};
+if(side==="server")startWorkerMods(rt,l.mixins);};
 globalScope.__minecraftEngineMode={table:parts.table,log:parts.log||_NOOP,count:parts.count===true,
 profile:function(id,name){return rt.__bridgeCtx._engineProfile(id,name);},
-onStart:function(kind){try{started();}catch(x){warn("Starting the mods failed",x);}if(parts.onStart)parts.onStart(kind,rt);},
+onStart:function(kind){started();if(parts.onStart)parts.onStart(kind,rt);},
 onJsError:parts.onJsError||function(x){warn("An error in JavaScript reached the game",x);},
 onTrap:parts.onTrap||function(x){warn("The engine stopped a call",x);}};
 rt=side==="server"?getServerRuntime({}):getSharedRuntime();

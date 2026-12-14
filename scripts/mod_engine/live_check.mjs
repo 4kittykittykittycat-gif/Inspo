@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import {loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+import {eventEvidence, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
 import {selectSuperflat,checkSuperflat} from "./superflat.mjs";
@@ -43,6 +43,7 @@ if (wheel && !storage) throw Error("--wheel requires --storage");
 const profileStartup = args.includes("--profile-startup");
 const profileJoin = args.includes("--profile-join");
 const profileServer = args.includes("--profile-server");
+const eventListeners = args.includes("--event-listeners");
 const registryCheck = args.includes("--registry-check");
 const frames = args.includes("--frame-capture");
 const worldProbe = opt("world-probe", "");
@@ -165,6 +166,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileServer:profileServer || undefined,registryCheck:registryCheck || undefined,
+    eventListeners:eventListeners || undefined,
     frames:frames || undefined,uses:uses.length ? uses : undefined,
     crops:crops.length ? crops : undefined,
     armor:armor.length ? armor : undefined,
@@ -268,6 +270,13 @@ try {
 		writeFileSync(join(outDir,`${runName}-${name}.jpg`),Buffer.from(r.data,"base64"));
 	};
 	captureFailure = () => shot("failure");
+	const captureEvents = async session => {
+		const expression = "("+eventEvidence+")(globalThis.__minecraftEngineSite.engine.runtime)";
+		const client = await ev(expression);
+		const server = await raw("Runtime.evaluate",{returnByValue:true,expression},session);
+		if (server.exceptionDetails) throw Error("Server listener inspection failed: "+server.exceptionDetails.text);
+		return {client,server:server.result.value};
+	};
 	const captureRegistry = async session => {
 		const items = stations.map(s=>s.item ?? s.block);
 		const expression = "("+registryKeys+")(globalThis.__minecraftEngineSite.engine.runtime,"+JSON.stringify(items)+")";
@@ -292,6 +301,7 @@ try {
 			if (snapshot.exceptionDetails) throw Error("Server evidence failed: " + snapshot.exceptionDetails.text);
 			if (snapshot.result.value) {
 				result.serverLoader = snapshot.result.value;
+				if (eventListeners) result.joinListeners = await captureEvents(session);
 				if (registryCheck) result.registryCheck = await captureRegistry(session);
 				return;
 			}
@@ -467,6 +477,7 @@ try {
 	// With mods the server's worker is ready a while after the title screen.
 	await waitLog(/worker READY/, Number(process.env.TITLE_MS || 240000), "the server worker");
 	phase("serverReady", t);
+	if (eventListeners) result.bootListeners = await captureEvents(await serverForProfile());
 	await sleep(3000);
 	result.diagnostics = JSON.parse(await ev("JSON.stringify(EaglerMods.getDiagnostics ? EaglerMods.getDiagnostics() : null)") || "null");
 	await shot("title");

@@ -1,3 +1,29 @@
+// Passive snapshots. Do not resolve classes, call invokers or retain callbacks.
+// In a stable event the public invoker delegates to an updatable target.
+export function eventEvidence(runtime) {
+    const result = {};
+    const owner = listener => listener?.__lambdaSite?._lambdaMeta?.ownerName ?? listener?.__cls ?? null;
+    for (const [name,cls] of runtime.definedClasses) {
+        if (cls?.initState !== 2 || !name.startsWith("net/fabricmc/fabric/api/")) continue;
+        for (const [field,event] of Object.entries(cls.staticFields)) {
+            if (!Array.isArray(event?.handlers) ||
+                !/^net\/fabricmc\/fabric\/impl\/base\/event\/(?:Stable)?ArrayBackedEvent$/.test(event.__cls)) continue;
+            const {handlers} = event;
+            const row = result[name+"."+field] = {registered:handlers.map(owner)};
+            const target = event.invokerObject?.t ?? event.invoker;
+            if (Array.isArray(target?.l) && target.__cls?.includes("/FabricEvent$Loop$")) {
+                row.dispatch = target.l.map(owner);
+                // Callbacks from one lambda site can have different captures.
+                row.sameOrder = handlers.length === target.l.length && handlers.every((v,i)=>v===target.l[i]);
+            } else if (handlers.length === 1 && target === handlers[0]) {
+                row.dispatch = [owner(target)];
+                row.sameOrder = true;
+            }
+        }
+    }
+    return result;
+}
+
 // Serialized by the live harness into the client and integrated server contexts.
 // Iterate the real Map entries. The runtime overrides .get() to load classes on demand.
 export function loaderEvidence(runtime) {

@@ -10,6 +10,17 @@ const tool={index:0,item:"example:tool",damage:98};
 const result={index:2,item:"example:tool",repair:true};
 const bench={...chest,inputs:[tool,{index:1,item}],result};
 
+test("a placement item can resolve to a different registered block",()=>{
+    for (const spec of [chest,bench]) {
+        assert.equal(readStations([spec])[0].item,undefined);
+        const [other]=readStations([{...spec,item:"minecraft:anvil"}]);
+        assert.equal(other.item,"minecraft:anvil");
+        assert.equal(other.block,spec.block);
+        for (const invalid of ["example:block 5","example","",null])
+            assert.throws(()=>readStations([{...spec,item:invalid}]));
+    }
+});
+
 test("station slots and damage values are unambiguous, bounded inputs",()=>{
     assert.equal(readStations([chest])[0].inputs[1].damage,0);
     assert.equal(readStations([bench])[0].result.count,1);

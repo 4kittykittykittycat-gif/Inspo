@@ -3,7 +3,7 @@ import {createHash} from "node:crypto";
 // Runs independently on the client and integrated server after joining.
 // Walk the actual numeric table used for packet values, never keySet order.
 export function registryKeys(r,inspectItems=[]) {
-    const result = {};
+    const result = {frozen:{}};
     // Chunks carry state IDs. A correct block table alone does not guarantee
     // that two variants of that block share the same numbers in both VMs.
     for (const key of ["ITEM","BLOCK","ENTITY_TYPE","BLOCK_STATE"]) {
@@ -11,6 +11,11 @@ export function registryKeys(r,inspectItems=[]) {
         const registry = states ?
             r.getStatic("net/minecraft/world/level/block/Block","BLOCK_STATE_REGISTRY","Lnet/minecraft/core/IdMapper;") :
             r.getStatic("net/minecraft/core/registries/BuiltInRegistries",key,"Lnet/minecraft/core/DefaultedRegistry;");
+        if (!states) {
+            const frozen=r.getField(registry,"net/minecraft/core/MappedRegistry","frozen","Z");
+            if (![0,1,true,false].includes(frozen)) throw Error("Unknown registry state "+key);
+            result.frozen[key]=!!frozen;
+        }
         const call = (name,desc,args=[])=>r.invokeVirtual(registry,name,desc,args);
         const n = call("size","()I");
         if (!Number.isSafeInteger(n) || n<=0 || n>1000000) throw Error("Invalid registry size "+key+" "+n);
@@ -53,6 +58,11 @@ export function registryKeys(r,inspectItems=[]) {
 export function compareRegistries(client,server) {
     const hash = keys=>createHash("sha256").update(JSON.stringify(keys)).digest("hex");
     const result = {matched:true,registries:{}};
+    if (client?.frozen || server?.frozen) {
+        result.frozen={client:client.frozen,server:server.frozen};
+        for (const key of ["ITEM","BLOCK","ENTITY_TYPE"])
+            if (client.frozen?.[key]!==true || server.frozen?.[key]!==true) result.matched=false;
+    }
     if (client?.bindings || server?.bindings) {
         result.bindings={client:client.bindings,server:server.bindings};
         if (JSON.stringify(client.bindings)!==JSON.stringify(server.bindings)) result.matched=false;

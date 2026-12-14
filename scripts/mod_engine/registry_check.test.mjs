@@ -8,7 +8,14 @@ const keys = {ITEM:["minecraft:air","example:stone","example:moss"],
     BLOCK_STATE:["Block{minecraft:air}","Block{example:moss}[wet=false]","Block{example:moss}[wet=true]"]};
 
 test("registry probe reads numeric order in a game context and checks the reverse mapping",()=>{
+    const frozen={ITEM:true,BLOCK:true,ENTITY_TYPE:true};
     const r={
+        getField:(object,type,name,desc)=>{
+            assert.equal(type,"net/minecraft/core/MappedRegistry");
+            assert.equal(name,"frozen");
+            assert.equal(desc,"Z");
+            return 1;
+        },
         getStatic:(owner,key,desc)=>{
             if (key!=="BLOCK_STATE_REGISTRY") return keys[key];
             assert.equal(owner,"net/minecraft/world/level/block/Block");
@@ -27,8 +34,8 @@ test("registry probe reads numeric order in a game context and checks the revers
         }
     };
     const read=()=>runInNewContext("("+registryKeys+")(r)",{r});
-    assert.deepEqual(JSON.parse(JSON.stringify(read())),keys);
-    const report=compareRegistries(keys,read());
+    assert.deepEqual(JSON.parse(JSON.stringify(read())),{...keys,frozen});
+    const report=compareRegistries({...keys,frozen},read());
     assert.equal(report.matched,true);
     assert.equal(report.registries.ITEM.clientHash,report.registries.ITEM.serverHash);
     const inspect=()=>runInNewContext("("+registryKeys+")(r,['example:moss'])",{r});
@@ -37,6 +44,7 @@ test("registry probe reads numeric order in a game context and checks the revers
     r.getStatic=(owner,key,desc)=>key==="BLOCK"?changed:original(owner,key,desc);
     r.isInstanceOf=(v,type)=>v==="example:moss" && type==="net/minecraft/world/item/BlockItem";
     r.getField=(v,type,name,desc)=>{
+        if (name==="frozen") return true;
         assert.equal(name,"block");
         assert.equal(desc,"Lnet/minecraft/world/level/block/Block;");
         return v;
@@ -47,17 +55,27 @@ test("registry probe reads numeric order in a game context and checks the revers
     assert.deepEqual(JSON.parse(JSON.stringify(client.bindings)),[{item:"example:moss",field:"example:moss",
         getter:"other:example/moss",related:changed.slice(1)}]);
     assert.ok(compareRegistries(client,inspect()).matched);
-    r.getField=()=>changed[2];
+    r.getField=(v,type,name)=>name==="frozen"?1:changed[2];
     const comparison=compareRegistries(client,inspect());
     assert.equal(comparison.matched,false);
     assert.equal(comparison.registries.BLOCK.mismatches,0);
     assert.equal(comparison.bindings.server[0].field,changed[2]);
-    r.getField=()=>"missing:block";
+    r.getField=(v,type,name)=>name==="frozen"?1:"missing:block";
     assert.throws(inspect,/Unregistered block/);
     r.isInstanceOf=()=>false;
     assert.throws(inspect,/Expected BlockItem/);
     r.invokeVirtual=(obj,key,...rest)=>key==="getId"?1:invoke(obj,key,...rest);
     assert.throws(read,/No reversible ITEM/);
+});
+
+test("matching IDs do not conceal a registry left mutable after startup",()=>{
+    const ready={...keys,frozen:{ITEM:true,BLOCK:true,ENTITY_TYPE:true}};
+    for (const value of [false,undefined]) {
+        const open={...ready,frozen:{...ready.frozen,BLOCK:value}};
+        for (const [client,server] of [[ready,open],[open,ready],[open,open],[ready,keys]]) {
+            assert.equal(compareRegistries(client,server).matched,false);
+        }
+    }
 });
 
 test("reordered, missing and extra entries are observable even when sizes match",()=>{

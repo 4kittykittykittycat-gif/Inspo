@@ -31,6 +31,8 @@ node scripts/mod_engine/check_corpus.mjs --live --interact --gameplay-first --jo
 
 ## Feature checks
 
+For Fabric event diagnostics add `--event-listeners`. The live report stores `bootListeners` when the server worker is ready and `joinListeners` after entry. Both snapshots include the client and server. Compare the classes that registered listeners and the order of the active callback objects. A missing `sameOrder` means the dispatch target could not be inspected, as with a custom invoker. The snapshots read initialized Fabric API classes without calling listeners or loading classes. They cannot establish invocation or functional compatibility.
+
 Use `--frame-capture` if the Chromium screenshot command stalls while the game remains responsive. It takes the second distinct frame from a short compositor stream. After a 45 second timeout it opens a new stream once. The capture fails if no fresh frame arrives. It leaves WebGL and canvas settings alone.
 
 Each new live run records archive SHA-256 digests. A copied corpus file must match the local corpus manifest. An ambiguous filename with conflicting content stops the check before the browser starts. The optional observer digest is separate.
@@ -126,7 +128,7 @@ For slow travel, add `--play --wait-ticking` to a run with observer 1.5 or later
 
 ### Travel between placed blocks
 
-Use `--registry-check` with any pack to compare item, block, entity type and block state numeric IDs after joining and again after the interactions. The probe reads the game tables in both processes, checks reverse lookups, and compares all slots, including the state properties used to decode chunks. It retains counts, digests and up to 64 mismatches for each table. A disagreement fails the check even when the world opened.
+Use `--registry-check` with any pack to compare item, block, entity type and block state numeric IDs after joining and again after the interactions. The probe reads the game tables in both processes, checks reverse lookups, and compares all slots, including the state properties used to decode chunks. It retains counts, digests and up to 64 mismatches for each table. Both VMs must have frozen their item, block and entity type registries. A disagreement fails the check even when the world opened.
 
 Pass `--route build/route.json` for a block that opens a name editor on placement and lists named destinations on use. A test case for the Exploration pack follows.
 
@@ -143,15 +145,15 @@ The driver prepares floors and gives the player the blocks and experience. It pl
 
 ### Workstation persistence
 
-For up to four workstations, pass `--stations build/stations.json` with the blocks, expected screen classes, input slots and optional output. The screen index includes result slots. Use survival items that are absent at the start. These cases use one save and reload for all four stations.
+For up to four workstations, pass `--stations build/stations.json` with the blocks, expected screen classes, input slots and optional output. Set `item` if the inventory stack places a different `block`. The test checks the cost against the item and requires the specific placed block in both VMs. The screen index includes result slots. Use survival items that are absent at the start. These cases use one save and reload for all four stations.
 
 Use `--registry-check` with the stations to record the block each item points to in both VMs. A mod can change the field or override the getter without adding or renumbering any registry entries. The client and server must agree on both readings and the set of related names. The 1.6 observer logs `WEBCRAFT_TAGS` with the Fabric event side and whether the registry argument is present, and `WEBCRAFT_SERVER` for startup events.
 
 ```json
 [
-  {"block":"minecraft:crafting_table","screen":"CraftingScreen","inputs":[{"index":1,"item":"minecraft:oak_log"}],"result":{"index":0,"item":"minecraft:oak_planks","count":4}},
-  {"block":"minecraft:anvil","screen":"ModAnvilScreen","inputs":[{"index":0,"item":"minecraft:iron_pickaxe","damage":180},{"index":1,"item":"minecraft:iron_ingot"}],"result":{"index":2,"item":"minecraft:iron_pickaxe","repair":true}},
-  {"block":"minecraft:enchanting_table","screen":"ModEnchantmentScreen","inputs":[{"index":0,"item":"minecraft:book"},{"index":1,"item":"minecraft:lapis_lazuli","count":3}]},
+  {"item":"minecraft:crafting_table","block":"visualworkbench:minecraft/crafting_table","screen":"CraftingScreen","inputs":[{"index":1,"item":"minecraft:oak_log"}],"result":{"index":0,"item":"minecraft:oak_planks","count":4}},
+  {"item":"minecraft:anvil","block":"easyanvils:minecraft/anvil","screen":"ModAnvilScreen","inputs":[{"index":0,"item":"minecraft:iron_pickaxe","damage":180},{"index":1,"item":"minecraft:iron_ingot"}],"result":{"index":2,"item":"minecraft:iron_pickaxe","repair":true}},
+  {"item":"minecraft:enchanting_table","block":"easymagic:minecraft/enchanting_table","screen":"ModEnchantmentScreen","inputs":[{"index":0,"item":"minecraft:book"},{"index":1,"item":"minecraft:lapis_lazuli","count":3}]},
   {"block":"netherchested:nether_chest","screen":"NetherChestScreen","inputs":[{"index":0,"item":"minecraft:quartz","count":64},{"index":0,"item":"minecraft:quartz","count":64}]}
 ]
 ```

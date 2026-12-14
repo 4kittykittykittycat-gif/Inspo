@@ -1,7 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+import {eventEvidence, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+
+test("Fabric listener evidence compares callback identity without dispatching or linking", () => {
+    const root = "net/fabricmc/fabric/";
+    const listener = () => ({__lambdaSite:{_lambdaMeta:{ownerName:"test/Handler"}},__jsCallable(){throw Error("called");}});
+    const a = listener(), b = listener(), c = {__cls:"test/Subscriber"};
+    const event = {__cls:root+"impl/base/event/StableArrayBackedEvent",handlers:[a,b],
+        invokerObject:{t:{__cls:root+"api/example/FabricEvent$Loop$1",l:[b,a]}}};
+    const single = {...event,handlers:[c],invokerObject:{t:c}};
+    const other = {...event,invokerObject:null,invoker:c};
+    const definedClasses = new Map([
+        [root+"api/Events",{initState:2,staticFields:{LOADED:event,SINGLE:single,CUSTOM:other,NONE:null}}],
+        [root+"api/Uninitialized",{initState:0,get staticFields(){throw Error("uninitialized");}}],
+        ["test/Unrelated",{initState:2,get staticFields(){throw Error("unrelated");}}]
+    ]);
+    definedClasses.get = () => { throw Error("lazy lookup"); };
+    const read = runInNewContext("("+eventEvidence+")");
+    const snapshot = read({definedClasses});
+    const row = name => snapshot[root+"api/Events."+name];
+    assert.equal(Object.keys(snapshot).length,3);
+    assert.deepEqual(Array.from(row("LOADED").registered),["test/Handler","test/Handler"]);
+    assert.equal(row("LOADED").sameOrder,false);
+    assert.equal(row("SINGLE").sameOrder,true);
+    assert.equal(row("SINGLE").dispatch[0],"test/Subscriber");
+    assert.equal(row("CUSTOM").sameOrder,undefined);
+    event.invokerObject.t.l = event.handlers;
+    assert.equal(read({definedClasses})[root+"api/Events.LOADED"].sameOrder,true);
+});
 
 test("loader evidence distinguishes registered classes, definitions and completed entrypoints", () => {
     const definedClasses = new Map([["Example",{parsed:{},_ownerModId:"one",_sourceJar:"one.jar"}],
