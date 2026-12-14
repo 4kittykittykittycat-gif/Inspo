@@ -21,9 +21,9 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-116 audit the best single distribution had **25 of 500 verified**, leaving 470 to reach the threshold. The audit covered 174 distinct targets with runs and 82 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 131 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-126 audit the best single distribution had **28 of 500 verified**, leaving 467 to reach the threshold. The audit covered 177 distinct targets with runs and 82 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 135 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
-Site 34 has digest `9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818`. On that site the district, terrain, overworld and display reviews cover 36 distinct targets. Eleven remain partial. The frozen sweep includes timeouts under compilation and graphics load. For example, the Create World screen appeared in the log for Custom Villager Trades after the driver had already timed out. Count that run as failed until retested.
+Site 34 has digest `9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818`. On that site the district, terrain, overworld, display and configuration reviews cover 39 distinct targets. Of these, 11 remain partial. The frozen sweep includes timeouts under compilation and graphics load. For example, the Create World screen appeared in the log for Custom Villager Trades after the driver had already timed out. Count that run as failed until retested.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -652,6 +652,12 @@ The frozen single-target Serene Seasons run failed when synchronizing the comman
 The independent Java reader indexed 1,171 Nether and End templates from five archives and 6,291 Overworld templates from six. The first Overworld pass stopped at an absent palette ID. The game uses air for missing IDs and an empty list for a missing palette. The reader now reports 20 out-of-range rows across 20 CTOV templates and all 373 rows in a Better Archeology room without a palette. None of those rows can contribute block evidence. The synthetic Java check and both archive digest checks passed.
 
 Local-118 made the first two recipes before losing mouse hover while opening inventory for the third. The revised driver waits for pointer release and repeats only the movement when the target slot is not highlighted. It still sends one press and release per transfer. All 54 selected tests passed including the live input, signal, template and travel helpers.
+
+### Configuration and reload on site 34
+
+In [local-113](../scripts/mod_engine/reviews/config-local-113.json), MaLiLib kept the edited action bar toggle after a complete page reload and world rejoin. Cherished Worlds retained the star and tooltip. The 32 bytes on disk matched the original save and the data read on restore. BetterDays advanced day time by 216 ticks in 108 client ticks and by 160 ticks in 80 server ticks. A backward packet correction preceded the measured client interval.
+
+Both shader warmups reported 185 compilations and one cached on demand. The report has no shader, loader, missing resource or data pack failures. No Mixins were dropped. The overloaded server warning and four frames per second under load remain relevant for NEON. The single deployment audit verified all three interactions and the complete distribution fingerprint.
 
 ## Integration
 
