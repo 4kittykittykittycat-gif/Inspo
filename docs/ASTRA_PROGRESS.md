@@ -450,6 +450,12 @@ Local-74 on site 29 put a cow, snake, hedgehog, two distinct capybaras, deer and
 
 The test now places the player two blocks from the current animal, waits for a matching camera angle and checks the crosshair after two more animation frames. Tests include the original miss and both signs of world coordinates. The new [armor test](../scripts/mod_engine/GAMEPLAY.md#survival-armor) checks clicked equipment transfers, the exact source of crafted items, changes to the armor attribute on both sides and persistence. Its first live run is pending.
 
+### Building pack on site 29
+
+[Local-69](../scripts/mod_engine/reviews/builders-local-69.json) selected Superflat using the World tab. The server reported plains and grass at −61 in chunks (0, 0), (0, −1) and (−1, −1). The driver waited 42 seconds for the first inventory to appear. All nine survival recipes yielded the expected stacks. Placement cost one of each. Screenshots show the paths, roof, bridge rails, fence post, striped cube, blue bricks, stool, two separated loft treads and torch. A hit on each actual selection shape removed the block in creative.
+
+The client and server matched all 4,624 items, 4,246 blocks, 163 entity types and 94,579 block states both before and after play. No dropped, unresolved or unverified injections. This gives site 29 nine reviewed targets, all already exercised on site 24.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
