@@ -21,6 +21,7 @@ import {readUses,useSequence} from "./uses.mjs";
 import {readCrops,growCrops} from "./crops.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
 import {readArmor,equipArmor} from "./armor.mjs";
+import {readStations,runStations} from "./stations.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
 import {registryKeys,compareRegistries} from "./registry_check.mjs";
 import {placeTemplate} from "./attachments.mjs";
@@ -67,6 +68,8 @@ const entitiesFile = opt("entities", "");
 const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
 const armorFile = opt("armor","");
 const armor = armorFile ? readArmor(JSON.parse(readFileSync(armorFile,"utf8"))) : [];
+const stationsFile = opt("stations","");
+const stations = stationsFile ? readStations(JSON.parse(readFileSync(stationsFile,"utf8"))) : [];
 const routeFile = opt("route","");
 const route = routeFile ? readRoute(JSON.parse(readFileSync(routeFile,"utf8"))) : undefined;
 const scenarioFile = opt("scenario", "");
@@ -88,7 +91,7 @@ const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
+    armor.length || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
@@ -163,6 +166,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     frames:frames || undefined,uses:uses.length ? uses : undefined,
     crops:crops.length ? crops : undefined,
     armor:armor.length ? armor : undefined,
+    stations:stations.length ? stations : undefined,
     superflat:superflat || undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
     scenario:scenario?.sha256,templates:templates?.check,placedTemplate:placedTemplate || undefined};
@@ -552,6 +556,7 @@ try {
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				armor:armor.length && (()=>equipArmor(driver,armor,steps.recipes || [],steps.armor={})),
+				stations:stations.length && (()=>runStations(driver,stations,steps.stations={})),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),
 				faceStorage:faceBlock && (()=>faceStorage(driver,faceBlock,steps.faceStorage={})),

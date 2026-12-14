@@ -6,7 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {generatedWorld} from "./world_evidence.mjs";
 import {parseVisits} from "./visits.mjs";
-import {readTemplates,compareTemplates,matchedBlocks,samplesForPiece} from "./template_evidence.mjs";
+import {readTemplates,compareTemplates,enoughMatches,matchedBlocks,sampleOverlaps,samplesForPiece} from "./template_evidence.mjs";
 
 const prefix = "12.1 [log] {W} [INFO] minecraft - [STDOUT]: WEBCRAFT_";
 const coords = " test:biome -1 -2 test:ruin ";
@@ -38,6 +38,21 @@ test("all jigsaw rotations preserve the local pivot and filter out-of-bounds sam
         assert.equal(samples.length,3);
     }
     assert.throws(()=>samplesForPiece(record,{...wall,rotation:"missing"},template));
+});
+
+test("three common blocks cannot verify a large structure with another structure over it",()=>{
+    const samples=Array.from({length:33},(_,i)=>({at:[2224+i,88,1081],id:"test:block"+(i%2)}));
+    assert.equal(enoughMatches(samples,samples.slice(0,3)),false);
+    assert.equal(enoughMatches(samples.slice(0,6),samples.slice(0,3)),false);
+    assert.equal(enoughMatches(samples,samples.slice(0,17)),true);
+    const start={dimension:"test:place",x:139,z:68,structure:"test:camp",bounds:[2200,76,1059,2270,104,1106]};
+    const other={...start,x:140,z:70,structure:"test:keep",bounds:[2195,26,1075,2242,113,1122]};
+    const structures=[start,other,{...other,dimension:"test:sky"},{...other,bounds:[0,0,0,1,1,1]}];
+    const hits=sampleOverlaps(start,structures,samples);
+    assert.equal(hits.length,1);
+    assert.equal(hits[0].structure,"test:keep");
+    assert.equal(hits[0].positions,19);
+    assert.equal(samples.length,33);
 });
 
 test("template indexes are bound to the supplied archives by digest", t => {

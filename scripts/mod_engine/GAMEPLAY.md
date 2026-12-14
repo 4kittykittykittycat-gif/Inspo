@@ -139,6 +139,27 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/travel --build t
 
 The driver prepares floors and gives the player the blocks and experience. It places both endpoints in survival 16 blocks apart. It checks the cost, edits each name, clicks Save, and finds a uniquely labeled active button in the list. It checks the origin and destination on both sides of the connection, with no movement commands between selecting a destination and confirming arrival. The return trip must work after a save and rejoin. Inspect the list, the loaded blocks and both landings in the screenshots.
 
+### Workstation persistence
+
+For up to four workstations, pass `--stations build/stations.json` with the blocks, expected screen classes, input slots and optional output. The screen index includes result slots. Use survival items that are absent at the start. These cases use one save and reload for all four stations.
+
+```json
+[
+  {"block":"minecraft:crafting_table","screen":"CraftingScreen","inputs":[{"index":1,"item":"minecraft:oak_log"}],"result":{"index":0,"item":"minecraft:oak_planks","count":4}},
+  {"block":"minecraft:anvil","screen":"ModAnvilScreen","inputs":[{"index":0,"item":"minecraft:iron_pickaxe","damage":180},{"index":1,"item":"minecraft:iron_ingot"}],"result":{"index":2,"item":"minecraft:iron_pickaxe","repair":true}},
+  {"block":"minecraft:enchanting_table","screen":"ModEnchantmentScreen","inputs":[{"index":0,"item":"minecraft:book"},{"index":1,"item":"minecraft:lapis_lazuli","count":3}]},
+  {"block":"netherchested:nether_chest","screen":"NetherChestScreen","inputs":[{"index":0,"item":"minecraft:quartz","count":64},{"index":0,"item":"minecraft:quartz","count":64}]}
+]
+```
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/workstations --build workstations-1 --name stations \
+  --slugs visual-workbench,easy-anvils,easy-magic,nether-chested,puzzles-lib,forge-config-api-port,fabric-api \
+  --frame-capture --registry-check --item minecraft:stick --stations build/stations.json
+```
+
+The test supplies experience and the input stacks. It places every station in survival, opens each with an empty hand and clicks to move the inputs. Closed menus must leave the items in the block entity. The server's block data and player inventory are checked before and after rejoining. The reopened menu must show the same input stacks, counts and damage. A repair preview must reduce damage. The player takes the result where specified and withdraws the original stacks elsewhere. This requires an empty menu, no retained input in the server's block data and exact counts in separate inventory slots. Check the screenshots for the visible items above each station and any missing textures.
+
 ### Survival armor
 
 Pass a list of one to four pieces to `--armor`. Each slot can appear once. This check expects each item to add at least one displayed point of armor. Use a fresh survival character. With `"crafted":true`, the input must come from a unique successful `--recipes` result in the player's main inventory. Otherwise setup supplies one piece in a hotbar slot. No command writes to a worn slot.
@@ -216,7 +237,7 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/structures --bui
   --visit 'biome=#terralith:reference/all_with_structures,structure=#nova_structures:nova_structures_overworld,structure=towns_and_towers:village_forest'
 ```
 
-The driver verifies the SHA-256 of each archive that supplied samples. It transforms coordinates with the placement recorded by the server, then checks the exact blocks on the client and server. Up to six matches per piece get server checks. The comparison needs at least three distinct positions and two block types on one piece. Markers and air do not qualify. Treat water, generic terrain, multiple palettes, processors and missing templates with care when reviewing the report and screenshots. A successful comparison alone grants no gameplay credit.
+The driver verifies the SHA-256 of each archive that supplied samples. It transforms coordinates with the placement recorded by the server, then checks the exact blocks on the client and server. Up to six matches per piece get server checks. One piece must match a majority of its samples with at least three distinct positions and two block types. Markers and air do not qualify. The report records how many samples fall inside the bounds of other generated structures. Those bounds can include air. Review overlaps, water, generic terrain, multiple palettes, processors and missing templates alongside the screenshots. A successful comparison alone grants no gameplay credit.
 
 For a vanilla structure in a modded world, pass `"$MC_JAR"` to the sample extractor and add `--template-jar "$MC_JAR"` alongside `--templates` when running the live check. This archive is only a local reference. The driver checks the digest before launching the browser and keeps it out of the mod list. Inspect `renderAt` for the coordinates of the sampled natural surface or matched structure block. A structure's upper bound can be in an empty render section.
 

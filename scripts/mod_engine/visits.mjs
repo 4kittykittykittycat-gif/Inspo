@@ -1,7 +1,7 @@
 import {placementProbe,sampleTerrain,travelTarget} from "./travel.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
 import {generatedWorld,locateResult} from "./world_evidence.mjs";
-import {BlockMismatch,clientBlocks,compareTemplates} from "./template_evidence.mjs";
+import {BlockMismatch,clientBlocks,compareTemplates,sampleOverlaps} from "./template_evidence.mjs";
 
 export function parseVisits(value) {
     if (!value) return [];
@@ -209,7 +209,12 @@ export async function visitWorld(driver, targets, results, templates) {
         await key("F1","F1",112);
         await sleep(800);
         await shot("visit-" + results.length);
-        if (visit.comparisons) await closeView(driver,visit,"detail-" + results.length);
+        if (visit.comparisons) {
+            await closeView(driver,visit,"detail-" + results.length);
+            const {structures}=generatedWorld(log);
+            for (const piece of visit.comparisons)
+                piece.overlaps=sampleOverlaps(structure,structures,piece.samples);
+        }
         await key("F1","F1",112);
         visit.surface = await ask(`block ${center.x*16+8} ${center.height} ${center.z*16+8} ${center.surface}`);
         if (!visit.surface) throw Error("Generated surface block differs at " + query);

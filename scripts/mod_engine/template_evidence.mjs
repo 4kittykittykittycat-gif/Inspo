@@ -88,6 +88,25 @@ export function matchedBlocks(samples, observed) {
     return [...first,...more];
 }
 
+// A small number of terrain matches in a large piece can be coincidental.
+// Require a majority of the original samples, including pending positions.
+export function enoughMatches(samples,matches) {
+    return matches.length>=3 && matches.length*2>samples.length &&
+        new Set(matches.map(m=>m.id)).size>=2;
+}
+
+// Bounds include padding and air. Record possible intersections as review
+// context only. Never remove a sample or excuse a mismatch because of one.
+export function sampleOverlaps(start,structures,samples) {
+    const hits=[];
+    for (const {dimension,x,z,structure,bounds} of structures) {
+        if (dimension!==start.dimension || (x===start.x && z===start.z && structure===start.structure)) continue;
+        const positions=samples.filter(({at})=>at.every((n,i)=>n>=bounds[i] && n<=bounds[i+3])).length;
+        if (positions) hits.push({x,z,structure,bounds,positions});
+    }
+    return hits;
+}
+
 // Natural updates and delayed chunk packets can both change a sampled cell.
 // Preserve every discrepancy and fail the run even if the sides later agree.
 export class BlockMismatch extends Error {}
@@ -124,7 +143,7 @@ export async function compareTemplates(driver, start, index, comparisons) {
             offset += samples.length;
             const matches = matchedBlocks(samples,observed);
             comparison.clientMatches = matches.length;
-            const enough = matches.length>=3 && new Set(matches.map(m=>m.id)).size>=2;
+            const enough = comparison.sufficient = enoughMatches(samples,matches);
             if (!enough && observed.includes(null) && Date.now()<deadline) {
                 pending.push(comparison);
                 continue;

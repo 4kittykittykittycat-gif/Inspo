@@ -103,7 +103,7 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         }
         return {...info, buttons, tooltips,...(mode === "controls" ? {lists} : {})};
     }
-    if (mode !== "slots") throw Error("Unknown screen probe " + mode);
+    if (mode !== "slots" && mode !== "station") throw Error("Unknown screen probe " + mode);
     if (!r.isInstanceOf(screen, playerMenu)) throw Error("Not a container screen");
     const player = r.getField(client, mc, "player", "Lnet/minecraft/client/player/LocalPlayer;");
     const inventory = call(player, "getInventory", "()Lnet/minecraft/world/entity/player/Inventory;");
@@ -115,7 +115,9 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     function stack(s) {
         if (call(s, "isEmpty", "()Z")) return null;
         const item = call(s, "getItem", "()Lnet/minecraft/world/item/Item;");
-        return {id:String(call(item, "toString", "()Ljava/lang/String;")), count:call(s, "getCount", "()I")};
+        const stack={id:String(call(item, "toString", "()Ljava/lang/String;")), count:call(s, "getCount", "()I")};
+        if (mode==="station") stack.damage=call(s,"getDamageValue","()I");
+        return stack;
     }
     const entries = [];
     for (let i = 0; i < size; ++i) {
