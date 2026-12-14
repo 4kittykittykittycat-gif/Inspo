@@ -5,7 +5,7 @@ import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
 import {auditFiles} from "./evidence.mjs";
-import {checkModules,sampledMethods} from "./runtime_proof.mjs";
+import {checkMerged,checkModules,sampledMethods} from "./runtime_proof.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
 
 const read = path => JSON.parse(readFileSync(path, "utf8"));
@@ -147,6 +147,11 @@ function assess(args,sites) {
         if (review.modules && (!run.archives || !Array.isArray(review.modules)))
             throw Error("Nested module claims require locked archive digests and a module list");
         let loaded = false;
+        if (review.merged !== undefined) {
+            if (review.modules || row.classLoading !== "passed") throw Error("Conflicting class evidence");
+            checkMerged(run,file?.filename,review.merged);
+            loaded = true;
+        }
         for (const side of ["client","server"]) {
             const loader = run[side+"Loader"];
             const mod = loader?.find(m=>!m.parent && m.file === file?.filename);
@@ -191,7 +196,7 @@ function assess(args,sites) {
             }
             if (reports) auditReview(reports,review,row,reviews.files);
             row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports,
-                modules:review.modules,methods:review.methods,serverMethods:review.serverMethods,
+                modules:review.modules,merged:review.merged,methods:review.methods,serverMethods:review.serverMethods,
                 interactionMethods:review.interactionMethods,serverPlayMethods:review.serverPlayMethods};
             const values = stages.map(k => row[k]);
             if (row.plan === "failed" || row.smoke === "failed" || values.includes("failed")) row.status = "failed";

@@ -792,6 +792,12 @@ Local-150 paid five emeralds and received a water bucket through the trading sta
 
 [Local-152](../scripts/mod_engine/reviews/market-local-152.json) verified six targets together. The Oceanographer took the job at a survival-placed table. Cycling changed both offers. A second block opened the changed list, received four seagrass and gave one emerald. Outside working hours, the server reported one use of that exact offer before and after save. The same UUID, experience, inventory and both refreshed offers survived. The server profile captured trade cycling and trade notification, and the client drew the offers, clicked the selection and received the result. All 48,315 state IDs agreed at each check.
 
+## Tracing merged code
+
+Local-147 showed how a mod could change a screen while reporting no ordinary class definitions. The live harness now checks loaded Mixin targets for executable methods carrying MixinMerged metadata. It compares the source class slice against the exact byte range in its archive. A review can name the side, source, target and full method descriptor. This establishes loading only. The gameplay verdict still needs evidence of the effect, and failed hooks still invalidate the run.
+
+An isolated client load on site 45 found 1,513 merged methods across Fabric API and Yeetus Experimentus. Three belonged to the latter, one in CreateWorldScreen and two in WorldOpenFlows. That diagnostic did not run the game. The earlier partial verdict remains.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -25,6 +25,28 @@ export function sampledMethods(profile,names) {
     return counts;
 }
 
+// A merged handler proves loading, not invocation. Even a pure Mixin
+// needs separate functional evidence before its gameplay can pass.
+export function checkMerged(run,file,requested) {
+    if (!run.archives || !file || !Array.isArray(requested) || !requested.length)
+        throw Error("Require locked archives and a merged method list");
+    const seen = new Set();
+    for (const item of requested) {
+        const {side,mixin,target,method} = item || {};
+        const key = JSON.stringify([side,mixin,target,method]);
+        if (!["client","server"].includes(side) || seen.has(key) ||
+                [mixin,target,method].some(s=>typeof s!=="string" || !s.trim()))
+            throw Error("Invalid merged method claim");
+        seen.add(key);
+        const matches = run[side+"Loader"]?.filter(m=>!m.parent && m.file===file);
+        const mod = matches?.[0];
+        if (matches?.length!==1 || !mod.archiveChecked || !(mod.registered>0) || mod.errors.length ||
+                mod.missing.length || mod.gaps || !mod.merged?.some(row =>
+                    row.mixin===mixin && row.target===target && row.method===method))
+            throw Error("Unconfirmed merged method " + target + "." + method);
+    }
+}
+
 // Some primary archives contain their entire implementation in nested
 // modules. Require explicit module names, ownership and actual entrypoint
 // execution on each reviewed side. This only verifies the loader stages.

@@ -77,6 +77,40 @@ test("loader evidence distinguishes registered classes, definitions and complete
     assert.equal(server.expected.client,undefined);
 });
 
+test("merged handlers require live bytecode on a targeted class and matching archive bytes", () => {
+    const read = runInNewContext("("+loaderEvidence+")");
+    const bytes = new Uint8Array(60).subarray(5);
+    const entry = {dataStart:10,dataEnd:35};
+    const dir = {bytes,entries:new Map([["p/Hook.class",entry]])};
+    const mod = {id:"m",file:"m.jar",json:{mixins:["m.json"]},classes:1,errors:[],ran:[],dir};
+    const source = {modId:"m",sourceJar:mod.file,comp:bytes.subarray(10,35)};
+    const type = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
+    const annotation = {type,visible:true,values:{sessionId:"session",mixin:"p.Hook"}};
+    const code = {bytes:new Uint8Array([177])};
+    const handler = {code,annotations:[annotation]};
+    const cls = {parsed:{},methodDefs:{"injected()V":handler}};
+    const definedClasses = new Map([["p/Target",cls],["p/Other",cls]]);
+    definedClasses.get = () => { throw Error("lazy class lookup"); };
+    const runtime = {definedClasses,_classResourceSlices:new Map([["p/Hook",source]]),
+        _modLoader:{side:"client",mods:[mod],mixins:{targets:new Set(["p/Target"])}}};
+    const [record] = read(runtime);
+    assert.equal(record.defined,0);
+    assert.deepEqual(JSON.parse(JSON.stringify(record.merged)),
+        [{mixin:"p/Hook",target:"p/Target",method:"injected()V"}]);
+    for (const diff of [{sourceJar:"foreign.jar"},{modId:"other"},{comp:bytes.subarray(9,34)},
+            {comp:bytes.subarray(10,34)},{comp:bytes.slice(10,35)}]) {
+        runtime._classResourceSlices.set("p/Hook",{...source,...diff});
+        assert.equal(read(runtime)[0].merged,undefined);
+    }
+    runtime._classResourceSlices.set("p/Hook",source);
+    for (const h of [{code},{...handler,code:null},{...handler,code:{bytes:[]}},...[
+            {type:"other"},{visible:false},{values:{mixin:"p.Hook"}}
+        ].map(diff=>({code,annotations:[{...annotation,...diff}]}))]) {
+        cls.methodDefs["injected()V"] = h;
+        assert.equal(read(runtime)[0].merged,undefined);
+    }
+});
+
 test("a retry can only account for an earlier failed Mixin in its own realm and target", () => {
     const failure="[mod-loader] Mixin: Mixin apply for mod example failed ex.json:Foo -> example.Target: missing method";
     const retry="[mods] Mixins into example/Target fit Mojang's bodies, not the port's, for foo()V";

@@ -51,11 +51,36 @@ export function loaderEvidence(runtime) {
     const defined = new Map();
     // The caller can trigger a library class definition under its current mod ID.
     // Only count a class that came from that mod's archive.
-    const archives = new Map(loader.mods.map(mod => [mod.id, mod.file]));
-    for (const cls of runtime.definedClasses.values()) {
-        if (!cls?._ownerModId || !cls.parsed) continue;
+    const archives = new Map(loader.mods.map(mod => [mod.id, mod]));
+    const merged = new Map();
+    for (const [target,cls] of runtime.definedClasses) {
+        if (!cls?.parsed) continue;
+        // A Mixin may never be defined under its own name. Look for its
+        // code in the transformed target. Check the retained class slice
+        // against the exact entry in the owning archive without linking it.
+        if (loader.mixins?.targets?.has(target)) {
+            for (const [method,md] of Object.entries(cls.methodDefs || {})) {
+                if (!md.code?.bytes?.length) continue;
+                for (const a of md.annotations || []) {
+                    if (a.type !== "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;" || !a.visible) continue;
+                    const {sessionId,mixin:name} = a.values || {};
+                    if (typeof sessionId !== "string" || !sessionId || typeof name !== "string" || !name) continue;
+                    const mixin = name.replaceAll(".","/");
+                    const source = runtime._classResourceSlices?.get(mixin);
+                    const mod = archives.get(source?.modId);
+                    if (!mod?.file || mod.file !== source.sourceJar || !mod.json.mixins?.length) continue;
+                    const entry = mod.dir.entries.get(mixin+".class");
+                    const bytes = source.comp;
+                    if (!entry || !bytes?.byteLength || bytes.buffer !== mod.dir.bytes.buffer ||
+                            bytes.byteOffset !== mod.dir.bytes.byteOffset + entry.dataStart ||
+                            bytes.byteLength !== entry.dataEnd - entry.dataStart) continue;
+                    if (!merged.has(mod.id)) merged.set(mod.id,[]);
+                    merged.get(mod.id).push({mixin,target,method});
+                }
+            }
+        }
         const id = cls._ownerModId;
-        if (!cls._sourceJar || archives.get(id) !== cls._sourceJar) continue;
+        if (!id || !cls._sourceJar || archives.get(id)?.file !== cls._sourceJar) continue;
         defined.set(id, (defined.get(id) || 0) + 1);
     }
     return loader.mods.map(mod => {
@@ -90,6 +115,7 @@ export function loaderEvidence(runtime) {
         }
         return {id:mod.id, file:mod.file, parent:mod.parent?.id || null,
             registered:mod.classes, defined:defined.get(mod.id) || 0, archiveChecked:true, expected, ran, missing,
+            ...(merged.has(mod.id) ? {merged:merged.get(mod.id)} : {}),
             errors:mod.errors.map(String), ...(custom.length ? {custom} : {}), ...(Object.keys(gaps).length ? {gaps} : {})};
     });
 }

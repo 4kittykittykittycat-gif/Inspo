@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {sampledMethods,checkModules} from "./runtime_proof.mjs";
+import {sampledMethods,checkMerged,checkModules} from "./runtime_proof.mjs";
+
+test("merged proof binds exact descriptors to one reviewed archive and side",()=>{
+    const row={mixin:"m/Screen",target:"app/Screen",method:"draw(I)V"};
+    const claim={side:"client",...row};
+    const file="m.jar";
+    const mod={file,registered:1,defined:0,archiveChecked:true,missing:[],errors:[],merged:[row]};
+    const check=(clientLoader,list=[claim])=>checkMerged({archives:{[file]:"sha"},clientLoader},file,list);
+    check([mod]);
+    for (const diff of [{file:"other.jar"},{registered:0},{archiveChecked:false},{missing:["main"]},
+            {errors:["error"]},{gaps:{stubMethodCalls:1}},{parent:"other"},{merged:[]}])
+        assert.throws(()=>check([{...mod,...diff}]));
+    for (const diff of [{side:"worker"},{mixin:"other"},{target:"other"},{method:"draw()V"}])
+        assert.throws(()=>check([mod],[{...claim,...diff}]));
+    for (const invalid of [null,[],[null],[claim,claim]]) assert.throws(()=>check([mod],invalid));
+    assert.throws(()=>check([mod,mod]));
+});
 
 test("sample counts include translated callers of native leaves but no unsampled entries",()=>{
     const node=(id,functionName,children)=>({id,callFrame:{functionName},children});
