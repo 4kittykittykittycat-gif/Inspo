@@ -54,7 +54,12 @@ test("locate retains signed coordinates and resolves a tag to the found key", ()
     assert.throws(() => locateResult("[CHAT] Could not find a structure of type test:town nearby"));
 });
 
-import {parseVisits, nearbyStart, travelLoaded, surfacePoints, visitWorld, clearView} from "./visits.mjs";
+import {parseVisits, nearbyStart, travelLoaded, surfaceBlock, surfacePoints, visitWorld, clearView} from "./visits.mjs";
+
+test("surface rendering uses the observed column including at negative chunk coordinates",()=>{
+    assert.deepEqual(surfaceBlock({x:1,z:25,height:69}),[24,69,408]);
+    assert.deepEqual(surfaceBlock({x:-1,z:-2,height:-32}),[-8,-32,-24]);
+});
 
 test("views require a clear column above a matched template block",()=>{
     const samples = [{id:"test:rock",at:[8,20,-2]},{id:"test:brick",at:[4,-24,-1]}];

@@ -35,11 +35,15 @@ export function nearbyStart(events, location, dimension) {
           s.bounds[2] <= location.z && location.z <= s.bounds[5])));
 }
 
+export function surfaceBlock(c) {
+    return [c.x*16+8,c.height,c.z*16+8];
+}
+
 export function surfacePoints(events,location,dimension) {
     const points = events.chunks.filter(c=>c.dimension === dimension && c.biome === location.id &&
         Math.abs(c.x - (location.x>>4)) <= 1 && Math.abs(c.z - (location.z>>4)) <= 1 &&
         !/^minecraft:(?:air|void_air|cave_air)$/.test(c.surface));
-    return points.map(c=>({id:c.surface,at:[c.x*16+8,c.height,c.z*16+8]}));
+    return points.map(c=>({id:c.surface,at:surfaceBlock(c)}));
 }
 
 // An aerial view can be completely obscured by leaves or a cave ceiling.
@@ -150,7 +154,9 @@ export async function visitWorld(driver, targets, results, templates) {
         }
         // Take an unobstructed view above the natural surface. Never place or
         // replace a block here. A start alone cannot establish visual fidelity.
-        let focus = [x,Math.max(center.height, structure?.bounds[4] ?? center.height),z];
+        // A bounding box may include air over an entire village. Check a
+        // recorded surface block or a matched piece, never empty sky.
+        let focus = surfaceBlock(center);
         if (kind === "biome")
             focus = await checkSurfaces(driver,surfacePoints(generatedWorld(log),found,dimension),visit) || focus;
         if (templates && structure) {
@@ -166,6 +172,7 @@ export async function visitWorld(driver, targets, results, templates) {
             if (match) focus = match;
             else unresolved.push(query);
         }
+        visit.renderAt = focus;
         const height = Math.max(center.height,focus[1]);
         visit.view = await travelLoaded(driver,focus[0],height+16,focus[2]-9,60);
         const renderEnd = Date.now() + 40000;

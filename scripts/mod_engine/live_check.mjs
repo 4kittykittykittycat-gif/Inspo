@@ -21,6 +21,8 @@ import {readEntities,animalCases} from "./animals.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
 import {registryKeys,compareRegistries} from "./registry_check.mjs";
 import {placeTemplate} from "./attachments.mjs";
+import {faceStorage} from "./face_storage.mjs";
+import {readTerminal,terminalStorage} from "./terminal.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -41,6 +43,8 @@ const frames = args.includes("--frame-capture");
 const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
 const templateFile = opt("templates", "");
+const templateJar = opt("template-jar","");
+if (templateJar && !templateFile) throw Error("--template-jar requires --templates");
 const placedTemplate = opt("place-template","");
 const dismiss = opt("dismiss-screen", "");
 const experimentalWorld = args.includes("--experimental-world");
@@ -62,13 +66,18 @@ const menus = menusFile ? readMenus(readFileSync(menusFile,"utf8")) : null;
 if (scenario?.clockRate !== undefined && !worldProbe) throw Error("clockRate requires --world-probe");
 if (visits.length && !worldProbe) throw Error("--visit requires --world-probe for generation evidence");
 const requestedItem = opt("item", "");
+const faceBlock = opt("face-storage","");
+const terminalFile = opt("terminal","");
+const terminal = terminalFile ? readTerminal(JSON.parse(readFileSync(terminalFile,"utf8"))) : undefined;
+if (args.includes("--face-storage") && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(faceBlock || ""))
+    throw Error("Invalid --face-storage block");
 if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
 const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
-const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus || placedTemplate);
+const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
@@ -114,7 +123,11 @@ for (const s of slugs) {
 	}
 }
 
-const templates = templateFile ? readTemplates(templateFile,jars) : null;
+// A reference client archive is only a source of vanilla template samples.
+// Never add that archive to the browser mod list.
+const templates = templateFile ? readTemplates(templateFile,templateJar ? [...jars,templateJar] : jars) : null;
+if (templateJar && !Object.hasOwn(templates.check.archives,basename(templateJar)))
+    throw Error("Expected template archive is absent from the index");
 if (placedTemplate && !templates?.index.get(placedTemplate)?.attachments?.length)
     throw Error("--place-template requires an indexed template with legacy attachments");
 const log = []; const errors = []; const t0 = Date.now();
@@ -133,7 +146,7 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugg
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
-    wheel:wheel || undefined,
+    wheel:wheel || undefined,faceBlock:faceBlock || undefined,terminal,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,registryCheck:registryCheck || undefined,
     frames:frames || undefined,uses:uses.length ? uses : undefined,
@@ -521,6 +534,8 @@ try {
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
+				faceStorage:faceBlock && (()=>faceStorage(driver,faceBlock,steps.faceStorage={})),
+				terminal:terminal && (()=>terminalStorage(driver,terminal,steps.terminal={})),
 				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={},waitTicking)),
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				attachments:placedTemplate && (()=>placeTemplate(driver,placedTemplate,templates.index.get(placedTemplate),steps.attachments={})),

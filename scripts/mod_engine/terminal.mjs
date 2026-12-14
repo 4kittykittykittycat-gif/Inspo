@@ -1,0 +1,112 @@
+import {preparePlatform} from "./menus.mjs";
+import {screenProbe} from "./screen_probe.mjs";
+import {reopenWorld} from "./storage.mjs";
+import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
+
+// Terminals often render a virtual grid, outside the vanilla slot list.
+// The fixture names one cell in GUI units relative to the menu origin.
+export function readTerminal(spec) {
+    if (!spec || typeof spec!=="object" || Object.keys(spec).some(k=>!["block","connector","screen","cell"].includes(k))
+            || ![spec.block,spec.connector].every(s=>typeof s==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s))
+            || spec.block===spec.connector || typeof spec.screen!=="string" || !/^[a-zA-Z_$][\w$]*$/.test(spec.screen)
+            || !Array.isArray(spec.cell) || spec.cell.length!==2 || !spec.cell.every(n=>Number.isSafeInteger(n) && n>=0))
+        throw Error("Expected terminal block, connector, screen and cell coordinates");
+    return spec;
+}
+
+export function terminalCell(menu,cell) {
+    if (!menu || menu.carried || !menu.area || !(menu.area.w>0 && menu.area.h>0))
+        throw Error("Missing terminal or occupied cursor");
+    const {x,y,w,h,scale}=menu.area;
+    const [u,v]=cell;
+    if (!(u>=0 && u<w && v>=0 && v<h && x+u>=0 && x+u<menu.width && y+v>=0 && y+v<menu.height))
+        throw Error("Terminal cell is outside the visible menu");
+    return [Math.round((x+u)*scale[0]),Math.round((y+v)*scale[1])];
+}
+
+export async function terminalStorage(driver,spec,result) {
+    const {ev,chat,count,ask,waitEv,sleep,click,shot,screen,key,press,inWorld}=driver;
+    const {block,connector}=spec;
+    const item=result.item="minecraft:amethyst_shard";
+    const quantity=result.quantity=7;
+    const carried=id=>count("entity @s container.* "+id);
+    await preparePlatform(driver,result);
+    const [x,y,z]=result.platform;
+    const at=result.terminal=[x,y,z+1];
+    const link=result.link=[x,y,z+2];
+    const chest=result.chest=[x+1,y,z+2];
+    const expect=async (pos,id)=>{
+        if(!await ask("block "+pos.join(" ")+" "+id)) throw Error("Missing "+id+" on the server");
+        await waitForClient(pos,id,waitEv);
+    };
+    const check=async stored=>{
+        if (!await ask("entity @s[gamemode=survival]")) throw Error("Left survival during transfer");
+        await expect(at,block);
+        await expect(link,connector);
+        await expect(chest,"minecraft:chest");
+        const inChest=await count("block "+chest.join(" ")+" container.* "+item);
+        const inPlayer=await carried(item);
+        if(inChest!==stored || inPlayer!==quantity-stored)
+            throw Error("Server found "+inChest+" in the chest and "+inPlayer+" on the player, expected "+stored+" stored");
+        return {inChest,inPlayer};
+    };
+
+    // Keep the chest off the terminal's axes. Only the connector touches it.
+    if (await carried(item)) throw Error("Test stack already present");
+    for (const [pos,id] of [[chest,"minecraft:chest"],[link,connector]]) {
+        await chat("/setblock "+pos.join(" ")+" "+id);
+        await expect(pos,id);
+    }
+    await selectInput(driver,block);
+    const before=await carried(block);
+    result.floor=await aim(driver,result.platform,0,60,[x,y-1,z+1]);
+    await press("right",90);
+    await expect(at,block);
+    if(await carried(block)!==before-1) throw Error("Terminal placement did not consume one item");
+    await selectInput(driver,item," "+quantity);
+    result.initial=await check(0);
+
+    async function transfer(withdraw,prefix,report) {
+        await key("9","Digit9",57);
+        report.hit=await aimAtShape(driver,result.platform,at);
+        await sleep(1000);
+        await shot(prefix+"-network");
+        await press("right",100);
+        await waitEv("!!"+screen,30000,"terminal screen");
+        const read=mode=>ev(`(${screenProbe})("${mode}")`);
+        report.menu=await read("summary");
+        if (report.menu?.name!==spec.screen) throw Error("Wrong terminal menu "+report.menu?.name);
+        await sleep(2500);
+        const original=await read("slots");
+        const cell=report.cell=terminalCell(original,spec.cell);
+        const player=report.slot=original.slots.find(s=>s.player && (withdraw ? !s.stack :
+            s.stack?.id===item && s.stack.count===quantity));
+        if(!player) throw Error("No suitable inventory slot");
+        await shot(prefix+"-open");
+        await click(...(withdraw?cell:player.point));
+        const wait=async (what,condition)=>{
+            const end=Date.now()+15000;
+            do {
+                const slots=await read("slots");
+                if(slots && condition(slots,slots.slots.find(s=>s.index===player.index))) return slots;
+                await sleep(250);
+            } while(Date.now()<end);
+            throw Error("Terminal did not "+what);
+        };
+        const cursor=await wait("pick up the stack",(s,p)=>p && !p.stack && s.carried?.id===item && s.carried.count===quantity);
+        report.carried=cursor.carried;
+        await click(...(withdraw?player.point:cell));
+        const after=await wait("finish the transfer",(s,p)=>!s.carried && p && (withdraw ?
+            p.stack?.id===item && p.stack.count===quantity : !p.stack));
+        report.after=after.slots.find(s=>s.index===player.index);
+        await sleep(1500);
+        await shot(prefix+"-transferred");
+        await key("Escape","Escape",27);
+        await waitEv(inWorld,15000,"closing terminal");
+        report.inventory=await check(withdraw ? 0 : quantity);
+    }
+    await transfer(false,"terminal-deposit",result.deposit={});
+    await reopenWorld({...driver,shot:name=>shot("terminal-"+name)},result);
+    result.restored=await check(quantity);
+    await transfer(true,"terminal-withdraw",result.withdraw={});
+}

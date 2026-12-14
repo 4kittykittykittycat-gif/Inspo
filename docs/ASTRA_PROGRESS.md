@@ -353,6 +353,12 @@ Use `modules` for a classless archive that delegates its implementation to neste
 
 All seven evidence, profile, compatibility and campaign tests passed. The fixtures reject a missing server module, a name that appears only in the translation map and a changed sample count.
 
+### Additional inventory and structure checks
+
+In local-58 the Nature's Compass reported an orchard at (16, 87). The client and server agreed on the biome and on generated clover and sprouts. Explorer’s Compass pointed to (16, 400), 313 blocks away. The integrated server recorded a 152-piece plains village there. The aerial image shows roofs, farms, paths and lit lamps. The render check failed at Y 100, the top of the bounding box. The sampled surface was a grass block at Y 69. The run gets no verification credit.
+
+The driver now checks the section of the actual sampled block or a matched piece. A separate reference option accepts an archive that supplies vanilla template samples without installing it as a mod. The local 26.3 index contains 1,511 structures. New storage checks exercise front-face item transfers and networked terminals. All 29 storage, screen, template and travel tests passed. The [gameplay instructions](../scripts/mod_engine/GAMEPLAY.md) include the inputs and required observations.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

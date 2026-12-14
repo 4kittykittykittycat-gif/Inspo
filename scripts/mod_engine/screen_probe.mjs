@@ -127,7 +127,9 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         entries.push({index:i, slot:call(slot, "getContainerSlot", "()I"), player:container === inventory,
             point:center(x,y), stack:stack(call(slot, "getItem", "()" + stackType))});
     }
-    return {...info, slots:entries, carried:stack(call(menu, "getCarried", "()" + stackType))};
+    const area={x:left,y:top,w:r.getField(screen, playerMenu, "imageWidth", "I"),
+        h:r.getField(screen, playerMenu, "imageHeight", "I"),scale:[innerWidth/width,innerHeight/height]};
+    return {...info, area, slots:entries, carried:stack(call(menu, "getCarried", "()" + stackType))};
 }
 
 export function experimentalWorldButton(info) {

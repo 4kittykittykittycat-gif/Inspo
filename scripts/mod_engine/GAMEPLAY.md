@@ -100,6 +100,11 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build v
 
 `--wheel` requires `--storage` and a pack that supports scrolling items between inventories. It sends one wheel step over the player’s stack, closes the menu and checks the server counts. It then scrolls the other way after reopening. Both actions must move exactly one item and leave the cursor empty before the normal deposit and reload.
 
+Two more storage checks work without a standard container menu.
+
+* Use `--face-storage storagedrawers:oak_full_drawers_1` for a single-stack drawer. The player places the block, right-clicks its front with three emeralds, saves, rejoins and left-clicks to withdraw one at a time. Each step checks both the player's inventory and the server's block entity data. The check expects an item ID and a single `Count` field while occupied.
+* Use `--terminal FILE` for a storage network. The JSON describes a terminal, adjacent connector, Java screen class and first visible storage cell in scaled GUI units relative to the menu. For example, use `{"block":"toms_storage:storage_terminal","connector":"toms_storage:inventory_connector","screen":"StorageTerminalScreen","cell":[16,26]}`. Commands set up the backing chest and connector. Only the connector touches the chest. The player places the terminal in survival and uses its screen to deposit seven amethyst shards and retrieve them after rejoining. The driver checks the cursor, player slots, client blocks and actual chest contents. Inspect the network and menu screenshots as well.
+
 `--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
 
 Observer 1.5 also records Fabric block use callbacks, then returns PASS so that normal processing continues. The `generated.uses` array separates client and server events by process, item, hand, position and face. Callbacks only describe the attempt. A server block check and a rendered view are still required. The player chunk status includes a separate client load acknowledgement.
@@ -170,6 +175,8 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/structures --bui
 ```
 
 The driver verifies the SHA-256 of each archive that supplied samples. It transforms coordinates with the placement recorded by the server, then checks the exact blocks on the client and server. Up to six matches per piece get server checks. The comparison needs at least three distinct positions and two block types on one piece. Markers and air do not qualify. Treat water, generic terrain, multiple palettes, processors and missing templates with care when reviewing the report and screenshots. A successful comparison alone grants no gameplay credit.
+
+For a vanilla structure in a modded world, pass `"$MC_JAR"` to the sample extractor and add `--template-jar "$MC_JAR"` alongside `--templates` when running the live check. This archive is only a local reference. The driver checks the digest before launching the browser and keeps it out of the mod list. Inspect `renderAt` for the coordinates of the sampled natural surface or matched structure block. A structure's upper bound can be in an empty render section.
 
 Observer 1.3 also counts jigsaw connectors and resolved, populated destination pools on the first named piece. Its independent random source keeps the world's random sequence intact. On single-palette templates the count must match the archive. A piece with no roads, houses or other expected attachments still needs investigation. If there is a clear column above a confirmed block, the driver takes a second screenshot from below any canopy or cave ceiling.
 
