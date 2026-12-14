@@ -568,9 +568,16 @@ public final class WebInflate {
 			})();
 		}
 		var f = globalThis.__minecraftInflate;
-		var sl = f.asU8Slice(src, offset, length);
-		var u8 = sl.buf;
-		var start = sl.off;
+		var rawSrc = src && src.data ? src.data : src;
+		var u8, start;
+		if (rawSrc instanceof Uint8Array) {
+			u8 = rawSrc;
+			start = offset;
+		} else {
+			var sl = f.asU8Slice(rawSrc, offset, length);
+			u8 = sl.buf;
+			start = sl.off;
+		}
 		var simd = globalThis.__mcWebSimd || globalThis.__twitSimd;
 		if (simd && typeof simd.inflateJs === 'function') {
 			var wasmOut = simd.inflateJs(u8, start, length, mode, maxOutput);

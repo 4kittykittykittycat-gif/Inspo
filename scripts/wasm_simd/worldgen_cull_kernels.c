@@ -85,6 +85,11 @@ static inline k_v128_t k_i8x16_swizzle(k_v128_t tbl, k_v128_t idx) { return wasm
 static inline k_v128_t k_i8x4_to_f32x4(k_v128_t a) {
     return wasm_f32x4_convert_i32x4(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(a)));
 }
+static inline void k_i8x8_to_f32x4_pair(k_v128_t a, k_v128_t *lo, k_v128_t *hi) {
+    k_v128_t w = wasm_i16x8_extend_low_i8x16(a);
+    *lo = wasm_f32x4_convert_i32x4(wasm_i32x4_extend_low_i16x8(w));
+    *hi = wasm_f32x4_convert_i32x4(wasm_i32x4_extend_high_i16x8(w));
+}
 static inline k_v128_t k_i8x2_to_f64x2(k_v128_t a) {
     return wasm_f64x2_convert_low_i32x4(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(a)));
 }
@@ -108,6 +113,9 @@ static inline k_v128_t k_f32x4_ge(k_v128_t a, k_v128_t b) { return wasm_f32x4_ge
 static inline k_v128_t k_f32x4_ne(k_v128_t a, k_v128_t b) { return wasm_f32x4_ne(a, b); }
 static inline k_v128_t k_f32x4_convert_i32x4(k_v128_t a) { return wasm_f32x4_convert_i32x4(a); }
 static inline float k_f32x4_lane0(k_v128_t a) { return wasm_f32x4_extract_lane(a, 0); }
+static inline float k_f32x4_lane1(k_v128_t a) { return wasm_f32x4_extract_lane(a, 1); }
+static inline float k_f32x4_lane2(k_v128_t a) { return wasm_f32x4_extract_lane(a, 2); }
+static inline float k_f32x4_lane3(k_v128_t a) { return wasm_f32x4_extract_lane(a, 3); }
 static inline k_v128_t k_f32x4_splat_lane0(k_v128_t a) { return wasm_i32x4_shuffle(a, a, 0, 0, 0, 0); }
 static inline k_v128_t k_f32x4_splat_lane1(k_v128_t a) { return wasm_i32x4_shuffle(a, a, 1, 1, 1, 1); }
 static inline k_v128_t k_f32x4_splat_lane2(k_v128_t a) { return wasm_i32x4_shuffle(a, a, 2, 2, 2, 2); }
@@ -121,7 +129,7 @@ static inline k_v128_t k_f64x2_sub(k_v128_t a, k_v128_t b) { return wasm_f64x2_s
 static inline k_v128_t k_f64x2_mul(k_v128_t a, k_v128_t b) { return wasm_f64x2_mul(a, b); }
 static inline k_v128_t k_f64x2_div(k_v128_t a, k_v128_t b) { return wasm_f64x2_div(a, b); }
 static inline k_v128_t k_f64x2_floor(k_v128_t a) { return wasm_f64x2_floor(a); }
-static inline k_v128_t k_f64x2_eq(k_v128_t a, k_v128_t b) { return wasm_f64x2_eq(a, b); }
+static inline k_v128_t k_f64x2_abs(k_v128_t a) { return wasm_f64x2_abs(a); }
 static inline k_v128_t k_f64x2_lt(k_v128_t a, k_v128_t b) { return wasm_f64x2_lt(a, b); }
 static inline k_v128_t k_f64x2_ge(k_v128_t a, k_v128_t b) { return wasm_f64x2_ge(a, b); }
 static inline k_v128_t k_f64x2_convert_i32_pair(int32_t a, int32_t b) {
@@ -169,7 +177,6 @@ static inline k_v128_t k_i64x2_splat(int64_t x) { return wasm_i64x2_splat(x); }
 static inline k_v128_t k_i64x2_make(int64_t a, int64_t b) { return wasm_i64x2_make(a, b); }
 static inline k_v128_t k_i64x2_sub(k_v128_t a, k_v128_t b) { return wasm_i64x2_sub(a, b); }
 static inline k_v128_t k_i64x2_shr_s(k_v128_t a, uint32_t s) { return wasm_i64x2_shr(a, s); }
-static inline int k_i64x2_all_true(k_v128_t a) { return wasm_i64x2_all_true(a) ? 1 : 0; }
 static inline int64_t k_i64x2_lane0(k_v128_t a) { return wasm_i64x2_extract_lane(a, 0); }
 static inline int64_t k_i64x2_lane1(k_v128_t a) { return wasm_i64x2_extract_lane(a, 1); }
 #define K_I64X2_SHUFFLE(a, b, c0, c1) wasm_i64x2_shuffle((a), (b), (c0), (c1))
@@ -289,6 +296,14 @@ static inline k_v128_t k_i8x4_to_f32x4(k_v128_t a) {
     r.f32[2] = (float)a.i8[2]; r.f32[3] = (float)a.i8[3];
     return r;
 }
+static inline void k_i8x8_to_f32x4_pair(k_v128_t a, k_v128_t *lo, k_v128_t *hi) {
+    k_v128_t r0, r1;
+    r0.f32[0] = (float)a.i8[0]; r0.f32[1] = (float)a.i8[1];
+    r0.f32[2] = (float)a.i8[2]; r0.f32[3] = (float)a.i8[3];
+    r1.f32[0] = (float)a.i8[4]; r1.f32[1] = (float)a.i8[5];
+    r1.f32[2] = (float)a.i8[6]; r1.f32[3] = (float)a.i8[7];
+    *lo = r0; *hi = r1;
+}
 static inline k_v128_t k_i8x2_to_f64x2(k_v128_t a) {
     k_v128_t r;
     r.f64[0] = (double)a.i8[0]; r.f64[1] = (double)a.i8[1];
@@ -355,6 +370,9 @@ static inline k_v128_t k_f32x4_convert_i32x4(k_v128_t a) {
     return k_f32x4_make((float)a.i32[0], (float)a.i32[1], (float)a.i32[2], (float)a.i32[3]);
 }
 static inline float k_f32x4_lane0(k_v128_t a) { return a.f32[0]; }
+static inline float k_f32x4_lane1(k_v128_t a) { return a.f32[1]; }
+static inline float k_f32x4_lane2(k_v128_t a) { return a.f32[2]; }
+static inline float k_f32x4_lane3(k_v128_t a) { return a.f32[3]; }
 static inline k_v128_t k_f32x4_splat_lane0(k_v128_t a) { return k_f32x4_splat(a.f32[0]); }
 static inline k_v128_t k_f32x4_splat_lane1(k_v128_t a) { return k_f32x4_splat(a.f32[1]); }
 static inline k_v128_t k_f32x4_splat_lane2(k_v128_t a) { return k_f32x4_splat(a.f32[2]); }
@@ -378,11 +396,8 @@ static inline k_v128_t k_f64x2_div(k_v128_t a, k_v128_t b) {
 static inline k_v128_t k_f64x2_floor(k_v128_t a) {
     return k_f64x2_make(__builtin_floor(a.f64[0]), __builtin_floor(a.f64[1]));
 }
-static inline k_v128_t k_f64x2_eq(k_v128_t a, k_v128_t b) {
-    k_v128_t r;
-    r.u64[0] = (a.f64[0] == b.f64[0]) ? 0xFFFFFFFFFFFFFFFFULL : 0ULL;
-    r.u64[1] = (a.f64[1] == b.f64[1]) ? 0xFFFFFFFFFFFFFFFFULL : 0ULL;
-    return r;
+static inline k_v128_t k_f64x2_abs(k_v128_t a) {
+    return k_f64x2_make(__builtin_fabs(a.f64[0]), __builtin_fabs(a.f64[1]));
 }
 static inline k_v128_t k_f64x2_lt(k_v128_t a, k_v128_t b) {
     k_v128_t r;
@@ -498,18 +513,8 @@ static inline k_v128_t k_i64x2_sub(k_v128_t a, k_v128_t b) {
 static inline k_v128_t k_i64x2_shr_s(k_v128_t a, uint32_t s) {
     k_v128_t r; r.i64[0] = a.i64[0] >> s; r.i64[1] = a.i64[1] >> s; return r;
 }
-static inline int k_i64x2_all_true(k_v128_t a) {
-    return (a.u64[0] != 0ULL && a.u64[1] != 0ULL) ? 1 : 0;
-}
 static inline int64_t k_i64x2_lane0(k_v128_t a) { return a.i64[0]; }
 static inline int64_t k_i64x2_lane1(k_v128_t a) { return a.i64[1]; }
-static inline k_v128_t k_i64x2_shuffle_fn(k_v128_t a, k_v128_t b, int c0, int c1) {
-    k_v128_t r;
-    r.i64[0] = (c0 < 2) ? a.i64[c0] : b.i64[c0 - 2];
-    r.i64[1] = (c1 < 2) ? a.i64[c1] : b.i64[c1 - 2];
-    return r;
-}
-#define K_I64X2_SHUFFLE(a, b, c0, c1) k_i64x2_shuffle_fn((a), (b), (c0), (c1))
 
 #endif /* __wasm_simd128__ */
 
@@ -2614,6 +2619,16 @@ static inline double mc_wrap_f64(double v) {
     return v - fl * MC_ROUND_OFF;
 }
 
+static inline k_v128_t mc_wrap_f64x2(k_v128_t v) {
+    k_v128_t half = k_f64x2_splat(MC_HALF_ROUND_OFF);
+    k_v128_t negHalf = k_f64x2_splat(-MC_HALF_ROUND_OFF);
+    k_v128_t outOfRange = k_v128_or(k_f64x2_lt(v, negHalf), k_f64x2_ge(v, half));
+    if (!k_v128_any_true(outOfRange)) return v;
+    k_v128_t q = k_f64x2_add(k_f64x2_mul(v, k_f64x2_splat(MC_INV_ROUND_OFF)), k_f64x2_splat(0.5));
+    k_v128_t wrapped = k_f64x2_sub(v, k_f64x2_mul(k_f64x2_floor(q), k_f64x2_splat(MC_ROUND_OFF)));
+    return k_v128_bitselect(wrapped, v, outOfRange);
+}
+
 static inline int mc_need_wrap_range(int32_t minB, int32_t stepB, int32_t n, double scale) {
     int64_t endB = (int64_t)minB + (int64_t)(n - 1) * (int64_t)stepB;
     if (endB < (int64_t)INT32_MIN || endB > (int64_t)INT32_MAX) return 1;
@@ -2666,15 +2681,6 @@ static inline k_v128_t mc_lerp3_f32x4(
     return mc_lerp_f32x4(az, ly0, ly1);
 }
 
-static inline void mc_grad_xz_y(uint32_t hash, float rx, float rz, float *outDotXz, float *outGy) {
-    uint32_t h = hash & 15u;
-    int32_t gx = (int32_t)((MC_GX_POS >> h) & 1u) - (int32_t)((MC_GX_NEG >> h) & 1u);
-    int32_t gy = (int32_t)((MC_GY_POS >> h) & 1u) - (int32_t)((MC_GY_NEG >> h) & 1u);
-    int32_t gz = (int32_t)((MC_GZ_POS >> h) & 1u) - (int32_t)((MC_GZ_NEG >> h) & 1u);
-    *outDotXz = (float)gx * rx + (float)gz * rz;
-    *outGy = (float)gy;
-}
-
 static inline k_v128_t mc_grad_dot_xz_plus_y_f32x4(
     uint32_t h0, uint32_t h1, uint32_t h2, uint32_t h3,
     k_v128_t v_rx, k_v128_t v_ry, k_v128_t v_rz
@@ -2688,39 +2694,154 @@ static inline k_v128_t mc_grad_dot_xz_plus_y_f32x4(
     return k_f32x4_add(dotXz, k_f32x4_mul(v_gy, v_ry));
 }
 
+/* Evaluates a pair of corners (c0 with v_rx, c1 with v_rx1) sharing (v_ry, v_rz)
+ * using HALF the i8x16.swizzle and i16x8.extend instructions (8 hashes per swizzle!). */
+static inline __attribute__((always_inline)) void mc_grad_dot_pair_f32x4(
+    uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
+    uint32_t b0, uint32_t b1, uint32_t b2, uint32_t b3,
+    k_v128_t v_rx, k_v128_t v_rx1, k_v128_t v_ry, k_v128_t v_rz,
+    k_v128_t *outA, k_v128_t *outB
+) {
+    uint32_t pa = (a0 & 15u) | ((a1 & 15u) << 8) | ((a2 & 15u) << 16) | ((a3 & 15u) << 24);
+    uint32_t pb = (b0 & 15u) | ((b1 & 15u) << 8) | ((b2 & 15u) << 16) | ((b3 & 15u) << 24);
+    k_v128_t vidx = k_i32x4_make((int32_t)pa, (int32_t)pb, 0, 0);
+    k_v128_t gxa, gxb, gya, gyb, gza, gzb;
+    k_i8x8_to_f32x4_pair(k_i8x16_swizzle(MC_LUT_GX(), vidx), &gxa, &gxb);
+    k_i8x8_to_f32x4_pair(k_i8x16_swizzle(MC_LUT_GY(), vidx), &gya, &gyb);
+    k_i8x8_to_f32x4_pair(k_i8x16_swizzle(MC_LUT_GZ(), vidx), &gza, &gzb);
+    *outA = k_f32x4_add(k_f32x4_add(k_f32x4_mul(gxa, v_rx),  k_f32x4_mul(gza, v_rz)), k_f32x4_mul(gya, v_ry));
+    *outB = k_f32x4_add(k_f32x4_add(k_f32x4_mul(gxb, v_rx1), k_f32x4_mul(gzb, v_rz)), k_f32x4_mul(gyb, v_ry));
+}
+
 static inline double mc_compute_fudge_y_scalar(double origY, double relY, double fudgeYScale) {
     double limit = (origY >= 0.0 && origY < relY) ? origY : relY;
     double q = limit / fudgeYScale + (double)1.0e-7f;
     return (double)mc_floor_f64_i32(q) * fudgeYScale;
 }
 
-static inline k_v128_t mc_compute_fudge_y_f64x2(k_v128_t origY, k_v128_t relY, k_v128_t v_fudgeYScale) {
-    const k_v128_t v_zero = k_f64x2_splat(0.0);
-    const k_v128_t v_eps  = k_f64x2_splat((double)1.0e-7f);
-    k_v128_t cond = k_v128_and(k_f64x2_ge(origY, v_zero), k_f64x2_lt(origY, relY));
-    k_v128_t limit = k_v128_bitselect(origY, relY, cond);
-    k_v128_t q = k_f64x2_add(k_f64x2_div(limit, v_fudgeYScale), v_eps);
-    return k_f64x2_mul(k_f64x2_floor(q), v_fudgeYScale);
+static inline __attribute__((always_inline)) void mc_load_y_plane_v128(
+    const uint8_t *perm,
+    uint32_t px0, uint32_t px1,
+    uint32_t uz0, uint32_t uz1,
+    k_v128_t v_rx0101,
+    k_v128_t v_rz0011,
+    uint32_t uy,
+    k_v128_t *outD,
+    k_v128_t *outG
+) {
+    uint32_t xy0 = perm[(px0 + uy) & 255u];
+    uint32_t xy1 = perm[(px1 + uy) & 255u];
+    uint32_t h0 = perm[(xy0 + uz0) & 255u] & 15u;
+    uint32_t h1 = perm[(xy1 + uz0) & 255u] & 15u;
+    uint32_t h2 = perm[(xy0 + uz1) & 255u] & 15u;
+    uint32_t h3 = perm[(xy1 + uz1) & 255u] & 15u;
+    k_v128_t vidx = k_i32x4_splat((int32_t)(h0 | (h1 << 8) | (h2 << 16) | (h3 << 24)));
+    k_v128_t v_gx = k_i8x4_to_f32x4(k_i8x16_swizzle(MC_LUT_GX(), vidx));
+    k_v128_t v_gy = k_i8x4_to_f32x4(k_i8x16_swizzle(MC_LUT_GY(), vidx));
+    k_v128_t v_gz = k_i8x4_to_f32x4(k_i8x16_swizzle(MC_LUT_GZ(), vidx));
+    *outD = k_f32x4_add(k_f32x4_mul(v_gx, v_rx0101), k_f32x4_mul(v_gz, v_rz0011));
+    *outG = v_gy;
 }
 
-#define PERLIN_LOAD_Y_CELL(FY_) \
+static inline __attribute__((always_inline)) k_v128_t mc_eval_cell_planes_f32x4(
+    k_v128_t pLoD, k_v128_t pLoG,
+    k_v128_t pHiD, k_v128_t pHiG,
+    k_v128_t v_fry, k_v128_t v_fry1,
+    k_v128_t v_alphaX, k_v128_t v_alphaY, k_v128_t v_alphaZ
+) {
+    /* Z=0 face first so c000..c110 die before Z=1 face (zero XMM spills!) */
+    k_v128_t c000 = k_f32x4_add(k_f32x4_splat_lane0(pLoD), k_f32x4_mul(k_f32x4_splat_lane0(pLoG), v_fry));
+    k_v128_t c100 = k_f32x4_add(k_f32x4_splat_lane1(pLoD), k_f32x4_mul(k_f32x4_splat_lane1(pLoG), v_fry));
+    k_v128_t c010 = k_f32x4_add(k_f32x4_splat_lane0(pHiD), k_f32x4_mul(k_f32x4_splat_lane0(pHiG), v_fry1));
+    k_v128_t c110 = k_f32x4_add(k_f32x4_splat_lane1(pHiD), k_f32x4_mul(k_f32x4_splat_lane1(pHiG), v_fry1));
+    k_v128_t ly0  = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c000, c100), mc_lerp_f32x4(v_alphaX, c010, c110));
+
+    k_v128_t c001 = k_f32x4_add(k_f32x4_splat_lane2(pLoD), k_f32x4_mul(k_f32x4_splat_lane2(pLoG), v_fry));
+    k_v128_t c101 = k_f32x4_add(k_f32x4_splat_lane3(pLoD), k_f32x4_mul(k_f32x4_splat_lane3(pLoG), v_fry));
+    k_v128_t c011 = k_f32x4_add(k_f32x4_splat_lane2(pHiD), k_f32x4_mul(k_f32x4_splat_lane2(pHiG), v_fry1));
+    k_v128_t c111 = k_f32x4_add(k_f32x4_splat_lane3(pHiD), k_f32x4_mul(k_f32x4_splat_lane3(pHiG), v_fry1));
+    k_v128_t ly1  = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c001, c101), mc_lerp_f32x4(v_alphaX, c011, c111));
+    return mc_lerp_f32x4(v_alphaZ, ly0, ly1);
+}
+
+static inline __attribute__((always_inline)) k_v128_t mc_eval_two_cells_f32x4(
+    k_v128_t pLoD, k_v128_t pLoG,
+    k_v128_t pHiD, k_v128_t pHiG,
+    k_v128_t pNxD, k_v128_t pNxG,
+    k_v128_t isB,
+    k_v128_t v_fry, k_v128_t v_fry1,
+    k_v128_t v_alphaX, k_v128_t v_alphaY, k_v128_t v_alphaZ
+) {
+    /* Cell A = (pLo, pHi), Cell B = (pHi, pNx); bitselect(B, A, isB) */
+    k_v128_t c000 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane0(pHiD), k_f32x4_splat_lane0(pLoD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane0(pHiG), k_f32x4_splat_lane0(pLoG), isB), v_fry));
+    k_v128_t c100 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane1(pHiD), k_f32x4_splat_lane1(pLoD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane1(pHiG), k_f32x4_splat_lane1(pLoG), isB), v_fry));
+    k_v128_t c010 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane0(pNxD), k_f32x4_splat_lane0(pHiD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane0(pNxG), k_f32x4_splat_lane0(pHiG), isB), v_fry1));
+    k_v128_t c110 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane1(pNxD), k_f32x4_splat_lane1(pHiD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane1(pNxG), k_f32x4_splat_lane1(pHiG), isB), v_fry1));
+    k_v128_t ly0  = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c000, c100), mc_lerp_f32x4(v_alphaX, c010, c110));
+
+    k_v128_t c001 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane2(pHiD), k_f32x4_splat_lane2(pLoD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane2(pHiG), k_f32x4_splat_lane2(pLoG), isB), v_fry));
+    k_v128_t c101 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane3(pHiD), k_f32x4_splat_lane3(pLoD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane3(pHiG), k_f32x4_splat_lane3(pLoG), isB), v_fry));
+    k_v128_t c011 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane2(pNxD), k_f32x4_splat_lane2(pHiD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane2(pNxG), k_f32x4_splat_lane2(pHiG), isB), v_fry1));
+    k_v128_t c111 = k_f32x4_add(
+        k_v128_bitselect(k_f32x4_splat_lane3(pNxD), k_f32x4_splat_lane3(pHiD), isB),
+        k_f32x4_mul(k_v128_bitselect(k_f32x4_splat_lane3(pNxG), k_f32x4_splat_lane3(pHiG), isB), v_fry1));
+    k_v128_t ly1  = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c001, c101), mc_lerp_f32x4(v_alphaX, c011, c111));
+    return mc_lerp_f32x4(v_alphaZ, ly0, ly1);
+}
+
+static inline __attribute__((always_inline)) float mc_eval_cell_planes_scalar(
+    k_v128_t pLoD, k_v128_t pLoG,
+    k_v128_t pHiD, k_v128_t pHiG,
+    float fry, float fry1,
+    float alphaX, float alphaY, float alphaZ
+) {
+    /* Evaluate all 4 corners of each plane via 2 f32x4 ops, then exact mc_lerp3_f32 */
+    k_v128_t cLo = k_f32x4_add(pLoD, k_f32x4_mul(pLoG, k_f32x4_splat(fry)));
+    k_v128_t cHi = k_f32x4_add(pHiD, k_f32x4_mul(pHiG, k_f32x4_splat(fry1)));
+    return mc_lerp3_f32(
+        alphaX, alphaY, alphaZ,
+        k_f32x4_lane0(cLo), k_f32x4_lane1(cLo),
+        k_f32x4_lane0(cHi), k_f32x4_lane1(cHi),
+        k_f32x4_lane2(cLo), k_f32x4_lane3(cLo),
+        k_f32x4_lane2(cHi), k_f32x4_lane3(cHi)
+    );
+}
+
+static inline __attribute__((always_inline)) int mc_is_pow2_f64(double x) {
+    if (!(x > 0.0)) return 0;
+    uint64_t b = 0;
+    __builtin_memcpy(&b, &x, sizeof(b));
+    uint64_t exp = (b >> 52) & 0x7FFULL;
+    return (exp > 1ULL && exp < 0x7FEULL && (b & 0x000FFFFFFFFFFFFFULL) == 0ULL);
+}
+
+#define PERLIN_ENSURE_CELL_V128(FY_) \
     do { \
-        uint32_t _uy0 = (uint32_t)(FY_); \
-        uint32_t _uy1 = _uy0 + 1u; \
-        uint32_t _xy00 = perm[(px0 + _uy0) & 255u]; \
-        uint32_t _xy01 = perm[(px0 + _uy1) & 255u]; \
-        uint32_t _xy10 = perm[(px1 + _uy0) & 255u]; \
-        uint32_t _xy11 = perm[(px1 + _uy1) & 255u]; \
-        mc_grad_xz_y(perm[(_xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y); \
-        mc_grad_xz_y(perm[(_xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y); \
-        mc_grad_xz_y(perm[(_xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y); \
-        mc_grad_xz_y(perm[(_xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y); \
-        mc_grad_xz_y(perm[(_xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y); \
-        mc_grad_xz_y(perm[(_xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y); \
-        mc_grad_xz_y(perm[(_xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y); \
-        mc_grad_xz_y(perm[(_xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y); \
-        lastFloorY = (FY_); \
-        hasCell = 1; \
+        int32_t _fy = (FY_); \
+        if (!hasCell || lastFloorY != _fy) { \
+            if (hasCell && lastFloorY + 1 == _fy) { \
+                pLoD = pHiD; pLoG = pHiG; \
+            } else { \
+                mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, (uint32_t)_fy, &pLoD, &pLoG); \
+            } \
+            mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, (uint32_t)_fy + 1u, &pHiD, &pHiG); \
+            lastFloorY = _fy; \
+            hasCell = 1; \
+        } \
     } while (0)
 
 static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
@@ -2752,9 +2873,9 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
             ? (float)(relY_d - mc_compute_fudge_y_scalar(origY, relY_d, fudgeYScale))
             : (float)relY_d;
         float fry1 = fry - 1.0f;
+        uint32_t uy0 = (uint32_t)floorY;
+        uint32_t uy1 = uy0 + 1u;
 
-        const uint32_t uy0 = (uint32_t)floorY;
-        const uint32_t uy1 = uy0 + 1u;
         const k_v128_t v_fry    = k_f32x4_splat(fry);
         const k_v128_t v_fry1   = k_f32x4_splat(fry1);
         const k_v128_t v_alphaY = k_f32x4_splat(alphaY);
@@ -2879,26 +3000,13 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
                 float alphaX = mc_smoothstep_f32(rx);
                 uint32_t px0 = perm[(uint32_t)floorX & 255u];
                 uint32_t px1 = perm[(uint32_t)(floorX + 1) & 255u];
-                uint32_t xy00 = perm[(px0 + uy0) & 255u];
-                uint32_t xy01 = perm[(px0 + uy1) & 255u];
-                uint32_t xy10 = perm[(px1 + uy0) & 255u];
-                uint32_t xy11 = perm[(px1 + uy1) & 255u];
-                float d000xz, g000y, d100xz, g100y, d010xz, g010y, d110xz, g110y;
-                float d001xz, g001y, d101xz, g101y, d011xz, g011y, d111xz, g111y;
-                mc_grad_xz_y(perm[(xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y);
-                mc_grad_xz_y(perm[(xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y);
-                mc_grad_xz_y(perm[(xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y);
-                mc_grad_xz_y(perm[(xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y);
-                mc_grad_xz_y(perm[(xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y);
-                mc_grad_xz_y(perm[(xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y);
-                mc_grad_xz_y(perm[(xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y);
-                mc_grad_xz_y(perm[(xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y);
-                float val = amplitude * mc_lerp3_f32(
-                    alphaX, alphaY, alphaZ,
-                    d000xz + g000y * fry,  d100xz + g100y * fry,
-                    d010xz + g010y * fry1, d110xz + g110y * fry1,
-                    d001xz + g001y * fry,  d101xz + g101y * fry,
-                    d011xz + g011y * fry1, d111xz + g111y * fry1);
+                k_v128_t pLoD, pLoG, pHiD, pHiG;
+                k_v128_t v_rx0101 = k_f32x4_make(rx, rx1, rx, rx1);
+                k_v128_t v_rz0011 = k_f32x4_make(rz, rz, rz1, rz1);
+                mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy0, &pLoD, &pLoG);
+                mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy1, &pHiD, &pHiG);
+                float val = amplitude * mc_eval_cell_planes_scalar(
+                    pLoD, pLoG, pHiD, pHiG, fry, fry1, alphaX, alphaY, alphaZ);
                 if (accumulate) row[ix] += val;
                 else row[ix] = val;
             }
@@ -2906,7 +3014,6 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
         return;
     }
 
-    /* Standard 3D DensityVolume path: (z, x, y) with 4-wide f32x4 along contiguous Y */
     /* Fast path when !smeared && yScale == 0.0: every iy in a column has identical sy */
     if (!smeared && yScale == 0.0 && (offsetY != 0.0 || (1.0 / offsetY) > 0.0)) {
         double sy = offsetY;
@@ -2922,6 +3029,7 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
             float rz = (float)(sz - (double)floorZ), rz1 = rz - 1.0f;
             float alphaZ = mc_smoothstep_f32(rz);
             uint32_t uz0 = (uint32_t)floorZ, uz1 = uz0 + 1u;
+            k_v128_t v_rz0011 = k_f32x4_make(rz, rz, rz1, rz1);
 
             for (int32_t ix = 0; ix < nx; ix++) {
                 double sx = mc_wrap_f64((double)(minX + ix * stepX) * xzScale) + offsetX;
@@ -2930,24 +3038,12 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
                 float alphaX = mc_smoothstep_f32(rx);
                 uint32_t px0 = perm[(uint32_t)floorX & 255u];
                 uint32_t px1 = perm[(uint32_t)(floorX + 1) & 255u];
-                uint32_t xy00 = perm[(px0 + uy0) & 255u], xy01 = perm[(px0 + uy1) & 255u];
-                uint32_t xy10 = perm[(px1 + uy0) & 255u], xy11 = perm[(px1 + uy1) & 255u];
-                float d000xz, g000y, d100xz, g100y, d010xz, g010y, d110xz, g110y;
-                float d001xz, g001y, d101xz, g101y, d011xz, g011y, d111xz, g111y;
-                mc_grad_xz_y(perm[(xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y);
-                mc_grad_xz_y(perm[(xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y);
-                mc_grad_xz_y(perm[(xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y);
-                mc_grad_xz_y(perm[(xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y);
-                mc_grad_xz_y(perm[(xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y);
-                mc_grad_xz_y(perm[(xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y);
-                mc_grad_xz_y(perm[(xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y);
-                mc_grad_xz_y(perm[(xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y);
-                float val = amplitude * mc_lerp3_f32(
-                    alphaX, alphaY, alphaZ,
-                    d000xz + g000y * ry,  d100xz + g100y * ry,
-                    d010xz + g010y * ry1, d110xz + g110y * ry1,
-                    d001xz + g001y * ry,  d101xz + g101y * ry,
-                    d011xz + g011y * ry1, d111xz + g111y * ry1);
+                k_v128_t pLoD, pLoG, pHiD, pHiG;
+                k_v128_t v_rx0101 = k_f32x4_make(rx, rx1, rx, rx1);
+                mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy0, &pLoD, &pLoG);
+                mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy1, &pHiD, &pHiG);
+                float val = amplitude * mc_eval_cell_planes_scalar(
+                    pLoD, pLoG, pHiD, pHiG, ry, ry1, alphaX, alphaY, alphaZ);
                 k_v128_t v_val = k_f32x4_splat(val);
                 float *col = out + (iz * nx + ix) * ny;
                 int32_t iy = 0;
@@ -2963,12 +3059,17 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
         return;
     }
 
+    /* Standard 3D DensityVolume path: (z, x, y) with 4-wide f32x4 along contiguous Y,
+     * 4-vector sliding Y-plane cache (zero XMM spills) and 2-cell bitselect transition. */
     const k_v128_t v_yScale = k_f64x2_splat(yScale);
     const k_v128_t v_yo     = k_f64x2_splat(offsetY);
     const k_v128_t v_fudgeS = k_f64x2_splat(fudgeYScale);
+    const int fudgePow2     = smeared && mc_is_pow2_f64(fudgeYScale);
+    const k_v128_t v_invFudgeS = fudgePow2 ? k_f64x2_splat(1.0 / fudgeYScale) : v_fudgeS;
     const int needWrapY = mc_need_wrap_range(minY, stepY, ny, yScale);
-    const k_v128_t v_byInit = k_i32x4_make(minY, minY + stepY, minY + stepY * 2, minY + stepY * 3);
-    const k_v128_t v_byStep = k_i32x4_splat(stepY * 4);
+    const int32_t stepY2 = stepY * 2;
+    const int32_t stepY3 = stepY * 3;
+    const int32_t stepY4 = stepY * 4;
 
     for (int32_t iz = 0; iz < nz; iz++) {
         double sz = mc_wrap_f64((double)(minZ + iz * stepZ) * xzScale) + offsetZ;
@@ -2977,6 +3078,7 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
         float rz1 = rz - 1.0f;
         float alphaZ = mc_smoothstep_f32(rz);
         k_v128_t v_alphaZ = k_f32x4_splat(alphaZ);
+        k_v128_t v_rz0011 = k_f32x4_make(rz, rz, rz1, rz1);
         uint32_t uz0 = (uint32_t)floorZ;
         uint32_t uz1 = uz0 + 1u;
 
@@ -2986,167 +3088,100 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
             float rx = (float)(sx - (double)floorX);
             float rx1 = rx - 1.0f;
             float alphaX = mc_smoothstep_f32(rx);
-            k_v128_t v_rx     = k_f32x4_splat(rx);
-            k_v128_t v_rx1    = k_f32x4_splat(rx1);
-            k_v128_t v_rz     = k_f32x4_splat(rz);
-            k_v128_t v_rz1    = k_f32x4_splat(rz1);
             k_v128_t v_alphaX = k_f32x4_splat(alphaX);
+            k_v128_t v_rx0101 = k_f32x4_make(rx, rx1, rx, rx1);
             uint32_t px0 = perm[(uint32_t)floorX & 255u];
             uint32_t px1 = perm[(uint32_t)(floorX + 1) & 255u];
 
-            float d000xz = 0.0f, d100xz = 0.0f, d010xz = 0.0f, d110xz = 0.0f;
-            float d001xz = 0.0f, d101xz = 0.0f, d011xz = 0.0f, d111xz = 0.0f;
-            float g000y = 0.0f, g100y = 0.0f, g010y = 0.0f, g110y = 0.0f;
-            float g001y = 0.0f, g101y = 0.0f, g011y = 0.0f, g111y = 0.0f;
-            k_v128_t vd000xz = v_one_f, vd100xz = v_one_f, vd010xz = v_one_f, vd110xz = v_one_f;
-            k_v128_t vd001xz = v_one_f, vd101xz = v_one_f, vd011xz = v_one_f, vd111xz = v_one_f;
-            k_v128_t vg000y  = v_one_f, vg100y  = v_one_f, vg010y  = v_one_f, vg110y  = v_one_f;
-            k_v128_t vg001y  = v_one_f, vg101y  = v_one_f, vg011y  = v_one_f, vg111y  = v_one_f;
+            k_v128_t pLoD = v_one_f, pLoG = v_one_f;
+            k_v128_t pHiD = v_one_f, pHiG = v_one_f;
             int hasCell = 0;
             int32_t lastFloorY = 0;
 
             float *col = out + (iz * nx + ix) * ny;
-            k_v128_t v_by = v_byInit;
+            int32_t by0 = minY;
             int32_t iy = 0;
-            for (; iy + 4 <= ny; iy += 4) {
-                int32_t fy0, fy1 = 0, fy2 = 0, fy3 = 0;
-                int sameCell;
-                k_v128_t v_ry_raw, v_fry;
-                if (!needWrapY) {
-                    k_v128_t orig01 = k_f64x2_mul(k_f64x2_convert_low_i32x4(v_by), v_yScale);
-                    k_v128_t orig23 = k_f64x2_mul(k_f64x2_convert_high_i32x4(v_by), v_yScale);
-                    v_by = k_i32x4_add(v_by, v_byStep);
-                    k_v128_t y01 = k_f64x2_add(orig01, v_yo);
-                    k_v128_t y23 = k_f64x2_add(orig23, v_yo);
-                    k_v128_t f01 = k_f64x2_floor(y01);
-                    k_v128_t f23 = k_f64x2_floor(y23);
-                    k_v128_t f0_splat = K_I64X2_SHUFFLE(f01, f01, 0, 0);
-                    sameCell = k_i64x2_all_true(k_v128_and(k_f64x2_eq(f01, f0_splat), k_f64x2_eq(f23, f0_splat)));
-                    fy0 = (int32_t)k_f64x2_lane0(f01);
-                    if (!sameCell) {
-                        fy1 = (int32_t)k_f64x2_lane1(f01);
-                        fy2 = (int32_t)k_f64x2_lane0(f23);
-                        fy3 = (int32_t)k_f64x2_lane1(f23);
-                    }
-                    k_v128_t ry01_d = k_f64x2_sub(y01, f01);
-                    k_v128_t ry23_d = k_f64x2_sub(y23, f23);
-                    v_ry_raw = k_f32x4_demote_pair(ry01_d, ry23_d);
-                    if (smeared) {
-                        k_v128_t fu01 = mc_compute_fudge_y_f64x2(orig01, ry01_d, v_fudgeS);
-                        k_v128_t fu23 = mc_compute_fudge_y_f64x2(orig23, ry23_d, v_fudgeS);
-                        v_fry = k_f32x4_demote_pair(k_f64x2_sub(ry01_d, fu01), k_f64x2_sub(ry23_d, fu23));
-                    } else {
-                        v_fry = v_ry_raw;
-                    }
+            for (; iy + 4 <= ny; iy += 4, by0 += stepY4) {
+                k_v128_t v_by = k_i32x4_make(by0, by0 + stepY, by0 + stepY2, by0 + stepY3);
+                k_v128_t orig01 = k_f64x2_mul(k_f64x2_convert_low_i32x4(v_by), v_yScale);
+                k_v128_t orig23 = k_f64x2_mul(k_f64x2_convert_high_i32x4(v_by), v_yScale);
+                k_v128_t w01 = orig01, w23 = orig23;
+                if (__builtin_expect(needWrapY, 0)) {
+                    w01 = mc_wrap_f64x2(w01);
+                    w23 = mc_wrap_f64x2(w23);
+                }
+                k_v128_t y01 = k_f64x2_add(w01, v_yo);
+                k_v128_t y23 = k_f64x2_add(w23, v_yo);
+                k_v128_t f01 = k_f64x2_floor(y01);
+                k_v128_t f23 = k_f64x2_floor(y23);
+                int32_t fy0 = (int32_t)k_f64x2_lane0(f01);
+                int32_t fy1 = (int32_t)k_f64x2_lane1(f01);
+                int32_t fy2 = (int32_t)k_f64x2_lane0(f23);
+                int32_t fy3 = (int32_t)k_f64x2_lane1(f23);
+                k_v128_t ry01_d = k_f64x2_sub(y01, f01);
+                k_v128_t ry23_d = k_f64x2_sub(y23, f23);
+                k_v128_t v_ry_raw = k_f32x4_demote_pair(ry01_d, ry23_d);
+                k_v128_t v_fry;
+                if (smeared) {
+                    const k_v128_t v_zero = k_f64x2_splat(0.0);
+                    const k_v128_t v_eps  = k_f64x2_splat((double)1.0e-7f);
+                    k_v128_t lim01 = k_v128_bitselect(orig01, ry01_d, k_v128_and(k_f64x2_ge(orig01, v_zero), k_f64x2_lt(orig01, ry01_d)));
+                    k_v128_t lim23 = k_v128_bitselect(orig23, ry23_d, k_v128_and(k_f64x2_ge(orig23, v_zero), k_f64x2_lt(orig23, ry23_d)));
+                    k_v128_t q01 = fudgePow2 ? k_f64x2_mul(lim01, v_invFudgeS) : k_f64x2_div(lim01, v_fudgeS);
+                    k_v128_t q23 = fudgePow2 ? k_f64x2_mul(lim23, v_invFudgeS) : k_f64x2_div(lim23, v_fudgeS);
+                    k_v128_t fu01 = k_f64x2_mul(k_f64x2_floor(k_f64x2_add(q01, v_eps)), v_fudgeS);
+                    k_v128_t fu23 = k_f64x2_mul(k_f64x2_floor(k_f64x2_add(q23, v_eps)), v_fudgeS);
+                    v_fry = k_f32x4_demote_pair(k_f64x2_sub(ry01_d, fu01), k_f64x2_sub(ry23_d, fu23));
                 } else {
-                    int32_t by0 = minY + (iy + 0) * stepY;
-                    int32_t by1 = minY + (iy + 1) * stepY;
-                    int32_t by2 = minY + (iy + 2) * stepY;
-                    int32_t by3 = minY + (iy + 3) * stepY;
-                    double o0 = (double)by0 * yScale;
-                    double o1 = (double)by1 * yScale;
-                    double o2 = (double)by2 * yScale;
-                    double o3 = (double)by3 * yScale;
-                    double sy0 = mc_wrap_f64(o0) + offsetY;
-                    double sy1 = mc_wrap_f64(o1) + offsetY;
-                    double sy2 = mc_wrap_f64(o2) + offsetY;
-                    double sy3 = mc_wrap_f64(o3) + offsetY;
-                    fy0 = mc_floor_f64_i32(sy0);
-                    fy1 = mc_floor_f64_i32(sy1);
-                    fy2 = mc_floor_f64_i32(sy2);
-                    fy3 = mc_floor_f64_i32(sy3);
-                    sameCell = (fy0 == fy1 && fy0 == fy2 && fy0 == fy3);
-                    double r0 = sy0 - (double)fy0;
-                    double r1 = sy1 - (double)fy1;
-                    double r2 = sy2 - (double)fy2;
-                    double r3 = sy3 - (double)fy3;
-                    v_ry_raw = k_f32x4_make((float)r0, (float)r1, (float)r2, (float)r3);
-                    if (smeared) {
-                        v_fry = k_f32x4_make(
-                            (float)(r0 - mc_compute_fudge_y_scalar(o0, r0, fudgeYScale)),
-                            (float)(r1 - mc_compute_fudge_y_scalar(o1, r1, fudgeYScale)),
-                            (float)(r2 - mc_compute_fudge_y_scalar(o2, r2, fudgeYScale)),
-                            (float)(r3 - mc_compute_fudge_y_scalar(o3, r3, fudgeYScale))
-                        );
-                    } else {
-                        v_fry = v_ry_raw;
-                    }
+                    v_fry = v_ry_raw;
                 }
 
                 k_v128_t v_fry1   = k_f32x4_sub(v_fry, v_one_f);
                 k_v128_t v_alphaY = mc_smoothstep_f32x4(v_ry_raw);
 
-                k_v128_t c000, c100, c010, c110, c001, c101, c011, c111;
+                uint32_t d1 = (uint32_t)(fy1 - fy0);
+                uint32_t d2 = (uint32_t)(fy2 - fy0);
+                uint32_t d3 = (uint32_t)(fy3 - fy0);
+                uint32_t diffMask = d1 | d2 | d3;
+                k_v128_t val;
 
-                if (sameCell) {
-                    if (!hasCell || lastFloorY != fy0) {
-                        PERLIN_LOAD_Y_CELL(fy0);
-                        vd000xz = k_f32x4_splat(d000xz); vg000y = k_f32x4_splat(g000y);
-                        vd100xz = k_f32x4_splat(d100xz); vg100y = k_f32x4_splat(g100y);
-                        vd010xz = k_f32x4_splat(d010xz); vg010y = k_f32x4_splat(g010y);
-                        vd110xz = k_f32x4_splat(d110xz); vg110y = k_f32x4_splat(g110y);
-                        vd001xz = k_f32x4_splat(d001xz); vg001y = k_f32x4_splat(g001y);
-                        vd101xz = k_f32x4_splat(d101xz); vg101y = k_f32x4_splat(g101y);
-                        vd011xz = k_f32x4_splat(d011xz); vg011y = k_f32x4_splat(g011y);
-                        vd111xz = k_f32x4_splat(d111xz); vg111y = k_f32x4_splat(g111y);
+                if (diffMask <= 1u) {
+                    PERLIN_ENSURE_CELL_V128(fy0);
+                    if (diffMask == 0u) {
+                        val = k_f32x4_mul(v_amp, mc_eval_cell_planes_f32x4(
+                            pLoD, pLoG, pHiD, pHiG, v_fry, v_fry1, v_alphaX, v_alphaY, v_alphaZ));
+                    } else {
+                        /* 2 consecutive Y-cells {fy0, fy0+1}: reuse cell fy0, load ONLY 1 new plane (fy0+2) */
+                        k_v128_t pNxD, pNxG;
+                        mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, (uint32_t)fy0 + 2u, &pNxD, &pNxG);
+                        k_v128_t isB = k_i32x4_make(0, -(int32_t)d1, -(int32_t)d2, -(int32_t)d3);
+                        val = k_f32x4_mul(v_amp, mc_eval_two_cells_f32x4(
+                            pLoD, pLoG, pHiD, pHiG, pNxD, pNxG, isB, v_fry, v_fry1, v_alphaX, v_alphaY, v_alphaZ));
+                        /* Advance sliding Y-plane cache to fy0 + 1 for the next iteration! */
+                        pLoD = pHiD; pLoG = pHiG;
+                        pHiD = pNxD; pHiG = pNxG;
+                        lastFloorY = fy0 + 1;
                     }
-                    c000 = k_f32x4_add(vd000xz, k_f32x4_mul(vg000y, v_fry));
-                    c100 = k_f32x4_add(vd100xz, k_f32x4_mul(vg100y, v_fry));
-                    c010 = k_f32x4_add(vd010xz, k_f32x4_mul(vg010y, v_fry1));
-                    c110 = k_f32x4_add(vd110xz, k_f32x4_mul(vg110y, v_fry1));
-                    c001 = k_f32x4_add(vd001xz, k_f32x4_mul(vg001y, v_fry));
-                    c101 = k_f32x4_add(vd101xz, k_f32x4_mul(vg101y, v_fry));
-                    c011 = k_f32x4_add(vd011xz, k_f32x4_mul(vg011y, v_fry1));
-                    c111 = k_f32x4_add(vd111xz, k_f32x4_mul(vg111y, v_fry1));
                 } else {
-                    uint32_t u0 = (uint32_t)fy0, u1 = (uint32_t)fy1;
-                    uint32_t u2 = (uint32_t)fy2, u3 = (uint32_t)fy3;
-                    uint32_t xy00_0 = perm[(px0 + u0) & 255u], xy01_0 = perm[(px0 + u0 + 1u) & 255u];
-                    uint32_t xy10_0 = perm[(px1 + u0) & 255u], xy11_0 = perm[(px1 + u0 + 1u) & 255u];
-                    uint32_t xy00_1 = perm[(px0 + u1) & 255u], xy01_1 = perm[(px0 + u1 + 1u) & 255u];
-                    uint32_t xy10_1 = perm[(px1 + u1) & 255u], xy11_1 = perm[(px1 + u1 + 1u) & 255u];
-                    uint32_t xy00_2 = perm[(px0 + u2) & 255u], xy01_2 = perm[(px0 + u2 + 1u) & 255u];
-                    uint32_t xy10_2 = perm[(px1 + u2) & 255u], xy11_2 = perm[(px1 + u2 + 1u) & 255u];
-                    uint32_t xy00_3 = perm[(px0 + u3) & 255u], xy01_3 = perm[(px0 + u3 + 1u) & 255u];
-                    uint32_t xy10_3 = perm[(px1 + u3) & 255u], xy11_3 = perm[(px1 + u3 + 1u) & 255u];
-
-                    c000 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy00_0 + uz0) & 255u], perm[(xy00_1 + uz0) & 255u],
-                        perm[(xy00_2 + uz0) & 255u], perm[(xy00_3 + uz0) & 255u],
-                        v_rx, v_fry, v_rz);
-                    c100 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy10_0 + uz0) & 255u], perm[(xy10_1 + uz0) & 255u],
-                        perm[(xy10_2 + uz0) & 255u], perm[(xy10_3 + uz0) & 255u],
-                        v_rx1, v_fry, v_rz);
-                    c010 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy01_0 + uz0) & 255u], perm[(xy01_1 + uz0) & 255u],
-                        perm[(xy01_2 + uz0) & 255u], perm[(xy01_3 + uz0) & 255u],
-                        v_rx, v_fry1, v_rz);
-                    c110 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy11_0 + uz0) & 255u], perm[(xy11_1 + uz0) & 255u],
-                        perm[(xy11_2 + uz0) & 255u], perm[(xy11_3 + uz0) & 255u],
-                        v_rx1, v_fry1, v_rz);
-                    c001 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy00_0 + uz1) & 255u], perm[(xy00_1 + uz1) & 255u],
-                        perm[(xy00_2 + uz1) & 255u], perm[(xy00_3 + uz1) & 255u],
-                        v_rx, v_fry, v_rz1);
-                    c101 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy10_0 + uz1) & 255u], perm[(xy10_1 + uz1) & 255u],
-                        perm[(xy10_2 + uz1) & 255u], perm[(xy10_3 + uz1) & 255u],
-                        v_rx1, v_fry, v_rz1);
-                    c011 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy01_0 + uz1) & 255u], perm[(xy01_1 + uz1) & 255u],
-                        perm[(xy01_2 + uz1) & 255u], perm[(xy01_3 + uz1) & 255u],
-                        v_rx, v_fry1, v_rz1);
-                    c111 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy11_0 + uz1) & 255u], perm[(xy11_1 + uz1) & 255u],
-                        perm[(xy11_2 + uz1) & 255u], perm[(xy11_3 + uz1) & 255u],
-                        v_rx1, v_fry1, v_rz1);
+                    /* Rare >1 cell jump or negative Y step: compact zero-stack loop for instant TurboFan tier-up */
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
+                    for (int lane = 0; lane < 4; lane++) {
+                        int32_t fyL = (lane == 0) ? fy0 : (lane == 1) ? fy1 : (lane == 2) ? fy2 : fy3;
+                        float fryL  = (lane == 0) ? k_f32x4_lane0(v_fry) : (lane == 1) ? k_f32x4_lane1(v_fry)
+                                    : (lane == 2) ? k_f32x4_lane2(v_fry) : k_f32x4_lane3(v_fry);
+                        float ayL   = (lane == 0) ? k_f32x4_lane0(v_alphaY) : (lane == 1) ? k_f32x4_lane1(v_alphaY)
+                                    : (lane == 2) ? k_f32x4_lane2(v_alphaY) : k_f32x4_lane3(v_alphaY);
+                        PERLIN_ENSURE_CELL_V128(fyL);
+                        float v = amplitude * mc_eval_cell_planes_scalar(
+                            pLoD, pLoG, pHiD, pHiG, fryL, fryL - 1.0f, alphaX, ayL, alphaZ);
+                        if (accumulate) col[iy + lane] += v;
+                        else col[iy + lane] = v;
+                    }
+                    continue;
                 }
 
-                k_v128_t val = k_f32x4_mul(v_amp, mc_lerp3_f32x4(
-                    v_alphaX, v_alphaY, v_alphaZ,
-                    c000, c100, c010, c110, c001, c101, c011, c111));
                 if (accumulate) {
                     k_v128_store(col + iy, k_f32x4_add(k_v128_load(col + iy), val));
                 } else {
@@ -3155,33 +3190,25 @@ static inline __attribute__((always_inline)) void perlin_add_to_volume_impl(
             }
 
             /* Scalar tail for remaining 0..3 Y entries */
-            for (; iy < ny; iy++) {
-                double origY = (double)(minY + iy * stepY) * yScale;
+            for (; iy < ny; iy++, by0 += stepY) {
+                double origY = (double)by0 * yScale;
                 double sy = mc_wrap_f64(origY) + offsetY;
                 int32_t floorY = mc_floor_f64_i32(sy);
                 double relY_d = sy - (double)floorY;
                 float alphaY = mc_smoothstep_f32((float)relY_d);
-                if (!hasCell || lastFloorY != floorY) {
-                    PERLIN_LOAD_Y_CELL(floorY);
-                }
+                PERLIN_ENSURE_CELL_V128(floorY);
                 float fry = smeared
                     ? (float)(relY_d - mc_compute_fudge_y_scalar(origY, relY_d, fudgeYScale))
                     : (float)relY_d;
                 float fry1 = fry - 1.0f;
-                float val = amplitude * mc_lerp3_f32(
-                    alphaX, alphaY, alphaZ,
-                    d000xz + g000y * fry,  d100xz + g100y * fry,
-                    d010xz + g010y * fry1, d110xz + g110y * fry1,
-                    d001xz + g001y * fry,  d101xz + g101y * fry,
-                    d011xz + g011y * fry1, d111xz + g111y * fry1);
+                float val = amplitude * mc_eval_cell_planes_scalar(
+                    pLoD, pLoG, pHiD, pHiG, fry, fry1, alphaX, alphaY, alphaZ);
                 if (accumulate) col[iy] += val;
                 else col[iy] = val;
             }
         }
     }
 }
-
-#undef PERLIN_LOAD_Y_CELL
 
 KERNEL_EXPORT(simd_perlin_add_to_volume)
 void simd_perlin_add_to_volume(
@@ -3222,16 +3249,6 @@ void simd_smeared_perlin_add_to_volume(
         nx, ny, nz, xzScale, yScale, amplitude, out, accumulate,
         1, fudgeYScale
     );
-}
-
-static inline k_v128_t mc_wrap_f64x2(k_v128_t v) {
-    k_v128_t half = k_f64x2_splat(MC_HALF_ROUND_OFF);
-    k_v128_t negHalf = k_f64x2_splat(-MC_HALF_ROUND_OFF);
-    k_v128_t outOfRange = k_v128_or(k_f64x2_lt(v, negHalf), k_f64x2_ge(v, half));
-    if (!k_v128_any_true(outOfRange)) return v;
-    k_v128_t q = k_f64x2_add(k_f64x2_mul(v, k_f64x2_splat(MC_INV_ROUND_OFF)), k_f64x2_splat(0.5));
-    k_v128_t wrapped = k_f64x2_sub(v, k_f64x2_mul(k_f64x2_floor(q), k_f64x2_splat(MC_ROUND_OFF)));
-    return k_v128_bitselect(wrapped, v, outOfRange);
 }
 
 static inline int mc_need_wrap_range_freq(int32_t minB, int32_t stepB, int32_t n, double scale, double freq) {
@@ -3348,33 +3365,38 @@ void simd_perlin_shifted_xz_volume(
                 uint32_t xy00_3 = perm[(p0_3 + uy0) & 255u], xy01_3 = perm[(p0_3 + uy1) & 255u];
                 uint32_t xy10_3 = perm[(p1_3 + uy0) & 255u], xy11_3 = perm[(p1_3 + uy1) & 255u];
 
-                k_v128_t c000 = mc_grad_dot_xz_plus_y_f32x4(
+                /* Z=0 face first via 2-corner packed swizzles */
+                k_v128_t c000, c100, c010, c110;
+                mc_grad_dot_pair_f32x4(
                     perm[(xy00_0 + uz0_0) & 255u], perm[(xy00_1 + uz0_1) & 255u],
-                    perm[(xy00_2 + uz0_2) & 255u], perm[(xy00_3 + uz0_3) & 255u], v_rx, v_ry, v_rz);
-                k_v128_t c100 = mc_grad_dot_xz_plus_y_f32x4(
+                    perm[(xy00_2 + uz0_2) & 255u], perm[(xy00_3 + uz0_3) & 255u],
                     perm[(xy10_0 + uz0_0) & 255u], perm[(xy10_1 + uz0_1) & 255u],
-                    perm[(xy10_2 + uz0_2) & 255u], perm[(xy10_3 + uz0_3) & 255u], v_rx1, v_ry, v_rz);
-                k_v128_t c010 = mc_grad_dot_xz_plus_y_f32x4(
+                    perm[(xy10_2 + uz0_2) & 255u], perm[(xy10_3 + uz0_3) & 255u],
+                    v_rx, v_rx1, v_ry, v_rz, &c000, &c100);
+                mc_grad_dot_pair_f32x4(
                     perm[(xy01_0 + uz0_0) & 255u], perm[(xy01_1 + uz0_1) & 255u],
-                    perm[(xy01_2 + uz0_2) & 255u], perm[(xy01_3 + uz0_3) & 255u], v_rx, v_ry1, v_rz);
-                k_v128_t c110 = mc_grad_dot_xz_plus_y_f32x4(
+                    perm[(xy01_2 + uz0_2) & 255u], perm[(xy01_3 + uz0_3) & 255u],
                     perm[(xy11_0 + uz0_0) & 255u], perm[(xy11_1 + uz0_1) & 255u],
-                    perm[(xy11_2 + uz0_2) & 255u], perm[(xy11_3 + uz0_3) & 255u], v_rx1, v_ry1, v_rz);
-                k_v128_t c001 = mc_grad_dot_xz_plus_y_f32x4(
-                    perm[(xy00_0 + uz0_0 + 1u) & 255u], perm[(xy00_1 + uz0_1 + 1u) & 255u],
-                    perm[(xy00_2 + uz0_2 + 1u) & 255u], perm[(xy00_3 + uz0_3 + 1u) & 255u], v_rx, v_ry, v_rz1);
-                k_v128_t c101 = mc_grad_dot_xz_plus_y_f32x4(
-                    perm[(xy10_0 + uz0_0 + 1u) & 255u], perm[(xy10_1 + uz0_1 + 1u) & 255u],
-                    perm[(xy10_2 + uz0_2 + 1u) & 255u], perm[(xy10_3 + uz0_3 + 1u) & 255u], v_rx1, v_ry, v_rz1);
-                k_v128_t c011 = mc_grad_dot_xz_plus_y_f32x4(
-                    perm[(xy01_0 + uz0_0 + 1u) & 255u], perm[(xy01_1 + uz0_1 + 1u) & 255u],
-                    perm[(xy01_2 + uz0_2 + 1u) & 255u], perm[(xy01_3 + uz0_3 + 1u) & 255u], v_rx, v_ry1, v_rz1);
-                k_v128_t c111 = mc_grad_dot_xz_plus_y_f32x4(
-                    perm[(xy11_0 + uz0_0 + 1u) & 255u], perm[(xy11_1 + uz0_1 + 1u) & 255u],
-                    perm[(xy11_2 + uz0_2 + 1u) & 255u], perm[(xy11_3 + uz0_3 + 1u) & 255u], v_rx1, v_ry1, v_rz1);
+                    perm[(xy11_2 + uz0_2) & 255u], perm[(xy11_3 + uz0_3) & 255u],
+                    v_rx, v_rx1, v_ry1, v_rz, &c010, &c110);
+                k_v128_t ly0 = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c000, c100), mc_lerp_f32x4(v_alphaX, c010, c110));
 
-                k_v128_t val = k_f32x4_mul(v_amp, mc_lerp3_f32x4(
-                    v_alphaX, v_alphaY, v_alphaZ, c000, c100, c010, c110, c001, c101, c011, c111));
+                k_v128_t c001, c101, c011, c111;
+                mc_grad_dot_pair_f32x4(
+                    perm[(xy00_0 + uz0_0 + 1u) & 255u], perm[(xy00_1 + uz0_1 + 1u) & 255u],
+                    perm[(xy00_2 + uz0_2 + 1u) & 255u], perm[(xy00_3 + uz0_3 + 1u) & 255u],
+                    perm[(xy10_0 + uz0_0 + 1u) & 255u], perm[(xy10_1 + uz0_1 + 1u) & 255u],
+                    perm[(xy10_2 + uz0_2 + 1u) & 255u], perm[(xy10_3 + uz0_3 + 1u) & 255u],
+                    v_rx, v_rx1, v_ry, v_rz1, &c001, &c101);
+                mc_grad_dot_pair_f32x4(
+                    perm[(xy01_0 + uz0_0 + 1u) & 255u], perm[(xy01_1 + uz0_1 + 1u) & 255u],
+                    perm[(xy01_2 + uz0_2 + 1u) & 255u], perm[(xy01_3 + uz0_3 + 1u) & 255u],
+                    perm[(xy11_0 + uz0_0 + 1u) & 255u], perm[(xy11_1 + uz0_1 + 1u) & 255u],
+                    perm[(xy11_2 + uz0_2 + 1u) & 255u], perm[(xy11_3 + uz0_3 + 1u) & 255u],
+                    v_rx, v_rx1, v_ry1, v_rz1, &c011, &c111);
+                k_v128_t ly1 = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c001, c101), mc_lerp_f32x4(v_alphaX, c011, c111));
+
+                k_v128_t val = k_f32x4_mul(v_amp, mc_lerp_f32x4(v_alphaZ, ly0, ly1));
                 if (accumulate) {
                     k_v128_store(row + ix, k_f32x4_add(k_v128_load(row + ix), val));
                 } else {
@@ -3391,25 +3413,14 @@ void simd_perlin_shifted_xz_volume(
                 float alphaX = mc_smoothstep_f32(rx);
                 float alphaZ = mc_smoothstep_f32(rz);
                 uint32_t px0 = perm[(uint32_t)floorX & 255u], px1 = perm[(uint32_t)(floorX + 1) & 255u];
-                uint32_t xy00 = perm[(px0 + uy0) & 255u], xy01 = perm[(px0 + uy1) & 255u];
-                uint32_t xy10 = perm[(px1 + uy0) & 255u], xy11 = perm[(px1 + uy1) & 255u];
                 uint32_t uz0 = (uint32_t)floorZ, uz1 = uz0 + 1u;
-                float d000xz, g000y, d100xz, g100y, d010xz, g010y, d110xz, g110y;
-                float d001xz, g001y, d101xz, g101y, d011xz, g011y, d111xz, g111y;
-                mc_grad_xz_y(perm[(xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y);
-                mc_grad_xz_y(perm[(xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y);
-                mc_grad_xz_y(perm[(xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y);
-                mc_grad_xz_y(perm[(xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y);
-                mc_grad_xz_y(perm[(xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y);
-                mc_grad_xz_y(perm[(xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y);
-                mc_grad_xz_y(perm[(xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y);
-                mc_grad_xz_y(perm[(xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y);
-                float val = amplitude * mc_lerp3_f32(
-                    alphaX, alphaY, alphaZ,
-                    d000xz + g000y * ry,  d100xz + g100y * ry,
-                    d010xz + g010y * ry1, d110xz + g110y * ry1,
-                    d001xz + g001y * ry,  d101xz + g101y * ry,
-                    d011xz + g011y * ry1, d111xz + g111y * ry1);
+                k_v128_t pLoD, pLoG, pHiD, pHiG;
+                k_v128_t v_rx0101 = k_f32x4_make(rx, rx1, rx, rx1);
+                k_v128_t v_rz0011 = k_f32x4_make(rz, rz, rz1, rz1);
+                mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy0, &pLoD, &pLoG);
+                mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy1, &pHiD, &pHiG);
+                float val = amplitude * mc_eval_cell_planes_scalar(
+                    pLoD, pLoG, pHiD, pHiG, ry, ry1, alphaX, alphaY, alphaZ);
                 if (accumulate) row[ix] += val;
                 else row[ix] = val;
             }
@@ -3419,8 +3430,9 @@ void simd_perlin_shifted_xz_volume(
 
     const int needWrapY = mc_need_wrap_range_freq(minY, stepY, ny, yScale, freq);
     const int zeroYScale = (yScale == 0.0 && (freq * 0.0 == 0.0) && (offsetY != 0.0 || (1.0 / offsetY) > 0.0));
-    const k_v128_t v_byInit = k_i32x4_make(minY, minY + stepY, minY + stepY * 2, minY + stepY * 3);
-    const k_v128_t v_byStep = k_i32x4_splat(stepY * 4);
+    const int32_t stepY2 = stepY * 2;
+    const int32_t stepY3 = stepY * 3;
+    const int32_t stepY4 = stepY * 4;
 
     double constSy = 0.0;
     int32_t constFloorY = 0;
@@ -3452,6 +3464,9 @@ void simd_perlin_shifted_xz_volume(
             k_v128_t v_sz0 = k_f32x4_splat(sz0);
             int constShift = 1;
             int32_t k = 0;
+#if defined(__clang__)
+#pragma clang loop unroll(disable)
+#endif
             for (; k + 4 <= ny; k += 4) {
                 k_v128_t eqx = k_f32x4_eq(k_v128_load_u(sxCol + k), v_sx0);
                 k_v128_t eqz = k_f32x4_eq(k_v128_load_u(szCol + k), v_sz0);
@@ -3481,27 +3496,15 @@ void simd_perlin_shifted_xz_volume(
                 uint32_t px0 = perm[(uint32_t)floorX & 255u];
                 uint32_t px1 = perm[(uint32_t)(floorX + 1) & 255u];
                 uint32_t uz0 = (uint32_t)floorZ, uz1 = uz0 + 1u;
+                k_v128_t v_rx0101 = k_f32x4_make(rx, rx1, rx, rx1);
+                k_v128_t v_rz0011 = k_f32x4_make(rz, rz, rz1, rz1);
 
                 if (zeroYScale) {
-                    /* Exact 2D ShiftA/ShiftB climate noise fast path: single sample -> SIMD column fill */
-                    uint32_t xy00 = perm[(px0 + constUy0) & 255u], xy01 = perm[(px0 + constUy1) & 255u];
-                    uint32_t xy10 = perm[(px1 + constUy0) & 255u], xy11 = perm[(px1 + constUy1) & 255u];
-                    float d000xz, g000y, d100xz, g100y, d010xz, g010y, d110xz, g110y;
-                    float d001xz, g001y, d101xz, g101y, d011xz, g011y, d111xz, g111y;
-                    mc_grad_xz_y(perm[(xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y);
-                    mc_grad_xz_y(perm[(xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y);
-                    mc_grad_xz_y(perm[(xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y);
-                    mc_grad_xz_y(perm[(xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y);
-                    mc_grad_xz_y(perm[(xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y);
-                    mc_grad_xz_y(perm[(xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y);
-                    mc_grad_xz_y(perm[(xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y);
-                    mc_grad_xz_y(perm[(xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y);
-                    float val = amplitude * mc_lerp3_f32(
-                        alphaX, constAlphaY, alphaZ,
-                        d000xz + g000y * constRy,  d100xz + g100y * constRy,
-                        d010xz + g010y * constRy1, d110xz + g110y * constRy1,
-                        d001xz + g001y * constRy,  d101xz + g101y * constRy,
-                        d011xz + g011y * constRy1, d111xz + g111y * constRy1);
+                    k_v128_t pLoD, pLoG, pHiD, pHiG;
+                    mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, constUy0, &pLoD, &pLoG);
+                    mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, constUy1, &pHiD, &pHiG);
+                    float val = amplitude * mc_eval_cell_planes_scalar(
+                        pLoD, pLoG, pHiD, pHiG, constRy, constRy1, alphaX, constAlphaY, alphaZ);
                     k_v128_t v_val = k_f32x4_splat(val);
                     int32_t iy = 0;
                     if (accumulate) {
@@ -3514,28 +3517,19 @@ void simd_perlin_shifted_xz_volume(
                     continue;
                 }
 
-                k_v128_t v_rx = k_f32x4_splat(rx), v_rx1 = k_f32x4_splat(rx1);
-                k_v128_t v_rz = k_f32x4_splat(rz), v_rz1 = k_f32x4_splat(rz1);
                 k_v128_t v_alphaX = k_f32x4_splat(alphaX);
                 k_v128_t v_alphaZ = k_f32x4_splat(alphaZ);
-
-                float d000xz = 0.0f, d100xz = 0.0f, d010xz = 0.0f, d110xz = 0.0f;
-                float d001xz = 0.0f, d101xz = 0.0f, d011xz = 0.0f, d111xz = 0.0f;
-                float g000y = 0.0f, g100y = 0.0f, g010y = 0.0f, g110y = 0.0f;
-                float g001y = 0.0f, g101y = 0.0f, g011y = 0.0f, g111y = 0.0f;
-                k_v128_t vd000xz = v_one_f, vd100xz = v_one_f, vd010xz = v_one_f, vd110xz = v_one_f;
-                k_v128_t vd001xz = v_one_f, vd101xz = v_one_f, vd011xz = v_one_f, vd111xz = v_one_f;
-                k_v128_t vg000y  = v_one_f, vg100y  = v_one_f, vg010y  = v_one_f, vg110y  = v_one_f;
-                k_v128_t vg001y  = v_one_f, vg101y  = v_one_f, vg011y  = v_one_f, vg111y  = v_one_f;
+                k_v128_t pLoD = v_one_f, pLoG = v_one_f;
+                k_v128_t pHiD = v_one_f, pHiG = v_one_f;
                 int hasCell = 0, lastFloorY = 0;
 
-                k_v128_t v_by = v_byInit;
+                int32_t by0 = minY;
                 int32_t iy = 0;
-                for (; iy + 4 <= ny; iy += 4) {
+                for (; iy + 4 <= ny; iy += 4, by0 += stepY4) {
+                    k_v128_t v_by = k_i32x4_make(by0, by0 + stepY, by0 + stepY2, by0 + stepY3);
                     k_v128_t y01 = k_f64x2_mul(k_f64x2_mul(k_f64x2_convert_low_i32x4(v_by), v_yS), v_freq);
                     k_v128_t y23 = k_f64x2_mul(k_f64x2_mul(k_f64x2_convert_high_i32x4(v_by), v_yS), v_freq);
-                    v_by = k_i32x4_add(v_by, v_byStep);
-                    if (needWrapY) {
+                    if (__builtin_expect(needWrapY, 0)) {
                         y01 = mc_wrap_f64x2(y01);
                         y23 = mc_wrap_f64x2(y23);
                     }
@@ -3543,143 +3537,98 @@ void simd_perlin_shifted_xz_volume(
                     y23 = k_f64x2_add(y23, v_yo);
                     k_v128_t f01 = k_f64x2_floor(y01);
                     k_v128_t f23 = k_f64x2_floor(y23);
-                    k_v128_t f0_splat = K_I64X2_SHUFFLE(f01, f01, 0, 0);
-                    int sameCell = k_i64x2_all_true(k_v128_and(k_f64x2_eq(f01, f0_splat), k_f64x2_eq(f23, f0_splat)));
                     int32_t fy0 = (int32_t)k_f64x2_lane0(f01);
+                    int32_t fy1 = (int32_t)k_f64x2_lane1(f01);
+                    int32_t fy2 = (int32_t)k_f64x2_lane0(f23);
+                    int32_t fy3 = (int32_t)k_f64x2_lane1(f23);
                     k_v128_t v_ry = k_f32x4_demote_pair(k_f64x2_sub(y01, f01), k_f64x2_sub(y23, f23));
                     k_v128_t v_ry1 = k_f32x4_sub(v_ry, v_one_f);
                     k_v128_t v_alphaY = mc_smoothstep_f32x4(v_ry);
 
-                    k_v128_t c000, c100, c010, c110, c001, c101, c011, c111;
-                    if (sameCell) {
-                        if (!hasCell || lastFloorY != fy0) {
-                            uint32_t _uy0 = (uint32_t)fy0, _uy1 = _uy0 + 1u;
-                            uint32_t _xy00 = perm[(px0 + _uy0) & 255u], _xy01 = perm[(px0 + _uy1) & 255u];
-                            uint32_t _xy10 = perm[(px1 + _uy0) & 255u], _xy11 = perm[(px1 + _uy1) & 255u];
-                            mc_grad_xz_y(perm[(_xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y);
-                            mc_grad_xz_y(perm[(_xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y);
-                            mc_grad_xz_y(perm[(_xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y);
-                            mc_grad_xz_y(perm[(_xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y);
-                            mc_grad_xz_y(perm[(_xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y);
-                            mc_grad_xz_y(perm[(_xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y);
-                            mc_grad_xz_y(perm[(_xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y);
-                            mc_grad_xz_y(perm[(_xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y);
-                            vd000xz = k_f32x4_splat(d000xz); vg000y = k_f32x4_splat(g000y);
-                            vd100xz = k_f32x4_splat(d100xz); vg100y = k_f32x4_splat(g100y);
-                            vd010xz = k_f32x4_splat(d010xz); vg010y = k_f32x4_splat(g010y);
-                            vd110xz = k_f32x4_splat(d110xz); vg110y = k_f32x4_splat(g110y);
-                            vd001xz = k_f32x4_splat(d001xz); vg001y = k_f32x4_splat(g001y);
-                            vd101xz = k_f32x4_splat(d101xz); vg101y = k_f32x4_splat(g101y);
-                            vd011xz = k_f32x4_splat(d011xz); vg011y = k_f32x4_splat(g011y);
-                            vd111xz = k_f32x4_splat(d111xz); vg111y = k_f32x4_splat(g111y);
-                            lastFloorY = fy0; hasCell = 1;
+                    uint32_t d1 = (uint32_t)(fy1 - fy0);
+                    uint32_t d2 = (uint32_t)(fy2 - fy0);
+                    uint32_t d3 = (uint32_t)(fy3 - fy0);
+                    uint32_t diffMask = d1 | d2 | d3;
+                    k_v128_t val;
+
+                    if (diffMask <= 1u) {
+                        PERLIN_ENSURE_CELL_V128(fy0);
+                        if (diffMask == 0u) {
+                            val = k_f32x4_mul(v_amp, mc_eval_cell_planes_f32x4(
+                                pLoD, pLoG, pHiD, pHiG, v_ry, v_ry1, v_alphaX, v_alphaY, v_alphaZ));
+                        } else {
+                            k_v128_t pNxD, pNxG;
+                            mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, (uint32_t)fy0 + 2u, &pNxD, &pNxG);
+                            k_v128_t isB = k_i32x4_make(0, -(int32_t)d1, -(int32_t)d2, -(int32_t)d3);
+                            val = k_f32x4_mul(v_amp, mc_eval_two_cells_f32x4(
+                                pLoD, pLoG, pHiD, pHiG, pNxD, pNxG, isB, v_ry, v_ry1, v_alphaX, v_alphaY, v_alphaZ));
+                            pLoD = pHiD; pLoG = pHiG;
+                            pHiD = pNxD; pHiG = pNxG;
+                            lastFloorY = fy0 + 1;
                         }
-                        c000 = k_f32x4_add(vd000xz, k_f32x4_mul(vg000y, v_ry));
-                        c100 = k_f32x4_add(vd100xz, k_f32x4_mul(vg100y, v_ry));
-                        c010 = k_f32x4_add(vd010xz, k_f32x4_mul(vg010y, v_ry1));
-                        c110 = k_f32x4_add(vd110xz, k_f32x4_mul(vg110y, v_ry1));
-                        c001 = k_f32x4_add(vd001xz, k_f32x4_mul(vg001y, v_ry));
-                        c101 = k_f32x4_add(vd101xz, k_f32x4_mul(vg101y, v_ry));
-                        c011 = k_f32x4_add(vd011xz, k_f32x4_mul(vg011y, v_ry1));
-                        c111 = k_f32x4_add(vd111xz, k_f32x4_mul(vg111y, v_ry1));
                     } else {
-                        int32_t fy1 = (int32_t)k_f64x2_lane1(f01);
-                        int32_t fy2 = (int32_t)k_f64x2_lane0(f23);
-                        int32_t fy3 = (int32_t)k_f64x2_lane1(f23);
-                        uint32_t u0 = (uint32_t)fy0, u1 = (uint32_t)fy1;
-                        uint32_t u2 = (uint32_t)fy2, u3 = (uint32_t)fy3;
-                        uint32_t xy00_0 = perm[(px0 + u0) & 255u], xy01_0 = perm[(px0 + u0 + 1u) & 255u];
-                        uint32_t xy10_0 = perm[(px1 + u0) & 255u], xy11_0 = perm[(px1 + u0 + 1u) & 255u];
-                        uint32_t xy00_1 = perm[(px0 + u1) & 255u], xy01_1 = perm[(px0 + u1 + 1u) & 255u];
-                        uint32_t xy10_1 = perm[(px1 + u1) & 255u], xy11_1 = perm[(px1 + u1 + 1u) & 255u];
-                        uint32_t xy00_2 = perm[(px0 + u2) & 255u], xy01_2 = perm[(px0 + u2 + 1u) & 255u];
-                        uint32_t xy10_2 = perm[(px1 + u2) & 255u], xy11_2 = perm[(px1 + u2 + 1u) & 255u];
-                        uint32_t xy00_3 = perm[(px0 + u3) & 255u], xy01_3 = perm[(px0 + u3 + 1u) & 255u];
-                        uint32_t xy10_3 = perm[(px1 + u3) & 255u], xy11_3 = perm[(px1 + u3 + 1u) & 255u];
-                        c000 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy00_0 + uz0) & 255u], perm[(xy00_1 + uz0) & 255u],
-                            perm[(xy00_2 + uz0) & 255u], perm[(xy00_3 + uz0) & 255u], v_rx, v_ry, v_rz);
-                        c100 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy10_0 + uz0) & 255u], perm[(xy10_1 + uz0) & 255u],
-                            perm[(xy10_2 + uz0) & 255u], perm[(xy10_3 + uz0) & 255u], v_rx1, v_ry, v_rz);
-                        c010 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy01_0 + uz0) & 255u], perm[(xy01_1 + uz0) & 255u],
-                            perm[(xy01_2 + uz0) & 255u], perm[(xy01_3 + uz0) & 255u], v_rx, v_ry1, v_rz);
-                        c110 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy11_0 + uz0) & 255u], perm[(xy11_1 + uz0) & 255u],
-                            perm[(xy11_2 + uz0) & 255u], perm[(xy11_3 + uz0) & 255u], v_rx1, v_ry1, v_rz);
-                        c001 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy00_0 + uz1) & 255u], perm[(xy00_1 + uz1) & 255u],
-                            perm[(xy00_2 + uz1) & 255u], perm[(xy00_3 + uz1) & 255u], v_rx, v_ry, v_rz1);
-                        c101 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy10_0 + uz1) & 255u], perm[(xy10_1 + uz1) & 255u],
-                            perm[(xy10_2 + uz1) & 255u], perm[(xy10_3 + uz1) & 255u], v_rx1, v_ry, v_rz1);
-                        c011 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy01_0 + uz1) & 255u], perm[(xy01_1 + uz1) & 255u],
-                            perm[(xy01_2 + uz1) & 255u], perm[(xy01_3 + uz1) & 255u], v_rx, v_ry1, v_rz1);
-                        c111 = mc_grad_dot_xz_plus_y_f32x4(
-                            perm[(xy11_0 + uz1) & 255u], perm[(xy11_1 + uz1) & 255u],
-                            perm[(xy11_2 + uz1) & 255u], perm[(xy11_3 + uz1) & 255u], v_rx1, v_ry1, v_rz1);
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
+                        for (int lane = 0; lane < 4; lane++) {
+                            int32_t fyL = (lane == 0) ? fy0 : (lane == 1) ? fy1 : (lane == 2) ? fy2 : fy3;
+                            float ryL   = (lane == 0) ? k_f32x4_lane0(v_ry) : (lane == 1) ? k_f32x4_lane1(v_ry)
+                                        : (lane == 2) ? k_f32x4_lane2(v_ry) : k_f32x4_lane3(v_ry);
+                            float ayL   = (lane == 0) ? k_f32x4_lane0(v_alphaY) : (lane == 1) ? k_f32x4_lane1(v_alphaY)
+                                        : (lane == 2) ? k_f32x4_lane2(v_alphaY) : k_f32x4_lane3(v_alphaY);
+                            PERLIN_ENSURE_CELL_V128(fyL);
+                            float v = amplitude * mc_eval_cell_planes_scalar(
+                                pLoD, pLoG, pHiD, pHiG, ryL, ryL - 1.0f, alphaX, ayL, alphaZ);
+                            if (accumulate) col[iy + lane] += v;
+                            else col[iy + lane] = v;
+                        }
+                        continue;
                     }
-                    k_v128_t val = k_f32x4_mul(v_amp, mc_lerp3_f32x4(
-                        v_alphaX, v_alphaY, v_alphaZ, c000, c100, c010, c110, c001, c101, c011, c111));
                     if (accumulate) {
                         k_v128_store(col + iy, k_f32x4_add(k_v128_load(col + iy), val));
                     } else {
                         k_v128_store(col + iy, val);
                     }
                 }
-                for (; iy < ny; iy++) {
-                    double sy = mc_wrap_f64(((double)(minY + iy * stepY) * yScale) * freq) + offsetY;
+                for (; iy < ny; iy++, by0 += stepY) {
+                    double sy = mc_wrap_f64(((double)by0 * yScale) * freq) + offsetY;
                     int32_t floorY = mc_floor_f64_i32(sy);
                     float ry = (float)(sy - (double)floorY), ry1 = ry - 1.0f;
                     float alphaY = mc_smoothstep_f32(ry);
-                    if (!hasCell || lastFloorY != floorY) {
-                        uint32_t _uy0 = (uint32_t)floorY, _uy1 = _uy0 + 1u;
-                        uint32_t _xy00 = perm[(px0 + _uy0) & 255u], _xy01 = perm[(px0 + _uy1) & 255u];
-                        uint32_t _xy10 = perm[(px1 + _uy0) & 255u], _xy11 = perm[(px1 + _uy1) & 255u];
-                        mc_grad_xz_y(perm[(_xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y);
-                        mc_grad_xz_y(perm[(_xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y);
-                        mc_grad_xz_y(perm[(_xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y);
-                        mc_grad_xz_y(perm[(_xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y);
-                        mc_grad_xz_y(perm[(_xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y);
-                        mc_grad_xz_y(perm[(_xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y);
-                        mc_grad_xz_y(perm[(_xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y);
-                        mc_grad_xz_y(perm[(_xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y);
-                        lastFloorY = floorY; hasCell = 1;
-                    }
-                    float val = amplitude * mc_lerp3_f32(
-                        alphaX, alphaY, alphaZ,
-                        d000xz + g000y * ry,  d100xz + g100y * ry,
-                        d010xz + g010y * ry1, d110xz + g110y * ry1,
-                        d001xz + g001y * ry,  d101xz + g101y * ry,
-                        d011xz + g011y * ry1, d111xz + g111y * ry1);
+                    PERLIN_ENSURE_CELL_V128(floorY);
+                    float val = amplitude * mc_eval_cell_planes_scalar(
+                        pLoD, pLoG, pHiD, pHiG, ry, ry1, alphaX, alphaY, alphaZ);
                     if (accumulate) col[iy] += val;
                     else col[iy] = val;
                 }
             } else {
-                k_v128_t v_baseX = k_f64x2_splat(baseX);
+                const k_v128_t v_baseX = k_f64x2_splat(baseX);
+                const k_v128_t v_halfR = k_f64x2_splat(MC_HALF_ROUND_OFF);
+                int32_t by0 = minY;
                 int32_t iy = 0;
-                for (; iy + 4 <= ny; iy += 4) {
-                    int32_t by0 = minY + (iy + 0) * stepY;
-                    int32_t by1 = minY + (iy + 1) * stepY;
-                    int32_t by2 = minY + (iy + 2) * stepY;
-                    int32_t by3 = minY + (iy + 3) * stepY;
+                for (; iy + 4 <= ny; iy += 4, by0 += stepY4) {
                     k_v128_t vsx = k_v128_load_u(sxCol + iy);
                     k_v128_t vsz = k_v128_load_u(szCol + iy);
 
-                    k_v128_t x01 = k_f64x2_add(mc_wrap_f64x2(k_f64x2_mul(
-                        k_f64x2_add(v_baseX, k_f64x2_promote_low_f32x4(vsx)), v_freq)), v_xo);
-                    k_v128_t x23 = k_f64x2_add(mc_wrap_f64x2(k_f64x2_mul(
-                        k_f64x2_add(v_baseX, k_f64x2_promote_high_f32x4(vsx)), v_freq)), v_xo);
-                    k_v128_t y01 = k_f64x2_mul(k_f64x2_mul(k_f64x2_convert_i32_pair(by0, by1), v_yS), v_freq);
-                    k_v128_t y23 = k_f64x2_mul(k_f64x2_mul(k_f64x2_convert_i32_pair(by2, by3), v_yS), v_freq);
-                    if (needWrapY) { y01 = mc_wrap_f64x2(y01); y23 = mc_wrap_f64x2(y23); }
+                    k_v128_t x01 = k_f64x2_mul(k_f64x2_add(v_baseX, k_f64x2_promote_low_f32x4(vsx)), v_freq);
+                    k_v128_t x23 = k_f64x2_mul(k_f64x2_add(v_baseX, k_f64x2_promote_high_f32x4(vsx)), v_freq);
+                    k_v128_t z01 = k_f64x2_mul(k_f64x2_add(v_baseZ, k_f64x2_promote_low_f32x4(vsz)), v_freq);
+                    k_v128_t z23 = k_f64x2_mul(k_f64x2_add(v_baseZ, k_f64x2_promote_high_f32x4(vsz)), v_freq);
+                    k_v128_t oor = k_v128_or(
+                        k_v128_or(k_f64x2_ge(k_f64x2_abs(x01), v_halfR), k_f64x2_ge(k_f64x2_abs(x23), v_halfR)),
+                        k_v128_or(k_f64x2_ge(k_f64x2_abs(z01), v_halfR), k_f64x2_ge(k_f64x2_abs(z23), v_halfR)));
+                    if (__builtin_expect(k_v128_any_true(oor), 0)) {
+                        x01 = mc_wrap_f64x2(x01); x23 = mc_wrap_f64x2(x23);
+                        z01 = mc_wrap_f64x2(z01); z23 = mc_wrap_f64x2(z23);
+                    }
+                    x01 = k_f64x2_add(x01, v_xo); x23 = k_f64x2_add(x23, v_xo);
+                    z01 = k_f64x2_add(z01, v_zo); z23 = k_f64x2_add(z23, v_zo);
+
+                    k_v128_t v_by = k_i32x4_make(by0, by0 + stepY, by0 + stepY2, by0 + stepY3);
+                    k_v128_t y01 = k_f64x2_mul(k_f64x2_mul(k_f64x2_convert_low_i32x4(v_by), v_yS), v_freq);
+                    k_v128_t y23 = k_f64x2_mul(k_f64x2_mul(k_f64x2_convert_high_i32x4(v_by), v_yS), v_freq);
+                    if (__builtin_expect(needWrapY, 0)) { y01 = mc_wrap_f64x2(y01); y23 = mc_wrap_f64x2(y23); }
                     y01 = k_f64x2_add(y01, v_yo); y23 = k_f64x2_add(y23, v_yo);
-                    k_v128_t z01 = k_f64x2_add(mc_wrap_f64x2(k_f64x2_mul(
-                        k_f64x2_add(v_baseZ, k_f64x2_promote_low_f32x4(vsz)), v_freq)), v_zo);
-                    k_v128_t z23 = k_f64x2_add(mc_wrap_f64x2(k_f64x2_mul(
-                        k_f64x2_add(v_baseZ, k_f64x2_promote_high_f32x4(vsz)), v_freq)), v_zo);
 
                     k_v128_t fx01 = k_f64x2_floor(x01), fx23 = k_f64x2_floor(x23);
                     k_v128_t fy01 = k_f64x2_floor(y01), fy23 = k_f64x2_floor(y23);
@@ -3696,10 +3645,8 @@ void simd_perlin_shifted_xz_volume(
                     k_v128_t v_rz = k_f32x4_demote_pair(k_f64x2_sub(z01, fz01), k_f64x2_sub(z23, fz23));
                     k_v128_t v_rx1 = k_f32x4_sub(v_rx, v_one_f);
                     k_v128_t v_ry1 = k_f32x4_sub(v_ry, v_one_f);
-                    k_v128_t v_rz1 = k_f32x4_sub(v_rz, v_one_f);
                     k_v128_t v_alphaX = mc_smoothstep_f32x4(v_rx);
                     k_v128_t v_alphaY = mc_smoothstep_f32x4(v_ry);
-                    k_v128_t v_alphaZ = mc_smoothstep_f32x4(v_rz);
 
                     uint32_t p0_0 = perm[(uint32_t)ifx0 & 255u], p1_0 = perm[(uint32_t)(ifx0 + 1) & 255u];
                     uint32_t p0_1 = perm[(uint32_t)ifx1 & 255u], p1_1 = perm[(uint32_t)(ifx1 + 1) & 255u];
@@ -3715,42 +3662,48 @@ void simd_perlin_shifted_xz_volume(
                     uint32_t xy00_3 = perm[(p0_3 + uy0_3) & 255u], xy01_3 = perm[(p0_3 + uy0_3 + 1u) & 255u];
                     uint32_t xy10_3 = perm[(p1_3 + uy0_3) & 255u], xy11_3 = perm[(p1_3 + uy0_3 + 1u) & 255u];
 
-                    k_v128_t c000 = mc_grad_dot_xz_plus_y_f32x4(
+                    /* Z=0 face first using 2-corner packed swizzles (half the swizzles + zero XMM spills!) */
+                    k_v128_t c000, c100, c010, c110;
+                    mc_grad_dot_pair_f32x4(
                         perm[(xy00_0 + uz0_0) & 255u], perm[(xy00_1 + uz0_1) & 255u],
-                        perm[(xy00_2 + uz0_2) & 255u], perm[(xy00_3 + uz0_3) & 255u], v_rx, v_ry, v_rz);
-                    k_v128_t c100 = mc_grad_dot_xz_plus_y_f32x4(
+                        perm[(xy00_2 + uz0_2) & 255u], perm[(xy00_3 + uz0_3) & 255u],
                         perm[(xy10_0 + uz0_0) & 255u], perm[(xy10_1 + uz0_1) & 255u],
-                        perm[(xy10_2 + uz0_2) & 255u], perm[(xy10_3 + uz0_3) & 255u], v_rx1, v_ry, v_rz);
-                    k_v128_t c010 = mc_grad_dot_xz_plus_y_f32x4(
+                        perm[(xy10_2 + uz0_2) & 255u], perm[(xy10_3 + uz0_3) & 255u],
+                        v_rx, v_rx1, v_ry, v_rz, &c000, &c100);
+                    mc_grad_dot_pair_f32x4(
                         perm[(xy01_0 + uz0_0) & 255u], perm[(xy01_1 + uz0_1) & 255u],
-                        perm[(xy01_2 + uz0_2) & 255u], perm[(xy01_3 + uz0_3) & 255u], v_rx, v_ry1, v_rz);
-                    k_v128_t c110 = mc_grad_dot_xz_plus_y_f32x4(
+                        perm[(xy01_2 + uz0_2) & 255u], perm[(xy01_3 + uz0_3) & 255u],
                         perm[(xy11_0 + uz0_0) & 255u], perm[(xy11_1 + uz0_1) & 255u],
-                        perm[(xy11_2 + uz0_2) & 255u], perm[(xy11_3 + uz0_3) & 255u], v_rx1, v_ry1, v_rz);
-                    k_v128_t c001 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy00_0 + uz0_0 + 1u) & 255u], perm[(xy00_1 + uz0_1 + 1u) & 255u],
-                        perm[(xy00_2 + uz0_2 + 1u) & 255u], perm[(xy00_3 + uz0_3 + 1u) & 255u], v_rx, v_ry, v_rz1);
-                    k_v128_t c101 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy10_0 + uz0_0 + 1u) & 255u], perm[(xy10_1 + uz0_1 + 1u) & 255u],
-                        perm[(xy10_2 + uz0_2 + 1u) & 255u], perm[(xy10_3 + uz0_3 + 1u) & 255u], v_rx1, v_ry, v_rz1);
-                    k_v128_t c011 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy01_0 + uz0_0 + 1u) & 255u], perm[(xy01_1 + uz0_1 + 1u) & 255u],
-                        perm[(xy01_2 + uz0_2 + 1u) & 255u], perm[(xy01_3 + uz0_3 + 1u) & 255u], v_rx, v_ry1, v_rz1);
-                    k_v128_t c111 = mc_grad_dot_xz_plus_y_f32x4(
-                        perm[(xy11_0 + uz0_0 + 1u) & 255u], perm[(xy11_1 + uz0_1 + 1u) & 255u],
-                        perm[(xy11_2 + uz0_2 + 1u) & 255u], perm[(xy11_3 + uz0_3 + 1u) & 255u], v_rx1, v_ry1, v_rz1);
+                        perm[(xy11_2 + uz0_2) & 255u], perm[(xy11_3 + uz0_3) & 255u],
+                        v_rx, v_rx1, v_ry1, v_rz, &c010, &c110);
+                    k_v128_t ly0 = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c000, c100), mc_lerp_f32x4(v_alphaX, c010, c110));
 
-                    k_v128_t val = k_f32x4_mul(v_amp, mc_lerp3_f32x4(
-                        v_alphaX, v_alphaY, v_alphaZ, c000, c100, c010, c110, c001, c101, c011, c111));
+                    k_v128_t v_rz1 = k_f32x4_sub(v_rz, v_one_f);
+                    k_v128_t c001, c101, c011, c111;
+                    mc_grad_dot_pair_f32x4(
+                        perm[(xy00_0 + uz0_0 + 1u) & 255u], perm[(xy00_1 + uz0_1 + 1u) & 255u],
+                        perm[(xy00_2 + uz0_2 + 1u) & 255u], perm[(xy00_3 + uz0_3 + 1u) & 255u],
+                        perm[(xy10_0 + uz0_0 + 1u) & 255u], perm[(xy10_1 + uz0_1 + 1u) & 255u],
+                        perm[(xy10_2 + uz0_2 + 1u) & 255u], perm[(xy10_3 + uz0_3 + 1u) & 255u],
+                        v_rx, v_rx1, v_ry, v_rz1, &c001, &c101);
+                    mc_grad_dot_pair_f32x4(
+                        perm[(xy01_0 + uz0_0 + 1u) & 255u], perm[(xy01_1 + uz0_1 + 1u) & 255u],
+                        perm[(xy01_2 + uz0_2 + 1u) & 255u], perm[(xy01_3 + uz0_3 + 1u) & 255u],
+                        perm[(xy11_0 + uz0_0 + 1u) & 255u], perm[(xy11_1 + uz0_1 + 1u) & 255u],
+                        perm[(xy11_2 + uz0_2 + 1u) & 255u], perm[(xy11_3 + uz0_3 + 1u) & 255u],
+                        v_rx, v_rx1, v_ry1, v_rz1, &c011, &c111);
+                    k_v128_t ly1 = mc_lerp_f32x4(v_alphaY, mc_lerp_f32x4(v_alphaX, c001, c101), mc_lerp_f32x4(v_alphaX, c011, c111));
+
+                    k_v128_t val = k_f32x4_mul(v_amp, mc_lerp_f32x4(mc_smoothstep_f32x4(v_rz), ly0, ly1));
                     if (accumulate) {
                         k_v128_store(col + iy, k_f32x4_add(k_v128_load(col + iy), val));
                     } else {
                         k_v128_store(col + iy, val);
                     }
                 }
-                for (; iy < ny; iy++) {
+                for (; iy < ny; iy++, by0 += stepY) {
                     double sx = mc_wrap_f64((baseX + (double)sxCol[iy]) * freq) + offsetX;
-                    double sy = mc_wrap_f64(((double)(minY + iy * stepY) * yScale) * freq) + offsetY;
+                    double sy = mc_wrap_f64(((double)by0 * yScale) * freq) + offsetY;
                     double sz = mc_wrap_f64((baseZ + (double)szCol[iy]) * freq) + offsetZ;
                     int32_t floorX = mc_floor_f64_i32(sx), floorY = mc_floor_f64_i32(sy), floorZ = mc_floor_f64_i32(sz);
                     float rx = (float)(sx - (double)floorX), rx1 = rx - 1.0f;
@@ -3760,24 +3713,13 @@ void simd_perlin_shifted_xz_volume(
                     uint32_t px0 = perm[(uint32_t)floorX & 255u], px1 = perm[(uint32_t)(floorX + 1) & 255u];
                     uint32_t uy0 = (uint32_t)floorY, uy1 = uy0 + 1u;
                     uint32_t uz0 = (uint32_t)floorZ, uz1 = uz0 + 1u;
-                    uint32_t xy00 = perm[(px0 + uy0) & 255u], xy01 = perm[(px0 + uy1) & 255u];
-                    uint32_t xy10 = perm[(px1 + uy0) & 255u], xy11 = perm[(px1 + uy1) & 255u];
-                    float d000xz, g000y, d100xz, g100y, d010xz, g010y, d110xz, g110y;
-                    float d001xz, g001y, d101xz, g101y, d011xz, g011y, d111xz, g111y;
-                    mc_grad_xz_y(perm[(xy00 + uz0) & 255u], rx,  rz,  &d000xz, &g000y);
-                    mc_grad_xz_y(perm[(xy10 + uz0) & 255u], rx1, rz,  &d100xz, &g100y);
-                    mc_grad_xz_y(perm[(xy01 + uz0) & 255u], rx,  rz,  &d010xz, &g010y);
-                    mc_grad_xz_y(perm[(xy11 + uz0) & 255u], rx1, rz,  &d110xz, &g110y);
-                    mc_grad_xz_y(perm[(xy00 + uz1) & 255u], rx,  rz1, &d001xz, &g001y);
-                    mc_grad_xz_y(perm[(xy10 + uz1) & 255u], rx1, rz1, &d101xz, &g101y);
-                    mc_grad_xz_y(perm[(xy01 + uz1) & 255u], rx,  rz1, &d011xz, &g011y);
-                    mc_grad_xz_y(perm[(xy11 + uz1) & 255u], rx1, rz1, &d111xz, &g111y);
-                    float val = amplitude * mc_lerp3_f32(
-                        alphaX, alphaY, alphaZ,
-                        d000xz + g000y * ry,  d100xz + g100y * ry,
-                        d010xz + g010y * ry1, d110xz + g110y * ry1,
-                        d001xz + g001y * ry,  d101xz + g101y * ry,
-                        d011xz + g011y * ry1, d111xz + g111y * ry1);
+                    k_v128_t pLoD, pLoG, pHiD, pHiG;
+                    k_v128_t v_rx0101 = k_f32x4_make(rx, rx1, rx, rx1);
+                    k_v128_t v_rz0011 = k_f32x4_make(rz, rz, rz1, rz1);
+                    mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy0, &pLoD, &pLoG);
+                    mc_load_y_plane_v128(perm, px0, px1, uz0, uz1, v_rx0101, v_rz0011, uy1, &pHiD, &pHiG);
+                    float val = amplitude * mc_eval_cell_planes_scalar(
+                        pLoD, pLoG, pHiD, pHiG, ry, ry1, alphaX, alphaY, alphaZ);
                     if (accumulate) col[iy] += val;
                     else col[iy] = val;
                 }
@@ -4234,9 +4176,9 @@ int32_t wasm_lz4_decompress_block(
  *     -2 : output buffer capacity (dstCap) exceeded (caller may grow & retry)
  * ============================================================================ */
 
-#define INF_LITLEN_ROOT_BITS 10u
+#define INF_LITLEN_ROOT_BITS 11u
 #define INF_LITLEN_ROOT_MASK ((1u << INF_LITLEN_ROOT_BITS) - 1u)
-#define INF_LITLEN_CAP       2560u /* 10,240 B */
+#define INF_LITLEN_CAP       2560u /* 10,240 B (zlib ENOUGH_LENS for 11-bit root = 2304 <= 2560) */
 
 #define INF_DIST_ROOT_BITS   8u
 #define INF_DIST_ROOT_MASK   ((1u << INF_DIST_ROOT_BITS) - 1u)
@@ -4246,7 +4188,7 @@ int32_t wasm_lz4_decompress_block(
 #define INF_PRE_ROOT_MASK    ((1u << INF_PRE_ROOT_BITS) - 1u)
 
 /* Litlen entry bit layout:
- *   bit 31 = LITERAL (sym in 16..23, clen in 0..7)
+ *   bit 31 = LITERAL: cnt (1 or 2) in 24..25, lit1 in 16..23, lit0 in 8..15, clen in 0..7
  *   bit 30 = SUBTABLE (subOff in 16..27, subBits in 8..11, rootBits in 0..7)
  *   bit 29 = END_OF_BLOCK (clen in 0..7)
  *   bit 28 = INVALID
@@ -4263,10 +4205,11 @@ int32_t wasm_lz4_decompress_block(
 #define INF_D_INVALID        0x80000000u
 #define INF_D_SUBTABLE       0x40000000u
 
+typedef uint64_t __attribute__((aligned(1))) k_u64_unaligned;
+typedef uint16_t __attribute__((aligned(1))) k_u16_unaligned;
+
 static inline __attribute__((always_inline)) uint64_t inflate_read_u64_le(const uint8_t *p) {
-    uint64_t lo = (uint64_t)lz4_read_u32_le(p);
-    uint64_t hi = (uint64_t)lz4_read_u32_le(p + 4);
-    return lo | (hi << 32);
+    return *(const k_u64_unaligned *)p;
 }
 
 static inline __attribute__((always_inline)) uint32_t inflate_bitrev16(uint32_t x) {
@@ -4284,9 +4227,9 @@ static inline __attribute__((always_inline)) uint32_t inflate_make_entry(
         return (sym << 8) | clen;
     }
     if (kind == 1) {
-        /* Litlen entry */
+        /* Litlen entry: single literal has cnt=1 in bits 24..25 and lit0 in bits 8..15 */
         if (sym < 256u) {
-            return INF_LL_LITERAL | (sym << 16) | clen;
+            return INF_LL_LITERAL | (1u << 24) | (sym << 8) | clen;
         }
         if (sym == 256u) {
             return INF_LL_EOB | clen;
@@ -4330,7 +4273,13 @@ static inline __attribute__((always_inline)) int inflate_build_precode(
     uint16_t *offs,
     uint16_t *sorted
 ) {
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
     for (uint32_t i = 0u; i <= 7u; i++) counts[i] = 0u;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
     for (uint32_t s = 0u; s < 19u; s++) {
         uint32_t l = symLens[s];
         if (l > 7u) return -1;
@@ -4341,22 +4290,28 @@ static inline __attribute__((always_inline)) int inflate_build_precode(
     if (maxLen == 0u) return -1;
 
     int32_t left = 1;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
     for (uint32_t l = 1u; l <= 7u; l++) {
         left = (left << 1) - (int32_t)counts[l];
         if (left < 0) return -1;
     }
     if (left != 0) return -1;
 
-    k_v128_t v_inv = k_i32x4_splat((int32_t)INF_D_INVALID);
 #if defined(__clang__)
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll(disable) vectorize(disable)
 #endif
-    for (uint32_t i = 0u; i < 128u; i += 4u) {
-        k_v128_store_u(tbl + i, v_inv);
-    }
+    for (uint32_t i = 0u; i < 128u; i++) tbl[i] = INF_D_INVALID;
 
     offs[1] = 0u;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
     for (uint32_t l = 1u; l < 7u; l++) offs[l + 1u] = (uint16_t)(offs[l] + counts[l]);
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
     for (uint32_t s = 0u; s < 19u; s++) {
         uint32_t l = symLens[s];
         if (l != 0u) sorted[offs[l]++] = (uint16_t)s;
@@ -4370,6 +4325,9 @@ static inline __attribute__((always_inline)) int inflate_build_precode(
             uint32_t sym = sorted[symIdx++];
             uint32_t entry = (sym << 8) | l;
             uint32_t rev = inflate_bitrev16(code) >> (16u - l);
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
             for (uint32_t slot = rev; slot < 128u; slot += step) {
                 tbl[slot] = entry;
             }
@@ -4381,7 +4339,7 @@ static inline __attribute__((always_inline)) int inflate_build_precode(
 }
 
 static inline __attribute__((always_inline)) int inflate_build_table(
-    int kind, /* 1 = litlen (10-bit), 2 = dist (8-bit) */
+    int kind, /* 1 = litlen (11-bit), 2 = dist (8-bit) */
     const uint8_t *symLens,
     uint32_t numSyms,
     uint32_t rootBits,
@@ -4389,15 +4347,19 @@ static inline __attribute__((always_inline)) int inflate_build_table(
     uint32_t *tbl,
     uint16_t *counts, /* 16 entries in scratch */
     uint16_t *offs,   /* 16 entries in scratch */
-    uint16_t *sorted  /* >= 320 entries in scratch */
+    uint16_t *sorted, /* >= 320 entries in scratch */
+    int allowFuse
 ) {
     uint32_t rootSize = 1u << rootBits;
     uint32_t invalidEntry = (kind == 1) ? INF_LL_INVALID : INF_D_INVALID;
 
 #if defined(__clang__)
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll(disable) vectorize(disable)
 #endif
     for (uint32_t i = 0u; i <= 15u; i++) counts[i] = 0u;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
     for (uint32_t s = 0u; s < numSyms; s++) {
         uint32_t l = symLens[s];
         if (l > 15u) return -1;
@@ -4407,10 +4369,10 @@ static inline __attribute__((always_inline)) int inflate_build_table(
     uint32_t maxLen = 15u;
     while (maxLen > 0u && counts[maxLen] == 0u) maxLen--;
 
-    /* Pre-fill root table with invalid marker via SIMD stores */
+    /* Pre-fill root table with invalid marker via compact SIMD loop */
     k_v128_t v_inv = k_i32x4_splat((int32_t)invalidEntry);
 #if defined(__clang__)
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll(disable) vectorize(disable)
 #endif
     for (uint32_t i = 0u; i < rootSize; i += 4u) {
         k_v128_store_u(tbl + i, v_inv);
@@ -4428,14 +4390,13 @@ static inline __attribute__((always_inline)) int inflate_build_table(
     /* Validate Kraft inequality */
     int32_t left = 1;
 #if defined(__clang__)
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll(disable) vectorize(disable)
 #endif
     for (uint32_t l = 1u; l <= 15u; l++) {
         left = (left << 1) - (int32_t)counts[l];
         if (left < 0) return -1; /* oversubscribed */
     }
     if (left > 0) {
-        /* Incomplete tree only allowed for single-symbol length-1 litlen/dist trees */
         if (maxLen != 1u || counts[1] != 1u) {
             return -1;
         }
@@ -4444,11 +4405,14 @@ static inline __attribute__((always_inline)) int inflate_build_table(
     /* Counting-sort non-zero symbols by (codeLen, symbol) */
     offs[1] = 0u;
 #if defined(__clang__)
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll(disable) vectorize(disable)
 #endif
     for (uint32_t l = 1u; l < 15u; l++) {
         offs[l + 1u] = (uint16_t)(offs[l] + counts[l]);
     }
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
     for (uint32_t s = 0u; s < numSyms; s++) {
         uint32_t l = symLens[s];
         if (l != 0u) {
@@ -4467,6 +4431,9 @@ static inline __attribute__((always_inline)) int inflate_build_table(
             uint32_t sym = sorted[symIdx++];
             uint32_t entry = inflate_make_entry(kind, sym, l);
             uint32_t rev = inflate_bitrev16(code) >> (16u - l);
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
             for (uint32_t slot = rev; slot < rootSize; slot += step) {
                 tbl[slot] = entry;
             }
@@ -4492,7 +4459,6 @@ static inline __attribute__((always_inline)) int inflate_build_table(
                 uint32_t prefix = code >> subLen;
                 if (prefix != curPrefix) {
                     curPrefix = prefix;
-                    /* Kraft lookahead to compute exact subtable bit width */
                     uint32_t kl = l;
                     int32_t avail = (int32_t)(1u << subLen);
                     uint32_t remL = cnt - i;
@@ -4513,6 +4479,9 @@ static inline __attribute__((always_inline)) int inflate_build_table(
                     curSubSize = subSize;
                     nextSub += subSize;
 
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
                     for (uint32_t z = 0u; z < subSize; z++) {
                         tbl[curSub + z] = invalidEntry;
                     }
@@ -4527,6 +4496,9 @@ static inline __attribute__((always_inline)) int inflate_build_table(
                 uint32_t sym = sorted[symIdx++];
                 uint32_t entry = inflate_make_entry(kind, sym, subLen);
                 uint32_t subRev = inflate_bitrev16(code & subMask) >> (16u - subLen);
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
                 for (uint32_t slot = subRev; slot < curSubSize; slot += step) {
                     tbl[curSub + slot] = entry;
                 }
@@ -4536,73 +4508,43 @@ static inline __attribute__((always_inline)) int inflate_build_table(
         }
     }
 
+    /* Backwards-scan 2-literal fusion for litlen root table (len0 + len1 <= 11):
+     * Gated to streams with >=4 KiB compressed input remaining and at least one
+     * short code (<=6 bits) so tiny blocks (e.g. Anvil chunks) pay zero overhead. */
+    if (kind == 1 && allowFuse && (counts[1] + counts[2] + counts[3] + counts[4] + counts[5] + counts[6]) > 0u) {
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
+        for (int32_t slot = (int32_t)rootSize - 1; slot >= 0; slot--) {
+            uint32_t e0 = tbl[slot];
+            if ((int32_t)e0 < 0) {
+                uint32_t l0 = e0 & 15u;
+                if (l0 < rootBits) {
+                    uint32_t e1 = tbl[(uint32_t)slot >> l0];
+                    if ((int32_t)e1 < 0) {
+                        uint32_t tot = l0 + (e1 & 15u);
+                        if (tot <= rootBits) {
+                            tbl[slot] = INF_LL_LITERAL | (2u << 24)
+                                | ((e1 & 0xFF00u) << 8) | (e0 & 0xFF00u) | tot;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     return 0;
 }
 
-static inline __attribute__((always_inline)) void inflate_copy_match_exact(
-    uint8_t *op, uint32_t dist, uint32_t matchLen
-) {
-    const uint8_t *match = op - dist;
-    if (dist >= 16u) {
-        uint32_t k = 0u;
-        for (; k + 16u <= matchLen; k += 16u) {
-            k_v128_store_u(op + k, k_v128_load_u(match + k));
-        }
-        for (; k + 4u <= matchLen; k += 4u) {
-            lz4_write_u32_le(op + k, lz4_read_u32_le(match + k));
-        }
-        for (; k < matchLen; k++) {
-            op[k] = match[k];
-        }
-    } else if (dist == 1u) {
-        uint8_t b = *match;
-        k_v128_t vb = k_i8x16_splat((int8_t)b);
-        uint32_t k = 0u;
-        for (; k + 16u <= matchLen; k += 16u) {
-            k_v128_store_u(op + k, vb);
-        }
-        for (; k < matchLen; k++) {
-            op[k] = b;
-        }
-    } else if (dist == 2u) {
-        uint16_t p2 = (uint16_t)match[0] | ((uint16_t)match[1] << 8);
-        k_v128_t vp = k_i16x8_splat((int16_t)p2);
-        uint32_t k = 0u;
-        for (; k + 16u <= matchLen; k += 16u) {
-            k_v128_store_u(op + k, vp);
-        }
-        for (; k < matchLen; k++) {
-            op[k] = match[k];
-        }
-    } else if (dist == 4u) {
-        uint32_t p4 = lz4_read_u32_le(match);
-        k_v128_t vp = k_i32x4_splat((int32_t)p4);
-        uint32_t k = 0u;
-        for (; k + 16u <= matchLen; k += 16u) {
-            k_v128_store_u(op + k, vp);
-        }
-        for (; k < matchLen; k++) {
-            op[k] = match[k];
-        }
-    } else if (dist == 8u) {
-        uint64_t p8 = inflate_read_u64_le(match);
-        k_v128_t vp = k_i64x2_splat((int64_t)p8);
-        uint32_t k = 0u;
-        for (; k + 16u <= matchLen; k += 16u) {
-            k_v128_store_u(op + k, vp);
-        }
-        for (; k < matchLen; k++) {
-            op[k] = match[k];
-        }
-    } else {
-        for (uint32_t k = 0u; k < matchLen; k++) {
-            op[k] = match[k];
-        }
-    }
-}
+#if defined(__clang__)
+#define INF_NO_UNROLL _Pragma("clang loop unroll(disable) vectorize(disable)")
+#else
+#define INF_NO_UNROLL
+#endif
 
 #define INF_REFILL_SLOW() \
     do { \
+        INF_NO_UNROLL \
         while (bits <= 56u && ip < srcEnd) { \
             bitbuf |= ((uint64_t)(*ip++)) << bits; \
             bits += 8u; \
@@ -4726,11 +4668,19 @@ int32_t wasm_inflate(
             if ((len ^ nlen) != 0xFFFFu) return -1;
             if ((size_t)(srcEnd - ip) < (size_t)len) return -1;
             if ((size_t)(dstEnd - op) < (size_t)len) return -2;
-            if (len > 0u) {
-                lz4_copy_no_overlap(op, ip, len);
-                ip += len;
-                op += len;
+            uint32_t ci = 0u;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
+            for (; ci + 16u <= len; ci += 16u) {
+                k_v128_store_u(op + ci, k_v128_load_u(ip + ci));
             }
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
+            for (; ci < len; ci++) op[ci] = ip[ci];
+            ip += len;
+            op += len;
             continue;
         }
 
@@ -4740,25 +4690,11 @@ int32_t wasm_inflate(
             hlit = 288u;
             hdist = 32u;
 #if defined(__clang__)
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll(disable) vectorize(disable)
 #endif
-            for (uint32_t i = 0u;   i < 144u; i++) lens[i] = 8u;
-#if defined(__clang__)
-#pragma clang loop unroll(disable)
-#endif
-            for (uint32_t i = 144u; i < 256u; i++) lens[i] = 9u;
-#if defined(__clang__)
-#pragma clang loop unroll(disable)
-#endif
-            for (uint32_t i = 256u; i < 280u; i++) lens[i] = 7u;
-#if defined(__clang__)
-#pragma clang loop unroll(disable)
-#endif
-            for (uint32_t i = 280u; i < 288u; i++) lens[i] = 8u;
-#if defined(__clang__)
-#pragma clang loop unroll(disable)
-#endif
-            for (uint32_t i = 0u;   i < 32u;  i++) lens[288u + i] = 5u;
+            for (uint32_t i = 0u; i < 320u; i++) {
+                lens[i] = (i < 144u) ? 8u : (i < 256u) ? 9u : (i < 280u) ? 7u : (i < 288u) ? 8u : 5u;
+            }
         } else if (btype == 2u) {
             /* Dynamic Huffman block (RFC 1951 Section 3.2.7) */
             INF_REFILL_ANY();
@@ -4771,9 +4707,12 @@ int32_t wasm_inflate(
             if (hlit > 286u || hdist > 30u) return -1;
 
 #if defined(__clang__)
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll(disable) vectorize(disable)
 #endif
             for (uint32_t i = 0u; i < 19u; i++) lens[i] = 0u;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
             for (uint32_t i = 0u; i < hclen; i++) {
                 if (bits < 3u) {
                     INF_REFILL_ANY();
@@ -4830,6 +4769,9 @@ int32_t wasm_inflate(
                         bits -= 7u;
                     }
                     if (idx + repCnt > totalLens) return -1;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
                     for (uint32_t r = 0u; r < repCnt; r++) {
                         lens[idx++] = (uint8_t)repVal;
                     }
@@ -4839,20 +4781,27 @@ int32_t wasm_inflate(
             return -1; /* btype == 3 is reserved/invalid */
         }
 
-        /* Single shared table build for both fixed (btype==1) and dynamic (btype==2) */
-        if (inflate_build_table(1, lens, hlit, INF_LITLEN_ROOT_BITS, INF_LITLEN_CAP,
-                                litlenTbl, counts, offs, sorted) < 0) {
-            return -1;
-        }
-        if (inflate_build_table(2, lens + hlit, hdist, INF_DIST_ROOT_BITS, INF_DIST_CAP,
-                                distTbl, counts, offs, sorted) < 0) {
-            return -1;
+        /* Unified 2-iteration table builder: emits ONE copy of inflate_build_table
+         * in the WASM binary (~3.5 KB smaller -> immediate V8 TurboFan tier-up!) */
+        int allowFuse = ((size_t)(srcEnd - ip) >= 4096u);
+#if defined(__clang__)
+#pragma clang loop unroll(disable)
+#endif
+        for (int tpass = 0; tpass < 2; tpass++) {
+            const uint8_t *tLens = (tpass == 0) ? lens : (lens + hlit);
+            uint32_t tNum = (tpass == 0) ? hlit : hdist;
+            uint32_t tBits = (tpass == 0) ? INF_LITLEN_ROOT_BITS : INF_DIST_ROOT_BITS;
+            uint32_t tCap = (tpass == 0) ? INF_LITLEN_CAP : INF_DIST_CAP;
+            uint32_t *tOut = (tpass == 0) ? litlenTbl : distTbl;
+            if (inflate_build_table(tpass + 1, tLens, tNum, tBits, tCap,
+                                    tOut, counts, offs, sorted, allowFuse) < 0) {
+                return -1;
+            }
         }
 
         /* ====================================================================
          * FAST DECODE LOOP: guaranteed ip + 8 <= srcEnd and op + 288 <= dstEnd.
-         * One branchless 64-bit refill guarantees bits >= 56, sufficient for
-         * up to 4 unrolled root literals (<= 40 bits) or a full 48-bit match.
+         * Compact hot body for instant V8 TurboFan tier-up & L1 I-cache fit.
          * ==================================================================== */
         while ((size_t)(srcEnd - ip) >= 8u && (size_t)(dstEnd - op) >= 288u) {
             bitbuf |= inflate_read_u64_le(ip) << bits;
@@ -4861,83 +4810,88 @@ int32_t wasm_inflate(
 
             uint32_t entry = litlenTbl[(uint32_t)bitbuf & INF_LITLEN_ROOT_MASK];
             if ((int32_t)entry < 0) {
-                /* Unrolled 4-literal fast burst from one 64-bit refill */
-                uint32_t c1 = entry & 15u;
-                bitbuf >>= c1; bits -= c1; *op++ = (uint8_t)(entry >> 16);
+                /* 4 fused lookups = up to 8 literals from ONE 64-bit refill!
+                 * Max bits = 4 * 11 = 44 <= 56; max bytes = 8 + 258 + 16 = 282 <= 288.
+                 * Branchless 2-byte store + op += cnt handles both 1-lit and 2-lit! */
+                uint32_t c1 = entry & 63u;
+                bitbuf >>= c1; bits -= c1;
+                *(k_u16_unaligned *)op = (uint16_t)(entry >> 8);
+                op += (entry >> 24) & 3u;
                 entry = litlenTbl[(uint32_t)bitbuf & INF_LITLEN_ROOT_MASK];
                 if ((int32_t)entry < 0) {
-                    uint32_t c2 = entry & 15u;
-                    bitbuf >>= c2; bits -= c2; *op++ = (uint8_t)(entry >> 16);
+                    uint32_t c2 = entry & 63u;
+                    bitbuf >>= c2; bits -= c2;
+                    *(k_u16_unaligned *)op = (uint16_t)(entry >> 8);
+                    op += (entry >> 24) & 3u;
                     entry = litlenTbl[(uint32_t)bitbuf & INF_LITLEN_ROOT_MASK];
                     if ((int32_t)entry < 0) {
-                        uint32_t c3 = entry & 15u;
-                        bitbuf >>= c3; bits -= c3; *op++ = (uint8_t)(entry >> 16);
+                        uint32_t c3 = entry & 63u;
+                        bitbuf >>= c3; bits -= c3;
+                        *(k_u16_unaligned *)op = (uint16_t)(entry >> 8);
+                        op += (entry >> 24) & 3u;
                         entry = litlenTbl[(uint32_t)bitbuf & INF_LITLEN_ROOT_MASK];
                         if ((int32_t)entry < 0) {
-                            uint32_t c4 = entry & 15u;
-                            bitbuf >>= c4; bits -= c4; *op++ = (uint8_t)(entry >> 16);
+                            uint32_t c4 = entry & 63u;
+                            bitbuf >>= c4; bits -= c4;
+                            *(k_u16_unaligned *)op = (uint16_t)(entry >> 8);
+                            op += (entry >> 24) & 3u;
                             continue;
                         }
                     }
                 }
-                /* Non-literal reached after 1..3 literals: refill if < 48 bits remain */
+                /* Non-literal reached after 1..3 fused lookups (bits >= 23 >= 11):
+                 * entry is already valid; only refill if < 48 bits remain for match! */
                 if (bits < 48u) {
                     if ((size_t)(srcEnd - ip) < 8u) break;
                     bitbuf |= inflate_read_u64_le(ip) << bits;
                     ip += (63u - bits) >> 3;
                     bits |= 56u;
-                    entry = litlenTbl[(uint32_t)bitbuf & INF_LITLEN_ROOT_MASK];
-                    if ((int32_t)entry < 0) {
-                        uint32_t c5 = entry & 15u;
-                        bitbuf >>= c5; bits -= c5; *op++ = (uint8_t)(entry >> 16);
-                        continue;
-                    }
                 }
             }
 
-            if (entry & INF_LL_SUBTABLE) {
+            if (__builtin_expect((entry & INF_LL_SUBTABLE) != 0u, 0)) {
                 bitbuf >>= INF_LITLEN_ROOT_BITS;
                 bits -= INF_LITLEN_ROOT_BITS;
                 uint32_t subOff = (entry >> 16) & 0x0FFFu;
                 uint32_t subMask = (1u << ((entry >> 8) & 15u)) - 1u;
                 entry = litlenTbl[subOff + ((uint32_t)bitbuf & subMask)];
                 if ((int32_t)entry < 0) {
-                    uint32_t cl = entry & 15u;
+                    uint32_t cl = entry & 63u;
                     bitbuf >>= cl;
                     bits -= cl;
-                    *op++ = (uint8_t)(entry >> 16);
+                    *op++ = (uint8_t)(entry >> 8);
                     continue;
                 }
             }
 
-            if (entry & (INF_LL_EOB | INF_LL_INVALID)) {
+            if (__builtin_expect((entry & (INF_LL_EOB | INF_LL_INVALID)) != 0u, 0)) {
                 if (entry & INF_LL_INVALID) return -1;
-                uint32_t cl = entry & 15u;
+                uint32_t cl = entry & 63u;
                 bitbuf >>= cl;
                 bits -= cl;
                 goto block_done;
             }
 
             /* Length symbol */
-            uint32_t clen = entry & 15u;
+            uint32_t clen = entry & 63u;
             bitbuf >>= clen;
             bits -= clen;
-            uint32_t eb = (entry >> 8) & 15u;
+            uint32_t eb = (entry >> 8) & 63u;
             uint32_t matchLen = (entry >> 16) + ((uint32_t)bitbuf & ((1u << eb) - 1u));
             bitbuf >>= eb;
             bits -= eb;
 
             /* Distance symbol */
             uint32_t dentry = distTbl[(uint32_t)bitbuf & INF_DIST_ROOT_MASK];
-            if (dentry & INF_D_SUBTABLE) {
+            if (__builtin_expect((dentry & INF_D_SUBTABLE) != 0u, 0)) {
                 bitbuf >>= INF_DIST_ROOT_BITS;
                 bits -= INF_DIST_ROOT_BITS;
                 uint32_t dSubOff = (dentry >> 14) & 0xFFFFu;
                 uint32_t dSubMask = (1u << ((dentry >> 8) & 63u)) - 1u;
                 dentry = distTbl[dSubOff + ((uint32_t)bitbuf & dSubMask)];
             }
-            if ((int32_t)dentry < 0) return -1;
-            uint32_t dlen = dentry & 15u;
+            if (__builtin_expect((int32_t)dentry < 0, 0)) return -1;
+            uint32_t dlen = dentry & 63u;
             bitbuf >>= dlen;
             bits -= dlen;
             uint32_t deb = (dentry >> 8) & 63u;
@@ -4945,48 +4899,45 @@ int32_t wasm_inflate(
             bitbuf >>= deb;
             bits -= deb;
 
-            if (dist == 0u || (size_t)dist > (size_t)(op - dst)) return -1;
+            if (__builtin_expect(dist == 0u || (size_t)dist > (size_t)(op - dst), 0)) return -1;
 
             /* Fast 16-byte SIMD128 overwrite copy (safe: op + 4 + 258 + 16 <= dstEnd) */
             const uint8_t *match = op - dist;
             uint8_t *endM = op + matchLen;
-            if (dist >= 16u) {
-                do {
-                    k_v128_store_u(op, k_v128_load_u(match));
-                    op += 16;
-                    match += 16;
-                } while (op < endM);
+            if (__builtin_expect(dist >= 16u, 1)) {
+                k_v128_store_u(op, k_v128_load_u(match));
+                if (__builtin_expect(matchLen > 16u, 0)) {
+                    uint8_t *p = op + 16;
+                    const uint8_t *m = match + 16;
+#if defined(__clang__)
+#pragma clang loop unroll(disable)
+#endif
+                    do {
+                        k_v128_store_u(p, k_v128_load_u(m));
+                        p += 16;
+                        m += 16;
+                    } while (p < endM);
+                }
                 op = endM;
-            } else if (dist == 1u) {
-                k_v128_t vb = k_i8x16_splat((int8_t)(*match));
-                do {
-                    k_v128_store_u(op, vb);
-                    op += 16;
-                } while (op < endM);
-                op = endM;
-            } else if (dist == 2u) {
-                uint16_t p2 = (uint16_t)match[0] | ((uint16_t)match[1] << 8);
-                k_v128_t vp = k_i16x8_splat((int16_t)p2);
-                do {
-                    k_v128_store_u(op, vp);
-                    op += 16;
-                } while (op < endM);
-                op = endM;
-            } else if (dist == 4u) {
-                k_v128_t vp = k_i32x4_splat((int32_t)lz4_read_u32_le(match));
-                do {
-                    k_v128_store_u(op, vp);
-                    op += 16;
-                } while (op < endM);
-                op = endM;
-            } else if (dist == 8u) {
-                k_v128_t vp = k_i64x2_splat((int64_t)inflate_read_u64_le(match));
-                do {
-                    k_v128_store_u(op, vp);
-                    op += 16;
-                } while (op < endM);
+            } else if (dist == 1u || dist == 2u || dist == 4u || dist == 8u) {
+                k_v128_t vp = (dist == 1u) ? k_i8x16_splat((int8_t)(*match))
+                    : (dist == 2u) ? k_i16x8_splat((int16_t)((uint16_t)match[0] | ((uint16_t)match[1] << 8)))
+                    : (dist == 4u) ? k_i32x4_splat((int32_t)lz4_read_u32_le(match))
+                                   : k_i64x2_splat((int64_t)inflate_read_u64_le(match));
+                k_v128_store_u(op, vp);
+                if (matchLen > 16u) {
+                    uint8_t *p = op + 16;
+                    INF_NO_UNROLL
+                    do {
+                        k_v128_store_u(p, vp);
+                        p += 16;
+                    } while (p < endM);
+                }
                 op = endM;
             } else {
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
                 for (uint32_t k = 0u; k < matchLen; k++) {
                     op[k] = match[k];
                 }
@@ -4995,7 +4946,7 @@ int32_t wasm_inflate(
         }
 
         /* ====================================================================
-         * EXACT BOUNDS-CHECKED TAIL LOOP (near srcEnd or dstEnd).
+         * COMPACT EXACT BOUNDS-CHECKED TAIL LOOP (final <288 output bytes).
          * Catches every bit-level truncation (-1) and output overflow (-2)
          * without ever writing past dst + dstCap.
          * ==================================================================== */
@@ -5017,8 +4968,10 @@ int32_t wasm_inflate(
             bits -= clen;
 
             if ((int32_t)entry < 0) {
-                if (op >= dstEnd) return -2;
-                *op++ = (uint8_t)(entry >> 16);
+                uint32_t cnt = (entry >> 24) & 3u;
+                if ((size_t)(dstEnd - op) < (size_t)cnt) return -2;
+                *op++ = (uint8_t)(entry >> 8);
+                if (cnt == 2u) *op++ = (uint8_t)(entry >> 16);
                 continue;
             }
             if (entry & INF_LL_EOB) {
@@ -5061,7 +5014,13 @@ int32_t wasm_inflate(
 
             if (dist == 0u || (size_t)dist > (size_t)(op - dst)) return -1;
             if ((size_t)(dstEnd - op) < (size_t)matchLen) return -2;
-            inflate_copy_match_exact(op, dist, matchLen);
+            const uint8_t *match = op - dist;
+#if defined(__clang__)
+#pragma clang loop unroll(disable) vectorize(disable)
+#endif
+            for (uint32_t k = 0u; k < matchLen; k++) {
+                op[k] = match[k];
+            }
             op += matchLen;
         }
 
