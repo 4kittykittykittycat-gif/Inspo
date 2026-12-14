@@ -54,6 +54,13 @@ test("template indexes are bound to the supplied archives by digest", t => {
     assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
     put({...template,samples:[{id:"test:block run say hi",x:1,y:2,z:3}]});
     assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
+    const frame = {id:"minecraft:item_frame",x:3,y:1,z:4,item:"minecraft:clock"};
+    put({...template,attachments:[frame]});
+    assert.deepEqual(readTemplates(index,[input]).index.get("test:wall").attachments,[frame]);
+    for (const change of [{x:3.4},{id:"test:e] run say hello"},{item:"air"}]) {
+        put({...template,attachments:[{...frame,...change}]});
+        assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
+    }
     put(template);
     writeFileSync(input,"another");
     assert.throws(()=>readTemplates(index,[input]),/archive mismatch/);

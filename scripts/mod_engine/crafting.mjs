@@ -40,6 +40,22 @@ export function clickPlan(menu, grid, table=false) {
     return moves;
 }
 
+// Read-only polling. The result and destination clicks are each sent once.
+export async function waitForStack(menu,sleep,dest,recipe) {
+    const end = Date.now()+30000;
+    do {
+        await sleep(250);
+        const state = await menu();
+        const slot = state.slots.find(s=>s.index===dest.index);
+        if (!slot?.player || slot.slot!==dest.slot) throw Error("Crafting destination changed");
+        const matches = stack=>stack.id===recipe.output && stack.count===recipe.count;
+        if (slot.stack && !matches(slot.stack)) throw Error("Wrong crafted stack at destination");
+        if (state.carried && !matches(state.carried)) throw Error("Unexpected crafting cursor");
+        if (!state.carried && slot.stack) return slot.stack;
+    } while (Date.now()<end);
+    throw Error("Crafted stack did not arrive in inventory");
+}
+
 export async function craftRecipes(driver,recipes,observations) {
     const {ev,chat,ask,count,key,click,move,shot,waitEv,sleep,screen,inWorld} = driver;
     const menu = () => ev(`(${screenProbe})("slots")`);
@@ -109,11 +125,7 @@ export async function craftRecipes(driver,recipes,observations) {
         report.outputSlot = dest.slot;
         await click(...result.point);
         await click(...dest.point);
-        await sleep(500);
-        const finished = await menu();
-        const received = finished.slots.find(s => s.index === dest.index)?.stack;
-        if (finished.carried || received?.id !== output || received.count !== recipe.count)
-            throw Error("Crafted stack did not arrive in inventory");
+        report.received = await waitForStack(menu,sleep,dest,recipe);
         await shot("crafted-" + sequence);
         await key("Escape","Escape",27);
         await waitEv(inWorld,15000,"return from crafting");

@@ -26,7 +26,9 @@ public final class TemplateSamples {
         "minecraft:structure_void","minecraft:structure_block","minecraft:jigsaw");
 
     record Sample(String id, int x, int y, int z) { }
-    record Template(String archive, int palettes, int blocks, int connectors, List<Sample> samples) { }
+    record Attachment(String id, int x, int y, int z, String item) { }
+    record Template(String archive, int palettes, int blocks, int connectors, List<Sample> samples,
+                    List<Attachment> attachments) { }
     record Index(Map<String,String> archives, Map<String,Template> templates) { }
 
     private static Template read(String archive, CompoundTag nbt) {
@@ -54,7 +56,20 @@ public final class TemplateSamples {
                 if (round < n && picked.size() < 64) picked.add(values.get((round*2+1)*values.size()/(2*n)));
             }
         }
-        return new Template(archive, Math.max(1,palettes.size()), blocks.size(), connectors, picked);
+        List<Attachment> attachments = new ArrayList<>();
+        ListTag entities = nbt.getListOrEmpty("entities");
+        for (int i=0; i<entities.size(); i++) {
+            var entry = entities.getCompoundOrEmpty(i);
+            var tag = entry.getCompoundOrEmpty("nbt");
+            if (tag.getInt("TileX").isEmpty() || tag.getInt("TileY").isEmpty() || tag.getInt("TileZ").isEmpty()) continue;
+            // The source tile was in the author's world. A placed structure
+            // uses the template-local integer blockPos as the attachment.
+            ListTag local = entry.getList("blockPos").orElseThrow();
+            attachments.add(new Attachment(tag.getString("id").orElseThrow(),
+                local.getInt(0).orElseThrow(), local.getInt(1).orElseThrow(), local.getInt(2).orElseThrow(),
+                tag.getCompoundOrEmpty("Item").getString("id").orElse(null)));
+        }
+        return new Template(archive, Math.max(1,palettes.size()), blocks.size(), connectors, picked, attachments);
     }
 
     public static void main(String[] args) throws Exception {

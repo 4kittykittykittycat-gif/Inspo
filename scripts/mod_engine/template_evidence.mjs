@@ -17,10 +17,12 @@ export function readTemplates(file, jars) {
     }
     const index = new Map();
     for (const [key,template] of Object.entries(templates)) {
-        const {archive,blocks,palettes,samples,connectors} = template;
+        const {archive,blocks,palettes,samples,connectors,attachments=[]} = template;
         if (!id.test(key) || !Object.hasOwn(archives,archive) || !Number.isSafeInteger(blocks) || blocks < 0 ||
             !Number.isSafeInteger(palettes) || palettes < 1 || !Array.isArray(samples) || samples.length > Math.min(blocks,64) ||
             (connectors !== undefined && !(Number.isSafeInteger(connectors) && connectors >= 0 && connectors <= blocks)) ||
+            !Array.isArray(attachments) || attachments.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point) ||
+                (s.item !== undefined && !id.test(s.item))) ||
             samples.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point)))
             throw Error("Invalid block samples for " + key);
         index.set(key,template);

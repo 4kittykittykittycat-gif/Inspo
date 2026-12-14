@@ -19,6 +19,8 @@ import {checkFeatures} from "./feature_checks.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
+import {registryKeys,compareRegistries} from "./registry_check.mjs";
+import {placeTemplate} from "./attachments.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -31,14 +33,17 @@ const scratch = resolve(opt("scratch", outDir));
 const settle = Number(opt("settle", "12")) * 1000;
 const storage = args.includes("--storage");
 const profileStartup = args.includes("--profile-startup");
+const registryCheck = args.includes("--registry-check");
 const frames = args.includes("--frame-capture");
 const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
 const templateFile = opt("templates", "");
+const placedTemplate = opt("place-template","");
 const dismiss = opt("dismiss-screen", "");
 const experimentalWorld = args.includes("--experimental-world");
 if (dismiss && !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(dismiss)) throw Error("Use a simple GUI class name");
-if (templateFile && !visits.some(v=>v.kind==="structure")) throw Error("--templates requires a structure visit");
+if (templateFile && !placedTemplate && !visits.some(v=>v.kind==="structure"))
+    throw Error("--templates requires a structure visit or --place-template");
 const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
 const usesFile = opt("uses", "");
@@ -59,7 +64,7 @@ if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
 const play = storage || args.includes("--play");
 const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || !play)) throw Error("--wait-ticking needs --world-probe and --play");
-const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus);
+const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus || placedTemplate);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
@@ -106,6 +111,8 @@ for (const s of slugs) {
 }
 
 const templates = templateFile ? readTemplates(templateFile,jars) : null;
+if (placedTemplate && !templates?.index.get(placedTemplate)?.attachments?.length)
+    throw Error("--place-template requires an indexed template with legacy attachments");
 const log = []; const errors = []; const t0 = Date.now();
 let probe;
 if (worldProbe) {
@@ -123,9 +130,10 @@ const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false,
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
-    profileStartup:profileStartup || undefined,frames:frames || undefined,uses:uses.length ? uses : undefined,
+    profileStartup:profileStartup || undefined,registryCheck:registryCheck || undefined,
+    frames:frames || undefined,uses:uses.length ? uses : undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
-    scenario:scenario?.sha256,templates:templates?.check};
+    scenario:scenario?.sha256,templates:templates?.check,placedTemplate:placedTemplate || undefined};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
@@ -229,6 +237,14 @@ try {
 			if (snapshot.exceptionDetails) throw Error("Server evidence failed: " + snapshot.exceptionDetails.text);
 			if (snapshot.result.value) {
 				result.serverLoader = snapshot.result.value;
+				if (registryCheck) {
+					const expression = "("+registryKeys+")(globalThis.__minecraftEngineSite.engine.runtime)";
+					const client = await ev(expression);
+					const server = await raw("Runtime.evaluate",{returnByValue:true,expression},session);
+					if (server.exceptionDetails) throw Error("Server registry inspection failed: "+
+						(server.exceptionDetails.exception?.description || server.exceptionDetails.text));
+					result.registryCheck = compareRegistries(client,server.result.value);
+				}
 				return;
 			}
 		}
@@ -406,6 +422,7 @@ try {
 	result.enteredWorld = true;
 	await sleep(settle);
 	await captureLoaders();
+	if (registryCheck && !result.registryCheck) throw Error("Missing server registry inspection");
 	if (!await ev(inWorld)) throw new Error("Left world during the settling period");
 	await shot("world");
 
@@ -486,6 +503,7 @@ try {
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={})),
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
+				attachments:placedTemplate && (()=>placeTemplate(driver,placedTemplate,templates.index.get(placedTemplate),steps.attachments={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
 				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage,waitTicking))
 			});
@@ -571,6 +589,7 @@ try {
 	result.loaderFailures = ["client","server"].flatMap(side => result[side+"Loader"]
 		.filter(m => m.errors.length || m.missing.length)
 		.map(m => ({side, id:m.id, missing:m.missing, errors:m.errors})));
+	if (registryCheck && !result.registryCheck.matched) throw Error("Client and server numeric registries differ");
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
 		!result.entityFailures.length && !result.hookFailures.length &&
 		!result.workerCrashes.length && !result.packFailures.length && !result.shaderFailures.length &&

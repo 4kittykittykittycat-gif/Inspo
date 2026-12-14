@@ -100,6 +100,8 @@ For slow travel, add `--play --wait-ticking` to a run with observer 1.5 or later
 
 ### Travel between placed blocks
 
+Use `--registry-check` with any pack to compare item, block and entity type numeric IDs after joining. The probe reads the game tables in both processes, checks reverse lookups, and compares all slots, including their order. It retains counts, digests and up to 64 mismatches for each table. A disagreement fails the check even when the world opened.
+
 Pass `--route build/route.json` for a block that opens a name editor on placement and lists named destinations on use. A test case for the Exploration pack follows.
 
 ```json
@@ -108,7 +110,7 @@ Pass `--route build/route.json` for a block that opens a name editor on placemen
 
 ```sh
 node scripts/mod_engine/live_check.mjs --url "$url" --out build/travel --build travel-1 --name route \
-  --slugs waystones,balm --frame-capture --item minecraft:stick --route build/route.json
+  --slugs waystones,balm --frame-capture --registry-check --item minecraft:stick --route build/route.json
 ```
 
 The driver prepares floors and gives the player the blocks and experience. It places both endpoints in survival 16 blocks apart. It checks the cost, edits each name, clicks Save, and finds a uniquely labeled active button in the list. It checks the origin and destination on both sides of the connection, with no movement commands between selecting a destination and confirming arrival. The return trip must work after a save and rejoin. Inspect the list, the loaded blocks and both landings in the screenshots.
@@ -133,6 +135,18 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/animals --build 
 Commands prepare separate glass pens and give inputs to the survival player. The driver checks each pen was empty, aims at the actual floor, right-clicks, checks the cost of the egg and verifies the server spawn. It then checks the client render list, type, UUID, health, renderer and advancing ticks. Use of a name tag requires the crosshair on the same entity, a survival cost, a successful server selector and a synchronized name. Save and Quit, rejoin, then check each named animal and renderer again. Look at the screenshots and walk animation samples before reviewing movement. A renderer and a ticking entity alone cannot establish correct animation.
 
 ### Structures and dimensions
+
+The independent template reader also exports local attachment positions from older entity records. For a focused placement test use a small structure with a known frame or painting, and the same archives used to create the index. The following case uses the structure from the jungle village.
+
+```sh
+java -Xmx1g -cp "$MC_JAR:$GAME_LIBS/*" scripts/mod_engine/probe/TemplateSamples.java \
+  build/attachments.json build/visits/named-jars/terrain/t_and_t-*.jar
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/attachments --build attachments-1 \
+  --name library --slugs towns-and-towers --frame-capture --templates build/attachments.json \
+  --place-template kaisyn:village/sparse_jungle_polynesian/houses/sparse_jungle_cartographer_and_library_1
+```
+
+The driver uses the game's place command above the terrain. It requires the entities to be absent before placement, then present on the server, with the exact predicted attachment and contents on the client. The view faces each object. After saving and reopening, the type, position, direction, UUID and contents must agree. This checks template conversion and persistence. Natural generation still needs the separate structure visit below.
 
 The observer also reports the original template key, pivot and rotation of up to twelve single jigsaw pieces per valid start. Extract an independent sample index from the exact JARs for this pack. The named copies are in the previous run's output directory. Keep the JARs off the helper's classpath.
 

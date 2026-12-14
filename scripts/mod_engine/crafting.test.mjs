@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readRecipes,clickPlan,craftRecipes} from "./crafting.mjs";
+import {readRecipes,clickPlan,craftRecipes,waitForStack} from "./crafting.mjs";
 import {openWorkbench,useCraftedBlock} from "./workbench.mjs";
 
 test("crafting uses the actual hotbar and preserves shaped ingredient positions", () => {
@@ -34,6 +34,22 @@ test("a 3x3 station uses main inventory slots for all nine ingredients",()=>{
     for (const extra of [{table:false},{output:"test:material"},{eat:true},{toggle:{...toggle,after:"false"}},
         {place:false,toggle},{grid:[...grid,null]},{toggle:{...toggle,property:"open] "}}, {typo:true}])
         assert.throws(()=>readRecipes([{...request,...extra}]),/Invalid/);
+});
+
+test("crafted output can arrive across several frames but requires an empty cursor and exact slot",async t=>{
+    t.mock.timers.enable({apis:["Date"]});
+    const dest={index:37,slot:5,player:true};
+    const recipe={output:"test:tile",count:3};
+    const stack={id:recipe.output,count:3};
+    const sleep=async()=>t.mock.timers.tick(2000);
+    const steps=[{slots:[dest]},{slots:[dest],carried:stack},{slots:[{...dest,stack}]}];
+    assert.deepEqual(await waitForStack(async()=>steps.shift(),sleep,dest,recipe),stack);
+    assert.equal(steps.length,0);
+    const read=state=>waitForStack(async()=>state,sleep,dest,recipe);
+    await assert.rejects(read({slots:[{...dest,stack:{...stack,count:2}}]}),/Wrong crafted/);
+    await assert.rejects(read({slots:[{...dest,stack,slot:6}]}),/destination changed/);
+    await assert.rejects(read({slots:[dest],carried:{id:"test:other",count:3}}),/cursor/);
+    await assert.rejects(read({slots:[dest]}),/did not arrive/);
 });
 
 test("conflicting previews are never taken or credited, and later recipes still run",async t=>{

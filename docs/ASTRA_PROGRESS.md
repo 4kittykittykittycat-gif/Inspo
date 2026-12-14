@@ -235,6 +235,14 @@ javac -proc:none --release 25 -cp "$cp_game" -d "$dest/twin" \
 
 The modified data fixer twin passed the composition proof and matched the raw reconstruction. The world checks passed 61 cases. The translator, WebGPU, SIMD and site 14 engine pack checks passed. Both Java comparisons still matched 4,426 of 4,427 with the documented Unicode name deviation.
 
+### Current interaction checks
+
+Local-41 reached the snow pack but stopped during an inventory evaluation. The slab use remains unverified. Local-42 received an andesite waystone on the server. The selected slot in the failure screenshot shows a purple block. The player state never reported the expected ID. The new optional registry check compares ordered item, block and entity type IDs in the two runtimes.
+
+Local-43 on site 14 opened the workbench in the nine-mod building pack without the worker reset error. The preview showed three oak paths. The driver read the destination at a fixed 500 ms and reported it empty. The failure screenshot shows three paths in hotbar slot six. The revised driver waits for the exact result in the same slot with an empty cursor, then independently checks the server. It never repeats a click. Neither an early preview nor a late screenshot counts as a pass.
+
+The attachment check uses positions extracted from the original templates, verifies the actual entities both before and after saving, and is separate from the natural generation check. All 82 Node tests passed. See [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md#structures-and-dimensions).
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
