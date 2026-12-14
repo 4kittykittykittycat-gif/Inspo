@@ -1,0 +1,85 @@
+// Keep loader checks, single-target live runs and reviewed feature evidence separate.
+import {readFileSync, writeFileSync, existsSync} from "node:fs";
+import {join} from "node:path";
+import {parseArgs} from "node:util";
+import {createHash} from "node:crypto";
+
+const {values: args} = parseArgs({options: Object.fromEntries(
+    ["plans","live","build","reviews","out"].map(key => [key,{type:"string"}]))});
+if (!args.out || ((args.live || args.reviews) && !args.build))
+    throw Error("Supply --out and, for live runs or reviews, --build");
+const read = path => JSON.parse(readFileSync(path, "utf8"));
+const lock = readFileSync(new URL("corpus-26.3.lock.json", import.meta.url));
+const corpus = createHash("sha256").update(lock).digest("hex");
+const {targets, files} = JSON.parse(lock);
+const rows = new Map();
+const stages = ["classLoading","clientInit","serverInit","worldEntry","gameplay","multiMod"];
+for (const [project, t] of Object.entries(targets)) {
+    if (rows.has(t.slug)) throw Error("Duplicate target " + t.slug);
+    rows.set(t.slug, {project, rank:t.rank, slug:t.slug, plan:"untested",
+        ...Object.fromEntries(stages.map(k => [k,"untested"])), status:"untested"});
+}
+if (args.plans) {
+    const seen = new Set();
+    for (const plan of read(args.plans).results) {
+        const row = rows.get(plan.slug);
+        if (!row || row.rank !== plan.rank || seen.has(plan.slug) || typeof plan.plan !== "boolean")
+            throw Error("Invalid plan for " + plan.slug);
+        seen.add(plan.slug);
+        row.plan = plan.plan ? "passed" : "failed";
+        if (!plan.plan) {
+            row.status = "failed";
+            row.issues = plan.error || plan.issues;
+        }
+    }
+}
+if (args.live) for (const row of rows.values()) {
+    const path = join(args.live, row.slug + ".json");
+    if (!existsSync(path)) continue;
+    const run = read(path);
+    if (run.check?.build !== args.build || run.name !== row.slug ||
+            run.slugs?.length !== 1 || run.slugs[0] !== row.slug)
+        throw Error("Mismatched run " + path);
+    if (!run.finished) continue;
+    row.run = path;
+    row.smoke = run.ok ? "passed" : "failed";
+    if (run.error) row.error = run.error;
+    if (run.enteredWorld) row.worldEntry = "passed";
+    const target = targets[row.project];
+    const file = target.versions.map(v => files[v]).find(f => f.projectId === row.project);
+    const report = run.reports?.[file?.filename];
+    if (report?.[0] && report[1] === "active" && !run.dataOnly?.[file.filename])
+        row.clientActive = true;
+    // World entry alone says nothing about which entrypoints or features ran.
+    if (row.plan !== "failed") row.status = run.ok ? "partial" : "failed";
+}
+if (args.reviews) {
+    const reviews = read(args.reviews);
+    if (reviews.build !== args.build || reviews.corpus !== corpus)
+        throw Error("Review build or corpus mismatch");
+    for (const [slug, review] of Object.entries(reviews.targets)) {
+        const row = rows.get(slug);
+        if (!row || !review.evidence?.trim() || !review.observation?.trim())
+            throw Error("Missing target or evidence for " + slug);
+        for (const [key, value] of Object.entries(review.stages)) {
+            if (!stages.includes(key) || !["passed","failed","partial","blocked","inapplicable"].includes(value)
+                    || (["gameplay","worldEntry"].includes(key) && value === "inapplicable"))
+                throw Error("Invalid stage for " + slug + ": " + key);
+            row[key] = value;
+        }
+        row.review = {evidence:review.evidence, observation:review.observation};
+        const values = stages.map(k => row[k]);
+        if (row.plan === "failed" || row.smoke === "failed" || values.includes("failed")) row.status = "failed";
+        else if (values.includes("blocked")) row.status = "blocked";
+        else if (row.plan === "passed" && row.gameplay === "passed" && row.worldEntry === "passed" &&
+                 !values.includes("partial") && !values.slice(0,3).includes("untested")) row.status = "verified";
+        else row.status = "partial";
+    }
+}
+const results = [...rows.values()].sort((a,b) => a.rank-b.rank);
+const count = fn => results.filter(fn).length;
+const summary = {targets:rows.size, required:Math.ceil(rows.size * 0.99),
+    plansPassed:count(r => r.plan === "passed"), ...Object.fromEntries(
+        ["verified","partial","failed","blocked","untested"].map(s => [s,count(r => r.status === s)]))};
+writeFileSync(args.out, JSON.stringify({corpus, build:args.build || null, summary, results},null,2)+"\n");
+console.log(summary);

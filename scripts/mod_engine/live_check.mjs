@@ -4,6 +4,8 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
+import {travelTarget} from "./travel.mjs";
+
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
 const url = opt("url", "http://localhost:8264/");
@@ -268,11 +270,12 @@ try {
 			if (![x,z].every(Number.isInteger)) throw Error("Missing player position");
 			await chat("/gamemode creative");
 			await sleep(450);
-			const look = pitch => chat(`/tp @s ${x}.5 ${y} ${z}.5 0 ${pitch}`);
+			const target = travelTarget(x,y,z);
+			const look = pitch => chat(target.teleport(pitch));
 			const travelStart = Date.now();
 			steps.destination = [x,y,z];
 			await look(-90);
-			await waitEv(`(() => { const p=EaglerMods.getState().player; return p && Math.abs(p.x-${x})<2 && Math.abs(p.z-${z})<2; })()`, 60000, "arrival in new terrain");
+			await waitEv(target.arrived, 60000, "arrival in new terrain");
 			for (let retry=0;retry<15;retry++) {
 				if (await ask(`loaded ${x} ${y} ${z}`, 150000)) { steps.loaded = [x,y,z]; break; }
 				await sleep(600);
@@ -317,6 +320,13 @@ try {
 			await click(512,384);
 			await sleep(700);
 			await look(60);
+			steps.atDestination = await ask(target.atBlock);
+			if (!steps.atDestination) throw Error("Server position differs from placement platform");
+			await waitEv(`(() => {
+				const p = EaglerMods.getState().player;
+				return p && Math.hypot(p.x - ${x+0.5},p.y - ${y},p.z - ${z+0.5}) < 0.25;
+			})()`, 15000, "client position on platform");
+			steps.position = await ev("(({x,y,z}) => [x,y,z])(EaglerMods.getState().player)");
 			await sleep(1000);
 			await key("1","Digit1",49);
 			await sleep(250);
