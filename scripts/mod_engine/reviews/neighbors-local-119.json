@@ -1,0 +1,139 @@
+{
+  "build": "local-119",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-119/neighbors.json": "07bc4cfdc5f7f256fa0073f1820c957c2fb95c5bcd3a7b731aa5ce18ac6e3dda",
+    "build/pack-local-119/neighbors.log": "68b8ee952498ece9bff7930cbf9d02f192bf9cab3b4e599f712b50e334074f6c",
+    "build/pack-local-119/neighbors-pair-1-joined.jpg": "1928927c29394bf1010e36b420f4cfe2bc02fd6aad6a5f39b07c4ac6441616a4",
+    "build/pack-local-119/neighbors-pair-1-active.jpg": "57640ae89128c1d0120398c293a7670fba11b1d341935b3a7c87686b978b738a",
+    "build/pack-local-119/neighbors-pair-1-separated.jpg": "53303b49e94f80836d04d5775d803aa3f74525fac5718e9ff28dc9429c93bf38",
+    "build/pack-local-119/neighbors-pair-2-joined.jpg": "87b7c9970f07da11c27be9cb2d29642cc45f0e3b0b620cfde73d77083fc061f7",
+    "build/pack-local-119/neighbors-pair-2-separated.jpg": "858c1f0368ea60b5ecb5264195dae3fdbcaf29861152e1a3990416bacfeaa6b8",
+    "build/pack-local-119/neighbors-pair-3-joined.jpg": "03678e35b27c333d5e4f67561232d1cbf7d77d5d7681bebbeec70af4fb288f7d",
+    "build/pack-local-119/neighbors-pair-3-separated.jpg": "0cd9b73dbffad91535431abf6be07ec982e0115144d7e8bd90babdc2cb683554",
+    "build/pack-local-119/neighbors-pair-4-joined.jpg": "0c9a3592da4ee703e0ce9d90ecc524005d22dd9ec34b6582ba49b0784214997e",
+    "build/pack-local-119/neighbors-pair-4-separated.jpg": "bf9202da0c1a44809708165bce9e153f5805dafabe6a6043c7466bb5f3f7d37a"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-119",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "pairs": [
+      {
+        "item": "minecraft:oak_door",
+        "block": "minecraft:oak_door",
+        "toggle": "open"
+      },
+      {
+        "item": "minecraft:oak_fence",
+        "block": "diagonalfences:minecraft/oak_fence",
+        "diagonal": [
+          "north_west",
+          "south_east"
+        ]
+      },
+      {
+        "item": "minecraft:cobblestone_wall",
+        "block": "diagonalwalls:minecraft/cobblestone_wall",
+        "diagonal": [
+          "north_west",
+          "south_east"
+        ]
+      },
+      {
+        "item": "minecraft:glass_pane",
+        "block": "diagonalwindows:minecraft/glass_pane",
+        "diagonal": [
+          "north_west",
+          "south_east"
+        ]
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "collective": {
+      "evidence": "build/pack-local-119/neighbors.json",
+      "observation": "Both entrypoints ran in the browser and the main entrypoint ran on the server. The runtime reported that the client account-service target requested by MinecraftMixin is restricted. The pack failed the hook audit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "partial",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "blocked",
+        "multiMod": "failed"
+      }
+    },
+    "double-doors": {
+      "evidence": "build/pack-local-119/neighbors.json",
+      "observation": "One right click opened both oak doors. Both observed lower halves had open=true on the client and server, then closed with a second click. The pack failed the hook audit for its Collective dependency.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "diagonal-fences": {
+      "evidence": "build/pack-local-119/neighbors.json",
+      "observation": "The second oak fence produced northwest and southeast arms on opposite posts in both realms. Two connecting rails rendered and disappeared on removal. A floor tile also broke during cleanup. The pack failed the hook audit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "diagonal-walls": {
+      "evidence": "build/pack-local-119/neighbors.json",
+      "observation": "Two cobblestone wall blocks formed a rendered diagonal between their posts. The opposite connection properties agreed in both realms and reset on separation. The pack failed the hook audit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "diagonal-windows": {
+      "evidence": "build/pack-local-119/neighbors.json",
+      "observation": "Two glass panes gained opposing diagonal connections which were confirmed in both realms. Their shared top edge was visible. The isolated pane was difficult to see after separation. The pack failed the hook audit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}

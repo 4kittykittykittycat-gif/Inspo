@@ -21,9 +21,9 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-126 audit the best single distribution had **28 of 500 verified**, leaving 467 to reach the threshold. The audit covered 177 distinct targets with runs and 82 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 135 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-127 audit the best single distribution had **42 of 500 verified**, leaving 453 to reach the threshold. The audit covered 182 distinct targets with runs and 87 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 137 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
-Site 34 has digest `9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818`. On that site the district, terrain, overworld, display and configuration reviews cover 39 distinct targets. Of these, 11 remain partial. The frozen sweep includes timeouts under compilation and graphics load. For example, the Create World screen appeared in the log for Custom Villager Trades after the driver had already timed out. Count that run as failed until retested.
+Site 34 has digest `9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818`. On that site the district, terrain, overworld, display, configuration, builders and neighbors reviews cover 57 distinct targets. Of these, 15 remain partial and one failed the pack stage. The frozen sweep includes timeouts under compilation and graphics load. For example, the Create World screen appeared in the log for Custom Villager Trades after the driver had already timed out. Count that run as failed until retested.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -658,6 +658,16 @@ Local-118 made the first two recipes before losing mouse hover while opening inv
 In [local-113](../scripts/mod_engine/reviews/config-local-113.json), MaLiLib kept the edited action bar toggle after a complete page reload and world rejoin. Cherished Worlds retained the star and tooltip. The 32 bytes on disk matched the original save and the data read on restore. BetterDays advanced day time by 216 ticks in 108 client ticks and by 160 ticks in 80 server ticks. A backward packet correction preceded the measured client interval.
 
 Both shader warmups reported 185 compilations and one cached on demand. The report has no shader, loader, missing resource or data pack failures. No Mixins were dropped. The overloaded server warning and four frames per second under load remain relevant for NEON. The single deployment audit verified all three interactions and the complete distribution fingerprint.
+
+### Building and neighbor checks on site 34
+
+[Local-120](../scripts/mod_engine/reviews/builders-local-120.json) crafted, placed and removed fourteen different blocks from fourteen targets. Each recipe now records the occupied positions and ingredients before the player takes the output. The previously failed stone wall recipe consumed six stone and returned six walls. Both hinged panels opened and closed. The client and worker matched on 197,224 block states, 6,161 items, 5,752 blocks and 163 entity types.
+
+The window frame and glass rendered. The two unrelated warnings from local-65 recurred. Inspection of the locked archive confirmed that the window bar item texture was absent and that its gothic iron bar model lacked a particle slot. There were no shader failures, dropped or unverified Mixins. The run averaged eight game frames per second under concurrent load.
+
+[Local-119](../scripts/mod_engine/reviews/neighbors-local-119.json) tested paired doors and diagonal railings, walls and glass. The lower halves of both doors changed together on each click. The diagonal neighbors gained and lost the opposite properties in both realms. A floor tile broke during fence cleanup and the remaining glass was difficult to see in isolation.
+
+This pack earned **no verified targets**. The loader explicitly refused a Collective hook into the account service. The protected boundary remains in place. Ten corpus targets include this archive. The report records the failed pack stage for Collective and four partial feature checks. The class and entrypoint results alone cannot establish full support.
 
 ## Integration
 
