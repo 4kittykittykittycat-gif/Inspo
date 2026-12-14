@@ -122,6 +122,8 @@ Inspect the screenshots for changes in the HUD and lamp. This test alone cannot 
 
 ### Storage and crafting
 
+For `--storage` the driver finds two items absent from the player's inventory and verifies the starting counts of three and one. This keeps earlier withdrawals from being counted as control items when combining `--terminal` and `--storage`. The driver records both IDs and checks exact inventory totals after each move and after rejoining.
+
 The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.
 
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.

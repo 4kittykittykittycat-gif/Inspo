@@ -669,6 +669,12 @@ The window frame and glass rendered. The two unrelated warnings from local-65 re
 
 This pack earned **no verified targets**. The loader explicitly refused a Collective hook into the account service. The protected boundary remains in place. Ten corpus targets include this archive. The report records the failed pack stage for Collective and four partial feature checks. The class and entrypoint results alone cannot establish full support.
 
+### Combining inventory tests
+
+On site 34, local-126 crafted three recipes and ate the burger. The drawer kept the emeralds and the terminal returned seven amethyst shards after a reopen. The next test put another shard in the hotbar as a cabinet control and expected one in the entire inventory. The server correctly counted eight. The driver now chooses two items with zero holdings, checks the starting totals and still requires exact totals after each transfer. No gameplay credit for this interrupted run.
+
+Local-125 interrupted the equipment pack during the first crafting move. The browser stopped answering a read of the pointer lock for ten seconds while the server continued ticking. It left the ingredient in its original slot.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

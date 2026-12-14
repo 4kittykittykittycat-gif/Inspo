@@ -104,6 +104,25 @@ export async function wheelTransfer(driver,item,quantity,withdraw) {
     return {deltaY,...after};
 }
 
+// Other checks may already have recovered items from a different container.
+// Reserve two unused IDs before writing either slot. Keep the subsequent
+// whole-inventory totals exact so duplicate stacks are still detected.
+export async function prepareStorage({count,chat}) {
+    const total=id=>count("entity @s container.* "+id);
+    const unused=[];
+    for (const name of ["lapis_lazuli","amethyst_shard","flint","prismarine_shard","quartz","clay_ball"]) {
+        const id="minecraft:"+name;
+        if (await total(id)===0) unused.push(id);
+        if (unused.length===2) break;
+    }
+    if (unused.length!==2) throw Error("Need two distinct unused storage items");
+    const [item,control]=unused,quantity=3;
+    await chat("/item replace entity @s hotbar.7 with "+item+" "+quantity);
+    await chat("/item replace entity @s hotbar.6 with "+control);
+    if (await total(item)!==quantity || await total(control)!==1) throw Error("Unexpected initial storage counts");
+    return {item,quantity,control};
+}
+
 export async function storageRoundTrip(driver, position, block, evidence) {
     const {ask, count, shot, waitEv, sleep, press, screen} = driver;
     const at = position.join(" ");

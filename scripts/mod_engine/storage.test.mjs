@@ -2,7 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {screenProbe} from "./screen_probe.mjs";
-import {wheelSlots,wheelTransfer} from "./storage.mjs";
+import {prepareStorage,wheelSlots,wheelTransfer} from "./storage.mjs";
+
+test("cabinet controls do not collide with a previous terminal withdrawal",async()=>{
+    const owned=new Map([["minecraft:amethyst_shard",7]]);
+    const commands=[];
+    const driver={
+        count:async query=>owned.get(query.split(" ").at(-1)) || 0,
+        chat:async command=>{
+            const [,id,n]=/with (\S+)(?: (\d+))?$/.exec(command);
+            owned.set(id,Number(n||1));
+            commands.push(command);
+        }
+    };
+    assert.deepEqual(await prepareStorage(driver),
+        {item:"minecraft:lapis_lazuli",quantity:3,control:"minecraft:flint"});
+    assert.equal(owned.get("minecraft:amethyst_shard"),7);
+    assert.deepEqual(commands,["/item replace entity @s hotbar.7 with minecraft:lapis_lazuli 3",
+        "/item replace entity @s hotbar.6 with minecraft:flint"]);
+    await assert.rejects(prepareStorage({...driver,count:async()=>1}),/unused/);
+    assert.equal(commands.length,2);
+    await assert.rejects(prepareStorage({...driver,count:async()=>0}),/initial storage counts/);
+});
 
 const item = "test:gem";
 function menu(stored) {

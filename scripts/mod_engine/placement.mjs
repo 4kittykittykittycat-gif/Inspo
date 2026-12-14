@@ -1,5 +1,5 @@
 import {travelTarget, sampleTerrain, placementProbe} from "./travel.mjs";
-import {storageRoundTrip} from "./storage.mjs";
+import {prepareStorage,storageRoundTrip} from "./storage.mjs";
 import {travelLoaded} from "./visits.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
 
@@ -64,11 +64,7 @@ export async function testPlacement(driver,steps,blocks,biomes,storage,waitTicki
 		throw Error("Server has no clear placement platform");
 	steps.block = blocks.has(steps.item) ? steps.item : "minecraft:oak_planks";
 	await chat("/item replace entity @s hotbar.0 with " + steps.block);
-	if (storage) {
-		steps.storage = {item:"minecraft:lapis_lazuli", quantity:3, control:"minecraft:amethyst_shard"};
-		await chat("/item replace entity @s hotbar.7 with " + steps.storage.item + " " + steps.storage.quantity);
-		await chat("/item replace entity @s hotbar.6 with " + steps.storage.control);
-	}
+	if (storage) steps.storage=await prepareStorage(driver);
 	await look(-90);
 	await sleep(1700);
 	await click(512,384);
