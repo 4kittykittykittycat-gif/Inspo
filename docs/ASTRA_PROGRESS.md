@@ -265,6 +265,8 @@ Local-50 on site 18 completed all nine building recipes. Each survival output co
 
 On local-52, the cow, two species each from Naturalist and Promenade and their renderers all appeared. The server and client agreed on the names after applying five name tags. All five eggs and tags cost one each in survival. Four natural spawn attempts produced duplicate synced data ID 15 errors. The first pen failed the cow selector after reopening, 28 blocks away from the player. The next run will check the named animal, its UUID and the floor at each pen after its chunk is active, before and after the save.
 
+On [local-53](../scripts/mod_engine/reviews/exploration-local-53.json), the two compass menus reported Orchard at 14,88 and Village Plains at 16,400. The HUD agreed with the new server stack components in both cases. JEI showed three wheat producing bread. Three lapis placed in the backpack returned to the player's inventory after leaving and reopening the world. All 52,252 block state IDs matched. While starting the route check, the harness accepted the leftover nonempty control stack before the replacement arrived. The server and next screenshot showed the requested waystone. Keep all six cases partial until the full pack completes. The shared hand check now requires the selected slot, expected item and server confirmation before use.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

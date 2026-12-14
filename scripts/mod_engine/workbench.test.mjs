@@ -1,11 +1,31 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {selectionBoxes,aimAngles,aimAtShape} from "./workbench.mjs";
+import {selectionBoxes,aimAngles,aimAtShape,selectInput} from "./workbench.mjs";
 
 const at=[6,220,73], eye=[6.5,221.62,72.5];
 const steps=[[.5,.21,.25],[.5,.72,.78]];
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} differs from ${b}`);
+
+test("an old nonempty stack cannot confirm the new input",async()=>{
+    const item="example:gate",components='[minecraft:custom_name="Oak"]';
+    const driver={
+        chat:async cmd=>assert.equal(cmd,"/item replace entity @s hotbar.6 with "+item+components),
+        key:async key=>assert.equal(key,"7"),
+        waitEv:async expression=>{
+            const check=(selectedHotbarSlot,mainHand)=>runInNewContext(expression,{
+                EaglerMods:{getState:()=>({player:{selectedHotbarSlot,mainHand}})}
+            });
+            assert.equal(check(6,"minecraft:amethyst_shard"),false);
+            assert.equal(check(0,item),false);
+            return check(6,item);
+        },
+        ask:async condition=>condition==="items entity @s weapon.mainhand "+item
+    };
+    assert.equal(await selectInput(driver,item,components),item);
+    driver.ask=async()=>false;
+    await assert.rejects(selectInput(driver,item,components),/Server hand mismatch/);
+});
 
 test("a ray through an actual tread, a post, an open door or a rear wall hits its center",()=>{
     for (const [pos,centers] of [[at,steps],[at,[[.5,.5,.5]]],[at,[[.09,.5,.5]]],

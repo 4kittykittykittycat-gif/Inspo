@@ -1,5 +1,5 @@
 import {preparePlatform} from "./menus.mjs";
-import {aim,waitForClient} from "./workbench.mjs";
+import {aim,selectInput,waitForClient} from "./workbench.mjs";
 import {reopenWorld} from "./storage.mjs";
 import {travelLoaded} from "./visits.mjs";
 import {waitForTicking} from "./placement.mjs";
@@ -90,15 +90,12 @@ export async function checkPen(driver,entry,waitTicking) {
 }
 
 export async function animalCases(driver,cases,report,waitTicking=false) {
-    const {ask,chat,count,ev,key,press,shot,sleep,waitEv,worldMs}=driver;
+    const {ask,chat,count,ev,press,shot,sleep,waitEv,worldMs}=driver;
     await preparePlatform(driver,report);
     const [base,y,z]=report.platform;
     const snapshot=({type,center})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+")";
     const equip=async (id,components="")=>{
-        await chat("/item replace entity @s hotbar.6 with "+id+components);
-        await key("7","Digit7",55);
-        await waitEv("EaglerMods.getState().player.mainHand==="+JSON.stringify(id),20000,"holding "+id);
-        if (!await ask("items entity @s weapon.mainhand "+id)) throw Error("Wrong server hand");
+        await selectInput(driver,id,components);
         const quantity=()=>count("entity @s container.* "+id);
         const before=await quantity();
         if (before<1) throw Error("Missing "+id);

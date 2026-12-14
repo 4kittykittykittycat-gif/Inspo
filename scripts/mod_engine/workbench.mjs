@@ -22,6 +22,18 @@ export async function waitForClient(at,id,waitEv) {
         30000,"client block " + id);
 }
 
+// Selecting a slot can beat the server's replacement packet. A previous
+// test may already have a different stack in the same position.
+export async function selectInput(driver,item,components="",timeout=20000) {
+    await driver.chat("/item replace entity @s hotbar.6 with "+item+components);
+    await driver.key("7","Digit7",55);
+    const held=await driver.waitEv(`((p)=>p.selectedHotbarSlot===6 && p.mainHand===${JSON.stringify(item)} &&
+        p.mainHand)(EaglerMods.getState().player)`,timeout,"selecting "+item);
+    if (!await driver.ask("items entity @s weapon.mainhand "+item))
+        throw Error("Server hand mismatch for "+item);
+    return held;
+}
+
 export async function aim(driver,position,yaw,pitch,at) {
     const {chat,waitEv} = driver;
     const [x,y,z] = position;

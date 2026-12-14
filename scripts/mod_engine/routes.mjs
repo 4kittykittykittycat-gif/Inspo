@@ -1,7 +1,7 @@
 import {preparePlatform,menuPoint} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {reopenWorld} from "./storage.mjs";
-import {aim,waitForClient} from "./workbench.mjs";
+import {aim,selectInput,waitForClient} from "./workbench.mjs";
 
 export function readRoute(spec) {
     const simple = s=>typeof s==="string" && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(s);
@@ -60,15 +60,7 @@ export async function travelRoute(driver,spec,report) {
                 !await ask("block "+end.at.join(" ")+" minecraft:air")) throw Error("Missing clear landing pad");
         await waitForClient(floor,"minecraft:smooth_stone",waitEv);
         if (!await ask("entity @s[gamemode=survival]")) throw Error("Expected survival placement");
-        await chat("/item replace entity @s hotbar.6 with "+item);
-        await key("7","Digit7",55);
-        const held = "((p)=>p.selectedHotbarSlot===6 && p.mainHand && p.mainHand!=='minecraft:air' && p.mainHand)(EaglerMods.getState().player)";
-        end.clientHand = await waitEv(held,60000,"nonempty selected slot");
-        if (!await ask("items entity @s weapon.mainhand "+item)) throw Error("Wrong server hand");
-        if (end.clientHand!==item) {
-            await shot("wrong-item-"+end.name);
-            throw Error("Server has "+item+" but client has "+end.clientHand);
-        }
+        end.clientHand = await selectInput(driver,item,"",60000);
         end.before = await total();
         end.floor = await aim(driver,end.player,0,60,floor);
         await press("right",100);

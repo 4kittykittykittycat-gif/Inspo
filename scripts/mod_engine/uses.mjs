@@ -1,7 +1,7 @@
 import {preparePlatform} from "./menus.mjs";
 import {reopenWorld} from "./storage.mjs";
 import {placementProbe} from "./travel.mjs";
-import {aim,waitForClient} from "./workbench.mjs";
+import {aim,selectInput,waitForClient} from "./workbench.mjs";
 
 export function readUses(data) {
     if (!Array.isArray(data) || data.length < 1) throw Error("Expected a sequence of item uses");
@@ -24,7 +24,7 @@ export function readUses(data) {
 // Use items on one position in order. Command inputs are confined to setup
 // and observation. A server block transition and survival costs are required.
 export async function useSequence(driver,steps,report) {
-    const {ask,chat,count,ev,inWorld,key,press,shot,sleep,waitEv,worldMs} = driver;
+    const {ask,count,ev,inWorld,press,shot,sleep,waitEv,worldMs} = driver;
     await preparePlatform(driver,report);
     const [x,y,z] = report.platform;
     const at = report.at = [x,y,z+1];
@@ -37,11 +37,7 @@ export async function useSequence(driver,steps,report) {
         report.steps.push(entry);
         const prefix = "use-" + report.steps.length;
         if (await is(predicate)) throw Error("Target already matches " + predicate);
-        await chat("/item replace entity @s hotbar.6 with " + item);
-        await key("7","Digit7",55);
-        await waitEv(`((p)=>p.selectedHotbarSlot===6 && p.mainHand===${JSON.stringify(item)})(EaglerMods.getState().player)`,
-            20000,"selecting " + item);
-        if (!await ask("items entity @s weapon.mainhand " + item)) throw Error("Server hand mismatch");
+        entry.clientHand = await selectInput(driver,item);
         const total = ()=>count("entity @s container.* " + item);
         entry.before = await total();
         if (entry.before < 1) throw Error("Missing input stack");
