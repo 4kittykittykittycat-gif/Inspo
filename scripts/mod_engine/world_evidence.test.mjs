@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {generatedWorld,locateResult} from "./world_evidence.mjs";
+
+test("only valid server generation events contribute chunks and structure starts", () => {
+    const prefix = "22.8 [log] {W} [INFO] minecraft - [STDOUT]: ";
+    const chunk = "WEBCRAFT_CHUNK minecraft:overworld -4 5 test:woods 78 test:leaves";
+    const start = "WEBCRAFT_START minecraft:overworld -4 5 test:ruin 3 -58 62 80 -34 89 97";
+    const result = generatedWorld([prefix + chunk,prefix + chunk,prefix + start,prefix + start,
+        prefix + start.replace("3 -58","0 -58"), prefix + chunk.replace("78","oops"),
+        prefix + start.replace("62","100"), prefix + "[CHAT] " + chunk,
+        prefix.replace("{W} ","") + chunk.replace("woods","forest")]);
+    assert.deepEqual(result.biomes,["test:woods"]);
+    assert.equal(result.chunks.length,1);
+    assert.equal(result.chunks[0].x,-4);
+    assert.deepEqual(result.surfaces,["test:leaves"]);
+    assert.equal(result.structures.length,1);
+    assert.equal(result.structures[0].pieces,3);
+    assert.equal(result.invalid.length,3);
+    assert.equal(generatedWorld(["0.1 [log] {W} [JVM] " + chunk]).chunks.length,1);
+    assert.equal(generatedWorld(["Registered test:ruin"]).structures.length,0);
+});
+
+test("locate retains signed coordinates and resolves a tag to the found key", () => {
+    assert.deepEqual(locateResult("[CHAT] The nearest #test:forest (test:wood) is at [-32, 81, -49] (99 blocks away)"),
+        {id:"test:wood",x:-32,y:81,z:-49});
+    assert.deepEqual(locateResult("[CHAT] The nearest test:town is at [150, ~, -10] (99 blocks away)"),
+        {id:"test:town",x:150,y:null,z:-10});
+    assert.throws(() => locateResult("[CHAT] Could not find a structure of type test:town nearby"));
+});
+
+import {parseVisits, nearbyStart, travelLoaded} from "./visits.mjs";
+test("visits require a valid query, matching chunk or bounds, and matching dimension", () => {
+    assert.deepEqual(parseVisits("structure=#test:towns,biome=test:trees"),
+        [{kind:"structure",query:"#test:towns"},{kind:"biome",query:"test:trees"}]);
+    assert.throws(() => parseVisits("structure=test:town run say hi"));
+    const start = {dimension:"test:world",x:-8,z:3,bounds:[-142,64,32,-103,84,80],structure:"test:town"};
+    const events = {structures:[start]};
+    const loc = {x:-135,z:33,id:"test:town"};
+    assert.equal(nearbyStart(events,loc,"test:world"),start);
+    assert.equal(nearbyStart(events,loc,"minecraft:the_nether"),undefined);
+    assert.equal(nearbyStart(events,{...loc,x:-300},"test:world"),undefined);
+    assert.equal(nearbyStart(events,{...loc,id:"test:other"},"test:world"),undefined);
+});
+
+test("travel requires the integrated server to confirm the destination is loaded", async () => {
+    const commands = [];
+    let tries = 0;
+    const driver = {chat:cmd=>commands.push(cmd),waitEv:async()=>true,worldMs:5000,sleep:async()=>{},
+        ask:async cmd=>{commands.push(cmd);return ++tries === 3;}};
+    assert.deepEqual(await travelLoaded(driver,-2,180,-3,88),[-2,180,-3]);
+    assert.equal(commands[0],"/tp @s -1.5 180 -2.5 0 88");
+    assert.deepEqual(commands.slice(1),Array(3).fill("loaded -2 180 -3"));
+});

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "webcraft_world_probe",
+  "version": "1.1.0",
+  "name": "Webcraft World Probe",
+  "description": "Records generated chunk centers and valid structure starts for local gameplay tests.",
+  "environment": "*",
+  "entrypoints": { "main": ["webcraft.test.WorldProbe"] },
+  "depends": { "fabric-lifecycle-events-v1": "*", "minecraft": "26.3" }
+}

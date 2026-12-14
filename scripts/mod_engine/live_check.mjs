@@ -1,11 +1,15 @@
 // Live mod check: real engine + real jars in an isolated headless Chrome profile.
 // node scripts/mod_engine/live_check.mjs --url http://localhost:8264/ --slugs a,b --out <dir> [--name run1]
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import {loaderEvidence} from "./loader_evidence.mjs";
-import {travelTarget, sampleTerrain} from "./travel.mjs";
+import {loaderEvidence, logEvidence} from "./loader_evidence.mjs";
+import {testPlacement} from "./placement.mjs";
+import {generatedWorld} from "./world_evidence.mjs";
+import {parseVisits, visitWorld} from "./visits.mjs";
+import {craftRecipes,readRecipes} from "./crafting.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -16,8 +20,18 @@ const runName = opt("name", "run");
 const slugs = String(opt("slugs", "")).split(",").map((s) => s.trim()).filter(Boolean);
 const scratch = resolve(opt("scratch", outDir));
 const settle = Number(opt("settle", "12")) * 1000;
-const play = args.includes("--play");
-const interact = play || args.includes("--interact");
+const storage = args.includes("--storage");
+const worldProbe = opt("world-probe", "");
+const visits = parseVisits(opt("visit", ""));
+const recipesFile = opt("recipes", "");
+const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
+if (visits.length && !worldProbe) throw Error("--visit requires --world-probe for generation evidence");
+const requestedItem = opt("item", "");
+if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
+    throw Error("Invalid --item identifier");
+const play = storage || args.includes("--play");
+const interact = play || visits.length > 0 || recipes.length > 0 || args.includes("--interact");
+if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
 const chromePath = opt("chrome", process.env.CHROME_PATH || (process.platform === "win32"
     ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "chromium"));
@@ -47,12 +61,20 @@ for (const s of slugs) {
 }
 
 const log = []; const errors = []; const t0 = Date.now();
+let probe;
+if (worldProbe) {
+	const path = resolve(worldProbe);
+	if (!path.endsWith(".jar") || jars.some(file => basename(file) === basename(path)))
+		throw Error("Use a separate observer JAR");
+	probe = {file:basename(path),sha256:createHash("sha256").update(readFileSync(path)).digest("hex")};
+	jars.push(path);
+}
 const profile = mkdtempSync(join(scratch, "chrome-live-"));
 const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--headless=new",
 	"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--window-size=1024,900",
 	...(process.env.CHROME_FLAGS || "").split(" ").filter(Boolean), "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: "ignore" });
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
-result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play};
+result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
@@ -100,13 +122,13 @@ try {
 		for (const p of pending.values()) p.reject(new Error("Chrome connection closed"));
 		pending.clear();
 	});
-	const raw = (method, params = {}, sessionId) => new Promise((ok, no) => {
+	const raw = (method, params = {}, sessionId, timeout = 90000) => new Promise((ok, no) => {
 		if (ws.readyState !== WebSocket.OPEN) return no(new Error("Chrome connection closed"));
 		const id = next++;
 		const timer = setTimeout(() => {
 			pending.delete(id);
 			no(new Error("Timeout in " + method));
-		}, method === "Browser.close" ? 2000 : 90000);
+		}, method === "Browser.close" ? 2000 : timeout);
 		pending.set(id, {
 			resolve(value) { clearTimeout(timer); ok(value); },
 			reject(err) { clearTimeout(timer); no(err); }
@@ -123,8 +145,8 @@ try {
 	await send("Page.addScriptToEvaluateOnNewDocument", { source: "(function(){var W=window.Worker;window.Worker=function(u,o){var w=o===undefined?new W(u):new W(u,o);w.addEventListener('error',function(e){console.error('WORKER DIED '+String(u).slice(-40)+': '+e.message+' '+(e.filename||'')+':'+e.lineno+':'+e.colno);});return w;};window.Worker.prototype=W.prototype;})();" });
 	await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
 	await send("Emulation.setFocusEmulationEnabled", { enabled: true });
-	const ev = async (expression) => {
-		const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+	const ev = async (expression, timeout) => {
+		const r = await raw("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId, timeout);
 		if (r.exceptionDetails) { throw new Error("eval: " + (r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text)); }
 		return r.result.value;
 	};
@@ -171,7 +193,9 @@ try {
 					throw new Error(line.slice(0, 400));
 			}
 			let v;
-			try { v = await ev(expr); } catch { /* a navigation can replace the context */ }
+			try { v = await ev(expr,Math.max(1000,end-Date.now())); } catch (e) {
+				if (!/Execution context was destroyed|Cannot find context with specified id/.test(e.message)) throw e;
+			}
 			if (v) return v;
 			if (Date.now() > end) throw new Error("timeout waiting for " + what);
 			await sleep(250);
@@ -253,7 +277,8 @@ try {
 		steps.biomes = {count:biomes.length, sample:biomes.slice(0,12)};
 		steps.modBlocks = blocks.size;
 		steps.modItems = ids.length;
-		steps.item = ids.find(id => blocks.has(id)) || ids[0] || "minecraft:oak_planks";
+		steps.item = requestedItem || ids.find(id => blocks.has(id)) || ids[0] || "minecraft:oak_planks";
+		if (storage && !blocks.has(steps.item)) throw Error("Select a registered storage block with --item");
 		const chat = cmd => ev("EaglerMods.sendChat(" + JSON.stringify(cmd) + ")");
 		// Check the integrated server's inventory. A command submitted to chat is
 		// not evidence that its item was registered or arrived on the server.
@@ -272,12 +297,20 @@ try {
 		await key("Escape", "Escape", 27);
 		await waitEv(inWorld, 12000, "return from inventory");
 		steps.returned = true;
-		if (play) {
-			const ask = async (condition, timeout = 20000) => {
+		if (play || visits.length || recipes.length) {
+			const execute = async (condition, timeout = 20000) => {
 				const mark = log.length;
 				await chat("/execute if " + condition);
 				const response = await waitLog(/\[CHAT\] Test (passed|failed)/, timeout, condition, mark);
-				return log[response].includes("Test passed");
+				return log[response];
+			};
+			const ask = async (condition, timeout) => (await execute(condition, timeout)).includes("Test passed");
+			const count = async condition => {
+				const line = await execute("items " + condition);
+				if (line.includes("Test failed")) return 0;
+				const match = line.match(/Test passed\. Count: ([0-9]+)/);
+				if (!match) throw Error("Expected server item count, got " + line);
+				return Number(match[1]);
 			};
 			const press = async (button, hold) => {
 				for (const type of ["mousePressed","mouseReleased"]) {
@@ -286,97 +319,11 @@ try {
 					await sleep(type === "mousePressed" ? hold : 800);
 				}
 			};
-			// Travel to a fresh chunk in this disposable world, wait for the
-			// client and server to agree on the position, then use real mouse input.
-			const [x,z] = await ev("(() => { const p = EaglerMods.getState().player; return [Math.floor(p.x) + 768, Math.floor(p.z) + 768]; })()");
-			const y = 220;
-			if (![x,z].every(Number.isInteger)) throw Error("Missing player position");
-			await chat("/gamemode creative");
-			await sleep(450);
-			const target = travelTarget(x,y,z);
-			const look = pitch => chat(target.teleport(pitch));
-			const travelStart = Date.now();
-			steps.destination = [x,y,z];
-			await look(-90);
-			await waitEv(target.arrived, 60000, "arrival in new terrain");
-			for (let retry=0;retry<15;retry++) {
-				if (await ask(`loaded ${x} ${y} ${z}`, 150000)) { steps.loaded = [x,y,z]; break; }
-				await sleep(600);
-			}
-			if (!steps.loaded) throw Error("Server did not load the destination chunk");
-			phase("travel", travelStart);
-			// Query generated terrain through the same public Java methods used
-			// by mods, then check a sample against the integrated server.
-			if (biomes.length) {
-				const until = Date.now()+60000;
-				let terrain;
-				do {
-					terrain = await ev("(" + sampleTerrain + ")(" + x + "," + z + ")");
-					if (!steps.initialTerrain) steps.initialTerrain = terrain;
-					if (!terrain.pending) break;
-					await sleep(800);
-				} while (Date.now() < until);
-				steps.observed = terrain.observed;
-				steps.biomeSamples = terrain.samples;
-				steps.unloadedSamples = terrain.pending;
-				if (!terrain.samples) throw Error("Client did not receive the destination terrain");
-				const sample = steps.observed.find(([name]) => biomes.includes(name)) || steps.observed[0];
-				if (!sample || !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(sample[0])) throw Error("No biome at destination");
-				steps.checkedBiome = sample;
-				steps.checkedModdedBiome = biomes.includes(sample[0]);
-				steps.biomeMatches = await ask("biome " + sample[1].join(" ") + " " + sample[0]);
-				if (!steps.biomeMatches) throw Error("Client and server biome checks disagreed");
-			}
-			await chat(`/fill ${x-3} ${y-1} ${z-3} ${x+3} ${y-1} ${z+3} minecraft:smooth_stone`);
-			await chat(`/fill ${x-2} ${y} ${z-2} ${x+2} ${y+3} ${z+2} minecraft:air`);
-			steps.block = blocks.has(steps.item) ? steps.item : "minecraft:oak_planks";
-			await chat("/item replace entity @s hotbar.0 with " + steps.block);
-			await look(-90);
-			await sleep(1700);
-			await click(512,384);
-			await sleep(700);
-			await look(60);
-			steps.atDestination = await ask(target.atBlock);
-			if (!steps.atDestination) throw Error("Server position differs from placement platform");
-			await waitEv(`(() => {
-				const p = EaglerMods.getState().player;
-				return p && Math.hypot(p.x - ${x+0.5},p.y - ${y},p.z - ${z+0.5}) < 0.25;
-			})()`, 15000, "client position on platform");
-			steps.position = await ev("(({x,y,z}) => [x,y,z])(EaglerMods.getState().player)");
-			await sleep(1000);
-			await key("1","Digit1",49);
-			const readHand = `(() => {
-				const p = EaglerMods.getState().player;
-				return {yaw:p.yaw,pitch:p.pitch,slot:p.selectedHotbarSlot,item:p.mainHand};
-			})()`;
-			steps.hand = await ev(readHand);
-			await waitEv(`((hand) => hand.slot === 0 && hand.item === ${JSON.stringify(steps.block)})(${readHand})`,
-				15000, "placement item in selected slot");
-			steps.hand = await ev(readHand);
-			steps.serverHeld = await ask("items entity @s weapon.mainhand " + steps.block);
-			if (!steps.serverHeld) throw Error("Server selected item differs from the client");
-			await press("right",90);
-			steps.placed = await ask(`block ${x} ${y} ${z+1} ${steps.block}`);
-			await key("9","Digit9",57);
-			await sleep(3800);
-			await key("F1","F1",112);
-			await sleep(550);
-			await shot("placed");
-			await key("F1","F1",112);
-			if (!steps.placed) throw Error("Server did not confirm placement of " + steps.block);
-			await press("right",100);
-			await sleep(700);
-			steps.blockScreen = await ev(SCREEN);
-			if (steps.blockScreen) {
-				await shot("block-screen");
-				await key("Escape","Escape",27);
-				await waitEv(inWorld,12000,"return from block screen");
-				await sleep(650);
-			}
-			await press("left",160);
-			steps.broken = await ask(`block ${x} ${y} ${z+1} minecraft:air`);
-			if (!steps.broken) throw Error("Server did not confirm block removal");
-			await waitEv(inWorld, 10000, "play after block removal");
+			const driver = {ev,chat,ask,count,key,click,shot,waitEv,sleep,press,screen:SCREEN,log,waitLog,phase,
+				inWorld,worldMs:+(process.env.WORLD_MS || 240000)};
+			if (recipes.length) await craftRecipes(driver,recipes,steps.recipes=[]);
+			if (visits.length) await visitWorld(driver,visits,steps.visits=[]);
+			if (play) await testPlacement(driver,steps,blocks,biomes,storage);
 		}
 		phase("interactions", t);
 	}
@@ -454,12 +401,13 @@ try {
 		if (result.dataOnly[name]) return !result.serverPacks.includes(result.dataOnly[name]);
 		return !report;
 	});
-	result.dropped = log.filter(line => /mixins left out [1-9]|mixin .*left out:|no hook for |could not be applied/i.test(line));
+	Object.assign(result,logEvidence(log));
 	if (!result.clientLoader || !result.serverLoader) throw Error("Missing live mod loader");
 	result.loaderFailures = ["client","server"].flatMap(side => result[side+"Loader"]
 		.filter(m => m.errors.length || m.missing.length)
 		.map(m => ({side, id:m.id, missing:m.missing, errors:m.errors})));
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
+		!result.workerCrashes.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
 		!result.server.sitesWrong.length && !result.server.failed.length && !errors.length && await ev(inWorld);
@@ -472,7 +420,20 @@ try {
 	console.error("live_check " + runName + ": " + result.error);
 } finally {
 	try { await closeBrowser?.(); } catch { /* closing */ }
+	Object.assign(result,logEvidence(log));
 	result.errors = errors.length;
+	if (probe) {
+		result.generated = generatedWorld(log);
+		if (result.generated.invalid.length || !result.generated.chunks.length) {
+			result.ok = false;
+			result.error ||= "Missing or malformed server chunk generation events";
+			code = 1;
+		}
+	}
+	if (result.errors || result.workerCrashes.length || result.packFailures.length || result.dropped.length || result.shaderFailures.length) {
+		result.ok = false;
+		code = 1;
+	}
 	const norm = (x) => x.replace(/^[0-9.]+ /, "").replace(/\b\d{3,}\b/g, "#").slice(0, 400);
 	const tally = (list) => { const c = new Map(); for (const x of list) { const k = norm(x); c.set(k, (c.get(k) || 0) + 1); } return [...c].sort((a, b) => b[1] - a[1]).slice(0, 60); };
 	result.errorSamples = tally(errors.filter((x) => !/FakeClass\.fakeMethod|^\s+at /.test(x)));

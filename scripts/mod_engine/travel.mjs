@@ -14,7 +14,7 @@ export function travelTarget(x, y, z) {
 // This function also runs inside Chromium. ClientLevel.hasChunk always returns true in
 // 26.3. Query the actual cache without requesting an empty chunk. Biome interpolation
 // can cross a chunk boundary, so check the two quart positions on each axis.
-export function sampleTerrain(x, z, radius = 32, r = globalThis.__minecraftEngineSite.engine.runtime) {
+export function sampleTerrain(x, z, radius = 32, r = globalThis.__minecraftEngineSite.engine.runtime, y = 80) {
     const mc = "net/minecraft/client/Minecraft";
     const client = r.invokeStatic(mc, "getInstance", "()L" + mc + ";", []);
     const level = r.getField(client, mc, "level", "Lnet/minecraft/client/multiplayer/ClientLevel;");
@@ -28,7 +28,7 @@ export function sampleTerrain(x, z, radius = 32, r = globalThis.__minecraftEngin
         return loaded.get(key);
     }
     for (let dx = -radius; dx <= radius; dx += 8) for (let dz = -radius; dz <= radius; dz += 8) {
-        const at = [x + dx, 80, z + dz];
+        const at = [x + dx, y, z + dz];
         const xs = [(at[0]-2)>>4, (at[0]+2)>>4];
         const zs = [(at[2]-2)>>4, (at[2]+2)>>4];
         if (!xs.every(cx => zs.every(cz => ready(cx, cz)))) {
@@ -45,4 +45,30 @@ export function sampleTerrain(x, z, radius = 32, r = globalThis.__minecraftEngin
         samples++;
     }
     return {samples, pending, observed:[...found]};
+}
+
+// The mod API may cache the last tick's camera angles. Inspect the actual hit
+// result used for the next click and the containing render section separately.
+export function placementProbe(x,y,z,r = globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc = "net/minecraft/client/Minecraft";
+    const blockPos = "Lnet/minecraft/core/BlockPos;";
+    const client = r.invokeStatic(mc, "getInstance", "()L" + mc + ";", []);
+    const hit = r.getField(client, mc, "hitResult", "Lnet/minecraft/world/phys/HitResult;");
+    const call = (obj, method, desc, args = []) => r.invokeVirtual(obj,method,desc,args);
+    let target = null;
+    if (hit && r.isInstanceOf(hit,"net/minecraft/world/phys/BlockHitResult")) {
+        // A miss also has a BlockHitResult and a position.
+        const type = call(hit,"getType","()Lnet/minecraft/world/phys/HitResult$Type;");
+        if (String(call(type,"name","()Ljava/lang/String;")) === "BLOCK") {
+            const pos = call(hit,"getBlockPos","()" + blockPos);
+            target = ["getX","getY","getZ"].map(method => call(pos,method,"()I"));
+        }
+    }
+    const renderer = r.getField(client,mc,"levelRenderer","Lnet/minecraft/client/renderer/LevelRenderer;");
+    const area = call(renderer,"viewArea","()Lnet/minecraft/client/renderer/ViewArea;");
+    const point = r.invokeStatic("net/minecraft/core/BlockPos","containing","(DDD)" + blockPos,[x,y,z]);
+    const section = area && call(area,"getRenderSectionAt","(" + blockPos + ")Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;",[point]);
+    const mesh = section && call(section,"getSectionMesh","()Lnet/minecraft/client/renderer/chunk/SectionMesh;");
+    const layers = !!mesh && !!r.invokeInterface(mesh,"net/minecraft/client/renderer/chunk/SectionMesh","hasRenderableLayers","()Z",[]);
+    return {target, layers};
 }

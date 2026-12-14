@@ -28,3 +28,18 @@ export function loaderEvidence(runtime) {
             errors:mod.errors.map(String)};
     });
 }
+
+// A later successful world open can mask an earlier failure or a recovery that
+// removed data. Keep the original messages even when the driver stops early.
+export function logEvidence(lines) {
+    const select = pattern => lines.filter(line => pattern.test(line));
+    return {
+        dropped:select(/mixins left out [1-9]|mixin .*left out:|no hook for |could not be applied/i),
+        retries:select(/fit Mojang's bodies, not the port's/),
+        workerCrashes:select(/\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/),
+        packFailures:select(/\[26\.3-server\] (?:isolating incompatible|skipping incompatible|partial mod data pack recovery failed|vanilla prewarm failed|pre-warmed stem reuse failed)/),
+        missingResources:select(/\[WARN\].*(?:missing texture|missing model|unable to load model|missing sprite|missing sound|could not find resource)/i),
+        shaderFailures:select(/(?:\[ERROR\]|\[error\]|\[uncaught\]).*(?:shader|pipeline|glsl|wgsl)/i),
+        shaderWarmup:select(/Shader Loader eager:|Lazy shader warmup complete:/)
+    };
+}

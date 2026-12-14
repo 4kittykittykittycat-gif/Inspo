@@ -1,0 +1,50 @@
+// Parse only emissions from the server worker, not chat, client logs or registry
+// listings. A valid start and placed blocks are separate kinds of evidence.
+export function generatedWorld(lines) {
+    const chunks = new Map(), starts = new Map();
+    const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
+    const invalid = [];
+    for (const line of lines) {
+        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START) (.+)$/);
+        if (!match) continue;
+        const [dimension,cx,cz,key,...tail] = match[2].trim().split(/\s+/);
+        const x = Number(cx), z = Number(cz);
+        if (!id.test(dimension) || !Number.isSafeInteger(x) || !Number.isSafeInteger(z) || !id.test(key)) {
+            invalid.push(line);
+            continue;
+        }
+        const position = dimension + " " + x + " " + z;
+        if (match[1] === "WEBCRAFT_CHUNK") {
+            const [height, surface] = tail;
+            if (tail.length !== 2 || !Number.isSafeInteger(Number(height)) || !id.test(surface)) {
+                invalid.push(line);
+                continue;
+            }
+            chunks.set(position, {dimension, x, z, biome:key, height:Number(height), surface});
+        } else {
+            const [pieces,...bounds] = tail.map(Number);
+            if (tail.length !== 7 || ![pieces,...bounds].every(Number.isSafeInteger) || pieces <= 0 ||
+                bounds.slice(0,3).some((min,i) => min > bounds[3+i])) {
+                invalid.push(line);
+                continue;
+            }
+            starts.set(position + " " + key,{dimension,x,z,structure:key,pieces,bounds});
+        }
+    }
+    const generated = [...chunks.values()];
+    return {
+        chunks:generated,
+        biomes:[...new Set(generated.map(c => c.biome))].sort(),
+        surfaces:[...new Set(generated.map(c => c.surface))].sort(),
+        structures:[...starts.values()],
+        invalid
+    };
+}
+
+export function locateResult(line) {
+    const match = line.match(/\[CHAT\] The nearest (.+?) is at \[(-?\d+),\s*(~|-?\d+),\s*(-?\d+)\]/);
+    if (!match) throw Error("Locate did not find a destination: " + line);
+    const key = match[1].match(/\(([a-z0-9_.-]+:[a-z0-9_./-]+)\)$/)?.[1] || match[1];
+    if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(key)) throw Error("Missing registry key in " + line);
+    return {id:key,x:Number(match[2]),y:match[3] === "~" ? null : Number(match[3]),z:Number(match[4])};
+}

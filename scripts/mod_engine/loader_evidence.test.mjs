@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {loaderEvidence} from "./loader_evidence.mjs";
+import {loaderEvidence, logEvidence} from "./loader_evidence.mjs";
 
 test("loader evidence distinguishes registered classes, definitions and completed entrypoints", () => {
     const definedClasses = new Map([["Example",{parsed:{},_ownerModId:"one",_sourceJar:"one.jar"}],
@@ -23,4 +23,23 @@ test("loader evidence distinguishes registered classes, definitions and complete
     assert.equal(server.missing.length,0);
     assert.equal(server.expected.server,1);
     assert.equal(server.expected.client,undefined);
+});
+
+test("recovered worlds retain prewarm failures, data pack loss and crashes", () => {
+    const events = logEvidence([
+        "[mods] server 2000 ms: started with 42 mod(s), 0 config file(s), mixins left out 0",
+        "[26.3-server] vanilla prewarm failed (missing tag); will load on demand",
+        "[26.3-server] skipping incompatible auto-attached mod data pack(s) after registry error: [example]",
+        "[26.3-server] isolating incompatible mod data pack(s) after registry error: [other]",
+        "[gone] Target.detachedFromTarget",
+        "[gone] Inspector.targetCrashed",
+        "[WARN] minecraft - Missing texture references in model example:block/cable:",
+        "[ERROR] minecraft - Shader compile error",
+        "[INFO] minecraft - Lazy shader warmup complete: 3 compiled",
+        "[mods] Mixins into Example fit Mojang's bodies, not the port's, for foo",
+        "[mods] server 2000 ms: started with 42 mod(s), 0 config file(s), mixins left out 1"
+    ]);
+    assert.equal(events.packFailures.length,3);
+    for (const k of ["workerCrashes","dropped","missingResources","shaderFailures","shaderWarmup","retries"])
+        assert.equal(events[k].length,1,k);
 });

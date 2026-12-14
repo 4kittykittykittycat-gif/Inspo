@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {travelTarget, sampleTerrain} from "./travel.mjs";
+import {travelTarget, sampleTerrain, placementProbe} from "./travel.mjs";
 
 test("travel, arrival and placement reference the same block across zero", () => {
     for (const x of [-812,-1,0,807]) for (const z of [-919,-1,0,1000]) {
@@ -44,4 +44,24 @@ test("sampling never treats an absent client chunk as a biome", () => {
     const result = sample();
     assert.equal(result.samples,1);
     assert.equal(result.observed[0][0],"minecraft:plains");
+});
+
+test("a miss is not a block hit, and an empty section is not rendered", () => {
+    const hit = {getType:{name:"MISS"}, getBlockPos:{getX:-1,getY:219,getZ:18}};
+    const mesh = {hasRenderableLayers:false};
+    const renderer = {viewArea:{getRenderSectionAt:{getSectionMesh:mesh}}};
+    const rt = {
+        invokeStatic: () => ({}),
+        getField: (obj,owner,key) => key === "hitResult" ? hit : renderer,
+        isInstanceOf: () => true,
+        invokeVirtual: (obj,method) => obj[method],
+        invokeInterface: (obj,owner,method) => obj[method]
+    };
+    const inspect = () => runInNewContext(`(${placementProbe})(-1,219,18,rt)`,{rt});
+    assert.equal(inspect().target,null);
+    assert.equal(inspect().layers,false);
+    hit.getType.name = "BLOCK";
+    mesh.hasRenderableLayers = true;
+    assert.deepEqual([...inspect().target],[-1,219,18]);
+    assert.equal(inspect().layers,true);
 });

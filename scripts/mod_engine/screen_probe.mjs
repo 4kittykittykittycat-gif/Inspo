@@ -1,0 +1,105 @@
+// Read the current screen through the Java bridge. Use the returned coordinates
+// for real mouse input. Never change slot, cursor or menu state from the probe.
+export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc = "net/minecraft/client/Minecraft";
+    const gui = "net/minecraft/client/gui/";
+    const base = gui + "screens/Screen";
+    const playerMenu = gui + "screens/inventory/AbstractContainerScreen";
+    const widget = gui + "components/AbstractWidget";
+    const stackType = "Lnet/minecraft/world/item/ItemStack;";
+    const slotType = "net/minecraft/world/inventory/Slot";
+    const client = r.invokeStatic(mc, "getInstance", "()L" + mc + ";", []);
+    const view = r.getField(client, mc, "gui", "L" + gui + "Gui;");
+    const call = (obj, method, desc, args = []) => r.invokeVirtual(obj, method, desc, args);
+    const screen = call(view, "screen", "()L" + base + ";");
+    if (!screen) return null;
+    const width = r.getField(screen, base, "width", "I");
+    const height = r.getField(screen, base, "height", "I");
+    if (!width || !height) return null;
+    const center = (x,y) => [Math.round(x * innerWidth / width), Math.round(y * innerHeight / height)];
+    function label(component) {
+        return String(r.invokeInterface(component, "net/minecraft/network/chat/Component", "getString", "()Ljava/lang/String;", []));
+    }
+    const info = {width, height, title:label(call(screen, "getTitle", "()Lnet/minecraft/network/chat/Component;"))};
+    function button(b) {
+        if (!b || !r.getField(b, widget, "visible", "Z")) return null;
+        const x = call(b, "getX", "()I") + call(b, "getWidth", "()I") / 2;
+        const y = call(b, "getY", "()I") + call(b, "getHeight", "()I") / 2;
+        const message = call(b, "getMessage", "()Lnet/minecraft/network/chat/Component;");
+        return {label:message ? label(message) : "",
+            active:!!r.getField(b, widget, "active", "Z"), point:center(x,y)};
+    }
+    if (mode === "pause") {
+        const b = r.getField(screen, gui + "screens/PauseScreen", "disconnectButton", "L" + gui + "components/Button;");
+        return {...info, disconnect:button(b)};
+    }
+    if (mode === "worlds") {
+        const owner = gui + "screens/worldselection/SelectWorldScreen";
+        const list = r.getField(screen, owner, "list", "L" + gui + "screens/worldselection/WorldSelectionList;");
+        const entries = call(list, "children", "()Ljava/util/List;");
+        const size = r.invokeInterface(entries, "java/util/List", "size", "()I", []);
+        if (!size) return null;
+        const first = r.invokeInterface(entries, "java/util/List", "get", "(I)Ljava/lang/Object;", [0]);
+        if (!r.isInstanceOf(first, gui + "screens/worldselection/WorldSelectionList$WorldListEntry")) return null;
+        const x = call(list, "getRowLeft", "()I") + call(list, "getRowWidth", "()I") / 2;
+        const y = (call(list, "getRowTop", "(I)I", [0]) + call(list, "getRowBottom", "(I)I", [0])) / 2;
+        const b = r.getField(screen, owner, "playWorldButton", "L" + gui + "components/Button;");
+        return {...info, size, first:call(first, "getLevelName", "()Ljava/lang/String;"), point:center(x,y), play:button(b),
+            entry:[call(first,"getX","()I"),call(first,"getContentYMiddle","()I")],scale:[innerWidth/width,innerHeight/height]};
+    }
+    if (mode === "buttons" || mode === "tooltips") {
+        const children = call(screen, "children", "()Ljava/util/List;");
+        const size = r.invokeInterface(children, "java/util/List", "size", "()I", []);
+        const buttons = [], tooltips = [];
+        for (let i = 0; i < size; ++i) {
+            const b = r.invokeInterface(children, "java/util/List", "get", "(I)Ljava/lang/Object;", [i]);
+            if (r.isInstanceOf(b, widget)) {
+                if (mode === "tooltips") {
+                    // Widgets may keep a tooltip in a field hiding AbstractWidget.tooltip.
+                    const holder = r.getField(b,r._getClassName(b),"tooltip","L" + gui + "components/WidgetTooltipHolder;");
+                    const tip = holder && call(holder,"get","()L" + gui + "components/Tooltip;");
+                    const text = tip && r.getField(tip,gui + "components/Tooltip","message","Lnet/minecraft/network/chat/Component;");
+                    if (text) tooltips.push(label(text));
+                } else {
+                    const item = button(b);
+                    if (item) buttons.push(item);
+                }
+            }
+        }
+        return {...info, buttons, tooltips};
+    }
+    if (mode !== "slots") throw Error("Unknown screen probe " + mode);
+    if (!r.isInstanceOf(screen, playerMenu)) throw Error("Not a container screen");
+    const player = r.getField(client, mc, "player", "Lnet/minecraft/client/player/LocalPlayer;");
+    const inventory = call(player, "getInventory", "()Lnet/minecraft/world/entity/player/Inventory;");
+    const menu = call(screen, "getMenu", "()Lnet/minecraft/world/inventory/AbstractContainerMenu;");
+    const slots = r.getField(menu, "net/minecraft/world/inventory/AbstractContainerMenu", "slots", "Lnet/minecraft/core/NonNullList;");
+    const size = call(slots, "size", "()I");
+    const left = r.getField(screen, playerMenu, "leftPos", "I");
+    const top = r.getField(screen, playerMenu, "topPos", "I");
+    function stack(s) {
+        if (call(s, "isEmpty", "()Z")) return null;
+        const item = call(s, "getItem", "()Lnet/minecraft/world/item/Item;");
+        return {id:String(call(item, "toString", "()Ljava/lang/String;")), count:call(s, "getCount", "()I")};
+    }
+    const entries = [];
+    for (let i = 0; i < size; ++i) {
+        const slot = call(menu, "getSlot", "(I)L" + slotType + ";", [i]);
+        if (!call(slot, "isActive", "()Z")) continue;
+        const container = r.getField(slot, slotType, "container", "Lnet/minecraft/world/Container;");
+        const x = left + r.getField(slot, slotType, "x", "I") + 8;
+        const y = top + r.getField(slot, slotType, "y", "I") + 8;
+        entries.push({index:i, slot:call(slot, "getContainerSlot", "()I"), player:container === inventory,
+            point:center(x,y), stack:stack(call(slot, "getItem", "()" + stackType))});
+    }
+    return {...info, slots:entries, carried:stack(call(menu, "getCarried", "()" + stackType))};
+}
+
+export function transferSlots(menu, item, withdraw = false) {
+    if (menu.carried) throw Error("Cursor is not empty before transfer");
+    const from = menu.slots.find(s => s.player !== withdraw && s.stack?.id === item);
+    if (!from) throw Error("Missing source stack " + item);
+    const to = menu.slots.find(s => s.player === withdraw && !s.stack);
+    if (!to) throw Error("No empty destination slot");
+    return {from, to};
+}

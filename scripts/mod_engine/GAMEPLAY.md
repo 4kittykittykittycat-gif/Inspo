@@ -29,7 +29,38 @@ run_pack config malilib,cherished-worlds,betterdays
 node scripts/mod_engine/check_corpus.mjs --live --interact --gameplay-first --jobs 1 --settle 5 --url "$url" --out build/live-1 --build local-1
 ```
 
-## Last local results on December 13, 2026
+## Feature checks
+
+The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.
+
+For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.
+
+```json
+[
+  {"grid":["minecraft:acacia_log",null,"minecraft:acacia_fence"],"output":"mcwfurnitures:acacia_coffee_table"},
+  {"grid":["farmersdelight:cabbage_crate"],"output":"farmersdelight:cabbage","count":9},
+  {"grid":["minecraft:bread","farmersdelight:beef_patty"],"output":"moredelight:simple_hamburger","eat":true}
+]
+```
+
+Build the optional read-only Fabric observer with the same client, flattened library directory, loader and Fabric API used to prepare the engine. This adds a test archive outside the corpus. Its digest is recorded in the report. It listens for new chunks, valid structure starts and overworld ticks. It never requests a chunk or changes a block.
+
+```sh
+python3 scripts/mod_engine/probe/build.py --jar "$MC_JAR" --libraries "$GAME_LIBS" \
+  --fabric-loader "$FABRIC_LOADER_JAR" --fabric-api build/mod-engine/fabric-api.jar --out build/world-probe.jar
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/storage --build storage-1 --name homestead \
+  --slugs farmers-delight-refabricated,more-delight,appleskin,macaws-furniture,toms-storage,storagedrawers,mouse-tweaks \
+  --world-probe build/world-probe.jar --storage --item farmersdelight:acacia_cabinet
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build visits-1 --name terrain \
+  --slugs terralith,towns-and-towers,dungeons-and-taverns,natures-compass --world-probe build/world-probe.jar \
+  --visit 'biome=#terralith:reference/all_with_structures,structure=#nova_structures:nova_structures_overworld,structure=#towns_and_towers:town'
+```
+
+`--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
+
+See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
+
+## Earlier local results on December 13, 2026
 
 All 500 client and server plans passed against 517 distinct archives. The full live sweep is incomplete. A plan only checks the loader's selection. A live inventory check alone leaves recipes, rendering, terrain generation and other feature behavior unverified.
 
