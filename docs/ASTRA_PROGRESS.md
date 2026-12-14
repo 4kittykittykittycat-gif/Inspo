@@ -629,6 +629,14 @@ The generated crafter at 137,-1,151 now contained two iron chains in each of slo
 
 The samples independently show the color lookup in the border renderer and the Iceberg model renderer under the tooltip component. The numeric timer was obscured, and a distinct tool efficiency line and the persistent inventory overlay still need tests. Three config libraries loaded without an edit and reload check. Those six targets remain partial. Fabric API was already reviewed with the registry test in local-106.
 
+### Nine structure packs on site 34
+
+[Local-108](../scripts/mod_engine/reviews/overworld-local-108.json) reached all nine sites. The client and server agreed on six independent block checks per structure. The two previously damaged pots at 11,66,-14 and 14,83,-10 each retained mourner, sheaf, prize and shelter sherds in back, left, right and front order. The full log contained no decoration decode errors. All 64 ocean village center samples loaded and matched on this run.
+
+The two missing pink blocks under the crane correspond to the explicit air features at offsets -1 and -2 in the connected deepslate ore pool. At the witch village, the pillar and rule processors account for 13 of the 15 template differences. The last two positions involved vines and roots. The 31-piece village, wooden paths and raised buildings rendered in the swamp.
+
+Eight packs earned verification. ATI Structures remains partial. The inn matched 62 of 64 samples, but the game warned that the terrain pool was empty or missing. The locked archive lacks a matching pool file. This run averaged two game frames per second under concurrent load, with no real-time performance claim. The offline profile and Realms type warnings concern unavailable online features, outside these structure checks.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
