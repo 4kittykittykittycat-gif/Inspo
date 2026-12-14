@@ -55,6 +55,9 @@ const profileJoin = args.includes("--profile-join");
 const profileInteractions = args.includes("--profile-interactions");
 const profileServer = args.includes("--profile-server");
 const profileServerPlay = args.includes("--profile-server-play");
+const profileInterval = Number(opt("profile-us", 2000));
+if (!Number.isInteger(profileInterval) || profileInterval < 1000 || profileInterval > 100000)
+    throw Error("--profile-us requires a sampling interval from 1000 to 100000 microseconds");
 const eventListeners = args.includes("--event-listeners");
 const registryCheck = args.includes("--registry-check");
 const factories = args.includes("--check-factories");
@@ -462,10 +465,12 @@ try {
 	async function startProfile(label,session=sessionId) {
 		const request=(method,params)=>raw(method,params,session);
 		await request("Profiler.enable");
-		await request("Profiler.setSamplingInterval",{interval:2000});
+		await request("Profiler.setSamplingInterval",{interval:profileInterval});
 		await request("Profiler.start");
 		finishProfiles.push(async () => {
-			const {profile} = await request("Profiler.stop");
+			// Serializing long world generation traces can exceed the normal
+			// CDP timeout. Only the profile export gets the larger allowance.
+			const {profile} = await raw("Profiler.stop",{},session,240000);
 			await request("Profiler.disable");
 			const base = join(outDir, runName + "-" + label);
 			writeFileSync(base + ".cpuprofile", JSON.stringify(profile));
@@ -481,7 +486,7 @@ try {
 			const names=lookup.result.value;
 			writeFileSync(base + "-methods.json",JSON.stringify(names));
 			result[label==="startup"?"profile":label+"Profile"] = {
-				samples:profile.samples.length,translatedMethods:Object.keys(names).length};
+				intervalUs:profileInterval,samples:profile.samples.length,translatedMethods:Object.keys(names).length};
 		});
 	}
 	async function serverForProfile() {

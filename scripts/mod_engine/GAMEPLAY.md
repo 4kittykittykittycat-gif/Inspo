@@ -53,6 +53,8 @@ For a slow client initializer, add `--profile-startup`. The driver records a V8 
 
 Use `--profile-join` to include client work like ingredient and recipe registration that happens after the title screen. This captures a separate `-join.cpuprofile` from the Create World click until the player appears in the world or the check fails. You can enable both profiles on the same run.
 
+The default interval is 2,000 microseconds. Use `--profile-us 6000` on long generation runs to reduce sampling and export costs. Short calls may then go unsampled and cannot be claimed from the trace. Reports record the requested interval for each profile. The four-minute timeout for exporting a profile applies only to `Profiler.stop`.
+
 Use `--profile-server` for the integrated server during that same interval. It can run alongside the client profile. The driver locates the live server VM, samples it and looks up the method labels in that worker. Profiles and labels from different VMs are independent. For a review with a `serverMethods` list, include both the `-server.cpuprofile` and `-server-methods.json` digests. The auditor rejects a method seen only on the client. The samples can establish that a library ran during a feature test. The feature still needs separate gameplay evidence.
 
 Use `--profile-interactions` to sample the client from the first inventory check through the last requested interaction. Record `interactionMethods` with digests of `-interactions.cpuprofile` and `-interactions-methods.json`. An attributed method must occur on a sampled stack in that interval. This option requires interactions in one page lifetime because reloading resets the method labels.
