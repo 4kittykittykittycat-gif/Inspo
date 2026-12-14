@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-59 review the best single distribution had **13 of 500 verified**, leaving 482 to reach the threshold. The frozen local-1 sweep had 69 completed runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-59 review the best single distribution had **13 of 500 verified**, leaving 482 to reach the threshold. The frozen local-1 sweep has since reached 74 completed runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -344,6 +344,14 @@ The site fingerprint also matches local-54. Auditing both sets of raw evidence g
 Local-60 entered the second building world. The first grid returned four calcite bricks. The same archive declares both bricks and polished calcite for that exact pattern. A new fixture check rejects competing literal outputs across the selected archives, including horizontal mirrors, offsets and shapeless matches. The original nine inputs regenerated identically. The replacement uses six stone for a wall. The game recipes are unchanged.
 
 In that run the apple crate was crafted, placed and removed. The trapdoor also opened and closed. The stable door opened but the next use produced the height-limit message at Y 220. Its selection shape stays put while the visible model rotates. The driver sent a second identical teleport and accepted the old crosshair hit immediately. The 26.3 server rejects uses while awaiting acknowledgement of a position change and sends that same limit message. The driver now skips redundant teleports and checks the client view, server position and actual hit for new angles. A fresh run is required. No targets credited from local-60.
+
+### Library evidence
+
+A dependency review can now name translated methods observed during entry into a world. Record `methods` as a list of the exact Java names from the adjacent `-join-methods.json`. Include hashes of the name map and `-join.cpuprofile` in the review file manifest. The audit walks actual V8 samples through the calling frames, checks the reported sample and method counts and requires all named methods to be on sampled stacks. Sampling may miss short calls. An unobserved method cannot support a claim.
+
+Use `modules` for a classless archive that delegates its implementation to nested modules. Supply a list of distinct direct child IDs. Each must have classes defined from its own archive and complete all expected entrypoints on both sides. Any loading gap among the direct children invalidates the claim. Both forms require locked archive digests. Each review must still identify a real gameplay effect.
+
+All seven evidence, profile, compatibility and campaign tests passed. The fixtures reject a missing server module, a name that appears only in the translation map and a changed sample count.
 
 ## Integration
 

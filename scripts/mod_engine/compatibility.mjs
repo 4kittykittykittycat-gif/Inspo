@@ -4,6 +4,7 @@ import {join} from "node:path";
 import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
 import {auditFiles} from "./evidence.mjs";
+import {checkModules,sampledMethods} from "./runtime_proof.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
 
 const {values: args} = parseArgs({options: {
@@ -90,7 +91,8 @@ if (args.live) for (const row of rows.values()) {
 }
 // A review is a human decision. These checks only validate provenance and
 // reject claims which conflict with the corresponding live run.
-function auditReview(reports,review,row) {
+const profiles = new Map();
+function auditReview(reports,review,row,manifest) {
     const run = reports.get(review.evidence);
     const slug = row.slug;
     if (!run?.finished || run.check?.build !== args.build || !run.slugs?.includes(slug))
@@ -108,11 +110,39 @@ function auditReview(reports,review,row) {
         }
     }
     const file = input.versions.map(v=>files[v]).find(f=>f.projectId === row.project);
+    if (review.methods) {
+        const {methods} = review;
+        const prefix = review.evidence.replace(/\.json$/,"") + "-join";
+        const path = prefix + ".cpuprofile";
+        const names = reports.get(prefix + "-methods.json");
+        if (!run.archives || !run.check.profileJoin || !run.joinProfile || !Object.hasOwn(manifest,path) ||
+                !names || !Array.isArray(methods) || !methods.length || new Set(methods).size !== methods.length ||
+                methods.some(m=>typeof m!=="string" || !m.trim()))
+            throw Error("Missing join profile evidence for " + slug);
+        if (!profiles.has(path)) {
+            const profile = read(path);
+            if (profile.samples.length !== run.joinProfile.samples ||
+                    Object.keys(names).length !== run.joinProfile.translatedMethods)
+                throw Error("Profile metadata changed for " + slug);
+            profiles.set(path,sampledMethods(profile,names));
+        }
+        for (const method of methods)
+            if (!profiles.get(path).has(method)) throw Error("Method absent from samples " + method);
+    }
+    if (review.modules && (!run.archives || !Array.isArray(review.modules)))
+        throw Error("Nested module claims require locked archive digests and a module list");
     let loaded = false;
     for (const side of ["client","server"]) {
-        const mod = run[side+"Loader"]?.find(m=>!m.parent && m.file === file?.filename);
+        const loader = run[side+"Loader"];
+        const mod = loader?.find(m=>!m.parent && m.file === file?.filename);
         if (mod?.archiveChecked && mod.defined > 0) loaded = true;
         const stage = row[side+"Init"];
+        if (review.modules) {
+            if (stage !== "passed") throw Error("Require nested entrypoint evidence on both sides");
+            checkModules(mod,loader,review.modules);
+            loaded = true;
+            continue;
+        }
         if (stage === "passed" && (!mod?.ran.length || mod.missing.length || mod.errors.length))
             throw Error("Unconfirmed " + side + " initialization for " + slug);
         if (stage === "inapplicable" && (mod ? Object.keys(mod.expected).length :
@@ -144,8 +174,9 @@ if (args.reviews) {
                 throw Error("Review contradicts failed " + key + " for " + slug);
             row[key] = value;
         }
-        if (reports) auditReview(reports,review,row);
-        row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports};
+        if (reports) auditReview(reports,review,row,reviews.files);
+        row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports,
+            modules:review.modules,methods:review.methods};
         const values = stages.map(k => row[k]);
         if (row.plan === "failed" || row.smoke === "failed" || values.includes("failed")) row.status = "failed";
         else if (values.includes("blocked")) row.status = "blocked";

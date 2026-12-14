@@ -109,6 +109,41 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     supplied({...data,serverPacks:["resources"]});
     assert.equal(audit().summary.verified,1);
     stages.classLoading = stages.clientInit = stages.serverInit = "passed";
+    const archives = Object.fromEntries(lock.targets[results[0].project].versions.map(v => {
+        const {filename,sha256} = lock.files[v];
+        return [filename,sha256];
+    }));
+    const root = {...resource,id:"bundle",registered:0};
+    const child = {...mod,id:"child",parent:"bundle",file:"child.jar",registered:1};
+    const bundle = {...pack,archives,clientLoader:[root,child],serverLoader:[root,child]};
+    const claim = review.targets[slug];
+    claim.modules = ["child"];
+    supplied(bundle);
+    assert.equal(audit().summary.verified,1);
+    supplied({...bundle,serverLoader:[root]});
+    assert.throws(audit,/Unconfirmed nested module/);
+    supplied({...bundle,archives:undefined});
+    assert.throws(audit,/require locked archive digests/);
+    delete claim.modules;
+    const profiled = {...pack,archives,check:{...pack.check,profileJoin:true},
+        joinProfile:{samples:1,translatedMethods:2}};
+    const attach = (key,data) => {
+        const file = save(key,data);
+        review.files[key] = createHash("sha256").update(readFileSync(file)).digest("hex");
+    };
+    supplied(profiled);
+    claim.methods = ["example/Helper.apply"];
+    const profile = {samples:[1],nodes:[{id:1,callFrame:{functionName:"jvm__1"}}]};
+    const raw = "build/pack-join.cpuprofile";
+    attach(raw,profile);
+    assert.throws(audit,/Missing join profile/);
+    attach("build/pack-join-methods.json",{jvm__1:"example/Helper.apply",jvm__2:"example/Helper.reset"});
+    assert.equal(audit().summary.verified,1);
+    claim.methods.push("example/Helper.reset");
+    assert.throws(audit,/Method absent/);
+    attach(raw,{...profile,samples:[1,1]});
+    assert.throws(audit,/Profile metadata changed/);
+    delete claim.methods;
     supplied(pack);
     stages.multiMod = "passed";
     assert.throws(audit,/No pack/);
