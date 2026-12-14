@@ -24,6 +24,20 @@ node scripts/mod_engine/check_class_pack.mjs --engine build/mod-engine --site bu
 node scripts/mod_engine/runtime_selfcheck.mjs --pack build/site/engine/engine-classes.wcp.gz
 ```
 
+The build reads the target JDK's public `java.compiler` APIs for Mixin and stores the referenced class files separately from the type checker signatures. It also generates a compact character name table from the same JDK. The translator decodes a page of explicit names on demand and creates the reverse index on the first lookup that needs it. The data travels in the game class pack. A legacy pack supports only synthesized block names.
+
+With JDK 25 on PATH, check both executable API behavior and the full range of character names. Use the same engine pack for the direct and fiber comparisons. The strict flag makes the historical character name deviation fail the run.
+
+```sh
+node scripts/mod_engine/probe/check_compiler.mjs --pack build/site/engine/mixin-classes.wcp.gz
+node scripts/mod_engine/probe/check_names.mjs --pack build/site/engine/engine-classes.wcp.gz
+node scripts/mod_engine/probe/check_collections.mjs
+node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engine-classes.wcp.gz
+node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engine-classes.wcp.gz --fiber
+```
+
+The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
+
 ### Check a local method in the class pack
 
 Both `local` and `local-port` in `engine.txt` keep a method out of the native call table. Use `local` to run its original bytecode. Use `local-port` for an implementation that must come from the browser build. PortPack rejects a missing browser body or an unmatched original overload for the latter. Test both the woven hook and the actual class pack after rebuilding.

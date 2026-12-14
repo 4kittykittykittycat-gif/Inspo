@@ -8,8 +8,9 @@
 //
 //   node scripts/jdk_parity_selfcheck.mjs [--jdk /path/to/jdk-25] [--release 21] [--only NumberSuite,TimeSuite] [--keep]
 //
-// The sandbox gets the class pack (build/mc-classes.zip, or --mc-pack <zip>; --no-mc-pack for none),
+// The sandbox gets the class pack (build/mc-classes.zip, or --mc-pack <zip or wcp.gz>; --no-mc-pack for none),
 // as the page does, so library classes the pack carries (Gson) run from their real bytecode.
+// Use --strict with a current engine pack to fail on documented legacy deviations too.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -175,8 +176,11 @@ function writeZip(files) {
 
 function mcPackBytes() {
 	if (process.argv.includes("--no-mc-pack")) return null;
-	const p = path.resolve(arg("--mc-pack", process.env.JDK_PARITY_MC_PACK || path.join(REPO, "build", "mc-classes.zip")));
-	return fs.existsSync(p) ? new Uint8Array(fs.readFileSync(p)) : null;
+	const explicit = arg("--mc-pack", process.env.JDK_PARITY_MC_PACK);
+	if (process.argv.includes("--mc-pack") && (!explicit || explicit.startsWith("--"))) throw Error("Expected a class pack path");
+	const p = path.resolve(explicit || path.join(REPO, "build", "mc-classes.zip"));
+	if (!explicit && !fs.existsSync(p)) return null;
+	return new Uint8Array(fs.readFileSync(p));
 }
 
 function sandbox(lines) {
@@ -307,8 +311,8 @@ function main() {
 	const rep = report ? JSON.parse(report) : null;
 
 	// Known differences from the JVM. Unexpected output still fails the check.
-	const DEVIATIONS = new Map([
-		["ch.name", { why: "Character.getName/codePointOf know only the block-plus-hex names: the 40k UnicodeData names would add about 120 KB to every page load, and no corpus mod calls them", tran: /^ch\.name!java\.lang\.IllegalArgumentException: Unrecognized character name :LATIN SMALL LETTER A$/ }],
+	const DEVIATIONS = new Map(process.argv.includes("--strict") ? [] : [
+		["ch.name", { why: "Legacy class packs lack the JDK character name table. Use --strict --mc-pack with the current engine classes", tran: /^ch\.name!java\.lang\.IllegalArgumentException: Unrecognized character name :LATIN SMALL LETTER A$/ }],
 	]);
 	let bad = 0;
 	let deviations = 0;

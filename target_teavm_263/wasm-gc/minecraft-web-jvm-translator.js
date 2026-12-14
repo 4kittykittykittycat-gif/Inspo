@@ -11603,7 +11603,7 @@ const _modMethods=withBare({
 _reg(_JL+"Module",{interfaces:[_JLR+"AnnotatedElement"],methods:_modMethods});
 {const _mlBoot={__cls:_JL+"ModuleLayer",_isBoot:true};
 const _mlEmpty={__cls:_JL+"ModuleLayer",_isBoot:false};
-const _mlNames=["java.base","java.logging","java.desktop","java.management","java.naming","java.net.http","java.sql","java.xml","java.instrument","java.prefs","java.scripting","java.security.jgss","java.security.sasl","jdk.unsupported"];
+const _mlNames=["java.base","java.logging","java.compiler","java.desktop","java.management","java.naming","java.net.http","java.sql","java.xml","java.instrument","java.prefs","java.scripting","java.security.jgss","java.security.sasl","jdk.unsupported"];
 const _mlMap=Object.create(null);
 for(let i=0;i<_mlNames.length;i++){
 const mn=_mlNames[i];
@@ -11613,6 +11613,7 @@ rt._getBootModuleForClass=function(internalName){
 const raw=String(internalName||"").replace(/^\[+/,"");
 if(raw.length===1&&"ZBSCIJFDV".indexOf(raw)>=0)return _mlMap["java.base"];
 const n=(raw.charCodeAt(0)===76&&raw.endsWith(";"))?raw.slice(1,-1):raw;
+if(n.startsWith("javax/tools/")||n.startsWith("javax/annotation/processing/")||n.startsWith("javax/lang/model/"))return _mlMap["java.compiler"];
 if(n.startsWith("java/util/logging/"))return _mlMap["java.logging"];
 if(n.startsWith("java/awt/")||n.startsWith("javax/swing/")||n.startsWith("javax/imageio/")||n.startsWith("javax/sound/"))return _mlMap["java.desktop"];
 if(n.startsWith("java/lang/management/")||n.startsWith("javax/management/"))return _mlMap["java.management"];
@@ -46034,6 +46035,65 @@ const jTrim=(s)=>{let a=0,b=s.length;while(a<b&&s.charCodeAt(a)<=32)a++;while(b>
 // ---- Character statics ----
 const C16=(f)=>function(c){return f(c&0xffff);};
 const CI=(f)=>function(c){return f(c|0);};
+// Only the mod class pack carries the explicit JDK character names.
+// Keep one decoded page. A reverse query adds an index of code points
+// without permanently retaining all the name strings.
+let nameTable;
+function characterNames(){
+if(nameTable!==undefined)return nameTable;
+const pack=getMcClassPack();
+if(!pack)return null;
+const file=pack.dir.entries.get("jdk/names.wcn");
+if(!file)return nameTable=null;
+const bytes=extractZipEntry(pack.dir,file,false),pages=new Uint32Array(0x110000>>>7);
+const half=i=>(bytes[i]<<8)|bytes[i+1];
+const bad=()=>{throw new Error("Malformed JDK character name table");};
+if(half(0)!==0x5743||half(2)!==0x4e31)bad();
+let capacity=0;
+for(let i=4;i<bytes.length;){
+const page=half(i),size=half(i+2);
+if(size<128||i+4+size>bytes.length||page>=pages.length||pages[page])bad();
+pages[page]=i+4;
+capacity+=128;
+i+=4+size;}
+let recent=-1,names,index;
+function readPage(page){
+if(recent===page)return names;
+const at=pages[page];
+if(!at)return null;
+const data=decodeUtf8Bytes(bytes.subarray(at,at+half(at-2))),out=new Array(128);
+let i=0,last="";
+for(let j=0;j<128;j++){
+const tag=data.charCodeAt(i++);
+if(tag===0)continue;
+const suffix=data.charCodeAt(i++);
+if(!(tag>0&&tag<=last.length+1&&i+suffix<=data.length))bad();
+last=out[j]=last.slice(0,tag-1)+data.slice(i,i+suffix);
+i+=suffix;}
+if(i!==data.length)bad();
+recent=page;
+return names=out;}
+function get(cp){
+const page=readPage(cp>>>7);
+return page?page[cp&127]:null;}
+function hash(s){
+let h=0;
+for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+return(h^(h>>>16))&(index.length-1);}
+function lookup(s){
+if(!index){
+index=new Uint32Array(1<<(32-Math.clz32(capacity)));
+for(let p=0;p<pages.length;p++)if(pages[p]){
+const row=readPage(p);
+for(let i=0;i<128;i++)if(row[i]){
+let k=hash(row[i]);
+while(index[k])k=(k+1)&(index.length-1);
+index[k]=(p<<7)+i+1;}}}
+for(let k=hash(s);index[k];k=(k+1)&(index.length-1)){
+const cp=index[k]-1;
+if(get(cp)===s)return cp;}
+return -1;}
+return nameTable={get,lookup};}
 const chT={
 "isLetter(C)Z":C16(cLetter),"isLetter(I)Z":CI(cLetter),
 "isDigit(C)Z":C16(cIsDigit),"isDigit(I)Z":CI(cIsDigit),
@@ -46066,8 +46126,14 @@ const chT={
 "toChars(I)[C"(cp){cp|=0;if(cp>=0&&cp<0x10000){const a=mkCA(1);a[0]=cp;return a;}if(cp>=0x10000&&cp<=0x10ffff){const a=mkCA(2);a[0]=0xD800+((cp-0x10000)>>10);a[1]=0xDC00+((cp-0x10000)&0x3ff);return a;}throw badCp(cp);},
 "toChars(I[CI)I"(cp,dst,di){cp|=0;di|=0;if(cp>=0&&cp<0x10000){if(dst==null)throw npe('Cannot store to char array because "dst" is null');aChk(dst,di);dst[di]=cp;return 1;}if(cp>=0x10000&&cp<=0x10ffff){if(dst==null)throw npe('Cannot store to char array because "dst" is null');aChk(dst,di+1);dst[di+1]=0xDC00+((cp-0x10000)&0x3ff);aChk(dst,di);dst[di]=0xD800+((cp-0x10000)>>10);return 2;}throw badCp(cp);},
 "toString(I)Ljava/lang/String;"(cp){cp|=0;const t=cpStr(cp);if(t===null)throw badCp(cp);return t;},
-"getName(I)Ljava/lang/String;"(cp){cp|=0;if(cp<0||cp>0x10ffff)throw badCp(cp);if(gType(cp)===0)return null;const b=blkOf(cp),h=cp.toString(16).toUpperCase();return b?b._name.replace(/_/g," ")+" "+h:h;},
-"codePointOf(Ljava/lang/String;)I"(nm){if(nm==null)throw npe('Cannot invoke "String.trim()" because "name" is null');const n=strUp(jTrim(S(nm)),"");const off=n.lastIndexOf(" ");if(off!==-1){try{const cp=pIntCore(n,off+1,n.length,16,true);if(cp>=0&&cp<=0x10ffff&&n===chT["getName(I)Ljava/lang/String;"](cp))return cp;}catch(_e){}}throw IAEx("Unrecognized character name :"+n);}};
+"getName(I)Ljava/lang/String;"(cp){cp|=0;if(cp<0||cp>0x10ffff)throw badCp(cp);if(gType(cp)===0)return null;
+const t=characterNames(),found=t&&t.get(cp);if(found)return found;
+const b=blkOf(cp),h=cp.toString(16).toUpperCase();return b?b._name.replace(/_/g," ")+" "+h:h;},
+"codePointOf(Ljava/lang/String;)I"(nm){if(nm==null)throw npe('Cannot invoke "String.trim()" because "name" is null');const n=strUp(jTrim(S(nm)),"");const off=n.lastIndexOf(" ");if(off!==-1){
+const cp=parseInt(n.slice(off+1),16);
+if(cp>=0&&cp<=0x10ffff&&n===chT["getName(I)Ljava/lang/String;"](cp))return cp;}
+const t=characterNames(),found=t?t.lookup(n):-1;if(found>=0)return found;
+throw IAEx("Unrecognized character name :"+n);}};
 regStatics(_JLC,chT);
 _reg(UBc,{staticFields:ubSf,staticMethods:{
 ["of(C)L"+UBc+";"](c){return blkOf(c&0xffff);},
@@ -67542,6 +67608,8 @@ if(d!==undefined&&d.get!==undefined)return;
 c._je=c._ja;
 Object.defineProperty(c,n0,flatAcc);
 if(c._jm)Object.defineProperty(c,"_arr",flatAcc);}
+// Drop _je after switching to segments. Keeping a second reference to the
+// old flat view would retain removed keys and values after _jy changes.
 // a collection that grew large: its two arrays are cut into segments of about SEG_NEW items
 function goMulti(c){
 const x=KX[c._jk],a=c._ja,hh=c._jh,n=a.length,R=x.ranks(c),need=Math.ceil(n/SEG_NEW);
@@ -67557,7 +67625,7 @@ const hi=g===S-1?n:x.lower(c,hh,(g+1)<<w);
 const sa=a.slice(lo,hi);
 sa.h=hh.slice(lo,hi);
 js[g]=sa;lo=hi;}
-c._js=js;c._jw=w;c._jn=n;c._jz=S*SEG_AVG;c._jy=a;c._jd=false;c._ja=null;c._jh=null;}
+c._js=js;c._jw=w;c._jn=n;c._jz=S*SEG_AVG;c._jy=a;c._jd=false;c._ja=null;c._jh=null;c._je=null;}
 // segments that grew long are cut in two
 function splitSegs(c){
 const w=c._jw;
@@ -67815,7 +67883,10 @@ else{
 let j=i;
 while(j<n&&(hh[j]&mask)===b)j++;
 const at=mode===1?i:j;
-if(at===n){a.push(item);hh.push(s);}else{a.splice(at,0,item);hh.splice(at,0,s);}
+// Keep the small parallel arrays in step. Splicing separately also
+// allocates two unused arrays on each non-tail insertion.
+for(let p=n;p>at;p--){a[p]=a[p-1];hh[p]=hh[p-1];}
+a[at]=item;hh[at]=s;
 // a bucket that long becomes a tree, or, in a small table, the table grows instead
 if(j-i>=(mode===1?7:8)){
 if(c._jc<64)resize(c);
@@ -67846,12 +67917,13 @@ return -1;}
 function unplace(c,a,hh,i,movable){
 const trees=c._jb,multi=c._js!==null;
 if(multi){c._jn--;c._jy=null;}
+const item=a[i],b=hh[i]&(c._jc-1);
+for(let p=i+1;p<a.length;p++){a[p-1]=a[p];hh[p-1]=hh[p];}
+a.pop();hh.pop();
 if(trees===undefined){
-if(i===a.length-1){a.pop();hh.pop();}else{a.splice(i,1);hh.splice(i,1);}
 if(multi&&c._jn===0)toSingle(c);
 return;}
-const mask=c._jc-1,b=hh[i]&mask,item=a[i];
-if(i===a.length-1){a.pop();hh.pop();}else{a.splice(i,1);hh.splice(i,1);}
+const mask=c._jc-1;
 const t=trees.get(b);
 if(t!==undefined){
 const lo=lowerB(hh,mask,b);
@@ -67974,7 +68046,7 @@ for(let g=0;g<S;g++){
 const lo=g<<w,hi=Math.min(n,lo+(1<<w)),sa=a.slice(lo,hi),h=new Array(hi-lo);
 for(let i=lo;i<hi;i++){h[i-lo]=i;if(isMap){const p=a[i];if(p!==null&&typeof p==="object"&&p._key===undefined)p[3]=i;}}
 sa.h=h;js[g]=sa;}
-c._js=js;c._jw=w;c._jn=n;c._jz=2147483647;c._jy=a;c._jd=false;c._ja=null;c._jh=null;
+c._js=js;c._jw=w;c._jn=n;c._jz=2147483647;c._jy=a;c._jd=false;c._ja=null;c._jh=null;c._je=null;
 // the next number; the first segment that may hold an item; how many numbers below the next one are not in use
 c._ji=n;c._j0=0;c._jg=0;
 // the bridge's index of a set remembers where an element lies: by its number from now on

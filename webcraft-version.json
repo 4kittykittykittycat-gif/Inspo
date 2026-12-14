@@ -17,7 +17,8 @@
         "Reduced mod engine downloads by sharing repeated Java class data",
         "Fixed the order Java initializes parent classes when loading modded animals",
         "Reduced memory use when downloading mod engine data and reading classes",
-        "Sped up Java atomic field operations during recipe loading"
+        "Sped up Java atomic field operations during recipe loading",
+        "Added Java character name lookups for mods and regular expressions"
       ]
     },
     {

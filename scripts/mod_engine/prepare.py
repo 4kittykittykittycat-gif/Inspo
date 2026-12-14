@@ -42,18 +42,23 @@ def prepare(args):
         changes = work / "changed.txt"
         port = work / "ported.zip"
         stubs = work / "jdkstubs.jar"
+        compiler_api = work / "compiler-api.jar"
+        names = work / "names.wcn"
         compile_args = [javac, "--release", "21", "-proc:none", "-cp", cp, "-d"]
         run(*compile_args, runner, *sorted((HERE / "mixin").glob("*.java")))
-        run(*compile_args, tools, HERE / "Ported.java", HERE / "PortPack.java", HERE / "JdkStubs.java")
+        run(*compile_args, tools, HERE / "Ported.java", HERE / "PortPack.java", HERE / "JdkStubs.java",
+            HERE / "JdkNames.java")
         launch = [java, "-cp", str(tools) + os.pathsep + cp]
-        run(*launch, "JdkStubs", stubs)
+        run(*launch, "JdkStubs", stubs, compiler_api)
+        run(*launch, "JdkNames", names)
         run(sys.executable, HERE / "mixin_pack.py", "--out", work / "mixin-classes.zip",
-            "--stubs", stubs, "--classes", runner, *libs)
+            "--stubs", stubs, "--api", compiler_api, "--classes", runner, *libs)
         run(sys.executable, HERE / "ranges.py", REPO.as_posix(), paths)
         with changes.open("wb") as output:
             run(*launch, "Ported", paths, classes, game, stdout=output)
         run(*launch, "PortPack", args.jar, changes, port, HERE / "engine.txt", classes, game)
         run(sys.executable, HERE / "engine_pack.py", "--jar", args.jar, "--table", table,
+            "--jdk-names", names,
             "--browser-classes", classes,
             "--ported", port, "--out", work / "engine-classes.zip",
             *(opt for path in game_libs for opt in ("--lib", path)))
