@@ -1,7 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot} from "./screen_probe.mjs";
+import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot,pressButton} from "./screen_probe.mjs";
+
+test("a tap releases before the press acknowledgement and waits for both",async()=>{
+    const events=[],down=Promise.withResolvers(),up=Promise.withResolvers();
+    const done=pressButton({send:(method,{type,buttons})=>{
+        assert.equal(method,"Input.dispatchMouseEvent");
+        events.push([type,buttons]);
+        return (buttons?down:up).promise;
+    },sleep:ms=>events.push(ms)},"right",0);
+    assert.deepEqual(events,[["mousePressed",2],["mouseReleased",0]]);
+    up.resolve();
+    await Promise.resolve();
+    assert.equal(events.length,2);
+    down.resolve();
+    await done;
+    assert.equal(events[2],800);
+});
+
+test("a hold spans the requested action and releases even after a failure",async()=>{
+    const events=[];
+    const driver={send:async (method,{buttons})=>events.push(buttons),sleep:ms=>events.push(ms)};
+    await pressButton(driver,"left",240);
+    await assert.rejects(pressButton(driver,"right",async()=>{
+        events.push("checking");
+        throw Error("missed");
+    }),/missed/);
+    assert.deepEqual(events,[1,240,0,800,2,"checking",0]);
+});
 
 test("release the pointer and correct a lost move before clicking a slot",async()=>{
     const events=[];

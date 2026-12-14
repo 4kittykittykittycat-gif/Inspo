@@ -14,7 +14,7 @@ import {parseVisits, visitWorld} from "./visits.mjs";
 import {checkGeneratedBlocks,readGeneratedBlocks} from "./generated_blocks.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
-import {screenProbe,experimentalWorldButton,hoverSlot} from "./screen_probe.mjs";
+import {screenProbe,experimentalWorldButton,hoverSlot,pressButton} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {checkFeatures,executeCondition} from "./feature_checks.mjs";
@@ -628,18 +628,7 @@ try {
 				if (!match) throw Error("Expected server item count, got " + line);
 				return Number(match[1]);
 			};
-			const press = async (button, hold) => {
-				const mouse = (type,buttons)=>send("Input.dispatchMouseEvent",
-					{type,x:512,y:384,button,clickCount:1,buttons});
-				await mouse("mousePressed",button === "left" ? 1 : 2);
-				try {
-					if (typeof hold === "function") await hold();
-					else await sleep(hold);
-				} finally {
-					await mouse("mouseReleased",0);
-				}
-				await sleep(800);
-			};
+			const press = (button,hold) => pressButton({send,sleep},button,hold);
 			const reloadProfile = async () => {
 				const mark = log.length;
 				await send("Page.reload");

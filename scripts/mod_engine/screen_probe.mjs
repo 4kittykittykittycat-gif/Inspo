@@ -1,3 +1,23 @@
+// A held use key can repeat after four game ticks. For a tap, queue both
+// messages in order before waiting for either browser acknowledgement.
+export async function pressButton({send,sleep},button,hold) {
+    const mouse=(type,buttons)=>send("Input.dispatchMouseEvent",
+        {type,x:512,y:384,button,clickCount:1,buttons});
+    const down=mouse("mousePressed",button==="left"?1:2);
+    if (hold===0) {
+        await Promise.all([down,mouse("mouseReleased",0)]);
+    } else {
+        try {
+            await down;
+            if (typeof hold==="function") await hold();
+            else await sleep(hold);
+        } finally {
+            await mouse("mouseReleased",0);
+        }
+    }
+    await sleep(800);
+}
+
 // A menu can become visible before the browser releases the pointer. A
 // recenter can then replace the first move. Only repeat motion, never input
 // that changes inventory state. Integer menu indices include the result slot.

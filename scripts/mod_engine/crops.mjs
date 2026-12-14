@@ -91,7 +91,7 @@ export async function growCrops(driver,plots,report) {
         if (await held()!==supply) throw Error("Fertilizer stack not delivered");
         for (let n=supply;n>0;--n) {
             const hit=await aimAtShape(driver,stand,at);
-            await press("right",95);
+            await press("right",0);
             const left=await held();
             result.applications.push({hit,left});
             if (left!==n-1) throw Error("Wrong fertilizer cost");
