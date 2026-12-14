@@ -34,11 +34,27 @@ export async function selectInput(driver,item,components="",timeout=20000) {
     return held;
 }
 
+export function aligned(p,x,y,z,yaw,pitch) {
+    if (!p) return false;
+    const turn=Math.abs((p.yaw-yaw)%360);
+    return Math.hypot(p.x-x,p.y-y,p.z-z)<0.06 && Math.abs(p.pitch-pitch)<0.05 &&
+        Math.min(turn,360-turn)<0.05;
+}
+
 export async function aim(driver,position,yaw,pitch,at) {
-    const {chat,waitEv} = driver;
+    const {chat,waitEv,ev,ask} = driver;
     const [x,y,z] = position;
-    await chat(`/tp @s ${x+.5} ${y} ${z+.5} ${yaw} ${pitch}`);
-    return waitEv(`((hit)=>hit.target?.join(",")==="${at.join(",")}" && hit)((${placementProbe})(${at.join(",")}))`,
+    const view=`(${aligned})(EaglerMods.getState().player,${x+.5},${y},${z+.5},${yaw},${pitch})`;
+    // A toggled block can have the same outline. A redundant teleport
+    // leaves the server waiting for acknowledgement while the client
+    // already reports the old hit. The next use would be discarded.
+    if (!await ev(view)) {
+        await chat(`/tp @s ${x+.5} ${y} ${z+.5} ${yaw} ${pitch}`);
+        await waitEv(view,20000,"camera alignment");
+        if (!await ask(`entity @s[x=${x+.5},y=${y},z=${z+.5},distance=..0.25]`))
+            throw Error("Server did not confirm aim position");
+    }
+    return waitEv(view+` && ((hit)=>hit.target?.join(",")==="${at.join(",")}" && hit)((${placementProbe})(${at.join(",")}))`,
         20000,"crosshair on " + at);
 }
 

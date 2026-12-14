@@ -57,6 +57,8 @@ To target a placed block the driver reads its outline at the test position. It a
 
 Read standard shaped and shapeless recipes directly from the locked archives with `probe/recipe_cases.py`. Specify the slug, recipe ID and one of `craft`, `place`, `open` or `eat`. Each case checks the primary JAR digest. Use a manual grid and a known valid ingredient for a tag or alternative. Select a control item for the initial inventory check.
 
+The generator compares literal grids across all selected primary archives. It accounts for mirrored patterns, shifts within the grid and unordered shapeless inputs. If a second recipe could return another stack or a different quantity, choose a distinct recipe. For example, the locked Stoneworks archive declares two outputs for a square of four calcite blocks. This check cannot resolve tags, custom recipe types or conditions. Always require the live crafting preview and the server count.
+
 ```sh
 python3 scripts/mod_engine/probe/recipe_cases.py --out build/builders-unique.json \
  --case macaws-paths-and-pavings mcwpaths:oak_planks_path place \

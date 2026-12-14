@@ -5,7 +5,7 @@ import json
 import unittest
 import zipfile
 
-from recipe_cases import crafting_grid, fixture
+from recipe_cases import check_conflicts, crafting_grid, fixture
 
 
 class CraftingCases(unittest.TestCase):
@@ -24,6 +24,26 @@ class CraftingCases(unittest.TestCase):
                 crafting_grid({"type": "minecraft:crafting_shapeless", "ingredients": ingredients})
         with self.assertRaises(ValueError):
             crafting_grid({"type": "minecraft:smelting"})
+
+    def test_conflicts_use_shapes_mirrors_and_shapeless_ingredients(self):
+        case = {"grid": [None, None, None, None, "test:a", "test:b"], "count": 1, "output": "test:first"}
+        recipe = {"type": "minecraft:crafting_shaped", "pattern": ["A", "B"],
+                  "key": {"A": "test:a", "B": "test:b"}, "result": {"id": "test:second"}}
+
+        def check(r):
+            with zipfile.ZipFile(io.BytesIO(), "w") as archive:
+                archive.writestr("data/test/recipe/other.json", json.dumps(r))
+                check_conflicts(archive, [case])
+
+        check(recipe)  # a vertical column cannot match a row
+        check(dict(recipe, pattern=["BA"], result={"id": "test:first"}))
+        check(dict(recipe, pattern=["BA"], result={"id": "test:first", "count": 1}))
+        check(dict(recipe, pattern=["ABA"]))
+        for conflict in [dict(recipe, pattern=["BA"]), dict(recipe, pattern=["AB"]),
+                         dict(recipe, type="minecraft:crafting_shapeless", ingredients=["test:b", "test:a"]),
+                         dict(recipe, pattern=["BA"], result={"id": "test:first", "count": 2})]:
+            with self.assertRaisesRegex(ValueError, "Ambiguous input"):
+                check(conflict)
 
     def test_reads_named_recipe_and_declared_count(self):
         record = {"type": "minecraft:crafting_shapeless", "ingredients": ["test:a", "test:b"],

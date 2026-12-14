@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {selectionBoxes,aimAngles,aimAtShape,selectInput} from "./workbench.mjs";
+import {selectionBoxes,aimAngles,aimAtShape,selectInput,aim,aligned} from "./workbench.mjs";
 
 const at=[6,220,73], eye=[6.5,221.62,72.5];
 const steps=[[.5,.21,.25],[.5,.72,.78]];
@@ -45,6 +45,21 @@ test("a missing, malformed or outside shape cannot provide a click target",()=>{
     assert.deepEqual(aimAngles(at,{centers:[[.5,1.3,.5],steps[0]],eye}).center,steps[0]);
 });
 
+test("a second use with the same outline checks the hit without starting another teleport",async()=>{
+    const p={x:6.5,y:220,z:72.5,yaw:-179.999,pitch:40};
+    const target=[6.5,220,72.5,180,40];
+    assert.ok(aligned(p,...target));
+    for(const diff of [{x:6},{y:221},{z:73},{yaw:0},{pitch:39}])
+        assert.ok(!aligned({...p,...diff},...target));
+    const hit={target:at};
+    const driver={
+        chat:()=>assert.fail("redundant teleport"),
+        ev:src=>runInNewContext(src,{EaglerMods:{getState:()=>({player:p})}}),
+        waitEv:(_,ms,what)=>{assert.match(what,/crosshair/);return hit;}
+    };
+    assert.equal(await aim(driver,[6,220,72],180,40,at),hit);
+});
+
 test("an outline is read at the requested position and a successful aim still requires a real hit",async()=>{
     const client={player:{getEyePosition:()=>eye},level:{
         getBlockState:p=>{
@@ -62,12 +77,16 @@ test("an outline is read at the requested position and a successful aim still re
         invokeVirtual:(o,name,desc,args)=>["x","y","z"].includes(name) ? o["xyz".indexOf(name)] : o[name](...args),
         invokeInterface:(list,_,name,desc,args)=>name==="size" ? list.length : list[args[0]]
     };
-    const scope={__minecraftEngineSite:{engine:{runtime:r}}};
+    const scope={__minecraftEngineSite:{engine:{runtime:r}},EaglerMods:{getState:()=>({player:null})}};
     const ev=source=>runInNewContext(source,scope);
     const geometry=ev("("+selectionBoxes+")([6,220,73])");
     assert.deepEqual(JSON.parse(JSON.stringify(geometry)),{eye,centers:steps});
     const commands=[];
-    const driver={ev,chat:text=>commands.push(text),waitEv:async (expression,ms,what)=>{
+    const driver={ev,chat:text=>commands.push(text),ask:async condition=>{
+        assert.equal(condition,"entity @s[x=6.5,y=220,z=72.5,distance=..0.25]");
+        return true;
+    },waitEv:async (expression,ms,what)=>{
+        if (what==="camera alignment") return true;
         assert.match(expression,/6,220,73/);
         assert.match(what,/crosshair/);
         throw Error("crosshair missed");

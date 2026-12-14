@@ -35,6 +35,45 @@ def crafting_grid(recipe):
     return ingredients
 
 
+def layouts(grid):
+    """Strip outer empty rows and columns, preserving holes and horizontal flips."""
+    cells = [(i // 3, i % 3, name) for i, name in enumerate(grid) if name]
+    top = min(y for y, _, _ in cells)
+    left = min(x for _, x, _ in cells)
+    right = max(x for _, x, _ in cells)
+    return {tuple(sorted((y-top, right-x if flip else x-left, item) for y, x, item in cells))
+            for flip in (False, True)}
+
+
+def check_conflicts(archive, cases):
+    """Reject known competing outputs for the actual grid the driver clicks.
+
+    Only literal, standard recipes can be compared without a live registry.
+    In particular a named recipe is not evidence that its grid is unique.
+    """
+    indexes = {}
+    for case in cases:
+        bag = tuple(sorted(filter(None, case["grid"])))
+        indexes.setdefault(bag, []).append((layouts(case["grid"]), case["output"], case["count"]))
+    for path in archive.namelist():
+        if not re.fullmatch(r"data/[^/]+/recipe/.+\.json", path):
+            continue
+        recipe = json.loads(archive.read(path))
+        if recipe.get("type") not in ("minecraft:crafting_shapeless", "minecraft:crafting_shaped"):
+            continue
+        try:
+            grid = crafting_grid(recipe)
+        except ValueError:
+            # A tag or choice needs game data. The live preview remains mandatory.
+            continue
+        outcome = recipe["result"]
+        for shapes, item, count in indexes.get(tuple(sorted(filter(None, grid))), []):
+            if recipe["type"] == "minecraft:crafting_shaped" and shapes.isdisjoint(layouts(grid)):
+                continue
+            if outcome != {"id": item, "count": count} and not (count == 1 and outcome == {"id": item}):
+                raise ValueError(f"Ambiguous input for {count} {item}. {path} also matches with {outcome!r}")
+
+
 def fixture(archive, recipe_id, action):
     if not IDENTIFIER.fullmatch(recipe_id):
         raise ValueError("Supply a recipe identifier")
@@ -69,6 +108,7 @@ def main():
                                   if lock["files"][version]["projectId"] == project)
               for project, target in lock["targets"].items()}
     cases = []
+    archives = set()
     for slug, recipe_id, action in args.case:
         item = inputs[slug]
         path = ROOT / "build/mod-corpus/jars" / (item["sha1"] + ".jar")
@@ -76,6 +116,10 @@ def main():
             raise ValueError(f"Changed archive for {slug}")
         with zipfile.ZipFile(path) as archive:
             cases.append(fixture(archive, recipe_id, action))
+        archives.add(path)
+    for path in sorted(archives):
+        with zipfile.ZipFile(path) as archive:
+            check_conflicts(archive, cases)
     args.out.write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
     print("--slugs", ",".join(dict.fromkeys(slug for slug, _, _ in args.case)), "--recipes", args.out)
 

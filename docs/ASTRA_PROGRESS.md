@@ -341,6 +341,10 @@ Local-59 retested the nine construction targets from local-50 on site 24. The su
 
 The site fingerprint also matches local-54. Auditing both sets of raw evidence gives 13 verified targets on this distribution. The older nine partial reviews remain attached to their original site.
 
+Local-60 entered the second building world. The first grid returned four calcite bricks. The same archive declares both bricks and polished calcite for that exact pattern. A new fixture check rejects competing literal outputs across the selected archives, including horizontal mirrors, offsets and shapeless matches. The original nine inputs regenerated identically. The replacement uses six stone for a wall. The game recipes are unchanged.
+
+In that run the apple crate was crafted, placed and removed. The trapdoor also opened and closed. The stable door opened but the next use produced the height-limit message at Y 220. Its selection shape stays put while the visible model rotates. The driver sent a second identical teleport and accepted the old crosshair hit immediately. The 26.3 server rejects uses while awaiting acknowledgement of a position change and sends that same limit message. The driver now skips redundant teleports and checks the client view, server position and actual hit for new angles. A fresh run is required. No targets credited from local-60.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
