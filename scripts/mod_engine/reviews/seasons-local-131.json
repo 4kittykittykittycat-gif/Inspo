@@ -1,0 +1,250 @@
+{
+  "build": "local-131",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-131/seasons.json": "f29e4e54ddc358d2a028a036dbf109d50b0a0485ea334eb4b95a6edb8e9682f4",
+    "build/pack-local-131/seasons.log": "e180ab788a3fa082d9ddbdc3c024c6283ffb06e952df639eb06141354f347f6b",
+    "build/pack-local-131/seasons-interactions.cpuprofile": "491a78a71e4348f4187806ef7a5fa48d9ddea806098660e081a8dba7595f9d6a",
+    "build/pack-local-131/seasons-interactions-methods.json": "3b4183d1df59878d6d4bfdd7327d63d1302a47b1628322839dd764d9924c628a",
+    "build/pack-local-131/seasons-server.cpuprofile": "7f0b124cff9f52b94d1c7b9bcd421dfcded4a23361ceae8bca67687162665c1d",
+    "build/pack-local-131/seasons-server-methods.json": "cb30dca260cbb150bf8f9c7262d65d0dc81aec21a60a5c042cb7401e73daa1b9",
+    "build/pack-local-131/seasons-signal-1-changed.jpg": "82ddbd6deb202cf758eea83661cab89eca706005bf37617f4a5203aa1154f8ec",
+    "build/pack-local-131/seasons-signal-2-changed.jpg": "d378caca5ef2c741d32460005f7a681d87c7c420b0938bfcc3d3935515c7f65c",
+    "build/pack-local-131/seasons-signal-2-restored.jpg": "c3ba164200752aa6b85898eb2322daed1e4d27b98ae5422939cb7f9b6a2dbeb7",
+    "build/pack-local-131/seasons-signal-3-changed.jpg": "78ee0897098d7d0993080da86dcecde5ffa19ca6d1057a13f515864207938388",
+    "build/pack-local-131/seasons-use-1-changed.jpg": "7fe6eaed10e6c0a74785cd6587d166a79c090cdb03ff9df574125ecd9adf7946",
+    "build/pack-local-131/seasons-use-2-changed.jpg": "6bfd12c0021c25a6e32f67787200f266c86c787ee44b5a8a06b2e404dda324ea",
+    "build/pack-local-131/seasons-use-2-restored.jpg": "b5d738aaa87a2040e35d2bdbaba2cc58ea7da07480e0c24105751c6f031585fb",
+    "build/pack-local-131/seasons-canopy-snow.jpg": "182d6835d548151468a6cc531e908df36cb34283a38483c8278cc1563cc53da9",
+    "build/pack-local-131/seasons-saved.jpg": "189bf0558eb94ae85baa8ffa4e50f05da5d3f6660571fdcde8337dbca47cffbc",
+    "build/pack-local-131/seasons-reopened.jpg": "9fa4445d8e9b7a553d5896bd36d8cca957565d920a719346d4a93fe78c607ee1"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-131",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "sereneseasons:season_sensor",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileInteractions": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "uses": [
+      {
+        "item": "minecraft:oak_slab",
+        "block": "minecraft:oak_slab",
+        "pitch": 60,
+        "consume": true,
+        "reload": false,
+        "predicate": "minecraft:oak_slab[type=bottom]"
+      },
+      {
+        "item": "minecraft:snow",
+        "block": "snowrealmagic:slab",
+        "pitch": 48,
+        "consume": true,
+        "reload": true,
+        "predicate": "snowrealmagic:slab"
+      }
+    ],
+    "signals": {
+      "block": "sereneseasons:season_sensor",
+      "initial": "sereneseasons:season_sensor[season=1]",
+      "mode": {
+        "season": "1"
+      },
+      "property": "power",
+      "query": "season get",
+      "steps": [
+        {
+          "set": "season set mid_autumn",
+          "reply": "Set season to Mid Autumn",
+          "prefix": "Current season is Mid Autumn,",
+          "value": "0",
+          "lit": false
+        },
+        {
+          "set": "season set mid_summer",
+          "reply": "Set season to Mid Summer",
+          "prefix": "Current season is Mid Summer,",
+          "value": "6",
+          "lit": true,
+          "reopen": true
+        },
+        {
+          "set": "season set mid_winter",
+          "reply": "Set season to Mid Winter",
+          "prefix": "Current season is Mid Winter,",
+          "value": "0",
+          "lit": false
+        }
+      ]
+    },
+    "canopy": true,
+    "superflat": true
+  },
+  "targets": {
+    "serene-seasons": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "The independent query read Mid Autumn, Mid Summer and Mid Winter. The summer sensor at (-1, 220, 7) returned power 0, 6 and 0 in both realms, switching the adjacent lamp off, on and off. The summer reading and lit lamp persisted after reopening. The mod registers through GlitchCore and both sides processed its season cycle. Standard client and server entrypoints are inapplicable. The archive declares only a GlitchCore entrypoint. Both logs show the seasons and fertility configuration registrations.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "sereneseasons/network/SyncSeasonCyclePacket.encode"
+      ],
+      "interactionMethods": [
+        "sereneseasons/network/SyncSeasonCyclePacket.handle"
+      ]
+    },
+    "seasonhud-fabric": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "The HUD changed from the orange autumn leaf to the summer sun and winter snowflake. The labels agreed with the independent season queries. Summer day 9 was visible before and after the first rejoin and winter day 9 after the second.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "club/iananderson/seasonhud/client/overlays/SeasonHudOverlayCommon.render",
+        "club/iananderson/seasonhud/impl/season/mods/sereneseasons/SereneSeasonsHelper.getCurrentSeason"
+      ]
+    },
+    "snow-under-trees": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "The test started precipitation in winter with 100 clear interior columns under a 12 by 12 roof of persistent oak leaves. Snow appeared at (13, 220, 3). The server confirmed snowy grass, snow, three air blocks and the leaves above that exact spot. The client matched the column and targeted the new snow. No snow was placed on this plot by the driver.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "bl4ckscor3/mod/snowundertrees/SnowUnderTrees.runForChunks",
+        "bl4ckscor3/mod/snowundertrees/LevelTickHandler.onLevelTickPost"
+      ]
+    },
+    "snow-real-magic": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "In midwinter the player used one slab and one layer of snow in survival. At (-1, 220, 6) the server and client agreed that the oak bottom slab had become snowrealmagic:slab. Its white top over the wood rendered before and after a save and rejoin. The subsequent snowfall covered grass below the canopy.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "glitchcore": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "Both sides registered the season and fertility settings. The server created config packets and delivered season updates. The client reloaded the configuration and handled the season sync as the HUD and redstone output changed. There were six inbound config packets across three joins.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "glitchcore/config/ConfigSync.lambda$createPackets$0",
+        "glitchcore/network/PacketHandler.sendToPlayer"
+      ],
+      "interactionMethods": [
+        "glitchcore/network/SyncConfigPacket.handle",
+        "glitchcore/config/ConfigSync.reload",
+        "glitchcore/event/EventManager.fire"
+      ]
+    },
+    "kiwi": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "The server decoded extended codecs, handled the player's cosmetic state and broadcast the result. The client received the response. Each of the three joins exchanged both packets, and the snow slab survived the second reload. The external contributor list was unavailable offline. This verifies the local library functions only.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "snownee/kiwi/util/codec/ExtendedCodec.decode",
+        "snownee/kiwi/contributor/network/CSetCosmeticPacket$Handler.handle",
+        "snownee/kiwi/network/KPacketSender.sendToAll"
+      ],
+      "interactionMethods": [
+        "snownee/kiwi/contributor/network/SSyncCosmeticPacket$Handler.handle"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "The integrated server synchronized the pack settings. Three config_file packets arrived across the three joins. The client parsed and accepted the synchronized configuration. The snow and HUD features worked with the resulting settings.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncAllConfigs"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-131/seasons.json",
+      "observation": "Registry synchronization built and transmitted the map, both network addons processed the mod packets, and all 39,688 block state IDs agreed at entry and after both reloads. The server dispatched level ticks and the client showed season updates.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap",
+        "net/fabricmc/fabric/impl/networking/server/ServerPlayNetworkAddon.receive"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.receive"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}
