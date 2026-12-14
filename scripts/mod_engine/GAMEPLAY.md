@@ -45,6 +45,24 @@ Use `--profile-join` to include client work like ingredient and recipe registrat
 
 Use `--profile-server` for the integrated server during that same interval. It can run alongside the client profile. The driver locates the live server VM, samples it and looks up the method labels in that worker. Profiles and labels from different VMs are independent. For a review with a `serverMethods` list, include both the `-server.cpuprofile` and `-server-methods.json` digests. The auditor rejects a method seen only on the client. The samples can establish that a library ran during a feature test. The feature still needs separate gameplay evidence.
 
+Use `--profile-interactions` to sample the client from the first inventory check through the last requested interaction. Record `interactionMethods` with digests of `-interactions.cpuprofile` and `-interactions-methods.json`. An attributed method must occur on a sampled stack in that interval. This option requires interactions in one page lifetime because reloading resets the method labels.
+
+### HUD and tooltip checks
+
+For example, run a display pack with the same unmodified items and effects across builds.
+
+```sh
+node scripts/mod_engine/live_check.mjs --url 'http://127.0.0.1:8264/?webgl&seed=8675309' \
+  --out build/display-check --build display-check --name display \
+  --slugs status-effect-bars,statuseffecttimer,durability-tooltip,shulkerboxtooltip \
+  --superflat --item minecraft:stick --world-probe build/world-probe-1.6.jar \
+  --display --registry-check --frame-capture --canvas-capture --profile-interactions
+```
+
+The driver verifies component values and counts on the server, selects each item and checks its identity on both sides. It records a control frame, a ticking Speed II effect, normal and Shift tooltips for five stacks, then confirms removal of the effect. The inventory must stay unchanged. Review the actual frames for mod-specific information such as the two item stacks in the shulker box and the durability of the damaged pickaxe. The automated checks establish the inputs and state transitions. A vanilla tooltip or a sampled method alone earns no display credit.
+
+### Storage and crafting
+
 The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.
 
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.

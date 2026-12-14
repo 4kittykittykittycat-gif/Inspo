@@ -22,6 +22,7 @@ import {readUses,useSequence} from "./uses.mjs";
 import {readCrops,growCrops} from "./crops.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
 import {readArmor,equipArmor} from "./armor.mjs";
+import {checkDisplay} from "./display.mjs";
 import {readStations,runStations} from "./stations.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
 import {registryKeys,compareRegistries} from "./registry_check.mjs";
@@ -43,6 +44,7 @@ const wheel = args.includes("--wheel");
 if (wheel && !storage) throw Error("--wheel requires --storage");
 const profileStartup = args.includes("--profile-startup");
 const profileJoin = args.includes("--profile-join");
+const profileInteractions = args.includes("--profile-interactions");
 const profileServer = args.includes("--profile-server");
 const eventListeners = args.includes("--event-listeners");
 const registryCheck = args.includes("--registry-check");
@@ -73,6 +75,7 @@ const crops = cropsFile ? readCrops(JSON.parse(readFileSync(cropsFile,"utf8"))) 
 const entitiesFile = opt("entities", "");
 const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
 const armorFile = opt("armor","");
+const display = args.includes("--display");
 const armor = armorFile ? readArmor(JSON.parse(readFileSync(armorFile,"utf8"))) : [];
 const stationsFile = opt("stations","");
 const stations = stationsFile ? readStations(JSON.parse(readFileSync(stationsFile,"utf8"))) : [];
@@ -98,8 +101,11 @@ const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
+    armor.length || display || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
+if (profileInteractions && !interact) throw Error("--profile-interactions requires an interaction mode");
+if (profileInteractions && scenario?.worldToggle?.reload)
+    throw Error("Interaction profiles need one page lifetime for method labels");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
 const chromePath = opt("chrome", process.env.CHROME_PATH || (process.platform === "win32"
@@ -170,11 +176,13 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     wheel:wheel || undefined,faceBlock:faceBlock || undefined,terminal,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
+    profileInteractions:profileInteractions || undefined,
     profileServer:profileServer || undefined,registryCheck:registryCheck || undefined,
     eventListeners:eventListeners || undefined,
     frames:frames || undefined,canvas:readCanvas || undefined,uses:uses.length ? uses : undefined,
     crops:crops.length ? crops : undefined,
     armor:armor.length ? armor : undefined,
+    display:display || undefined,
     stations:stations.length ? stations : undefined,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
@@ -530,6 +538,7 @@ try {
 
 	// 5. what the game registered for the mods' namespaces
 	if (interact) {
+		if (profileInteractions) await startProfile("interactions");
 		t = Date.now();
 		const steps = result.interactions = {};
 		const registry = kind => ev(`String(EaglerMods.getRegistryIds(${JSON.stringify(kind)}) || "").split(",").filter(
@@ -602,6 +611,7 @@ try {
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				armor:armor.length && (()=>equipArmor(driver,armor,steps.recipes || [],steps.armor={})),
+				display:display && (()=>checkDisplay(driver,steps.display={})),
 				stations:stations.length && (()=>runStations(driver,stations,steps.stations={})),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),
@@ -616,6 +626,7 @@ try {
 			});
 		}
 		phase("interactions", t);
+		if (profileInteractions) await finishProfiling();
 	}
 	result.state = JSON.parse(await ev("(() => { const s = EaglerMods.getState(); return JSON.stringify({ fps: s.fps, screen: s.screenName, user: s.username, dim: s.dimension, gm: s.player && s.player.gameMode }); })()"));
 	// fps over a few seconds, in world with no screen open

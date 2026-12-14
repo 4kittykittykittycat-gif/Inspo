@@ -1,0 +1,302 @@
+{
+  "build": "local-116",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-116/display.json": "7ec994bf4c06377944d4208a453b35f15f92497a945549787442f99b82d5b96e",
+    "build/pack-local-116/display.log": "bdaa063de7008c55838887ddbed4133740f02c7197c2c845220ca3b245077eed",
+    "build/pack-local-116/display-interactions.cpuprofile": "b0fa4143d464645b8a419cf704c51d83102881ae1eecfab5f3c59c71bb7d2849",
+    "build/pack-local-116/display-interactions-methods.json": "86d0e2d31524f01ff1b90025769741d8692de9c72417aa82b1af6a1d4b90cfb2",
+    "build/pack-local-116/display-display-control.jpg": "060e935c2e06cfcf72092e060aea9be32fbba7433b5d3489ab8ee8f2d007fe3e",
+    "build/pack-local-116/display-display-active.jpg": "984d49e1af177829826f122081d9b05d9c42af224d914d693ab21abbf48d5593",
+    "build/pack-local-116/display-display-later.jpg": "8cf384def67fde69ca49e0392f4f1a985c4757d111a1e6356983f32be3926747",
+    "build/pack-local-116/display-display-cleared.jpg": "53b6ed3498ee8166ef415291db9f7dbf636143885edaf941c364221fc99a6b7d",
+    "build/pack-local-116/display-held-1.jpg": "a3ce96fd09193733ec3854af168306eb45ecbd8254bb23f5912e53113fc65429",
+    "build/pack-local-116/display-held-2.jpg": "f14715790762250a1e43ca70b9bfa810e1f304947638736b97bd8bb5fee6c364",
+    "build/pack-local-116/display-held-3.jpg": "e552571c4f756c7ce3544d5d542310c763dcf72808e2610435cd12c0200ef995",
+    "build/pack-local-116/display-held-4.jpg": "428fe485d155cf6b84b6e0ff2bb58da333dbda08b225eca47129020fc03dbb6b",
+    "build/pack-local-116/display-held-5.jpg": "e91a51a62549b378e8fbe3369029e4c36171b9a6eff1f6201adcd35325efe9ae",
+    "build/pack-local-116/display-tooltip-1.jpg": "be69c77f34896d7e5508118731a9139c1823ee78b4fbfd196e4252bccb639b15",
+    "build/pack-local-116/display-tooltip-2.jpg": "69d7d741d035cf6ab6e6797c4adf47610fd773c4c0251a95f511bf8cfcecfb64",
+    "build/pack-local-116/display-tooltip-3.jpg": "636d838b157b607bc3f3fceb17ceabb7a96c3a34a3713b4642ee1d019871d565",
+    "build/pack-local-116/display-tooltip-4.jpg": "d7e63f8ab98bb104a40493cbdc21d153148fdee23a89c7f80ebe3fbd55d25637",
+    "build/pack-local-116/display-tooltip-5.jpg": "35704a3a6c44d3a349aaa158c426beecf12b6a4a15b02ea3c142f620b5a2ee77",
+    "build/pack-local-116/display-shift-1.jpg": "bfed83baf61b0e97b93cd74f6a9a0246f4f6d31bfff909daa8c5a68f169d9cfd",
+    "build/pack-local-116/display-shift-2.jpg": "2196e5ea907186f6d7a41fb3659c868279596f6ed6637c85a8ac86f990dc072d",
+    "build/pack-local-116/display-shift-3.jpg": "ff1c712b5f0534a2df123c98eb75ac018a55fcbc4b9a8f66d342580261822fd1",
+    "build/pack-local-116/display-shift-4.jpg": "fa3c71318c6ea4033a4d41b47af056e1e26e5a2912455064e2656f5d02ad7787",
+    "build/pack-local-116/display-shift-5.jpg": "e8d897775421bc9b6bfc11540fabba9408f24a909791beba281e5008c67a5607"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-116",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "display": true,
+    "superflat": true
+  },
+  "targets": {
+    "durability-tooltip": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The diamond pickaxe carried 913 damage according to the server and inventory. Hovering it showed Durability 648 / 1561 with a colored remainder. The client sampled both the event handler and style formatter.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/supermartijn642/durabilitytooltip/DurabilityTooltipClient.onItemTooltip",
+        "com/supermartijn642/durabilitytooltip/TooltipStyle.appendTooltip"
+      ]
+    },
+    "appleskin": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The bread stack of three showed food and saturation icons in the inventory tooltip. The client sampled the overlay drawing the food tooltip and the yellow saturation indicators at the hunger bar.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "squeek/appleskin/client/TooltipOverlayHandler$FoodOverlay.extractImage",
+        "squeek/appleskin/client/HUDOverlayHandler.drawSaturationOverlay"
+      ]
+    },
+    "shulkerboxtooltip": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The unmodified tooltip reported two stacks. Holding Shift expanded a box with seven lapis and three apples, matching the two stack counts verified by the server. Hovering left the contents intact.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/misterpemodder/shulkerboxtooltip/impl/provider/ShulkerBoxPreviewProvider.addTooltip",
+        "com/misterpemodder/shulkerboxtooltip/impl/provider/InventoryAwarePreviewProvider.getInventory"
+      ]
+    },
+    "held-item-info": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "Selecting the shulker box displayed Lapis Lazuli x 7 and Apple x 3 above the hotbar. Switching to the book replaced that list with Unbreaking II. The server confirmed both selections and the components.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/a5b84/helditeminfo/ContainerContentAppender.appendContainerContent",
+        "io/github/a5b84/helditeminfo/Appenders.appendEnchantments"
+      ]
+    },
+    "legendary-tooltips": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The book and egg both received ornate gold tooltip frames. The pickaxe tooltip used a different border and a rendered tool model beside its title.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/legendarytooltips/tooltip/TooltipDecor.drawBorder",
+        "com/anthonyhilyard/legendarytooltips/tooltip/ItemModelComponent.extractImage"
+      ]
+    },
+    "enchantment-descriptions": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The server confirmed a book with stored Unbreaking II. Its tooltip displayed the added explanation 'The tool loses durability slower.' with and without Shift. Description lookup and insertion both ran.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/darkhax/enchdesc/common/impl/EnchantmentDescriptionsMod.getDescription",
+        "net/darkhax/enchdesc/common/impl/EnchantmentDescriptionsMod.insertDescriptions"
+      ]
+    },
+    "item-borders": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "After filling the hotbar the enchanted book had a cyan slot border and the dragon egg had a magenta one. Adjacent ordinary items had neither. The same colors appeared in the inventory with the cursor elsewhere.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/itemborders/ItemBorders.renderBorder",
+        "com/anthonyhilyard/itemborders/config/ItemBordersConfig.getBorderColorForItem"
+      ]
+    },
+    "prism-lib": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "Item Borders used the library's item color lookup during the live inventory checks. The enchanted book and dragon egg rendered with separate cyan and magenta outlines matching their name colors. Ordinary bread and the box stayed uncolored.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/prism/item/ItemColors.getColorForItem",
+        "com/anthonyhilyard/itemborders/config/ItemBordersConfig.getBorderColorForItem"
+      ]
+    },
+    "iceberg": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The client gathered tooltip components and rendered a detailed item model for the pickaxe in a decorated tooltip. The server initializer ran and both registry comparisons agreed. The tool and title were visible beside the custom durability line.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/iceberg/util/Tooltips.gatherTooltipComponents",
+        "com/anthonyhilyard/iceberg/renderer/CustomItemRenderer.renderDetailModelIntoGUI"
+      ]
+    },
+    "status-effect-bars": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The client received Speed II. Remaining duration fell from 2393 to 2273 ticks before opening the inventory. Its effect panel showed a cyan duration bar below the boot. The renderer was sampled during the interactions. Clearing the effect removed it on both sides.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/a5b84/statuseffectbars/StatusEffectBarRenderer.render"
+      ]
+    },
+    "statuseffecttimer": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The overlay renderer ran while Speed II counted down. The tutorial covered the upper right, so the numeric timer needs a clear frame.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "se/icus/mag/statuseffecttimer/StatusEffectTimerRenderer.drawStatusEffectOverlay"
+      ]
+    },
+    "inventoryhudplus": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The client called its inventory overlay and key binding handlers. No independent view of the persistent inventory panel was captured.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "dlovin/inventoryhud/gui/overlays/InventoryOverlay.render",
+        "dlovin/inventoryhud/fabric/keybinds/FabricKeyEvents.keyBindsEvents"
+      ]
+    },
+    "tool-stats": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "Destroy speed and tooltip code ran on the client. The captured pickaxe shows attack statistics and remaining durability. A distinct mining speed or enchantability line still needs verification.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/darkhax/toolstats/common/ToolStatsCommon.displayTooltipInfo",
+        "net/darkhax/toolstats/common/ToolStatsCommon.getDestroySpeed"
+      ]
+    },
+    "prickle": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "Both initializers completed while the tooltip mods ran. No configuration edit or readback was tested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "The client loaded configuration classes and joined the display pack. No change was saved through a config screen.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "supermartijn642s-config-lib": {
+      "evidence": "build/pack-local-116/display.json",
+      "observation": "Both sides initialized and the durability tooltip was visible. Changing and reloading a setting still needs a test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}

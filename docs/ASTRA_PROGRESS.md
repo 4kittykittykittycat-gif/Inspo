@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-93 audit the best single distribution had **18 of 500 verified**, leaving 477 to reach the threshold. The audit covered 144 distinct targets with runs and 47 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 115 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-107 audit the best single distribution had **18 of 500 verified**, leaving 477 to reach the threshold. The audit covered 162 distinct targets with runs and 67 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 128 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -622,6 +622,12 @@ The staged engine passed 4,432 of 4,432 JDK checks in each of direct and fiber m
 [Local-107](../scripts/mod_engine/reviews/terrain-local-107.json) verified four targets together. The biome compass found Forested Highlands, the result survived a reload and both sides agreed on the biome during a separate visit. The wild ruin matched the 12 archive samples. The ocean village ship matched 64 of 64. Two grass blocks in the forest village became gravel under the street processor. The server agreed on six blocks per structure. An upward-facing frame in the library preserved its UUID and compass after reopening.
 
 The generated crafter at 137,-1,151 now contained two iron chains in each of slots 0 and 2. The previous run lost both stacks. The server and client confirmed remote placement and removal after the structure visits. Lithostitched remains partial pending independent evidence for one of its modifiers.
+
+### Inventory and HUD on site 34
+
+[Local-116](../scripts/mod_engine/reviews/display-local-116.json) verified ten targets together. The interactive check now records sampled Java stacks separately from world entry. The visible shulker preview changed with Shift, matching the two stacks on the server. Selecting it and the enchanted book changed the text above the hotbar. The tooltip for the book added an explanation of Unbreaking II. The damaged pickaxe showed the right durability and a separate rendered model. The inventory included colored rarity borders, a food tooltip and a duration bar.
+
+The samples independently show the color lookup in the border renderer and the Iceberg model renderer under the tooltip component. The numeric timer was obscured, and a distinct tool efficiency line and the persistent inventory overlay still need tests. Three config libraries loaded without an edit and reload check. Those six targets remain partial. Fabric API was already reviewed with the registry test in local-106.
 
 ## Integration
 

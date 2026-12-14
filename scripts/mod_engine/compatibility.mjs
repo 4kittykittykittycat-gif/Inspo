@@ -112,6 +112,7 @@ function auditReview(reports,review,row,manifest) {
     const file = input.versions.map(v=>files[v]).find(f=>f.projectId === row.project);
     for (const [side,methods,enabled,info] of [
         ["join",review.methods,run.check.profileJoin,run.joinProfile],
+        ["interactions",review.interactionMethods,run.check.profileInteractions,run.interactionsProfile],
         ["server",review.serverMethods,run.check.profileServer,run.serverProfile]
     ]) {
         if (methods===undefined) continue;
@@ -179,7 +180,8 @@ if (args.reviews) {
         }
         if (reports) auditReview(reports,review,row,reviews.files);
         row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports,
-            modules:review.modules,methods:review.methods,serverMethods:review.serverMethods};
+            modules:review.modules,methods:review.methods,serverMethods:review.serverMethods,
+            interactionMethods:review.interactionMethods};
         const values = stages.map(k => row[k]);
         if (row.plan === "failed" || row.smoke === "failed" || values.includes("failed")) row.status = "failed";
         else if (values.includes("blocked")) row.status = "blocked";
