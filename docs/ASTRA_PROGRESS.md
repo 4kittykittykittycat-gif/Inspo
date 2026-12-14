@@ -157,6 +157,12 @@ This pack also reached 94,579 block states. The existing worker failed at reset 
 
 The driver can now acquire a crafting table from the game, fill all nine cells from main inventory, check individual placement costs and test changes to existing blocks across a rejoin. Failed previews stop that craft and leave the pack failed, even when controls can safely proceed to the next recipe. On local-33 a static title screen exhausted both compositor streams. A direct screenshot can now provide a fresh image after both attempts close. The driver records the number of direct captures. All 54 Node tests and three Python archive tests passed.
 
+### Configuration across a page reload
+
+All three targets in the [local-37 review](../scripts/mod_engine/reviews/config-local-37.json) passed their representative features together on site 12. MaLiLib opened from A+C and showed the action bar toggle as true. After editing it, both the saved JSON and the reopened control read false. Cherished Worlds switched from Add to Favorites to Remove from Favorites. Its 32-byte data file had identical digests before saving, in browser storage and after a page reload. The star remained visible and the same world reopened. BetterDays advanced the client clock 260 units in 130 ticks and the integrated server clock 160 in 80, as configured.
+
+Both startups compiled eight eager pipelines and 185 deferred pipelines with one cached on demand. No shader errors, reported missing resources, dropped or unverified Mixins, inactive mods or worker crashes. Keep this three-target result separate from local-13 because the staged distributions differ.
+
 ### Runtime warnings and evidence
 
 The first 45 frozen runs on local-1 had 36 recorded smoke passes. Rescanning the original logs found 38 failed mob creations in Naturalist and 16 in Promenade. Naturalist had passed the old check. Promenade already had a failure. The revised local-1 result is **0 verified, 35 partial, 10 failed, 455 untested**. The report retains both the old verdict and the count of runtime failures. A completed world open with a lost server callback or failed entity creation now fails both the live test and evidence audit. All 55 Node tests passed.

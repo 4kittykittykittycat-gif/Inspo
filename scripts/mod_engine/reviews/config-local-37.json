@@ -1,0 +1,78 @@
+{
+  "build": "local-37",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-12/minecraft-web-jvm-translator.js": "d592e30048ee77985bd6c07fd82c742cfdb29afe9e0ee3a6df82a35b819b39ae",
+    "build/site-astra-12/wasm-gc/classes263m.wasm": "74c84505400ab70db58bf25011b867dc937c7f03bf0fcf868801bd4a30e6dd85",
+    "build/pack-local-37/config.json": "dec6a36f8bf20946c63666a536a5b8255020cfd9e1cac3a26ad211197c93aeb0",
+    "build/pack-local-37/config.log": "38b4b4d9e8ded07c6670085183ca26eff094a28e48b2bbdf8fb02cd4ad71fa59",
+    "build/pack-local-37/config-hotkey-1.jpg": "015e46817b4c6369f1a4d49ef14c8712652c3b5b0ec92c31edda7a5ce5645e62",
+    "build/pack-local-37/config-edited-1.jpg": "03f8cf0c72e8d834a1ea37390826e21787fd1d29c94b0a26ec6a306c7c406e86",
+    "build/pack-local-37/config-restored-1.jpg": "0ca693ead6b641225d21eb7dd24227a08f9b8f599c483783c4705a3658274d26",
+    "build/pack-local-37/config-world-before.jpg": "81a56fbb656ecb0626785a04eedd12a0dace669f501f2f40a523eac9b60942f6",
+    "build/pack-local-37/config-world-after.jpg": "2082d2771695ab8c03544f856156724f315483bcac99de1406228b1d68e0bdb2",
+    "build/pack-local-37/config-world-restored.jpg": "227546584f099d879bdfcf020bfc54bef173f26d1c627caee1e57fe1f894cd92",
+    "build/pack-local-37/config-world-list.jpg": "af0877c2942d7afcdeb76a8f104f3b6d04d7990c77a6dc4e3e79c7cb64e1d2ab",
+    "build/pack-local-37/config-reopened.jpg": "50e7b8582df2b8efd7dd999c8192c5cd8fd38c278d7a091360da574eb050ffc2"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8275/?webgl&seed=8675309",
+    "build": "local-37",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.1.jar",
+      "sha256": "eba7590abe0bb7b53c8de388b43b45a6b4214160d4fe184ef1537fe5c7d96903"
+    },
+    "visits": [],
+    "recipes": [],
+    "frames": true,
+    "scenario": "3f7d0aac6426eb7bcf7dbee31f52de2a0093655aa6b0e04daa0f134a92266264"
+  },
+  "targets": {
+    "malilib": {
+      "evidence": "build/pack-local-37/config.json",
+      "observation": "A+C opened MaLiLibConfigGui. The Generic tab showed enableActionbarMessages true. Clicking it changed the saved JSON to false. After a full page reload and world rejoin the same shortcut opened the GUI with the control visibly false and the saved value still false.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "cherished-worlds": {
+      "evidence": "build/pack-local-37/config.json",
+      "observation": "The saved world had an Add to Favorites hover label. Clicking its star changed it to Remove from Favorites. The 32-byte game-root data file had the same SHA-256 in memory, browser storage and after a full page reload. The gold star and Remove from Favorites tooltip persisted and the same world reopened.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "betterdays": {
+      "evidence": "build/pack-local-37/config.json",
+      "observation": "With day and night rates set to 2, the client clock advanced 260 ticks in 130 game ticks, and an independent worker event observer measured 160 in 80. The three-mod world saved and reopened after a page reload with no recorded shader or loader errors.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-12",
+    "files": 5146,
+    "sha256": "776257420cea8badb2f828774b31b0a2d835ea0b537bde3b1334d284d8438253"
+  }
+}
