@@ -804,6 +804,16 @@ An isolated client load on site 45 found 1,513 merged methods across Fabric API 
 
 With random ticks off, four uses of bone meal took nether wart from age zero to three and the stack from 16 to 12. Earlier, a held click in local-148 had used two items. The driver now queues press and release together for a single tap. Garlic grew to age seven, flowered and stayed ripe across a second save. Harvesting with an empty hand replanted both crops at age zero. The player collected one wart and three garlic. All 40,775 state IDs agreed. Method samples cover the event dispatcher, growth particle packet, harvest callback, settings, overlay and registry synchronization.
 
+## Interface methods and station updates
+
+Local-151 left a gold ingot in a bartering station for 3,000 ticks. The timer never advanced. A translated subclass could inherit a more specific interface method, but the native game called its own forwarding method. Peer dispatch now resolves those interface candidates on demand. Nine targets have potential overrides in the scanned classes, including five with a ticker. Seven class hierarchies in the direct and Wasm regression cover precedence, inheritance, conflicts and native BlockState dispatch.
+
+[Local-159](../scripts/mod_engine/reviews/industry-local-159.json) verified five targets on site 45. On rejoin a piglin traded the saved gold for one fire charge in slot six. The player took it and the station was empty. Two cows ate two of three saved wheat at the trough and produced a calf. The player retrieved the remaining wheat. The server profile contains both the library ticker and the exchange method. The client rendered both menus. All 35,734 block states agreed. A glass pane keeps the adults from stepping on the low block and displacing the player as in local-156.
+
+The standalone bridge also now selects Writer.write(String) and Appendable.append(CharSequence) by descriptor. One configuration set previously wrote one NUL per file. All 16 files wrote and reopened twice in the isolated test. The linked game already used full Gson. The scan found Gson appendable calls in 73 archives used by 137 targets. This is potential exposure only.
+
+Site 45 used the site 42 engine with the new JS. Its version notes still included pending Java changes, so keep the digest separate from the final distribution. JDK parity passed 4,435 of 4,435 in direct and fiber modes, with 253 Node tests and the patch, world, WebGPU, SIMD, translator and class pack checks passing.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

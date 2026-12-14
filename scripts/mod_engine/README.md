@@ -56,6 +56,14 @@ node --stack-size=6000 scripts/mod_engine/probe/check_inherited_lists.mjs --site
 
 The probe builds a pair of offers in a fresh engine and mixes calls through the game class and the List interface. It verifies the native copy, entry order and identity, indexed insertion, removal and clearing. A successful Java return value alone cannot establish native mutation.
 
+### Check translated interface defaults
+
+```sh
+node scripts/mod_engine/probe/check_interface_defaults.mjs --site build/site
+```
+
+The probe defines small translated interfaces and subclasses with distinct method bodies. It compares direct Java interface calls with the native block state's ticker lookup. It checks the unmodified engine default, more specific defaults, inherited and explicit class overrides, and a conflicting pair that must raise a linkage error. The only state required by the engine getter is its owner block.
+
 ### Check factory callbacks and number formatting
 
 ```sh

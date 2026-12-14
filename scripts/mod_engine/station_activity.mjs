@@ -70,11 +70,14 @@ export async function runActivity(driver,platform,s,prefix) {
     for (const side of [-1,1]) await wall(at(1,side,0),at(3,side,2));
     await wall(at(3,0,0),at(3,0,2));
     await wall(at(1,0,2),at(2,0,2));
+    // A low feeding block doubles as a step. Without a front pane the
+    // adults can climb it and push the player away from the container.
+    if (breeding) await wall(at(1,0,1),at(1,0,1));
     if (!await ask("block "+[cx,y-1,cz].join(" ")+" minecraft:smooth_stone") ||
             !await ask("block "+[cx,y,cz].join(" ")+" minecraft:air"))
         throw Error("Station pen needs a clear floor");
     const yaw=Math.atan2(-dx,dz)*180/Math.PI;
-    report.view=await aim(driver,platform,yaw,6,at(3,0,1));
+    report.view=await aim(driver,platform,yaw,6,at(breeding?1:3,0,1));
     const data=breeding?"{PersistenceRequired:1b}":"{PersistenceRequired:1b,IsImmuneToZombification:1b}";
     for (let i=0;i<(breeding?2:1);i++) await chat("/summon "+entity+" "+center.join(" ")+" "+data);
     report.arrived=await waitEv("((g)=>g.length>="+(breeding?2:1)+" && g)("+probe+")",30000,"station visitors");

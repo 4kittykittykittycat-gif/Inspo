@@ -1,0 +1,285 @@
+{
+  "build": "local-159",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-45/minecraft-web-jvm-translator.js": "2e9ca7fa273c92659591fbf962d10998bb247d823c2b68582c81a0ab621a64a8",
+    "build/site-astra-45/wasm-gc/classes263m.wasm": "0b3367b3a8d8e4cbd07f5f71ddd8913c4e2b9b3de1f9690c2f093ee2bbca8780",
+    "build/pack-local-159/industry.json": "7a94a721c3d54ffaa9993f8d0d74ea1f8417cd9f3be6e3479aae67cb822c0498",
+    "build/pack-local-159/industry.log": "7f11877095d16e695384cd4b04ca1a3bef5aa945f5d9ad3f98a6034963e779eb",
+    "build/pack-local-159/industry-join.cpuprofile": "b8c65970243cf3dd40e9d7e76f18319b14f9dfef24874710c30942836a548ce1",
+    "build/pack-local-159/industry-join-methods.json": "3e35e78f452bac79ca91288791ca089e1243eb65956dcae12c28e5f2914561e3",
+    "build/pack-local-159/industry-server.cpuprofile": "1cebdcaa661f7f1864c705e7dacdbc7782a483b49ec449b554095d4ec6124edd",
+    "build/pack-local-159/industry-server-methods.json": "73ea53ea2856606444b05c789c0243280a9d2d475953e19ffdbfda5ad34b573e",
+    "build/pack-local-159/industry-interactions.cpuprofile": "06bf79fb17e59af1063e03e27533bdfb05c97f62b5795fa1d77f83eb3250f016",
+    "build/pack-local-159/industry-interactions-methods.json": "7f52eb6d1c6050c02c77ea0f50134d37f7856f8111469b60891fdb2fe259352e",
+    "build/pack-local-159/industry-serverPlay.cpuprofile": "b92aab5af68e499cb624ec89edbf70534c53bb439e49eec7fe89f7f7ffae0173",
+    "build/pack-local-159/industry-serverPlay-methods.json": "d17fece649a5a6f18b675cb9cee747d1c79b399c154390265eed5da459bff89a",
+    "build/pack-local-159/industry-world.jpg": "e4907029dbc9f4286eb661438afa913312a3688ad35894ff940cf4cfb725f39f",
+    "build/pack-local-159/industry-world-list.jpg": "4d381fb1738c5fc82c42a54216e72a8a76e9190853ea4e2b2aae2f663b31177d",
+    "build/pack-local-159/industry-reopened.jpg": "e9963885d9842c1ce4c9c1b2b9044114f96c793756193e26e1fa01cebdc309c3",
+    "build/pack-local-159/industry-station-1-loaded.jpg": "cb1e995bc9553c89831f784e5300f78668c6ac3340993930ad2ee80902eca151",
+    "build/pack-local-159/industry-station-1-closed.jpg": "76c494aa984cb65e6889982e39bd8809852258552bc87ccc861946249990b6d1",
+    "build/pack-local-159/industry-station-1-restored.jpg": "2ef39fe5a55df91c1bb24ddbc5ede1a1b6179e3c303dd49f91446c6018221f63",
+    "build/pack-local-159/industry-station-1-visitors.jpg": "d37ef05f8cf4cf82f88d799b0667540585691b69c6499ed1e5988e25e8b3d02f",
+    "build/pack-local-159/industry-station-1-processed.jpg": "2d21e44f4341414562afa420559780cbaecbb9ea5304fe15450b7c2edb2a8cc2",
+    "build/pack-local-159/industry-station-1-payout.jpg": "66bb2dfd51ff09880422f8aa944ef7ce8dd7b80df07f0dea53e2a3cca20eba50",
+    "build/pack-local-159/industry-station-1-taken.jpg": "645fa5ef4c265d7e0c5acd5585f51a2a9aee99062423c5de73554f7a6ad9450e",
+    "build/pack-local-159/industry-station-2-loaded.jpg": "1a24bcffb2ab5ba91e6afdb52b90fa63aa489679e1d2d197d85991dab613c32b",
+    "build/pack-local-159/industry-station-2-closed.jpg": "7b81a4e05b4dda9b2c8670ff5a97d906a09a59fca0306720077eb88446587760",
+    "build/pack-local-159/industry-station-2-restored.jpg": "fbd23d803069b85b6899c3268005f8855ddfbf88d581b4ee171e07738f881619",
+    "build/pack-local-159/industry-station-2-visitors.jpg": "2a991065bd42b76e1984f582c3a0832e83c468e137e4485fee259c472fab1a6f",
+    "build/pack-local-159/industry-station-2-processed.jpg": "8ad442cbfffd69d9a7c40e59fbd439a12bd2c82a4d1c97f3fbd57cb4c56fce89",
+    "build/pack-local-159/industry-station-2-payout.jpg": "3cd214ad26f64cede168264b5704887bed615328ab20bd4e00ff0a126412c220",
+    "build/pack-local-159/industry-station-2-taken.jpg": "1ef323b072c8c05216b1d333f3898c14df50c2ed3ed85fd70b3948f63b13ef61"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8308/?webgl&seed=8675309",
+    "build": "local-159",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "stations": [
+      {
+        "block": "barteringstation:bartering_station",
+        "screen": "BarteringStationScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:gold_ingot",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "activity": {
+          "kind": "exchange",
+          "entity": "minecraft:piglin",
+          "rewards": [
+            {
+              "id": "minecraft:enchanted_book",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:iron_boots",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:potion",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:splash_potion",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:iron_nugget",
+              "min": 10,
+              "max": 36
+            },
+            {
+              "id": "minecraft:ender_pearl",
+              "min": 2,
+              "max": 4
+            },
+            {
+              "id": "minecraft:dried_ghast",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:string",
+              "min": 3,
+              "max": 9
+            },
+            {
+              "id": "minecraft:quartz",
+              "min": 5,
+              "max": 12
+            },
+            {
+              "id": "minecraft:obsidian",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:crying_obsidian",
+              "min": 1,
+              "max": 3
+            },
+            {
+              "id": "minecraft:fire_charge",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:leather",
+              "min": 2,
+              "max": 4
+            },
+            {
+              "id": "minecraft:soul_sand",
+              "min": 2,
+              "max": 8
+            },
+            {
+              "id": "minecraft:nether_brick",
+              "min": 2,
+              "max": 8
+            },
+            {
+              "id": "minecraft:spectral_arrow",
+              "min": 6,
+              "max": 12
+            },
+            {
+              "id": "minecraft:gravel",
+              "min": 8,
+              "max": 16
+            },
+            {
+              "id": "minecraft:blackstone",
+              "min": 8,
+              "max": 16
+            }
+          ]
+        }
+      },
+      {
+        "block": "animal_feeding_trough:feeding_trough",
+        "screen": "FeedingTroughScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:wheat",
+            "count": 3,
+            "damage": 0
+          }
+        ],
+        "activity": {
+          "kind": "breed",
+          "entity": "minecraft:cow"
+        }
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "bartering-station": {
+      "evidence": "build/pack-local-159/industry.json",
+      "observation": "The player placed the station in survival and deposited a gold ingot. It was present again on reload. With one piglin, the station consumed it and stored a single fire charge in slot six. The player took it into slot nine and the server confirmed an empty station.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/barteringstation/common/world/level/block/entity/BarteringStationBlockEntity.serverTick",
+        "fuzs/barteringstation/common/world/level/block/entity/BarteringStationBlockEntity.barterWithPiglins"
+      ],
+      "interactionMethods": [
+        "fuzs/barteringstation/common/client/renderer/blockentity/BarteringStationRenderer.submit"
+      ]
+    },
+    "animal_feeding_trough": {
+      "evidence": "build/pack-local-159/industry.json",
+      "observation": "The trough retained three wheat across reload. Two adult cows ate two and produced a calf with its own UUID. The player retrieved the last wheat in the trough screen and the server found no remaining items.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "slexom/animal_feeding_trough/platform/common/world/level/block/entity/FeedingTroughBlockEntity.tick",
+        "slexom/animal_feeding_trough/platform/common/world/entity/ai/goal/SelfFeedGoal.canUse"
+      ],
+      "interactionMethods": [
+        "slexom/animal_feeding_trough/platform/common/client/gui/screens/inventory/FeedingTroughScreen.extractBackground"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-159/industry.json",
+      "observation": "The library's ticker callback and configuration lookup ran on the integrated server during the station exchange. Both the client renderer and server confirmed that the delayed transaction processed after reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/block/v1/entity/TickingEntityBlock.lambda$getBlockEntityTicker$0",
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/barteringstation/common/world/level/block/entity/BarteringStationBlockEntity.barterWithPiglins"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-159/industry.json",
+      "observation": "During the save and reopen cycle the server synchronized pending configs and the client received the custom configuration packet. Server settings were read by the block ticker as the station completed an exchange.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-159/industry.json",
+      "observation": "The client received the configuration packet and applied the registry mapping on rejoin. Registry hashes matched before and after play across all 35,734 block states, 1,660 items and 161 entity types.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.receive"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-45",
+    "files": 5146,
+    "sha256": "dd838118d3fda877641ad427cdaabd85473f048840ecf38f66bf4072f29c206b"
+  }
+}

@@ -4529,6 +4529,7 @@ var exceptionSubclasses=[
 [_JN+"file/NoSuchFileException",_JN+"file/FileSystemException"],
 [_GJ+"JsonParseException",_JL+"RuntimeException"],
 [_GJ+"JsonSyntaxException",_GJ+"JsonParseException"],
+[_GJ+"JsonIOException",_GJ+"JsonParseException"],
 ["java/security/GeneralSecurityException",_JL+"Exception"],
 ["java/security/NoSuchAlgorithmException","java/security/GeneralSecurityException"],
 ["java/security/NoSuchProviderException","java/security/GeneralSecurityException"],
@@ -12133,6 +12134,21 @@ var writer=dst._writer||dst;
 if(typeof writer.write==="function"){writer.write(out);return;}
 if(typeof writer.append==="function"){writer.append(out);return;}}
 return out;};
+function gsonAppend(src,dst,type){
+if(dst==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var out=gsonMethods.toJson.call(this,src,type);
+try{
+// A bare JS call can choose write(int) instead of write(String).
+if(rt.isInstanceOf(dst,_JI+"Writer")){rt.invokeVirtual(dst,"write","(Ljava/lang/String;)V",[out]);}
+else{rt.invokeInterface(dst,_JL+"Appendable","append","(Ljava/lang/CharSequence;)Ljava/lang/Appendable;",[out]);}}
+catch(e){
+if(!rt.isInstanceOf(e,_JI+"IOException")){throw e;}
+var ex=rt.makeException(_GJ+"JsonIOException",javaToString(rt,e));
+ex.cause=ex._cause=e;
+throw ex;}}
+gsonMethods["toJson(Ljava/lang/Object;Ljava/lang/Appendable;)V"]=gsonAppend;
+gsonMethods["toJson(Lcom/google/gson/JsonElement;Ljava/lang/Appendable;)V"]=gsonAppend;
+gsonMethods["toJson(Ljava/lang/Object;Ljava/lang/reflect/Type;Ljava/lang/Appendable;)V"]=function(src,type,dst){gsonAppend.call(this,src,dst,type);};
 gsonMethods.toJsonTree=function(src){return jsToJsonElement(javaObjToJsData(src,!!this._serializeNulls,[],this));};
 gsonMethods.fromJson=function(src,classOfT){
 if(src===null||src===undefined){return null;}

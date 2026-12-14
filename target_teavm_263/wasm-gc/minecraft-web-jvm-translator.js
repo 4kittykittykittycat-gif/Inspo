@@ -74608,7 +74608,16 @@ if(p!==undefined)return p;
 const base=baseOf(c);
 p={ref:E.x_peerClass(16),calls:new Map(),cls:c};
 peers.set(c.name,p);
-const own=ownKeys(c,base);
+const all=interfacesOf(c,new Map()),own=ownKeys(c,base,all);
+function ownOf(m){
+const o=own.get(m.key);
+if(!o||o.hit!==null)return o;
+// Use normal JVM selection, including class precedence, re-abstraction
+// and conflicting defaults. Keep the engine's own implementations native.
+const h=rt._lookupMethodHierarchy(c,m.name,m.desc,true);
+if(h&&!h.isAbstract&&h.owner&&h.owner.isInterface&&h.owner._eng===undefined&&!h.owner.isNative){
+o.owner=h.owner;o.hit=h;return o;}
+own.delete(m.key);}
 if(base!==undefined){
 // Of the methods with one name and descriptor only the one the engine would run for this object counts.
 const got=new Set();
@@ -74624,25 +74633,29 @@ if((access&ACC_STATIC)!==0)continue;
 const md=u.methodDefs[k];
 const flags=md?md.accessFlags:access;
 if((flags&ACC_PRIVATE)!==0)continue;
-if((flags&(ACC_PUBLIC|ACC_PROTECTED))===0&&pack(u.name)!==pack(own.get(k).owner.name))continue;
+const m=methodOf(id),o=ownOf(m);
+if(!o||((flags&(ACC_PUBLIC|ACC_PROTECTED))===0&&pack(u.name)!==pack(o.owner.name)))continue;
 got.add(k);
 E.x_peerAdd(p.ref,id);
-p.calls.set(id,runner(own.get(k).hit,methodOf(id)));}}
+p.calls.set(id,runner(o.hit,m));}}
 u=u.superName?rt._resolveClassNoInit(u.superName):null;}}
-addInterfaces(p,interfacesOf(c,new Map()),function(m){return own.get(m.key);});
+addInterfaces(p,all,ownOf);
 return p;}
-/** The instance methods a mod class and the mod classes above it declare: the nearest of each. */
-function ownKeys(c,base){
+/** Methods declared by translated classes take priority. A translated
+    subinterface may also override an engine default, including one with
+    a synthetic class forwarder. Resolve such candidates only on demand. */
+function ownKeys(c,base,all){
 const own=new Map();
-for(let u=c,d=0;u&&u!==base&&u.name!==_OBJ&&d<64;d++){
-if(u.methodDefs){
+function collect(u,defaults){
+if(!u.methodDefs)return;
 for(const k in u.methodDefs){
 const md=u.methodDefs[k];
 if(own.has(k)||(md.accessFlags&(ACC_STATIC|ACC_ABSTRACT|ACC_PRIVATE))!==0||md.name.charCodeAt(0)===60)continue;
-const owner=u;
-own.set(k,{owner,hit:null});
-own.get(k).hit=function(){return rt._getCompiledOrNativeMethod(owner,md.name,md.descriptor,null,null,false);};}}
+own.set(k,{owner:u,hit:defaults?null:function(){return rt._getCompiledOrNativeMethod(u,md.name,md.descriptor,null,null,false);}});}}
+for(let u=c,d=0;u&&u!==base&&u.name!==_OBJ&&d<64;d++){
+collect(u,false);
 u=u.superName?rt._resolveClassNoInit(u.superName):null;}
+for(const i of all.values())if(i._eng===undefined&&!i.isNative)collect(i,true);
 return own;}
 /** A default that only goes through iterator() (spliterator(), stream(), parallelStream()) and returns an interface
     the engine has no row for: a JavaScript version would hand the engine an object it cannot call, so the engine
