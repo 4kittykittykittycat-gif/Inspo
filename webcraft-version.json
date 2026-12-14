@@ -15,7 +15,8 @@
         "Fixed startup loading vanilla data without the tags supplied by active mod packs",
         "Fixed crashes when Java mods wrap constructors that take arguments",
         "Fixed mods losing game folder NBT settings after a page reload",
-        "Fixed slow mod startup triggering a false save storage timeout"
+        "Fixed slow mod startup triggering a false save storage timeout",
+        "Restored session hooks for privacy mods while keeping browser telemetry disabled"
       ]
     },
     {

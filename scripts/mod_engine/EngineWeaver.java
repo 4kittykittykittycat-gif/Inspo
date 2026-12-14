@@ -233,7 +233,7 @@ public final class EngineWeaver {
                 case "deny" -> denied.add(part[1] + "." + part[2]);
                 case "only" -> only.computeIfAbsent(part[1], name -> new HashSet<>()).addAll(List.of(part).subList(2, part.length));
                 case "readonly" -> readOnly.add(part[1]);
-                case "local" -> locals.add(part[1] + "." + part[2]);
+                case "local", "local-port" -> locals.add(part[1] + "." + part[2]);
                 case "open" -> opened.add(part[1] + "." + part[2]);
                 case "start" -> {
                     starts.put(part[1], part[2]);

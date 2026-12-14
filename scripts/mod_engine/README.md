@@ -17,6 +17,18 @@ node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-cla
 
 Pass `--mod-engine build/mod-engine` to `scripts/stage_site.py` with the normal site inputs. Serve that directory locally. The plain game module is still required for a site that runs without mods. Rebuild the class packs after changing bridge signatures, patched Java sources, the Mixin runner or game library versions.
 
+### Check a local method in the class pack
+
+Both `local` and `local-port` in `engine.txt` keep a method out of the native call table. Use `local` to run its original bytecode. Use `local-port` for an implementation that must come from the browser build. PortPack rejects a missing browser body or an unmatched original overload for the latter. Test both the woven hook and the actual class pack after rebuilding.
+
+```sh
+mkdir -p build/session-hook-check
+javac --release 21 -proc:none -cp "$MIXIN_LIBS/*" -d build/session-hook-check \
+  scripts/mod_engine/EngineWeaver.java scripts/mod_engine/probe/SessionHookCheck.java
+java -cp "build/session-hook-check:$MIXIN_LIBS/*" SessionHookCheck \
+  build/mod-engine/engine-classes.zip target_teavm_263/build/mod-engine/engine.jar
+```
+
 ### Refresh Mixin targets
 
 After weaving once, scan a local corpus or pass additional JAR paths as positional arguments. The scan reads class annotations in nested archives without running mod code. It extends the shared method list, preserving earlier targets and manual rules. Reweave and relink after a change. The engine still enforces its own access rules.

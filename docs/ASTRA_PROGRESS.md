@@ -143,6 +143,12 @@ Local-30 reached the orchard world and used the inventory. The server logged a 7
 
 The first 42 single-target runs include two further failures. From the Fog logs an invalid resource identifier on both sides. The same uppercase name and spaces occur in the original archive. Ecologics logged its title screen at 259.7 seconds after the check had timed out. Neither run earns credit.
 
+### Session hooks
+
+On the original sweep Snow! Real Magic! reached a world with Kiwi but one injection into the telemetry sender factory could not be verified. The port omitted that private method. The browser now keeps both call paths to it. The factory returns the existing disabled sender. The outside sender is memoized. Neither path starts a service or a log.
+
+Site 9 passed the compiled method check but failed the same check on the class pack. The original `local` rule selects desktop bytecode, including the service calls. Discard that build. The new `local-port` rule selects the browser implementation while retaining the same dispatch permissions. Site 12 passed the [packaged method check](../scripts/mod_engine/README.md#check-a-local-method-in-the-class-pack), including the woven dispatch, plus the runtime and constructor checks. The table and all 28,557 woven files matched the previous link inputs byte for byte. Live verification is pending.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

@@ -1882,7 +1882,7 @@
         {
           "path": "target_teavm_263/src/main/java/net/minecraft/client/telemetry/ClientTelemetryManager.java",
           "edits": "twins/net/minecraft/client/telemetry/ClientTelemetryManager.json",
-          "sha256": "8df3b6936630cea5ea9f6836c917f2c8f8a851f851a6b665d2fcc654894219a5"
+          "sha256": "0478b14fd7baedbd82904eb9c3338fefc29a8df06168ca74779475da0eadcc0e"
         }
       ]
     },
