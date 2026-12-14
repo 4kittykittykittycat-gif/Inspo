@@ -12,7 +12,8 @@
       "date": "2026-12-13",
       "changes": [
         "Reduced repeated freezes from Java mod callbacks that exceed their loop budget",
-        "Fixed startup loading vanilla data without the tags supplied by active mod packs"
+        "Fixed startup loading vanilla data without the tags supplied by active mod packs",
+        "Fixed crashes when Java mods wrap constructors that take arguments"
       ]
     },
     {

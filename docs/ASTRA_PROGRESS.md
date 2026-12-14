@@ -77,7 +77,24 @@ A separate full-page reload check on local-12 found an actual loss of favorite s
 
 ### Sweep diagnostics
 
-After 17 targets on local-1, 15 entered worlds and 13 passed the single-target checks. BetterEnd and BetterNether both failed during Minecraft construction. In separate traces a wrapped constructor in the resource pack setup received a null array. WorldWeaver is a dependency of three targets including BCLib. A void site hook lacks access to the original operand stack. A shared fix is in development. Friends & Foes entered the world but never exercised the original data fixer registration on either side. The port uses a reduced initializer. A successful modern save would leave this unresolved.
+After 28 targets on local-1, 26 entered worlds and 24 passed the single-target checks. Four failures remain on that build. Besides the earlier screenshot timeout, Friends & Foes never exercised the original data fixer registration on either side. The port uses a reduced initializer. A successful modern save would leave this unresolved. BetterEnd and BetterNether both failed during Minecraft construction.
+
+### Wrapped constructors
+
+Traces of the two startup crashes exposed a shared bug. A MixinExtras operation wrapping construction of the resource repository received a null source array. WorldWeaver is a dependency of three targets including BCLib. The splitter had divided the replacement between two void hooks with no access to the operands.
+
+The engine now pairs nested allocations with their constructors. For an eligible wrapped site it passes the original arguments through a private dispatch hook and returns the constructed value. The original constructor path remains available. No uninitialized object crosses the bridge. Unmatched sites remain visible in the report. The new table and modded Wasm must ship together. These changes added 14,277 and 5,237 bytes respectively before compression.
+
+On local-17 BetterNether and on local-18 BetterEnd both passed construction and reloaded their own resources with BCLib active. The initial BetterNether driver timed out on a real welcome screen. Its worker also lost persistence after registry setup blocked IndexedDB callbacks for 31.7 seconds. These are open issues. No gameplay credit for either constructor result.
+
+The synthetic bytecode tests cover array arguments, exception propagation and missing hooks. A separate ASM check exercises nested construction, wide parameters and denied members, then verifies the woven client constructor's data flow. Both JDK runs still match 4,426 of 4,427. Run these after weaving with the same ASM libraries as the build.
+
+```sh
+mkdir -p build/verify-weaver
+javac --release 17 -proc:none -cp "$MIXIN_LIBS/*" -d build/verify-weaver \
+  scripts/mod_engine/EngineWeaver.java scripts/mod_engine/probe/WeaverCheck.java
+java -cp "build/verify-weaver:$MIXIN_LIBS/*" WeaverCheck target_teavm_263/build/mod-engine/engine.jar
+```
 
 ## Translator
 
@@ -91,4 +108,4 @@ After compatibility work, optimize the translator for transfer size, startup tim
 
 ## Integration
 
-Reviewed NEON through 629be24 including its loading, world generation and save work. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
+Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

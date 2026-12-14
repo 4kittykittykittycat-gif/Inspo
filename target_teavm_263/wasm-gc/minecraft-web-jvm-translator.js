@@ -73821,7 +73821,10 @@ sites:sitesOf(ci,name,k)};}
 function sitesOf(ci,name,k){
 const list=table.sites===undefined?undefined:table.sites[name+"."+k];
 if(list===undefined||keysOf(ci).get(list[0])===undefined)return undefined;
-return{hook:list[0],keys:list.slice(1),wrong:function(mine,theirs){
+return{hook:list[0],keys:list.slice(1),factory:function(ordinal,desc){
+const name=list[0].slice(0,list[0].indexOf("("))+"$new"+ordinal;
+const id=keysOf(ci).get(name+desc);
+return id!==undefined&&(methodOf(id).bits&2)!==0?name:null;},wrong:function(mine,theirs){
 let at=0;
 while(at<mine.length&&at<theirs.length&&mine[at]===theirs[at])at++;
 mixins.sitesWrong.push(name+"."+k);
@@ -75176,6 +75179,44 @@ const op=b[at[i]];
 if(op===0xBB)open++;
 else if(op===0xB7&&cp[u2At(b,at[i]+1)].name==="<init>"&&--open<0)return i;}
 return-1;}
+/** A wrapped NEW becomes a null placeholder. Its DUP and the argument expression stay in the body, and
+    the replacement of invokespecial consumes both placeholders and the arguments. Pair nested allocations
+    before splitting so neither half is mistaken for a void injection. */
+function wrappedCreations(x,ox,cp,sup,b,at,runs){
+const edits=new Map(),pairs=new Map(),open=[];
+let i=0,j=0,ordinal=0;
+for(let n=0;n<runs.length;n++){
+const [op,size]=runs[n];
+if(op==="+"&&runs[n+1]&&runs[n+1][0]==="-"&&runs[n+1][1]===1)edits.set(i,[j,j+size]);
+if(op!=="+")i+=size;
+if(op!=="-")j+=size;}
+for(let k=sup+1;k<ox.length-1;k++){
+const p=ox[k];
+if(x[p]===0xBB){open.push([k,ordinal++]);continue;}
+if(x[p]!==0xB7)continue;
+const call=cp[u2At(x,p+1)];
+if(call.name!=="<init>"||!open.length)continue;
+const [start,n]=open.pop(),a=edits.get(start),end=edits.get(k);
+if(!a||!end||a[1]!==a[0]+1||b[at[a[0]]]!==0x01||x[ox[start+1]]!==0x59||b[at[a[1]]]!==0x59
+||cp[u2At(x,ox[start]+1)].name!==call.owner)continue;
+const pair={start,ordinal:n,call,end};
+pairs.set(start,pair);
+pairs.set(k,pair);}
+return pairs;}
+/** Execute the inserted bytecode unchanged. Only its input stack and return to the engine are new. */
+function creationMethod(name,desc,args,call,b,at,block,md){
+const out=[0x01,0x59],table=[];
+let slot=args;
+for(const p of parseMethodDescriptor(call.descriptor).params){
+out.push(p==="J"?0x16:p==="F"?0x17:p==="D"?0x18:p.length>1?0x19:0x15,slot);
+slot+=p==="J"||p==="D"?2:1;}
+const from=at[block[0]],to=at[block[1]],off=out.length-from;
+for(let p=from;p<to;p++)out.push(b[p]);
+for(const h of md.code.exceptionTable)if(h.startPc>=from&&h.endPc<=to&&h.startPc<h.endPc)
+table.push({startPc:h.startPc+off,endPc:h.endPc+off,handlerPc:h.handlerPc+off,catchType:h.catchType});
+out.push(0xB0);
+return{name,descriptor:desc,accessFlags:0x1002,annotations:[],code:{bytes:new Uint8Array(out),exceptionTable:table,
+maxStack:Math.max(md.code.maxStack,slot+2),maxLocals:Math.max(md.code.maxLocals,slot)}};}
 /**
  * The code of a method with one call of the engine's own body in place of the instructions that were kept, or null
  * when that would not be the same. cls: the changed class as parsed, its constants get a few more; old: the method the
@@ -75200,8 +75241,8 @@ const returns=numberOf.size;
 if(returns===0)return null;
 // The place of the engine's body between two old instructions, or -1: before a call, field or new object, behind a
 // call or field, or behind the variable a call's result went to. Counted as the engine counts them.
-const placed=[];
-let placeAt=null;
+const placed=[],creations=[];
+let placeAt=null,pairs=null;
 if(o.sites&&o.oldCp&&!isStatic){
 const sup=ctor?superCall(o.oldCp,x,ox):-1;
 if(!ctor||sup>=0){
@@ -75236,6 +75277,7 @@ if(nthStored[k]>=0)mine.push("S"+keys[k]);
 mine.push("A"+keys[k]);}
 let same=mine.length===o.sites.length;
 for(let k=0;same&&k<mine.length;k++)same=mine[k]===o.sites[k];
+if(same&&text.indexOf("-")!==-1)pairs=wrappedCreations(x,ox,o.oldCp,sup,b,at,runs);
 if(!same){if(o.sitesWrong)o.sitesWrong(mine,o.sites);}
 else placeAt=function(i){
 let s=-1;
@@ -75266,6 +75308,7 @@ for(let k=0;k<runs.length;k++){
 const[kind,n]=runs[k];
 if(kind==="-"){
 if(!o.partial)return null;
+if(n!==1||!pairs||!pairs.has(i))left.push("unmatched removal at instruction "+i+" ("+n+")");
 i+=n;
 continue;}
 if(kind==="="){
@@ -75274,7 +75317,9 @@ j+=n;
 continue;}
 const block=[j,j+n];
 j+=n;
-if(i===0&&!ctor)head.push(block);
+const pair=pairs&&pairs.get(i);
+if(pair){if(i!==pair.start)creations.push(pair);}
+else if(i===0&&!ctor)head.push(block);
 else if(ctor&&i>0&&superCall(cls.cp,b,at.slice(0,block[0]+1))===i-1)made.push(block);
 else if(numberOf.has(i)&&!ends.has(numberOf.get(i)))ends.set(numberOf.get(i),block);
 else{
@@ -75313,6 +75358,12 @@ else if(!skip(block))return null;}
 return r;};
 const heads=fits(head,false);
 if(heads===null)return null;
+const factories=[];
+for(const {ordinal,call,end} of creations){
+const desc=old.descriptor.slice(0,old.descriptor.indexOf(")"))+call.descriptor.slice(1,-1)+"L"+call.owner+";";
+const name=o.factory&&o.factory(ordinal,desc);
+if(name&&inside(end)&&alone(end))factories.push({method:creationMethod(name,desc,args,call,b,at,end,md),calls:callsIn(cls,b,at,end)});
+else if(!skip(end))return null;}
 const sites=[];
 for(const[s,block]of placed){
 if(inside(block)&&alone(block))sites.push({site:s,b,at,block,md,args,calls:callsIn(cls,b,at,block)});
@@ -75401,7 +75452,7 @@ piece(block);
 out.push(back);}
 cases.forEach(function(g,n){put(q+12+n*4,start[g+1]);});}
 return{bytes:new Uint8Array(out),exceptionTable:table,maxStack:Math.max(md.code.maxStack,slot+2)+1,maxLocals:Math.max(md.code.maxLocals,slot),
-left,sites,apart:apart.map(function(block){return{b,at,block,md,oldMax};})};}
+left,sites,factories,apart:apart.map(function(block){return{b,at,block,md,oldMax};})};}
 /** The number of a method reference among the constants of a class, a new one if need be. */
 function methodRef(cls,name,desc){
 let n=cls.cp.findIndex(function(c){return c!==null&&c!==undefined&&c.tag===10&&c.name===name&&c.descriptor===desc;});
@@ -75451,7 +75502,7 @@ return true;}
  */
 function planClass(before,after,edits,about){
 const had=new Map(),now=new Map(),changed=[],added=[],own=new Set(),left=[],whole=[],made=[],makers=new Set(),sites=new Map();
-const placed=[];
+const placed=[],factories=[];
 let split=0;
 for(let i=0;i<before.methods.length;i++)had.set(before.methods[i].name+before.methods[i].descriptor,before.methods[i]);
 for(let i=0;i<after.methods.length;i++)now.set(after.methods[i].name+after.methods[i].descriptor,after.methods[i]);
@@ -75483,7 +75534,7 @@ const i=tries.findIndex(function(t){return t.k===k;});
 if(i>=0)tries.splice(i,1);
 else if(!changed.includes(k))changed.push(k);
 if(!whole.includes(k))whole.push(k);}
-const run=function(t,apart){return splitMethod(after,t.old,t.md,t.text,{returns:t.info.returns,partial:t.info.partial,other:t.info.other,made:apart,
+const run=function(t,apart){return splitMethod(after,t.old,t.md,t.text,{returns:t.info.returns,partial:t.info.partial,other:t.info.other,made:apart,factory:t.info.sites&&t.info.sites.factory,
 sites:t.info.sites?t.info.sites.keys:undefined,oldCp:before.cp,sitesWrong:t.info.sites?t.info.sites.wrong:undefined});};
 const ctors=tries.filter(function(t){return t.old.name==="<init>"&&supers.includes(t.md);});
 let apart=ctors.length!==0&&ctors.length===supers.length&&ctors[0].info.made===true;
@@ -75496,6 +75547,7 @@ for(const t of tries){
 const r=run(t,apart&&ctors.includes(t));
 if(r===null){whole.push(t.k);continue;}
 for(const n of r.left)left.push([t.k,n]);
+for(const u of r.factories){factories.push(u.method);placed.push([t.k,u.calls]);}
 for(const u of r.sites){
 const a=sites.get(t.info.sites.hook);
 if(a===undefined)sites.set(t.info.sites.hook,[u]);
@@ -75505,7 +75557,7 @@ t.md.code=r;
 own.add(t.from);
 split++;}
 return{changed,added,own,split,whole,left,made:made.length===0?null:madeMethod(made),
-site:Array.from(sites,function(u){return siteMethod(u[0],u[1]);}),placed};}
+site:Array.from(sites,function(u){return siteMethod(u[0],u[1]);}).concat(factories),placed};}
 /**
  * What mixins put inside a body that only the engine can run, as the method the engine calls at each place: hook is
  * its name and descriptor, which takes what the body took and then the number of the place.
