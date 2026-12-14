@@ -306,16 +306,18 @@ try {
 		await sleep(500);
 		await send("Input.dispatchMouseEvent", {type:"mouseWheel",x,y,deltaX:0,deltaY});
 	};
-	const chord = async keys => {
+	const chord = async (keys, action) => {
 		const held = [];
 		try {
 			for (const letter of keys) {
-				const event = {key:letter.toLowerCase(),code:"Key"+letter,windowsVirtualKeyCode:letter.charCodeAt(0)};
+				const event = letter === "Shift" ? {key:"Shift",code:"ShiftLeft",windowsVirtualKeyCode:16} :
+					{key:letter.toLowerCase(),code:"Key"+letter,windowsVirtualKeyCode:letter.charCodeAt(0)};
 				await send("Input.dispatchKeyEvent", {type:"rawKeyDown",...event});
 				held.push(event);
 				await sleep(120);
 			}
 			await sleep(350);
+			if (action) await action();
 		} finally {
 			for (const event of held.reverse()) await send("Input.dispatchKeyEvent", {type:"keyUp",...event});
 		}

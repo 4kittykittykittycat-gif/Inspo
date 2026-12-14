@@ -93,7 +93,8 @@ export function matchedBlocks(samples, observed) {
 export class BlockMismatch extends Error {}
 
 export async function compareTemplates(driver, start, index, comparisons) {
-    const {ask,ev,sleep} = driver;
+    const {ev,sleep,worldMs=180000} = driver;
+    const pending = [];
     for (const piece of start.templates || []) {
         const template = index.get(piece.template);
         if (!template) continue;
@@ -106,36 +107,54 @@ export async function compareTemplates(driver, start, index, comparisons) {
             if (template.palettes === 1 && template.connectors !== start.connectors.total)
                 throw Error("Jigsaw connector count differs for " + piece.template);
         }
-        if (!samples.length) continue;
-        const deadline = Date.now() + 15000;
-        do {
-            comparison.observed = await ev("(" + clientBlocks + ")(" + JSON.stringify(samples) + ")");
-            if (!comparison.observed.includes(null)) break;
-            await sleep(750);
-        } while (Date.now() < deadline);
-        const matches = matchedBlocks(samples,comparison.observed);
-        comparison.clientMatches = matches.length;
-        for (const sample of matches.slice(0,6)) {
-            const condition = "block " + sample.at.join(" ") + " ";
-            if (!await ask(condition + sample.id)) {
-                const history = comparison.mismatch = {...sample, readings:[]};
-                for (let i=0;i<3;i++) {
-                    if (i) await sleep(1000);
-                    const [client] = await ev("(" + clientBlocks + ")(" + JSON.stringify([sample]) + ")");
-                    const expected = await ask(condition + sample.id);
-                    const agrees = client === sample.id ? expected :
-                        (id.test(client) ? await ask(condition + client) : false);
-                    history.readings.push({client,expected,agrees});
-                    if (agrees) break;
-                }
-                throw new BlockMismatch("Server disagrees with client block at " + sample.at.join(","));
+        if (samples.length) pending.push(comparison);
+    }
+    // Chunk packets need not arrive in piece order. Poll every pending piece
+    // under one deadline. A null reading means unavailable, never air.
+    const deadline = Date.now() + Math.min(worldMs,180000);
+    while (pending.length) {
+        const batch = pending.splice(0);
+        const all = batch.flatMap(c=>c.samples);
+        const blocks = await ev("(" + clientBlocks + ")(" + JSON.stringify(all) + ")");
+        if (blocks.length !== all.length) throw Error("Missing client block readings");
+        let offset = 0;
+        for (const comparison of batch) {
+            const {samples} = comparison;
+            const observed = comparison.observed = blocks.slice(offset,offset+samples.length);
+            offset += samples.length;
+            const matches = matchedBlocks(samples,observed);
+            comparison.clientMatches = matches.length;
+            const enough = matches.length>=3 && new Set(matches.map(m=>m.id)).size>=2;
+            if (!enough && observed.includes(null) && Date.now()<deadline) {
+                pending.push(comparison);
+                continue;
             }
-            comparison.confirmed.push(sample);
+            await confirmBlocks(driver,comparison,matches);
+            if (enough) return comparison.confirmed[0].at;
         }
-        // This bounds command volume, not compatibility credit. Review block
-        // identities, processors, visual output and multi-palette cases by hand.
-        if (comparison.confirmed.length >= 3 && new Set(matches.map(m=>m.id)).size >= 2)
-            return comparison.confirmed[0].at;
+        if (pending.length) await sleep(1000);
     }
     return null;
+}
+
+// Bound command volume. Review identities, processors, visual output and
+// multi-palette cases separately before giving compatibility credit.
+async function confirmBlocks({ask,ev,sleep},comparison,matches) {
+    for (const sample of matches.slice(0,6)) {
+        const condition = "block " + sample.at.join(" ") + " ";
+        if (!await ask(condition + sample.id)) {
+            const history = comparison.mismatch = {...sample, readings:[]};
+            for (let i=0;i<3;i++) {
+                if (i) await sleep(1000);
+                const [client] = await ev("(" + clientBlocks + ")(" + JSON.stringify([sample]) + ")");
+                const expected = await ask(condition + sample.id);
+                const agrees = client === sample.id ? expected :
+                    (id.test(client) ? await ask(condition + client) : false);
+                history.readings.push({client,expected,agrees});
+                if (agrees) break;
+            }
+            throw new BlockMismatch("Server disagrees with client block at " + sample.at.join(","));
+        }
+        comparison.confirmed.push(sample);
+    }
 }

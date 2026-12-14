@@ -24,6 +24,18 @@ export function terminalCell(menu,cell) {
     return [Math.round((x+u)*scale[0]),Math.round((y+v)*scale[1])];
 }
 
+export async function mountTerminal(driver,result) {
+    // The face used for placement determines which neighbor is queried.
+    // Sneak to place against interactive blocks without opening them.
+    const face=()=>aim(driver,result.platform,0,22,result.link);
+    await face();
+    await driver.chord(["Shift"],async ()=>{
+        result.mount=await face();
+        if (result.mount.face!=="NORTH") throw Error("Missed connector face");
+        await driver.press("right",90);
+    });
+}
+
 export async function terminalStorage(driver,spec,result) {
     const {ev,chat,count,ask,waitEv,sleep,click,shot,screen,key,press,inWorld}=driver;
     const {block,connector}=spec;
@@ -59,8 +71,7 @@ export async function terminalStorage(driver,spec,result) {
     }
     await selectInput(driver,block);
     const before=await carried(block);
-    result.floor=await aim(driver,result.platform,0,60,[x,y-1,z+1]);
-    await press("right",90);
+    await mountTerminal(driver,result);
     await expect(at,block);
     if(await carried(block)!==before-1) throw Error("Terminal placement did not consume one item");
     await selectInput(driver,item," "+quantity);
@@ -88,7 +99,11 @@ export async function terminalStorage(driver,spec,result) {
             const end=Date.now()+15000;
             do {
                 const slots=await read("slots");
-                if(slots && condition(slots,slots.slots.find(s=>s.index===player.index))) return slots;
+                if(slots) {
+                    const selected=slots.slots.find(s=>s.index===player.index);
+                    if(condition(slots,selected)) return slots;
+                    report.last={carried:slots.carried,player:selected};
+                }
                 await sleep(250);
             } while(Date.now()<end);
             throw Error("Terminal did not "+what);
@@ -99,6 +114,7 @@ export async function terminalStorage(driver,spec,result) {
         const after=await wait("finish the transfer",(s,p)=>!s.carried && p && (withdraw ?
             p.stack?.id===item && p.stack.count===quantity : !p.stack));
         report.after=after.slots.find(s=>s.index===player.index);
+        delete report.last;
         await sleep(1500);
         await shot(prefix+"-transferred");
         await key("Escape","Escape",27);

@@ -373,6 +373,10 @@ Local-64 measured a 201.6 second search in Explorer’s Compass during generatio
 
 Component polls now share a single world deadline. Losing the reply to any server assertion stops the sequence. Sixteen menu, storage, log and feature tests passed, including the case of a late command spilling into the next menu. The change affects the live harness. Runtime limits are unchanged.
 
+Local-63 reached the network terminal and picked up seven amethyst shards. It could not deposit them. The crosshair hit the top of the floor and placed the terminal flat. Its backing neighbor was stone. The driver now holds Shift, checks the side of the connector under the crosshair and right-clicks it. An unexpected face fails before placement.
+
+Local-64 also reached the village. The start, one of 25 nearby terrain samples and six path blocks were confirmed. All 24 samples of the meeting point were still in an unavailable client chunk when the driver moved on. The template reader now checks pending pieces together under a single deadline. It still requires three distinct positions, two block types and independent server confirmations. All 27 focused tests passed. Neither run earns credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

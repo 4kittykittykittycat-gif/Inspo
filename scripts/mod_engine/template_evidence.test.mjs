@@ -66,6 +66,23 @@ test("template indexes are bound to the supplied archives by digest", t => {
     assert.throws(()=>readTemplates(index,[input]),/archive mismatch/);
 });
 
+test("pending pieces get another reading after neighboring chunks arrive",async()=>{
+    const index=new Map([["test:wall",template]]);
+    const both={...record,templates:[wall,{...wall,rotation:"NONE"}]};
+    const output=[],commands=[],pending=[null,null,null],ready=["test:rock","test:rock","test:tile"];
+    let polls=0;
+    const driver={ev:async()=>++polls===1?[...pending,"test:air","test:air","test:air"]:ready,
+        sleep:async()=>{},ask:async cmd=>!!commands.push(cmd)};
+    assert.deepEqual(await compareTemplates(driver,both,index,output),[-20,62,-30]);
+    assert.equal(polls,2);
+    assert.equal(commands.length,3);
+    assert.equal(output[1].confirmed.length,0);
+    const late={...driver,ev:async()=>[...pending,...ready],sleep:async()=>assert.fail("unexpected wait")};
+    assert.deepEqual(await compareTemplates(late,both,index,[]),[-14,62,-28]);
+    assert.equal(await compareTemplates({...driver,worldMs:0,ev:async()=>pending},record,index,[]),null);
+    await assert.rejects(compareTemplates({...driver,ev:async()=>[]},record,index,[]),/Missing client/);
+});
+
 test("client observations need independent server checks at distinct locations", async () => {
     const index = new Map([["test:wall",template]]);
     const calls = [], output = [];
