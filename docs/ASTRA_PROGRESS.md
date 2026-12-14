@@ -127,6 +127,16 @@ The menu driver now checks pointer and keyboard actions, item components on the 
 
 Local-20 and the profiled local-21 still lost registry entries when loading BetterEnd and BetterNether together. In both runs BlockDefinitionLoader.run exceeded 12 seconds by the first rate sample at 5,122 back-edges. Keep the watchdog in place. The new startup profile option records the raw V8 samples and a separate Java method map to investigate that cost.
 
+### Exploration and village checks
+
+Local-27 entered a Biomes O’ Plenty orchard. JEI displayed three wheat in a row and one bread after the inventory recipe key. The backpack opened, received three lapis in slot zero, and retained the stack across save, disconnect and rejoin. After withdrawal the server counted three lapis, one backpack and one control amethyst. JEI startup alone took 4.193 minutes on first entry and 2.707 on rejoin under heavy load.
+
+The run failed both compass actions. The driver matched the Search field as a second button. It also typed before the biome list arrived. The menu probe now checks AbstractButton instances and can wait for actual list counts before and after filtering. Repeat the pack before awarding credit.
+
+Both forest and ocean starts on local-26 were still one piece. All four forest connectors and all eleven ocean connectors resolved to populated pools. On local-28 without Terralith and its alternate placement dependency, the forest village at another location had 163 pieces, including streets. The client matched all 24 sampled template blocks. Five server checks matched, then grass at -1289, 110, 942 disagreed. The driver now keeps up to three later readings for diagnosis and continues to the next view. Any initial disagreement still fails the run.
+
+The five Tom’s Storage models and Storage Drawers hopper that warned on local-13 have no particle slot in the original archives. The two models with a parent use the vanilla block/block model, which has no parent or texture slots. All explicitly referenced textures exist. Keep these warnings visible. The individual blocks still need visual review.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
@@ -142,3 +152,5 @@ After compatibility work, optimize the translator for transfer size, startup tim
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
 
 Both branches touch WebSaves.java. Preserve NEON’s lazy restore and apply the logicalPath mapping in RestoreSession.accept after decoding the piece key. Start the opening timer and its initial progress timestamps on the first event-loop turn. Preserve NEON’s timeout for a genuine stall after progress.
+
+Reviewed NEON again through de264dd. The pipelined database requests still feed RestoreSession.accept. Preserve the new batching and the inbox pacing changes when testing with packs.

@@ -86,6 +86,10 @@ export function matchedBlocks(samples, observed) {
     return [...first,...more];
 }
 
+// Natural updates and delayed chunk packets can both change a sampled cell.
+// Preserve every discrepancy and fail the run even if the sides later agree.
+export class BlockMismatch extends Error {}
+
 export async function compareTemplates(driver, start, index, comparisons) {
     const {ask,ev,sleep} = driver;
     for (const piece of start.templates || []) {
@@ -110,8 +114,20 @@ export async function compareTemplates(driver, start, index, comparisons) {
         const matches = matchedBlocks(samples,comparison.observed);
         comparison.clientMatches = matches.length;
         for (const sample of matches.slice(0,6)) {
-            if (!await ask("block " + sample.at.join(" ") + " " + sample.id))
-                throw Error("Server disagrees with client block at " + sample.at.join(","));
+            const condition = "block " + sample.at.join(" ") + " ";
+            if (!await ask(condition + sample.id)) {
+                const history = comparison.mismatch = {...sample, readings:[]};
+                for (let i=0;i<3;i++) {
+                    if (i) await sleep(1000);
+                    const [client] = await ev("(" + clientBlocks + ")(" + JSON.stringify([sample]) + ")");
+                    const expected = await ask(condition + sample.id);
+                    const agrees = client === sample.id ? expected :
+                        (id.test(client) ? await ask(condition + client) : false);
+                    history.readings.push({client,expected,agrees});
+                    if (agrees) break;
+                }
+                throw new BlockMismatch("Server disagrees with client block at " + sample.at.join(","));
+            }
             comparison.confirmed.push(sample);
         }
         // This bounds command volume, not compatibility credit. Review block

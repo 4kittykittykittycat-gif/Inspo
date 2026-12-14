@@ -1,6 +1,6 @@
 import {placementProbe,sampleTerrain,travelTarget} from "./travel.mjs";
 import {generatedWorld,locateResult} from "./world_evidence.mjs";
-import {clientBlocks,compareTemplates} from "./template_evidence.mjs";
+import {BlockMismatch,clientBlocks,compareTemplates} from "./template_evidence.mjs";
 
 export function parseVisits(value) {
     if (!value) return [];
@@ -146,7 +146,15 @@ export async function visitWorld(driver, targets, results, templates) {
         if (kind === "biome")
             focus = await checkSurfaces(driver,surfacePoints(generatedWorld(log),found,dimension),visit) || focus;
         if (templates && structure) {
-            const match = await compareTemplates(driver,structure,templates,visit.comparisons=[]);
+            let match;
+            try {
+                match = await compareTemplates(driver,structure,templates,visit.comparisons=[]);
+            } catch (error) {
+                if (!(error instanceof BlockMismatch)) throw error;
+                visit.error = error.message;
+                // Keep collecting the remaining views. A mismatch always
+                // leaves this visit unresolved, even on a subsequent match.
+            }
             if (match) focus = match;
             else unresolved.push(query);
         }

@@ -70,7 +70,16 @@ test("client observations need independent server checks at distinct locations",
     assert.equal(matchedBlocks([one,one],["test:rock","test:rock"]).length,1);
     assert.equal(await compareTemplates(driver,{...record,templates:[]},index,[]),null);
     assert.equal(await compareTemplates({...driver,ev:async()=>["test:rock","test:rock","test:air"]},record,index,[]),null);
-    await assert.rejects(compareTemplates({...driver,ask:async()=>false},record,index,[]),/disagrees/);
+    const lost=[];
+    await assert.rejects(compareTemplates({...driver,sleep:async()=>{},ask:async()=>false},record,index,lost),/disagrees/);
+    assert.equal(lost[0].mismatch.readings.length,3);
+    const changed=[];
+    let observations=0;
+    await assert.rejects(compareTemplates({
+        ev:async()=>++observations===1 ? driver.ev() : ["test:dirt"],
+        ask:async cmd=>cmd.endsWith("test:dirt")
+    },record,index,changed),/disagrees/);
+    assert.deepEqual(changed[0].mismatch.readings,[{client:"test:dirt",expected:false,agrees:true}]);
     const connectors = {template:"test:wall",total:1,resolved:1,populated:1};
     const different = new Map([["test:wall",{...template,connectors:2,palettes:1}]]);
     await assert.rejects(compareTemplates(driver,{...record,connectors},different,[]),/connector count/);

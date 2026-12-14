@@ -92,7 +92,8 @@ Use `--menus FILE` with a JSON array of checks. The driver builds an empty platf
 ```json
 [
   {"item":"naturescompass:naturescompass","screen":"NaturesCompassScreen",
-   "actions":[{"click":[190,20]},{"text":"orchard"},{"click":[200,62]},{"button":"Search"}],
+   "actions":[{"minEntries":3},{"click":[190,20]},{"text":"orchard"},{"entries":1},
+              {"click":[200,62]},{"button":"Search"}],
    "components":{"naturescompass:compass_state":2,"naturescompass:biome_id":"biomesoplenty:orchard",
                  "naturescompass:found_x":null,"naturescompass:found_z":null}},
   {"item":"minecraft:bread","inventoryKey":"R","screen":"RecipesGui"},
@@ -100,7 +101,7 @@ Use `--menus FILE` with a JSON array of checks. The driver builds an empty platf
 ]
 ```
 
-Coordinates are in GUI units. Each action rechecks the Java screen class. Named buttons must be visible, active and unique. The server must reject the component predicate before use and satisfy it afterwards. A null value means the key must be present. Compare returned coordinates against actual generation. The storage case deposits three lapis, leaves the world, rejoins and withdraws them. Both transfers must update cursor and slot contents. Server checks track the items, the container and an independent control stack. The test grants no replacement stacks after deposit.
+Coordinates are in GUI units. Each action rechecks the Java screen class. Use `minEntries` to wait for a selection list to populate and `entries` to wait for an exact count after filtering. Both require one visible list. Named buttons must be visible, active and unique. A text box with the same label is a separate control. The server must reject the component predicate before use and satisfy it afterwards. A null value means the key must be present. Compare returned coordinates against actual generation. The storage case deposits three lapis, leaves the world, rejoins and withdraws them. Both transfers must update cursor and slot contents. Server checks track the items, the container and an independent control stack. The test grants no replacement stacks after deposit.
 
 ### Configuration and clocks
 

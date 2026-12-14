@@ -24,11 +24,12 @@ test("menu inputs are data, bounded coordinates and single actions",()=>{
     const item = "test:device";
     const c = {item,screen:"ExampleScreen"};
     const one = spec=>readMenus(JSON.stringify([{...c,...spec}]));
-    const valid = one({actions:[{text:"abc 12"},{click:[0,0]},{button:"Use"}]});
+    const valid = one({actions:[{minEntries:2},{text:"abc 12"},{entries:1},{click:[0,0]},{button:"Use"}]});
     assert.notEqual(valid.sha256,one({storage:true}).sha256);
     assert.throws(()=>readMenus("[]"));
     for (const bad of [{item:"id with spaces"},{screen:""},{screen:"[A-Z]"},
         {inventoryKey:"Control"},{storage:false},{storage:true,actions:[]},
+        {actions:[{minEntries:"1"}]},{actions:[{entries:0}]},{actions:[{minEntries:-1}]},
         {storage:true,item:"minecraft:lapis_lazuli"},{unexpected:true},{actions:[{text:"\n"}]},
         {actions:[{text:"a",click:[0,0]}]}, {actions:[{click:[-1,5]}]}, {components:{}}])
         assert.throws(()=>one(bad));

@@ -12,6 +12,8 @@ const validStep = step => {
     if (!object(step) || Object.keys(step).length !== 1) return false;
     if ("text" in step) return typeof step.text === "string" && /^[a-z0-9 ]{1,64}$/.test(step.text);
     if ("button" in step) return typeof step.button === "string" && step.button.trim().length > 0;
+    if ("minEntries" in step) return Number.isSafeInteger(step.minEntries) && step.minEntries > 0;
+    if ("entries" in step) return Number.isSafeInteger(step.entries) && step.entries > 0;
     return Array.isArray(step.click) && step.click.length === 2 &&
         step.click.every(n=>Number.isInteger(n) && n >= 0);
 };
@@ -147,10 +149,14 @@ async function runMenu(driver,spec,record,prefix) {
         if (summary?.name !== spec.screen) throw Error("GUI changed before " + JSON.stringify(action));
         const step = {...action};
         record.actions.push(step);
-        if (action.text) {
+        if (action.minEntries || action.entries) {
+            const check = action.entries ? "===" + action.entries : ">=" + action.minEntries;
+            step.observed = await waitEv(`((v)=>v && v.lists.length===1 && v.lists[0]${check} && v.lists[0])((${screenProbe})("controls"))`,
+                60000,"selection list length " + check);
+        } else if (action.text) {
             await typeText(action.text);
         } else {
-            const view = action.button ? await ev(`(${screenProbe})("buttons")`) : summary;
+            const view = action.button ? await ev(`(${screenProbe})("controls")`) : summary;
             if (view.buttons) step.buttons = view.buttons;
             step.point = menuPoint(view,action,viewport);
             await click(...step.point);

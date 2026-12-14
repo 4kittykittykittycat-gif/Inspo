@@ -48,10 +48,10 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         return {...info, size, first:call(first, "getLevelName", "()Ljava/lang/String;"), point:center(x,y), play:button(b),
             entry:[call(first,"getX","()I"),call(first,"getContentYMiddle","()I")],scale:[innerWidth/width,innerHeight/height]};
     }
-    if (mode === "buttons" || mode === "tooltips") {
+    if (mode === "buttons" || mode === "tooltips" || mode === "controls") {
         const children = call(screen, "children", "()Ljava/util/List;");
         const size = r.invokeInterface(children, "java/util/List", "size", "()I", []);
-        const buttons = [], tooltips = [];
+        const buttons = [], tooltips = [], lists = [];
         for (let i = 0; i < size; ++i) {
             const b = r.invokeInterface(children, "java/util/List", "get", "(I)Ljava/lang/Object;", [i]);
             if (r.isInstanceOf(b, widget)) {
@@ -61,13 +61,19 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
                     const tip = holder && call(holder,"get","()L" + gui + "components/Tooltip;");
                     const text = tip && r.getField(tip,gui + "components/Tooltip","message","Lnet/minecraft/network/chat/Component;");
                     if (text) tooltips.push(label(text));
-                } else {
+                } else if (mode === "controls" && r.isInstanceOf(b,gui+"components/AbstractSelectionList")) {
+                    if (r.getField(b,widget,"visible","Z")) {
+                        const entries = call(b,"children","()Ljava/util/List;");
+                        lists.push(r.invokeInterface(entries,"java/util/List","size","()I",[]));
+                    }
+                } else if (mode !== "controls" || r.isInstanceOf(b,gui+"components/AbstractButton")) {
+                    // An input's accessible name can match a button label.
                     const item = button(b);
                     if (item) buttons.push(item);
                 }
             }
         }
-        return {...info, buttons, tooltips};
+        return {...info, buttons, tooltips,...(mode === "controls" ? {lists} : {})};
     }
     if (mode !== "slots") throw Error("Unknown screen probe " + mode);
     if (!r.isInstanceOf(screen, playerMenu)) throw Error("Not a container screen");

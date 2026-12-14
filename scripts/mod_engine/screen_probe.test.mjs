@@ -3,6 +3,33 @@ import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {screenProbe,transferSlots,experimentalWorldButton} from "./screen_probe.mjs";
 
+test("controls distinguish an edit box and a button with the same label and await real list entries",()=>{
+    const list={visible:true,kind:"AbstractSelectionList",children:[{},{}]};
+    const input={visible:true,active:true,kind:"EditBox",message:"Search",x:120,y:10,width:100,height:20};
+    const button={...input,kind:"AbstractButton",x:0,y:40};
+    const screen={width:320,height:240,children:[list,input,button,{...button,visible:false}]};
+    const r={
+        invokeStatic:()=>({gui:{}}),
+        isInstanceOf:(obj,cls)=>cls.endsWith("/AbstractWidget") || cls.endsWith("/"+obj.kind),
+        getField:(obj,cls,name)=>obj[name],
+        invokeInterface:(obj,cls,name,desc,args)=>{
+            if (name==="get") return obj[args[0]];
+            if (name==="size") return obj.length;
+            if (name==="getString") return obj;
+            throw Error(name);
+        },
+        invokeVirtual:(obj,name)=>{
+            if (name==="screen") return screen;
+            if (name==="getTitle") return "Test";
+            if (name==="children") return obj.children;
+            return obj[name[3].toLowerCase()+name.slice(4)];
+        }
+    };
+    const data=runInNewContext(`(${screenProbe})("controls",r)`,{r,innerWidth:960,innerHeight:720});
+    assert.deepEqual(JSON.parse(JSON.stringify(data.buttons)),[{active:true,label:"Search",point:[150,150]}]);
+    assert.deepEqual(Array.from(data.lists),[2]);
+});
+
 test("world creation only proceeds at the experimental world warning", () => {
     const yes = {active:true,label:"Yes",point:[281,471]};
     const no = {active:true,label:"No",point:[743,471]};
