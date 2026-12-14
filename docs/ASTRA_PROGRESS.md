@@ -261,6 +261,8 @@ Local-49 entered the five-mod crafting world. The server counted the stick and t
 
 On diagnostic local-51, the dimension pack repeatedly encountered unresolved dependencies during the first registration pass. The block loader reported at least 256 file exceptions before its retry loop exceeded the time budget after 5,122 back-edges and 42.2 seconds. Investigate resolver ordering, exception costs and repeated pass work. Both client and server failed initialization.
 
+Local-50 on site 18 completed all nine building recipes. Each survival output count matched, placing one consumed one and the server confirmed removal. The stair image shows two treads and the hit landed on the lower one. The final torch rendered with a flame. All 94,579 numeric state IDs matched before and after. Site 18 still had the older Wasm engine from before cb2048d. Its renderer disabled the mesh worker after a failed snapshot. The [review](../scripts/mod_engine/reviews/builders-local-50.json) counts nine partial results. The live check and evidence audit now reject this failure even when the output was logged at INFO level. Both paths still allow a deliberate configuration choice.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

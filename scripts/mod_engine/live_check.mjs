@@ -600,7 +600,7 @@ try {
 		throw Error("Client and server numeric registries differ");
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
 		!result.entityFailures.length && !result.hookFailures.length &&
-		!result.workerCrashes.length && !result.packFailures.length && !result.shaderFailures.length &&
+		!result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
 		!result.server.sitesWrong.length && !result.server.failed.length && !errors.length && await ev(inWorld);
@@ -624,7 +624,7 @@ try {
 			code = 1;
 		}
 	}
-	if (result.errors || result.workerCrashes.length || result.packFailures.length || result.dropped.length ||
+	if (result.errors || result.workerCrashes.length || result.meshFailures.length || result.packFailures.length || result.dropped.length ||
 			result.entityFailures.length || result.hookFailures.length ||
 			result.unresolvedMixins.length || result.shaderFailures.length) {
 		result.ok = false;

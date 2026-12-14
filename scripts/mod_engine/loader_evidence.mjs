@@ -80,6 +80,7 @@ export function logEvidence(lines) {
         entityFailures:select(/\[(?:WARN|ERROR)\] minecraft - (?:Failed to (?:create|load|add) (?:mob|entity)|Skipping entity)\b/i),
         hookFailures:select(/\[mods\] (?:A mod's hook into the start of the server did not run here|Hooks of mods into the start of the server are not in place|The start of the game's loops is not prepared for mods|Starting the mods failed)/),
         workerCrashes:select(/\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/),
+        meshFailures:select(/\[26\.3-web\] mesh worker disabled, snapshot failed:/),
         packFailures:select(/\[26\.3-server\] (?:isolating incompatible|skipping incompatible|partial mod data pack recovery failed|vanilla prewarm failed|pre-warmed stem reuse failed)/),
         missingResources:select(/\[WARN\].*(?:missing texture|missing model|unable to load model|missing sprite|missing sound|could not find resource)/i),
         shaderFailures:select(/(?:\[ERROR\]|\[error\]|\[uncaught\]).*(?:shader|pipeline|glsl|wgsl)/i),

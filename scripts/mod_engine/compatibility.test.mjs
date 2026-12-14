@@ -47,6 +47,10 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     assert.equal(legacy.smoke,"failed");
     assert.deepEqual(legacy.runtimeFailures,{entityFailures:3});
     assert.equal(legacy.status,"failed");
+    writeFileSync(logPath,"[log] [INFO] minecraft - [STDOUT]: [26.3-web] mesh worker disabled, snapshot failed: invalid state\n");
+    const snapshot = run(...args).results[0];
+    assert.deepEqual(snapshot.runtimeFailures,{meshFailures:1});
+    assert.equal(snapshot.smoke,"failed");
     writeFileSync(logPath,"");
     save(slug+".json",{...live,clientLoader:[{...mod,archiveChecked:undefined}]});
     assert.equal(run(...args).results[0].classLoading,"untested");

@@ -77,6 +77,8 @@ test("recovered worlds retain prewarm failures, data pack loss and crashes", () 
         "[26.3-server] isolating incompatible mod data pack(s) after registry error: [other]",
         "[gone] Target.detachedFromTarget",
         "[gone] Inspector.targetCrashed",
+        "[INFO] minecraft - [STDOUT]: [26.3-web] mesh worker disabled by configuration",
+        "[INFO] minecraft - [STDOUT]: [26.3-web] mesh worker disabled, snapshot failed: invalid index",
         "[WARN] minecraft - Missing texture references in model example:block/cable:",
         "[ERROR] minecraft - Shader compile error",
         "[INFO] minecraft - Lazy shader warmup complete: 3 compiled",
@@ -84,6 +86,6 @@ test("recovered worlds retain prewarm failures, data pack loss and crashes", () 
         "[mods] server 2000 ms: started with 42 mod(s), 0 config file(s), mixins left out 1"
     ]);
     assert.equal(events.packFailures.length,3);
-    for (const k of ["workerCrashes","dropped","missingResources","shaderFailures","shaderWarmup","retries"])
+    for (const k of ["workerCrashes","meshFailures","dropped","missingResources","shaderFailures","shaderWarmup","retries"])
         assert.equal(events[k].length,1,k);
 });
