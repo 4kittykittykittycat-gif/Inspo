@@ -1964,6 +1964,7 @@ const LOOP_BUDGET_MS=12000;
 const LOOP_CHECK_MS=100;
 const LOOP_POISON_STEPS=65536;
 const LOOP_POISON_MS=100;
+const LOOP_POISON_CHUNK=64;
 const ACC_PUBLIC=0x0001;
 const ACC_PRIVATE=0x0002;
 const ACC_PROTECTED=0x0004;
@@ -3416,10 +3417,11 @@ C.push(obj);
 return id;}
 function cSlot(id){
 return id<HOIST_LIMIT?("_c"+id):("C["+id+"]");}
-let stepMetaCid=-1;
+function stepStartSrc(){
+const id=addConst({cls:cls.name,m:method.name+method.descriptor,poison:0,modId:cls._ownerModId||null});
+return"const _stepMeta = C["+id+"]; let _stepLim = H.stepFirst(rt, _stepMeta), _stepT0 = _stepMeta.poison ? H.nowMs() : -1;";}
 function stepTripSrc(sdExpr){
-if(stepMetaCid<0)stepMetaCid=addConst({cls:cls.name,m:method.name+method.descriptor,poison:0,modId:cls._ownerModId||null});
-return"{ if (_stepT0 === 0) _stepT0 = H.nowMs(); _stepLim = H.stepTrip(rt, steps, _stepT0, C["+stepMetaCid+"]"+(sdExpr?(", "+sdExpr):"")+"); }";}
+return"{ if (_stepT0 < 0) _stepT0 = H.nowMs(); _stepLim = H.stepTrip(rt, steps, _stepT0, _stepMeta"+(sdExpr?(", "+sdExpr):"")+"); }";}
 const usePooledStack=!scalarStackMode&&maxStack<=STACK_POOL_SIZE;
 const exTableId=hasExTable?addConst(exTable):-1;
 let mCtxMetaCid=-1;
@@ -5194,7 +5196,7 @@ const sDecls=new Array(sCount);
 for(let s=0;s<sCount;s++)sDecls[s]="s"+s;
 sDeclStr=sDecls.join(",")+",";}
 out.push("let "+sDeclStr+"pc = 0"+(needSteps?", steps = 0":"")+", t0, t1, t2;");
-if(needSteps)out.push("let _stepLim = H.stepFirst(rt), _stepT0 = 0;");
+if(needSteps)out.push(stepStartSrc());
 if(hasExTable){
 out.push("let epc = -1;");
 out.push("const EX = "+cSlot(exTableId)+";");}
@@ -5245,7 +5247,7 @@ emitLocalDecls(out);
 const hasBackwardHandler=hasExTable&&exTable.some(function(he){return he.handlerPc<he.endPc;});
 const needSteps=hasBackwardEdge||hasBackwardHandler;
 out.push("let sp = 0, pc = 0"+(needSteps?", steps = 0":"")+", t0, t1, t2, t3;");
-if(needSteps)out.push("let _stepLim = H.stepFirst(rt), _stepT0 = 0;");
+if(needSteps)out.push(stepStartSrc());
 if(hasExTable){
 out.push("let epc = -1;");
 out.push("const EX = "+cSlot(exTableId)+";");}
@@ -7224,7 +7226,10 @@ const e=new Error("JVM step limit exceeded");
 e.__jvmStepLimit=true;
 return e;},
 nowMs(){return(typeof performance!=="undefined"&&typeof performance.now==="function")?performance.now():Date.now();},
-stepFirst(rt){const hard=rt.stepLimit||DEFAULT_STEP_LIMIT;return hard<STEP_FIRST_CHUNK?hard:STEP_FIRST_CHUNK;},
+stepFirst(rt,meta){
+const hard=rt.stepLimit||DEFAULT_STEP_LIMIT;
+const first=meta&&meta.poison?LOOP_POISON_CHUNK:STEP_FIRST_CHUNK;
+return hard<first?hard:first;},
 stepTrip(rt,steps,t0,meta,sd){
 const hard=rt.stepLimit||DEFAULT_STEP_LIMIT;
 if(steps>hard){if(sd!==undefined)_CH.sd=sd;throw _CH.stepLimitError();}
@@ -7234,6 +7239,10 @@ const budget=poisoned?LOOP_POISON_MS:((rt.loopBudgetMs>0)?rt.loopBudgetMs:LOOP_B
 if(el>budget||(poisoned&&steps>LOOP_POISON_STEPS)){
 if(sd!==undefined)_CH.sd=sd;
 throw _CH.loopBudgetError(rt,meta,el,steps);}
+// A previous overrun is enough information. Repeating the initial 4096-edge
+// rate sample can stall for seconds in expensive callbacks, and an adaptive
+// sample of a fast loop can jump over its reduced step cap.
+if(poisoned)return Math.min(steps+LOOP_POISON_CHUNK,LOOP_POISON_STEPS,hard);
 let chunk=4096;
 if(el>0.5){
 const ran=steps>STEP_FIRST_CHUNK?(steps-STEP_FIRST_CHUNK):1;

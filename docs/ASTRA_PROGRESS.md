@@ -32,6 +32,14 @@ The pack runs use the [gameplay commands](../scripts/mod_engine/GAMEPLAY.md) wit
 | Terrain, local-2 | After travel to 793, 220, 847 only 1 of 81 points was ready. All 81 later reported deep cold ocean. Server confirmed 761, 80, 815. Oak planks rendered on a stone platform. The server confirmed placement and removal. No errors or dropped hooks. | The earlier placement failure did not recur. 95 registered mod biomes, none observed. Verify terrain, structures and compass search. |
 | Homestead, local-1 | The server confirmed placing and breaking an acacia cabinet. Right-click opened a 27-slot cabinet. The menu and item were visible. The earlier block screenshot showed only sky. | Verify world rendering, transfer and reload. Inspect missing texture references for connectors and drawers. |
 
+## Translator
+
+The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
+
+Previously over-budget methods now start the clock on entry and check every 64 back-edges or at the remaining limit. Ordinary methods retain the original fast path. This affects any translated method that trips the watchdog. No corpus failure has yet been attributed to this issue. The same repeat test took 103 ms with concurrent browser load. A new regression checks the step cap with a fast loop. The existing time and step thresholds are unchanged.
+
+All 86 translator cases passed, as did patch composition, WebGPU, 13 SIMD kernels and the class-pack runtime suite. Both complete JDK comparisons matched 4,426 of 4,427 with the same documented deviation. The new staged JS and release metadata were verified over loopback. Engine Wasm, table and class pack match the initial engine byte for byte.
+
 ## Integration
 
-Reviewed NEON through 6245aeb and its benchmark notes. The harness changes are confined to scripts/mod_engine and this document. No rendering, scheduling, compiler or game patches changed.
+Reviewed NEON through 6245aeb and its benchmark notes. The only shared file changed is webcraft-version.json, adding a pending 26.3.3-beta.3 release entry. Reconcile any parallel prerelease entry before shipping. No rendering, scheduling, compiler or game patches changed.
