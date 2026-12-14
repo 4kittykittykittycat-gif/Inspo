@@ -17,6 +17,7 @@ public final class WebMeshWorker implements Web263MeshOffload.Bridge {
 	private boolean canTagCached;
 	private boolean canTagValue;
 	private int knownCapacity = -1;
+	private int cachedJsResyncEpoch = -1;
 	private int lastResyncEpoch;
 
 	private WebMeshWorker() {
@@ -34,6 +35,7 @@ public final class WebMeshWorker implements Web263MeshOffload.Bridge {
 		WebMeshWorker w = instance;
 		if (w != null) {
 			w.knownCapacity = -1;
+			w.cachedJsResyncEpoch = -1;
 		}
 	}
 
@@ -128,6 +130,7 @@ public final class WebMeshWorker implements Web263MeshOffload.Bridge {
 	public void take(final long address) {
 		jsTake((int)address);
 		this.knownCapacity = -1;
+		this.cachedJsResyncEpoch = -1;
 	}
 
 	@Override
@@ -140,12 +143,17 @@ public final class WebMeshWorker implements Web263MeshOffload.Bridge {
 		this.capsCached = false;
 		this.canTagCached = false;
 		this.knownCapacity = -1;
+		this.cachedJsResyncEpoch = -1;
 		jsDispose();
 	}
 
 	@Override
 	public int resyncEpoch() {
-		int epoch = jsResyncEpoch();
+		int epoch = this.cachedJsResyncEpoch;
+		if (epoch < 0) {
+			epoch = jsResyncEpoch();
+			this.cachedJsResyncEpoch = epoch;
+		}
 		if (epoch != this.lastResyncEpoch) {
 			this.lastResyncEpoch = epoch;
 			this.capsCached = false;
