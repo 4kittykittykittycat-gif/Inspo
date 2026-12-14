@@ -101,6 +101,7 @@ test("transfers use the real slot origin, ownership and current window size", ()
                 case "toString": return obj;
                 case "getCount": return obj.count;
                 case "getDamageValue": return 21;
+                case "getMaxStackSize": return 64;
                 default: throw Error(name);
             }
         },
@@ -115,6 +116,7 @@ test("transfers use the real slot origin, ownership and current window size", ()
     assert.equal(from.stack.damage,undefined);
     const station=runInNewContext(`(${screenProbe})("station",r)`,{r,innerWidth:1020,innerHeight:768});
     assert.equal(transferSlots(station,stack.id).from.stack.damage,21);
+    assert.equal(transferSlots(station,stack.id).from.stack.max,64);
     assert.throws(() => transferSlots(result, stack.id,true), /source/);
     assert.throws(() => transferSlots({...result, carried:stack}, stack.id), /Cursor/);
     contents[0].stack = stack;

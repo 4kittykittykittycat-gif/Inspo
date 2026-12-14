@@ -140,7 +140,10 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         if (call(s, "isEmpty", "()Z")) return null;
         const item = call(s, "getItem", "()Lnet/minecraft/world/item/Item;");
         const stack={id:String(call(item, "toString", "()Ljava/lang/String;")), count:call(s, "getCount", "()I")};
-        if (mode==="station") stack.damage=call(s,"getDamageValue","()I");
+        if (mode==="station") {
+            stack.damage=call(s,"getDamageValue","()I");
+            stack.max=call(s,"getMaxStackSize","()I");
+        }
         return stack;
     }
     const entries = [];

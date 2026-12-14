@@ -232,6 +232,8 @@ The driver prepares floors and gives the player the blocks and experience. It pl
 
 ### Workstation persistence
 
+Repeated deposits to one slot must merge. The driver withdraws from the actual saved slot and verifies the number remaining there plus the number on the cursor. When a large cursor needs several player slots, the driver uses an empty slot for each deposit. Each stack must respect its item limit. The cursor must empty and the server must confirm every resulting stack after the menu closes.
+
 An empty menu must have no carried stack and no occupied station slots, both before filling it and after withdrawal. With `"repair":true`, the preview must show strictly less damage than the input. The damage must survive the reload, and the server must report that same value on the item taken into inventory.
 
 For up to four workstations, pass `--stations build/stations.json` with the blocks, expected screen classes, input slots and optional output. Set `item` if the inventory stack places a different `block`. The test checks the cost against the item and requires the specific placed block in both VMs. The screen index includes result slots. Use survival items that are absent at the start. These cases use one save and reload for all four stations.
@@ -373,7 +375,7 @@ The player travels in spectator mode after the visits. The driver waits for the 
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, armor, display, pairs, signals, handling, stations, item uses, crops, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, armor, display, pairs, signals, handling, stations, item uses, canopy, crops, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

@@ -714,6 +714,12 @@ The retained heap fell 31%. Process RSS rose by 7.5 MB and varied widely between
 
 Site 41 Wasm SHA-256 is `8cd207017835b837798db066785ff552185edc99f9db680022c2e01f225c7728`. Staged direct and fiber JDK 25 parity each passed 4,432 of 4,432 checks. Patch composition, world mods, WebGPU, SIMD, standalone engine, compiler, collection and Unicode checks passed, along with 217 Node tests. Three concurrent-load runs hit a selfcheck deadline, the FOV limit or the tick limit. An unchanged rerun passed all 86 execution checks and all four performance checks. No time limit was increased.
 
+### Taking large stacks from storage
+
+Local-117 restored all four menus after saving. The workbench produced four oak planks, the pickaxe came back with damage 118 instead of 180, and the player retrieved the book and three lapis. The last slot restored 128 quartz. The driver expected its first click to lift the size of the first deposit, 64. The menu's primary action requests the entire contents. The test timed out on the cursor check. No gameplay credit for this run.
+
+The driver now checks the actual source, cursor and destination counts on every click. It supports both limited pickups and large cursors, checks the maximum stack size in player slots, and requires server confirmation of every withdrawal. The regression includes both paths, rejected overflows, duplicate stacks, losses and substitutions.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

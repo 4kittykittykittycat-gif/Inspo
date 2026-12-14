@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {readStations,stationContents,stationInWorld,stationMove} from "./stations.mjs";
+import {readStations,stationContents,stationInWorld,stationMove,stationProgress,withdrawStation} from "./stations.mjs";
 
 const item="example:crystal";
 const input={index:0,item,count:64};
@@ -86,4 +86,56 @@ test("click plans distinguish a menu index from a player inventory slot",()=>{
     assert.throws(()=>stationMove(occupied,input,11,true));
     assert.throws(()=>stationMove(occupied,input,0));
     assert.throws(()=>stationMove({...occupied,carried:full.stack},input,11));
+});
+
+test("pickup and deposit conserve counts and do not exceed player stack limits",()=>{
+    const progress=runInNewContext("("+stationProgress+")");
+    const source={index:0,id:item,count:128,damage:0};
+    const stack=count=>count===0?null:{id:item,count,damage:0,max:64};
+    const menu=(left,held,n)=>({slots:[{index:0,stack:stack(left)},{...player,stack:stack(n)}],carried:stack(held)});
+    assert.equal(progress(menu(0,128,0),source,128).carried,128);
+    assert.equal(progress(menu(64,64,0),source,128).left,64);
+    for (const values of [[0,0,0],[0,64,0],[64,128,0]]) assert.equal(progress(menu(...values),source,128),null);
+    const right=menu(0,64,64);
+    assert.equal(progress(right,source,0,128,11).amount,64);
+    for (const values of [[0,0,128],[0,65,63.5],[1,64,64],[0,0,64],[0,65,64],[0,128,0]])
+        assert.equal(progress(menu(...values),source,0,128,11),null);
+    assert.equal(progress(right,source,0,128,12),null);
+    for (const change of [{id:"other:item"},{damage:5},{max:16},{count:-1}]){
+        const wrong=menu(0,64,64);
+        Object.assign(wrong.slots[1].stack,change);
+        assert.equal(progress(wrong,source,0,128,11),null);
+    }
+});
+
+test("withdrawals handle a single large cursor and capped pickups without extra clicks",async()=>{
+    for (const limit of [64,128]){
+        const source=station(0,item,128);
+        const expected={index:0,...source.stack};
+        const menu={slots:[source,{...player,index:54},{...player,index:55,slot:12}],carried:null};
+        const report=[],events=[];
+        const driver={
+            ev:async()=>menu,
+            waitEv:async expr=>{
+                const v=runInNewContext(expr,{menu});
+                assert.ok(v);
+                return v;
+            },
+            click:async(x,y,index)=>{
+                events.push(index);
+                const slot=menu.slots.find(s=>s.index===index);
+                const a=slot.player?menu.carried:slot.stack;
+                const n=Math.min(a.count,slot.player?64:limit);
+                const moved={...a,count:n,max:64};
+                const left=n===a.count?null:{...a,count:a.count-n};
+                slot.stack=slot.player?moved:left;
+                menu.carried=slot.player?left:moved;
+            }
+        };
+        await withdrawStation(driver,"menu",expected,report);
+        assert.deepEqual(events,limit===64?[0,54,0,55]:[0,54,55]);
+        assert.deepEqual(report.flatMap(t=>t.deposits.map(d=>[d.slot,d.amount])),[[11,64],[12,64]]);
+        assert.equal(source.stack,null);
+        assert.equal(menu.carried,null);
+    }
 });

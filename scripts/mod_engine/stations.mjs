@@ -84,6 +84,57 @@ export function stationInWorld(data,inputs) {
     return typeof data==="string" && inputs.every(s=>data.includes(JSON.stringify(s.item)));
 }
 
+// Serialized into the live page. A large storage slot can place its entire
+// contents on the cursor, even if a player slot accepts only one stack.
+// A pickup moves items from source to cursor. A deposit must leave the
+// source untouched and conserve the cursor plus the new player stack.
+export function stationProgress(menu,source,remaining,held=0,slot=null) {
+    const amount=s=>!s ? 0 : s.id===source.id && s.damage===source.damage &&
+        Number.isSafeInteger(s.count) && s.count>0 ? s.count : NaN;
+    const from=menu?.slots.find(s=>!s.player && s.index===source.index);
+    if (!from) return null;
+    const left=amount(from.stack), carried=amount(menu.carried);
+    if (slot===null) {
+        if (!(carried>0 && left+carried===remaining)) return null;
+        return {left,carried};
+    }
+    const to=menu.slots.find(s=>s.player && s.slot===slot);
+    const n=amount(to?.stack);
+    if (left!==remaining || !(n>0 && n+carried===held &&
+            Number.isSafeInteger(to.stack.max) && n<=to.stack.max)) return null;
+    return {left,carried,amount:n,slot};
+}
+
+export async function withdrawStation({ev,click,waitEv},slots,source,report) {
+    let left=source.count;
+    const verify=(...args)=>waitEv("("+stationProgress+")("+slots+","+
+        [source,...args].map(v=>JSON.stringify(v)).join(",")+")",20000,
+        "station "+(args.length===1?"pickup ":"deposit ")+source.id);
+    const free=menu=>menu.slots.find(s=>s.player && s.slot>=9 && s.slot<36 && !s.stack);
+    while (left>0) {
+        const menu=await ev(slots),dest=free(menu);
+        if (!dest) throw Error("No free slot to withdraw "+source.id);
+        const {from}=stationMove(menu,{index:source.index,item:source.id,count:left},dest.slot,true);
+        if (from.stack.count!==left || from.stack.damage!==source.damage)
+            throw Error("Station contents changed before pickup");
+        await click(...from.point,from.index);
+        const pickup=await verify(left);
+        left=pickup.left;
+        let held=pickup.carried;
+        const deposits=[];
+        report.push({index:source.index,item:source.id,damage:source.damage,pickup,deposits});
+        while (held>0) {
+            const current=await ev(slots),to=free(current);
+            if (!to || current.carried?.id!==source.id || current.carried.count!==held ||
+                    current.carried.damage!==source.damage) throw Error("Cannot place "+source.id+" in player inventory");
+            await click(...to.point,to.index);
+            const deposit=await verify(left,held,to.slot);
+            deposits.push(deposit);
+            held=deposit.carried;
+        }
+    }
+}
+
 // Place four stations around a common position. Only giving inputs and
 // preparing the floor use commands. The player clicks to place each block,
 // opens it with an empty hand and moves every stack through the real menu.
@@ -118,16 +169,15 @@ export async function runStations(driver,cases,report) {
         if (info?.name!==s.screen) throw Error("Unexpected "+s.block+" screen "+info?.name);
         return {info,hit};
     };
-    const move=async(input,playerSlot,withdraw)=>{
-        const {from,to}=stationMove(await ev(slots),input,playerSlot,withdraw);
+    const load=async(input,playerSlot)=>{
+        const {from,to}=stationMove(await ev(slots),input,playerSlot);
         await click(...from.point,from.index);
         await waitEv("((s)=>s?.id==="+JSON.stringify(input.item)+"&&s.count==="+input.count+
             ")(("+slots+").carried)",20000,"station pickup "+input.item);
         await click(...to.point,to.index);
         // Check both ends, including the player slot, before the next click.
-        await waitEv("((m)=>{const p=m.slots.find(s=>s.player&&s.slot==="+playerSlot+");return p&&!m.carried&&"+
-            (withdraw?"p.stack?.id==="+JSON.stringify(input.item)+"&&p.stack.count==="+input.count:"!p.stack")+
-            ";})("+slots+")",20000,"player stack after transfer");
+        await waitEv("((m)=>{const p=m.slots.find(s=>s.player&&s.slot==="+playerSlot+");return p&&!m.carried&&!p.stack;})("+
+            slots+")",20000,"player stack after transfer");
     };
     const stored=async s=>{
         const data=await blockData(driver,s.at);
@@ -158,7 +208,7 @@ export async function runStations(driver,cases,report) {
         }
         s.open=await open(s);
         await contents(s,true);
-        for (const [j,input] of s.inputs.entries()) await move(input,j+1,false);
+        for (const [j,input] of s.inputs.entries()) await load(input,j+1);
         s.loaded=await contents(s);
         await shot(prefix+"-loaded");
         await close();
@@ -175,26 +225,22 @@ export async function runStations(driver,cases,report) {
         s.restored=await contents(s);
         if (JSON.stringify(s.loaded)!==JSON.stringify(s.restored)) throw Error("Changed contents in "+s.block);
         await shot(prefix+"-restored");
-        const output=s.result?[s.result]:s.inputs;
-        // Keep each result in a distinct slot and check it on the server.
-        const destinations=[];
-        for (const stack of output) {
-            const menu=await ev(slots);
-            const dest=menu.slots.find(slot=>slot.player && slot.slot>=9 && slot.slot<36 && !slot.stack);
-            if (!dest) throw Error("No free slot to withdraw "+stack.item);
-            await move(stack,dest.slot,true);
-            destinations.push({slot:dest.slot,stack});
-        }
+        const output=s.result?s.restored.filter(stack=>stack.index===s.result.index):s.restored;
+        if (!output.length) throw Error("No restored output in "+s.block);
+        s.transfers=[];
+        for (const stack of output) await withdrawStation(driver,slots,stack,s.transfers);
         await contents(s,true);
         await shot(prefix+"-taken");
         await close();
         s.received=[];
-        for (const {slot,stack} of destinations) {
-            const damage=stack.repair?s.restored.find(entry=>entry.index===stack.index).damage:undefined;
-            const component=stack.repair?"[minecraft:damage="+damage+"]":"";
-            const amount=await count("entity @s inventory."+(slot-9)+" "+stack.item+component);
-            if (amount!==stack.count) throw Error("Wrong server result for "+stack.item);
-            s.received.push({item:stack.item,amount,slot,damage});
+        const occupied=new Set();
+        for (const {item,damage,deposits} of s.transfers) for (const {slot,amount} of deposits) {
+            if (occupied.has(slot)) throw Error("Reused withdrawal slot");
+            occupied.add(slot);
+            const component=damage || s.result?.repair?"[minecraft:damage="+damage+"]":"";
+            const actual=await count("entity @s inventory."+(slot-9)+" "+item+component);
+            if (actual!==amount) throw Error("Wrong server result for "+item);
+            s.received.push({item,amount,slot,damage});
         }
         s.empty=await blockData(driver,s.at);
         if (s.inputs.some(input=>stationInWorld(s.empty,[input]))) throw Error("Station retained an input");
