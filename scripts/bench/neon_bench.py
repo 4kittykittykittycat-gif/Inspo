@@ -1155,7 +1155,6 @@ def run_app_benchmark(args: argparse.Namespace) -> dict:
                 stderr=subprocess.DEVNULL,
             )
             base_url = f"http://127.0.0.1:{port}/"
-            # Wait for server to bind
             for _ in range(50):
                 try:
                     with socket.create_connection(("127.0.0.1", port), timeout=0.2):
@@ -1163,7 +1162,7 @@ def run_app_benchmark(args: argparse.Namespace) -> dict:
                 except OSError:
                     time.sleep(0.1)
 
-    q_parts = [f"seed={args.seed}", "frameprobe"]
+    q_parts = ["frameprobe"]
     if args.backend == "webgl":
         q_parts.append("webgl")
     elif args.backend == "webgpu":
@@ -1173,13 +1172,46 @@ def run_app_benchmark(args: argparse.Namespace) -> dict:
     sep = "&" if "?" in base_url else "?"
     target_url = base_url + sep + "&".join(q_parts)
 
+    ss_dir = Path(args.screenshots_dir) if args.screenshots_dir else None
+    if ss_dir:
+        ss_dir.mkdir(parents=True, exist_ok=True)
+
     results = {
         "mode": "app",
         "url": target_url,
         "backend_requested": args.backend,
         "seed": args.seed,
+        "render_distance": args.render_distance,
+        "simulation_distance": args.simulation_distance,
         "runs": [],
     }
+
+    status_re = re.compile(
+        r"\[26\.3-web\] frame (\d+) screen=(\S+) overlay=(\S+) level=(true|false) player=(true|false) conn=(true|false) srvReady=(true|false)"
+    )
+
+    def read_heap_mb(page):
+        return page.evaluate("() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 104857.6) / 10 : null")
+
+    def read_mem_probe(page):
+        return page.evaluate("() => (typeof window.__minecraftMem === 'function') ? JSON.parse(window.__minecraftMem()) : null")
+
+    def read_churn_probe(page):
+        return page.evaluate("() => (typeof window.__minecraftChurn === 'function') ? window.__minecraftChurn() : null")
+
+    def read_server_worker_telemetry(page, hash_radius: int = 2):
+        out = {"stats": None, "chunk_hashes": None, "worker_count": len(page.workers)}
+        for w in page.workers:
+            try:
+                has_stats = w.evaluate("() => typeof self.__minecraftServerStats === 'function'")
+                if has_stats:
+                    out["stats"] = w.evaluate("() => self.__minecraftServerStats()")
+                    if hash_radius >= 0:
+                        out["chunk_hashes"] = w.evaluate(f"() => typeof self.__minecraftServerHash === 'function' ? self.__minecraftServerHash({hash_radius}) : null")
+                    break
+            except Exception:
+                continue
+        return out
 
     try:
         with sync_playwright() as p:
@@ -1201,30 +1233,47 @@ def run_app_benchmark(args: argparse.Namespace) -> dict:
                         )
                         page = ctx.pages[0] if ctx.pages else ctx.new_page()
                         logs: list[str] = []
-                        server_ticks: list[float] = []
+                        page_errors: list[str] = []
                         t_nav = time.perf_counter()
                         t_constructed = None
+                        t_server_reg = None
                         t_title = None
-                        t_in_world = None
                         gl_identity = None
+                        web_state = {
+                            "frame": 0,
+                            "screen": "",
+                            "overlay": "",
+                            "level": False,
+                            "player": False,
+                            "conn": False,
+                            "srvReady": False,
+                        }
 
                         def on_console(msg):
-                            nonlocal t_constructed, t_title, t_in_world, gl_identity
+                            nonlocal t_constructed, t_server_reg, t_title, gl_identity
                             txt = msg.text
                             logs.append(txt)
                             now_ms = (time.perf_counter() - t_nav) * 1000.0
-                            if "[26.3-web] GL " in txt and gl_identity is None:
+                            if ("[26.3-web] GL " in txt or "renderer=" in txt) and gl_identity is None:
                                 gl_identity = txt
                             if "Minecraft constructed in" in txt and t_constructed is None:
                                 t_constructed = now_ms
-                            if ("screen=TitleScreen overlay=-" in txt or "TitleScreen" in txt and "overlay=-" in txt) and t_title is None:
-                                t_title = now_ms
-                            m_srv = re.search(r"tick[^\d]*avg=([\d.]+)", txt)
-                            if m_srv:
-                                server_ticks.append(float(m_srv.group(1)))
+                            if "[26.3-server] registries bootstrapped in" in txt and t_server_reg is None:
+                                t_server_reg = now_ms
+                            m = status_re.search(txt)
+                            if m:
+                                web_state["frame"] = int(m.group(1))
+                                web_state["screen"] = m.group(2)
+                                web_state["overlay"] = m.group(3)
+                                web_state["level"] = m.group(4) == "true"
+                                web_state["player"] = m.group(5) == "true"
+                                web_state["conn"] = m.group(6) == "true"
+                                web_state["srvReady"] = m.group(7) == "true"
+                                if web_state["screen"] == "TitleScreen" and web_state["overlay"] == "-" and t_title is None:
+                                    t_title = now_ms
 
                         page.on("console", on_console)
-                        # Install RAF frame-time collector before navigation
+                        page.on("pageerror", lambda e: page_errors.append(str(e)))
                         page.add_init_script("""
                         (() => {
                           window.__neonFrames = [];
@@ -1243,93 +1292,248 @@ def run_app_benchmark(args: argparse.Namespace) -> dict:
                         })();
                         """)
 
+                        def wait_for_state(pred, timeout_s: float) -> bool:
+                            end = time.perf_counter() + timeout_s
+                            while time.perf_counter() < end:
+                                if pred(web_state):
+                                    return True
+                                page.wait_for_timeout(100)
+                            return pred(web_state)
+
                         page.goto(target_url, wait_until="domcontentloaded", timeout=120000)
 
-                        # Wait for TitleScreen
-                        deadline = time.perf_counter() + args.startup_timeout
-                        while time.perf_counter() < deadline:
-                            state = page.evaluate("""() => {
-                              const mw = window.MinecraftWeb || {};
-                              return {
-                                titleSeen: !!mw.titleSeen,
-                                screen: mw.screen || "",
-                                overlay: mw.overlay || "",
-                                inWorld: !!mw.inWorld,
-                                heapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 104857.6) / 10 : null
-                              };
-                            }""")
-                            if state["titleSeen"] or (state["screen"] == "TitleScreen" and not state["overlay"]):
-                                if t_title is None:
-                                    t_title = (time.perf_counter() - t_nav) * 1000.0
-                                break
-                            time.sleep(0.2)
+                        # Wait for interactive TitleScreen
+                        title_ok = wait_for_state(lambda s: s["screen"] == "TitleScreen" and s["overlay"] == "-", args.startup_timeout)
+                        if title_ok and t_title is None:
+                            t_title = (time.perf_counter() - t_nav) * 1000.0
 
-                        heap_at_title = page.evaluate("() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 104857.6) / 10 : null")
+                        # Also probe WebGL2 renderer string directly if console line didn't capture it
+                        if gl_identity is None:
+                            try:
+                                gl_identity = page.evaluate("""() => {
+                                  var c = document.createElement('canvas');
+                                  var gl = c.getContext('webgl2');
+                                  if (!gl) return 'unavailable';
+                                  var ext = gl.getExtension('WEBGL_debug_renderer_info');
+                                  return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+                                }""")
+                            except Exception:
+                                gl_identity = "unknown"
+
+                        # Let deferred post-title IDB cache writes settle briefly on cold run so warm run truly hits IDB
+                        if phase == "cold" and title_ok:
+                            page.wait_for_timeout(3500)
+
+                        heap_at_title = read_heap_mb(page)
+                        mem_at_title = read_mem_probe(page)
+                        if ss_dir and title_ok:
+                            page.screenshot(path=str(ss_dir / f"run{run_idx + 1}_{phase}_title.png"))
+
                         phase_rec: dict = {
                             "time_to_constructed_ms": round(t_constructed, 1) if t_constructed else None,
+                            "time_to_server_reg_ms": round(t_server_reg, 1) if t_server_reg else None,
                             "time_to_title_ms": round(t_title, 1) if t_title else None,
                             "heap_at_title_mb": heap_at_title,
+                            "mem_at_title": mem_at_title,
                             "gl_identity": gl_identity,
                             "renderer_class": "SOFTWARE_RENDERED" if is_software_renderer(gl_identity or "") else "HARDWARE_ACCELERATED",
+                            "page_errors": list(page_errors),
+                            "final_state_at_title": dict(web_state),
                         }
 
-                        # On warm run (or if --enter-world), also measure world entry + sustained gameplay + rejoin cycles
-                        if phase == "warm" and t_title is not None and args.enter_world:
-                            # Click Singleplayer (centered button ~ y=48% of 480)
-                            t_world_click = time.perf_counter()
-                            page.mouse.click(427, 232)
-                            time.sleep(1.5)
-                            # Create New World (bottom-right on SelectWorldScreen or direct CreateWorldScreen on fresh profile)
-                            page.mouse.click(535, 434)
-                            time.sleep(1.0)
-                            # Create New World confirm button (bottom-left)
-                            page.mouse.click(310, 444)
+                        # On warm run with --enter-world: create fixed-seed world, lock settings, measure gameplay + rejoin
+                        if phase == "warm" and title_ok and args.enter_world:
+                            # Lock deterministic settings before world creation
+                            page.evaluate(f"""() => {{
+                              if (typeof window.__minecraftTune === 'function') {{
+                                window.__minecraftTune('guiScale', 2);
+                                window.__minecraftTune('renderDistance', {args.render_distance});
+                                window.__minecraftTune('simulationDistance', {args.simulation_distance});
+                                window.__minecraftTune('enableVsync', 0);
+                                window.__minecraftTune('framerateLimit', 260);
+                              }}
+                              if (typeof window.__minecraftPerfActivity === 'function') window.__minecraftPerfActivity();
+                            }}""")
+                            page.wait_for_timeout(300)
 
-                            w_deadline = time.perf_counter() + args.world_timeout
-                            while time.perf_counter() < w_deadline:
-                                iw = page.evaluate("() => !!(window.MinecraftWeb && window.MinecraftWeb.inWorld)")
-                                if iw:
-                                    t_in_world = (time.perf_counter() - t_world_click) * 1000.0
-                                    break
-                                time.sleep(0.25)
+                            # Click Singleplayer (427, 236 at 854x480 guiScale=2)
+                            page.mouse.click(427, 236)
+                            # Fresh profile goes straight to CreateWorldScreen; if SelectWorldScreen appears, click Create New World
+                            got_create_or_select = wait_for_state(
+                                lambda s: s["screen"] in ("CreateWorldScreen", "SelectWorldScreen") and s["overlay"] == "-",
+                                30.0,
+                            )
+                            if got_create_or_select and web_state["screen"] == "SelectWorldScreen":
+                                # Create New World button (top-right of footer: x=585, y=396)
+                                page.mouse.click(585, 396)
+                                wait_for_state(lambda s: s["screen"] == "CreateWorldScreen" and s["overlay"] == "-", 30.0)
 
+                            if web_state["screen"] == "CreateWorldScreen":
+                                page.wait_for_timeout(300)
+                                # Click World tab (middle of 3 tabs: x=427, y=24)
+                                page.mouse.click(427, 24)
+                                page.wait_for_timeout(300)
+                                # Click Seed EditBox (x=427, y=184) and enter fixed seed
+                                page.mouse.click(427, 184)
+                                page.wait_for_timeout(150)
+                                page.keyboard.type(str(args.seed))
+                                page.wait_for_timeout(200)
+                                if ss_dir:
+                                    page.screenshot(path=str(ss_dir / f"run{run_idx + 1}_create_world.png"))
+                                # Click Create New World (footer left button: x=269, y=447)
+                                t_world_click = time.perf_counter()
+                                page.mouse.click(269, 447)
+                            else:
+                                t_world_click = time.perf_counter()
+
+                            in_world = wait_for_state(
+                                lambda s: s["screen"] == "-" and s["overlay"] == "-" and s["level"] and s["player"] and s["conn"],
+                                args.world_timeout,
+                            )
+                            t_in_world = (time.perf_counter() - t_world_click) * 1000.0 if in_world else None
                             phase_rec["world_entry_ms"] = round(t_in_world, 1) if t_in_world else None
+                            phase_rec["state_after_world_wait"] = dict(web_state)
 
-                            if t_in_world is not None:
-                                # Let initial chunks settle briefly, then record sustained movement path
-                                time.sleep(2.0)
-                                page.evaluate("() => { window.__neonFrames = []; window.__neonFrameRecording = true; }")
+                            if in_world:
+                                # Re-apply locked settings & let initial chunks settle briefly
+                                page.evaluate(f"""() => {{
+                                  if (typeof window.__minecraftTune === 'function') {{
+                                    window.__minecraftTune('renderDistance', {args.render_distance});
+                                    window.__minecraftTune('simulationDistance', {args.simulation_distance});
+                                    window.__minecraftTune('enableVsync', 0);
+                                    window.__minecraftTune('framerateLimit', 260);
+                                  }}
+                                  if (typeof window.__minecraftPerfActivity === 'function') window.__minecraftPerfActivity();
+                                }}""")
+                                settle_deadline = time.perf_counter() + 12.0
+                                while time.perf_counter() < settle_deadline:
+                                    ch = read_churn_probe(page)
+                                    if ch and ch.get("condition", {}).get("sectionsSettled"):
+                                        break
+                                    page.wait_for_timeout(400)
+
+                                if ss_dir:
+                                    page.screenshot(path=str(ss_dir / f"run{run_idx + 1}_in_world_start.png"))
+
+                                # Reset frame/mesh counters and run repeatable forward-walk movement path
+                                page.evaluate("""() => {
+                                  if (typeof window.__minecraftFrameReset === 'function') window.__minecraftFrameReset();
+                                  if (typeof window.__minecraftPerfActivity === 'function') window.__minecraftPerfActivity();
+                                  if (window.__twitMesh && typeof window.__twitMesh.report === 'function') window.__twitMesh.report(true);
+                                  window.__neonFrames = [];
+                                  window.__neonFrameRecording = true;
+                                }""")
                                 page.keyboard.down("KeyW")
                                 seg_end = time.perf_counter() + args.play_seconds
                                 heap_samples: list[float] = []
                                 while time.perf_counter() < seg_end:
-                                    h = page.evaluate("() => performance.memory ? performance.memory.usedJSHeapSize / 1048576.0 : null")
+                                    h = page.evaluate("""() => {
+                                      if (typeof window.__minecraftPerfActivity === 'function') window.__minecraftPerfActivity();
+                                      return performance.memory ? performance.memory.usedJSHeapSize / 1048576.0 : null;
+                                    }""")
                                     if h is not None:
                                         heap_samples.append(h)
-                                    time.sleep(0.5)
+                                    page.wait_for_timeout(500)
                                 page.keyboard.up("KeyW")
+
                                 frames = page.evaluate("() => { window.__neonFrameRecording = false; return window.__neonFrames.slice(); }")
+                                churn = read_churn_probe(page)
+                                mem_in_world = read_mem_probe(page)
                                 mesh_rep = page.evaluate("() => window.__twitMesh && window.__twitMesh.report ? window.__twitMesh.report(true) : null")
+                                sections_rep = page.evaluate("() => typeof window.__minecraftSections === 'function' ? window.__minecraftSections(3) : null")
+                                srv_rep = read_server_worker_telemetry(page, hash_radius=2)
+
+                                if ss_dir:
+                                    page.screenshot(path=str(ss_dir / f"run{run_idx + 1}_in_world_end.png"))
+
+                                gp: dict = {
+                                    "frame_count": len(frames),
+                                    "heap_peak_mb": round(max(heap_samples), 1) if heap_samples else None,
+                                    "heap_sustained_mb": round(statistics.median(heap_samples), 1) if heap_samples else None,
+                                    "mem_probe": mem_in_world,
+                                    "churn_probe": churn,
+                                    "mesh_report": mesh_rep,
+                                    "sections_r3": sections_rep,
+                                    "server_worker": srv_rep,
+                                }
                                 if frames:
                                     avg_ft = statistics.mean(frames)
-                                    p99_ft = percentile(frames, 99)
                                     top1 = sorted(frames, reverse=True)[:max(1, len(frames) // 100)]
-                                    fps_1pct_low = 1000.0 / statistics.mean(top1)
-                                    phase_rec["gameplay"] = {
-                                        "frame_count": len(frames),
-                                        "avg_fps": round(1000.0 / avg_ft, 2) if avg_ft > 0 else 0.0,
-                                        "fps_1pct_low": round(fps_1pct_low, 2),
-                                        "frame_ms_p50": round(percentile(frames, 50), 2),
-                                        "frame_ms_p95": round(percentile(frames, 95), 2),
-                                        "frame_ms_p99": round(p99_ft, 2),
-                                        "long_frames_gt50ms": sum(1 for f in frames if f > 50.0),
-                                        "long_frames_gt100ms": sum(1 for f in frames if f > 100.0),
-                                        "heap_peak_mb": round(max(heap_samples), 1) if heap_samples else None,
-                                        "heap_sustained_mb": round(statistics.median(heap_samples), 1) if heap_samples else None,
-                                        "mesh_report": mesh_rep,
-                                        "server_tick_avg_ms": summarize_samples(server_ticks) if server_ticks else None,
-                                    }
+                                    gp.update({
+                                        "raf_avg_fps": round(1000.0 / avg_ft, 2) if avg_ft > 0 else 0.0,
+                                        "raf_fps_1pct_low": round(1000.0 / statistics.mean(top1), 2),
+                                        "raf_frame_ms_p50": round(percentile(frames, 50), 2),
+                                        "raf_frame_ms_p95": round(percentile(frames, 95), 2),
+                                        "raf_frame_ms_p99": round(percentile(frames, 99), 2),
+                                        "raf_long_frames_gt50ms": sum(1 for f in frames if f > 50.0),
+                                        "raf_long_frames_gt100ms": sum(1 for f in frames if f > 100.0),
+                                    })
+                                phase_rec["gameplay"] = gp
 
+                                # Repeated world leave -> rejoin memory-retention cycles
+                                rejoin_cycles = []
+                                for cyc in range(args.rejoin_cycles):
+                                    cyc_rec: dict = {"cycle": cyc + 1}
+                                    # Open PauseScreen
+                                    page.keyboard.press("Escape")
+                                    paused = wait_for_state(lambda s: s["screen"] == "PauseScreen", 10.0)
+                                    if not paused:
+                                        cyc_rec["error"] = f"did not reach PauseScreen (state={web_state})"
+                                        rejoin_cycles.append(cyc_rec)
+                                        break
+                                    page.wait_for_timeout(250)
+                                    if ss_dir and cyc == 0:
+                                        page.screenshot(path=str(ss_dir / f"run{run_idx + 1}_pause.png"))
+                                    # Click Save and Quit to Title (427, 348)
+                                    t_leave0 = time.perf_counter()
+                                    page.mouse.click(427, 348)
+                                    back_title = wait_for_state(
+                                        lambda s: s["screen"] == "TitleScreen" and s["overlay"] == "-" and not s["level"],
+                                        45.0,
+                                    )
+                                    cyc_rec["leave_to_title_ms"] = round((time.perf_counter() - t_leave0) * 1000.0, 1) if back_title else None
+                                    if not back_title:
+                                        cyc_rec["error"] = f"did not return to TitleScreen (state={web_state})"
+                                        rejoin_cycles.append(cyc_rec)
+                                        break
+                                    page.wait_for_timeout(1500)
+                                    cyc_rec["heap_after_leave_mb"] = read_heap_mb(page)
+                                    cyc_rec["mem_after_leave"] = read_mem_probe(page)
+
+                                    # Click Singleplayer -> SelectWorldScreen -> rejoin world #1
+                                    page.mouse.click(427, 236)
+                                    at_select = wait_for_state(lambda s: s["screen"] == "SelectWorldScreen" and s["overlay"] == "-", 20.0)
+                                    if not at_select:
+                                        cyc_rec["error"] = f"did not reach SelectWorldScreen (state={web_state})"
+                                        rejoin_cycles.append(cyc_rec)
+                                        break
+                                    page.wait_for_timeout(400)
+                                    if ss_dir and cyc == 0:
+                                        page.screenshot(path=str(ss_dir / f"run{run_idx + 1}_select_world.png"))
+                                    # Click first world entry (427, 170), then Play Selected World (269, 396)
+                                    page.mouse.click(427, 170)
+                                    page.wait_for_timeout(200)
+                                    t_rejoin0 = time.perf_counter()
+                                    page.mouse.click(269, 396)
+                                    rejoined = wait_for_state(
+                                        lambda s: s["screen"] == "-" and s["overlay"] == "-" and s["level"] and s["player"] and s["conn"],
+                                        args.world_timeout,
+                                    )
+                                    cyc_rec["rejoin_ms"] = round((time.perf_counter() - t_rejoin0) * 1000.0, 1) if rejoined else None
+                                    if not rejoined:
+                                        cyc_rec["error"] = f"did not rejoin world (state={web_state})"
+                                        rejoin_cycles.append(cyc_rec)
+                                        break
+                                    page.wait_for_timeout(2000)
+                                    cyc_rec["heap_after_rejoin_mb"] = read_heap_mb(page)
+                                    cyc_rec["mem_after_rejoin"] = read_mem_probe(page)
+                                    cyc_rec["server_after_rejoin"] = read_server_worker_telemetry(page, hash_radius=-1)
+                                    rejoin_cycles.append(cyc_rec)
+
+                                phase_rec["rejoin_cycles"] = rejoin_cycles
+
+                        phase_rec["page_errors"] = list(page_errors)
+                        phase_rec["tail_logs"] = logs[-25:]
                         run_rec[phase] = phase_rec
                         ctx.close()
                 finally:
@@ -1405,11 +1609,15 @@ def main() -> int:
     ap.add_argument("--offline", default=None)
     ap.add_argument("--backend", choices=["webgl", "webgpu", "auto"], default="webgl")
     ap.add_argument("--seed", default="123456789")
+    ap.add_argument("--render-distance", type=int, default=8)
+    ap.add_argument("--simulation-distance", type=int, default=6)
     ap.add_argument("--nomods", action="store_true")
     ap.add_argument("--enter-world", action="store_true")
+    ap.add_argument("--rejoin-cycles", type=int, default=2)
     ap.add_argument("--startup-timeout", type=int, default=180)
     ap.add_argument("--world-timeout", type=int, default=180)
     ap.add_argument("--play-seconds", type=int, default=12)
+    ap.add_argument("--screenshots-dir", default=None)
     args = ap.parse_args()
 
     host = collect_host_info()
