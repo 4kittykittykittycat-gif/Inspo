@@ -33,6 +33,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.web.WebSimdKernels;
 import net.minecraft.client.web.shaderpack.ShaderPacks;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
@@ -171,6 +172,10 @@ final class WebLodRenderer implements AutoCloseable {
 	// 5 Z-independent clip planes (Left, Right, Bottom, Top, Forward/Near W) x (a, b, c, d)
 	private final float[] frustumPlanes = new float[20];
 	private final float[] fogParamsScratch = new float[6];
+	// Contiguous linear-memory scratch for 4-wide WASM-SIMD128 frustum culling of LOD regions
+	private long simdCullPtr = MemoryUtil.NULL;
+	private int simdCullCap;
+	private WebLodMesher.LodRegionMesh[] simdCandRegs = new WebLodMesher.LodRegionMesh[256];
 
 	WebLodMesher.LodRegionMesh[] visibleAtlasOpaque = new WebLodMesher.LodRegionMesh[128];
 	int[] visibleAtlasOpaqueSlots = new int[128];
@@ -621,6 +626,10 @@ final class WebLodRenderer implements AutoCloseable {
 			return 0;
 		}
 		reg.camDistSq = distSq;
+		return addVisibleRegionToBuckets(reg, requireSlices);
+	}
+
+	private int addVisibleRegionToBuckets(final WebLodMesher.LodRegionMesh reg, final boolean requireSlices) {
 		reg.frameUboSlot = -1;
 
 		// Collect ALL frustum-visible regions first without premature truncation; sortAndCapVisibleBuckets()
@@ -670,6 +679,134 @@ final class WebLodRenderer implements AutoCloseable {
 			}
 		}
 		return maxIndices;
+	}
+
+	private boolean ensureSimdCullScratch(final int count) {
+		if (!MemoryUtil.LINEAR) {
+			return false;
+		}
+		if (this.simdCandRegs.length < count) {
+			this.simdCandRegs = new WebLodMesher.LodRegionMesh[Math.max(count, this.simdCandRegs.length << 1)];
+		}
+		if (this.simdCullPtr != MemoryUtil.NULL && this.simdCullCap >= count) {
+			return true;
+		}
+		if (this.simdCullPtr != MemoryUtil.NULL) {
+			MemoryUtil.nmemFree(this.simdCullPtr);
+			this.simdCullPtr = MemoryUtil.NULL;
+			this.simdCullCap = 0;
+		}
+		int cap = Math.max(256, (count + 31) & ~31);
+		long floatBytes = (((long) cap * 4L) + 15L) & ~15L;
+		long maskBytes = ((((long) ((cap + 31) >>> 5)) * 4L) + 15L) & ~15L;
+		long totalBytes = 96L + (floatBytes * 6L) + maskBytes;
+		long ptr = MemoryUtil.nmemAlloc(totalBytes);
+		if (ptr == MemoryUtil.NULL) {
+			return false;
+		}
+		this.simdCullPtr = ptr;
+		this.simdCullCap = cap;
+		return true;
+	}
+
+	/**
+	 * 4-wide WASM-SIMD128 batched frustum culling of dense LOD regions using
+	 * {@link WebSimdKernels#cullAabbsFrustumFogLinear}. Pre-filters by horizontal {@code maxDistSq},
+	 * stages camera-relative expanded AABBs into linear SoA buffers (preserving full double->float
+	 * precision at far world coordinates), and scatters only set visibility bits into render buckets.
+	 */
+	private boolean cullDenseRegionsSimd(
+		final WebLodMesher.LodRegionMesh[] denseRegions,
+		final int denseCount,
+		final double camX,
+		final double camY,
+		final double camZ,
+		final float maxDistSq,
+		final boolean requireSlices
+	) {
+		if (denseCount < 16 || !MemoryUtil.LINEAR || !WebSimdKernels.ready() || !ensureSimdCullScratch(denseCount)) {
+			return false;
+		}
+		final long planesPtr = this.simdCullPtr;
+		final long floatStride = (((long) this.simdCullCap * 4L) + 15L) & ~15L;
+		final long minXPtr = planesPtr + 96L;
+		final long minYPtr = minXPtr + floatStride;
+		final long minZPtr = minYPtr + floatStride;
+		final long maxXPtr = minZPtr + floatStride;
+		final long maxYPtr = maxXPtr + floatStride;
+		final long maxZPtr = maxYPtr + floatStride;
+		final long maskPtr = maxZPtr + floatStride;
+
+		final WebLodMesher.LodRegionMesh[] cands = this.simdCandRegs;
+		int candCount = 0;
+		for (int i = 0; i < denseCount; i++) {
+			WebLodMesher.LodRegionMesh reg = denseRegions[i];
+			if (reg == null || !reg.hasGeometry()) {
+				continue;
+			}
+			final float regBlocks = (float) reg.regionBlocks;
+			final float minX = (float) (reg.originX - camX);
+			final float minZ = (float) (reg.originZ - camZ);
+			final float cx = minX + regBlocks * 0.5F;
+			final float cz = minZ + regBlocks * 0.5F;
+			final float distSq = cx * cx + cz * cz;
+			if (distSq > maxDistSq) {
+				continue;
+			}
+			final float minY = (float) (reg.minY - camY);
+			final float maxY = (float) (reg.maxY - camY);
+			reg.camDistSq = distSq;
+			cands[candCount] = reg;
+			final long off = (long) candCount << 2;
+			MemoryUtil.memPutFloat(minXPtr + off, minX - FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(minYPtr + off, minY - FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(minZPtr + off, minZ - FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(maxXPtr + off, minX + regBlocks + FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(maxYPtr + off, maxY + FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(maxZPtr + off, minZ + regBlocks + FRUSTUM_BOB_MARGIN);
+			candCount++;
+		}
+		if (candCount == 0) {
+			return true;
+		}
+		// Copy 5 Z-independent clip planes + 6th always-true plane (0, 0, 0, 1) to stay Reversed-Z safe
+		final float[] p = this.frustumPlanes;
+		for (int i = 0; i < 20; i++) {
+			MemoryUtil.memPutFloat(planesPtr + ((long) i << 2), p[i]);
+		}
+		MemoryUtil.memPutFloat(planesPtr + 80L, 0.0F);
+		MemoryUtil.memPutFloat(planesPtr + 84L, 0.0F);
+		MemoryUtil.memPutFloat(planesPtr + 88L, 0.0F);
+		MemoryUtil.memPutFloat(planesPtr + 92L, 1.0F);
+
+		if (!WebSimdKernels.cullAabbsFrustumFogLinear(
+			planesPtr,
+			0.0F, 0.0F, 0.0F,
+			0.0F, 0.0F,
+			minXPtr, minYPtr, minZPtr,
+			maxXPtr, maxYPtr, maxZPtr,
+			candCount,
+			maskPtr
+		)) {
+			Arrays.fill(cands, 0, candCount, null);
+			return false;
+		}
+
+		final int wordCount = (candCount + 31) >>> 5;
+		for (int w = 0; w < wordCount; w++) {
+			int word = MemoryUtil.memGetInt(maskPtr + ((long) w << 2));
+			final int base = w << 5;
+			while (word != 0) {
+				int bit = Integer.numberOfTrailingZeros(word);
+				word &= word - 1;
+				int idx = base | bit;
+				if (idx < candCount) {
+					addVisibleRegionToBuckets(cands[idx], requireSlices);
+				}
+			}
+		}
+		Arrays.fill(cands, 0, candCount, null);
+		return true;
 	}
 
 	void sortVisibleBuckets() {
@@ -912,8 +1049,10 @@ final class WebLodRenderer implements AutoCloseable {
 		final double camZ = camPos.z;
 
 		if (denseRegions != null) {
-			for (int i = 0; i < denseCount; i++) {
-				cullRegionIntoBuckets(denseRegions[i], camX, camY, camZ, maxDistSq, maxVisible, true);
+			if (!cullDenseRegionsSimd(denseRegions, denseCount, camX, camY, camZ, maxDistSq, true)) {
+				for (int i = 0; i < denseCount; i++) {
+					cullRegionIntoBuckets(denseRegions[i], camX, camY, camZ, maxDistSq, maxVisible, true);
+				}
 			}
 		} else {
 			ObjectIterator<WebLodMesher.LodRegionMesh> it = regionMap.values().iterator();
@@ -2092,6 +2231,12 @@ final class WebLodRenderer implements AutoCloseable {
 		this.slabBatchTotal = 0;
 		Arrays.fill(this.slabBatchSlabs, null);
 		Arrays.fill(this.tmpSlabs, null);
+		Arrays.fill(this.simdCandRegs, null);
+		if (this.simdCullPtr != MemoryUtil.NULL) {
+			MemoryUtil.nmemFree(this.simdCullPtr);
+			this.simdCullPtr = MemoryUtil.NULL;
+			this.simdCullCap = 0;
+		}
 		resetVisibleBuckets();
 		Arrays.fill(this.visibleAtlasOpaque, null);
 		Arrays.fill(this.visibleGrainOpaque, null);

@@ -75,6 +75,8 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 		int prunedBufGen = WebGpuIds.closeGenBuffer;
 		int prunedViewGen = WebGpuIds.closeGenView;
 		int prunedSampGen = WebGpuIds.closeGenSampler;
+		int lastFullPruneGen = WebGpuIds.closeGeneration;
+		int lastFullPruneFrame = -100;
 
 		void clearGroups() {
 			for (WebGpuRenderPass.BindGroup g : groups.values()) {
@@ -86,6 +88,7 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 			prunedBufGen = WebGpuIds.closeGenBuffer;
 			prunedViewGen = WebGpuIds.closeGenView;
 			prunedSampGen = WebGpuIds.closeGenSampler;
+			lastFullPruneGen = WebGpuIds.closeGeneration;
 		}
 
 		boolean needsPrune() {
@@ -106,6 +109,16 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 			if (sz == 0 || (sz == 1 && lastGroup != null)) {
 				return;
 			}
+			WebGpuDevice dev = WebGpuDevice.current;
+			int frame = dev != null && dev.encoder != null ? dev.encoder.frameIndex : 0;
+			int closeGen = WebGpuIds.closeGeneration;
+			// Dead lookups are already rejected lazily via group.alive(); throttle full map sweeps
+			// unless the cache is large or enough frames/closes have elapsed.
+			if (sz < 512 && (frame - lastFullPruneFrame) < 16 && (closeGen - lastFullPruneGen) < 64) {
+				return;
+			}
+			lastFullPruneFrame = frame;
+			lastFullPruneGen = closeGen;
 			Iterator<WebGpuRenderPass.BindGroup> it = groups.values().iterator();
 			while (it.hasNext()) {
 				WebGpuRenderPass.BindGroup g = it.next();

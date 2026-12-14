@@ -227,8 +227,8 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			return exact;
 		}
 
-		// Only promote non-mipmapped 16-bit UNORM/SNORM targets to 32F when BOTH EXT_float_blend and OES_texture_float_linear exist
-		if (floatTargets && float32Ok && !mipmap && fixedPointRange(n) != null && n.contains("16")) {
+		// Only promote non-mipmapped 16-bit UNORM/SNORM targets to 32F on desktop GPUs when BOTH EXT_float_blend and OES_texture_float_linear exist
+		if (floatTargets && float32Ok && !mipmap && !ShaderPacks.isLowEndGpu() && fixedPointRange(n) != null && n.contains("16")) {
 			if (n.startsWith("RG") && !n.startsWith("RGB")) {
 				return new Format("RG32F", 33328, RG, FLOAT);
 			}
@@ -691,6 +691,9 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 	private int midFbo;
 	private Pass sceneRedirect;
 	private int blitFbo;
+	private final int[] blitFboTex = new int[32];
+	private final int[] blitFboId = new int[32];
+	private int blitFboCount;
 	private int depthTexOpaque;
 	private boolean directScene;
 	private boolean packedSceneTarget;
@@ -3886,6 +3889,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		this.height = h;
 		this.resizeGen++;
 		this.clearStaleMips();
+		this.destroyBlitFbos();
 
 		for (ClearBatch batch : this.clearBatches) {
 			deleteFramebuffer(batch.fbo);
@@ -4943,7 +4947,51 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 
 	private int midFrames;
 
+	private int getOrCreateBlitFbo(final int tex) {
+		if (tex == 0) {
+			return 0;
+		}
+		for (int i = 0, n = this.blitFboCount; i < n; i++) {
+			if (this.blitFboTex[i] == tex) {
+				return this.blitFboId[i];
+			}
+		}
+		if (this.blitFboCount >= this.blitFboTex.length) {
+			return 0;
+		}
+		int fbo = GlApi.glGenFramebuffers();
+		if (fbo == 0) {
+			return 0;
+		}
+		GlStateManager._glBindFramebuffer(DRAW_FRAMEBUFFER, fbo);
+		GlApi.glFramebufferTexture2D(DRAW_FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, tex, 0);
+		GlApi.glReadBuffer(COLOR_ATTACHMENT0);
+		GlApi.glDrawBuffers(DRAW_BUF_0);
+		int idx = this.blitFboCount++;
+		this.blitFboTex[idx] = tex;
+		this.blitFboId[idx] = fbo;
+		return fbo;
+	}
+
+	private void destroyBlitFbos() {
+		for (int i = 0, n = this.blitFboCount; i < n; i++) {
+			deleteFramebuffer(this.blitFboId[i]);
+			this.blitFboId[i] = 0;
+			this.blitFboTex[i] = 0;
+		}
+		this.blitFboCount = 0;
+	}
+
 	private void blit(final int from, final int to, final int w, final int h) {
+		int readFbo = this.getOrCreateBlitFbo(from);
+		int drawFbo = this.getOrCreateBlitFbo(to);
+		if (readFbo != 0 && drawFbo != 0) {
+			GlStateManager._glBindFramebuffer(READ_FRAMEBUFFER, readFbo);
+			GlStateManager._glBindFramebuffer(DRAW_FRAMEBUFFER, drawFbo);
+			GlApi.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, 16384, NEAREST);
+			GlStateManager._glBindFramebuffer(READ_FRAMEBUFFER, 0);
+			return;
+		}
 		GlStateManager._glBindFramebuffer(READ_FRAMEBUFFER, this.blitFbo);
 		GlApi.glFramebufferTexture2D(READ_FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, from, 0);
 		GlApi.glReadBuffer(COLOR_ATTACHMENT0);
@@ -5758,6 +5806,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			this.clearPassFbos(this.sceneRedirect);
 			this.sceneRedirect = null;
 		}
+		this.destroyBlitFbos();
 		if (this.blitFbo != 0) {
 			deleteFramebuffer(this.blitFbo);
 			this.blitFbo = 0;

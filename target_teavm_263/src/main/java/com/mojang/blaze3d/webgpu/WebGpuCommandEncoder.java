@@ -195,6 +195,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 		if (tex.isClosed()) {
 			return;
 		}
+		tex.lastUsedFrame = frameIndex;
 		if (tex.pendingClearIsDepth) {
 			WebGpuNatives.clearDepth(tex.handle, tex.clearDepth);
 		} else {
@@ -227,8 +228,10 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 					}
 				}
 				t.pendingClear = false;
+				t.lastUsedFrame = frameIndex;
 				if (pairedDepth != null) {
 					pairedDepth.pendingClear = false;
+					pairedDepth.lastUsedFrame = frameIndex;
 					WebGpuNatives.clearColorAndDepth(t.handle, t.clearR, t.clearG, t.clearB, t.clearA, pairedDepth.handle, pairedDepth.clearDepth);
 				} else {
 					WebGpuNatives.clearColor(t.handle, t.clearR, t.clearG, t.clearB, t.clearA);
@@ -247,8 +250,10 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 					}
 				}
 				t.pendingClear = false;
+				t.lastUsedFrame = frameIndex;
 				if (pairedColor != null) {
 					pairedColor.pendingClear = false;
+					pairedColor.lastUsedFrame = frameIndex;
 					WebGpuNatives.clearColorAndDepth(pairedColor.handle, pairedColor.clearR, pairedColor.clearG, pairedColor.clearB, pairedColor.clearA, t.handle, t.clearDepth);
 				} else {
 					WebGpuNatives.clearDepth(t.handle, t.clearDepth);
@@ -359,6 +364,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 			}
 			WebGpuTextureView view = (WebGpuTextureView) a.textureView();
 			WebGpuTexture tex = view.tex;
+			tex.lastUsedFrame = frameIndex;
 			formats[i] = tex.wgpuFormat;
 			width = view.getWidth(0);
 			height = view.getHeight(0);
@@ -389,6 +395,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 		if (depth != null) {
 			depthView = (WebGpuTextureView) depth.textureView();
 			WebGpuTexture tex = depthView.tex;
+			tex.lastUsedFrame = frameIndex;
 			depthFormat = tex.wgpuFormat;
 			if (width == 0) {
 				width = depthView.getWidth(0);
@@ -468,6 +475,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 				return;
 			}
 			tex.pendingClear = false;
+			tex.lastUsedFrame = frameIndex;
 			WebGpuNatives.clearColor(tex.handle, clearColor.x(), clearColor.y(), clearColor.z(), clearColor.w());
 			copiesThisFrame++;
 		}
@@ -489,6 +497,8 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 			&& color.getHeight(0) == depth.getHeight(0)) {
 			color.pendingClear = false;
 			depth.pendingClear = false;
+			color.lastUsedFrame = frameIndex;
+			depth.lastUsedFrame = frameIndex;
 			WebGpuNatives.clearColorAndDepth(color.handle, clearColor.x(), clearColor.y(), clearColor.z(), clearColor.w(), depth.handle, (float) clearDepth);
 			copiesThisFrame++;
 		} else {
@@ -505,6 +515,8 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 		if (colorTexture instanceof WebGpuTexture tex && depthTexture instanceof WebGpuTexture depth) {
 			flushPendingClear(tex);
 			flushPendingClear(depth);
+			tex.lastUsedFrame = frameIndex;
+			depth.lastUsedFrame = frameIndex;
 			WebGpuNatives.clearRegion(tex.handle, depth.handle, clearColor.x(), clearColor.y(), clearColor.z(), clearColor.w(), (float) clearDepth,
 				regionX, regionY, regionWidth, regionHeight, mipLevel);
 			copiesThisFrame++;
@@ -521,6 +533,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 				return;
 			}
 			tex.pendingClear = false;
+			tex.lastUsedFrame = frameIndex;
 			WebGpuNatives.clearDepth(tex.handle, (float) clearDepth);
 			copiesThisFrame++;
 		}
@@ -604,7 +617,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 	public void writeToTexture(GpuTexture destination, ByteBuffer source, int mipLevel, int depthOrLayer, int destX, int destY, int width, int height) {
 		if (destination instanceof WebGpuTexture tex && width > 0 && height > 0) {
 			flushPendingClear(tex);
-			if (frameHasGpuWork() && !passOpen) {
+			if (tex.lastUsedFrame == frameIndex && !passOpen) {
 				stageWriteTexture(tex, source, mipLevel, depthOrLayer, destX, destY, width, height);
 				return;
 			}
@@ -665,6 +678,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 				}
 			}
 		}
+		tex.lastUsedFrame = frameIndex;
 		WebGpuNatives.copyBufferToTexture(dst.handle, dstOff, paddedRow, h, tex.handle, mip, x, y, layer, w, h);
 		copiesThisFrame++;
 	}
@@ -716,6 +730,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 				}
 			}
 		}
+		tex.lastUsedFrame = frameIndex;
 		WebGpuNatives.copyBufferToTexture(dst.handle, dstOff, paddedRow, copyHeight, tex.handle, mipLevel, destinationX, destinationY, arrayLayer, copyWidth, copyHeight);
 		copiesThisFrame++;
 	}
@@ -741,7 +756,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 		flushPendingClear(tex);
 		int bpp = Math.max(1, tex.getFormat().blockSize());
 		int base = (int) source.offset();
-		if (frameHasGpuWork() && !passOpen) {
+		if (tex.lastUsedFrame == frameIndex && !passOpen) {
 			if (src.cpu != 0 || src.shadow != null) {
 				stageCopyBufferToTexture(src, base, sourceX, sourceY, sourceWidth, tex, destinationX, destinationY, copyWidth, copyHeight, mipLevel, arrayLayer, bpp);
 				return;
@@ -751,6 +766,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 				int off = base + sourceY * srcStride;
 				if ((off % bpp) == 0) {
 					src.lastReadFrame = frameIndex;
+					tex.lastUsedFrame = frameIndex;
 					WebGpuNatives.copyBufferToTexture(src.handle, off, srcStride, copyHeight, tex.handle, mipLevel, destinationX, destinationY, arrayLayer, copyWidth, copyHeight);
 					copiesThisFrame++;
 					return;
@@ -770,6 +786,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 				int off = base + sourceY * srcStride;
 				if ((off % bpp) == 0) {
 					src.lastReadFrame = frameIndex;
+					tex.lastUsedFrame = frameIndex;
 					WebGpuNatives.copyBufferToTexture(src.handle, off, srcStride, copyHeight, tex.handle, mipLevel, destinationX, destinationY, arrayLayer, copyWidth, copyHeight);
 					copiesThisFrame++;
 					return;
@@ -805,6 +822,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 			return;
 		}
 		flushPendingClear(tex);
+		tex.lastUsedFrame = frameIndex;
 		copiesThisFrame++;
 		int bpp = Math.max(1, tex.getFormat().blockSize());
 		int off = (int) offset;
@@ -831,6 +849,8 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 		if (source instanceof WebGpuTexture src && destination instanceof WebGpuTexture dst) {
 			flushPendingClear(src);
 			flushPendingClear(dst);
+			src.lastUsedFrame = frameIndex;
+			dst.lastUsedFrame = frameIndex;
 			WebGpuNatives.copyTexture(src.handle, mipLevel, sourceX, sourceY, dst.handle, mipLevel, destX, destY, width, height);
 			copiesThisFrame++;
 		}
@@ -2217,6 +2237,7 @@ final class WebGpuRenderPass implements RenderPassBackend {
 				s0.boundInGroup = true;
 				v0.boundInPackGroup = true;
 				v0.tex.boundInPackGroup = true;
+				v0.tex.lastUsedFrame = encoder.frameIndex;
 				s0.boundInPackGroup = true;
 				hookTexHandles[0] = v0.jsId();
 				hookSampHandles[0] = s0.jsId();
@@ -2233,6 +2254,7 @@ final class WebGpuRenderPass implements RenderPassBackend {
 				s2.boundInGroup = true;
 				v2.boundInPackGroup = true;
 				v2.tex.boundInPackGroup = true;
+				v2.tex.lastUsedFrame = encoder.frameIndex;
 				s2.boundInPackGroup = true;
 				hookTexHandles[1] = v2.jsId();
 				hookSampHandles[1] = s2.jsId();
@@ -2540,6 +2562,10 @@ final class WebGpuRenderPass implements RenderPassBackend {
 			if (bufs[i] instanceof WebGpuBuffer wb) {
 				wb.lastReadFrame = frame;
 			}
+		}
+		WebGpuTextureView[] vs = group.views;
+		for (int i = 0, vn = vs.length; i < vn; i++) {
+			vs[i].tex.lastUsedFrame = frame;
 		}
 		CommandStream c = encoder.cmds;
 		c.reserve(pass, 3 + dyn);

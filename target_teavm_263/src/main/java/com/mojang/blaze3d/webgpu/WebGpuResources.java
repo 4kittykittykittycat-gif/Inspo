@@ -43,6 +43,7 @@ final class WebGpuTexture extends BaseGpuTexture {
 	final String wgpuFormat;
 	boolean boundInGroup;
 	boolean boundInPackGroup;
+	int lastUsedFrame = -1;
 	boolean pendingClear;
 	boolean pendingClearIsDepth;
 	float clearR;
@@ -569,7 +570,12 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 	public void close() {
 		if (!closed) {
 			if (isDirty() && handle != null) {
-				flushDirtyNow();
+				WebGpuCommandEncoder enc = WebGpuDevice.current == null ? null : WebGpuDevice.current.encoder;
+				if (enc != null && lastReadFrame == enc.frameIndex) {
+					flushDirtyNow();
+				} else {
+					clearDirty();
+				}
 			} else {
 				clearDirty();
 			}

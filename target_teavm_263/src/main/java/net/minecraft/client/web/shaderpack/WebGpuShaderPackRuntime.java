@@ -836,10 +836,12 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 	private int samplerShadowNearest;
 	private int samplerAtlas;
 
-	// Dynamic ring UBO (triple-buffered for inter-frame overlap) + CPU WASM linear mirror + 64B constant VBO + 256B dummy UBO
+	// Dynamic ring UBO (triple-buffered for inter-frame overlap + pooled overflow chunks to avoid mid-pass flushEncoder)
 	private static final int RING_SLOTS = 3;
-	private final int[] ringBufHandles = new int[RING_SLOTS];
+	private static final int MAX_RING_CHUNKS_PER_SLOT = 8;
+	private final int[][] ringChainBufs = new int[RING_SLOTS][MAX_RING_CHUNKS_PER_SLOT];
 	private int ringSlot;
+	private int ringChunkIdx;
 	private int ringBufHandle;
 	private ByteBuffer ringCpuBuf;
 	private long ringCpuAddr;
@@ -935,6 +937,8 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 	private boolean needsOpaqueDepth;
 	private boolean needsDepth1;
 	private boolean opaqueDepthValid;
+	private boolean depth1AliasesDepth0;
+	private boolean vanillaWorldDrewToMainColor;
 	private boolean prepassMode;
 	private boolean prepassDone;
 	private boolean prepassLogged;
@@ -1089,10 +1093,11 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		this.ringCpuAddr = MemoryUtil.memAddress(this.ringCpuBuf);
 		MemoryUtil.memSet(this.ringCpuAddr, 0, RING_BYTES);
 		for (int i = 0; i < RING_SLOTS; i++) {
-			this.ringBufHandles[i] = WebGpuPackBridge.createBuffer(RING_BYTES, BUF_UNIFORM | BUF_COPY_DST, "shaderpack-ubo-ring-" + i);
+			this.ringChainBufs[i][0] = WebGpuPackBridge.createBuffer(RING_BYTES, BUF_UNIFORM | BUF_COPY_DST, "shaderpack-ubo-ring-" + i);
 		}
 		this.ringSlot = 0;
-		this.ringBufHandle = this.ringBufHandles[0];
+		this.ringChunkIdx = 0;
+		this.ringBufHandle = this.ringChainBufs[0][0];
 		this.dummyUboHandle = WebGpuPackBridge.createBuffer(256, BUF_UNIFORM | BUF_COPY_DST, "shaderpack-dummy-ubo");
 		WebGpuPackBridge.writeBufferMem(this.dummyUboHandle, 0, this.ringCpuAddr, 256);
 
@@ -2478,6 +2483,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		destroySafe(this.depth1Tex);
 		this.depth1View = 0;
 		this.depth1Tex = 0;
+		this.depth1AliasesDepth0 = false;
 		this.depth0Tex = WebGpuPackBridge.createTexture(w, h, 1, 1, "r32float",
 			TEX_BINDING | TEX_RENDER | TEX_COPY_SRC | TEX_COPY_DST, "2d", "sp-depthtex0");
 		this.depth0View = WebGpuPackBridge.createTextureView(this.depth0Tex, "2d", "all", 0, 1);
@@ -2722,7 +2728,8 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 	private void beginFrameRing() {
 		this.frameSeq++;
 		this.ringSlot = (this.ringSlot + 1) % RING_SLOTS;
-		this.ringBufHandle = this.ringBufHandles[this.ringSlot];
+		this.ringChunkIdx = 0;
+		this.ringBufHandle = this.ringChainBufs[this.ringSlot][0];
 		this.ringOffset = 0;
 		this.ringFlushed = 0;
 		this.ringOverflowed = false;
@@ -2744,12 +2751,40 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		int off = alignUp(this.ringOffset, this.minUniformAlign);
 		if (off + aligned > RING_BYTES) {
 			if (this.ringOffset > 0 && aligned <= RING_BYTES) {
+				// Flush current chunk via queue.writeBuffer (does NOT break active physical RenderPass!)
 				this.flushRingUbo();
-				WebGpuPackBridge.flushEncoder();
-				this.ringOffset = 0;
-				this.ringFlushed = 0;
-				this.ringEpoch++;
-				off = 0;
+				int nextChunk = this.ringChunkIdx + 1;
+				if (nextChunk < MAX_RING_CHUNKS_PER_SLOT) {
+					int[] chain = this.ringChainBufs[this.ringSlot];
+					int nextBuf = chain[nextChunk];
+					if (nextBuf == 0) {
+						nextBuf = WebGpuPackBridge.createBuffer(RING_BYTES, BUF_UNIFORM | BUF_COPY_DST,
+							"shaderpack-ubo-ring-" + this.ringSlot + "-ovf" + nextChunk);
+						chain[nextChunk] = nextBuf;
+					}
+					if (nextBuf > 0) {
+						this.ringChunkIdx = nextChunk;
+						this.ringBufHandle = nextBuf;
+						this.ringOffset = 0;
+						this.ringFlushed = 0;
+						this.ringEpoch++;
+						off = 0;
+					} else {
+						WebGpuPackBridge.flushEncoder();
+						this.ringOffset = 0;
+						this.ringFlushed = 0;
+						this.ringEpoch++;
+						off = 0;
+					}
+				} else {
+					WebGpuPackBridge.flushEncoder();
+					this.ringChunkIdx = 0;
+					this.ringBufHandle = this.ringChainBufs[this.ringSlot][0];
+					this.ringOffset = 0;
+					this.ringFlushed = 0;
+					this.ringEpoch++;
+					off = 0;
+				}
 			} else {
 				this.ringOverflowed = true;
 				if (!this.ringOverflowWarned) {
@@ -2963,6 +2998,8 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		this.midDeferred = false;
 		this.depthSnapshotted = false;
 		this.opaqueDepthValid = false;
+		this.depth1AliasesDepth0 = false;
+		this.vanillaWorldDrewToMainColor = false;
 		this.prepassMode = false;
 		this.prepassDone = false;
 		this.lodDrawActive = false;
@@ -3137,6 +3174,22 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		this.invalidateAllBindGroups();
 	}
 
+	private void preserveOpaqueDepthBeforeOverwrite(final int w, final int h) {
+		if (!this.needsDepth1 || !this.opaqueDepthValid || !this.depth1AliasesDepth0) {
+			return;
+		}
+		this.ensureDepth1Target(w, h);
+		if (this.depth1Tex != 0 && this.depth1View != 0) {
+			int tmpTex = this.depth0Tex;
+			int tmpView = this.depth0View;
+			this.depth0Tex = this.depth1Tex;
+			this.depth0View = this.depth1View;
+			this.depth1Tex = tmpTex;
+			this.depth1View = tmpView;
+			this.depth1AliasesDepth0 = false;
+		}
+	}
+
 	@Override
 	public void refreshBlockIds() {
 		if (this.closed) {
@@ -3182,14 +3235,10 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 			this.resetActivePassTracking();
 			this.flushWorldWrittenMips();
 
-			// Convert reversed-Z mainDepth (1.0 - d) into depthtex0 (r32float), and snapshot into depthtex1 only if used
+			// Convert reversed-Z mainDepth (1.0 - d) into depthtex0 (r32float); alias depthtex1 to depthtex0
+			// with zero full-screen copy until renderUnchecked() swaps them right before translucent depth overwrite.
 			WebGpuPackBridge.prepDepth(this.worldMainDepthView, this.depth0View, 0, 0, "");
-			if (this.needsDepth1) {
-				this.ensureDepth1Target(w, h);
-				if (this.depth1Tex != 0) {
-					WebGpuPackBridge.copyTexture(this.depth0Tex, this.depth1Tex, w, h);
-				}
-			}
+			this.depth1AliasesDepth0 = true;
 			this.depthSnapshotted = true;
 			this.opaqueDepthValid = true;
 
@@ -3294,7 +3343,8 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		this.flushWorldWrittenMips();
 
 		if (mid) {
-			// Deferred already ran before translucents: refresh depthtex0 with translucent depth (depthtex1 keeps opaque)
+			// Swap depth0 <-> depth1 (zero-copy!) so depth1 preserves opaque depth before depth0 receives translucent depth
+			this.preserveOpaqueDepthBeforeOverwrite(w, h);
 			WebGpuPackBridge.prepDepth(this.worldMainDepthView, this.depth0View, 0, 0, "");
 		} else {
 			if (!this.prepareRanThisFrame) {
@@ -3316,14 +3366,12 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 					}
 				}
 			}
+			if (this.opaqueDepthValid) {
+				this.preserveOpaqueDepthBeforeOverwrite(w, h);
+			}
 			WebGpuPackBridge.prepDepth(this.worldMainDepthView, this.depth0View, 0, 0, "");
 			if (!this.opaqueDepthValid) {
-				if (this.needsDepth1) {
-					this.ensureDepth1Target(w, h);
-					if (this.depth1Tex != 0) {
-						WebGpuPackBridge.copyTexture(this.depth0Tex, this.depth1Tex, w, h);
-					}
-				}
+				this.depth1AliasesDepth0 = true;
 				this.opaqueDepthValid = true;
 			}
 			this.runPrepSceneIfNeeded(w, h);
@@ -3407,13 +3455,19 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		if (t0 == null || t0.format.intKind != 0 || t0.mainBaseView == 0 || this.worldMainColorView == 0 || this.depth0View == 0) {
 			return;
 		}
+		boolean direct = this.directScene && this.worldRan;
+		boolean keepSky = direct ? (this.sceneTargetPrepared || this.skyBasicRanThisFrame || this.packedSceneTarget)
+			: this.sceneTargetPrepared;
+		// When directScene wrote pack geometry straight into colortex[sceneTarget] (marking mainColor.a = 0),
+		// keepSky discards all sky pixels, and no un-overridden vanilla world draw touched mainColor,
+		// prepScene would discard 100% of fragments -> skip the entire full-screen render pass!
+		if (direct && keepSky && !this.vanillaWorldDrewToMainColor) {
+			return;
+		}
 		this.ensurePrepScenePipeline(t0.format.wgpu);
 		if (this.prepScenePipe == 0) {
 			return;
 		}
-		boolean direct = this.directScene && this.worldRan;
-		boolean keepSky = direct ? (this.sceneTargetPrepared || this.skyBasicRanThisFrame || this.packedSceneTarget)
-			: this.sceneTargetPrepared;
 		int sliceOff = this.allocateRingSlice(16);
 		long addr = this.ringCpuAddr + sliceOff;
 		MemoryUtil.memPutFloat(addr, keepSky ? 1.0F : 0.0F);
@@ -3924,6 +3978,9 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 	}
 
 	private void restoreVanillaPassIfNeeded(final Object renderPass) {
+		if (!this.midDeferred && !this.shadowMode) {
+			this.vanillaWorldDrewToMainColor = true;
+		}
 		if (this.midDeferred) {
 			Target t0 = this.targets[this.sceneTarget];
 			if (t0 != null && t0.mainBaseView != 0) {
@@ -4680,7 +4737,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 				return this.readableColorView(t);
 			}
 			case K_DEPTH:
-				if (s.semanticIndex == 1 && this.opaqueDepthValid && this.depth1View != 0) {
+				if (s.semanticIndex == 1 && this.opaqueDepthValid && !this.depth1AliasesDepth0 && this.depth1View != 0) {
 					return this.depth1View;
 				}
 				return this.depth0View != 0 ? this.depth0View : this.whiteView;
@@ -5888,9 +5945,15 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		this.samplerMip = this.samplerNearestMip = this.samplerShadowLinear = this.samplerShadowNearest = this.samplerAtlas = 0;
 
 		for (int i = 0; i < RING_SLOTS; i++) {
-			destroySafe(this.ringBufHandles[i]);
-			this.ringBufHandles[i] = 0;
+			int[] chain = this.ringChainBufs[i];
+			for (int c = 0; c < chain.length; c++) {
+				if (chain[c] != 0) {
+					destroySafe(chain[c]);
+					chain[c] = 0;
+				}
+			}
 		}
+		this.ringChunkIdx = 0;
 		this.ringBufHandle = 0;
 		this.ringSlot = 0;
 		destroySafe(this.constVbHandle);
