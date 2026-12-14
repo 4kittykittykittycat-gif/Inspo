@@ -1,4 +1,5 @@
 import {placementProbe,sampleTerrain,travelTarget} from "./travel.mjs";
+import {FeatureFailure} from "./feature_checks.mjs";
 import {generatedWorld,locateResult} from "./world_evidence.mjs";
 import {BlockMismatch,clientBlocks,compareTemplates} from "./template_evidence.mjs";
 
@@ -180,5 +181,5 @@ export async function visitWorld(driver, targets, results, templates) {
         visit.surface = await ask(`block ${center.x*16+8} ${center.height} ${center.z*16+8} ${center.surface}`);
         if (!visit.surface) throw Error("Generated surface block differs at " + query);
     }
-    if (unresolved.length) throw Error("Insufficient world evidence for " + unresolved.join(", "));
+    if (unresolved.length) throw new FeatureFailure("Insufficient world evidence for " + unresolved.join(", "));
 }

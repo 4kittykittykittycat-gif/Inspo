@@ -137,6 +137,12 @@ Both forest and ocean starts on local-26 were still one piece. All four forest c
 
 The five Tom’s Storage models and Storage Drawers hopper that warned on local-13 have no particle slot in the original archives. The two models with a parent use the vanilla block/block model, which has no parent or texture slots. All explicitly referenced textures exist. Keep these warnings visible. The individual blocks still need visual review.
 
+Local-29 added only Lithostitched to the local-28 pack. At the exact same chunk (-81, 59) the forest meeting point retained all five populated connectors but only one of 163 pieces. At chunk (30, 37) the ocean village retained all eleven populated connectors and generated no ships. A temporary trace saw 80 consecutive empty candidate lists, with a holder returned for every corresponding requested pool. This diagnostic distribution earns no credit.
+
+Local-30 reached the orchard world and used the inventory. The server logged a 73.887-second delay and later stopped reporting ticks during platform preparation. The check expired before any menu opened. Wait for the first mode change and floor acknowledgement within the world deadline. Preserve failed feature assertions when running later independent checks. Stop for a disconnection or an interrupted action. All 50 Node tests passed, including the new control-flow cases.
+
+The first 42 single-target runs include two further failures. From the Fog logs an invalid resource identifier on both sides. The same uppercase name and spaces occur in the original archive. Ecologics logged its title screen at 259.7 seconds after the check had timed out. Neither run earns credit.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
@@ -146,6 +152,8 @@ Previously over-budget methods now start the clock on entry and check every 64 b
 All 86 translator cases passed, as did patch composition, WebGPU, 13 SIMD kernels and the class-pack runtime suite. Both complete JDK comparisons matched 4,426 of 4,427 with the same documented deviation. The new staged JS and release metadata were verified over loopback. Engine Wasm, table and class pack match the initial engine byte for byte.
 
 The [comparison runner](../scripts/mod_engine/README.md#compare-translator-builds) checks four Java workloads and times installation, execution, planning, decompression and parsing. A control run used the same original minified translator twice in alternating order. All four checksums matched on every call. Both sides processed the same 747 classes and 5,687 methods. Recheck both Java paths and gameplay before accepting gains. The original staged translator was 3,227,554 bytes minified, 854,333 gzip, 833,058 Brotli at quality 4 and 700,261 Zstandard.
+
+After the first round of compatibility changes the site 8 translator measured 4,304,308 bytes of source and 3,230,180 bytes after staging minification. At the same compression settings it measured 855,371 gzip, 834,479 Brotli and 701,175 Zstandard. The minified SHA-256 digest is `ff45821d8d841e42ca554434173c895e45475dde24fc3c84f06ab19c2db9dafd`.
 
 ## Integration
 

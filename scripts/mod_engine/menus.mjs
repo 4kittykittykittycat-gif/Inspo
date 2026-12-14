@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {FeatureFailure} from "./feature_checks.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {reopenWorld,transferStack} from "./storage.mjs";
 import {travelLoaded} from "./visits.mjs";
@@ -57,24 +58,28 @@ export function menuPoint(screen,action,viewport) {
 }
 
 export async function preparePlatform(driver,results) {
-    const {ev,chat,ask,click,sleep,waitEv} = driver;
+    const {ev,chat,ask,click,sleep,waitEv,worldMs} = driver;
     const [x,z] = await ev("(({x,z})=>[Math.floor(x),Math.floor(z)])(EaglerMods.getState().player)");
     await chat("/gamemode creative");
+    // The first client inventory can open while the server is still busy
+    // generating spawn. Require its acknowledgement before building here.
+    if (!await ask("entity @s[gamemode=creative]",worldMs)) throw Error("Server rejected creative mode");
     const y = 220;
     const target = travelTarget(x,y,z);
     // This is the player's current chunk. Build the floor and wait for the
     // client to see it before moving up. Creative players can still fall.
     await chat(`/fill ${x-3} ${y-1} ${z-3} ${x+3} ${y-1} ${z+3} minecraft:smooth_stone`);
     await chat(`/fill ${x-2} ${y} ${z-2} ${x+2} ${y+3} ${z+2} minecraft:air`);
-    if (!await ask(`block ${x} ${y-1} ${z} minecraft:smooth_stone`)) throw Error("Missing menu platform");
+    if (!await ask(`block ${x} ${y-1} ${z} minecraft:smooth_stone`,worldMs)) throw Error("Missing menu platform");
     await waitEv(`(${clientBlocks})([{at:[${x},${y-1},${z}]}])[0]==="minecraft:smooth_stone"`,
-        30000,"menu platform block on client");
+        worldMs,"menu platform block on client");
     results.platform = await travelLoaded(driver,x,y,z,-90);
     const standing = `((p,x,y,z)=>Math.hypot(p.x-x,p.y-y,p.z-z)<0.2 && p.pitch < -88)
         (EaglerMods.getState().player,${x+.5},${y},${z+.5})`;
     await waitEv(standing,15000,"arrival on menu platform");
     if (!await ask(target.atBlock)) throw Error("Server did not reach menu platform");
     await chat("/gamemode survival");
+    if (!await ask("entity @s[gamemode=survival]")) throw Error("Server rejected survival mode");
     await sleep(1000);
     if (!await ev(standing) || !await ask(target.atBlock)) throw Error("Left platform before menu test");
     await click(512,384);
@@ -207,5 +212,5 @@ export async function runMenus(driver,menus,results) {
         await waitEv(inWorld,15000,"return from " + spec.screen);
     }
     const failed = results.cases.filter(c=>!c.ok);
-    if (failed.length) throw Error(failed.map(c=>c.item + " " + c.error).join(", "));
+    if (failed.length) throw new FeatureFailure(failed.map(c=>c.item + " " + c.error).join(", "));
 }

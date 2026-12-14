@@ -4,19 +4,25 @@ import {readMenus,itemCondition,menuPoint,preparePlatform} from "./menus.mjs";
 import {transferStack} from "./storage.mjs";
 
 test("platform must reach both sides before moving to survival",async () => {
-    const calls = [];
+    const calls = [],timeouts = {};
     const driver = {ev:async expr=>expr.includes("Math.floor") ? [-1,4] : true,
-        chat:async cmd=>calls.push(cmd),ask:async cmd=>{calls.push(cmd);return true;},
+        chat:async cmd=>calls.push(cmd),ask:async (cmd,ms)=>{calls.push(cmd);timeouts[cmd]=ms;return true;},
         waitEv:async (expr,ms,description)=>calls.push(description),worldMs:5000,
         click:async()=>{},sleep:async()=>{}};
     const report = {};
     await preparePlatform(driver,report);
     assert.deepEqual(report.platform,[-1,220,4]);
     assert.ok(calls.indexOf("menu platform block on client") < calls.findIndex(s=>s.startsWith("/tp")));
-    assert.ok(calls.some(s=>s.startsWith("entity @s[")));
-    assert.ok(calls.findIndex(s=>s.startsWith("entity @s[")) < calls.indexOf("/gamemode survival"));
+    assert.equal(timeouts["entity @s[gamemode=creative]"],5000);
+    assert.equal(timeouts["block -1 219 4 minecraft:smooth_stone"],5000);
+    assert.ok(calls.indexOf("entity @s[gamemode=creative]") < calls.findIndex(s=>s.startsWith("/fill")));
+    const at = calls.findIndex(s=>s.startsWith("entity @s[x="));
+    assert.ok(at>=0 && at < calls.indexOf("/gamemode survival"));
+    assert.ok(calls.indexOf("entity @s[gamemode=survival]") > calls.indexOf("/gamemode survival"));
     calls.length=0;
     await assert.rejects(preparePlatform({...driver,ask:async cmd=>!cmd.startsWith("entity")},{}),/Server/);
+    assert.ok(!calls.some(s=>s.startsWith("/fill")));
+    await assert.rejects(preparePlatform({...driver,ask:async cmd=>!cmd.startsWith("entity @s[x=")},{}),/Server/);
     assert.ok(!calls.includes("/gamemode survival"));
 });
 

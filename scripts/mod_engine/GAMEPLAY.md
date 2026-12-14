@@ -87,6 +87,8 @@ See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
 
 ### Item menus
 
+When combining checks, the order is configuration, menus, crafting, visits and placement. If a menu or visit group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+
 Use `--menus FILE` with a JSON array of checks. The driver builds an empty platform in a loaded chunk, waits for the client to see the floor and checks both positions before using the selected item. A case can instead open the inventory, hover a slot with the specified item and press `inventoryKey`. Review the actual recipe and output when testing a recipe viewer. A matching screen name alone is insufficient.
 
 ```json

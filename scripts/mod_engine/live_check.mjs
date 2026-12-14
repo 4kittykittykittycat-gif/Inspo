@@ -15,6 +15,7 @@ import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {frameCapture} from "./frame_capture.mjs";
+import {checkFeatures} from "./feature_checks.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -459,11 +460,13 @@ try {
 			};
 			const driver = {ev,chat,ask,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:+(process.env.WORLD_MS || 240000)};
-			if (scenario) await runScenario(driver,scenario,steps.scenario={});
-			if (menus) await runMenus(driver,menus,steps.menus={});
-			if (recipes.length) await craftRecipes(driver,recipes,steps.recipes=[]);
-			if (visits.length) await visitWorld(driver,visits,steps.visits=[],templates?.index);
-			if (play) await testPlacement(driver,steps,blocks,biomes,storage);
+			await checkFeatures(driver,steps,{
+				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
+				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
+				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
+				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
+				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage))
+			});
 		}
 		phase("interactions", t);
 	}
