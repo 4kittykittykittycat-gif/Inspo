@@ -107,7 +107,7 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     }
     // Optional deep inspection for small destination lists. General menu
     // checks only count list entries, which can number in the thousands.
-    if (mode === "destinations" || mode === "edit") {
+    if (mode === "destinations" || mode === "edit" || mode === "actions") {
         const buttons = [], inputs = [];
         const each = (parent,visit) => {
             const items = call(parent,"children","()Ljava/util/List;");
@@ -118,13 +118,17 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         };
         const inspect = b => {
             if (!r.isInstanceOf(b,widget) || !r.getField(b,widget,"visible","Z")) return;
-            if (r.isInstanceOf(b,gui+"components/AbstractButton")) buttons.push(button(b));
-            if (mode === "edit" && r.isInstanceOf(b,gui+"components/EditBox"))
+            if (r.isInstanceOf(b,gui+"components/AbstractButton")) {
+                const info=button(b);
+                if (mode==="actions") info.name=r._getClassName(b).split("/").pop();
+                buttons.push(info);
+            }
+            if (mode !== "destinations" && r.isInstanceOf(b,gui+"components/EditBox"))
                 inputs.push({...button(b),value:String(call(b,"getValue","()Ljava/lang/String;"))});
         };
         each(screen,b=>{
             inspect(b);
-            if (mode === "destinations" && r.isInstanceOf(b,gui+"components/AbstractSelectionList") &&
+            if (mode !== "edit" && r.isInstanceOf(b,gui+"components/AbstractSelectionList") &&
                     r.getField(b,widget,"visible","Z")) {
                 each(b,row=>{
                     if (r.isInstanceOf(row,gui+"components/events/ContainerEventHandler")) each(row,inspect);
@@ -165,7 +169,8 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         }
         return {...info, buttons, tooltips,...(mode === "controls" ? {lists} : {})};
     }
-    if (mode !== "slots" && mode !== "station" && mode !== "offers") throw Error("Unknown screen probe " + mode);
+    if (mode !== "slots" && mode !== "station" && mode !== "offers" && mode !== "service")
+        throw Error("Unknown screen probe " + mode);
     if (!r.isInstanceOf(screen, playerMenu)) throw Error("Not a container screen");
     const player = r.getField(client, mc, "player", "Lnet/minecraft/client/player/LocalPlayer;");
     const inventory = call(player, "getInventory", "()Lnet/minecraft/world/entity/player/Inventory;");
@@ -178,9 +183,10 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         if (call(s, "isEmpty", "()Z")) return null;
         const item = call(s, "getItem", "()Lnet/minecraft/world/item/Item;");
         const stack={id:String(call(item, "toString", "()Ljava/lang/String;")), count:call(s, "getCount", "()I")};
-        if (mode==="station") {
+        if (mode==="station" || mode==="service") {
             stack.damage=call(s,"getDamageValue","()I");
             stack.max=call(s,"getMaxStackSize","()I");
+            if (mode==="service") stack.enchanted=!!call(s,"isEnchanted","()Z");
         }
         return stack;
     }
@@ -210,6 +216,7 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     }
     const area={x:left,y:top,w:r.getField(screen, playerMenu, "imageWidth", "I"),
         h:r.getField(screen, playerMenu, "imageHeight", "I"),scale:[innerWidth/width,innerHeight/height]};
+    if (mode==="service") info.levels=r.getField(player,"net/minecraft/world/entity/player/Player","experienceLevel","I");
     return {...info, area, slots:entries, carried:stack(call(menu, "getCarried", "()" + stackType))};
 }
 

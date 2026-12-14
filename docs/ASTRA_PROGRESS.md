@@ -814,6 +814,10 @@ The standalone bridge also now selects Writer.write(String) and Appendable.appen
 
 Site 45 used the site 42 engine with the new JS. Its version notes still included pending Java changes, so keep the digest separate from the final distribution. JDK parity passed 4,435 of 4,435 in direct and fiber modes, with 253 Node tests and the patch, world, WebGPU, SIMD, translator and class pack checks passing.
 
+## Paid services and inventory persistence
+
+[Local-158](../scripts/mod_engine/reviews/service-local-158.json) verified seven targets together on site 45. The player used the advanced infuser to repair 120 damage on a diamond shovel and selected Efficiency I through the search field. Experience fell from 30 levels to 28 and then 26. Reopening and withdrawing the shovel preserved the exact enchantment and zero damage. The table yielded four planks, the anvil reduced pickaxe damage from 180 to 118 and the chest returned 128 quartz in two full stacks. Both sides agreed on 35,747 block states.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -3,6 +3,7 @@ import {preparePlatform} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {reopenWorld} from "./storage.mjs";
 import {activityOutput,confirmPayout,readActivity,runActivity} from "./station_activity.mjs";
+import {payForService,readService,serviceComponents,serviceOutput} from "./station_service.mjs";
 import {placementProbe} from "./travel.mjs";
 import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
 
@@ -10,7 +11,7 @@ const id=s=>typeof s==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s);
 const slot=s=>Number.isInteger(s) && s>=0 && s<256;
 export function readStations(list) {
     if (!Array.isArray(list) || !list.length || list.length>4) throw Error("Expected 1 to 4 stations");
-    return list.map(({block,item:source=block,screen,inputs,result,activity,...rest})=>{
+    return list.map(({block,item:source=block,screen,inputs,result,activity,service,...rest})=>{
         if (!id(block) || !id(source) || typeof screen!=="string" || !/^[\w$]+$/.test(screen) ||
                 !Array.isArray(inputs) || !inputs.length || inputs.length>5 || Object.keys(rest).length)
             throw Error("Invalid station");
@@ -27,6 +28,10 @@ export function readStations(list) {
         });
         const station={block,screen,inputs:stacks};
         if (source!==block) station.item=source;
+        if (service!==undefined) {
+            if (activity!==undefined || result!==undefined) throw Error("Service has a single output");
+            return {...station,service:readService(service,stacks)};
+        }
         if (activity!==undefined) {
             if (result!==undefined || !activity) throw Error("A station activity needs its own result");
             station.activity=readActivity(activity,stacks);
@@ -146,7 +151,7 @@ export async function withdrawStation({ev,click,waitEv},slots,source,report) {
 export async function runStations(driver,cases,report) {
     const {ask,chat,click,count,ev,inWorld,key,press,screen,shot,sleep,waitEv,worldMs}=driver;
     const entries=report.entries=[];
-    const slots="("+screenProbe+")('station')";
+    const slots="("+screenProbe+")('"+(cases.some(s=>s.service)?"service":"station")+"')";
     const contents=(s,empty=false)=>waitEv("("+stationContents+")("+slots+","+
         JSON.stringify(s.inputs)+","+(JSON.stringify(s.result)||"null")+","+empty+")",
         30000,"station slots for "+s.block);
@@ -216,7 +221,10 @@ export async function runStations(driver,cases,report) {
         for (const [j,input] of s.inputs.entries()) await load(input,j+1);
         s.loaded=await contents(s);
         await shot(prefix+"-loaded");
+        if (s.service) s.completed=await payForService(driver,s,prefix,slots);
         await close();
+        if (s.service && !await ask("entity @s[level="+s.payment.remaining+"]"))
+            throw Error("Server disagrees with station cost");
         s.stored=await stored(s);
         await shot(prefix+"-closed");
     }
@@ -224,11 +232,15 @@ export async function runStations(driver,cases,report) {
     if (!await ask("entity @s[gamemode=survival]")) throw Error("Expected survival on rejoin");
     // Read every block before withdrawing anything into the player inventory.
     for (const s of entries) s.persisted=await stored(s);
+    const paid=entries.findLast(s=>s.service);
+    if (paid && !await ask("entity @s[level="+paid.payment.remaining+"]"))
+        throw Error("Paid levels changed on rejoin");
     for (const [i,s] of entries.entries()) {
         const prefix="station-"+(i+1);
         s.reopen=await open(s);
-        s.restored=await contents(s);
-        if (JSON.stringify(s.loaded)!==JSON.stringify(s.restored)) throw Error("Changed contents in "+s.block);
+        s.restored=s.service?await waitEv("("+serviceOutput+")("+slots+","+JSON.stringify(s.inputs[0])+
+            ","+!!s.service.enchant+")",30000,"restored service result"):await contents(s);
+        if (JSON.stringify(s.completed||s.loaded)!==JSON.stringify(s.restored)) throw Error("Changed contents in "+s.block);
         await shot(prefix+"-restored");
         let output=s.result?s.restored.filter(stack=>stack.index===s.result.index):s.restored;
         if (s.activity) {
@@ -252,7 +264,8 @@ export async function runStations(driver,cases,report) {
         for (const {item,damage,deposits} of s.transfers) for (const {slot,amount} of deposits) {
             if (occupied.has(slot)) throw Error("Reused withdrawal slot");
             occupied.add(slot);
-            const component=damage || s.result?.repair?"[minecraft:damage="+damage+"]":"";
+            const component=s.service?serviceComponents(s.service):
+                damage || s.result?.repair?"[minecraft:damage="+damage+"]":"";
             const actual=await count("entity @s inventory."+(slot-9)+" "+item+component);
             if (actual!==amount) throw Error("Wrong server result for "+item);
             s.received.push({item,amount,slot,damage});

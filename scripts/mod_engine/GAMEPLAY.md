@@ -346,6 +346,21 @@ node scripts/mod_engine/live_check.mjs --url "$url" --name industry --out build/
   --frame-capture --registry-check --superflat --item minecraft:stick --stations build/visitors.json
 ```
 
+### Paid repairs and enchantments
+
+Use `--stations scripts/mod_engine/cases/service.json` with the following pack.
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "http://127.0.0.1:8264/?webgl&seed=8675309" \
+  --name service --build local-service --out build/pack-local-service --settle 5 \
+  --slugs enchanting-infuser,visual-workbench,easy-anvils,nether-chested,puzzles-lib,forge-config-api-port,fabric-api \
+  --frame-capture --canvas-capture --registry-check --world-probe build/world-probe-1.8.jar --superflat \
+  --item minecraft:stick --stations scripts/mod_engine/cases/service.json --event-listeners --check-factories \
+  --profile-join --profile-server --profile-interactions --profile-server-play --profile-us 3500
+```
+
+The driver finds one active button of each requested class in the screen and its nested lists. It uses actual clicks and text input. Repair must remove all damage at the stated level cost. Selecting and applying an enchantment must consume additional levels. The server checks the exact enchantment ID, level and damage on the withdrawn item. Keep the filtered search, applied result and reopened screen in the review.
+
 ### Survival armor
 
 Pass a list of one to four pieces to `--armor`. Each slot can appear once. This check expects each item to add at least one displayed point of armor. Use a fresh survival character. With `"crafted":true`, the input must come from a unique successful `--recipes` result in the player's main inventory. Otherwise setup supplies one piece in a hotbar slot. No command writes to a worn slot.

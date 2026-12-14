@@ -1,0 +1,78 @@
+[
+  {
+    "block": "enchantinginfuser:advanced_enchanting_infuser",
+    "screen": "InfuserScreen",
+    "inputs": [
+      {
+        "index": 0,
+        "item": "minecraft:diamond_shovel",
+        "damage": 120
+      }
+    ],
+    "service": {
+      "repair": {
+        "button": "InfuserRepairButton",
+        "levels": 2
+      },
+      "enchant": {
+        "button": "InfuserEnchantButton",
+        "id": "minecraft:efficiency",
+        "search": "Efficiency",
+        "add": "LevelBasedOperationButton$Add"
+      }
+    }
+  },
+  {
+    "block": "visualworkbench:minecraft/crafting_table",
+    "screen": "CraftingScreen",
+    "inputs": [
+      {
+        "index": 1,
+        "item": "minecraft:oak_log"
+      }
+    ],
+    "result": {
+      "index": 0,
+      "item": "minecraft:oak_planks",
+      "count": 4
+    },
+    "item": "minecraft:crafting_table"
+  },
+  {
+    "block": "easyanvils:minecraft/anvil",
+    "screen": "ModAnvilScreen",
+    "inputs": [
+      {
+        "index": 0,
+        "item": "minecraft:iron_pickaxe",
+        "damage": 180
+      },
+      {
+        "index": 1,
+        "item": "minecraft:iron_ingot"
+      }
+    ],
+    "result": {
+      "index": 2,
+      "item": "minecraft:iron_pickaxe",
+      "repair": true
+    },
+    "item": "minecraft:anvil"
+  },
+  {
+    "block": "netherchested:nether_chest",
+    "screen": "NetherChestScreen",
+    "inputs": [
+      {
+        "index": 0,
+        "item": "minecraft:quartz",
+        "count": 64
+      },
+      {
+        "index": 0,
+        "item": "minecraft:quartz",
+        "count": 64
+      }
+    ]
+  }
+]
