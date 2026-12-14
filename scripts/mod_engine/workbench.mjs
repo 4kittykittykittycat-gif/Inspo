@@ -30,6 +30,58 @@ export async function aim(driver,position,yaw,pitch,at) {
         20000,"crosshair on " + at);
 }
 
+// The middle of a block may be air. Resolve the current selection shape,
+// including any change after opening a door, before aiming at a solid part.
+export function selectionBoxes(at,r=globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc="net/minecraft/client/Minecraft",pos="net/minecraft/core/BlockPos";
+    const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
+    const client=r.invokeStatic(mc,"getInstance","()L"+mc+";",[]);
+    const player=r.getField(client,mc,"player","Lnet/minecraft/client/player/LocalPlayer;");
+    const level=r.getField(client,mc,"level","Lnet/minecraft/client/multiplayer/ClientLevel;");
+    const p=r.invokeStatic(pos,"containing","(DDD)L"+pos+";",at);
+    const state=call(level,"getBlockState","(L"+pos+";)Lnet/minecraft/world/level/block/state/BlockState;",[p]);
+    const shape=call(state,"getShape","(Lnet/minecraft/world/level/BlockGetter;L"+pos+
+        ";)Lnet/minecraft/world/phys/shapes/VoxelShape;",[level,p]);
+    const list=call(shape,"toAabbs","()Ljava/util/List;");
+    const n=r.invokeInterface(list,"java/util/List","size","()I",[]);
+    if (!Number.isSafeInteger(n) || n<=0 || n>65536) throw Error("Unusable outline at "+at);
+    const vector=(o,name)=>{
+        const v=call(o,name,"()Lnet/minecraft/world/phys/Vec3;");
+        return ["x","y","z"].map(k=>call(v,k,"()D"));
+    };
+    const centers=[];
+    for (let i=0;i<n;i++) {
+        const box=r.invokeInterface(list,"java/util/List","get","(I)Ljava/lang/Object;",[i]);
+        centers.push(vector(box,"getCenter"));
+    }
+    return {eye:vector(player,"getEyePosition"),centers};
+}
+
+export function aimAngles(at,{eye,centers}) {
+    const point=p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite);
+    if (!point(eye) || !point(at) || !Array.isArray(centers) || !centers.every(point))
+        throw Error("Invalid selection geometry");
+    let best;
+    for (const center of centers) {
+        if (center.some(c=>c<0 || c>1)) continue;
+        const [x,y,z]=center.map((v,i)=>at[i]+v-eye[i]);
+        const d=Math.hypot(x,y,z);
+        if (!d || (best && best.distance<=d)) continue;
+        const yaw=-Math.atan2(x,z)*180/Math.PI;
+        const pitch=-Math.atan2(y,Math.hypot(x,z))*180/Math.PI;
+        best={yaw,pitch,distance:d,center};
+    }
+    if (!best) throw Error("No part of the selection shape inside "+at);
+    return best;
+}
+
+export async function aimAtShape(driver,position,at) {
+    const geometry=await driver.ev(`(${selectionBoxes})(${JSON.stringify(at)})`);
+    const view=aimAngles(at,geometry);
+    const aimHit=await aim(driver,position,view.yaw.toFixed(5),view.pitch.toFixed(5),at);
+    return {...aimHit,view};
+}
+
 export async function openWorkbench(driver,station,report) {
     const {ev,key,press,waitEv,screen} = driver;
     // Start with an empty slot so no held item can consume the right click.
@@ -61,9 +113,7 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
     report.afterUse = await total();
     if (report.afterUse !== report.after-1) throw Error("Placement did not consume one " + output);
     await key("9","Digit9",57);
-    // The center ray at 60 degrees misses a narrow post or pane. A 48 degree
-    // pitch aims through the center and also works for a lower slab.
-    report.blockHit = await aim(driver,position,0,48,test);
+    report.blockHit = await aimAtShape(driver,position,test);
     await waitEv(`(${placementProbe})(${test.join(",")}).layers`,45000,"rendered block section");
     await sleep(1800);
     await shot("built-" + sequence);
@@ -77,6 +127,7 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
         await sleep(800);
         await shot("changed-" + sequence);
         // An open door or trapdoor may no longer intersect the original ray.
+        report.changedHit = await aimAtShape(driver,position,test);
         await press("right",90);
         report.reset = await is(state(toggle.before));
         if (!report.reset) throw Error("Block did not return to starting state");
@@ -84,7 +135,7 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
     await chat("/gamemode creative");
     try {
         if (!await ask("entity @s[gamemode=creative]")) throw Error("Failed to switch to creative");
-        await aim(driver,position,0,48,test);
+        report.removalHit = await aimAtShape(driver,position,test);
         await press("left",150);
         report.removed = await is("minecraft:air");
         if (!report.removed) throw Error("Server did not remove " + output);

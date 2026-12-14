@@ -243,6 +243,14 @@ Local-43 on site 14 opened the workbench in the nine-mod building pack without t
 
 The attachment check uses positions extracted from the original templates, verifies the actual entities both before and after saving, and is separate from the natural generation check. All 82 Node tests passed. See [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md#structures-and-dimensions).
 
+### Numeric registry order and building blocks
+
+Local-44 confirmed a synchronization failure with Waystones and Balm. Both copies of the game had 1,706 items, 1,317 blocks and 161 entity types. The 33 item and 24 block mismatches included item ID 1,661, purpur on the client and andesite on the server. All entity IDs agreed. The registry check now also verifies each block state ID and repeats all four tables at the end of play.
+
+Fabric API normally skips registry synchronization for the single-player owner. The browser worker and client have independent tables and cannot assume the same iteration order. The observed registration path collects the types into sets. Any pack with unordered or side-dependent registration is exposed. Test the existing Fabric synchronization protocol on both sides. A diagnostic read through Java confirmed that writing to the translator's private settings alone had no effect with the production bridge.
+
+On local-45 the building pack completed the first seven survival craft, placement, rendering and removal checks, including the blue concrete bricks. The server also confirmed three oak loft stairs crafted, one placed, two left. The screenshot during removal showed the ray passing between the two treads. This interrupted the run before the ninth recipe. No credit from this failed run. The driver now uses the current selection shape to aim, and still requires the game to confirm the hit.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
@@ -258,6 +266,8 @@ After the first round of compatibility changes the site 8 translator measured 4,
 The startup profile of local-21 had 1,614 of 53,175 samples in hash bucket insertion, 1,144 in JVM method compilation and 928 in primitive array allocation. Model loading, Mixin selectors and JSON readers were major callers. The earlier four-workload benchmark covered updates to existing keys. The expanded six-workload version adds insertion, growth, removal, iteration and variable-size arrays. Load the JVM bridge for every comparison. Running only the translator left the bridge-dependent collection layer inactive, which produced a different iteration checksum. Both the working tree and staged bridge runs matched all six JDK 25 checksums.
 
 In a four-round alternating trial with 8,192 elements and 12 repetitions the median CPU time for the insertion workload changed from 565 to 535 ms with smaller segments. Individual times overlapped substantially and the other collection workload slowed down. Keep the existing thresholds. Repeat under steadier load for performance claims.
+
+The post-fix reference translator at 83bf13b has SHA-256 `8d6acd69d2dfd7c74dc83930be40575246beb604e8dd36e6e36a0efadbb5b08e`. The source is 4,305,489 bytes. The staging minifier produced 3,230,581 bytes, or 855,520 with gzip, 834,685 with Brotli quality 4 and 701,276 with Zstandard. The minifier was run separately with the staging arguments because the stage timeout could expire under concurrent game load. A five-round experiment moving up to 20 map entries by hand gave 424 ms median insertion CPU time compared to 415 ms for the reference. Discard that experiment.
 
 ## Integration
 

@@ -51,6 +51,8 @@ For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredi
 
 For a 3×3 grid set `table` to true. The driver builds a station, opens it with a right click and moves the ingredients from the main inventory. Set `place` to true to place one crafted block in survival, check both copies of the block and its cost, and break it in creative. For a stateful block, add `"toggle":{"property":"open","before":"false","after":"true"}` to require two right clicks with the expected server transitions. A conflicting preview fails the run. With an empty cursor the driver closes the menu, verifies the count stayed unchanged and continues testing the remaining recipes.
 
+To target a placed block the driver reads its outline at the test position. It aims at the center of a solid part and checks the actual crosshair hit before sending mouse input. It reads the shape again after a toggle or game mode change. A ray through a gap between steps or through an open doorway cannot authorize the next click.
+
 Read standard shaped and shapeless recipes directly from the locked archives with `probe/recipe_cases.py`. Specify the slug, recipe ID and one of `craft`, `place`, `open` or `eat`. Each case checks the primary JAR digest. Use a manual grid and a known valid ingredient for a tag or alternative. Select a control item for the initial inventory check.
 
 ```sh
@@ -100,7 +102,7 @@ For slow travel, add `--play --wait-ticking` to a run with observer 1.5 or later
 
 ### Travel between placed blocks
 
-Use `--registry-check` with any pack to compare item, block and entity type numeric IDs after joining. The probe reads the game tables in both processes, checks reverse lookups, and compares all slots, including their order. It retains counts, digests and up to 64 mismatches for each table. A disagreement fails the check even when the world opened.
+Use `--registry-check` with any pack to compare item, block, entity type and block state numeric IDs after joining and again after the interactions. The probe reads the game tables in both processes, checks reverse lookups, and compares all slots, including the state properties used to decode chunks. It retains counts, digests and up to 64 mismatches for each table. A disagreement fails the check even when the world opened.
 
 Pass `--route build/route.json` for a block that opens a name editor on placement and lists named destinations on use. A test case for the Exploration pack follows.
 

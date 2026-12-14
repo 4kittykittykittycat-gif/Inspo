@@ -222,6 +222,14 @@ try {
 		writeFileSync(join(outDir,`${runName}-${name}.jpg`),Buffer.from(r.data,"base64"));
 	};
 	captureFailure = () => shot("failure");
+	const captureRegistry = async session => {
+		const expression = "("+registryKeys+")(globalThis.__minecraftEngineSite.engine.runtime)";
+		const client = await ev(expression);
+		const server = await raw("Runtime.evaluate",{returnByValue:true,expression},session);
+		if (server.exceptionDetails) throw Error("Server registry inspection failed: "+
+			(server.exceptionDetails.exception?.description || server.exceptionDetails.text));
+		return compareRegistries(client,server.result.value);
+	};
 	const captureLoaders = async () => {
 		result.clientLoader = await ev("(" + loaderEvidence + ")(EaglerJvmTranslator.getSharedRuntime())");
 		for (const session of [...workers.keys()].reverse()) {
@@ -237,14 +245,7 @@ try {
 			if (snapshot.exceptionDetails) throw Error("Server evidence failed: " + snapshot.exceptionDetails.text);
 			if (snapshot.result.value) {
 				result.serverLoader = snapshot.result.value;
-				if (registryCheck) {
-					const expression = "("+registryKeys+")(globalThis.__minecraftEngineSite.engine.runtime)";
-					const client = await ev(expression);
-					const server = await raw("Runtime.evaluate",{returnByValue:true,expression},session);
-					if (server.exceptionDetails) throw Error("Server registry inspection failed: "+
-						(server.exceptionDetails.exception?.description || server.exceptionDetails.text));
-					result.registryCheck = compareRegistries(client,server.result.value);
-				}
+				if (registryCheck) result.registryCheck = await captureRegistry(session);
 				return;
 			}
 		}
@@ -568,6 +569,7 @@ try {
 				expression:"(" + loaderEvidence + ")(globalThis.__minecraftEngineSite.engine.runtime)"}, session);
 			if (evidence.exceptionDetails) throw Error("Server evidence failed: " + evidence.exceptionDetails.text);
 			result.serverLoader = evidence.result.value;
+			if (registryCheck) result.finalRegistryCheck = await captureRegistry(session);
 			break;
 		}
 	}
@@ -589,7 +591,8 @@ try {
 	result.loaderFailures = ["client","server"].flatMap(side => result[side+"Loader"]
 		.filter(m => m.errors.length || m.missing.length)
 		.map(m => ({side, id:m.id, missing:m.missing, errors:m.errors})));
-	if (registryCheck && !result.registryCheck.matched) throw Error("Client and server numeric registries differ");
+	if (registryCheck && !(result.registryCheck.matched && result.finalRegistryCheck?.matched))
+		throw Error("Client and server numeric registries differ");
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
 		!result.entityFailures.length && !result.hookFailures.length &&
 		!result.workerCrashes.length && !result.packFailures.length && !result.shaderFailures.length &&

@@ -4,16 +4,22 @@ import {runInNewContext} from "node:vm";
 import {registryKeys,compareRegistries} from "./registry_check.mjs";
 
 const keys = {ITEM:["minecraft:air","example:stone","example:moss"],
-    BLOCK:["minecraft:air","example:moss"],ENTITY_TYPE:["minecraft:pig"]};
+    BLOCK:["minecraft:air","example:moss"],ENTITY_TYPE:["minecraft:pig"],
+    BLOCK_STATE:["Block{minecraft:air}","Block{example:moss}[wet=false]","Block{example:moss}[wet=true]"]};
 
 test("registry probe reads numeric order in a game context and checks the reverse mapping",()=>{
     const r={
-        getStatic:(owner,key,desc)=>keys[key],
+        getStatic:(owner,key,desc)=>{
+            if (key!=="BLOCK_STATE_REGISTRY") return keys[key];
+            assert.equal(owner,"net/minecraft/world/level/block/Block");
+            assert.equal(desc,"Lnet/minecraft/core/IdMapper;");
+            return keys.BLOCK_STATE;
+        },
         invokeVirtual:(object,name,desc,args=[])=>{
             switch (name) {
                 case "size": return object.length;
                 case "byId": return object[args[0]];
-                case "getKey": return args[0];
+                case "getKey": assert.notEqual(object,keys.BLOCK_STATE); return args[0];
                 case "getId": return object.indexOf(args[0]);
                 case "toString": return object;
                 default: throw Error(name);
@@ -31,7 +37,7 @@ test("registry probe reads numeric order in a game context and checks the revers
 });
 
 test("reordered, missing and extra entries are observable even when sizes match",()=>{
-    const other={ITEM:[keys.ITEM[0],keys.ITEM[2],keys.ITEM[1]],BLOCK:[keys.BLOCK[0]],
+    const other={...keys,ITEM:[keys.ITEM[0],keys.ITEM[2],keys.ITEM[1]],BLOCK:[keys.BLOCK[0]],
         ENTITY_TYPE:[...keys.ENTITY_TYPE,"example:deer"]};
     const {matched,registries:results}=compareRegistries(keys,other);
     assert.equal(matched,false);
@@ -46,4 +52,15 @@ test("reordered, missing and extra entries are observable even when sizes match"
     assert.equal(large.registries.ITEM.sample.length,64);
     for (const ITEM of [null,[],["test"],["a:b","a:b"],["minecraft:air",null]])
         assert.throws(()=>compareRegistries(keys,{...keys,ITEM}),/invalid or duplicate/);
+});
+
+test("the state table must also agree when the block IDs match",()=>{
+    const [air,dry,wet]=keys.BLOCK_STATE;
+    const result=compareRegistries(keys,{...keys,BLOCK_STATE:[air,wet,dry]});
+    assert.equal(result.matched,false);
+    assert.equal(result.registries.BLOCK.mismatches,0);
+    assert.equal(result.registries.BLOCK_STATE.mismatches,2);
+    assert.deepEqual(result.registries.BLOCK_STATE.sample[0],{index:1,client:dry,server:wet});
+    for (const BLOCK_STATE of [undefined,[air,dry,dry],["[object Object]"]])
+        assert.throws(()=>compareRegistries(keys,{...keys,BLOCK_STATE}),/invalid or duplicate BLOCK_STATE/);
 });

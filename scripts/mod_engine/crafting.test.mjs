@@ -83,7 +83,10 @@ test("crafted placement requires server consumption, changed state, and removal 
         const commands=[],actions=[];
         const driver = {
             chat:async cmd=>commands.push(cmd),key:async()=>{},sleep:async()=>{},shot:async()=>{},
-            ev:async()=>({name:screen}),press:async key=>actions.push(key),
+            ev:async expression=>expression.includes("selectionBoxes") ?
+                {eye:[1.5,221.62,-.5],centers:actions.length===3 ? [[.1,.5,.5]] : [[.5,.5,.9]]} :
+                {name:screen},
+            press:async key=>actions.push(key),
             waitEv:async()=>true,ask:async test=>!reject(test)
         };
         const report = {output:"test:door",outputSlot:5,after:3,
@@ -91,6 +94,8 @@ test("crafted placement requires server consumption, changed state, and removal 
         await openWorkbench(driver,station,report);
         await useCraftedBlock(driver,station,report,1,async()=>remaining);
         assert.deepEqual(actions,["right","right","right","right","left"]);
+        assert.notEqual(report.changedHit.view.yaw,report.blockHit.view.yaw);
+        assert.deepEqual(report.removalHit.view,report.blockHit.view);
         assert.equal(report.removed,true);
         assert.ok(commands.every(s=>/^\/(tp|gamemode) /.test(s)));
     };
