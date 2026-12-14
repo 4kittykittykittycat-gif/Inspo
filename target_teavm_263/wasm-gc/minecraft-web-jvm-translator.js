@@ -1020,12 +1020,75 @@ if(dataEnd>len||(method!==0&&method!==8)){
 continue;}
 entries.set(entryName,{method,compSize,uncompSize,dataStart,dataEnd});}
 return{bytes,entries};}
+// WCP1 is the site's class pack, never an input format for user JARs.
+// Keep the original ZIP path for existing sites and offline builds.
+function classDirectory(bytes){
+if(readU32LE(bytes,0)!==0x01504357)return scanZipDirectory(bytes);
+const count=readU32LE(bytes,4),files=readU32LE(bytes,8);
+let p=12,data=0,codes=0,raw=0;
+if(p+count*3+files*18>bytes.length)throw new Error("Truncated class pack");
+const entries=new Map();
+for(let i=0;i<files;i++){
+const n=readU16LE(bytes,p),size=readU32LE(bytes,p+2),tail=readU32LE(bytes,p+6);
+const ops=readU32LE(bytes,p+10),literals=readU32LE(bytes,p+14);
+p+=18;
+if(!n||p+n>bytes.length||size>0x7fffffff||tail+literals+ops>size||
+size>tail+literals+ops*65538||
+(!ops&&(tail!==size||literals)))throw new Error("Invalid class pack entry");
+const path=decodeUtf8Bytes(bytes.subarray(p,p+n));
+p+=n;
+if(entries.has(path))throw new Error("Duplicate class pack entry "+path);
+entries.set(path,{method:ops?1:0,uncompSize:size,dataStart:data,dataEnd:data+tail,
+opStart:codes,opEnd:codes+ops,litStart:raw,litEnd:raw+literals});
+data+=tail;codes+=ops;raw+=literals;}
+// Dictionary entries include the tag and big-endian length of the class file.
+const offsets=new Uint32Array(count+1);
+for(let i=0;i<count;i++){
+if(bytes[p]!==1||p+3>bytes.length)throw new Error("Invalid class pack constant");
+offsets[i]=p;
+p+=3+(bytes[p+1]<<8)+bytes[p+2];}
+offsets[count]=p;
+if(p+codes+raw+data!==bytes.length)throw new Error("Class pack size mismatch");
+for(const e of entries.values()){
+e.opStart+=p;e.opEnd+=p;
+e.litStart+=p+codes;e.litEnd+=p+codes;
+e.dataStart+=p+codes+raw;e.dataEnd+=p+codes+raw;}
+return{entries,bytes,offsets};}
+function unpackClass(dir,entry){
+const b=dir.bytes,offsets=dir.offsets,end=entry.opEnd;
+let p=entry.opStart,raw=entry.litStart,q=0;
+const out=new Uint8Array(entry.uncompSize),prefix=out.length-(entry.dataEnd-entry.dataStart);
+while(p<end){
+// Odd tokens index the dictionary. Even tokens copy literal runs.
+let v=b[p++],n=v&127;
+for(let shift=7;v&128;shift+=7){
+if(p>=end||shift>28)throw new Error("Invalid class pack token");
+v=b[p++];
+if(shift===28&&v>15)throw new Error("Class pack token overflow");
+n|=(v&127)<<shift;}
+const index=n>>>1;
+let from,len;
+if(n&1){
+if(index+1>=offsets.length)throw new Error("Unknown class pack constant");
+from=offsets[index];len=offsets[index+1]-from;
+}else{
+if(!index||raw+index>entry.litEnd)throw new Error("Invalid class pack literal");
+from=raw;len=index;raw+=len;}
+if(q+len>prefix)throw new Error("Class pack output overflow");
+if(len<48){
+for(let j=0;j<len;j++)out[q+j]=b[from+j];
+}else out.set(b.subarray(from,from+len),q);
+q+=len;}
+if(q!==prefix||raw!==entry.litEnd)throw new Error("Truncated class pack output");
+out.set(b.subarray(entry.dataStart,entry.dataEnd),q);
+return out;}
 function extractZipEntry(dir,entry,copy){
 if(!entry)return null;
 if(entry.method===0){
 return copy
 ?dir.bytes.slice(entry.dataStart,entry.dataEnd)
 :dir.bytes.subarray(entry.dataStart,entry.dataEnd);}
+if(dir.offsets)return unpackClass(dir,entry);
 return inflateRaw(dir.bytes.subarray(entry.dataStart,entry.dataEnd),entry.uncompSize);}
 let MC_CLASS_PACK;
 function readMcClassPackUrl(url){
@@ -1069,7 +1132,7 @@ if(lastErr&&typeof console!=="undefined"&&console.warn)console.warn("[EaglerJvmT
 return null;}
 // The site ships the pack gzipped (mc-classes.zip.gz); a host that decodes it on the way gives the zip.
 if(bytes[0]===0x1F&&bytes[1]===0x8B){bytes=inflateGzip(bytes);source+="+gz";}
-MC_CLASS_PACK={dir:scanZipDirectory(bytes),loaded:0,failed:new Set(),source:source};
+MC_CLASS_PACK={dir:classDirectory(bytes),loaded:0,failed:new Set(),source:source};
 }catch(e){
 MC_CLASS_PACK=null;
 if(typeof console!=="undefined"&&console.warn)console.warn("[EaglerJvmTranslator] Minecraft class pack unreadable:",String(e&&e.message||e));}
@@ -1077,6 +1140,7 @@ return MC_CLASS_PACK;}
 function materializeLazyBuffer(entry){
 if(!entry)return null;
 if(entry instanceof Uint8Array)return entry;
+if(entry.classPack)return extractZipEntry(entry.classPack,entry.meta,false);
 if(entry.method===0)return entry.comp;
 return inflateRaw(entry.comp,entry.uncompSize);}
 function inflateGzip(input){
@@ -72803,7 +72867,13 @@ records.set(id,m);}
 return m;}
 const isTable=function(name){return classNo.has(name);};
 /** Whether the game or a library of it brings this class. */
-const hasFile=function(name){const ci=classNo.get(name);return ci!==undefined&&!isJdk(ci)||classBytes(name)!==null;};
+function hasFile(name){
+const ci=classNo.get(name);
+if(ci!==undefined&&!isJdk(ci))return true;
+if(opts.classBytes||opts.officialBytes)return classBytes(name)!==null;
+const pack=getMcClassPack();
+return!!pack&&(pack.dir.entries.has(name+".class")||
+portOf(name)!==null&&pack.dir.entries.has("port/"+name+".class"));}
 /** The class of a name nobody brings: Mixin makes some up while it changes others. */
 function generated(name){
 if(!opts.generate||asking.has(name))return null;
@@ -75133,7 +75203,7 @@ const url=typeof g.__minecraftMixinPackUrl==="string"&&g.__minecraftMixinPackUrl
 :typeof g.__minecraftBase==="string"&&/^https?:/i.test(g.__minecraftBase)?new URL("mixin-classes.zip",g.__minecraftBase).href:null;
 if(url===null)return null;
 for(let t=0;t<3&&bytes===null;t++){try{bytes=readMcClassPackUrl(url);}catch(x){if(t===2)throw x;}}}
-return MIXIN_PACK={dir:scanZipDirectory(bytes)};}
+return MIXIN_PACK={dir:classDirectory(bytes)};}
 // ---- Reading bytecode.
 function insnSize(b,p){
 const op=b[p];
@@ -75654,7 +75724,7 @@ for(let i=0;i<MIXIN_FOREIGN.length;i++)if(n.startsWith(MIXIN_FOREIGN[i])){rt.nat
 const asm={"Implementation-Version":"9.10.1"};
 for(const[path,meta]of pack.dir.entries){
 if(path.startsWith("jdk/")||!path.endsWith(".class"))continue;
-rt._registerLazyClass(path.slice(0,-6),{comp:pack.dir.bytes.subarray(meta.dataStart,meta.dataEnd),method:meta.method,uncompSize:meta.uncompSize,modId:MIXIN_LIB,
+rt._registerLazyClass(path.slice(0,-6),{classPack:pack.dir,meta,modId:MIXIN_LIB,
 pkgAttrs:path.startsWith("org/objectweb/asm/")?asm:null,sourceJar:"mixin.jar"},MIXIN_LIB);}
 const service=(MIXIN_NS+"WebMixinService").replace(/\//g,".");
 rt._registerServiceProvider("org.spongepowered.asm.service.IMixinService",service,MIXIN_LIB);

@@ -792,8 +792,8 @@
 				if (window.EaglerJvmTranslator && window.EaglerJvmBridge) { return Promise.resolve(true); }
 				if (!jvmModsPromise) {
 					jvmModsPromise = Promise.all([loadScriptsOrdered([
-						"minecraft-web-jvm-translator.js",
-						"minecraft-web-jvm-bridge.js"
+						window.__minecraftEngineParts && window.__minecraftEngineParts.translator || "minecraft-web-jvm-translator.js",
+						window.__minecraftEngineParts && window.__minecraftEngineParts.bridge || "minecraft-web-jvm-bridge.js"
 					]), fetchMcClassPack()]).then(function (res) {
 						var ok = res[0];
 						var loaded = !!(ok && ok[0] && ok[1] && window.EaglerJvmTranslator && window.EaglerJvmBridge);

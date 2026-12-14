@@ -300,6 +300,18 @@ These timings overlap real browser runs. The heap reduction was consistent acros
 
 Site 23 uses the new Wasm build with SHA-256 `610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12`. The independent call table check passed for all 148,075 methods, 56,036 fields and 3,018 exports. All 96 Node tests, patch composition, translator, WebGPU, SIMD, class pack, root file and world storage checks passed. Direct and fiber JDK 25 comparisons each matched 4,426 of 4,427 with the documented Unicode name difference.
 
+### Class pack size and memory
+
+Staging now shares repeated class file UTF-8 constants without decoding them. A WCP1 directory points to literal runs, references and the unchanged rest of each file. The translator reconstructs a requested class on demand. Class existence checks use the directory. Original engine inputs, user jars and the ZIP loader remain usable. The new [round trip check](../scripts/mod_engine/README.md) compares every path and byte, including Mixin's separate lazy reader.
+
+| Gzipped download in bytes | Site 23 ZIP | Site 24 WCP1 |
+| --- | ---: | ---: |
+| Game and libraries, 36,149 entries | 26,137,695 | 19,489,394 |
+| Mixin, 4,637 entries | 3,454,487 | 1,813,789 |
+| Total | 29,592,182 | 21,303,183 |
+
+The downloads shrank 28.0%. After decompression the two buffers occupy 72,373,207 bytes, down from 118,134,448. The constant indexes add 1,371,392 bytes. These figures exclude JS objects, temporary buffers and classes loaded during gameplay. Site 24's runtime checks passed on both representations, including services, nested jars, lazy Mixin reads and class path resources. All 99 Node cases, patch composition, engine table, translator, WebGPU, SIMD, world storage and file persistence checks passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
@@ -309,3 +321,5 @@ Both branches touch WebSaves.java. Preserve NEON’s lazy restore and apply the 
 Reviewed NEON again through de264dd. The pipelined database requests still feed RestoreSession.accept. Preserve the new batching and the inbox pacing changes when testing with packs.
 
 Both branches modify Web263MeshOffload.java. Keep NEON’s scheduling and buffer changes. The state table limit belongs in reset, idOf and define, which still share their original logic through de264dd. The protocol and worker are unchanged.
+
+For class packs the shared changes are confined to staging the mod engine and its script URLs. Keep the content hashes for the translator and bridge in the engine parts passed to the client and integrated server. The optional script loader in index.html uses the same URLs. Ship the matching decoder with WCP1.

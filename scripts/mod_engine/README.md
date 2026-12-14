@@ -17,6 +17,13 @@ node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-cla
 
 Pass `--mod-engine build/mod-engine` to `scripts/stage_site.py` with the normal site inputs. Serve that directory locally. The plain game module is still required for a site that runs without mods. Rebuild the class packs after changing bridge signatures, patched Java sources, the Mixin runner or game library versions.
 
+Staging converts the two generated ZIP archives to gzipped WCP1 class packs. Each pack shares identical class file UTF-8 constants and keeps a directory for on-demand reads. The loader also accepts the older ZIP format. User JARs and the inputs to the engine tools stay unchanged. To compare every path and byte with the build inputs and run the translated class checks against the staged download, use
+
+```sh
+node scripts/mod_engine/check_class_pack.mjs --engine build/mod-engine --site build/site
+node scripts/mod_engine/runtime_selfcheck.mjs --pack build/site/engine/engine-classes.wcp.gz
+```
+
 ### Check a local method in the class pack
 
 Both `local` and `local-port` in `engine.txt` keep a method out of the native call table. Use `local` to run its original bytecode. Use `local-port` for an implementation that must come from the browser build. PortPack rejects a missing browser body or an unmatched original overload for the latter. Test both the woven hook and the actual class pack after rebuilding.
