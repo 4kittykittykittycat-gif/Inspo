@@ -446,7 +446,8 @@ function runScenario(opts) {{
                         return opts.jobRc;
                     }}
                     const outWords = 16 + 2 + 28;
-                    const oh = new Int32Array(memBuf, OUT_PTR, outWords);
+                    const outOff = opts.outOffset || 0;
+                    const oh = new Int32Array(memBuf, OUT_PTR + outOff, outWords);
                     oh.fill(0);
                     oh[0] = 2; oh[1] = jobId; oh[2] = jobEpoch; oh[3] = 0;
                     oh[4] = -1; oh[5] = 15;
@@ -454,7 +455,13 @@ function runScenario(opts) {{
                     oh[16] = 7; oh[17] = 19;
                     for (let k = 0; k < 28; k++) oh[18 + k] = 0x1000 + k;
                     return outWords * 4;
-                }}
+                }},
+                wasm_run_job_noshift: opts.outOffset ? function (ptr, len) {{
+                    return this.wasm_run_job(ptr, len);
+                }} : undefined,
+                wasm_out_offset: opts.outOffset ? function () {{
+                    return opts.outOffset;
+                }} : undefined
             }};
         }}
     }};
@@ -525,6 +532,12 @@ function makeJobBlob(jobId, epoch, extraLen) {{
     return ab;
 }}
 
+function sendReset(sc, epoch, stateCount) {{
+    const rb = new ArrayBuffer(16);
+    new Int32Array(rb).set([3, epoch, 0, stateCount || 16]);
+    sc.self.onmessage({{ data: rb }});
+}}
+
 const s1 = runScenario({{ inCap: 32768, outCap: 8192, growOnDefs: true, growOnJob: true }});
 if (!s1.posted[0] || !s1.posted[0].msg.ready || s1.posted[0].msg.wasm !== true) {{
     throw new Error("Mock-WASM scenario 1 did not boot with wasm=true");
@@ -539,9 +552,7 @@ for (let i = 0; i < expectedWasm.byteLength; i++) {{
     }}
 }}
 
-const reset1 = new ArrayBuffer(16);
-new Int32Array(reset1).set([3, 7, 0, 64]);
-s1.self.onmessage({{ data: reset1 }});
+sendReset(s1, 7, 64);
 
 s1.posted.length = 0;
 s1.self.onmessage({{ data: makeDefsBlob(99, [makeStateRecord(1, 1, 0, "stale:block")]) }});
@@ -598,10 +609,19 @@ if (outH.length !== 46 || outH[0] !== 2 || outH[1] !== 123 || outH[2] !== 7 || o
     throw new Error("WASM JOB wire output mismatch: " + Array.from(outH.slice(0, 20)).join(","));
 }}
 
+const sNoShift = runScenario({{ inCap: 32768, outCap: 16384, outOffset: 4096 }});
+sendReset(sNoShift, 3, 16);
+sNoShift.posted.length = 0;
+sNoShift.self.onmessage({{ data: makeJobBlob(456, 3, 0) }});
+const rNs = sNoShift.posted.length === 1 ? unpackReply(sNoShift.posted[0]) : null;
+const outNs = rNs ? new Int32Array(rNs.buf, 0, rNs.len >> 2) : null;
+if (!outNs || outNs.length !== 46 || outNs[1] !== 456 || outNs[2] !== 3 || outNs[3] !== 0 ||
+    outNs[11] !== 1250 || outNs[16] !== 7 || outNs[45] !== 0x101b) {{
+    throw new Error("WASM zero-shift offset output mismatch");
+}}
+
 const sChunk = runScenario({{ inCap: 200, outCap: 4096 }});
-const rChunk = new ArrayBuffer(16);
-new Int32Array(rChunk).set([3, 1, 0, 16]);
-sChunk.self.onmessage({{ data: rChunk }});
+sendReset(sChunk, 1, 16);
 sChunk.posted.length = 0;
 const recs = [];
 for (let i = 0; i < 5; i++) recs.push(makeStateRecord(i, 1, i * 16, "minecraft:state_" + i));
@@ -626,6 +646,7 @@ if (sChunk.posted.length !== 1 || !sChunk.posted[0].msg.names || sChunk.posted[0
 }}
 
 const sDecl = runScenario({{ inCap: 20000, outCap: 4096, jobRc: -5 }});
+sendReset(sDecl, 1, 16);
 sDecl.posted.length = 0;
 sDecl.self.onmessage({{ data: makeJobBlob(501, 1, 0) }});
 const rDecl1 = sDecl.posted.length === 2 ? unpackReply(sDecl.posted[1]) : null;
@@ -644,6 +665,7 @@ if (!rDecl2 || !sDecl.posted[0].msg.declined ||
 }}
 
 const sTrap = runScenario({{ inCap: 32768, outCap: 4096, throwOnJob: true }});
+sendReset(sTrap, 1, 16);
 sTrap.posted.length = 0;
 sTrap.self.onmessage({{ data: makeJobBlob(503, 1, 0) }});
 const rTrap = sTrap.posted.length === 2 ? unpackReply(sTrap.posted[1]) : null;
@@ -656,7 +678,16 @@ const sNoSimd = runScenario({{ throwCompileError: true }});
 if (sNoSimd.posted[0].msg.wasm !== false) throw new Error("CompileError did not fall back to JS");
 
 const sFailInit = runScenario({{ failInit: true }});
-if (sFailInit.posted[0].msg.wasm !== false) throw new Error("wasm_init=-1 did not fall back to JS");
+sendReset(sFailInit, 1, 16);
+sFailInit.posted.length = 0;
+sFailInit.self.onmessage({{ data: makeDefsBlob(1, [makeStateRecord(0, 1 | 32, 0, "minecraft:air")]) }});
+sFailInit.posted.length = 0;
+sFailInit.self.onmessage({{ data: makeJobBlob(504, 1, 0) }});
+const rFailInit = sFailInit.posted.length === 1 ? unpackReply(sFailInit.posted[0]) : null;
+if (!rFailInit || new Int32Array(rFailInit.buf, 0, 16)[1] !== 504 ||
+    new Int32Array(rFailInit.buf, 0, 16)[3] !== 0) {{
+    throw new Error("wasm_init=-1 did not fall back cleanly to JS on RESET");
+}}
 
 const sFlagOff = runScenario({{ disableFlag: true }});
 if (sFlagOff.posted[0].msg.wasm !== false) throw new Error("__minecraftWebDisableWasmMesh did not disable WASM");
@@ -666,9 +697,7 @@ if (sQueryOff.posted[0].msg.wasm !== false) throw new Error("?nowasmmesh did not
 
 const sDefsFallback = runScenario({{ inCap: 32768, outCap: 4096, defsRc: -3 }});
 if (sDefsFallback.posted[0].msg.wasm !== true) throw new Error("Expected wasm=true before DEFS overflow");
-const rf = new ArrayBuffer(16);
-new Int32Array(rf).set([3, 1, 0, 16]);
-sDefsFallback.self.onmessage({{ data: rf }});
+sendReset(sDefsFallback, 1, 16);
 sDefsFallback.posted.length = 0;
 sDefsFallback.self.onmessage({{ data: makeDefsBlob(1, [makeStateRecord(0, 1 | 32, 0, "minecraft:air")]) }});
 if (sDefsFallback.posted.length !== 1 || sDefsFallback.posted[0].msg.names[0][1] !== "minecraft:air") {{

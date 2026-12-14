@@ -87,20 +87,26 @@
 	function recycleBuf(buf) {
 		if (!buf) { return; }
 		var n = buf.byteLength;
-		if (n >= MIN_POOL_BYTES && n <= MAX_POOL_BYTES && bufPool.length < MAX_POOL) {
+		if (n < MIN_POOL_BYTES || n > MAX_POOL_BYTES) { return; }
+		if (bufPool.length < MAX_POOL) {
 			bufPool.push(buf);
+			return;
 		}
+		var minIdx = -1, minSz = n;
+		for (var i = 0; i < bufPool.length; i++) {
+			var sz = bufPool[i].byteLength;
+			if (sz < minSz) { minSz = sz; minIdx = i; }
+		}
+		if (minIdx >= 0) { bufPool[minIdx] = buf; }
 	}
 
 	function acquireBuf(need) {
-		var bestIdx = -1, bestSize = 0x7FFFFFFF;
-		var maxFit = need > 32768 ? need * 4 : 131072;
+		var bestIdx = -1, bestSize = 0;
 		for (var i = 0; i < bufPool.length; i++) {
 			var sz = bufPool[i].byteLength;
-			if (sz >= need && sz < bestSize && sz <= maxFit) {
+			if (sz >= need && sz > bestSize) {
 				bestSize = sz;
 				bestIdx = i;
-				if (sz === need) { break; }
 			}
 		}
 		if (bestIdx >= 0) {
@@ -110,7 +116,8 @@
 			bufPool.length = last;
 			return got;
 		}
-		var alloc = need <= MAX_POOL_BYTES ? Math.max(MIN_POOL_BYTES, (need + 4095) & ~4095) : need;
+		var minSlab = lowEnd ? 65536 : 131072;
+		var alloc = need <= MAX_POOL_BYTES ? Math.min(MAX_POOL_BYTES, Math.max(minSlab, (need + 32767) & ~32767)) : need;
 		return new ArrayBuffer(alloc);
 	}
 
