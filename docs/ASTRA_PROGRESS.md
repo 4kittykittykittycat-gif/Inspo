@@ -251,6 +251,12 @@ Fabric API normally skips registry synchronization for the single-player owner. 
 
 On local-45 the building pack completed the first seven survival craft, placement, rendering and removal checks, including the blue concrete bricks. The server also confirmed three oak loft stairs crafted, one placed, two left. The screenshot during removal showed the ray passing between the two treads. This interrupted the run before the ninth recipe. No credit from this failed run. The driver now uses the current selection shape to aim, and still requires the game to confirm the hit.
 
+### Remote chunk placement and the registry handshake
+
+Local-46 moved 768 blocks on each horizontal axis. The observer saw chunk (48, 52) reach ENTITY_TICKING at tick 1,920 with an active player. Client and server both saw deep cold ocean. They recorded the same use on the top face of (776, 219, 843) at ticks 3,007 and 3,028. The server confirmed placement and removal. The observer logged 249 chunk samples including three Terralith biomes. No client observation in a modded biome or structure visit on this run. The [review](../scripts/mod_engine/reviews/terrain-local-46.json) counts all five targets as partial.
+
+Local-47 also found 2,640 of 39,091 block state IDs out of sync. On diagnostic local-48, enabling Fabric's existing registry handshake for the isolated game runtimes made all four numeric tables agree before play and after reopening the save. The player used both andesite waystones, named the destinations, travelled from (34.5, 220, 72.5) to (18.5, 220, 72.5), reopened the world and made the return trip through the menu. Repeat on the release candidate before counting the result.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

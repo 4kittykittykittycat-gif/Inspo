@@ -104,6 +104,8 @@ function runSample(path,config) {
     const text = source.toString("utf8");
     const bridgeText=readFileSync(bridge.file,"utf8");
     assert.equal(sha256(bridgeText),bridge.sha256);
+    const tableText=config.table && readFileSync(config.table.path,"utf8");
+    if (config.table) assert.equal(sha256(tableText),config.table.sha256);
     const fixtures = readdirSync(dir).filter(k=>k.endsWith(".class")).sort()
         .map(k=>new Uint8Array(readFileSync(join(dir,k))));
     const corpus = archives.map(({jars})=>jars.map(j=>{
@@ -123,7 +125,9 @@ function runSample(path,config) {
     timed(metrics,"install",()=>vm.runInContext(text,ctx,{filename:path}));
     timed(metrics,"bridge",()=>vm.runInContext(bridgeText,ctx,{filename:bridge.file}));
     const api=ctx.EaglerJvmTranslator;
-    const rt=timed(metrics,"runtime",()=>api.getSharedRuntime());
+    const table=config.table && timed(metrics,"decodeTable",()=>JSON.parse(tableText));
+    const rt=timed(metrics,"runtime",()=>table ? api.engineMods({table,side:"client"}).runtime : api.getSharedRuntime());
+    if (table) assert.ok(rt._engine && table.classes.length && table.strings.length);
     measureHeap("startup");
     timed(metrics,"classes",()=>{
         for(const bytes of fixtures) rt.defineClass(api.parseClass(bytes));
@@ -140,6 +144,10 @@ function runSample(path,config) {
     }
     measureHeap("workload");
     const workload = {classes:0,methods:0,archiveBytes:0};
+    if (table) {
+        const methods=table.classes.reduce((n,row)=>n+row[5].length/4,0);
+        workload.table={classes:table.classes.length,methods,strings:table.strings.length};
+    }
     if (corpus.length) {
         timed(metrics,"plan",()=>{
             for (const jars of corpus) {
@@ -207,7 +215,7 @@ function summarize(samples) {
 function compare() {
     const {values:args} = parseArgs({options:{
         out:{type:"string"},translator:{type:"string"},against:{type:"string"},slugs:{type:"string"},bridge:{type:"string"},
-        pack:{type:"string"},
+        pack:{type:"string"},table:{type:"string"},
         rounds:{type:"string",default:"5"},count:{type:"string",default:"16384"},repeats:{type:"string",default:"96"}
     }});
     if(!args.out) throw Error("Supply --out build/translator-samples.json");
@@ -217,6 +225,7 @@ function compare() {
     const archives=inputs(args.slugs?.split(",") || []);
     if (args.pack && !archives.length) throw Error("--pack requires --slugs");
     const pack=args.pack && {path:resolve(args.pack),sha256:sha256(readFileSync(args.pack))};
+    const table=args.table && {path:resolve(args.table),sha256:sha256(readFileSync(args.table))};
     // The production JDK collection layer depends on the bridge's helpers.
     const file=resolve(args.bridge || join(root,"target_teavm_263/wasm-gc/minecraft-web-jvm-bridge.js"));
     const bridge={file,sha256:sha256(readFileSync(file))};
@@ -236,7 +245,7 @@ function compare() {
         }));
         assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers"]);
         const fixture=join(dir,"inputs.json");
-        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack}));
+        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack,table}));
         let workload;
         for(let i=0;i<rounds;i++) {
             for(const variant of (i%2 ? [...variants].reverse() : variants)) {
@@ -251,7 +260,7 @@ function compare() {
             }
         }
         const settings={node:process.versions.node,v8:process.versions.v8,platform:process.platform,arch:process.arch,
-            jdk,rounds,count,roundTrips,probe:sha256(readFileSync(probe)),reference,workload,bridge,pack,
+            jdk,rounds,count,roundTrips,probe:sha256(readFileSync(probe)),reference,workload,bridge,pack,table,
             archives:archives.map(({slug,jars})=>({slug,sha256:jars.map(j=>j.sha256)}))};
         for(const variant of variants) {
             variant.median=summarize(variant.samples);

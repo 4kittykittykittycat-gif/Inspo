@@ -1,0 +1,97 @@
+{
+  "build": "local-46",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-18/minecraft-web-jvm-translator.js": "8d6acd69d2dfd7c74dc83930be40575246beb604e8dd36e6e36a0efadbb5b08e",
+    "build/site-astra-18/wasm-gc/classes263m.wasm": "74c84505400ab70db58bf25011b867dc937c7f03bf0fcf868801bd4a30e6dd85",
+    "build/pack-local-46/terrain.json": "76c0dfedca8baa4852c33e205d52ac5367f72a6e9010d34eec7996a1a9bb3cc3",
+    "build/pack-local-46/terrain.log": "1814c00b6eb83fca1eef20cb1577a3098c89286cecdbe47b98c5ea36c2a21916",
+    "build/pack-local-46/terrain-world.jpg": "a886054ebb9e8aa1c725678aeca8977579d71577222d5afadbc2005120a0fe42",
+    "build/pack-local-46/terrain-inventory.jpg": "d2555dfdda74b3766030f0967730a3666909119b884cc2da7a5f2ffde89aa0c9",
+    "build/pack-local-46/terrain-placed.jpg": "4e4ec120ad8e0422b7d3ace4438fb35f8ce5ae85a08d42ba1e2865caf2012e55"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8281/?webgl&seed=8675309",
+    "build": "local-46",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.5.jar",
+      "sha256": "d52c5f3802981bdbb3a9fded255e8b97d6b7ac39738a7321432b4945a1705f03"
+    },
+    "visits": [],
+    "recipes": [],
+    "frames": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "terralith": {
+      "evidence": "build/pack-local-46/terrain.json",
+      "observation": "Observer logged highlands, forested highlands and temperate highlands. The client and server confirmed deep cold ocean after a 768-block displacement on each horizontal axis. This run has no client sample in a Terralith biome.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "lithostitched": {
+      "evidence": "build/pack-local-46/terrain.json",
+      "observation": "Both loaders ran and the server generated Terralith terrain. Verify a deployed structure with matching connectors and pieces on a client visit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "natures-compass": {
+      "evidence": "build/pack-local-46/terrain.json",
+      "observation": "Received the compass on the server and opened the inventory. This run used oak planks for the travel control and did not perform a compass search.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "dungeons-and-taverns": {
+      "evidence": "build/pack-local-46/terrain.json",
+      "observation": "The active data pack survived the test of remote placement and removal. No structure from this pack was inspected.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "towns-and-towers": {
+      "evidence": "build/pack-local-46/terrain.json",
+      "observation": "The data pack was active during generation and the travel test. No village from it was inspected.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-18",
+    "files": 5146,
+    "sha256": "c597ecc87ff20a1a6eb802632a05c818080da5e52eda2405947069838f0c5450"
+  }
+}
