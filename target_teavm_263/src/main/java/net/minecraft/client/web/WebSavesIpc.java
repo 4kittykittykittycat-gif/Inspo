@@ -235,6 +235,12 @@ public final class WebSavesIpc {
 	}
 
 	private static final java.util.Map<String, byte[]> listed = new java.util.HashMap<>();
+	private static boolean listKnown;
+
+	/** True once the worker has said which worlds it holds. Before that, an empty saves folder here says nothing. */
+	public static boolean listKnown() {
+		return listKnown;
+	}
 
 	public static void reconcile() {
 		if (pipe == null || listed.isEmpty()) {
@@ -293,6 +299,7 @@ public final class WebSavesIpc {
 					}
 				}
 				System.out.println("[26.3-web] worker reports " + msg.ids.size() + " worlds");
+				listKnown = true;
 				WebWorlds.refreshWorldList();
 				break;
 			case EXPORT_RESULT:

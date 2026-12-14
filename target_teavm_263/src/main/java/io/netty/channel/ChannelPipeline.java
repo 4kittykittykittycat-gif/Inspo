@@ -2,7 +2,11 @@
 
 package io.netty.channel;
 
-public interface ChannelPipeline {
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+public interface ChannelPipeline extends Iterable<Map.Entry<String, ChannelHandler>> {
 	Channel channel();
 
 	ChannelPipeline addFirst(String name, ChannelHandler handler);
@@ -27,7 +31,48 @@ public interface ChannelPipeline {
 
 	ChannelHandlerContext context(String name);
 
+	ChannelHandlerContext context(ChannelHandler handler);
+
+	ChannelHandlerContext context(Class<? extends ChannelHandler> handlerType);
+
 	ChannelHandlerContext firstContext();
+
+	ChannelHandlerContext lastContext();
+
+	ChannelHandler first();
+
+	ChannelHandler last();
+
+	ChannelHandler removeFirst();
+
+	ChannelHandler removeLast();
+
+	List<String> names();
+
+	Map<String, ChannelHandler> toMap();
+
+	@Override
+	default Iterator<Map.Entry<String, ChannelHandler>> iterator() {
+		return this.toMap().entrySet().iterator();
+	}
+
+	ChannelPipeline fireUserEventTriggered(Object event);
+
+	default ChannelFuture close() {
+		return this.channel().close();
+	}
+
+	default ChannelFuture write(final Object msg) {
+		return this.write(msg, this.channel().newPromise());
+	}
+
+	default ChannelFuture writeAndFlush(final Object msg) {
+		return this.writeAndFlush(msg, this.channel().newPromise());
+	}
+
+	default ChannelPromise newPromise() {
+		return this.channel().newPromise();
+	}
 
 	ChannelPipeline fireChannelActive();
 

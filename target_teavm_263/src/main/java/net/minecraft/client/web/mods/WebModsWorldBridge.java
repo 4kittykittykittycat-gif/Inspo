@@ -79,6 +79,7 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -637,7 +638,28 @@ final class WebModsWorldBridge {
 		}
 		return jsMakeBlockStateMeta(
 			blockIdString(state), stateId, mapColor, mapColorId,
-			flags, lightDampening, lightEmission, renderShape);
+			flags, lightDampening, lightEmission, renderShape, blockStateProps(state));
+	}
+
+	// The state's property values in BlockStateParser syntax ("facing=north,half=bottom"), so mod code
+	// reading BlockState.getValue on a world block sees the real value, not the property's default.
+	private static String blockStateProps(final BlockState state) {
+		Collection<Property<?>> props = state.getProperties();
+		if (props.isEmpty()) {
+			return "";
+		}
+		StringBuilder sb = new StringBuilder();
+		for (Property<?> p : props) {
+			if (sb.length() > 0) {
+				sb.append(',');
+			}
+			sb.append(p.getName()).append('=').append(propValueName(state, p));
+		}
+		return sb.toString();
+	}
+
+	private static <T extends Comparable<T>> String propValueName(final BlockState state, final Property<T> p) {
+		return p.getName(state.getValue(p));
 	}
 
 	private static Int32Array readChunkSurface(final int cx, final int cz) {
@@ -2445,7 +2467,7 @@ final class WebModsWorldBridge {
 
 	@JSBody(params = {
 			"id", "stateId", "mapColor", "mapColorId",
-			"flags", "lightDampening", "lightEmission", "renderShape"},
+			"flags", "lightDampening", "lightEmission", "renderShape", "props"},
 		script = ""
 		+ "var isAir = (flags & 1) !== 0;"
 		+ "var isLiquid = (flags & 2) !== 0;"
@@ -2466,11 +2488,11 @@ final class WebModsWorldBridge {
 		+ "  opaque: canOcclude, canOcclude: canOcclude,"
 		+ "  lightDampening: lightDampening | 0, lightEmission: lightEmission | 0,"
 		+ "  grass: isGrass, isGrass: isGrass, foliage: isFoliage, isFoliage: isFoliage,"
-		+ "  fluidEmpty: fluidEmpty, renderShape: renderShape"
+		+ "  fluidEmpty: fluidEmpty, renderShape: renderShape, props: props || ''"
 		+ "};")
 	private static native JSObject jsMakeBlockStateMeta(
 			String id, int stateId, int mapColor, int mapColorId,
-			int flags, int lightDampening, int lightEmission, String renderShape);
+			int flags, int lightDampening, int lightEmission, String renderShape, String props);
 
 	@JSBody(params = {"id", "grassColor", "foliageColor", "waterColor", "dryFoliageColor", "temperature", "downfall"},
 		script = ""

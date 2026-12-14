@@ -19,6 +19,34 @@ public final class SDLDialog {
 
     private SDLDialog() { }
 
+    public static void SDL_ShowOpenFileDialog(SDL_DialogFileCallbackI callback, long userdata, long window,
+            SDL_DialogFileFilter.Buffer filters, CharSequence location, boolean allowMany) {
+        show(SDL_FILEDIALOG_OPENFILE, callback, userdata, filters, location);
+    }
+
+    public static void SDL_ShowSaveFileDialog(SDL_DialogFileCallbackI callback, long userdata, long window,
+            SDL_DialogFileFilter.Buffer filters, CharSequence location) {
+        show(SDL_FILEDIALOG_SAVEFILE, callback, userdata, filters, location);
+    }
+
+    public static void SDL_ShowOpenFolderDialog(SDL_DialogFileCallbackI callback, long userdata, long window,
+            CharSequence location, boolean allowMany) {
+        SDLError.SDL_SetError("A browser page cannot open folders");
+        fail(callback, userdata, "A browser page cannot open folders");
+    }
+
+    private static void show(int type, SDL_DialogFileCallbackI callback, long userdata,
+            SDL_DialogFileFilter.Buffer filters, CharSequence location) {
+        int properties = SDLProperties.SDL_CreateProperties();
+        if (location != null) SDLProperties.SDL_SetStringProperty(properties, "SDL.filedialog.location", location);
+        if (filters != null) {
+            SDLProperties.SDL_SetPointerProperty(properties, "SDL.filedialog.filters", filters.address());
+            SDLProperties.SDL_SetNumberProperty(properties, "SDL.filedialog.nfilters", filters.remaining());
+        }
+        SDL_ShowFileDialogWithProperties(type, callback, userdata, properties);
+        SDLProperties.SDL_DestroyProperties(properties);
+    }
+
     public static void SDL_ShowFileDialogWithProperties(int type, SDL_DialogFileCallbackI callback,
             long userdata, int properties) {
         Objects.requireNonNull(callback);

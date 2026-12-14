@@ -1,0 +1,185 @@
+<<<<<<<
+    private WasmGCSystemFunctionGenerator systemFunctions;
+=======
+    private WasmGCSystemFunctionGenerator systemFunctions;
+    private WasmGCInterfaceDispatch interfaceDispatch;
+    private PeerMethods peers;
+>>>>>>>
+<<<<<<<
+        typeMapper = new WasmGCTypeMapper(classSource, this, functionTypes);
+=======
+        typeMapper = new WasmGCTypeMapper(classSource, this, functionTypes);
+        peers = new PeerMethods(classSource);
+        interfaceDispatch = new WasmGCInterfaceDispatch(module, peers, this, functionTypes, names,
+                functionProvider, virtualTables);
+        supertypeGenerator.usePeers(peers, functionProvider);
+>>>>>>>
+<<<<<<<
+import org.teavm.model.MethodReference;
+=======
+import org.teavm.model.MethodReference;
+import org.teavm.model.PeerMethods;
+>>>>>>>
+<<<<<<<
+        function.setName(names.topLevel(cls.getName() + "@constants"));
+        module.functions.add(function);
+        function.setReferenced(true);
+=======
+        function.setName(names.topLevel(cls.getName() + "@constants"));
+        module.functions.add(function);
+        function.setReferenced(true);
+
+        // Mods add constants while the game runs, so ask the enum itself.
+        var values = cls.getMethod(new MethodDescriptor("values", ValueType.arrayOf(ValueType.object(cls.getName()))));
+        if (peers.present() && values != null && values.getProgram() != null) {
+            function.getBody().add(new WasmCall(functionProvider.forStaticMethod(values.getReference())));
+            return function;
+        }
+>>>>>>>
+<<<<<<<
+    public void setCompactMode(boolean compactMode) {
+=======
+    @Override
+    public WasmGCInterfaceDispatch interfaceDispatch() {
+        return interfaceDispatch;
+    }
+
+    public void setCompactMode(boolean compactMode) {
+>>>>>>>
+<<<<<<<
+                    if (compactMode) {
+                        var cls = classInfo;
+=======
+                    if (compactMode || type instanceof ValueType.Object) {
+                        var cls = classInfo;
+>>>>>>>
+<<<<<<<
+                if (compactMode) {
+                    assignVTToClass(classInfo, target);
+                } else {
+                    fillVirtualTableMethods(target, virtualTable, classInfo);
+                }
+            }
+            if (classInfo.initializerPointer != null) {
+=======
+                assignVTToClass(classInfo, target);
+            }
+            if (classInfo.initializerPointer != null) {
+>>>>>>>
+<<<<<<<
+    private void fillVirtualTableMethods(List<WasmExpression> target, WasmGCVirtualTable virtualTable,
+            WasmGCClassInfo classInfo) {
+        var usedVt = virtualTable.getFirstUsed();
+        if (usedVt == null) {
+            return;
+        }
+
+        var global = classInfo.virtualTablePointer;
+        var structure = classInfo.virtualTableStructure;
+
+        var isObject = isObject(usedVt);
+        if (isObject) {
+            target.add(new WasmCall(systemFunctions.getFillObjectVirtualTableFunction(), new WasmGetGlobal(global),
+                    new WasmGetGlobal(classInfo.pointer)));
+        }
+
+        for (var i = 0; i < usedVt.getEntries().size(); ++i) {
+            var entry = virtualTable.getEntries().get(i);
+            var implementor = virtualTable.implementor(entry);
+            if (implementor != null) {
+                if (isObject && implementor.getClassName().equals("java.lang.Object")) {
+                    continue;
+                }
+                fillVirtualTableEntry(target, global, structure, virtualTable, entry);
+            }
+        }
+
+        if (!isObject) {
+            assignClassToVT(virtualTable, classInfo, target);
+        }
+    }
+
+=======
+>>>>>>>
+<<<<<<<
+            var entry = virtualTable.getEntries().get(i);
+            var implementor = virtualTable.implementor(entry);
+            if (implementor != null) {
+                var function = functionProvider.forInstanceMethod(implementor);
+                function.setReferenced(true);
+                entries[entry.getIndex() + VIRTUAL_METHOD_OFFSET] = new WasmFunctionReference(function);
+            }
+        }
+=======
+            var entry = virtualTable.getEntries().get(i);
+            var index = entry.getIndex() + VIRTUAL_METHOD_OFFSET;
+            if (WasmGCVirtualTableProvider.isInterfaceTable(entry.getMethod())) {
+                if (classInfo.getValueType() instanceof ValueType.Object) {
+                    entries[index] = new WasmGetGlobal(interfaceDispatch.table(virtualTable.getClassName()));
+                }
+                continue;
+            }
+            var implementor = virtualTable.implementor(entry);
+            if (implementor != null && !entry.getMethod().equals(GET_CLASS_METHOD)) {
+                var expectedType = (WasmType.CompositeReference) classInfo.virtualTableStructure.getFields()
+                        .get(index).getUnpackedType();
+                entries[index] = new WasmFunctionReference(interfaceDispatch.caller(implementor,
+                        (WasmFunctionType) expectedType.composite));
+            }
+        }
+>>>>>>>
+<<<<<<<
+    private boolean isObject(WasmGCVirtualTable vt) {
+        while (vt != null) {
+            if (vt.getClassName().equals("java.lang.Object")) {
+                return true;
+            }
+            vt = vt.getParent();
+        }
+        return false;
+    }
+
+=======
+>>>>>>>
+<<<<<<<
+    private void assignClassToVT(WasmGCVirtualTable virtualTable, WasmGCClassInfo classInfo,
+            List<WasmExpression> target) {
+        if (virtualTable != null) {
+            while (virtualTable.getParent() != null) {
+                virtualTable = virtualTable.getParent();
+            }
+            if (!virtualTable.getClassName().equals("java.lang.Object")) {
+                return;
+            }
+        }
+        var vtStruct = standardClasses.objectClass().getVirtualTableStructure();
+        standardClasses.classClass().getStructure().init();
+        target.add(new WasmStructSet(vtStruct,
+                new WasmGetGlobal(classInfo.virtualTablePointer), WasmGCClassInfoProvider.CLASS_FIELD_OFFSET,
+                new WasmGetGlobal(classInfo.pointer)));
+        assignVTToClass(classInfo, target);
+    }
+
+=======
+>>>>>>>
+<<<<<<<
+    private void fillVirtualTableEntry(List<WasmExpression> target, WasmGlobal global,
+            WasmStructure structure, WasmGCVirtualTable virtualTable, WasmGCVirtualTableEntry entry) {
+        fillVirtualTableEntry(target, () -> new WasmGetGlobal(global), structure, virtualTable, entry);
+    }
+
+=======
+>>>>>>>
+<<<<<<<
+        for (var entry : virtualTable.getEntries()) {
+            var receiverType = compactMode
+=======
+        for (var entry : virtualTable.getEntries()) {
+            if (WasmGCVirtualTableProvider.isInterfaceTable(entry.getMethod())) {
+                var tableField = new WasmField(interfaceDispatch.arrayType().getReference().asStorage());
+                tableField.setName(names.forVirtualMethod(entry.getMethod()));
+                fields.add(tableField);
+                continue;
+            }
+            var receiverType = compactMode
+>>>>>>>

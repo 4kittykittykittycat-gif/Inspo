@@ -43,12 +43,13 @@ public final class MemoryStack implements AutoCloseable {
 		release(start);
 	}
 
-	public void pop() {
+	public MemoryStack pop() {
 		if (depth <= 1) {
 			throw new IllegalStateException("MemoryStack shim: frame underflow (pop()/close() without a matching push())");
 		}
 
 		release(marks[--depth]);
+		return this;
 	}
 
 	private void release(int start) {
@@ -183,5 +184,444 @@ public final class MemoryStack implements AutoCloseable {
 			buffer.put(length, (byte) 0);
 		}
 		return buffer;
+	}
+
+	// What follows the game does not use. Mods do.
+
+	public static MemoryStack create() {
+		return INSTANCE;
+	}
+
+	public static MemoryStack create(int size) {
+		return INSTANCE;
+	}
+
+	public static MemoryStack stackPop() {
+		return INSTANCE.pop();
+	}
+
+	public int getFrameIndex() {
+		return depth - 1;
+	}
+
+	/** Where the last allocation lies: what nUTF8 and its like just wrote. */
+	public long getPointerAddress() {
+		return addrCount == 0 ? 0L : addrs[addrCount - 1] + Pointer.POINTER_SIZE - 1 & -(long) Pointer.POINTER_SIZE;
+	}
+
+	public long getAddress() {
+		return getPointerAddress();
+	}
+
+	public ByteBuffer malloc(int alignment, int size) {
+		return MemoryUtil.memByteBuffer(nmalloc(alignment, size), size);
+	}
+
+	public ByteBuffer calloc(int alignment, int size) {
+		return MemoryUtil.memByteBuffer(ncalloc(alignment, size, 1), size);
+	}
+
+	public ByteBuffer bytes(byte value) {
+		return bytes(new byte[] {value});
+	}
+
+	public ByteBuffer bytes(byte... values) {
+		ByteBuffer result = malloc(values.length);
+		for (int i = 0; i < values.length; i++) {
+			result.put(i, values[i]);
+		}
+		return result;
+	}
+
+	public java.nio.ShortBuffer mallocShort(int capacity) {
+		return MemoryUtil.memShortBuffer(nmalloc(2, capacity * 2), capacity);
+	}
+
+	public java.nio.ShortBuffer callocShort(int capacity) {
+		return MemoryUtil.memShortBuffer(ncalloc(2, capacity, 2), capacity);
+	}
+
+	public java.nio.DoubleBuffer mallocDouble(int capacity) {
+		return MemoryUtil.memDoubleBuffer(nmalloc(8, capacity * 8), capacity);
+	}
+
+	public java.nio.DoubleBuffer callocDouble(int capacity) {
+		return MemoryUtil.memDoubleBuffer(ncalloc(8, capacity, 8), capacity);
+	}
+
+	public java.nio.ShortBuffer shorts(short value) {
+		return shorts(new short[] {value});
+	}
+
+	public java.nio.ShortBuffer shorts(short... values) {
+		java.nio.ShortBuffer result = mallocShort(values.length);
+		for (int i = 0; i < values.length; i++) {
+			result.put(i, values[i]);
+		}
+		return result;
+	}
+
+	public java.nio.DoubleBuffer doubles(double value) {
+		return doubles(new double[] {value});
+	}
+
+	public java.nio.DoubleBuffer doubles(double... values) {
+		java.nio.DoubleBuffer result = mallocDouble(values.length);
+		for (int i = 0; i < values.length; i++) {
+			result.put(i, values[i]);
+		}
+		return result;
+	}
+
+	public java.nio.FloatBuffer floats(float value) {
+		return floats(new float[] {value});
+	}
+
+	public PointerBuffer pointers(long value) {
+		return pointers(new long[] {value});
+	}
+
+	public PointerBuffer pointers(java.nio.Buffer value) {
+		return pointers(new long[] {MemoryUtil.memAddress(value)});
+	}
+
+	public PointerBuffer pointers(Pointer value) {
+		return pointers(new long[] {value.address()});
+	}
+
+	public IntBuffer ints(int x, int y) {
+		return ints(new int[] {x, y});
+	}
+
+	public IntBuffer ints(int x, int y, int z) {
+		return ints(new int[] {x, y, z});
+	}
+
+	public IntBuffer ints(int x, int y, int z, int w) {
+		return ints(new int[] {x, y, z, w});
+	}
+
+	public IntBuffer ints(int... values) {
+		IntBuffer result = mallocInt(values.length);
+		for (int i = 0; i < values.length; i++) {
+			result.put(i, values[i]);
+		}
+		return result;
+	}
+
+	public java.nio.LongBuffer longs(long x, long y) {
+		return longs(new long[] {x, y});
+	}
+
+	public java.nio.LongBuffer longs(long x, long y, long z) {
+		return longs(new long[] {x, y, z});
+	}
+
+	public java.nio.LongBuffer longs(long x, long y, long z, long w) {
+		return longs(new long[] {x, y, z, w});
+	}
+
+	public java.nio.LongBuffer longs(long... values) {
+		java.nio.LongBuffer result = mallocLong(values.length);
+		for (int i = 0; i < values.length; i++) {
+			result.put(i, values[i]);
+		}
+		return result;
+	}
+
+	public java.nio.FloatBuffer floats(float x, float y) {
+		return floats(new float[] {x, y});
+	}
+
+	public java.nio.FloatBuffer floats(float x, float y, float z) {
+		return floats(new float[] {x, y, z});
+	}
+
+	public java.nio.FloatBuffer floats(float x, float y, float z, float w) {
+		return floats(new float[] {x, y, z, w});
+	}
+
+	public java.nio.FloatBuffer floats(float... values) {
+		java.nio.FloatBuffer result = mallocFloat(values.length);
+		for (int i = 0; i < values.length; i++) {
+			result.put(i, values[i]);
+		}
+		return result;
+	}
+
+	public PointerBuffer pointers(long x, long y) {
+		return pointers(new long[] {x, y});
+	}
+
+	public PointerBuffer pointers(long x, long y, long z) {
+		return pointers(new long[] {x, y, z});
+	}
+
+	public PointerBuffer pointers(long x, long y, long z, long w) {
+		return pointers(new long[] {x, y, z, w});
+	}
+
+	public PointerBuffer pointers(long... values) {
+		PointerBuffer result = mallocPointer(values.length);
+		for (int i = 0; i < values.length; i++) {
+			result.put(i, values[i]);
+		}
+		return result;
+	}
+
+	public int nASCII(CharSequence text, boolean nullTerminated) {
+		return ASCII(text, nullTerminated).remaining();
+	}
+
+	public int nUTF8(CharSequence text, boolean nullTerminated) {
+		int size = MemoryUtil.memLengthUTF8(text, nullTerminated);
+		MemoryUtil.memUTF8(text, nullTerminated, malloc(size));
+		return size;
+	}
+
+	public int nUTF16(CharSequence text, boolean nullTerminated) {
+		return UTF16(text, nullTerminated).remaining();
+	}
+
+	public int nASCIISafe(CharSequence text, boolean nullTerminated) {
+		return text == null ? 0 : nASCII(text, nullTerminated);
+	}
+
+	public int nUTF8Safe(CharSequence text, boolean nullTerminated) {
+		return text == null ? 0 : nUTF8(text, nullTerminated);
+	}
+
+	public int nUTF16Safe(CharSequence text, boolean nullTerminated) {
+		return text == null ? 0 : nUTF16(text, nullTerminated);
+	}
+
+	public ByteBuffer UTF16(CharSequence text) {
+		return UTF16(text, true);
+	}
+
+	public ByteBuffer UTF16(CharSequence text, boolean nullTerminated) {
+		ByteBuffer result = malloc(MemoryUtil.memLengthUTF16(text, nullTerminated));
+		MemoryUtil.memUTF16(text, nullTerminated, result);
+		return result;
+	}
+
+	public ByteBuffer ASCIISafe(CharSequence text) {
+		return text == null ? null : ASCII(text, true);
+	}
+
+	public ByteBuffer ASCIISafe(CharSequence text, boolean nullTerminated) {
+		return text == null ? null : ASCII(text, nullTerminated);
+	}
+
+	public static ByteBuffer stackASCII(CharSequence text) {
+		return INSTANCE.ASCII(text, true);
+	}
+
+	public static ByteBuffer stackASCII(CharSequence text, boolean nullTerminated) {
+		return INSTANCE.ASCII(text, nullTerminated);
+	}
+
+	public static ByteBuffer stackASCIISafe(CharSequence text) {
+		return INSTANCE.ASCIISafe(text, true);
+	}
+
+	public static ByteBuffer stackASCIISafe(CharSequence text, boolean nullTerminated) {
+		return INSTANCE.ASCIISafe(text, nullTerminated);
+	}
+
+	public ByteBuffer UTF8Safe(CharSequence text) {
+		return text == null ? null : UTF8(text, true);
+	}
+
+	public ByteBuffer UTF8Safe(CharSequence text, boolean nullTerminated) {
+		return text == null ? null : UTF8(text, nullTerminated);
+	}
+
+	public static ByteBuffer stackUTF8(CharSequence text) {
+		return INSTANCE.UTF8(text, true);
+	}
+
+	public static ByteBuffer stackUTF8(CharSequence text, boolean nullTerminated) {
+		return INSTANCE.UTF8(text, nullTerminated);
+	}
+
+	public static ByteBuffer stackUTF8Safe(CharSequence text) {
+		return INSTANCE.UTF8Safe(text, true);
+	}
+
+	public static ByteBuffer stackUTF8Safe(CharSequence text, boolean nullTerminated) {
+		return INSTANCE.UTF8Safe(text, nullTerminated);
+	}
+
+	public ByteBuffer UTF16Safe(CharSequence text) {
+		return text == null ? null : UTF16(text, true);
+	}
+
+	public ByteBuffer UTF16Safe(CharSequence text, boolean nullTerminated) {
+		return text == null ? null : UTF16(text, nullTerminated);
+	}
+
+	public static ByteBuffer stackUTF16(CharSequence text) {
+		return INSTANCE.UTF16(text, true);
+	}
+
+	public static ByteBuffer stackUTF16(CharSequence text, boolean nullTerminated) {
+		return INSTANCE.UTF16(text, nullTerminated);
+	}
+
+	public static ByteBuffer stackUTF16Safe(CharSequence text) {
+		return INSTANCE.UTF16Safe(text, true);
+	}
+
+	public static ByteBuffer stackUTF16Safe(CharSequence text, boolean nullTerminated) {
+		return INSTANCE.UTF16Safe(text, nullTerminated);
+	}
+
+	public static long nstackMalloc(int size) {
+		return INSTANCE.nmalloc(size);
+	}
+
+	public static long nstackMalloc(int alignment, int size) {
+		return INSTANCE.nmalloc(alignment, size);
+	}
+
+	public static long nstackCalloc(int alignment, int num, int size) {
+		return INSTANCE.ncalloc(alignment, num, size);
+	}
+
+	public static ByteBuffer stackMalloc(int size) {
+		return INSTANCE.malloc(size);
+	}
+
+	public static ByteBuffer stackCalloc(int size) {
+		return INSTANCE.calloc(size);
+	}
+
+	public static java.nio.ShortBuffer stackMallocShort(int capacity) {
+		return INSTANCE.mallocShort(capacity);
+	}
+
+	public static java.nio.ShortBuffer stackCallocShort(int capacity) {
+		return INSTANCE.callocShort(capacity);
+	}
+
+	public static IntBuffer stackMallocInt(int capacity) {
+		return INSTANCE.mallocInt(capacity);
+	}
+
+	public static IntBuffer stackCallocInt(int capacity) {
+		return INSTANCE.callocInt(capacity);
+	}
+
+	public static java.nio.LongBuffer stackMallocLong(int capacity) {
+		return INSTANCE.mallocLong(capacity);
+	}
+
+	public static java.nio.LongBuffer stackCallocLong(int capacity) {
+		return INSTANCE.callocLong(capacity);
+	}
+
+	public static java.nio.FloatBuffer stackMallocFloat(int capacity) {
+		return INSTANCE.mallocFloat(capacity);
+	}
+
+	public static java.nio.FloatBuffer stackCallocFloat(int capacity) {
+		return INSTANCE.callocFloat(capacity);
+	}
+
+	public static java.nio.DoubleBuffer stackMallocDouble(int capacity) {
+		return INSTANCE.mallocDouble(capacity);
+	}
+
+	public static java.nio.DoubleBuffer stackCallocDouble(int capacity) {
+		return INSTANCE.callocDouble(capacity);
+	}
+
+	public static PointerBuffer stackMallocPointer(int capacity) {
+		return INSTANCE.mallocPointer(capacity);
+	}
+
+	public static PointerBuffer stackCallocPointer(int capacity) {
+		return INSTANCE.callocPointer(capacity);
+	}
+
+	public static IntBuffer stackInts(int x) {
+		return INSTANCE.ints(x);
+	}
+
+	public static IntBuffer stackInts(int x, int y) {
+		return INSTANCE.ints(x, y);
+	}
+
+	public static IntBuffer stackInts(int x, int y, int z) {
+		return INSTANCE.ints(x, y, z);
+	}
+
+	public static IntBuffer stackInts(int x, int y, int z, int w) {
+		return INSTANCE.ints(x, y, z, w);
+	}
+
+	public static IntBuffer stackInts(int... values) {
+		return INSTANCE.ints(values);
+	}
+
+	public static java.nio.LongBuffer stackLongs(long x) {
+		return INSTANCE.longs(x);
+	}
+
+	public static java.nio.LongBuffer stackLongs(long x, long y) {
+		return INSTANCE.longs(x, y);
+	}
+
+	public static java.nio.LongBuffer stackLongs(long x, long y, long z) {
+		return INSTANCE.longs(x, y, z);
+	}
+
+	public static java.nio.LongBuffer stackLongs(long x, long y, long z, long w) {
+		return INSTANCE.longs(x, y, z, w);
+	}
+
+	public static java.nio.LongBuffer stackLongs(long... values) {
+		return INSTANCE.longs(values);
+	}
+
+	public static java.nio.FloatBuffer stackFloats(float x) {
+		return INSTANCE.floats(x);
+	}
+
+	public static java.nio.FloatBuffer stackFloats(float x, float y) {
+		return INSTANCE.floats(x, y);
+	}
+
+	public static java.nio.FloatBuffer stackFloats(float x, float y, float z) {
+		return INSTANCE.floats(x, y, z);
+	}
+
+	public static java.nio.FloatBuffer stackFloats(float x, float y, float z, float w) {
+		return INSTANCE.floats(x, y, z, w);
+	}
+
+	public static java.nio.FloatBuffer stackFloats(float... values) {
+		return INSTANCE.floats(values);
+	}
+
+	public static PointerBuffer stackPointers(long x) {
+		return INSTANCE.pointers(x);
+	}
+
+	public static PointerBuffer stackPointers(long x, long y) {
+		return INSTANCE.pointers(x, y);
+	}
+
+	public static PointerBuffer stackPointers(long x, long y, long z) {
+		return INSTANCE.pointers(x, y, z);
+	}
+
+	public static PointerBuffer stackPointers(long x, long y, long z, long w) {
+		return INSTANCE.pointers(x, y, z, w);
+	}
+
+	public static PointerBuffer stackPointers(long... values) {
+		return INSTANCE.pointers(values);
 	}
 }

@@ -11,6 +11,12 @@ public interface ChannelHandlerContext {
 
 	String name();
 
+	ChannelHandler handler();
+
+	boolean isRemoved();
+
+	ChannelHandlerContext fireUserEventTriggered(Object event);
+
 	ByteBufAllocator alloc();
 
 	ChannelHandlerContext fireChannelRead(Object msg);

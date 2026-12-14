@@ -26,6 +26,10 @@ public interface ByteBufAllocator {
 		return Unpooled.buffer(initialCapacity);
 	}
 
+	default ByteBuf heapBuffer(int initialCapacity, int maxCapacity) {
+		return Unpooled.buffer(initialCapacity, maxCapacity);
+	}
+
 	default ByteBuf directBuffer() {
 		return Unpooled.buffer();
 	}
@@ -34,12 +38,20 @@ public interface ByteBufAllocator {
 		return Unpooled.buffer(initialCapacity);
 	}
 
+	default ByteBuf directBuffer(int initialCapacity, int maxCapacity) {
+		return Unpooled.buffer(initialCapacity, maxCapacity);
+	}
+
 	default ByteBuf ioBuffer() {
 		return Unpooled.buffer();
 	}
 
 	default ByteBuf ioBuffer(int initialCapacity) {
 		return Unpooled.buffer(initialCapacity);
+	}
+
+	default ByteBuf ioBuffer(int initialCapacity, int maxCapacity) {
+		return Unpooled.buffer(initialCapacity, maxCapacity);
 	}
 
 	default boolean isDirectBufferPooled() {

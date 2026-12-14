@@ -1,0 +1,64 @@
+<<<<<<<
+import org.teavm.model.MethodReference;
+=======
+import org.teavm.model.MethodReference;
+import org.teavm.model.ValueType;
+>>>>>>>
+<<<<<<<
+    ListableClassReaderSource classes;
+    Collection<MethodReference> methodsAtCallSites;
+=======
+    static final MethodDescriptor INTERFACE_TABLE = new MethodDescriptor("@interfaces", ValueType.VOID);
+    ListableClassReaderSource classes;
+    Collection<MethodReference> methodsAtCallSites;
+>>>>>>>
+<<<<<<<
+        initTables();
+        buildLCA();
+        initInterfaceTables();
+        fillInterfaceImplementors();
+        mergeTrivialInterfaces();
+        liftInterfaces();
+        buildInterfacesHierarchy();
+        groupMethodsFromCallSites();
+=======
+        initTables();
+        groupMethodsFromCallSites();
+>>>>>>>
+<<<<<<<
+        } else {
+            table.used = true;
+        }
+
+        var classes = new ArrayList<ClassReader>();
+=======
+        } else {
+            table.used = true;
+            table.entries.add(new Entry(INTERFACE_TABLE, table, 0));
+            table.implementors.add(null);
+        }
+
+        var classes = new ArrayList<ClassReader>();
+>>>>>>>
+<<<<<<<
+                if (table.currentImplementors.get(method.getDescriptor()) == null) {
+                    result.put(method.getDescriptor(), method.getReference());
+                }
+=======
+                var current = table.currentImplementors.get(method.getDescriptor());
+                if (current == null || isOverriddenBy(current.getClassName(), itfName)) {
+                    result.put(method.getDescriptor(), method.getReference());
+                }
+>>>>>>>
+<<<<<<<
+    private void buildResult() {
+=======
+    // A default method that a class inherits gives way to the one of an interface that extends its interface.
+    private boolean isOverriddenBy(String className, String itfName) {
+        var cls = classes.get(className);
+        return cls != null && cls.hasModifier(ElementModifier.INTERFACE) && !className.equals(itfName)
+                && classes.isSuperType(className, itfName).orElse(false);
+    }
+
+    private void buildResult() {
+>>>>>>>

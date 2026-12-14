@@ -895,6 +895,14 @@ public class LanModConfirmScreen extends Screen {
 		} else if (!enableOnlyFiles.isEmpty()) {
 			WebMods.enableModsBatch(enableOnlyFiles);
 		}
+		if (WebMods.engineSetDiffers(null) && !"off".equals(WebMods.engineMode())) {
+			// Java mods start with the page: come back with this server's mods running, then join again.
+			if (WebMods.engineReloadWith(null, null)) {
+				this.errorMessage = "Reloading to start this server's mods - join again afterwards";
+				this.updateButtons();
+				return;
+			}
+		}
 		this.joinNow(true, true);
 	}
 

@@ -867,6 +867,34 @@ def build_synthetic_fabric_jar() -> tuple:
     tce_c.catch("t1_start", "t1_end", "t1_catch", "java/lang/RuntimeException")
     m.add_method(m.ACC_PUBLIC | m.ACC_STATIC, "testTryCatchExitSafety", "()V", tce_c, max_stack=4, max_locals=2)
 
+    # Helper methods for the loop watchdog:
+    #   public static int spinSum(int n) { int s = 0; for (int i = 0; i < n; i++) s += i; return s; }
+    #   public static int runawayLoop(int n) { int acc = 0; while (true) { acc += spinSum(n); if (n < 0) break; } return acc; }
+    sp_c = CodeBuilder(m)
+    sp_c.emit(0x03, 0x3C)        # iconst_0; istore_1
+    sp_c.emit(0x03, 0x3D)        # iconst_0; istore_2
+    sp_c.label("sp_loop")
+    sp_c.emit(0x1C, 0x1A)        # iload_2; iload_0
+    sp_c.branch(0xA2, "sp_end")  # if_icmpge
+    sp_c.emit(0x1B, 0x1C, 0x60, 0x3C)  # iload_1; iload_2; iadd; istore_1
+    sp_c.emit(0x84, 2, 1)        # iinc 2 1
+    sp_c.branch(0xA7, "sp_loop") # goto
+    sp_c.label("sp_end")
+    sp_c.emit(0x1B, 0xAC)        # iload_1; ireturn
+    m.add_method(m.ACC_PUBLIC | m.ACC_STATIC, "spinSum", "(I)I", sp_c, max_stack=2, max_locals=3)
+    rl_c = CodeBuilder(m)
+    rl_c.emit(0x03, 0x3C)        # iconst_0; istore_1
+    rl_c.label("rl_loop")
+    rl_c.emit(0x1B, 0x1A)        # iload_1; iload_0
+    rl_c.invokestatic(mod_cls, "spinSum", "(I)I")
+    rl_c.emit(0x60, 0x3C)        # iadd; istore_1
+    rl_c.emit(0x1A)              # iload_0
+    rl_c.branch(0x9B, "rl_end")  # iflt
+    rl_c.branch(0xA7, "rl_loop") # goto
+    rl_c.label("rl_end")
+    rl_c.emit(0x1B, 0xAC)        # iload_1; ireturn
+    m.add_method(m.ACC_PUBLIC | m.ACC_STATIC, "runawayLoop", "(I)I", rl_c, max_stack=2, max_locals=2)
+
     # Helper method: public static String testGsonPojo(String json)
     gp_c = CodeBuilder(m)
     gp_c.new_obj("com/google/gson/Gson")
@@ -3025,6 +3053,34 @@ def build_live_js_harness(translator_path: Path, bridge_path: Path, jar_bytes: b
     rt.wrapException = origWrap;
   }}
   check("try_catch_exit_safety", exitSafeOk, exitSafeDetail);
+
+  // Loop watchdog: a loop with a heavy body (each iteration runs its own 20k-step loop) never
+  // reaches the 20M back-edge cap in reasonable time; the per-invocation clock has to stop it.
+  // Later runs of the same method are capped hard, and ordinary long loops are left alone.
+  var wdOk = false, wdDetail = "";
+  var prevBudget = rt.loopBudgetMs;
+  rt.loopBudgetMs = 400;
+  try {{
+    var spinOk = rt.invokeStatic(modCls, "spinSum", "(I)I", [5000000]) === ((5000000 * 4999999 / 2) | 0);
+    var t0 = Date.now(), firstErr = null, secondErr = null, t1 = 0, t2 = 0;
+    try {{ rt.invokeStatic(modCls, "runawayLoop", "(I)I", [20000]); }} catch (e1) {{ firstErr = e1; }}
+    t1 = Date.now() - t0;
+    var t3 = Date.now();
+    try {{ rt.invokeStatic(modCls, "runawayLoop", "(I)I", [20000]); }} catch (e2) {{ secondErr = e2; }}
+    t2 = Date.now() - t3;
+    var spinAfter = rt.invokeStatic(modCls, "spinSum", "(I)I", [5000000]) === ((5000000 * 4999999 / 2) | 0);
+    var trips = rt._loopBudgetTrips || [];
+    wdOk = spinOk && spinAfter && !!(firstErr && firstErr.__jvmLoopBudget && firstErr.__jvmStepLimit) &&
+      t1 >= 350 && t1 < 5000 && !!(secondErr && secondErr.__jvmLoopBudget) && t2 < 400 &&
+      trips.some(function (tr) {{ return /runawayLoop/.test(tr.method); }});
+    wdDetail = "spin=" + spinOk + "/" + spinAfter + " first=" + (firstErr && firstErr.message) + " in " + t1 + "ms second=" +
+      (secondErr && secondErr.message) + " in " + t2 + "ms trips=" + JSON.stringify(trips.slice(0, 2));
+  }} catch (eWd) {{
+    wdDetail = "threw " + String(eWd && (eWd.message || eWd));
+  }} finally {{
+    rt.loopBudgetMs = prevBudget;
+  }}
+  check("loop_watchdog_time_budget", wdOk, wdDetail);
 
   var zk = rt.getStatic(modCls, "zoomKey");
   check("keybinding_helper_register", !!(zk && zk._keyCode === 67), "keyCode=" + (zk && zk._keyCode));

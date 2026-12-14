@@ -93,9 +93,9 @@
     "insert": ""
   },
   {
-    "start": 14663,
+    "start": 14662,
     "delete": 0,
-    "insert": "      this.web263PostEffectsValidated = false;\n"
+    "insert": "\n      this.web263PostEffectsValidated = false;"
   },
   {
     "start": 16717,
@@ -105,17 +105,7 @@
   {
     "start": 16725,
     "delete": 4,
-    "insert": "boolean"
-  },
-  {
-    "start": 16747,
-    "delete": 0,
-    "insert": "\n      "
-  },
-  {
-    "start": 16858,
-    "delete": 0,
-    "insert": ", final boolean clearDepthInPass\n   "
+    "insert": "boolean web263HandClearDepth;\n   private boolean web263HandDrawn;\n\n   // The original name and arguments, so that mods can hook the first-person hand; what this port adds travels in\n   // fields: whether the pass clears the depth, and whether anything was drawn.\n   private void"
   },
   {
     "start": 18095,
@@ -135,7 +125,7 @@
   {
     "start": 18140,
     "delete": 0,
-    "insert": "popMatrix();\n               poseStack.popPose();\n               return false;\n            }\n\n            "
+    "insert": "popMatrix();\n               poseStack.popPose();\n               return;\n            }\n\n            "
   },
   {
     "start": 18241,
@@ -165,7 +155,7 @@
   {
     "start": 18508,
     "delete": 0,
-    "insert": "\n                     clearDepthInPass ? OptionalDouble.of(0.0) :"
+    "insert": "\n                     this.web263HandClearDepth ? OptionalDouble.of(0.0) :"
   },
   {
     "start": 18552,
@@ -197,12 +187,12 @@
   {
     "start": 18795,
     "delete": 0,
-    "insert": "            return true;\n"
+    "insert": "            this.web263HandDrawn = true;\n               return;\n"
   },
   {
     "start": 18814,
     "delete": 0,
-    "insert": "      return false;\n"
+    "insert": "      return;\n"
   },
   {
     "start": 21153,
@@ -270,26 +260,12 @@
     "start": 23551,
     "delete": 0,
     "insert": [
-      "      if (!",
-      {
-        "copy": 23683,
-        "length": 46
-      },
-      "if (requestedPostEffects.isEmpty() && ",
-      {
-        "copy": 30518,
-        "length": 33
-      },
+      "      if (!this.shouldResetFailedPostEffects) {\n         if (requestedPostEffects.isEmpty() && this.appliedPostEffects.isEmpty()",
       {
         "copy": 15394,
         "length": 45
       },
-      "int size = requestedPostEffects.size();\n         if (this.web263PostEffectsValidated && size == this.appliedPostEffects.size()) {\n            boolean same = true;\n            for (int i = 0; i < size; i++) {\n               if (!this.appliedPostEffects.get(i).id().equals(requestedPostEffects.get(i))) {\n                  same = false;\n                  break",
-      {
-        "copy": 24407,
-        "length": 42
-      },
-      "   if (same) {\n               return",
+      "int size = requestedPostEffects.size();\n         if (this.web263PostEffectsValidated && size == this.appliedPostEffects.size()) {\n            boolean same = true;\n            for (int i = 0; i < size; i++) {\n               if (!this.appliedPostEffects.get(i).id().equals(requestedPostEffects.get(i))) {\n                  same = false;\n                  break;\n               }\n            }\n            if (same) {\n               return",
       {
         "copy": 25823,
         "length": 34
@@ -360,22 +336,12 @@
   {
     "start": 31853,
     "delete": 0,
-    "insert": "}\n      boolean handClearedDepth = !fuseClear;\n      if ("
-  },
-  {
-    "start": 31917,
-    "delete": 0,
-    "insert": ", fuseClear"
-  },
-  {
-    "start": 31918,
-    "delete": 0,
-    "insert": ") {\n         handClearedDepth = true"
+    "insert": "}\n      boolean handClearedDepth = !fuseClear;\n      this.web263HandClearDepth = fuseClear;\n      this.web263HandDrawn = false;\n      "
   },
   {
     "start": 31919,
     "delete": 0,
-    "insert": "\n      }"
+    "insert": "\n      if (this.web263HandDrawn) {\n         handClearedDepth = true;\n      }"
   },
   {
     "start": 32251,

@@ -104,8 +104,8 @@ public final class WebGenWorker {
 		long t = System.currentTimeMillis();
 		// Set via system property BEFORE touching Language so Language.<clinit> does not run first!
 		System.setProperty("minecraft.web.suppressMissingLangWarn", "true");
-		Bootstrap.bootStrap();
 		WebPackResources.preload();
+		Bootstrap.bootStrap();
 		WebSimdKernels.install();
 		log("gen worker " + workerIndex + " bootstrapped in " + (System.currentTimeMillis() - t) + "ms");
 		listen(data -> onMessage(data.copyToJavaArray()));

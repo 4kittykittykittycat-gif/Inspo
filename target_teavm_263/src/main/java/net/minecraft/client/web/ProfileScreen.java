@@ -120,7 +120,7 @@ public class ProfileScreen extends Screen {
 		this.nameEdit.setMaxLength(WebProfile.MAX_NAME);
 		this.nameEdit.setValue(WebProfile.username());
 		this.nameEdit.setResponder(value -> {
-			String clean = WebProfile.sanitize(value);
+			String clean = WebProfile.filterName(value);
 			if (!clean.equals(value)) {
 				this.nameEdit.setValue(clean);
 			}

@@ -1,6 +1,7 @@
 // minecraft-web by chiikabu (https://github.com/chiikabu)
-// Auto-updater: checks webcraft-version.json on opening, shows changelog modal,
-// supports Ignore persistence, and exposes state for the TitleScreen corner button.
+// Auto-updater: checks webcraft-version.json on opening, asks the game to show its update screen
+// (WebUpdateScreen, with the changelog), supports Ignore persistence, and exposes state for the
+// TitleScreen corner button.
 (function (root) {
 	"use strict";
 	if (!root || root.WebcraftUpdater) { return; }
@@ -187,9 +188,10 @@
 	root.__webcraftUpdateAvailable = false;
 	root.__webcraftUpdateVersion = "";
 
-	var modalBackdrop = null;
-	var statusNoteEl = null;
-	var keyListenerInstalled = false;
+	// The prompt is a screen of the game: it takes this request when its title screen is up.
+	var promptRequested = false;
+	// What a started update is doing, shown on that screen.
+	var statusNote = "";
 
 	function syncGlobals() {
 		root.__webcraftUpdateAvailable = !!state.available;
@@ -320,11 +322,7 @@
 	}
 
 	function closePrompt() {
-		if (modalBackdrop && modalBackdrop.parentNode) {
-			modalBackdrop.parentNode.removeChild(modalBackdrop);
-		}
-		modalBackdrop = null;
-		statusNoteEl = null;
+		promptRequested = false;
 	}
 
 	function ignoreUpdate() {
@@ -357,9 +355,7 @@
 		var offline = isOfflineBuild();
 		if (offline) {
 			var targetUrl = state.offlineHtmlUrl || state.downloadUrl || DEFAULT_DOWNLOAD;
-			if (statusNoteEl) {
-				statusNoteEl.textContent = "Opening download for v" + state.latestVersion + ". Open the downloaded HTML file to finish updating.";
-			}
+			statusNote = "Opening download for v" + state.latestVersion + ". Open the downloaded file to finish updating.";
 			try {
 				var a = document.createElement("a");
 				a.href = targetUrl;
@@ -376,9 +372,7 @@
 			}
 			return;
 		}
-		if (statusNoteEl) {
-			statusNoteEl.textContent = "Clearing cached assets and reloading v" + state.latestVersion + "...";
-		}
+		statusNote = "Clearing cached assets and reloading v" + state.latestVersion + "...";
 		try {
 			if (typeof localStorage !== "undefined") {
 				localStorage.removeItem("minecraft-web.shards_v1");
@@ -400,188 +394,16 @@
 		});
 	}
 
-	function makeButton(label, primary, onClick) {
-		var btn = document.createElement("button");
-		btn.type = "button";
-		btn.textContent = label;
-		btn.style.fontFamily = "inherit";
-		btn.style.fontSize = "14px";
-		btn.style.fontWeight = "600";
-		btn.style.padding = "9px 18px";
-		btn.style.borderRadius = "4px";
-		btn.style.cursor = "pointer";
-		btn.style.border = primary ? "2px solid #55cc55" : "2px solid #5a5a5a";
-		btn.style.background = primary ? "#2e7d32" : "#3a3a3a";
-		btn.style.color = "#ffffff";
-		btn.style.textShadow = "1px 1px 0 rgba(0,0,0,0.7)";
-		btn.style.minWidth = "112px";
-		btn.addEventListener("mouseenter", function () {
-			btn.style.background = primary ? "#388e3c" : "#4c4c4c";
-		});
-		btn.addEventListener("mouseleave", function () {
-			btn.style.background = primary ? "#2e7d32" : "#3a3a3a";
-		});
-		btn.addEventListener("click", onClick);
-		return btn;
+	function openPrompt() {
+		if (!state.available) { return false; }
+		promptRequested = true;
+		return true;
 	}
 
-	function openPrompt() {
-		if (!state.available || typeof document === "undefined" || !document.body) { return false; }
-		closePrompt();
-		try {
-			if (document.pointerLockElement && document.exitPointerLock) {
-				document.exitPointerLock();
-			}
-		} catch (e) {}
-
-		var backdrop = document.createElement("div");
-		backdrop.id = "webcraft-update-modal";
-		backdrop.setAttribute("role", "dialog");
-		backdrop.setAttribute("aria-modal", "true");
-		backdrop.setAttribute("aria-label", "Update Available");
-		backdrop.style.position = "fixed";
-		backdrop.style.inset = "0";
-		backdrop.style.zIndex = "99999";
-		backdrop.style.background = "rgba(0, 0, 0, 0.72)";
-		backdrop.style.display = "flex";
-		backdrop.style.alignItems = "center";
-		backdrop.style.justifyContent = "center";
-		backdrop.style.padding = "16px";
-		backdrop.style.fontFamily = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
-		backdrop.style.color = "#f0f0f0";
-
-		var panel = document.createElement("div");
-		panel.style.width = "min(520px, 100%)";
-		panel.style.maxHeight = "85vh";
-		panel.style.display = "flex";
-		panel.style.flexDirection = "column";
-		panel.style.background = "#1e1e1e";
-		panel.style.border = "2px solid #555555";
-		panel.style.borderRadius = "6px";
-		panel.style.boxShadow = "0 16px 48px rgba(0,0,0,0.65)";
-		panel.style.overflow = "hidden";
-
-		var header = document.createElement("div");
-		header.style.padding = "16px 20px 12px";
-		header.style.borderBottom = "1px solid #333333";
-		header.style.background = "#262626";
-
-		var titleRow = document.createElement("div");
-		titleRow.style.display = "flex";
-		titleRow.style.alignItems = "center";
-		titleRow.style.justifyContent = "space-between";
-		titleRow.style.gap = "10px";
-
-		var heading = document.createElement("h2");
-		heading.textContent = "Update Available";
-		heading.style.margin = "0";
-		heading.style.fontSize = "18px";
-		heading.style.fontWeight = "700";
-		heading.style.color = "#ffca28";
-
-		var badge = document.createElement("span");
-		badge.textContent = "v" + state.currentVersion + " -> v" + state.latestVersion;
-		badge.style.fontSize = "12px";
-		badge.style.fontFamily = "ui-monospace, Menlo, Consolas, monospace";
-		badge.style.padding = "3px 8px";
-		badge.style.borderRadius = "4px";
-		badge.style.background = "#333333";
-		badge.style.border = "1px solid #4d4d4d";
-		badge.style.color = "#a5d6a7";
-
-		titleRow.appendChild(heading);
-		titleRow.appendChild(badge);
-		header.appendChild(titleRow);
-
-		var sub = document.createElement("div");
-		sub.textContent = state.releaseDate
-			? ("Released " + state.releaseDate + " — Changelog")
-			: "Changelog of changes and fixes";
-		sub.style.marginTop = "6px";
-		sub.style.fontSize = "12px";
-		sub.style.color = "#b0b0b0";
-		header.appendChild(sub);
-
-		var body = document.createElement("div");
-		body.style.padding = "14px 20px";
-		body.style.overflowY = "auto";
-		body.style.flex = "1 1 auto";
-		body.style.lineHeight = "1.45";
-		body.style.fontSize = "13px";
-
-		for (var i = 0; i < state.releases.length; i++) {
-			var rel = state.releases[i];
-			var section = document.createElement("div");
-			if (i > 0) { section.style.marginTop = "14px"; }
-
-			var verTitle = document.createElement("div");
-			verTitle.textContent = "v" + rel.version + (rel.date ? (" (" + rel.date + ")") : "");
-			verTitle.style.fontWeight = "700";
-			verTitle.style.color = "#ffffff";
-			verTitle.style.marginBottom = "6px";
-			section.appendChild(verTitle);
-
-			var list = document.createElement("ul");
-			list.style.margin = "0";
-			list.style.paddingLeft = "18px";
-			list.style.color = "#dcdcdc";
-			for (var j = 0; j < rel.changes.length; j++) {
-				var li = document.createElement("li");
-				li.textContent = rel.changes[j];
-				li.style.marginBottom = "4px";
-				list.appendChild(li);
-			}
-			section.appendChild(list);
-			body.appendChild(section);
-		}
-
-		var footer = document.createElement("div");
-		footer.style.padding = "12px 20px 16px";
-		footer.style.borderTop = "1px solid #333333";
-		footer.style.background = "#232323";
-
-		var note = document.createElement("div");
-		note.textContent = "If you ignore now, you can reopen this anytime from the top-right corner of the main menu.";
-		note.style.fontSize = "11px";
-		note.style.color = "#9e9e9e";
-		note.style.marginBottom = "12px";
-		statusNoteEl = note;
-
-		var actions = document.createElement("div");
-		actions.style.display = "flex";
-		actions.style.justifyContent = "flex-end";
-		actions.style.gap = "10px";
-		actions.style.flexWrap = "wrap";
-
-		var ignoreBtn = makeButton("Ignore", false, ignoreUpdate);
-		var updateLabel = isOfflineBuild() ? "Download Update" : "Update Now";
-		var updateBtn = makeButton(updateLabel, true, applyUpdate);
-
-		actions.appendChild(ignoreBtn);
-		actions.appendChild(updateBtn);
-		footer.appendChild(note);
-		footer.appendChild(actions);
-
-		panel.appendChild(header);
-		panel.appendChild(body);
-		panel.appendChild(footer);
-		backdrop.appendChild(panel);
-		backdrop.addEventListener("click", function (ev) {
-			if (ev.target === backdrop) { closePrompt(); }
-		});
-		document.body.appendChild(backdrop);
-		modalBackdrop = backdrop;
-
-		if (!keyListenerInstalled && typeof window !== "undefined" && window.addEventListener) {
-			keyListenerInstalled = true;
-			window.addEventListener("keydown", function (ev) {
-				if (modalBackdrop && ev.key === "Escape") {
-					ev.preventDefault();
-					closePrompt();
-				}
-			});
-		}
-		return true;
+	function takePromptRequest() {
+		var asked = promptRequested;
+		promptRequested = false;
+		return asked;
 	}
 
 	var api = {
@@ -603,11 +425,13 @@
 				offlineHtmlUrl: state.offlineHtmlUrl,
 				ignored: state.ignored,
 				isOffline: isOfflineBuild(),
+				note: statusNote,
 				error: state.error
 			};
 		},
 		checkNow: checkNow,
 		openPrompt: openPrompt,
+		takePromptRequest: takePromptRequest,
 		closePrompt: closePrompt,
 		ignoreUpdate: ignoreUpdate,
 		applyUpdate: applyUpdate

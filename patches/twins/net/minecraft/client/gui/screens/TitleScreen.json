@@ -77,6 +77,11 @@
     "insert": ""
   },
   {
+    "start": 4261,
+    "delete": 0,
+    "insert": "   // Nothing of the game's own is left to do here (no Realms, no friends list); kept for mods that hook this tick.\n   @Override\n   public void tick() {\n      super.tick();\n   }\n\n"
+  },
+  {
     "start": 4301,
     "delete": 0,
     "insert": "      CubeMapTexture.ensureVanillaPanoramaLoaded(this.minecraft.getResourceManager());\n"
@@ -298,8 +303,8 @@
   },
   {
     "start": 5968,
-    "delete": 1,
-    "insert": "\n      }\n\n"
+    "delete": 7,
+    "insert": "\n      }\n\n      "
   },
   {
     "start": 6307,
@@ -372,19 +377,7 @@
   {
     "start": 7059,
     "delete": 8,
-    "insert": ""
-  },
-  {
-    "start": 7068,
-    "delete": 0,
-    "insert": [
-      "      this.web263UpdateButton = null;\n      this.web263UpdateButtonVersion = null;\n      net.minecraft.client.web.WebUpdater.triggerCheckOnce();\n      this.web263SyncUpdateButton();\n   }\n\n   private void web263SyncUpdateButton() {\n      if (!net.minecraft.client.web.WebUpdater.isUpdateAvailable()) {\n         return;\n      }\n      String ver = net.minecraft.client.web.WebUpdater.availableVersion();\n      if (this.web263UpdateButton != null && Objects.equals(this.web263UpdateButtonVersion, ver)) {\n         return;\n      }\n      if (this.web263UpdateButton != null) {\n         this.removeWidget(this.web263UpdateButton);\n         this.web263UpdateButton = null;\n      }\n      Component label = Component.literal(ver.isEmpty() ? \"Update available\" : (\"Update available (v\" + ver + \")\"))\n         .withStyle(net.minecraft.ChatFormatting.GOLD);\n      int btnWidth = this.font.width(label);\n      PlainTextButton btn = new PlainTextButton(\n         Math.max(2, this.width - btnWidth - 6),\n         6,\n         btnWidth,\n         10,\n         label,\n         var1x -> net.minecraft.client.web.WebUpdater.openPrompt(),\n         this.font\n      );\n      btn.setTooltip(Tooltip.create(Component.literal(\"Click to view changelog and update\")));\n      this.web263Update",
-      {
-        "copy": 7461,
-        "length": 34
-      },
-      "btn);\n      this.web263UpdateButtonVersion = ver;\n"
-    ]
+    "insert": "\n      this.web263UpdateButton = null;\n      this.web263UpdateButtonVersion = null;\n      net.minecraft.client.web.WebUpdater.triggerCheckOnce();\n      this.web263SyncUpdateButton();\n   }\n\n   private void web263SyncUpdateButton() {\n      if (!net.minecraft.client.web.WebUpdater.isUpdateAvailable()) {\n         return;\n      }\n      String ver = net.minecraft.client.web.WebUpdater.availableVersion();\n      if (this.web263UpdateButton != null && Objects.equals(this.web263UpdateButtonVersion, ver)) {\n         return;\n      }\n      if (this.web263UpdateButton != null) {\n         this.removeWidget(this.web263UpdateButton);\n         this.web263UpdateButton = null;\n      }\n      Component label = Component.literal(ver.isEmpty() ? \"Update available\" : (\"Update available (v\" + ver + \")\"))\n         .withStyle(net.minecraft.ChatFormatting.GOLD);\n      int btnWidth = this.font.width(label);\n      PlainTextButton btn = new PlainTextButton(\n         Math.max(2, this.width - btnWidth - 6),\n         6,\n         btnWidth,\n         10,\n         label,\n         var1x -> net.minecraft.client.web.WebUpdater.openPrompt(),\n         this.font\n      );\n      btn.setTooltip(Tooltip.create(Component.literal(\"Click to view changelog and update\")));\n      this.web263UpdateButton = this.addRenderableWidget(btn);\n      this.web263UpdateButtonVersion = ver;"
   },
   {
     "start": 7520,
@@ -447,9 +440,9 @@
     "insert": "      CubeMapTexture.ensureVanillaPanoramaLoaded(this.minecraft.getResourceManager());\n"
   },
   {
-    "start": 13910,
+    "start": 13904,
     "delete": 0,
-    "insert": "this.web263SyncUpdateButton();\n      "
+    "insert": "      this.web263SyncUpdateButton();\n"
   },
   {
     "start": 14326,

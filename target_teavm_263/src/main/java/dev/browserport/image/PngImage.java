@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.zip.CRC32;
+import java.util.zip.Deflater;
 import net.minecraft.client.web.WebInflate;
 
 public final class PngImage {
@@ -36,6 +37,56 @@ public final class PngImage {
 		this.width = width;
 		this.height = height;
 		this.components = components;
+	}
+
+	/** The bytes of a PNG file with 8 bits per component; the rows hold differences to the pixel on the left. */
+	public static byte[] encode(byte[] pixels, int width, int height, int components) {
+		int row = width * components;
+		byte[] rows = new byte[(row + 1) * height];
+		for (int y = 0, out = 0; y < height; y++) {
+			int in = y * row;
+			rows[out++] = 1;
+			for (int x = 0; x < row; x++) {
+				rows[out++] = (byte) (x < components ? pixels[in + x] : pixels[in + x] - pixels[in + x - components]);
+			}
+		}
+		ExposedByteArrayOutputStream packed = new ExposedByteArrayOutputStream(rows.length / 4 + 64);
+		Deflater deflater = new Deflater();
+		deflater.setInput(rows);
+		deflater.finish();
+		byte[] part = new byte[8192];
+		while (!deflater.finished()) {
+			packed.write(part, 0, deflater.deflate(part));
+		}
+		deflater.end();
+		byte[] file = new byte[57 + packed.size()];
+		writeInt(file, 0, 0x89504e47);
+		writeInt(file, 4, 0x0d0a1a0a);
+		writeInt(file, 16, width);
+		writeInt(file, 20, height);
+		file[24] = 8;
+		file[25] = (byte) (components == 1 ? 0 : components == 2 ? 4 : components == 3 ? 2 : 6);
+		int at = endChunk(file, 8, 0x49484452, 13);
+		System.arraycopy(packed.buffer(), 0, file, at + 8, packed.size());
+		at = endChunk(file, at, 0x49444154, packed.size());
+		endChunk(file, at, 0x49454e44, 0);
+		return file;
+	}
+
+	private static int endChunk(byte[] file, int at, int type, int length) {
+		writeInt(file, at, length);
+		writeInt(file, at + 4, type);
+		CRC32 crc = new CRC32();
+		crc.update(file, at + 4, length + 4);
+		writeInt(file, at + 8 + length, (int) crc.getValue());
+		return at + 12 + length;
+	}
+
+	private static void writeInt(byte[] file, int at, int value) {
+		file[at] = (byte) (value >> 24);
+		file[at + 1] = (byte) (value >> 16);
+		file[at + 2] = (byte) (value >> 8);
+		file[at + 3] = (byte) value;
 	}
 
 	public static PngImage decode(byte[] data, int requestedComponents) throws IOException {

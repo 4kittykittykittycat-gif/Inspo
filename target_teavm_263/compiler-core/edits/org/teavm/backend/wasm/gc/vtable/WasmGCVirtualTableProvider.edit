@@ -1,0 +1,87 @@
+<<<<<<<
+import java.util.Collection;
+import java.util.Map;
+import java.util.function.Predicate;
+import org.teavm.model.ListableClassReaderSource;
+import org.teavm.model.MethodReference;
+=======
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import org.teavm.model.ElementModifier;
+import org.teavm.model.ListableClassReaderSource;
+import org.teavm.model.MethodDescriptor;
+import org.teavm.model.MethodReference;
+>>>>>>>
+<<<<<<<
+    private Map<String, WasmGCVirtualTable> virtualTables;
+
+=======
+    private static final Set<String> OBJECT_METHODS = Set.of("equals(Ljava/lang/Object;)Z", "hashCode()I",
+            "toString()Ljava/lang/String;", "getClass()Ljava/lang/Class;", "clone()Ljava/lang/Object;",
+            "finalize()V", "notify()V", "notifyAll()V", "wait()V", "wait(J)V", "wait(JI)V");
+    private ListableClassReaderSource classes;
+    private Map<String, WasmGCVirtualTable> virtualTables;
+    private WasmGCInterfaceTables interfaceTables;
+
+>>>>>>>
+<<<<<<<
+        var builder = new WasmGCVirtualTableBuilder();
+        builder.classes = classes;
+        builder.methodsAtCallSites = methodsAtCallSites;
+        builder.isVirtual = isVirtual;
+        builder.build();
+        virtualTables = builder.result;
+    }
+=======
+        this.classes = classes;
+        var onClasses = new LinkedHashSet<MethodReference>();
+        var onInterfaces = new LinkedHashSet<MethodReference>();
+        for (var method : methodsAtCallSites) {
+            if (isInterfaceMethod(method)) {
+                onInterfaces.add(method);
+            } else {
+                onClasses.add(classMethod(method));
+            }
+        }
+        var builder = new WasmGCVirtualTableBuilder();
+        builder.classes = classes;
+        builder.methodsAtCallSites = onClasses;
+        builder.isVirtual = isVirtual;
+        builder.build();
+        virtualTables = builder.result;
+        interfaceTables = new WasmGCInterfaceTables(classes, onInterfaces, isVirtual);
+    }
+
+    /** Whether calls of this method go through the interface table rather than the virtual table. */
+    public boolean isInterfaceMethod(MethodReference method) {
+        return isInterface(method.getClassName()) && !OBJECT_METHODS.contains(method.getDescriptor().toString());
+    }
+
+    /** The same method as a method of a class: every object has the methods of Object. */
+    public MethodReference classMethod(MethodReference method) {
+        return isInterface(method.getClassName())
+                ? new MethodReference("java.lang.Object", method.getDescriptor())
+                : method;
+    }
+
+    private boolean isInterface(String name) {
+        var cls = classes.get(name);
+        return cls != null && cls.hasModifier(ElementModifier.INTERFACE);
+    }
+
+    public WasmGCInterfaceTables interfaceTables() {
+        return interfaceTables;
+    }
+
+    /** The index, among the entries of any virtual table, of the array of interface methods. */
+    public int interfaceTableIndex() {
+        return 0;
+    }
+
+    public static boolean isInterfaceTable(MethodDescriptor method) {
+        return method == WasmGCVirtualTableBuilder.INTERFACE_TABLE;
+    }
+>>>>>>>

@@ -149,6 +149,12 @@ public final class WebWorkerLifecycle {
 	}
 
 	private static void collectDataPacks(final WebLifecycleMsg.OpenSpec spec) {
+		collectUserDataPacks(spec);
+		net.minecraft.client.web.mods.WebMods.appendDataPacksTo(spec, WorldModProfile.getAllowedDataPackModFiles(spec.levelId));
+	}
+
+	/** The data packs chosen in the create world screen: they are gone once that screen is done with the request. */
+	private static void collectUserDataPacks(final WebLifecycleMsg.OpenSpec spec) {
 		java.nio.file.Path dir = net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.webDataPackDir;
 		if (dir != null) {
 			String key = dir.toAbsolutePath().normalize().toString();
@@ -172,7 +178,144 @@ public final class WebWorkerLifecycle {
 				}
 			}
 		}
-		net.minecraft.client.web.mods.WebMods.appendDataPacksTo(spec, WorldModProfile.getAllowedDataPackModFiles(spec.levelId));
+	}
+
+	private static WebLifecycleMsg.OpenSpec resumedSpec;
+	private static WebLifecycleMsg.OpenSpec confirmedSpec;
+
+	private static boolean hasUserDataPacks() {
+		java.nio.file.Path dir = net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.webDataPackDir;
+		if (dir == null) {
+			return false;
+		}
+		String key = dir.toAbsolutePath().normalize().toString();
+		org.teavm.runtime.fs.VirtualFile directory = org.teavm.runtime.fs.VirtualFileSystemProvider.getInstance().getFile(key);
+		String[] names = directory.isDirectory() ? directory.listFiles() : null;
+		if (names != null) {
+			for (String name : names) {
+				if (WebLifecycleMsg.safePackName(name)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Where Java mods start together with the page (WebMods.engineAvailable), a world whose mods are not the ones
+	 * that run is opened after a reload that starts with its mods: opening it as things are would lose the blocks
+	 * of a mod that is missing, or put a running mod's content into a world that does not list it. Where a reload
+	 * would not help, the player is asked whether to open it as things are. True when the world is not opened now.
+	 */
+	private static boolean engineHoldsWorld(final WebLifecycleMsg.OpenSpec spec) {
+		if (spec == confirmedSpec || !net.minecraft.client.web.mods.WebMods.engineAvailable()) {
+			return false;
+		}
+		java.util.Map<String, Boolean> wanted = WorldModProfile.previewClientModsForWorld(spec.levelId);
+		if (!net.minecraft.client.web.mods.WebMods.engineSetDiffers(wanted)) {
+			return false;
+		}
+		String why = null;
+		if (spec == resumedSpec) {
+			String detail = net.minecraft.client.web.mods.WebMods.engineDetail();
+			why = detail.isEmpty() ? "The game was reloaded for this world's mods, and other ones started" : detail;
+		} else if ("off".equals(net.minecraft.client.web.mods.WebMods.engineMode())) {
+			why = "Mods are switched off by this page's address";
+		} else if (spec.create && hasUserDataPacks()) {
+			why = "Starting this world's mods takes a reload, which would lose the data packs you added";
+		}
+		if (why == null) {
+			// Nothing of the player goes into the note; a new world's choice of mods does, should the reload
+			// come before it is stored.
+			String name = spec.playerName;
+			java.util.UUID id = spec.playerId;
+			spec.playerName = "";
+			spec.playerId = new java.util.UUID(0L, 0L);
+			String mods = spec.create ? WorldModProfile.serializeForWorld(spec.levelId) : null;
+			spec.worldModsJson = mods == null ? "" : mods;
+			String open = java.util.Base64.getEncoder().encodeToString(WebLifecycleMsg.encodeOpen(spec));
+			spec.playerName = name;
+			spec.playerId = id;
+			if (net.minecraft.client.web.mods.WebMods.engineReloadWith(wanted, open)) {
+				System.out.println("[26.3-web] reloading to start the mods of " + spec.levelId);
+				Minecraft minecraft = Minecraft.getInstance();
+				if (minecraft != null) {
+					minecraft.setScreenAndShow(new GenericMessageScreen(Component.literal("Reloading to start this world's mods...")));
+				}
+				return true;
+			}
+			why = "The reload that starts this world's mods could not be prepared";
+		}
+		String differing = net.minecraft.client.web.mods.WebMods.engineContentDiffers(wanted);
+		if (differing.isEmpty()) {
+			// Only mods that leave nothing in a world differ.
+			return false;
+		}
+		System.out.println("[26.3-web] asking before " + spec.levelId + " is opened: " + why + " (" + differing + ")");
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || minecraft.gui == null) {
+			return true;
+		}
+		if (spec.create && spec.packNames.isEmpty()) {
+			collectUserDataPacks(spec);
+		}
+		final Screen back = minecraft.gui.screen();
+		minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(
+			confirmed -> {
+				if (!confirmed) {
+					spec.packNames.clear();
+					spec.packData.clear();
+					minecraft.gui.setScreen(back);
+					return;
+				}
+				confirmedSpec = spec;
+				try {
+					requestOpen(spec);
+				} finally {
+					confirmedSpec = null;
+				}
+			},
+			Component.literal(spec.create ? "Create this world with the mods that run now?" : "Open this world with the mods that run now?"),
+			Component.literal(why + ". Not as this world lists them: " + differing
+				+ ". Blocks and items of a mod that is missing can be lost."),
+			Component.literal(spec.create ? "Create Anyway" : "Open Anyway"),
+			net.minecraft.network.chat.CommonComponents.GUI_CANCEL));
+		return true;
+	}
+
+	/** After a reload that was made to start a world's mods: goes on to open that world. */
+	public static void resumeOpen(final String encoded) {
+		WebLifecycleMsg.OpenSpec spec;
+		try {
+			spec = WebLifecycleMsg.decodeOpen(java.util.Base64.getDecoder().decode(encoded));
+		} catch (RuntimeException e) {
+			spec = null;
+		}
+		if (spec == null || !WorldModProfile.isValidWorldFolder(spec.levelId)) {
+			System.out.println("[26.3-web] the world to go on with after the reload could not be read");
+			return;
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft != null) {
+			spec.playerName = minecraft.getUser().getName();
+			spec.playerId = minecraft.getUser().getProfileId();
+			spec.viewDistance = minecraft.options.getEffectiveClientRenderDistance();
+			spec.simulationDistance = minecraft.options.simulationDistance().get();
+		}
+		if (spec.create && spec.worldModsJson != null && !spec.worldModsJson.isEmpty()
+				&& !WorldModProfile.loadForWorld(spec.levelId).isModded()) {
+			WorldModProfile.saveForWorld(spec.levelId, WorldModProfile.fromJson(spec.worldModsJson));
+		}
+		spec.worldModsJson = "";
+		spec.packNames.clear();
+		spec.packData.clear();
+		System.out.println("[26.3-web] going on with " + spec.levelId + " after the reload for its mods");
+		resumedSpec = spec;
+		try {
+			requestOpen(spec);
+		} finally {
+			resumedSpec = null;
+		}
 	}
 
 	public static void requestOpen(final WebLifecycleMsg.OpenSpec spec) {
@@ -182,8 +325,11 @@ public final class WebWorkerLifecycle {
 		}
 		LanServers.endLanModSession(0L);
 		resetLanUiDefaults();
+		if (engineHoldsWorld(spec)) {
+			return;
+		}
 		WorldModProfile.setActiveWorldProfile(spec.levelId);
-		if (spec.create && spec.packNames.isEmpty()) {
+		if (spec.create && (spec.packNames.isEmpty() || spec == confirmedSpec)) {
 			collectDataPacks(spec);
 		} else if (!spec.create && spec.packNames.isEmpty()) {
 			net.minecraft.client.web.mods.WebMods.appendDataPacksTo(spec, WorldModProfile.getAllowedDataPackModFiles(spec.levelId));
@@ -382,6 +528,11 @@ public final class WebWorkerLifecycle {
 	}
 
 	public static void pushServerSideModsForWorld(final String worldFolder) {
+		if (net.minecraft.client.web.mods.WebMods.engineAvailable()) {
+			// The worker's engine started with its mods, as the page's did; nothing is loaded into it later.
+			post(WebLifecycleMsg.encodeServerMods(new WebLifecycleMsg.ServerModsSpec()));
+			return;
+		}
 		java.util.List<String> files = (worldFolder != null && !worldFolder.isEmpty())
 			? WorldModProfile.getActiveServerModFiles(worldFolder)
 			: WorldModProfile.getActiveServerModFiles();

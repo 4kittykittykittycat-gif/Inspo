@@ -1,0 +1,7 @@
+<<<<<<<
+    WasmGCReflectionProvider reflection();
+=======
+    WasmGCReflectionProvider reflection();
+
+    WasmGCInterfaceDispatch interfaceDispatch();
+>>>>>>>

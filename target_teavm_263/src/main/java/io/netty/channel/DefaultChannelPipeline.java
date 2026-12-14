@@ -3,6 +3,10 @@
 package io.netty.channel;
 
 import io.netty.buffer.ByteBufAllocator;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 public class DefaultChannelPipeline implements ChannelPipeline {
@@ -115,6 +119,76 @@ public class DefaultChannelPipeline implements ChannelPipeline {
 		return this.head.next == this.tail ? null : this.head.next;
 	}
 
+	@Override
+	public ChannelHandlerContext context(final ChannelHandler handler) {
+		for (AbstractChannelHandlerContext c = this.head.next; c != this.tail; c = c.next) {
+			if (c.handler == handler) {
+				return c;
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public ChannelHandlerContext context(final Class<? extends ChannelHandler> handlerType) {
+		for (AbstractChannelHandlerContext c = this.head.next; c != this.tail; c = c.next) {
+			if (handlerType.isInstance(c.handler)) {
+				return c;
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public ChannelHandlerContext lastContext() {
+		return this.tail.prev == this.head ? null : this.tail.prev;
+	}
+
+	@Override
+	public ChannelHandler first() {
+		return this.head.next == this.tail ? null : this.head.next.handler;
+	}
+
+	@Override
+	public ChannelHandler last() {
+		return this.tail.prev == this.head ? null : this.tail.prev.handler;
+	}
+
+	@Override
+	public ChannelHandler removeFirst() {
+		return this.removed(this.head.next);
+	}
+
+	@Override
+	public ChannelHandler removeLast() {
+		return this.removed(this.tail.prev);
+	}
+
+	private ChannelHandler removed(final AbstractChannelHandlerContext ctx) {
+		if (ctx == this.head || ctx == this.tail) {
+			throw new NoSuchElementException();
+		}
+		this.unlink(ctx);
+		return ctx.handler;
+	}
+
+	// Netty names its own last handler here too.
+	@Override
+	public List<String> names() {
+		List<String> names = new ArrayList<>(this.toMap().keySet());
+		names.add("DefaultChannelPipeline$TailContext#0");
+		return names;
+	}
+
+	@Override
+	public Map<String, ChannelHandler> toMap() {
+		Map<String, ChannelHandler> map = new LinkedHashMap<>();
+		for (AbstractChannelHandlerContext c = this.head.next; c != this.tail; c = c.next) {
+			map.put(c.name, c.handler);
+		}
+		return map;
+	}
+
 	private void unlink(final AbstractChannelHandlerContext ctx) {
 		ctx.prev.next = ctx.next;
 		ctx.next.prev = ctx.prev;
@@ -184,6 +258,12 @@ public class DefaultChannelPipeline implements ChannelPipeline {
 	}
 
 	@Override
+	public ChannelPipeline fireUserEventTriggered(final Object event) {
+		AbstractChannelHandlerContext.invokeUserEventTriggered(this.head.nextInbound(), event);
+		return this;
+	}
+
+	@Override
 	public ChannelPipeline read() {
 		AbstractChannelHandlerContext.invokeRead(this.tail.prevOutbound());
 		return this;
@@ -219,6 +299,10 @@ public class DefaultChannelPipeline implements ChannelPipeline {
 
 		@Override
 		public void channelRead(final ChannelHandlerContext ctx, final Object msg) {
+		}
+
+		@Override
+		public void userEventTriggered(final ChannelHandlerContext ctx, final Object event) {
 		}
 
 		@Override
@@ -281,6 +365,14 @@ public class DefaultChannelPipeline implements ChannelPipeline {
 			}
 		}
 
+		static void invokeUserEventTriggered(final AbstractChannelHandlerContext ctx, final Object event) {
+			try {
+				((ChannelInboundHandler)ctx.handler).userEventTriggered(ctx, event);
+			} catch (Throwable var3) {
+				invokeExceptionCaught(ctx, var3);
+			}
+		}
+
 		static void invokeExceptionCaught(final AbstractChannelHandlerContext ctx, final Throwable cause) {
 			try {
 				((ChannelInboundHandler)ctx.handler).exceptionCaught(ctx, cause);
@@ -326,6 +418,22 @@ public class DefaultChannelPipeline implements ChannelPipeline {
 		@Override
 		public String name() {
 			return this.name;
+		}
+
+		@Override
+		public ChannelHandler handler() {
+			return this.handler;
+		}
+
+		@Override
+		public boolean isRemoved() {
+			return this.removed;
+		}
+
+		@Override
+		public ChannelHandlerContext fireUserEventTriggered(final Object event) {
+			invokeUserEventTriggered(this.nextInbound(), event);
+			return this;
 		}
 
 		@Override

@@ -110,6 +110,11 @@ public final class SDLMouse {
 		return true;
 	}
 
+	public static long SDL_CreateColorCursor(SDL_Surface surface, int hotX, int hotY) {
+		SDLError.SDL_SetError("Cursors from pictures are not supported in a browser page");
+		return 0L;
+	}
+
 	public static long SDL_CreateSystemCursor(int id) {
 		return SDLBrowser.systemCursor(id);
 	}

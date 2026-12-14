@@ -308,7 +308,11 @@ public class ModsScreen extends Screen {
 	public ModsScreen(final Screen lastScreen, final Options options) {
 		super(TITLE);
 		this.lastScreen = lastScreen;
+		this.engineReloadNeededAtOpen = WebMods.engineNeedsReloadNow();
 	}
+
+	/** Whether Java mods were already waiting for a reload when this screen was opened: it is asked about once. */
+	private final boolean engineReloadNeededAtOpen;
 
 	/** Convenience factory matching {@code Function<Screen, Screen>} title-screen hooks. */
 	public static ModsScreen create(final Screen lastScreen) {
@@ -801,7 +805,29 @@ public class ModsScreen extends Screen {
 
 	private void commitAndClose() {
 		WebMods.clearOnChanged(this.liveListener);
+		boolean hadChanges = !this.pendingRemovals.isEmpty() || !this.pendingModpackRemovals.isEmpty() || !this.pendingEnabled.isEmpty();
 		this.commitPendingChanges();
+		if (WebMods.engineNeedsReloadNow() && (hadChanges || !this.engineReloadNeededAtOpen)) {
+			// Java mods start and stop with the game here: ask rather than leave the change waiting unnoticed.
+			final Screen back = this.lastScreen;
+			final Minecraft mc = this.minecraft;
+			boolean inWorld = mc.level != null;
+			mc.gui.setScreen(new ConfirmScreen(
+				confirmed -> {
+					if (confirmed) {
+						WebMods.reloadNow();
+					} else {
+						mc.gui.setScreen(back);
+					}
+				},
+				Component.literal("Reload to apply mod changes?"),
+				Component.literal(inWorld
+					? "Java mods start together with the game. Your world is saved first, then the game reloads with the mods you chose."
+					: "Java mods start together with the game. Reload now to start or stop the mods you changed."),
+				Component.literal(inWorld ? "Save & Reload" : "Reload Now"),
+				Component.literal("Later")));
+			return;
+		}
 		this.minecraft.gui.setScreen(this.lastScreen);
 	}
 
@@ -1410,7 +1436,7 @@ public class ModsScreen extends Screen {
 	}
 
 	private void onActionButton() {
-		if (WebMods.buildReadyForReload() || WebMods.profileNeedsReload()) {
+		if (WebMods.buildReadyForReload() || WebMods.profileNeedsReload() || WebMods.engineNeedsReload()) {
 			this.commitPendingChanges();
 			WebMods.reloadNow();
 			return;
@@ -1543,7 +1569,7 @@ public class ModsScreen extends Screen {
 		}
 
 		if (this.actionButton != null) {
-			if (WebMods.buildReadyForReload() || WebMods.profileNeedsReload()) {
+			if (WebMods.buildReadyForReload() || WebMods.profileNeedsReload() || WebMods.engineNeedsReload()) {
 				boolean inWorld = this.minecraft != null && this.minecraft.level != null;
 				String label = inWorld ? "Save & Reload" : "Reload Now";
 				this.actionButton.setMessage(Component.literal(label).withColor(COLOR_ACTIVE_SOFT));
@@ -1587,6 +1613,13 @@ public class ModsScreen extends Screen {
 		}
 		if (WebMods.buildReadyForReload() || WebMods.profileNeedsReload()) {
 			return Component.literal("Reload required to apply changes").withColor(COLOR_ACTIVE_SOFT);
+		}
+		String heldMods = WebMods.engineHeldNotice();
+		if (heldMods != null) {
+			return Component.literal(heldMods).withColor(COLOR_AMBER);
+		}
+		if (WebMods.engineNeedsReload()) {
+			return Component.literal("Reload to start or stop the mods you changed").withColor(COLOR_ACTIVE_SOFT);
 		}
 		int packN = this.pendingModpackRemovals.size();
 		int remN = this.pendingRemovals.size();
@@ -2263,6 +2296,7 @@ public class ModsScreen extends Screen {
 
 				boolean effEnabled = !pendingDel && ModsScreen.this.isEffectiveEnabled(this.mod);
 				String errMsg = pendingDel ? null : realModError(this.mod);
+				int engineNote = pendingDel ? WebMods.ENGINE_ROW_NONE : WebMods.engineRowState(this.mod, effEnabled);
 				if (hovered && errMsg != null) {
 					ModsScreen.this.hoveredErrorTooltip = errMsg.length() > 96 ? (errMsg.substring(0, 93) + "...") : errMsg;
 				}
@@ -2297,12 +2331,18 @@ public class ModsScreen extends Screen {
 				} else if (errMsg != null && effEnabled) {
 					stateLabel = "Error";
 					stateColor = COLOR_ERROR;
+				} else if (engineNote == WebMods.ENGINE_ROW_ASIDE) {
+					stateLabel = "Not used";
+					stateColor = COLOR_MUTED;
+				} else if (engineNote == WebMods.ENGINE_ROW_STARTS) {
+					stateLabel = "Reload";
+					stateColor = COLOR_AMBER;
 				} else if (effEnabled) {
 					stateLabel = "ON";
 					stateColor = COLOR_SUCCESS;
 				} else {
 					stateLabel = "OFF";
-					stateColor = COLOR_MUTED;
+					stateColor = engineNote == WebMods.ENGINE_ROW_STOPS ? COLOR_AMBER : COLOR_MUTED;
 				}
 
 				int stateW = ModsScreen.this.font.width(stateLabel);
@@ -2337,11 +2377,13 @@ public class ModsScreen extends Screen {
 				}
 
 				// Line 2: Clean 1-line summary (or pending removal notice / concise error)
+				String engineText = errMsg != null && effEnabled ? null : WebMods.engineRowText(this.mod, engineNote);
 				String summary = pendingDel
 					? "Pending removal - click Done to apply, or Undo Remove"
-					: buildRowSummary(this.mod, errMsg);
+					: (engineText != null ? engineText : buildRowSummary(this.mod, errMsg));
 				if (!summary.isEmpty()) {
-					int subColor = pendingDel ? 0xFFFFAAAA : ((errMsg != null && effEnabled) ? COLOR_ERROR : COLOR_MUTED);
+					int subColor = pendingDel ? 0xFFFFAAAA : ((errMsg != null && effEnabled) ? COLOR_ERROR
+						: (engineText != null && engineNote != WebMods.ENGINE_ROW_ASIDE ? COLOR_AMBER : COLOR_MUTED));
 					graphics.text(ModsScreen.this.font, ModsScreen.this.fitText(summary, textW), textX, y + 17, subColor);
 				}
 			}

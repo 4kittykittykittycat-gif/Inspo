@@ -1,0 +1,229 @@
+<<<<<<<
+                function.getBody().add(missingItem);
+=======
+                function.getBody().add(missingItem);
+                if (!(array.getItemType() instanceof ValueType.Primitive)) {
+                    acceptAny(function, subtypeVar);
+                }
+>>>>>>>
+<<<<<<<
+        var itemTest = new WasmConditional(new WasmIsNull(new WasmGetLocal(subtypeVar)));
+=======
+        acceptAny(function, subtypeVar);
+        var itemTest = new WasmConditional(new WasmIsNull(new WasmGetLocal(subtypeVar)));
+>>>>>>>
+<<<<<<<
+    public WasmFunctionType getFunctionType() {
+=======
+    /** An array of elements only a mod knows passes as an array of anything. */
+    private void acceptAny(WasmFunction function, WasmLocal itemVar) {
+        if (!peers.present()) {
+            return;
+        }
+        var any = new WasmConditional(new WasmReferencesEqual(new WasmGetLocal(itemVar),
+                new WasmGetGlobal(classGenerator.getClassInfo(PeerMethods.ANY).pointer)));
+        any.getThenBlock().getBody().add(new WasmReturn(new WasmInt32Constant(1)));
+        function.getBody().add(any);
+    }
+
+    public WasmFunctionType getFunctionType() {
+>>>>>>>
+<<<<<<<
+import org.teavm.backend.wasm.WasmFunctionTypes;
+=======
+import java.util.function.Supplier;
+import org.teavm.backend.wasm.BaseWasmFunctionRepository;
+import org.teavm.backend.wasm.WasmFunctionTypes;
+>>>>>>>
+<<<<<<<
+import org.teavm.backend.wasm.model.WasmModule;
+=======
+import org.teavm.backend.wasm.model.WasmModule;
+import org.teavm.backend.wasm.model.WasmTag;
+>>>>>>>
+<<<<<<<
+import org.teavm.backend.wasm.model.expression.WasmStructGet;
+=======
+import org.teavm.backend.wasm.model.expression.WasmStructGet;
+import org.teavm.backend.wasm.model.expression.WasmThrow;
+import org.teavm.backend.wasm.model.expression.WasmUnreachable;
+import org.teavm.model.PeerMethods;
+>>>>>>>
+<<<<<<<
+    private List<String> interfaces;
+
+=======
+    private List<String> interfaces;
+    private Map<ValueType, WasmFunction> instanceFunctions = new HashMap<>();
+    private Map<ValueType, WasmFunction> castFunctions = new HashMap<>();
+    private PeerMethods peers;
+    private BaseWasmFunctionRepository functionProvider;
+
+>>>>>>>
+<<<<<<<
+    private WasmFunction generateIsSupertypeFunction(ValueType type) {
+=======
+    void usePeers(PeerMethods peers, BaseWasmFunctionRepository functionProvider) {
+        this.peers = peers;
+        this.functionProvider = functionProvider;
+    }
+
+    @Override
+    public WasmFunction getIsInstanceFunction(ValueType type) {
+        var result = instanceFunctions.get(type);
+        if (result == null) {
+            var objectClass = classGenerator.standardClasses.objectClass();
+            var function = new WasmFunction(functionTypes.of(WasmType.INT32, objectClass.getType()));
+            function.setName(nameProvider.topLevel(nameProvider.suggestForType(type) + "@isInstance"));
+            var instance = new WasmLocal(objectClass.getType(), "object");
+            function.add(instance);
+            module.functions.add(function);
+            queue.add(() -> generateIsInstance(type, function, instance));
+            instanceFunctions.put(type, function);
+            result = function;
+        }
+        return result;
+    }
+
+    private void generateIsInstance(ValueType type, WasmFunction function, WasmLocal instance) {
+        var body = function.getBody();
+        var isNull = new WasmConditional(new WasmIsNull(new WasmGetLocal(instance)));
+        isNull.getThenBlock().getBody().add(new WasmReturn(new WasmInt32Constant(0)));
+        body.add(isNull);
+        var objectClass = classGenerator.standardClasses.objectClass();
+        objectClass.getStructure().init();
+        objectClass.getVirtualTableStructure().init();
+        Supplier<WasmExpression> classOf = () -> new WasmStructGet(objectClass.getVirtualTableStructure(),
+                new WasmStructGet(objectClass.getStructure(), new WasmGetLocal(instance),
+                        WasmGCClassInfoProvider.VT_FIELD_OFFSET),
+                WasmGCClassInfoProvider.CLASS_FIELD_OFFSET);
+
+        var className = type instanceof ValueType.Object ? ((ValueType.Object) type).getClassName() : null;
+        var cls = className != null ? hierarchy.getClassSource().get(className) : null;
+        if (cls == null || !cls.hasModifier(ElementModifier.INTERFACE) || className.equals("java.lang.Cloneable")
+                || className.equals("java.io.Serializable")) {
+            body.add(new WasmCall(getIsSupertypeFunction(type), classOf.get(), classOf.get()));
+            return;
+        }
+
+        // An array has the tag of Object, which is in no interface's range.
+        var other = peers.test(className);
+        Supplier<WasmExpression> no = () -> other == null
+                ? new WasmInt32Constant(0)
+                : new WasmCall(functionProvider.forStaticMethod(other), new WasmGetLocal(instance));
+        var ranges = tagRegistry.getRanges(className);
+        if (ranges.isEmpty()) {
+            body.add(no.get());
+            return;
+        }
+        var tagVar = new WasmLocal(WasmType.INT32, "tag");
+        function.add(tagVar);
+        body.add(new WasmSetLocal(tagVar, getClassField(classOf.get(), classGenerator.getClassTagOffset())));
+        testRanges(body, tagVar, ranges, no);
+    }
+
+    /** Whether the tag is in one of the ranges, found by bisection. */
+    private void testRanges(List<WasmExpression> body, WasmLocal tagVar, List<TagRegistry.Range> ranges,
+            Supplier<WasmExpression> no) {
+        ranges.sort(Comparator.comparingInt(range -> range.lower));
+        var bounds = new int[ranges.size() * 2];
+        for (int i = 0; i < ranges.size(); ++i) {
+            bounds[i * 2] = ranges.get(i).lower;
+            bounds[i * 2 + 1] = ranges.get(i).upper;
+        }
+        if (ranges.size() == 1) {
+            var test = new WasmConditional(new WasmIntBinary(WasmIntType.INT32, WasmIntBinaryOperation.LT_UNSIGNED,
+                    new WasmIntBinary(WasmIntType.INT32, WasmIntBinaryOperation.SUB, new WasmGetLocal(tagVar),
+                            new WasmInt32Constant(bounds[0])),
+                    new WasmInt32Constant(bounds[1] - bounds[0])));
+            test.getThenBlock().getBody().add(new WasmReturn(new WasmInt32Constant(1)));
+            body.add(test);
+            body.add(no.get());
+            return;
+        }
+        search(body, tagVar, bounds, 0, bounds.length, no);
+        body.add(new WasmUnreachable());
+    }
+
+    // The tag is at or above some number of bounds between low and high; it is in a range if that number is odd.
+    private static void search(List<WasmExpression> target, WasmLocal tagVar, int[] bounds, int low, int high,
+            Supplier<WasmExpression> no) {
+        if (low == high) {
+            target.add(new WasmReturn((low & 1) != 0 ? new WasmInt32Constant(1) : no.get()));
+            return;
+        }
+        int middle = (low + high) >>> 1;
+        var test = new WasmConditional(new WasmIntBinary(WasmIntType.INT32, WasmIntBinaryOperation.LT_SIGNED,
+                new WasmGetLocal(tagVar), new WasmInt32Constant(bounds[middle])));
+        search(test.getThenBlock().getBody(), tagVar, bounds, low, middle, no);
+        search(test.getElseBlock().getBody(), tagVar, bounds, middle + 1, high, no);
+        target.add(test);
+    }
+
+    @Override
+    public WasmFunction getCastFunction(ValueType type, WasmFunction exception, WasmTag tag) {
+        var result = castFunctions.get(type);
+        if (result == null) {
+            var objectType = classGenerator.standardClasses.objectClass().getType();
+            result = new WasmFunction(functionTypes.of(objectType, objectType));
+            result.setName(nameProvider.topLevel(nameProvider.suggestForType(type) + "@cast"));
+            var instance = new WasmLocal(objectType, "object");
+            result.add(instance);
+            module.functions.add(result);
+            var isNull = new WasmConditional(new WasmIsNull(new WasmGetLocal(instance)));
+            isNull.getThenBlock().getBody().add(new WasmReturn(new WasmGetLocal(instance)));
+            result.getBody().add(isNull);
+            var fits = new WasmConditional(new WasmCall(getIsInstanceFunction(type), new WasmGetLocal(instance)));
+            fits.getThenBlock().getBody().add(new WasmReturn(new WasmGetLocal(instance)));
+            result.getBody().add(fits);
+            var fail = new WasmThrow(tag);
+            fail.getArguments().add(new WasmCall(exception));
+            result.getBody().add(fail);
+            castFunctions.put(type, result);
+        }
+        return result;
+    }
+
+    private WasmFunction generateIsSupertypeFunction(ValueType type) {
+>>>>>>>
+<<<<<<<
+        ranges.sort(Comparator.comparingInt(range -> range.lower));
+
+        int lower = ranges.get(0).lower;
+        int upper = ranges.get(ranges.size() - 1).upper;
+
+        var lowerCondition = new WasmIntBinary(WasmIntType.INT32, WasmIntBinaryOperation.LT_SIGNED,
+                new WasmGetLocal(tagVar), new WasmInt32Constant(lower));
+        var testLower = new WasmConditional(lowerCondition);
+        testLower.getThenBlock().getBody().add(new WasmReturn(new WasmInt32Constant(0)));
+        body.add(testLower);
+
+        var upperCondition = new WasmIntBinary(WasmIntType.INT32, WasmIntBinaryOperation.GE_SIGNED,
+                new WasmGetLocal(tagVar), new WasmInt32Constant(upper));
+        var testUpper = new WasmConditional(upperCondition);
+        testUpper.getThenBlock().getBody().add(new WasmReturn(new WasmInt32Constant(0)));
+        body.add(testUpper);
+
+        for (int i = 1; i < ranges.size(); ++i) {
+            int lowerHole = ranges.get(i - 1).upper;
+            int upperHole = ranges.get(i).lower;
+
+            lowerCondition = new WasmIntBinary(WasmIntType.INT32, WasmIntBinaryOperation.GE_SIGNED,
+                    new WasmGetLocal(tagVar), new WasmInt32Constant(lowerHole));
+            testLower = new WasmConditional(lowerCondition);
+            body.add(testLower);
+
+            upperCondition = new WasmIntBinary(WasmIntType.INT32, WasmIntBinaryOperation.LT_SIGNED,
+                    new WasmGetLocal(tagVar), new WasmInt32Constant(upperHole));
+            testUpper = new WasmConditional(upperCondition);
+            testUpper.getThenBlock().getBody().add(new WasmReturn(new WasmInt32Constant(0)));
+
+            testLower.getThenBlock().getBody().add(testUpper);
+        }
+
+        body.add(new WasmInt32Constant(1));
+    }
+=======
+        testRanges(body, tagVar, ranges, () -> new WasmInt32Constant(0));
+    }
+>>>>>>>

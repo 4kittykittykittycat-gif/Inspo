@@ -251,7 +251,7 @@ public final class WebMods {
 	private static boolean builderActive;
 	private static @Nullable Screen lastDispatchedScreen;
 	private static boolean lastDispatchedScreenInit;
-	private static final double[] liveNumScratch = new double[48];
+	private static final double[] liveNumScratch = new double[51];
 
 	// Client-side vanilla-formula food exhaustion estimator (server never syncs exhaustion without server AppleSkin)
 	private static float trackedExhaustion;
@@ -866,6 +866,9 @@ public final class WebMods {
 			return;
 		}
 		frameCounter++;
+		if (!engineStartDone) {
+			engineStart(Minecraft.getInstance());
+		}
 
 		if (pendingReloadAfterSave) {
 			if (!WebWorkerLifecycle.active() || System.currentTimeMillis() >= pendingReloadDeadlineMs) {
@@ -4850,6 +4853,323 @@ public final class WebMods {
 		return !selectedProfile().equals(bootedProfile);
 	}
 
+	// =========================================================================
+	// The engine that runs Java mods together with the game
+	// =========================================================================
+
+	private static boolean engineSessionActive;
+	private static boolean engineSessionRead;
+	private static boolean engineSessionAdopted;
+	private static boolean engineStartDone;
+	private static boolean engineNoticeShown;
+	private static @Nullable String enginePendingOpen;
+	private static long engineOpenDeadlineMs;
+	private static long engineNeedsReloadAtMs;
+	private static boolean engineNeedsReloadCached;
+
+	/** True on a site whose engine runs Java mods together with the game: they start with the page and stop with it. */
+	public static boolean engineAvailable() {
+		return jsEngineAvailable();
+	}
+
+	/**
+	 * "engine": mods run; "none": there was none to start; "off", "safe", "failed": held back, and
+	 * {@link #engineDetail()} says why; "" on a site without such an engine.
+	 */
+	public static String engineMode() {
+		String mode = jsEngineMode();
+		return mode == null ? "" : mode;
+	}
+
+	public static String engineDetail() {
+		String detail = jsEngineDetail();
+		return detail == null ? "" : detail;
+	}
+
+	private static boolean isEngineMod(final @Nullable InstalledMod mod) {
+		return mod != null && mod.canRunViaTranslator() && !isNativeLodMod(mod);
+	}
+
+	/**
+	 * True when the Java mods in {@code states} (file to on or off; a file it does not name counts as it is
+	 * switched now) are not the ones this page started with: only a reload brings them in line.
+	 */
+	public static boolean engineSetDiffers(final @Nullable Map<String, Boolean> states) {
+		if (!jsEngineAvailable()) {
+			return false;
+		}
+		if (!scanned) {
+			loadPersistedState();
+			scanStorage();
+		}
+		Set<String> asked = new HashSet<>();
+		String raw = jsEngineAsked();
+		if (raw != null && !raw.isEmpty()) {
+			for (String name : raw.split("\n")) {
+				if (!name.isEmpty()) {
+					asked.add(name);
+				}
+			}
+		}
+		for (InstalledMod mod : mods.values()) {
+			if (mod == null) {
+				continue;
+			}
+			if (!isEngineMod(mod)) {
+				asked.remove(mod.file);
+				continue;
+			}
+			Boolean named = states == null ? null : states.get(mod.file);
+			boolean on = named != null ? named.booleanValue() : mod.enabled;
+			if (on != asked.remove(mod.file)) {
+				return true;
+			}
+		}
+		// What is left ran and has been removed since.
+		return !asked.isEmpty();
+	}
+
+	/** True when the Java mods that are switched on are not the ones that run: a reload brings them in line. */
+	public static boolean engineNeedsReload() {
+		long now = System.currentTimeMillis();
+		if (now - engineNeedsReloadAtMs > 250L || now < engineNeedsReloadAtMs) {
+			engineNeedsReloadAtMs = now;
+			engineNeedsReloadCached = jsEngineAvailable() && !"off".equals(jsEngineMode()) && engineSetDiffers(null);
+		}
+		return engineNeedsReloadCached;
+	}
+
+	/**
+	 * The Java mods that leave something in a world (not client-side only) and that {@code states} has on while
+	 * they do not run, or off while they do: by name, the first few; "" when there is none.
+	 */
+	public static String engineContentDiffers(final @Nullable Map<String, Boolean> states) {
+		if (!jsEngineAvailable()) {
+			return "";
+		}
+		if (!scanned) {
+			loadPersistedState();
+			scanStorage();
+		}
+		boolean runs = "engine".equals(engineMode());
+		StringBuilder out = new StringBuilder();
+		int more = 0;
+		for (InstalledMod mod : mods.values()) {
+			if (mod == null || !isEngineMod(mod) || isClientSideOnly(mod)) {
+				continue;
+			}
+			Boolean named = states == null ? null : states.get(mod.file);
+			boolean on = named != null ? named.booleanValue() : mod.enabled;
+			boolean running = runs && engineStartedWith(mod.file) && !"inactive".equals(mod.jvmRuntimeStatus);
+			if (on == running || (on && "inactive".equals(mod.jvmRuntimeStatus))) {
+				continue;
+			}
+			if (out.length() > 120) {
+				more++;
+				continue;
+			}
+			String name = mod.info != null && mod.info.name != null && !mod.info.name.isEmpty() ? mod.info.name : mod.file;
+			if (out.length() > 0) {
+				out.append(", ");
+			}
+			out.append(name).append(on ? " (not running)" : " (running)");
+		}
+		if (more > 0) {
+			out.append(" and ").append(more).append(" more");
+		}
+		return out.toString();
+	}
+
+	/** {@link #engineNeedsReload()} worked out afresh. */
+	public static boolean engineNeedsReloadNow() {
+		engineNeedsReloadAtMs = 0L;
+		return engineNeedsReload();
+	}
+
+	public static final int ENGINE_ROW_NONE = 0;
+	/** Switched on, starts with the next reload. */
+	public static final int ENGINE_ROW_STARTS = 1;
+	/** Switched on and set aside on purpose: this version has no use for it. */
+	public static final int ENGINE_ROW_ASIDE = 2;
+	/** Switched off and still running until the next reload. */
+	public static final int ENGINE_ROW_STOPS = 3;
+
+	private static @Nullable Set<String> engineAskedCache;
+
+	private static boolean engineStartedWith(final String file) {
+		if (engineAskedCache == null) {
+			Set<String> asked = new HashSet<>();
+			String raw = jsEngineAsked();
+			if (raw != null && !raw.isEmpty()) {
+				for (String name : raw.split("\n")) {
+					if (!name.isEmpty()) {
+						asked.add(name);
+					}
+				}
+			}
+			engineAskedCache = asked;
+		}
+		return engineAskedCache.contains(file);
+	}
+
+	/** How a Java mod stands with the engine, for its row in the Mods screen; {@code on} is how the row shows it switched. */
+	public static int engineRowState(final @Nullable InstalledMod mod, final boolean on) {
+		if (mod == null || !isEngineMod(mod) || !jsEngineAvailable()) {
+			return ENGINE_ROW_NONE;
+		}
+		if (!on) {
+			return engineStartedWith(mod.file) && "engine".equals(engineMode()) ? ENGINE_ROW_STOPS : ENGINE_ROW_NONE;
+		}
+		if ("off".equals(engineMode())) {
+			// No reload changes that: the address has to.
+			return ENGINE_ROW_ASIDE;
+		}
+		if (mod.enabled && "inactive".equals(mod.jvmRuntimeStatus)) {
+			return ENGINE_ROW_ASIDE;
+		}
+		if (!engineStartedWith(mod.file) || "restart".equals(mod.jvmRuntimeStatus)) {
+			return ENGINE_ROW_STARTS;
+		}
+		return ENGINE_ROW_NONE;
+	}
+
+	public static @Nullable String engineRowText(final @Nullable InstalledMod mod, final int state) {
+		if (mod == null) {
+			return null;
+		}
+		switch (state) {
+			case ENGINE_ROW_STARTS:
+				return "restart".equals(mod.jvmRuntimeStatus) && !mod.jvmSummary.isEmpty() ? mod.jvmSummary : "Starts after a reload";
+			case ENGINE_ROW_ASIDE:
+				if ("off".equals(engineMode())) {
+					return "Not running: mods are switched off by this page's address";
+				}
+				return mod.jvmRuntimeReason.isEmpty() ? "Not used here" : mod.jvmRuntimeReason;
+			case ENGINE_ROW_STOPS:
+				return "Still running: stops after a reload";
+			default:
+				return null;
+		}
+	}
+
+	/** Why the mods of this page are held back, for the Mods screen; null when they are not. */
+	public static @Nullable String engineHeldNotice() {
+		if (!jsEngineAvailable()) {
+			return null;
+		}
+		String mode = engineMode();
+		if ("safe".equals(mode) || "failed".equals(mode) || "off".equals(mode)) {
+			String detail = engineDetail();
+			return detail.isEmpty() ? "The mods are not running" : detail;
+		}
+		return null;
+	}
+
+	/**
+	 * Reloads the page so that it starts with the Java mods in {@code states} (a file it does not name stays
+	 * as it is switched now), for that one page load, and then goes on to open the world in {@code open} (an
+	 * open request of WebLifecycleMsg, Base64) when there is one. False when the note for the next start
+	 * could not be kept: nothing is reloaded then.
+	 */
+	public static boolean engineReloadWith(final @Nullable Map<String, Boolean> states, final @Nullable String open) {
+		if (!jsEngineAvailable()) {
+			return false;
+		}
+		StringBuilder lines = new StringBuilder();
+		for (InstalledMod mod : mods.values()) {
+			if (!isEngineMod(mod) || mod.file.indexOf('\n') >= 0) {
+				continue;
+			}
+			Boolean named = states == null ? null : states.get(mod.file);
+			boolean on = named != null ? named.booleanValue() : mod.enabled;
+			if (lines.length() > 0) {
+				lines.append('\n');
+			}
+			lines.append(on ? '+' : '-').append(mod.file);
+		}
+		if (!jsEngineLeaveSession(lines.toString(), open == null ? "" : open)) {
+			return false;
+		}
+		reloadNow();
+		return true;
+	}
+
+	/** True until a start has shown what it had to say and gone on to the world it was reloaded for. */
+	public static boolean engineStartPending() {
+		return !engineStartDone;
+	}
+
+	/** The mods are back at what the user chose: a choice this page start was given no longer counts. */
+	public static void endEngineSession() {
+		engineSessionActive = false;
+	}
+
+	/** A page that was started with a choice of mods of its own keeps the user's stored choice for afterwards. */
+	private static void adoptEngineSession() {
+		if (!engineSessionActive || engineSessionAdopted) {
+			return;
+		}
+		engineSessionAdopted = true;
+		Map<String, Boolean> stored = new LinkedHashMap<>();
+		boolean differs = false;
+		for (InstalledMod mod : mods.values()) {
+			if (mod == null || !mod.isToggleable()) {
+				continue;
+			}
+			boolean on = !disabledFiles.contains(mod.file);
+			stored.put(mod.file, Boolean.valueOf(on));
+			if (on != mod.enabled) {
+				differs = true;
+			}
+		}
+		if (differs) {
+			net.minecraft.client.web.WorldModProfile.adoptStartOverride(stored);
+		} else {
+			engineSessionActive = false;
+		}
+	}
+
+	/** Once the title screen is up after a start: says when mods were held back, and opens the world a reload was made for. */
+	private static void engineStart(final @Nullable Minecraft mc) {
+		if (!jsEngineAvailable()) {
+			engineStartDone = true;
+			return;
+		}
+		if (mc == null || mc.gui == null || !(mc.gui.screen() instanceof TitleScreen) || mc.gui.overlay() != null
+				|| !mc.isGameLoadFinished()) {
+			return;
+		}
+		if (!engineNoticeShown) {
+			engineNoticeShown = true;
+			String mode = engineMode();
+			if ("safe".equals(mode) || "failed".equals(mode)) {
+				String detail = engineDetail();
+				toast("Started without mods", detail.isEmpty() ? "The mods could not start" : detail);
+			}
+		}
+		if (enginePendingOpen == null) {
+			String open = jsEngineTakeOpen();
+			enginePendingOpen = open == null ? "" : open;
+			engineOpenDeadlineMs = System.currentTimeMillis() + 180000L;
+		}
+		if (enginePendingOpen.isEmpty()) {
+			engineStartDone = true;
+			return;
+		}
+		if (!net.minecraft.client.web.WebWorkerNet.pageStarted()) {
+			if (System.currentTimeMillis() > engineOpenDeadlineMs) {
+				engineStartDone = true;
+				enginePendingOpen = "";
+				toast("World not opened", "The server did not start in time: open it from the world list");
+			}
+			return;
+		}
+		engineStartDone = true;
+		String open = enginePendingOpen;
+		enginePendingOpen = "";
+		WebWorkerLifecycle.resumeOpen(open);
+	}
+
 	/** Persist the baked WASM profile choice; reload the page to boot that WASM binary. */
 	public static void selectProfile(final String rawProfile) {
 		String clean = sanitizeProfileName(rawProfile);
@@ -5300,6 +5620,10 @@ public final class WebMods {
 
 	private static void scanStorage(final Map<String, byte[]> enabledBytesOut) {
 		scanned = true;
+		if (!engineSessionRead) {
+			engineSessionRead = true;
+			engineSessionActive = jsEngineAvailable() && jsEngineHasSession();
+		}
 		ensureModpacksLoaded();
 		mods.clear();
 		WebSaves.mkdirs(DIR);
@@ -5327,6 +5651,13 @@ public final class WebMods {
 				boolean nativeLod = isNativeLodInfo(name, info);
 				boolean enabled = (info.canRunInBrowser() || isJvmTranslatableKind(info.kind) || nativeLod)
 					&& !disabledFiles.contains(name);
+				if (engineSessionActive && isJvmTranslatableKind(info.kind) && !nativeLod) {
+					// This page was started with a choice of mods of its own (a world's, a server's): those run.
+					int session = jsEngineSessionState(name);
+					if (session >= 0) {
+						enabled = session == 1;
+					}
+				}
 				InstalledMod mod = new InstalledMod(name, info, bytes.length, enabled);
 				String rpName = resourcePackFileName(name);
 				String legacyRpName = legacyResourcePackFileName(name);
@@ -5370,6 +5701,7 @@ public final class WebMods {
 				}
 			}
 			syncHasJavaModsFlag();
+			adoptEngineSession();
 		} finally {
 			if (enabledBytesOut == null) {
 				ModJarInspector.clearUnzipCache();
@@ -5436,7 +5768,8 @@ public final class WebMods {
 			return true;
 		}
 		byte[] existing = WebSaves.readFile(RESOURCEPACKS_DIR + "/" + mod.extractedResourcePack);
-		return existing == null || existing.length == 0 || !ModJarInspector.hasCurrentResourcePackRevision(existing);
+		return existing == null || existing.length == 0 || !ModJarInspector.hasCurrentResourcePackRevision(existing)
+			|| ModJarInspector.isPlaceholderPack(existing) != engineLoadsPacksOf(mod);
 	}
 
 	private static boolean needsDataPackRefresh(final InstalledMod mod) {
@@ -5447,7 +5780,8 @@ public final class WebMods {
 			return true;
 		}
 		byte[] existing = WebSaves.readFile(DATAPACKS_DIR + "/" + mod.extractedDataPack);
-		return existing == null || existing.length == 0 || !ModJarInspector.hasCurrentDataPackRevision(existing);
+		return existing == null || existing.length == 0 || !ModJarInspector.hasCurrentDataPackRevision(existing)
+			|| ModJarInspector.isPlaceholderPack(existing) != engineLoadsPacksOf(mod);
 	}
 
 	private static void activateEnabledMods(final boolean reloadResourcesIfChanged) {
@@ -5612,6 +5946,17 @@ public final class WebMods {
 			status = info.name + " enabled";
 			return;
 		}
+		if ("restart".equals(mod.jvmRuntimeStatus)) {
+			status = info.name + ": " + (mod.jvmSummary.isEmpty() ? "starts after a reload" : mod.jvmSummary);
+			if (!quiet) {
+				toast("Reload to start", info.name);
+			}
+			return;
+		}
+		if ("inactive".equals(mod.jvmRuntimeStatus)) {
+			status = info.name + ": " + (mod.jvmRuntimeReason.isEmpty() ? "not used here" : mod.jvmRuntimeReason);
+			return;
+		}
 		if (mod.jvmTranslated) {
 			if (mod.jvmNeedsNative3DRenderer || "unsupported_3d".equals(mod.jvmRuntimeStatus)) {
 				String why = !mod.jvmRuntimeReason.isEmpty() ? mod.jvmRuntimeReason : "requires native 3D world/GPU shaders";
@@ -5737,6 +6082,15 @@ public final class WebMods {
 		pullJvmDiagnostics(mod);
 		String summary = jsJvmReportSummary(mod.file);
 		String err = jsJvmReportError(mod.file);
+		if ("restart".equals(mod.jvmRuntimeStatus)) {
+			// The engine that runs mods with the game takes them in at page load only: nothing failed here.
+			mod.jvmTranslated = false;
+			mod.jvmSummary = mod.jvmRuntimeReason.isEmpty() ? "Starts after a reload" : mod.jvmRuntimeReason;
+			mod.runtimeError = "";
+			runningJvmFiles.remove(mod.file);
+			System.out.println("[webmods] Java mod waits for a reload (" + mod.file + "): " + mod.jvmSummary);
+			return;
+		}
 		if (ok) {
 			mod.jvmTranslated = true;
 			mod.jvmSummary = (summary == null || summary.isEmpty()) ? formatJvmFallbackSummary(mod) : summary;
@@ -6090,8 +6444,11 @@ public final class WebMods {
 		boolean extractedData = false;
 
 		if (mod.info.hasAssets()) {
+			boolean fromMod = engineLoadsPacksOf(mod);
 			boolean sanitizeAssets = !isModInBootedProfile(mod.file, mod.info.id);
-			byte[] rpZip = ModJarInspector.buildResourcePackZip(bytes, mod.info, resourceMajor, sanitizeAssets);
+			byte[] rpZip = fromMod
+				? ModJarInspector.buildPlaceholderPackZip(mod.info, false, resourceMajor)
+				: ModJarInspector.buildResourcePackZip(bytes, mod.info, resourceMajor, sanitizeAssets);
 			if (rpZip != null) {
 				String rpName = resourcePackFileName(mod.file);
 				String legacyRpName = legacyResourcePackFileName(mod.file);
@@ -6105,7 +6462,9 @@ public final class WebMods {
 						legacyFile.delete();
 						removeResourcePackFromRepo("file/" + legacyRpName);
 					}
-					System.out.println("[webmods] extracted resource pack " + rpName + " (" + rpZip.length + " bytes)");
+					System.out.println(fromMod
+						? "[webmods] " + rpName + " left empty: the mod's own assets are loaded"
+						: "[webmods] extracted resource pack " + rpName + " (" + rpZip.length + " bytes)");
 				} catch (Throwable e) {
 					System.out.println("[webmods] failed to write resource pack " + rpName + ": " + e);
 				}
@@ -6113,9 +6472,14 @@ public final class WebMods {
 		}
 
 		if (mod.info.hasData()) {
+			// As for the assets: while the engine runs the mod, its own data is loaded through the game (the resource
+			// loader of Fabric API), and a trimmed copy beside it would be read twice.
+			boolean fromMod = engineLoadsPacksOf(mod);
 			boolean sanitizeUnbaked = isJvmTranslatableKind(mod.info.kind)
 				&& !isModInBootedProfile(mod.file, mod.info.id);
-			byte[] dpZip = ModJarInspector.buildDataPackZip(bytes, mod.info, dataMajor, sanitizeUnbaked);
+			byte[] dpZip = fromMod
+				? ModJarInspector.buildPlaceholderPackZip(mod.info, true, dataMajor)
+				: ModJarInspector.buildDataPackZip(bytes, mod.info, dataMajor, sanitizeUnbaked);
 			String dpName = dataPackFileName(mod.file);
 			if (dpZip != null) {
 				try {
@@ -6123,8 +6487,10 @@ public final class WebMods {
 					WebSaves.writeFile(DATAPACKS_DIR + "/" + dpName, dpZip);
 					mod.extractedDataPack = dpName;
 					extractedData = true;
-					System.out.println("[webmods] extracted data pack " + dpName + " (" + dpZip.length + " bytes"
-						+ (sanitizeUnbaked ? ", sanitized" : "") + ")");
+					System.out.println(fromMod
+						? "[webmods] " + dpName + " left empty: the mod's own data is loaded"
+						: "[webmods] extracted data pack " + dpName + " (" + dpZip.length + " bytes"
+							+ (sanitizeUnbaked ? ", sanitized" : "") + ")");
 				} catch (Throwable e) {
 					System.out.println("[webmods] failed to write data pack " + dpName + ": " + e);
 				}
@@ -6284,8 +6650,24 @@ public final class WebMods {
 	}
 
 	private static String dataPackFileName(final String modFile) {
-		return "mod_" + ModJarInspector.stemForPack(modFile) + "_data.zip";
+		return ModJarInspector.dataPackFileNameFor(modFile);
 	}
+
+	/**
+	 * True when the game gets this mod's assets from the mod itself on this page: the engine runs the mod, and
+	 * with it a mod that hands every mod's files to the game (the resource loader of Fabric API), as on an
+	 * install of Fabric. The pack extracted here is trimmed for mods that do not run, and would lie on top of
+	 * the real files. {@code ?modpacks=0} keeps it, to compare.
+	 */
+	private static boolean engineLoadsPacksOf(final @Nullable InstalledMod mod) {
+		return mod != null && isEngineMod(mod) && jsEngineRunsWithPacks(mod.file)
+			&& net.minecraft.client.web.WebWorkerTransport.queryInt("modpacks", 1) != 0;
+	}
+
+	@JSBody(params = {"file"},
+		script = "var s = typeof self !== 'undefined' ? self.__minecraftEngineSite : null;"
+		+ "return !!(s && s.mode === 'engine' && s.packs === true && s.runs && s.runs[file] === true);")
+	private static native boolean jsEngineRunsWithPacks(String file);
 
 	@JSBody(script = "if (typeof window !== 'undefined' && window.EaglerMods) { window.EaglerMods._modListEpoch = (window.EaglerMods._modListEpoch | 0) + 1; }")
 	private static native void jsBumpModListEpoch();
@@ -6859,10 +7241,27 @@ public final class WebMods {
 		int selectedHotbarSlot = 0;
 		int playerEntityId = 0;
 		double eyeHeight = 1.62;
+		double walkPos = 0.0;
+		double walkSpeed = 0.0;
+		double walkSpeedOld = 0.0;
+		// MouseHandler.xpos/ypos and the pressed buttons: mods read the cursor on vanilla screens too.
+		double mouseX = 0.0;
+		double mouseY = 0.0;
+		int mouseButtons = 0;
+		if (mc != null && mc.mouseHandler != null) {
+			mouseX = mc.mouseHandler.xpos();
+			mouseY = mc.mouseHandler.ypos();
+			mouseButtons = (mc.mouseHandler.isLeftPressed() ? 1 : 0) | (mc.mouseHandler.isRightPressed() ? 2 : 0)
+				| (mc.mouseHandler.isMiddlePressed() ? 4 : 0);
+		}
 		if (hasPlayer) {
 			selectedHotbarSlot = p.getInventory() != null ? p.getInventory().getSelectedSlot() : 0;
 			playerEntityId = p.getId();
 			eyeHeight = p.getEyeHeight();
+			// Mods read the local player's walkAnimation (limb swing): position, speed and the previous speed.
+			walkPos = p.walkAnimation.position();
+			walkSpeed = p.walkAnimation.speed();
+			walkSpeedOld = p.walkAnimation.speed(0.0F);
 			if (p.isOnFire()) extFlags |= 8192;
 			if (gt == GameType.CREATIVE) extFlags |= 16384;
 			if (gt == GameType.SPECTATOR) extFlags |= 32768;
@@ -6938,9 +7337,12 @@ public final class WebMods {
 		ln[42] = spawnX;
 		ln[43] = spawnY;
 		ln[44] = spawnZ;
-		ln[45] = 0.0;
-		ln[46] = 0.0;
-		ln[47] = 0.0;
+		ln[45] = walkPos;
+		ln[46] = walkSpeed;
+		ln[47] = walkSpeedOld;
+		ln[48] = mouseX;
+		ln[49] = mouseY;
+		ln[50] = mouseButtons;
 		jsPushLiveState(org.teavm.jso.typedarrays.Float64Array.copyFromJavaArray(ln));
 	}
 
@@ -7663,7 +8065,7 @@ public final class WebMods {
 	@JSBody(params = {"ln"}, script = ""
 		+ "var api = window.EaglerMods;"
 		+ "if (api) {"
-		+ "  if (!api._liveNum || api._liveNum.length < 48) { api._liveNum = new Float64Array(48); }"
+		+ "  if (!api._liveNum || api._liveNum.length < 51) { api._liveNum = new Float64Array(51); }"
 		+ "  api._liveNum.set(ln);"
 		+ "}"
 		+ "var rt = window.__eaglerModsInternal;"
@@ -7695,6 +8097,7 @@ public final class WebMods {
 		+ "s.toolHighlightTimer = uiPacked & 255;"
 		+ "s.guiWidth = guiSizePacked >>> 16; s.guiHeight = guiSizePacked & 65535;"
 		+ "s.windowWidth = winSizePacked >>> 16; s.windowHeight = winSizePacked & 65535;"
+		+ "s.mouseX = ln[48]; s.mouseY = ln[49]; s.mouseButtons = ln[50] | 0;"
 		+ "s.gamma = gamma;"
 		+ "s.cameraType = ln[38] | 0;"
 		+ "s.smoothCamera = (extFlags & 4096) !== 0;"
@@ -7715,6 +8118,7 @@ public final class WebMods {
 		+ "  p.mainHandCount = mainCount; p.mainHandDamage = mainDmg; p.mainHandMaxDamage = mainMaxDmg;"
 		+ "  p.offHandCount = offCount; p.offHandDamage = offDmg; p.offHandMaxDamage = offMaxDmg;"
 		+ "  p.selectedHotbarSlot = ln[37] | 0; p.entityId = ln[40] | 0; p.eyeHeight = ln[41];"
+		+ "  p.walkPos = ln[45]; p.walkSpeed = ln[46]; p.walkSpeedOld = ln[47];"
 		+ "  p.onFire = (extFlags & 8192) !== 0; p.isCreative = (extFlags & 16384) !== 0;"
 		+ "  p.isSpectator = (extFlags & 32768) !== 0; p.isSleeping = (extFlags & 65536) !== 0;"
 		+ "  p.attackStrengthScale = ln[29]; p.airSupply = ln[30] | 0; p.maxAirSupply = ln[31] | 0;"
@@ -7935,6 +8339,89 @@ public final class WebMods {
 		+ "  else { window.localStorage.removeItem('minecraft.webmods.hasJavaMods'); }"
 		+ "} catch (e) {}")
 	private static native void jsSetHasJavaModsFlag(boolean hasMods);
+
+	// ---- A site whose engine runs Java mods together with the game (window.__minecraftEngineParts): mods start
+	// with the page and stop with it. minecraft-web-jvm-translator.js keeps the state these read.
+
+	@JSBody(script = "return typeof window !== 'undefined' && !!window.__minecraftEngineParts && typeof window.__minecraftEngineParts === 'object';")
+	private static native boolean jsEngineAvailable();
+
+	@JSBody(script = ""
+		+ "if (typeof window === 'undefined' || !window.__minecraftEngineParts) { return ''; }"
+		+ "var s = window.__minecraftEngineSite;"
+		+ "return s && s.mode ? String(s.mode) : 'none';")
+	private static native String jsEngineMode();
+
+	@JSBody(script = ""
+		+ "var s = typeof window !== 'undefined' && window.__minecraftEngineParts ? window.__minecraftEngineSite : null;"
+		+ "return s && s.detail ? String(s.detail) : '';")
+	private static native String jsEngineDetail();
+
+	/** The mod files this page start was to run, one a line; none while the mods are held back. */
+	@JSBody(script = ""
+		+ "var s = typeof window !== 'undefined' && window.__minecraftEngineParts ? window.__minecraftEngineSite : null;"
+		+ "if (!s || !s.asked || (s.mode !== 'engine' && s.mode !== 'none')) { return ''; }"
+		+ "var out = [];"
+		+ "for (var k in s.asked) {"
+		+ "  if (Object.prototype.hasOwnProperty.call(s.asked, k) && s.asked[k] === true) { out.push(k); }"
+		+ "}"
+		+ "return out.join('\\n');")
+	private static native String jsEngineAsked();
+
+	@JSBody(script = ""
+		+ "var s = typeof window !== 'undefined' && window.__minecraftEngineParts ? window.__minecraftEngineSite : null;"
+		+ "return !!(s && s.set && typeof s.set === 'object');")
+	private static native boolean jsEngineHasSession();
+
+	/** 1 or 0 when this page start was given its own choice for the file (a world's, a server's), else -1. */
+	@JSBody(params = {"file"}, script = ""
+		+ "var s = typeof window !== 'undefined' && window.__minecraftEngineParts ? window.__minecraftEngineSite : null;"
+		+ "var set = s && s.set && typeof s.set === 'object' ? s.set : null;"
+		+ "if (!set || !Object.prototype.hasOwnProperty.call(set, file) || typeof set[file] !== 'boolean') { return -1; }"
+		+ "return set[file] ? 1 : 0;")
+	private static native int jsEngineSessionState(String file);
+
+	/** The world this page start is to go on with, once; '' when there is none. */
+	@JSBody(script = ""
+		+ "var s = typeof window !== 'undefined' && window.__minecraftEngineParts ? window.__minecraftEngineSite : null;"
+		+ "var v = s && typeof s.open === 'string' ? s.open : '';"
+		+ "if (s) { s.open = ''; }"
+		+ "return v;")
+	private static native String jsEngineTakeOpen();
+
+	/**
+	 * The game did not start with the mods of this page: the next start holds them back and the Mods screen says
+	 * why, and the start after that tries them again. False where no mods run.
+	 */
+	public static boolean engineHoldAndReload(final String why) {
+		if (!jsEngineAvailable() || !"engine".equals(engineMode()) || !jsEngineLeaveHeld(why == null ? "" : why)) {
+			return false;
+		}
+		reloadNow();
+		return true;
+	}
+
+	@JSBody(params = "why", script = ""
+		+ "try {"
+		+ "  window.sessionStorage.setItem('minecraft.webmods.session', JSON.stringify({ held: String(why).slice(0, 400) }));"
+		+ "  return true;"
+		+ "} catch (e) { return false; }")
+	private static native boolean jsEngineLeaveHeld(String why);
+
+	/** Leaves the next start of this page its own choice of mods ('+file' and '-file' lines) and a world to open. */
+	@JSBody(params = {"lines", "open"}, script = ""
+		+ "try {"
+		+ "  var set = {}, list = lines ? String(lines).split('\\n') : [];"
+		+ "  for (var i = 0; i < list.length; i++) {"
+		+ "    var e = list[i];"
+		+ "    if (e.length > 1) { set[e.substring(1)] = e.charAt(0) === '+'; }"
+		+ "  }"
+		+ "  var v = { set: set };"
+		+ "  if (open) { v.open = String(open); }"
+		+ "  window.sessionStorage.setItem('minecraft.webmods.session', JSON.stringify(v));"
+		+ "  return true;"
+		+ "} catch (e) { return false; }")
+	private static native boolean jsEngineLeaveSession(String lines, String open);
 
 	@JSBody(script = "return !!(window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.loadJar === 'function'"
 		+ " && window.EaglerJvmBridge && typeof window.EaglerJvmBridge.install === 'function');")
@@ -9708,7 +10195,8 @@ public final class WebMods {
 	@JSBody(script = "var b = window.__eaglerModBuilder; if (b) { b.setSavingState(); }")
 	private static native void jsSetSavingReloadState();
 
+	// The game's own reload: the world was saved first, so the browser's "Leave site?" prompt is switched off for it.
 	@JSBody(params = {"delayMs"},
-		script = "setTimeout(function() { window.location.reload(); }, delayMs > 0 ? delayMs : 0);")
+		script = "setTimeout(function() { try { window.__minecraftUnloadArmed = false; } catch (e) {} window.location.reload(); }, delayMs > 0 ? delayMs : 0);")
 	private static native void jsReloadPage(int delayMs);
 }

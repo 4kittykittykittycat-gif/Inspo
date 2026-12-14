@@ -1,0 +1,39 @@
+# Java mod engine
+
+Run commands from the repository root. The engine uses local game and library files. Keep generated archives, reconstructed sources and test profiles in the ignored build directory.
+
+## Build a matching set of files
+
+Use the repository's normal 26.3 build environment with the local TeaVM fork, game sources and dependency jars. Link the mod engine with `-Pweb263.modEngine=true :target_teavm_263:generateWasmGC`. This produces `classes263m.wasm` and the matching `engine-table.json`. Wait for the link to complete before preparing the packs.
+
+The following example uses JDK 25. Point `GAME_LIBS` at the directory of game library jars including Commons Compress, and `MIXIN_LIBS` at the ASM, Sponge Mixin and MixinExtras jars. The optional Fabric API must match `fabric_api.json`.
+
+```powershell
+python -I scripts/mod_engine/prepare.py --jdk $env:JAVA_HOME --jar $env:CLIENT_JAR --libraries $env:GAME_LIBS --mixin-libs $env:MIXIN_LIBS --fabric-api $env:FABRIC_API --out build/mod-engine
+node scripts/mod_engine/runtime_selfcheck.mjs --pack build/mod-engine/engine-classes.zip
+```
+
+Pass `--mod-engine build/mod-engine` to `scripts/stage_site.py` with the normal site inputs. Serve that directory locally. The plain game module is still required for a site that runs without mods. Rebuild the class packs after changing bridge signatures, patched Java sources, the Mixin runner or game library versions.
+
+### Refresh Mixin targets
+
+After weaving once, scan a local corpus or pass additional JAR paths as positional arguments. The scan reads class annotations in nested archives without running mod code. It extends the shared method list, preserving earlier targets and manual rules. Reweave and relink after a change. The engine still enforces its own access rules.
+
+```powershell
+python -I scripts/mod_engine/index_hooks.py --jdk $env:JAVA_HOME --mixin-libs $env:MIXIN_LIBS --corpus build/mod-corpus
+```
+
+## Verify compatibility
+
+- `node scripts/mod_engine/runtime_selfcheck.mjs` exercises class loader resources, service providers, scheduled tasks and JAR connections. Put the JDK's `jar` tool on PATH.
+- `node scripts/mod_engine/check_corpus.mjs --out build/plans` checks selection, environment, game version and missing dependency IDs on both sides for every target in `build/mod-corpus/corpus.json`. The check reads local archives. It does not execute mod code, validate every dependency version range or measure gameplay.
+- `node scripts/mod_engine/live_check.mjs --url "http://127.0.0.1:8264/?webgl" --slugs a,b --out build/live --name pair` runs two corpus targets and their dependencies together. Use actual corpus slugs or paths to local JARs. Supply dependencies explicitly for standalone paths. Set `CHROME_PATH` to override the browser executable. Use Node 22 or newer with built-in WebSocket support.
+- `node scripts/mod_engine/check_corpus.mjs --live --interact --url "http://127.0.0.1:8264/?webgl" --out build/live-batch --build local-1 --jobs 2 --start 1 --limit 10` runs each selected target separately. Omit the range for a full run. Use `--resume` with the same build label, URL and checks to continue an interrupted run. Choose a new label and output directory whenever the staged files or corpus change.
+
+Use `--interact` with either browser command to give the player a registered item, check the server inventory, open the inventory screen and return to play. The check prefers a modded block that also has an item, then another modded item, then oak planks. Reports record the item ID. A mod that adds no item needs separate testing of its own features. Methods restored from Java bytecode with no matching engine signature are reported under `bytecodeOnly`. A zero call count leaves the check unverified.
+
+For gameplay runs, add `--gameplay-first` to the corpus command. It keeps every target, ordering world generation and content ahead of other mods. Targets tagged for optimization and sets containing them run last. The rank is retained in each report. `--stop-file build/pause` stops launching new profiles after that file appears. Remove the file and use `--resume` on the same build to continue.
+
+Use `--play` to extend the inventory check. The player travels to new terrain, waits for the server to load the chunk, prepares a platform in the temporary world and uses mouse input to place, use and break a block. When the item has no matching block ID, the placement check uses oak planks. Inspect the screenshots and `blockScreen` for container behavior. For packs registering modded biomes, compare `checkedBiome` and `biomeMatches` with the registry samples. A vanilla biome at the sampled location leaves modded biome generation unverified.
+
+The browser check uses a fresh temporary profile, installs the requested JARs in local browser storage, creates a world and checks that the player remains in it. The JSON report records active Java reports, server data packs, dropped mixins, console errors and timings. Inspect the log and screenshots for each failure. A clean start cannot establish that every recipe, input, shader, menu or interaction works.

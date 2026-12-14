@@ -2,7 +2,9 @@
 
 package com.mojang.renderpearl.frontend.shaders;
 
+import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
+import net.minecraft.resources.Identifier;
 import com.mojang.renderpearl.backend.api.SpvModule;
 import com.mojang.renderpearl.util.ShaderCompileException;
 import java.nio.ByteBuffer;
@@ -131,6 +133,66 @@ public final class BakedShaders {
 			instance = new BakedShaders(bytes);
 		}
 		return instance;
+	}
+
+	/** A resource pack can publish the very same shader under a second ID.
+	 * Compare source on misses only. Keep the full stage and defines suffix,
+	 * and avoid relative imports whose resolution depends on the file path. */
+	@Nullable String equivalentKey(String key, String source, ShaderType type, ShaderSource resources) {
+		if (resources == null || source == null || source.isBlank()) return null;
+		String normalized = normalizeLines(source);
+		for (String line : normalized.split("\n")) {
+			String directive = line.stripLeading();
+			if (directive.startsWith("#") && (directive.contains("include") || directive.contains("moj_import"))) {
+				int open = directive.indexOf('<');
+				int close = directive.indexOf('>', open + 1);
+				if (open < 0 || close <= open || !directive.substring(open, close).contains(":")) return null;
+			}
+		}
+		String suffix = key.substring(key.indexOf('|'));
+		for (String candidate : this.version == VERSION_V2 ? this.spvHashes.keySet() : this.spv.keySet()) {
+			int separator = candidate.indexOf('|');
+			if (separator < 0 || !candidate.substring(separator).equals(suffix)) continue;
+			Identifier id = Identifier.tryParse(candidate.substring(0, separator));
+			if (id == null) continue;
+			String original = resources.getShader(id, type);
+			if (original != null && normalized.equals(normalizeLines(original))) return candidate;
+		}
+		return null;
+	}
+
+	// The asset pack removes indentation and spacing around punctuation.
+	// Keep directive boundaries, adjacent identifiers and split operators distinct.
+	private static String normalizeLines(String source) {
+		StringBuilder result = new StringBuilder(source.length());
+		String operators = "+-*/%<>=!&|^~";
+		String delimiters = ";,{}()[]?:";
+		for (String line : source.replace('\r', '\n').split("\n")) {
+			String text = line.strip();
+			if (text.isEmpty()) continue;
+			if (text.startsWith("#")) {
+				result.append(text).append('\n');
+				continue;
+			}
+			boolean space = false;
+			char prev = 0;
+			for (int i = 0; i < text.length(); i++) {
+				char ch = text.charAt(i);
+				if (ch == ' ' || ch == '\t') {
+					space = true;
+					continue;
+				}
+				if (space && delimiters.indexOf(prev) < 0 && delimiters.indexOf(ch) < 0
+						&& (operators.indexOf(prev) < 0) == (operators.indexOf(ch) < 0)) {
+					result.append(' ');
+				}
+				space = false;
+				result.append(ch);
+				prev = ch;
+			}
+			result.append('\n');
+		}
+		return result.toString();
 	}
 
 	public @Nullable ByteBuffer spirv(String key) {

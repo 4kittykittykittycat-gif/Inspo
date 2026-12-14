@@ -17,6 +17,7 @@ import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.server.packs.resources.ResourceMetadata;
 import org.jspecify.annotations.Nullable;
 import org.teavm.jso.JSBody;
+import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
 import org.teavm.jso.JSProperty;
 import org.teavm.jso.ajax.XMLHttpRequest;
@@ -55,6 +56,7 @@ public class WebPackResources implements PackResources {
 
 	public static void preload() {
 		index();
+		installVanillaFilesApi(WebPackResources::vanillaFileBytes, WebPackResources::vanillaFileList);
 		if (hasPendingStructuresPromise()) {
 			registerStructuresArrived(WebPackResources::ensureStructuresMerged);
 		}
@@ -88,6 +90,73 @@ public class WebPackResources implements PackResources {
 			ensureStructuresMerged();
 			onReady.run();
 		});
+	}
+
+	@JSFunctor
+	private interface PathToBytes extends JSObject {
+		@Nullable Int8Array call(String path);
+	}
+
+	@JSFunctor
+	private interface PrefixToList extends JSObject {
+		String call(String prefix);
+	}
+
+	// The game jar's own files for translated mods: on Fabric the "minecraft" mod container's root is the
+	// client jar, so ModContainer.findPath("data/minecraft/...") and Files.walk over it read vanilla data.
+	@JSBody(params = { "read", "list" }, script = ""
+		+ "var g = typeof self !== 'undefined' ? self : window;"
+		+ "g.__webcraftVanillaFiles = { read: read, list: list };")
+	private static native void installVanillaFilesApi(PathToBytes read, PrefixToList list);
+
+	private static boolean coversPrefix(String query, String area) {
+		return area.startsWith(query) || query.startsWith(area);
+	}
+
+	private static @Nullable Int8Array vanillaFileBytes(String path) {
+		if (path == null || path.isEmpty() || path.endsWith("/")) {
+			return null;
+		}
+		try {
+			if (path.startsWith("data/minecraft/structure/")) {
+				ensureStructuresMerged();
+			}
+			byte[] bytes = rawAsset(path);
+			return bytes == null ? null : Int8Array.copyFromJavaArray(bytes);
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	private static String vanillaFileList(String prefix) {
+		String p = prefix == null ? "" : prefix;
+		try {
+			if (!audioMerged && coversPrefix(p, "assets/minecraft/sounds/")) {
+				ensureAudioIndexed();
+			}
+			if (coversPrefix(p, "data/minecraft/structure/")) {
+				ensureStructuresMerged();
+			}
+			String[] paths = index();
+			StringBuilder out = new StringBuilder();
+			for (int i = lowerBound(p); i < paths.length && paths[i].startsWith(p); i++) {
+				if (out.length() > 0) {
+					out.append('\n');
+				}
+				out.append(paths[i]);
+			}
+			for (String lazyPath : lazyAssets().keySet()) {
+				if (lazyPath.startsWith(p) && find(lazyPath) < 0) {
+					if (out.length() > 0) {
+						out.append('\n');
+					}
+					out.append(lazyPath);
+				}
+			}
+			return out.toString();
+		} catch (Throwable ignored) {
+			return "";
+		}
 	}
 
 	public static void ensureAudioIndexed() {
@@ -543,23 +612,26 @@ public class WebPackResources implements PackResources {
 	}
 
 	private static byte @Nullable [] bytesAt(int i) {
-		int off = offsets[i];
+		return bytesOf(index[i], offsets[i], lengths[i]);
+	}
+
+	private static byte @Nullable [] bytesOf(String path, int off, int len) {
 		if (off < 0) {
-			return lengths[i] == 0 ? NO_BYTES : fetchBytes(url(i));
+			return len == 0 ? NO_BYTES : fetchBytes(url(path));
 		}
 		if ((off & STRUCT_FLAG) != 0) {
 			return jsStructBundle != null
-				? copyOut(subarray(jsStructBundle, off & ~STRUCT_FLAG, lengths[i]))
-				: fetchBytes(url(i));
+				? copyOut(subarray(jsStructBundle, off & ~STRUCT_FLAG, len))
+				: fetchBytes(url(path));
 		}
 		return jsBundle != null
-			? copyOut(subarray(jsBundle, off, lengths[i]))
-			: fetchBytes(url(i));
+			? copyOut(subarray(jsBundle, off, len))
+			: fetchBytes(url(path));
 	}
 
-	private static String url(int i) {
-		String object = WebLang.url(index[i]);
-		return object != null ? object : index[i];
+	private static String url(String path) {
+		String object = WebLang.url(path);
+		return object != null ? object : path;
 	}
 
 	private static int find(String path) {
@@ -597,13 +669,19 @@ public class WebPackResources implements PackResources {
 
 	private static final byte[] NO_BYTES = new byte[0];
 
+	// Holds the entry itself, never its position: sounds (first click) and structures (first world) are
+	// merged into the index later and move every entry after them, so a listing opened after the merge
+	// would read some other file. That showed up as random vanilla textures going missing.
 	private IoSupplier<InputStream> supplier(int i) {
-		if (offsets[i] < 0) {
-			return lengths[i] == 0
+		String path = index[i];
+		int off = offsets[i];
+		int len = lengths[i];
+		if (off < 0) {
+			return len == 0
 				? () -> new ByteArrayInputStream(NO_BYTES)
-				: () -> new ByteArrayInputStream(this.read(url(i)));
+				: () -> new ByteArrayInputStream(this.read(url(path)));
 		}
-		return () -> new ByteArrayInputStream(bytesAt(i));
+		return () -> new ByteArrayInputStream(bytesOf(path, off, len));
 	}
 
 	@Nullable

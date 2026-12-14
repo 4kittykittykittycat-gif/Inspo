@@ -155,6 +155,16 @@ return String(v);}
 function toJsStrOrNull(v){
 if(v===null||v===undefined){return null;}
 return toJsStr(v);}
+// [key, value] pairs of any Java map: the facade's storage when it has one, else its entrySet (fastutil's
+// real maps, mod maps).
+function mapPairsAny(rtx,m){
+if(!m){return[];}
+if(Array.isArray(m._entries)){var es0=m._entries,o0=new Array(es0.length);for(var i0=0;i0<es0.length;i0++){o0[i0]=[entryKey(es0[i0]),entryVal(es0[i0])];}return o0;}
+var r=rtx||(activeBridgeCtx&&activeBridgeCtx.rt)||null;
+if(!r||typeof r.invokeInterface!=="function"){return[];}
+var ents=collectIterable(r.invokeInterface(m,_JU+"Map","entrySet","()Ljava/util/Set;",[]),r),out=new Array(ents.length);
+for(var i=0;i<ents.length;i++){out[i]=[r.invokeInterface(ents[i],_JU+"Map$Entry","getKey","()Ljava/lang/Object;",[]),r.invokeInterface(ents[i],_JU+"Map$Entry","getValue","()Ljava/lang/Object;",[])];}
+return out;}
 function collectIterable(src,rtOpt){
 if(!src){return[];}
 if(Array.isArray(src)){return src.slice();}
@@ -278,10 +288,247 @@ if(obj instanceof Int32Array){return "[I";}
 if(obj instanceof Float32Array){return "[F";}
 if(obj instanceof Float64Array){return "[D";}
 return _JL+"Object";}
+function jfmtD(n){var v=toNum(n);var r=_fmtRt;return r&&typeof r.jvmToString==="function"?r.jvmToString(v,"D"):String(v);}
+function jfmtF(n){var v=toNum(n);var r=_fmtRt;return r&&typeof r.jvmToString==="function"?r.jvmToString(v,"F"):String(v);}
+var _fmtRt=null;
+// JDigest: exact MD5/SHA-1/SHA-2/SHA-3/HMAC/CRC32/CRC32C/Adler32/Murmur3/SipHash
+var JDigest=(function(){
+var M64=(1n<<64n)-1n;
+function u8(b){if(b instanceof Uint8Array)return b;var n=b?b.length:0,o=new Uint8Array(n);for(var i=0;i<n;i++)o[i]=b[i]&0xff;return o;}
+function rotl(x,n){return(x<<n)|(x>>>(32-n));}
+function rotr(x,n){return(x>>>n)|(x<<(32-n));}
+function r64r(x,n){return((x>>n)|(x<<(64n-n)))&M64;}
+function r64l(x,n){if(n===0)return x;var b=BigInt(n);return((x<<b)|(x>>(64n-b)))&M64;}
+var MD5K=null,MD5S=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
+function md5(m){
+m=u8(m);
+if(!MD5K){MD5K=new Int32Array(64);for(var q=0;q<64;q++)MD5K[q]=Math.floor(Math.abs(Math.sin(q+1))*4294967296)|0;}
+var n=m.length,nb=((n+8)>>>6)+1,x=new Int32Array(nb*16),i;
+for(i=0;i<n;i++)x[i>>2]|=m[i]<<((i&3)<<3);
+x[n>>2]|=0x80<<((n&3)<<3);
+x[nb*16-2]=(n*8)|0;x[nb*16-1]=Math.floor(n/536870912)|0;
+var a=0x67452301,b=-271733879,c=-1732584194,d=271733878;
+for(var o=0;o<x.length;o+=16){
+var A=a,B=b,C=c,D=d;
+for(var j=0;j<64;j++){
+var f,g,r=j>>4;
+if(r===0){f=(B&C)|(~B&D);g=j;}
+else if(r===1){f=(D&B)|(~D&C);g=(5*j+1)&15;}
+else if(r===2){f=B^C^D;g=(3*j+5)&15;}
+else{f=C^(B|~D);g=(7*j)&15;}
+var t=D;D=C;C=B;
+B=(B+rotl((A+f+MD5K[j]+x[o+g])|0,MD5S[(r<<2)|(j&3)]))|0;
+A=t;}
+a=(a+A)|0;b=(b+B)|0;c=(c+C)|0;d=(d+D)|0;}
+var out=new Uint8Array(16),hs=[a,b,c,d];
+for(i=0;i<16;i++)out[i]=(hs[i>>2]>>>((i&3)<<3))&0xff;
+return out;}
+function bePad(m){
+var n=m.length,nb=((n+8)>>>6)+1,w=new Int32Array(nb*16),i;
+for(i=0;i<n;i++)w[i>>2]|=m[i]<<(24-((i&3)<<3));
+w[n>>2]|=0x80<<(24-((n&3)<<3));
+w[nb*16-1]=(n*8)|0;w[nb*16-2]=Math.floor(n/536870912)|0;
+return w;}
+function beOut(hs,len){var out=new Uint8Array(len);for(var i=0;i<len;i++)out[i]=(hs[i>>2]>>>(24-((i&3)<<3)))&0xff;return out;}
+function sha1(m){
+var w=bePad(u8(m)),W=new Int32Array(80);
+var h0=0x67452301,h1=-271733879,h2=-1732584194,h3=271733878,h4=-1009589776;
+for(var o=0;o<w.length;o+=16){
+var t;
+for(t=0;t<16;t++)W[t]=w[o+t];
+for(;t<80;t++)W[t]=rotl(W[t-3]^W[t-8]^W[t-14]^W[t-16],1);
+var a=h0,b=h1,c=h2,d=h3,e=h4;
+for(t=0;t<80;t++){
+var f,k;
+if(t<20){f=(b&c)|(~b&d);k=0x5A827999;}
+else if(t<40){f=b^c^d;k=0x6ED9EBA1;}
+else if(t<60){f=(b&c)|(b&d)|(c&d);k=-1894007588;}
+else{f=b^c^d;k=-899497514;}
+var tmp=(rotl(a,5)+f+e+k+W[t])|0;
+e=d;d=c;c=rotl(b,30);b=a;a=tmp;}
+h0=(h0+a)|0;h1=(h1+b)|0;h2=(h2+c)|0;h3=(h3+d)|0;h4=(h4+e)|0;}
+return beOut([h0,h1,h2,h3,h4],20);}
+// round constants and initial values derived exactly from prime roots (BigInt integer roots)
+var PR=null;
+function primes(n){if(PR&&PR.length>=n)return PR;var p=[],x=2;while(p.length<n){var ok=true;for(var i=0;i<p.length&&p[i]*p[i]<=x;i++){if(x%p[i]===0){ok=false;break;}}if(ok)p.push(x);x++;}PR=p;return p;}
+function iroot(N,k){
+var K=BigInt(k),K1=K-1n;
+var x=BigInt(Math.ceil(Math.pow(Number(N),1/k)*(1+1e-9)))+2n;
+for(;;){var y=(K1*x+N/(x**K1))/K;if(y>=x)break;x=y;}
+while(x**K>N)x--;
+while((x+1n)**K<=N)x++;
+return x;}
+var K256=null,H256=null,H224=null,K512=null,H512=null,H384=null;
+function init256(){
+var p=primes(80);
+K256=new Int32Array(64);for(var i=0;i<64;i++)K256[i]=Number(iroot(BigInt(p[i])<<96n,3)&0xffffffffn)|0;
+H256=new Int32Array(8);H224=new Int32Array(8);
+for(i=0;i<8;i++){H256[i]=Number(iroot(BigInt(p[i])<<64n,2)&0xffffffffn)|0;H224[i]=Number(iroot(BigInt(p[i+8])<<128n,2)&0xffffffffn)|0;}}
+function init512(){
+var p=primes(80);
+K512=new Array(80);for(var i=0;i<80;i++)K512[i]=iroot(BigInt(p[i])<<192n,3)&M64;
+H512=new Array(8);H384=new Array(8);
+for(i=0;i<8;i++){H512[i]=iroot(BigInt(p[i])<<128n,2)&M64;H384[i]=iroot(BigInt(p[i+8])<<128n,2)&M64;}}
+function sha256(m,is224){
+if(!K256)init256();
+var w=bePad(u8(m)),W=new Int32Array(64),H=(is224?H224:H256).slice();
+for(var o=0;o<w.length;o+=16){
+var t;
+for(t=0;t<16;t++)W[t]=w[o+t];
+for(;t<64;t++){var x=W[t-15],y=W[t-2];W[t]=((rotr(x,7)^rotr(x,18)^(x>>>3))+W[t-7]+(rotr(y,17)^rotr(y,19)^(y>>>10))+W[t-16])|0;}
+var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+for(t=0;t<64;t++){
+var t1=(h+(rotr(e,6)^rotr(e,11)^rotr(e,25))+((e&f)^(~e&g))+K256[t]+W[t])|0;
+var t2=((rotr(a,2)^rotr(a,13)^rotr(a,22))+((a&b)^(a&c)^(b&c)))|0;
+h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}
+H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0;}
+return beOut(H,is224?28:32);}
+function sha512(m,outLen){
+if(!K512)init512();
+m=u8(m);
+var n=m.length,nb=Math.floor((n+16)/128)+1,buf=new Uint8Array(nb*128),i,t;
+buf.set(m);buf[n]=0x80;
+var bits=BigInt(n)*8n;
+for(i=0;i<16;i++)buf[nb*128-1-i]=Number((bits>>BigInt(8*i))&0xffn);
+var H=(outLen===48?H384:H512).slice(),W=new Array(80),dv=new DataView(buf.buffer);
+for(var o=0;o<buf.length;o+=128){
+for(t=0;t<16;t++)W[t]=dv.getBigUint64(o+t*8);
+for(t=16;t<80;t++){var x=W[t-15],y=W[t-2];W[t]=((r64r(x,1n)^r64r(x,8n)^(x>>7n))+W[t-7]+(r64r(y,19n)^r64r(y,61n)^(y>>6n))+W[t-16])&M64;}
+var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+for(t=0;t<80;t++){
+var t1=(h+(r64r(e,14n)^r64r(e,18n)^r64r(e,41n))+((e&f)^((~e&M64)&g))+K512[t]+W[t])&M64;
+var t2=((r64r(a,28n)^r64r(a,34n)^r64r(a,39n))+((a&b)^(a&c)^(b&c)))&M64;
+h=g;g=f;f=e;e=(d+t1)&M64;d=c;c=b;b=a;a=(t1+t2)&M64;}
+H[0]=(H[0]+a)&M64;H[1]=(H[1]+b)&M64;H[2]=(H[2]+c)&M64;H[3]=(H[3]+d)&M64;H[4]=(H[4]+e)&M64;H[5]=(H[5]+f)&M64;H[6]=(H[6]+g)&M64;H[7]=(H[7]+h)&M64;}
+var out=new Uint8Array(outLen);
+for(i=0;i<outLen;i++)out[i]=Number((H[i>>3]>>BigInt(56-8*(i&7)))&0xffn);
+return out;}
+var KRC=null,KROT=null;
+function initKeccak(){
+KRC=[];var R=1,i,j;
+for(i=0;i<24;i++){var rc=0n;for(j=0;j<7;j++){if(R&1)rc^=1n<<BigInt((1<<j)-1);R=(R&0x80)?((R<<1)^0x71)&0xff:(R<<1)&0xff;}KRC.push(rc);}
+KROT=new Array(25).fill(0);var x=1,y=0;
+for(var t=0;t<24;t++){KROT[x+5*y]=((t+1)*(t+2)/2)%64;var nx=y,ny=(2*x+3*y)%5;x=nx;y=ny;}}
+function keccakF(A){
+var C=new Array(5),B=new Array(25),x,y,D;
+for(var r=0;r<24;r++){
+for(x=0;x<5;x++)C[x]=A[x]^A[x+5]^A[x+10]^A[x+15]^A[x+20];
+for(x=0;x<5;x++){D=C[(x+4)%5]^r64l(C[(x+1)%5],1);for(y=0;y<25;y+=5)A[y+x]^=D;}
+for(x=0;x<5;x++)for(y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=r64l(A[x+5*y],KROT[x+5*y]);
+for(x=0;x<5;x++)for(y=0;y<5;y++)A[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&M64)&B[(x+2)%5+5*y]);
+A[0]^=KRC[r];}}
+function sha3(m,outLen){
+if(!KRC)initKeccak();
+m=u8(m);
+var rate=200-2*outLen,n=m.length,p=new Uint8Array((Math.floor(n/rate)+1)*rate),i;
+p.set(m);p[n]^=0x06;p[p.length-1]^=0x80;
+var A=new Array(25).fill(0n),dv=new DataView(p.buffer);
+for(var o=0;o<p.length;o+=rate){for(i=0;i<rate/8;i++)A[i]^=dv.getBigUint64(o+i*8,true);keccakF(A);}
+var out=new Uint8Array(outLen);
+for(i=0;i<outLen;i++)out[i]=Number((A[i>>3]>>BigInt(8*(i&7)))&0xffn);
+return out;}
+var CRC_T=null,CRCC_T=null;
+function crcTable(poly){var t=new Int32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(poly^(c>>>1)):(c>>>1);t[n]=c;}return t;}
+function crcRun(T,m,init,off,len){var c=~(init|0);for(var i=off,e=off+len;i<e;i++)c=T[(c^m[i])&0xff]^(c>>>8);return(~c)>>>0;}
+function crc32(m,init,off,len){if(!CRC_T)CRC_T=crcTable(0xEDB88320|0);m=u8(m);return crcRun(CRC_T,m,init||0,off||0,len===undefined?m.length-(off||0):len);}
+function crc32c(m,init,off,len){if(!CRCC_T)CRCC_T=crcTable(0x82F63B78|0);m=u8(m);return crcRun(CRCC_T,m,init||0,off||0,len===undefined?m.length-(off||0):len);}
+function adler32(m,init,off,len){
+m=u8(m);off=off||0;if(len===undefined)len=m.length-off;
+var v=init===undefined?1:init>>>0,a=v&0xffff,b=v>>>16,i=off,e=off+len;
+while(i<e){var stop=Math.min(e,i+5552);for(;i<stop;i++){a+=m[i];b+=a;}a%=65521;b%=65521;}
+return((b<<16)|a)>>>0;}
+function murmur3_32(m,seed){
+m=u8(m);
+var h=seed|0,len=m.length,i=0,k;
+while(i+4<=len){
+k=m[i]|(m[i+1]<<8)|(m[i+2]<<16)|(m[i+3]<<24);
+k=Math.imul(k,0xcc9e2d51);k=rotl(k,15);k=Math.imul(k,0x1b873593);
+h^=k;h=rotl(h,13);h=(Math.imul(h,5)+0xe6546b64)|0;
+i+=4;}
+var k1=0,rem=len&3;
+if(rem===3)k1^=m[i+2]<<16;
+if(rem>=2)k1^=m[i+1]<<8;
+if(rem>=1){k1^=m[i];k1=Math.imul(k1,0xcc9e2d51);k1=rotl(k1,15);k1=Math.imul(k1,0x1b873593);h^=k1;}
+h^=len;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;
+return h|0;}
+function fmix64(k){k^=k>>33n;k=(k*0xff51afd7ed558ccdn)&M64;k^=k>>33n;k=(k*0xc4ceb9fe1a85ec53n)&M64;k^=k>>33n;return k;}
+function murmur3_128(m,seed){
+m=u8(m);
+var h1=BigInt.asUintN(64,BigInt(seed|0)),h2=h1,c1=0x87c37b91114253d5n,c2=0x4cf5ad432745937fn,n=m.length,dv=new DataView(m.buffer,m.byteOffset,m.byteLength),i=0,j;
+for(;i+16<=n;i+=16){
+var k1=dv.getBigUint64(i,true),k2=dv.getBigUint64(i+8,true);
+k1=(k1*c1)&M64;k1=r64l(k1,31);k1=(k1*c2)&M64;h1^=k1;
+h1=r64l(h1,27);h1=(h1+h2)&M64;h1=(h1*5n+0x52dce729n)&M64;
+k2=(k2*c2)&M64;k2=r64l(k2,33);k2=(k2*c1)&M64;h2^=k2;
+h2=r64l(h2,31);h2=(h2+h1)&M64;h2=(h2*5n+0x38495ab5n)&M64;}
+var rem=n-i;
+if(rem>0){
+var t1=0n,t2=0n;
+for(j=rem-1;j>=8;j--)t2=(t2<<8n)|BigInt(m[i+j]);
+for(j=Math.min(rem,8)-1;j>=0;j--)t1=(t1<<8n)|BigInt(m[i+j]);
+t2=(t2*c2)&M64;t2=r64l(t2,33);t2=(t2*c1)&M64;h2^=t2;
+t1=(t1*c1)&M64;t1=r64l(t1,31);t1=(t1*c2)&M64;h1^=t1;}
+h1^=BigInt(n);h2^=BigInt(n);
+h1=(h1+h2)&M64;h2=(h2+h1)&M64;
+h1=fmix64(h1);h2=fmix64(h2);
+h1=(h1+h2)&M64;h2=(h2+h1)&M64;
+var out=new Uint8Array(16),odv=new DataView(out.buffer);odv.setBigUint64(0,h1,true);odv.setBigUint64(8,h2,true);
+return out;}
+// SipHash-2-4 (Guava Hashing.sipHash24 default key 0x0706050403020100 / 0x0f0e0d0c0b0a0908)
+function sipHash24(m,k0,k1){
+m=u8(m);
+var v0=0x736f6d6570736575n^k0,v1=0x646f72616e646f6dn^k1,v2=0x6c7967656e657261n^k0,v3=0x7465646279746573n^k1;
+function round(){v0=(v0+v1)&M64;v1=r64l(v1,13);v1^=v0;v0=r64l(v0,32);v2=(v2+v3)&M64;v3=r64l(v3,16);v3^=v2;v0=(v0+v3)&M64;v3=r64l(v3,21);v3^=v0;v2=(v2+v1)&M64;v1=r64l(v1,17);v1^=v2;v2=r64l(v2,32);}
+var n=m.length,dv=new DataView(m.buffer,m.byteOffset,m.byteLength),i=0;
+for(;i+8<=n;i+=8){var mi=dv.getBigUint64(i,true);v3^=mi;round();round();v0^=mi;}
+var last=BigInt(n&0xff)<<56n;
+for(var j=n-i-1;j>=0;j--)last|=BigInt(m[i+j])<<BigInt(8*j);
+v3^=last;round();round();v0^=last;
+v2^=0xffn;round();round();round();round();
+return(v0^v1^v2^v3)&M64;}
+function hex(b){var s="";for(var i=0;i<b.length;i++)s+=((b[i]&0xff)<0x10?"0":"")+(b[i]&0xff).toString(16);return s;}
+function norm(alg){return String(alg||"").toUpperCase().replace(/_/g,"-");}
+var LEN={"MD5":16,"SHA-1":20,"SHA1":20,"SHA":20,"SHA-224":28,"SHA-256":32,"SHA-384":48,"SHA-512":64,"SHA3-224":28,"SHA3-256":32,"SHA3-384":48,"SHA3-512":64};
+function lengthOf(alg){var a=norm(alg);return Object.prototype.hasOwnProperty.call(LEN,a)?LEN[a]:-1;}
+function digest(alg,m){
+var a=norm(alg);
+switch(a){
+case"MD5":return md5(m);
+case"SHA-1":case"SHA1":case"SHA":return sha1(m);
+case"SHA-224":return sha256(m,true);
+case"SHA-256":return sha256(m,false);
+case"SHA-384":return sha512(m,48);
+case"SHA-512":return sha512(m,64);
+case"SHA3-224":return sha3(m,28);
+case"SHA3-256":return sha3(m,32);
+case"SHA3-384":return sha3(m,48);
+case"SHA3-512":return sha3(m,64);}
+return null;}
+var HBS={"MD5":64,"SHA-1":64,"SHA-224":64,"SHA-256":64,"SHA-384":128,"SHA-512":128,"SHA3-224":144,"SHA3-256":136,"SHA3-384":104,"SHA3-512":72};
+function hmac(alg,key,m){
+var a=canonical(alg),bs=HBS[a]||64,i;
+key=u8(key);if(key.length>bs)key=digest(a,key);
+var ip=new Uint8Array(bs),op=new Uint8Array(bs);
+for(i=0;i<bs;i++){var kb=i<key.length?key[i]:0;ip[i]=kb^0x36;op[i]=kb^0x5c;}
+m=u8(m);
+var inner=new Uint8Array(bs+m.length);inner.set(ip);inner.set(m,bs);
+var ih=digest(a,inner),outer=new Uint8Array(bs+ih.length);outer.set(op);outer.set(ih,bs);
+return digest(a,outer);}
+function canonical(alg){var a=norm(alg);return(a==="SHA1"||a==="SHA")?"SHA-1":a;}
+return{md5:md5,sha1:sha1,sha256:sha256,sha512:sha512,sha3:sha3,crc32:crc32,crc32c:crc32c,adler32:adler32,murmur3_32:murmur3_32,murmur3_128:murmur3_128,sipHash24:sipHash24,digest:digest,hmac:hmac,lengthOf:lengthOf,canonical:canonical,hex:hex,u8:u8};})();
+// end JDigest
+var _bcObjCache=new Map();
+function isBytecodeObj(rt,a){
+var c=a.__cls;
+if(!c||!rt||!rt.definedClasses||typeof rt.invokeVirtual!=="function"){return false;}
+var r=_bcObjCache.get(c);
+if(r===undefined){r=!!rt.definedClasses.has(c);_bcObjCache.set(c,r);}
+return r;}
 function javaEquals(rt,a,b){
 if(a===b){return true;}
 if(a===null||a===undefined||b===null||b===undefined){return false;}
 if(isJavaString(a)&&isJavaString(b)){return toJsStr(a)===toJsStr(b);}
+if(typeof a==="object"&&isBytecodeObj(rt,a)){return!!rt.invokeVirtual(a,"equals",_DOZ,[b]);}
 if(typeof a==="object"&&typeof a.equals==="function"){
 try{return!!a.equals(b);}catch(e){}}
 if(rt&&typeof a==="object"&&(a.__cls||a.__class||a.$class)){
@@ -292,6 +539,7 @@ return false;}
 function javaHashCode(rt,a){
 if(a===null||a===undefined){return 0;}
 if(isJavaString(a)){return javaStringHash(toJsStr(a));}
+if(typeof a==="object"&&isBytecodeObj(rt,a)){return toInt(rt.invokeVirtual(a,"hashCode","()I",[]));}
 if(typeof a==="object"&&typeof a.hashCode==="function"){
 try{return toInt(a.hashCode());}catch(e){}}
 if(rt&&typeof a==="object"&&(a.__cls||a.__class||a.$class)){
@@ -302,6 +550,7 @@ return getIdentityHash(a);}
 function javaToString(rt,a){
 if(a===null||a===undefined){return "null";}
 if(isJavaString(a)){return toJsStr(a);}
+if(typeof a==="object"&&isBytecodeObj(rt,a)){return toJsStr(rt.invokeVirtual(a,"toString","()Ljava/lang/String;",[]));}
 if(typeof a==="object"&&typeof a.toString==="function"&&a.toString!==Object.prototype.toString){
 try{var tsRaw=toJsStr(a.toString());if(tsRaw!=="[object Object]"||!(a.__cls||a.__class||a.$class)){return tsRaw;}}catch(e){}}
 if(rt&&typeof a==="object"&&(a.__cls||a.__class||a.$class)){
@@ -318,6 +567,7 @@ if(typeof a==="bigint"&&typeof b==="bigint"){return a<b?-1:(a>b?1:0);}
 if(isJavaString(a)&&isJavaString(b)){
 var sa=toJsStr(a),sb=toJsStr(b);
 return sa<sb?-1:(sa>sb?1:0);}
+if(typeof a==="object"&&isBytecodeObj(rt,a)&&typeof rt.invokeInterface==="function"){return toInt(rt.invokeInterface(a,_JL+"Comparable","compareTo","(Ljava/lang/Object;)I",[b]));}
 if(typeof a==="object"&&typeof a.compareTo==="function"){
 return toInt(a.compareTo(b));}
 if(rt&&typeof rt.invokeInterface==="function"&&typeof a==="object"&&(a.__cls||a.__class||a.$class)){
@@ -611,9 +861,15 @@ if(typeof v.value==="bigint"){return BigInt.asIntN(64,v.value);}}
 if(typeof v==="string"){var ts=v.trim();if(/^[+-]?\d+$/.test(ts)){return BigInt.asIntN(64,BigInt(ts));}}
 var n=toNum(v);
 return isFinite(n)?BigInt.asIntN(64,BigInt(Math.trunc(n))):BigInt(0);}
+// A bytecode collection with no facade storage (fastutil's real classes, a mod's own AbstractList or
+// AbstractMap) is read through its own methods; giving it an empty array would hide its contents.
+function isForeignBytecodeColl(self){
+var r=activeBridgeCtx&&activeBridgeCtx.rt;
+return!!(r&&self&&typeof self.__cls==="string"&&r.definedClasses&&r.definedClasses.has(self.__cls));}
 function mapEntries(self){
 var es=self._entries;
 if(Array.isArray(es)){return es;}
+if(isForeignBytecodeColl(self)){return mapPairsAny(null,self);}
 es=[];
 self._entries=es;
 return es;}
@@ -652,6 +908,9 @@ var idbInitStarted=false;
 var idbReady=false;
 var pendingIdbOps=[];
 var workerRelayHost=null;
+// With an engine that runs the game's own classes, the game's file system is the store: see attachEngine.
+var engineFs=null;
+var carryPending=false;
 var utf8Enc=typeof TextEncoder==="function"?new TextEncoder():null;
 var utf8Dec=typeof TextDecoder==="function"?new TextDecoder("utf-8"):null;
 try{
@@ -735,7 +994,8 @@ dirsCache=null;}}catch(_eDp){}}else if(ck&&typeof cv==="string"&&!isBlockedVfsPa
 memFiles[ck]=cv;}
 c.continue();}else{
 idbReady=true;
-flushPendingIdb();}};
+flushPendingIdb();
+if(carryPending){carryOver();}}};
 curReq.onerror=function(){idbReady=true;flushPendingIdb();};}catch(_eHyd){
 idbReady=true;flushPendingIdb();}};}catch(_eOpen){
 settled=true;clearTm();idbFailed=true;pendingIdbOps.length=0;}}
@@ -760,6 +1020,12 @@ set["/config/mods"]=true;
 set["/logs"]=true;
 set["/saves"]=true;
 set["/resourcepacks"]=true;
+// The rest of a game directory's standard folders, so Files.list on them (a mod scanning mods/ for
+// add-on packs) finds an empty folder instead of NoSuchFileException.
+set["/mods"]=true;
+set["/shaderpacks"]=true;
+set["/screenshots"]=true;
+set["/defaultconfigs"]=true;
 if(lsAvailable){
 try{
 var raw=root.localStorage.getItem(FS_DIRS_KEY);
@@ -876,10 +1142,36 @@ queueIdbOp(norm,null,true);
 if(idbFailed&&workerRelayHost){relayWorkerVfsWrite(norm,null);}
 if(lsAvailable){
 try{root.localStorage.removeItem(FS_PREFIX+norm);}catch(e){}}}
+// Settings that mods wrote into this store before the game's file system was theirs go over once, where the game
+// has no file of that name. The jars and the names kept from mods stay.
+function carryOver(){
+carryPending=false;
+if(!engineFs){return;}
+for(var k in memFiles){
+if(k.indexOf("/config/")!==0||k.indexOf("/config/mods/")===0||isBlockedVfsPathEarly(k)){continue;}
+try{
+var raw=memFiles[k];
+if(typeof raw!=="string"||engineFs.kind(k)!==0){continue;}
+var cb=raw.indexOf("b64:")===0?base64ToBytes(raw.slice(4)):encodeUtf8(raw.indexOf("utf8:")===0?raw.slice(5):raw);
+if(cb){engineFs.write(k,cb,false);}}catch(_eCo){}}}
+function engineWrite(norm,u8,append){
+var r=engineFs.write(norm,u8,append);
+if(r<0){engineFs.fail(norm);}
+return r===1;}
 return{
 normalize:normalizePath,
 encodeUtf8:encodeUtf8,
 decodeUtf8:decodeUtf8,
+// ops: {kind, read, write, list, mkdirs, remove, move, size, modified, owned, fail} over the game's file system.
+// The paths kept from mods are refused here before the engine is asked, and by the engine again.
+attachEngine(ops){
+engineFs=ops||null;
+if(!engineFs){return;}
+var std=["/config","/logs","/mods","/shaderpacks","/screenshots","/defaultconfigs"];
+for(var si=0;si<std.length;si++){
+try{if(engineFs.kind(std[si])===0){engineFs.mkdirs(std[si]);}}catch(_eStd){}}
+if(idbReady){carryOver();}else if(!idbFailed){carryPending=true;}},
+hasEngine(){return engineFs!==null;},
 isIdbReady(){return idbReady;},
 isIdbAvailable(){return!idbFailed;},
 attachWorkerHost(host){
@@ -900,16 +1192,24 @@ if(typeof v==="string"){memFiles[p]=v;ensureParents(p);n++;}}
 return n;},
 isDirectory(p){
 var norm=normalizePath(p);
+if(engineFs){return!isBlockedVfsPath(norm)&&engineFs.kind(norm)===2;}
 var dirs=loadDirs();
 return!!dirs[norm];},
 isFile(p){
 var norm=normalizePath(p);
+if(engineFs){return!isBlockedVfsPath(norm)&&engineFs.kind(norm)===1;}
 return rawGet(norm)!==null;},
 exists(p){
 var norm=normalizePath(p);
+if(engineFs){return!isBlockedVfsPath(norm)&&engineFs.kind(norm)!==0;}
 return rawGet(norm)!==null||!!loadDirs()[norm];},
 mkdirs(p){
 var norm=normalizePath(p);
+if(engineFs){
+if(isBlockedVfsPath(norm)){recordAuthBlock("vfs",norm,"blocked write");return false;}
+var mr=engineFs.mkdirs(norm);
+if(mr<0){engineFs.fail(norm);}
+return mr===1;}
 var dirs=loadDirs();
 var parts=norm.split("/").filter(Boolean);
 var cur="";
@@ -920,6 +1220,9 @@ saveDirs(dirs);
 return true;},
 readString(p){
 var norm=normalizePath(p);
+if(engineFs){
+var eb=isBlockedVfsPath(norm)?null:engineFs.read(norm);
+return eb===null?null:decodeUtf8(eb);}
 var raw=rawGet(norm);
 if(raw===null){return null;}
 if(raw.indexOf("utf8:")===0){return raw.slice(5);}
@@ -928,14 +1231,16 @@ return raw;},
 writeString(p,text,append){
 var norm=normalizePath(p);
 if(isBlockedVfsPath(norm)){recordAuthBlock("vfs",norm,"blocked write");return;}
-ensureParents(norm);
 var content=String(text==null?"":text);
+if(engineFs){engineWrite(norm,encodeUtf8(content),!!append);return;}
+ensureParents(norm);
 if(append){
 var existing=this.readString(norm);
 if(existing!==null){content=existing+content;}}
 rawSet(norm,"utf8:"+content);},
 readBytes(p){
 var norm=normalizePath(p);
+if(engineFs){return isBlockedVfsPath(norm)?null:engineFs.read(norm);}
 var raw=rawGet(norm);
 if(raw===null){return null;}
 if(raw.indexOf("b64:")===0){return base64ToBytes(raw.slice(4));}
@@ -944,10 +1249,11 @@ return encodeUtf8(raw);},
 writeBytes(p,bytes,append){
 var norm=normalizePath(p);
 if(isBlockedVfsPath(norm)){recordAuthBlock("vfs",norm,"blocked write");return;}
-ensureParents(norm);
 var src=unwrapArray(bytes)||new Uint8Array(0);
 var u8=new Uint8Array(src.length);
 for(var i=0;i<src.length;i++){u8[i]=src[i]&0xff;}
+if(engineFs){engineWrite(norm,u8,!!append);return;}
+ensureParents(norm);
 if(append){
 var prev=this.readBytes(norm);
 if(prev&&prev.length){
@@ -958,6 +1264,11 @@ u8=merged;}}
 rawSet(norm,"b64:"+bytesToBase64(u8));},
 deleteEntry(p){
 var norm=normalizePath(p);
+if(engineFs){
+if(isBlockedVfsPath(norm)){return false;}
+var dr=engineFs.remove(norm);
+if(dr<0){engineFs.fail(norm);}
+return dr===1;}
 if(rawGet(norm)!==null){
 rawRemove(norm);
 return true;}
@@ -967,8 +1278,42 @@ delete dirs[norm];
 saveDirs(dirs);
 return true;}
 return false;},
+renameRaw(from,to){
+var a=normalizePath(from),b=normalizePath(to);
+if(engineFs){
+if(isBlockedVfsPath(a)||isBlockedVfsPath(b)){recordAuthBlock("vfs",b,"blocked write");return false;}
+var rr=engineFs.move(a,b);
+if(rr<0){engineFs.fail(b);}
+return rr===1;}
+var raw=rawGet(a);
+if(raw===null){return false;}
+if(isBlockedVfsPath(b)){recordAuthBlock("vfs",b,"blocked write");return false;}
+ensureParents(b);
+rawSet(b,raw);
+if(a!==b){rawRemove(a);}
+return true;},
+copyRaw(from,to){
+var a=normalizePath(from),b=normalizePath(to);
+if(engineFs){
+if(isBlockedVfsPath(a)||isBlockedVfsPath(b)){recordAuthBlock("vfs",b,"blocked write");return false;}
+var cb=engineFs.kind(a)===1?engineFs.read(a):null;
+if(cb===null){return false;}
+return engineWrite(b,cb,false);}
+var raw=rawGet(a);
+if(raw===null){return false;}
+if(isBlockedVfsPath(b)){recordAuthBlock("vfs",b,"blocked write");return false;}
+ensureParents(b);
+rawSet(b,raw);
+return true;},
 list(dirPath){
 var norm=normalizePath(dirPath);
+if(engineFs){
+if(isBlockedVfsPath(norm)){return[];}
+var el=engineFs.list(norm);
+if(el===null){return[];}
+var eo=[];
+for(var ei=0;ei<el.length;ei++){if(el[ei]&&!isBlockedVfsPath(el[ei])){eo.push(el[ei]);}}
+return eo.sort();}
 var prefix=norm==="/"?"/":norm+"/";
 var seen=Object.create(null);
 var allPaths=Object.keys(memFiles).concat(Object.keys(loadDirs()));
@@ -1128,25 +1473,13 @@ if(up>=49&&up<=57){return 30+(up-49);}
 if(up===48){return 39;}
 if(k===" "){return 44;}}
 return-1;}
+// InputConstants.Type's name table as 26.3 builds it (Type.addKey): KEYBOARD codes are SDL scancodes,
+// MOUSE codes SDL buttons. Type.getOrCreate names any other code "<prefix>.<code>".
+var VANILLA_KEYBOARD_NAMES={0:"unknown",4:"a",5:"b",6:"c",7:"d",8:"e",9:"f",10:"g",11:"h",12:"i",13:"j",14:"k",15:"l",16:"m",17:"n",18:"o",19:"p",20:"q",21:"r",22:"s",23:"t",24:"u",25:"v",26:"w",27:"x",28:"y",29:"z",30:"1",31:"2",32:"3",33:"4",34:"5",35:"6",36:"7",37:"8",38:"9",39:"0",40:"enter",41:"escape",42:"backspace",43:"tab",44:"space",45:"minus",46:"equal",47:"left.bracket",48:"right.bracket",49:"backslash",50:"world.2",51:"semicolon",52:"apostrophe",53:"grave.accent",54:"comma",55:"period",56:"slash",57:"caps.lock",58:"f1",59:"f2",60:"f3",61:"f4",62:"f5",63:"f6",64:"f7",65:"f8",66:"f9",67:"f10",68:"f11",69:"f12",70:"print.screen",71:"scroll.lock",72:"pause",73:"insert",74:"home",75:"page.up",76:"delete",77:"end",78:"page.down",79:"right",80:"left",81:"down",82:"up",83:"num.lock",84:"keypad.divide",85:"keypad.multiply",86:"keypad.subtract",87:"keypad.add",88:"keypad.enter",89:"keypad.1",90:"keypad.2",91:"keypad.3",92:"keypad.4",93:"keypad.5",94:"keypad.6",95:"keypad.7",96:"keypad.8",97:"keypad.9",98:"keypad.0",99:"keypad.period",100:"world.1",101:"application",102:"power",103:"keypad.equal",104:"f13",105:"f14",106:"f15",107:"f16",108:"f17",109:"f18",110:"f19",111:"f20",112:"f21",113:"f22",114:"f23",115:"f24",116:"execute",117:"help",118:"menu",119:"select",120:"stop",121:"again",122:"undo",123:"cut",124:"copy",125:"paste",126:"find",127:"mute",128:"volume.up",129:"volume.down",133:"keypad.comma",134:"keypad.equals.as400",135:"international1",136:"international2",137:"international3",138:"international4",139:"international5",140:"international6",141:"international7",142:"international8",143:"international9",144:"lang1",145:"lang2",146:"lang3",147:"lang4",148:"lang5",149:"lang6",150:"lang7",151:"lang8",152:"lang9",153:"alternate.erase",154:"sys.req",155:"cancel",156:"clear",157:"prior",158:"enter2",159:"separator",160:"out",161:"oper",162:"clear.again",163:"crsel",164:"exsel",176:"keypad.00",177:"keypad.000",178:"thousands.separator",179:"decimal.separator",180:"currency.unit",181:"currency.subunit",182:"keypad.left.parenthesis",183:"keypad.right.parenthesis",184:"keypad.left.brace",185:"keypad.right.brace",186:"keypad.tab",187:"keypad.backspace",188:"keypad.a",189:"keypad.b",190:"keypad.c",191:"keypad.d",192:"keypad.e",193:"keypad.f",194:"keypad.xor",195:"keypad.power",196:"keypad.percent",197:"keypad.less",198:"keypad.greater",199:"keypad.ampersand",200:"keypad.double.ampersand",201:"keypad.vertical.bar",202:"keypad.double.vertical.bar",203:"keypad.colon",204:"keypad.hash",205:"keypad.space",206:"keypad.at",207:"keypad.exclamation",208:"keypad.memory.store",209:"keypad.memory.recall",210:"keypad.memory.clear",211:"keypad.memory.add",212:"keypad.memory.subtract",213:"keypad.memory.multiply",214:"keypad.memory.divide",215:"keypad.plus.minus",216:"keypad.clear",217:"keypad.clear.entry",218:"keypad.binary",219:"keypad.octal",220:"keypad.decimal",221:"keypad.hexadecimal",224:"left.control",225:"left.shift",226:"left.alt",227:"left.win",228:"right.control",229:"right.shift",230:"right.alt",231:"right.win",257:"mode",258:"sleep",259:"wake",260:"channel.up",261:"channel.down",262:"media.play",263:"media.pause",264:"media.record",265:"media.fast.forward",266:"media.rewind",267:"media.next.track",268:"media.previous.track",269:"media.stop",270:"media.eject",271:"media.play.pause",272:"media.select",273:"ac.new",274:"ac.open",275:"ac.close",276:"ac.exit",277:"ac.save",278:"ac.print",279:"ac.properties",280:"ac.search",281:"ac.home",282:"ac.back",283:"ac.forward",284:"ac.stop",285:"ac.refresh",286:"ac.bookmarks",287:"soft.left",288:"soft.right",289:"call",290:"end.call"};
+var VANILLA_MOUSE_NAMES={1:"left",3:"right",2:"middle",4:"4",5:"5",6:"6",7:"7",8:"8"};
 function sdlKeyName(code){
-if(code>=4&&code<=29){return "key.keyboard."+String.fromCharCode(97+(code-4));}
-if(code>=30&&code<=38){return "key.keyboard."+String.fromCharCode(49+(code-30));}
-if(code===39){return "key.keyboard.0";}
-if(code>=58&&code<=69){return "key.keyboard.f"+(code-57);}
-if(code>=89&&code<=97){return "key.keyboard.keypad."+(code-88);}
-if(code>=104&&code<=115){return "key.keyboard.f"+(code-91);}
-var names={
-40:"enter",41:"escape",42:"backspace",43:"tab",44:"space",
-45:"minus",46:"equal",47:"left.bracket",48:"right.bracket",49:"backslash",
-51:"semicolon",52:"apostrophe",53:"grave.accent",54:"comma",55:"period",56:"slash",57:"caps.lock",
-70:"print.screen",71:"scroll.lock",72:"pause",
-73:"insert",74:"home",75:"page.up",76:"delete",77:"end",78:"page.down",
-79:"right",80:"left",81:"down",82:"up",
-83:"num.lock",84:"keypad.divide",85:"keypad.multiply",86:"keypad.subtract",87:"keypad.add",
-88:"keypad.enter",98:"keypad.0",99:"keypad.decimal",101:"menu",103:"keypad.equal",
-224:"left.control",225:"left.shift",226:"left.alt",227:"left.win",
-228:"right.control",229:"right.shift",230:"right.alt",231:"right.win"};
-return "key.keyboard."+(names[code]||"unknown");}
+var c=code|0;
+return _HOP.call(VANILLA_KEYBOARD_NAMES,c)?"key.keyboard."+VANILLA_KEYBOARD_NAMES[c]:"key.keyboard."+c;}
 function domEventToGlfwKey(ev){
 if(!ev){return-1;}
 if(ev.code&&_HOP.call(DOM_CODE_TO_GLFW,ev.code)){
@@ -1183,10 +1516,10 @@ var names={
 344:"right.shift",345:"right.control",346:"right.alt",347:"right.win",348:"menu"};
 return "key.keyboard."+(names[code]||"unknown");}
 function mouseKeyName(code){
-if(code===1||code===0){return "key.mouse.left";}
-if(code===2){return "key.mouse.middle";}
-if(code===3){return "key.mouse.right";}
-return code>=1?("key.mouse."+code):"key.keyboard.unknown";}
+var c=code|0;
+return _HOP.call(VANILLA_MOUSE_NAMES,c)?"key.mouse."+VANILLA_MOUSE_NAMES[c]:"key.mouse."+c;}
+// SDL mouse button (1 left, 2 middle, 3 right, 4+ extra) to the GLFW-ordered index mouseDownBits uses.
+function sdlMouseButtonBit(code){var c=code|0;return c===1?0:(c===3?1:(c===2?2:(c>=4?c-1:-1)));}
 var VANILLA_KEY_DISPLAY_NAMES={
 "key.keyboard.unknown":"Not Bound",
 "key.keyboard.space":"Space",
@@ -1396,7 +1729,7 @@ if(!isTextInputActive()&&!isAnyGuiScreenOpen(activeBridgeCtx)){
 var mappings=self.registeredMappings;
 for(var i=0,len=mappings.length;i<len;i++){
 var km=mappings[i];
-if(km&&km._keyType==="MOUSE"&&(km._keyCode===btn||km._keyCode===sdlBtn)){
+if(km&&km._keyType==="MOUSE"&&km._keyCode===sdlBtn){
 km._down=true;
 if(!wasDown){km._clickCount=(km._clickCount+1)|0;}}}}
 if(!root.__mcWebModsDrivesMouse&&self.hasInputHooks("mouse")){
@@ -1419,7 +1752,7 @@ mBits[btn]=0;
 var mappings=self.registeredMappings;
 for(var i=0,len=mappings.length;i<len;i++){
 var km=mappings[i];
-if(km&&km._keyType==="MOUSE"&&(km._keyCode===btn||km._keyCode===sdlBtn)){
+if(km&&km._keyType==="MOUSE"&&km._keyCode===sdlBtn){
 km._down=false;}}
 if(!root.__mcWebModsDrivesMouse&&self.hasInputHooks("mouse")){
 var mev=self._mouseEv;
@@ -1451,11 +1784,24 @@ var rts=this.activeRuntimes;
 for(var i=0,len=rts.length;i<len;i++){
 fireHooks(rts[i],hookName,payload);}}};
 var activeBridgeCtx=null;
+function formatHookErrorOne(e){
+return e.__cls?(e.__cls+(e.detailMessage?": "+e.detailMessage:""))
+:(e.message?String(e.message):String(e));}
+// The skipped hook's exception plus up to three causes: a ReportedException (any crash inside a
+// vanilla tick) says nothing by itself; its cause is the real failure.
 function formatHookError(e){
 if(!e){return String(e);}
-var msg=e.__cls?(e.__cls+(e.detailMessage?": "+e.detailMessage:""))
-:(e.message?String(e.message):String(e));
+var msg=formatHookErrorOne(e);
+var rt=hookErrRt,seen=[e],cur=e;
+for(var depth=0;depth<3&&cur&&cur.__cls;depth++){
+var c=null;
+try{c=rt&&typeof rt.invokeVirtual==="function"?rt.invokeVirtual(cur,"getCause","()Ljava/lang/Throwable;",[]):(cur.cause||null);}catch(_eHc){c=cur.cause||null;}
+if(!c||seen.indexOf(c)>=0){break;}
+seen.push(c);
+msg+=" <- "+formatHookErrorOne(c);
+cur=c;}
 return scrubSecretText(msg);}
+var hookErrRt=null;
 function makeJavaList(ctx,items){
 var arr=items?items.slice():[];
 if(!ctx._hasMixinFieldInits||ctx._mixinInitChainCache[_JU+"ArrayList"]===null){
@@ -1498,6 +1844,7 @@ function optOfVal(ctx,v){return ctx._optOf?ctx._optOf(v):ctx.nativeDefs[_JU+"Opt
 function optNullVal(ctx,v){return v==null?optEmptyOf(ctx):optOfVal(ctx,v);}
 function logHookErrorOnce(ctx,hookName,modId,e){
 var rt=ctx&&ctx.rt;
+if(rt){hookErrRt=rt;}
 var msg=formatHookError(e);
 var mid=String(modId||(rt&&rt.currentModId)||"");
 var hk=String(hookName||"");
@@ -1520,6 +1867,68 @@ if(!ctx._clientTickedOnce){
 ctx._clientTickedOnce=true;
 if(hasRegisteredHooks(ctx,"tickStart")){
 fireHooks(ctx,"tickStart",ctx._tickEv||{tick:0,cancelled:false});}}}
+function setServerFacadeState(ctx,state){
+// The bridge's one MinecraftServer facade (resolveSharedMixinTargetObject); later ones start in this state.
+if(ctx._integratedServerObj){ctx._integratedServerObj._srvState=state;}
+ctx._serverFacadeState=state;}
+/*effect-tracker-v1*/
+// The engine applies effects itself, so the LivingEntity effect lifecycle is replayed from the
+// player's active-effect list once a tick: a new or stronger/longer entry is an addEffect (the
+// Operation around activeEffects.get returns the instance it replaced), an entry that ran out is a
+// tickServer that returned false, and entries that vanish early are removeEffect, or removeAllEffects
+// when every effect went at once. Only runs while some mod has an effect hook.
+function effectHooksWanted(ctx){
+var rt0=ctx.rt;
+if(!rt0||!rt0.hooks||typeof rt0.hooks.get!=="function"){return false;}
+for(var k in EFFECT_HOOK_NAMES){var l=rt0.hooks.get(k);if(l&&l.length>0){return true;}}
+return false;}
+function trackEffectChanges(ctx){
+if(typeof ctx._getLiveActiveEffects!=="function"){return;}
+var live=ctx._getLiveActiveEffects();
+var list=(live&&live.list)?live.list:[];
+var now=Object.create(null),nowN=0;
+for(var i=0;i<list.length;i++){
+var e=list[i],id=e&&e._effectId;
+if(!id){continue;}
+now[id]={inst:e,amp:e._amp|0,dur:e._duration|0,inf:!!e._infinite};nowN++;}
+var prev=ctx._effTrackPrev;
+ctx._effTrackPrev=now;
+if(!prev){return;}
+var pl=getPlayerInstance(ctx)||null;
+var prevMap=null;
+function mapOf(src){var mm=makeJavaMap(ctx);for(var mk in src){mm.put(src[mk].inst._effect,src[mk].inst);}return mm;}
+for(var id1 in now){
+var n=now[id1],o=prev[id1];
+var upgraded=o&&(n.amp!==o.amp||n.inf!==o.inf||(!n.inf&&n.dur>o.dur+1));
+if(!o){
+fireHooks(ctx,"effectAdd",{player:pl,entity:pl,effect:n.inst,holder:n.inst._effect,
+map:prevMap||(prevMap=mapOf(prev)),value:null,source:null,collection:makeJavaList(ctx,[n.inst])});}
+else if(upgraded){
+var st=n.inst;
+var added=ctx.makeObj(_MW+"effect/MobEffectInstance",{_effect:st._effect,_effectId:st._effectId,_duration:n.dur,
+_infinite:n.inf,_amp:n.amp,_ambient:st._ambient,_visible:st._visible,_showIcon:st._showIcon});
+var oldMap=prevMap||(prevMap=mapOf(prev));
+st._amp=o.amp;st._duration=o.dur;st._infinite=o.inf;
+try{
+fireHooks(ctx,"effectAdd",{player:pl,entity:pl,effect:added,holder:st._effect,
+map:oldMap,value:st,source:null,collection:makeJavaList(ctx,[added])});}
+finally{st._amp=n.amp;st._duration=n.dur;st._infinite=n.inf;}}}
+var expired=[],removed=[],prevN=0;
+for(var id2 in prev){prevN++;if(now[id2]){continue;}
+var pv=prev[id2];
+if(!pv.inf&&pv.dur<=2){expired.push(pv);}else{removed.push(pv);}}
+for(var x=0;x<expired.length;x++){
+fireHooks(ctx,"effectExpire",{player:pl,entity:pl,effect:expired[x].inst,holder:expired[x].inst._effect,
+value:false,collection:makeJavaList(ctx,[expired[x].inst])});}
+if(removed.length===0){return;}
+if(nowN===0&&removed.length===prevN&&prevN>1){
+var all=[];for(var r0=0;r0<removed.length;r0++){all.push(removed[r0].inst);}
+fireHooks(ctx,"effectClear",{player:pl,entity:pl,map:prevMap||(prevMap=mapOf(prev)),value:null,
+collection:makeJavaList(ctx,all),effect:all[0]||null,holder:all[0]?all[0]._effect:null});
+return;}
+for(var r=0;r<removed.length;r++){
+fireHooks(ctx,"effectRemove",{player:pl,entity:pl,effect:removed[r].inst,holder:removed[r].inst._effect,
+value:removed[r].inst,collection:makeJavaList(ctx,[removed[r].inst])});}}
 function fireHooks(ctx,hookName,payload){
 if(!ctx){return payload;}
 if(ctx._hasForgePendingWork&&typeof ctx._drainForgePendingWork==="function"){
@@ -1542,9 +1951,18 @@ var prevPreW=!!ctx._clientStartingPreWorld;
 ctx._clientStartingPreWorld=true;
 try{ctx._runResourceReloadListeners(ctx);}finally{ctx._clientStartingPreWorld=prevPreW;}}}
 else if(hookName==="worldLeave"){
-ctx._levelCtorRanClient=false;ctx._levelCtorRanServer=false;ctx._chunkMapCtorRan=false;}}else if(c0===115){
+ctx._effTrackPrev=null;
+ctx._levelCtorRanClient=false;ctx._levelCtorRanServer=false;ctx._chunkMapCtorRan=false;
+if(ctx._envSide!=="SERVER"){setServerFacadeState(ctx,"stopped");}}
+else if(hookName==="worldJoin"&&ctx._envSide!=="SERVER"){setServerFacadeState(ctx,"running");}}else if(c0===115){
+if(hookName==="serverStop"){setServerFacadeState(ctx,"stopped");}
 if(hookName==="serverStart"){
+setServerFacadeState(ctx,"running");
 if(!ctx._clientTickedOnce){ensureClientBootstrappedForServer(ctx);}
+/*server-data-reload-v1*/
+// Java loads data packs, and runs SERVER_DATA reload listeners, before the server reports started.
+if(typeof ctx._runResourceReloadListeners==="function"){
+try{ctx._runResourceReloadListeners(ctx,"SERVER_DATA");}catch(eSdr){logHookErrorOnce(ctx,"resourceReload","",eSdr);}}
 if(typeof ctx._ensureLevelCtorMixins==="function"){ctx._ensureLevelCtorMixins("server");}
 if(typeof ctx._ensureChunkMapCtorMixins==="function"){ctx._ensureChunkMapCtorMixins();}
 if(typeof ctx._ensureServerPlayerCtorMixins==="function"){ctx._ensureServerPlayerCtorMixins(getServerPlayerInstance(ctx));}}
@@ -2239,6 +2657,17 @@ boolState.nonBools[bName]=true;
 dst[k]=fn;}
 continue;}}
 dst[k]=fn;}}
+// Argument count of a JVM method descriptor such as "f(ILjava/lang/String;[J)V".
+function descArgCount(desc){
+var a=desc.slice(desc.indexOf("(")+1,desc.indexOf(")")),n=0,i=0;
+while(i<a.length){
+var c=a.charCodeAt(i);
+while(c===91){i++;c=a.charCodeAt(i);}
+if(c===76){i=a.indexOf(";",i);}
+i++;n++;}
+return n;}
+function fnReadsArguments(fn){
+try{return Function.prototype.toString.call(fn).indexOf("arguments")>=0;}catch(_eFs){return true;}}
 ctx.regClass=function(name,spec){
 var methods=Object.create(null);
 var staticMethods=spec.staticMethods?Object.create(null):null;
@@ -2271,7 +2700,7 @@ name:name,
 superName:superName,
 interfaces:spec.interfaces||[],
 isInterface:!!spec.isInterface,
-fallbackOnly:!!spec.fallbackOnly,
+fallbackOnly:spec.fallbackOnly!==undefined?!!spec.fallbackOnly:String(name).indexOf("kotlin/")===0,
 statics:staticFieldMap,
 staticFields:staticFieldMap,
 fields:spec.fields||null,
@@ -2281,6 +2710,7 @@ staticMethods:staticMethods||{},
 ctor:spec.ctor||spec.construct||null,
 construct:spec.construct||spec.ctor||null};
 if(spec.recordComponents){def.recordComponents=spec.recordComponents;}
+if(spec.engine){def.engine=true;}
 if(spec.fieldDescriptors){def.fieldDescriptors=spec.fieldDescriptors;}
 if(spec._enumList){def._enumList=spec._enumList;}
 if(spec._enumInit){def._enumInit=spec._enumInit;}
@@ -2296,9 +2726,20 @@ var exCls=_rawMapGet.call(rt.nativeClasses,name);
 if(exCls&&exCls.methods){
 for(var ek in exCls.methods){
 var ep=ek.indexOf("(");
-if(ep>0&&!_HOP.call(methods,ek)&&_HOP.call(methods,ek.slice(0,ep))){delete exCls.methods[ek];}}}}
+if(ep>0&&!_HOP.call(methods,ek)&&_HOP.call(methods,ek.slice(0,ep))){
+// A bare bridge method replaces the translator's overloads it can serve. One written for a fixed
+// parameter list cannot serve another arity (Comparator.comparing(f) vs comparing(f, cmp)), so
+// the translator keeps those overloads.
+var bareNm=ek.slice(0,ep);
+var bareFn=(spec.methods&&_HOP.call(spec.methods,bareNm))?spec.methods[bareNm]:((spec.staticMethods&&_HOP.call(spec.staticMethods,bareNm))?spec.staticMethods[bareNm]:null);
+if(typeof bareFn==="function"&&bareFn.length!==descArgCount(ek)&&!fnReadsArguments(bareFn)){continue;}
+delete exCls.methods[ek];}}}}
 rt.registerNativeClass(name,def);}
 return def;};
+// Vanilla int ids that differ from the ordinal (the constructor's id argument).
+var ENUM_INT_IDS={};
+ENUM_INT_IDS[_ME+"animal/rabbit/Rabbit$Variant"]={EVIL:99};
+ENUM_INT_IDS[_MC+"telemetry/TelemetryProperty$GameMode"]={SPECTATOR:6,HARDCORE:99};
 ctx.regEnum=function(clsName,names,extra){
 var statics={},list=(extra&&extra.list)||[];
 var ex=extra||{};
@@ -2313,7 +2754,14 @@ values(){return makeObjectArray(rt,"L"+clsName+";",list);},
 valueOf(n){var k=toJsStr(n);return statics[ex.upper?k.toUpperCase():k]||(defKey?statics[defKey]:list[0])||null;}}};
 var enumIdMethods={
 "getId()I"(){return this._ordinal|0;},
-"getId()Ljava/lang/String;"(){return this._serialized||String(this._enumName||"").toLowerCase();}};
+"getId()Ljava/lang/String;"(){return this._serialized||String(this._enumName||"").toLowerCase();},
+"id()I"(){return this._intId!==undefined?this._intId:(this._ordinal|0);}};
+if(clsName===_ME+"player/PlayerModelPart"){
+enumIdMethods["getName()Lnet/minecraft/network/chat/Component;"]=function(){
+return rt.invokeStatic(_MN+"chat/Component","translatable","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;",["options.modelPart."+String(this._enumName||"").toLowerCase()]);};
+enumIdMethods["getBit()I"]=function(){return this._ordinal|0;};
+enumIdMethods["getMask()I"]=function(){return(1<<(this._ordinal|0))|0;};}
+var enumIntIds=_HOP.call(ENUM_INT_IDS,clsName)?ENUM_INT_IDS[clsName]:null;
 if(ex.sr){
 spec.interfaces=(ex.interfaces||[]).concat([_M+"util/StringRepresentable"]);
 spec.methods=Object.assign({
@@ -2339,6 +2787,7 @@ var nm=names[i];
 var obj=Object.create(eProto);
 obj.__cls=clsName;obj.__class=clsName;obj.$class=clsName;
 obj._enumName=nm;obj._ordinal=i;
+if(enumIntIds&&_HOP.call(enumIntIds,nm)){obj._intId=enumIntIds[nm];}
 if(hasInit){ex.init(obj,nm,i);}
 statics[nm]=obj;
 if(rtSfE){rtSfE[nm]=obj;}
@@ -2430,6 +2879,25 @@ var idx=s.indexOf(":");
 if(idx>=0){return ctx.makeIdentifier(s.slice(0,idx)||"minecraft",s.slice(idx+1));}
 return ctx.makeIdentifier("minecraft",s);};
 ctx._resKeyIntern=Object.create(null);
+/*holder-intern-v1*/
+// Vanilla keeps one Holder.Reference per registry entry, so mods compare holders with == and use them
+// as HashMap keys. ResourceKeys are interned above; holders are interned by their key object. A later
+// creation fills fields the first one lacked, and a registration (auth) sets the entry's value.
+ctx._holderIntern=new Map();
+ctx.internHolderRef=function(props,auth){
+var k=props?props._key:null;
+if(!k||k.__cls!==_MRES+"ResourceKey"){return ctx.makeObj(_MO+"Holder$Reference",props);}
+var h=ctx._holderIntern.get(k);
+if(!h){
+h=ctx.makeObj(_MO+"Holder$Reference",props);
+ctx._holderIntern.set(k,h);
+return h;}
+for(var pk in props){
+var pv=props[pk];
+if(pv===undefined||pv===null){continue;}
+if(pk==="_val"){if(auth||h._val===undefined||h._val===null){h._val=pv;}continue;}
+if(h[pk]===undefined||h[pk]===null){h[pk]=pv;}}
+return h;};
 ctx.makeResourceKey=function(regId,locId){
 var rId=regId&&regId._id?regId._id:(regId&&regId._ns?regId:ctx.parseIdentifier(regId||"minecraft:root"));
 var lId=locId&&locId._ns?locId:ctx.parseIdentifier(locId||"minecraft:overworld");
@@ -2675,9 +3143,10 @@ return ctx.refreshStateCache(null,-1);};
 ctx.eagler=function(){
 return root.EaglerMods||null;};
 return ctx;}
-function javaStringFormat(fmt,varargs){
+function javaStringFormat(fmt,varargs,loc){
 var s=toJsStr(fmt);
 var args=unwrapArray(varargs)||[];
+if(_fmtRt&&typeof _fmtRt.__javaFormat==="function"){return _fmtRt.__javaFormat(s,args,loc);}
 var autoIdx=0;
 return s.replace(/%(?:(\d+)\$)?([-#+ 0,(<]*)(\d+)?(?:\.(\d+))?([bBhHsScCdoxXeEfgGaAtTn%])/g,
 function(match,posStr,flags,widthStr,precStr,conv){
@@ -2755,8 +3224,51 @@ var rawM=last.detailMessage!==undefined?last.detailMessage:(last._message!==unde
 var m=rawM!==undefined&&rawM!==null?toJsStr(rawM):"";
 out+=" ["+clsName+(m?": "+m:"")+"]";}}
 return out;}
+// The game jar's own files (assets/..., data/...) from the engine's bundled copy. On Fabric the "minecraft"
+// mod container is rooted at the client jar, so mods read vanilla data through it; WebPackResources.preload
+// installs the reader on the page and in each worker. Misses are cached; hits up to a byte budget.
+var vanillaFileCache=new Map(),vanillaFileCacheBytes=0,vanillaListCache=new Map();
+function vanillaFilesApi(){
+var v=root.__webcraftVanillaFiles;
+return(v&&typeof v.read==="function")?v:null;}
+function vanillaFileBytes(rel){
+if(!rel||rel.charCodeAt(rel.length-1)===47){return null;}
+if(vanillaFileCache.has(rel)){return vanillaFileCache.get(rel);}
+var api=vanillaFilesApi();
+if(!api){return null;}
+var out=null;
+try{
+var raw=api.read(rel);
+if(raw&&raw.buffer){out=new Uint8Array(raw.buffer,raw.byteOffset,raw.byteLength);}}catch(_eVf){out=null;}
+// The game streams parts of the resource index after startup. A miss can
+// turn into a hit, so only retain successful reads.
+if(!out)return null;
+var size=out.length;
+if(size<=1048576){
+while(vanillaFileCacheBytes+size>16777216&&vanillaFileCache.size){
+var oldest=vanillaFileCache.keys().next().value;
+var ob=vanillaFileCache.get(oldest);
+vanillaFileCacheBytes-=ob?ob.length:0;
+vanillaFileCache.delete(oldest);}
+vanillaFileCache.set(rel,out);
+vanillaFileCacheBytes+=size;}
+return out;}
+function vanillaList(prefix){
+var p=prefix||"";
+var hit=vanillaListCache.get(p);
+if(hit){return hit;}
+var api=vanillaFilesApi();
+if(!api||typeof api.list!=="function"){return[];}
+var out=[];
+try{
+var txt=String(api.list(p)||"");
+if(txt){out=txt.split("\n");}}catch(_eVl){out=[];}
+if(vanillaListCache.size>=256){vanillaListCache.clear();}
+vanillaListCache.set(p,out);
+return out;}
 function installJavaLang(ctx){var _R=ctx.regClass,_O=ctx.makeObj,_SF=ctx.setStaticField,_ND=ctx.nativeDefs;
 var rt=ctx.rt;
+_fmtRt=rt;
 var markerInterfaces=[
 _JL+"CharSequence",_JL+"Comparable",_JL+"Iterable",
 _JL+"AutoCloseable",_JI+"Closeable",_JI+"Flushable",
@@ -3047,17 +3559,17 @@ strMethods.hashCode=function(){return javaStringHash(toJsStr(this));};
 strStatics["format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"]=function(fmt,args){
 return javaStringFormat(fmt,args);};
 strStatics["format(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"]=function(_loc,fmt,args){
-return javaStringFormat(fmt,args);};
+return javaStringFormat(fmt,args,_loc);};
 strStatics["format"]=function(a,b,c){
 if(isJavaString(a)){return javaStringFormat(a,b);}
-return javaStringFormat(b,c);};
+return javaStringFormat(b,c,a);};
 strStatics["valueOf(Ljava/lang/Object;)Ljava/lang/String;"]=function(v){return v===null||v===undefined?"null":javaToString(rt,v);};
 strStatics["valueOf(Z)Ljava/lang/String;"]=function(v){return toBool(v)?"true":"false";};
 strStatics["valueOf(C)Ljava/lang/String;"]=function(v){return String.fromCharCode(toCharCode(v));};
 strStatics["valueOf(I)Ljava/lang/String;"]=function(v){return String(toInt(v));};
 strStatics["valueOf(J)Ljava/lang/String;"]=function(v){observeLongArg(ctx,v);return typeof v==="bigint"?v.toString():String(Math.trunc(toNum(v)));};
-strStatics["valueOf(F)Ljava/lang/String;"]=function(v){return String(toNum(v));};
-strStatics["valueOf(D)Ljava/lang/String;"]=function(v){return String(toNum(v));};
+strStatics["valueOf(F)Ljava/lang/String;"]=function(v){return jfmtF(v);};
+strStatics["valueOf(D)Ljava/lang/String;"]=function(v){return jfmtD(v);};
 strStatics["valueOf([C)Ljava/lang/String;"]=function(chars){
 var a=unwrapArray(chars)||[],out="";
 for(var i=0;i<a.length;i++){out+=String.fromCharCode(a[i]&0xffff);}
@@ -3082,7 +3594,10 @@ for(var i=0;i<arr.length;i++){pushElem(arr[i]);}}else if(Array.isArray(elems._ar
 for(var j=0;j<elems._arr.length;j++){pushElem(elems._arr[j]);}}else if(Array.isArray(elems._items)){
 for(var k=0;k<elems._items.length;k++){pushElem(elems._items[k]);}}else if(typeof elems.iterator==="function"){
 var it=elems.iterator();
-while(it&&toBool(it.hasNext())){pushElem(it.next());}}else if(rt&&typeof rt.invokeInterface==="function"){
+// an iterator a class of the game or of a mod made has no methods of its own here: it is called as any object is
+if(it&&typeof it.hasNext!=="function"&&rt&&typeof rt.invokeInterface==="function"){
+while(toBool(rt.invokeInterface(it,_JU+"Iterator","hasNext","()Z",[]))){pushElem(rt.invokeInterface(it,_JU+"Iterator","next","()Ljava/lang/Object;",[]));}}
+else{while(it&&toBool(it.hasNext())){pushElem(it.next());}}}else if(rt&&typeof rt.invokeInterface==="function"){
 var it2=rt.invokeInterface(elems,_JL+"Iterable","iterator","()Ljava/util/Iterator;",[]);
 while(it2&&toBool(rt.invokeInterface(it2,_JU+"Iterator","hasNext","()Z",[]))){
 pushElem(rt.invokeInterface(it2,_JU+"Iterator","next","()Ljava/lang/Object;",[]));}}
@@ -3154,8 +3669,8 @@ m["append(Z)"+retDesc]=function(b){this._buf=bufOf(this)+(toBool(b)?"true":"fals
 m["append(C)"+retDesc]=function(c){this._buf=bufOf(this)+String.fromCharCode(toCharCode(c));return this;};
 m["append(I)"+retDesc]=function(n){this._buf=bufOf(this)+String(toInt(n));return this;};
 m["append(J)"+retDesc]=function(n){observeLongArg(ctx,n);this._buf=bufOf(this)+(typeof n==="bigint"?n.toString():String(Math.trunc(toNum(n))));return this;};
-m["append(F)"+retDesc]=function(n){this._buf=bufOf(this)+String(toNum(n));return this;};
-m["append(D)"+retDesc]=function(n){this._buf=bufOf(this)+String(toNum(n));return this;};
+m["append(F)"+retDesc]=function(n){this._buf=bufOf(this)+jfmtF(n);return this;};
+m["append(D)"+retDesc]=function(n){this._buf=bufOf(this)+jfmtD(n);return this;};
 m["append"]=function(v){
 this._buf=bufOf(this)+(v===null||v===undefined?"null":javaToString(rt,v));
 return this;};
@@ -3187,8 +3702,8 @@ m["insert(IC)"+retDesc]=function(o,c){return doInsert(this,o,String.fromCharCode
 m["insert(IZ)"+retDesc]=function(o,z){return doInsert(this,o,toBool(z)?"true":"false");};
 m["insert(II)"+retDesc]=function(o,n){return doInsert(this,o,String(toInt(n)));};
 m["insert(IJ)"+retDesc]=function(o,n){observeLongArg(ctx,n);return doInsert(this,o,typeof n==="bigint"?n.toString():String(Math.trunc(toNum(n))));};
-m["insert(IF)"+retDesc]=function(o,n){return doInsert(this,o,String(toNum(n)));};
-m["insert(ID)"+retDesc]=function(o,n){return doInsert(this,o,String(toNum(n)));};
+m["insert(IF)"+retDesc]=function(o,n){return doInsert(this,o,jfmtF(n));};
+m["insert(ID)"+retDesc]=function(o,n){return doInsert(this,o,jfmtD(n));};
 m["insert(ILjava/lang/String;)"+retDesc]=function(o,s){return doInsert(this,o,s===null||s===undefined?"null":toJsStr(s));};
 m["insert(ILjava/lang/Object;)"+retDesc]=function(o,x){return doInsert(this,o,x===null||x===undefined?"null":javaToString(rt,x));};
 m["insert(ILjava/lang/CharSequence;)"+retDesc]=m["insert(ILjava/lang/String;)"+retDesc];
@@ -3198,7 +3713,7 @@ var b=bufOf(this);
 this._buf=b.slice(0,toInt(start))+toJsStr(str)+b.slice(toInt(end));
 return this;},["replace","replace(IILjava/lang/String;)"+retDesc]);
 addOverloads(m,function(){
-this._buf=bufOf(this).split("").reverse().join("");
+this._buf=Array.from(bufOf(this)).reverse().join("");
 return this;},["reverse","reverse()"+retDesc]);
 m.substring=function(s,e){
 var b=bufOf(this);
@@ -3424,9 +3939,14 @@ var eqFn=isLong
 :(isFloat
 ?function(o){return!!(o&&getClassNameOf(o)===clsName&&Object.is(toNum(numValOf(o)),toNum(numValOf(this))));}
 :function(o){return!!(o&&getClassNameOf(o)===clsName&&toNum(numValOf(o))===toNum(numValOf(this)));});
+var _hcBuf=new DataView(new ArrayBuffer(8));
 var hcFn=isLong
 ?function(){var u=BigInt.asUintN(64,toBigInt64(numValOf(this)));return Number((u^(u>>32n))&0xffffffffn)|0;}
-:function(){return toInt(numValOf(this));};
+:(primDesc==="F"
+?function(){var f=Math.fround(toNum(numValOf(this)));if(f!==f){return 0x7fc00000;}_hcBuf.setFloat32(0,f);return _hcBuf.getInt32(0)|0;}
+:(primDesc==="D"
+?function(){var d=toNum(numValOf(this));if(d!==d){return 0x7ff80000;}_hcBuf.setFloat64(0,d);return(_hcBuf.getInt32(0)^_hcBuf.getInt32(4))|0;}
+:function(){return toInt(numValOf(this));}));
 var cmpInstFn=isLong
 ?function(o){var a=toBigInt64(numValOf(this)),b=toBigInt64(o);return a<b?-1:(a>b?1:0);}
 :(isFloat
@@ -3439,7 +3959,7 @@ var cmpStaticFn=isLong
 :function(a,b){var na=toNum(a),nb=toNum(b);return na<nb?-1:(na>nb?1:0);});
 var m={
 "<init>"(v){this._numValue=coerceFn(isJavaString(v)?parseFn(v):v);this.value=this._numValue;},
-toString(){var nv=numValOf(this);return typeof nv==="bigint"?nv.toString():String(nv);},
+toString(){var nv=numValOf(this);if(typeof nv==="bigint"){return nv.toString();}if(primDesc==="D"){return jfmtD(toNum(nv));}if(primDesc==="F"){return jfmtF(toNum(nv));}return String(nv);},
 equals:_B(eqFn),
 hashCode:hcFn,
 compareTo:cmpInstFn};
@@ -3719,11 +4239,43 @@ boolFalse=_O(_JL+"Boolean",{_boolValue:false,value:0});
 _SF(_JL+"Boolean","TRUE",boolTrue);
 _SF(_JL+"Boolean","FALSE",boolFalse);
 function charValOf(o){return toCharCode(o&&o._charValue!==undefined?o._charValue:(o?o.value:0));}
+var _chrNd=/\p{Nd}/u,_chrL=/\p{L}/u,_chrUp=/\p{Uppercase}/u,_chrLo=/\p{Lowercase}/u,_chrCn=/\p{Cn}/u;
+function chrS(v){return(v>=0&&v<=0x10ffff)?String.fromCodePoint(v):"";}
 function isCharLetter(v){
 if((v>=65&&v<=90)||(v>=97&&v<=122)){return true;}
-if(v<128){return false;}
-var ch=String.fromCharCode(v);
-return ch.toLowerCase()!==ch.toUpperCase();}
+if(v<128||v>0x10ffff){return false;}
+return _chrL.test(chrS(v));}
+function isCharDigit(v){if(v>=48&&v<=57){return true;}return v>127&&v<=0x10ffff&&_chrNd.test(chrS(v));}
+function isCharUpper(v){if(v<128){return v>=65&&v<=90;}return v<=0x10ffff&&_chrUp.test(chrS(v));}
+function isCharLower(v){if(v<128){return v>=97&&v<=122;}return v<=0x10ffff&&_chrLo.test(chrS(v));}
+function isCharDefined(v){return v>=0&&v<=0x10ffff&&!_chrCn.test(chrS(v));}
+function charDigit(v,rad){
+if(rad<2||rad>36){return-1;}
+var d=-1;
+if(v>=48&&v<=57){d=v-48;}
+else if(v>=65&&v<=90){d=v-55;}
+else if(v>=97&&v<=122){d=v-87;}
+else if(v>127&&v<=0x10ffff){
+if(v>=0xff21&&v<=0xff3a){d=v-0xff21+10;}
+else if(v>=0xff41&&v<=0xff5a){d=v-0xff41+10;}
+else if(_chrNd.test(chrS(v))){var k=0;while(k<100&&_chrNd.test(chrS(v-1-k))){k++;}d=k%10;}}
+return d<rad?d:-1;}
+function charToUpper(v){
+if(v<128){return(v>=97&&v<=122)?(v-32):v;}
+if(v>0x10ffff){return v;}
+var s=chrS(v).toUpperCase(),c0=s.codePointAt(0);
+if(s.length===(c0>0xffff?2:1)){return c0;}
+if((v>=0x1f80&&v<=0x1f87)||(v>=0x1f90&&v<=0x1f97)||(v>=0x1fa0&&v<=0x1fa7)){return v+8;}
+if(v===0x1fb3){return 0x1fbc;}
+if(v===0x1fc3){return 0x1fcc;}
+if(v===0x1ff3){return 0x1ffc;}
+return v;}
+function charToLower(v){
+if(v<128){return(v>=65&&v<=90)?(v+32):v;}
+if(v>0x10ffff){return v;}
+var s=chrS(v).toLowerCase(),c0=s.codePointAt(0);
+if(s.length===(c0>0xffff?2:1)){return c0;}
+return v===0x130?0x69:v;}
 function isCharWhitespace(v){
 return v===32||(v>=9&&v<=13)||(v>=28&&v<=31)||v===0x1680||(v>=0x2000&&v<=0x200a&&v!==0x2007)||v===0x2028||v===0x2029||v===0x205f||v===0x3000;}
 function isCharISOControl(v){return(v>=0&&v<=0x1f)||(v>=0x7f&&v<=0x9f);}
@@ -3743,36 +4295,36 @@ var charStatics={
 valueOf:boxCharCached,
 "toString(C)Ljava/lang/String;"(c){return String.fromCharCode(toCharCode(c));},
 "toString(I)Ljava/lang/String;"(cp){return String.fromCodePoint(toInt(cp)&0x1fffff);},
-isDigit:_B(function(c){var v=toCharCode(c);return v>=48&&v<=57;}),
-"isDigit(I)Z"(c){var v=toInt(c);return v>=48&&v<=57;},
+isDigit:_B(function(c){return isCharDigit(toCharCode(c));}),
+"isDigit(I)Z"(c){return isCharDigit(toInt(c));},
 isLetter:_B(function(c){return isCharLetter(toCharCode(c));}),
 "isLetter(I)Z"(c){return isCharLetter(toInt(c));},
-isLetterOrDigit:_B(function(c){var v=toCharCode(c);return(v>=48&&v<=57)||isCharLetter(v);}),
-"isLetterOrDigit(I)Z"(c){var v=toInt(c);return(v>=48&&v<=57)||isCharLetter(v);},
+isLetterOrDigit:_B(function(c){var v=toCharCode(c);return isCharDigit(v)||isCharLetter(v);}),
+"isLetterOrDigit(I)Z"(c){var v=toInt(c);return isCharDigit(v)||isCharLetter(v);},
 isWhitespace:_B(function(c){return isCharWhitespace(toCharCode(c));}),
 "isWhitespace(I)Z"(c){return isCharWhitespace(toInt(c));},
 isSpaceChar:_B(function(c){var v=toCharCode(c);return v===32||v===0xa0||v===0x1680||(v>=0x2000&&v<=0x200a)||v===0x2028||v===0x2029||v===0x202f||v===0x205f||v===0x3000;}),
 isISOControl:_B(function(c){return isCharISOControl(toCharCode(c));}),
 "isISOControl(I)Z"(c){return isCharISOControl(toInt(c));},
-isDefined:_B(function(c){var v=toCharCode(c);return v<0xd800||v>0xdfff;}),
+isDefined:_B(function(c){return isCharDefined(toCharCode(c));}),
 isSurrogate:_B(function(c){var v=toCharCode(c);return v>=0xd800&&v<=0xdfff;}),
 isHighSurrogate:_B(function(c){var v=toCharCode(c);return v>=0xd800&&v<=0xdbff;}),
 isLowSurrogate:_B(function(c){var v=toCharCode(c);return v>=0xdc00&&v<=0xdfff;}),
-isUpperCase:_B(function(c){var v=toCharCode(c);if(v<128){return v>=65&&v<=90;}var ch=String.fromCharCode(v);return ch!==ch.toLowerCase()&&ch===ch.toUpperCase();}),
-isLowerCase:_B(function(c){var v=toCharCode(c);if(v<128){return v>=97&&v<=122;}var ch=String.fromCharCode(v);return ch!==ch.toUpperCase()&&ch===ch.toLowerCase();}),
-toLowerCase(c){var v=toCharCode(c);if(v<128){return(v>=65&&v<=90)?(v+32):v;}return String.fromCharCode(v).toLowerCase().charCodeAt(0);},
-toUpperCase(c){var v=toCharCode(c);if(v<128){return(v>=97&&v<=122)?(v-32):v;}return String.fromCharCode(v).toUpperCase().charCodeAt(0);},
+isUpperCase:_B(function(c){return isCharUpper(toCharCode(c));}),
+isLowerCase:_B(function(c){return isCharLower(toCharCode(c));}),
+toLowerCase(c){return charToLower(toCharCode(c));},
+toUpperCase(c){return charToUpper(toCharCode(c));},
+"toLowerCase(I)I"(c){return charToLower(toInt(c));},
+"toUpperCase(I)I"(c){return charToUpper(toInt(c));},
+"toLowerCase(C)C"(c){return charToLower(toCharCode(c))&0xffff;},
+"toUpperCase(C)C"(c){return charToUpper(toCharCode(c))&0xffff;},
+"isUpperCase(I)Z"(c){return isCharUpper(toInt(c));},
+"isLowerCase(I)Z"(c){return isCharLower(toInt(c));},
+"isDefined(I)Z"(c){return isCharDefined(toInt(c));},
 compare(a,b){return toCharCode(a)-toCharCode(b);},
-digit(c,r){
-var v=toCharCode(c),rad=toInt(r);
-if(rad<2||rad>36){return-1;}
-var d=-1;
-if(v>=48&&v<=57){d=v-48;}
-else if(v>=65&&v<=90){d=v-55;}
-else if(v>=97&&v<=122){d=v-87;}
-return d<rad?d:-1;},
-"digit(CI)I"(c,r){return charStatics.digit(c,r);},
-"digit(II)I"(c,r){return charStatics.digit(c,r);},
+digit(c,r){return charDigit(toCharCode(c),toInt(r));},
+"digit(CI)I"(c,r){return charDigit(toCharCode(c),toInt(r));},
+"digit(II)I"(c,r){return charDigit(toInt(c),toInt(r));},
 forDigit(d,r){
 var dig=toInt(d),rad=toInt(r);
 if(dig<0||dig>=rad||rad<2||rad>36){return 0;}
@@ -3916,10 +4468,15 @@ parts.push(k+"="+javaToString(rt,this[k]));}
 return simple+"["+parts.join(", ")+"]";};
 _R(_JL+"Record",{methods:recordMethods});
 var throwableMethods={};
-throwableMethods["<init>()V"]=function(){this.detailMessage=null;this._message=null;this.cause=null;this._cause=null;this._stack=(new Error()).stack||"";};
-throwableMethods["<init>(Ljava/lang/String;)V"]=function(m){var s=m===null||m===undefined?null:toJsStr(m);this.detailMessage=s;this._message=s;this.cause=null;this._cause=null;this._stack=(new Error(s||"")).stack||"";};
-throwableMethods["<init>(Ljava/lang/String;Ljava/lang/Throwable;)V"]=function(m,c){var s=m===null||m===undefined?null:toJsStr(m);this.detailMessage=s;this._message=s;this.cause=c||null;this._cause=c||null;this._stack=(new Error(s||"")).stack||"";};
-throwableMethods["<init>(Ljava/lang/Throwable;)V"]=function(c){var s=c?javaToString(rt,c):null;this.detailMessage=s;this._message=s;this.cause=c||null;this._cause=c||null;this._stack=(new Error(s||"")).stack||"";};
+throwableMethods["<init>()V"]=function(){this.detailMessage=null;this._message=null;this.cause=null;this._cause=null;if(rt._throwableCtorFill){rt._throwableCtorFill(this);}/*throwable-trace-v1*/};
+throwableMethods["<init>(Ljava/lang/String;)V"]=function(m){var s=m===null||m===undefined?null:toJsStr(m);this.detailMessage=s;this._message=s;this.cause=null;this._cause=null;if(rt._throwableCtorFill){rt._throwableCtorFill(this);}};
+throwableMethods["<init>(Ljava/lang/String;Ljava/lang/Throwable;)V"]=function(m,c){var s=m===null||m===undefined?null:toJsStr(m);this.detailMessage=s;this._message=s;this.cause=c||null;this._cause=c||null;if(rt._throwableCtorFill){rt._throwableCtorFill(this);}};
+throwableMethods["<init>(Ljava/lang/Throwable;)V"]=function(c){var s=c?javaToString(rt,c):null;this.detailMessage=s;this._message=s;this.cause=c||null;this._cause=c||null;if(rt._throwableCtorFill){rt._throwableCtorFill(this);}};
+// Exact keys survive the bridge's bare-name override, which drops the translator's variants.
+throwableMethods["<init>(Ljava/lang/String;Ljava/lang/Throwable;ZZ)V"]=function(m,c,es,ws){/*throwable-ctor4-v1*/
+var s=m===null||m===undefined?null:toJsStr(m);this.detailMessage=s;this._message=s;this.cause=c||null;this._cause=c||null;
+if(!es){this._noSuppress=true;}
+if(ws){if(rt._throwableCtorFill){rt._throwableCtorFill(this);}}else{this._noStack=true;}};
 throwableMethods["<init>"]=function(a,b){
 if(arguments.length===0){throwableMethods["<init>()V"].call(this);}
 else if(arguments.length===1){
@@ -3928,16 +4485,20 @@ else{throwableMethods["<init>(Ljava/lang/Throwable;)V"].call(this,a);}}else{thro
 addOverloads(throwableMethods,function(){var m=this.detailMessage!==undefined?this.detailMessage:this._message;return m!=null?m:null;},["getMessage","getLocalizedMessage"]);
 throwableMethods.getCause=function(){return this.cause||this._cause||null;};
 throwableMethods.initCause=function(c){this.cause=c;this._cause=c;return this;};
-throwableMethods.fillInStackTrace=function(){return this;};
+throwableMethods.fillInStackTrace=function(){if(rt._fillThrowableTrace){rt._fillThrowableTrace(this);}return this;};
+throwableMethods["fillInStackTrace()Ljava/lang/Throwable;"]=throwableMethods.fillInStackTrace;
 throwableMethods.toString=function(){
 var cls=getClassNameOf(this).replace(/\//g,".");
 var m=this.detailMessage!==undefined?this.detailMessage:this._message;
 return m!=null?(cls+": "+m):cls;};
 throwableMethods.printStackTrace=function(stream){
-var msg=throwableMethods.toString.call(this);
-if(stream&&typeof stream.println==="function"){stream.println(msg);}
-else{console.error("[jvm] "+msg+(this._stack?"\n"+this._stack:""));}};
+var msg=rt._formatThrowable?rt._formatThrowable(this):throwableMethods.toString.call(this);
+if(stream&&typeof stream.println==="function"){
+var ls=msg.split("\n");
+for(var li=0;li<ls.length;li++){stream.println(ls[li]);}}
+else{console.error("[jvm] "+msg);}};
 _R(_JL+"Throwable",{interfaces:[_JI+"Serializable"],methods:throwableMethods});
+/*thr-generic-bare-v2*/for(var tgk in throwableMethods){if(tgk.indexOf("<init>")===0&&typeof throwableMethods[tgk]==="function")throwableMethods[tgk]._thrGeneric=true;}
 var exceptionSubclasses=[
 [_JL+"Exception",_JL+"Throwable"],
 [_JL+"Error",_JL+"Throwable"],
@@ -3960,21 +4521,48 @@ var exceptionSubclasses=[
 [_JL+"NoSuchFieldException",_JL+"ReflectiveOperationException"],
 [_JL+"InterruptedException",_JL+"Exception"],
 [_JL+"AssertionError",_JL+"Error"],
-[_JL+"StackOverflowError",_JL+"Error"],
-[_JL+"OutOfMemoryError",_JL+"Error"],
+[_JL+"StackOverflowError",_JL+"VirtualMachineError"],
+[_JL+"OutOfMemoryError",_JL+"VirtualMachineError"],
 [_JI+"IOException",_JL+"Exception"],
 [_JI+"FileNotFoundException",_JI+"IOException"],
 [_JI+"UncheckedIOException",_JL+"RuntimeException"],
-[_JN+"file/NoSuchFileException",_JI+"IOException"],
+[_JN+"file/NoSuchFileException",_JN+"file/FileSystemException"],
 [_GJ+"JsonParseException",_JL+"RuntimeException"],
-[_GJ+"JsonSyntaxException",_GJ+"JsonParseException"]];
+[_GJ+"JsonSyntaxException",_GJ+"JsonParseException"],
+["java/security/GeneralSecurityException",_JL+"Exception"],
+["java/security/NoSuchAlgorithmException","java/security/GeneralSecurityException"],
+["java/security/NoSuchProviderException","java/security/GeneralSecurityException"],
+["java/security/DigestException","java/security/GeneralSecurityException"],
+["java/security/KeyException","java/security/GeneralSecurityException"],
+["java/security/InvalidKeyException","java/security/KeyException"],
+["java/security/SignatureException","java/security/GeneralSecurityException"],
+["java/security/InvalidAlgorithmParameterException","java/security/GeneralSecurityException"],
+["java/security/spec/InvalidKeySpecException","java/security/GeneralSecurityException"],
+["javax/crypto/ShortBufferException","java/security/GeneralSecurityException"],
+["javax/crypto/BadPaddingException","java/security/GeneralSecurityException"],
+["javax/crypto/IllegalBlockSizeException","java/security/GeneralSecurityException"],
+["javax/crypto/NoSuchPaddingException","java/security/GeneralSecurityException"],
+[_JU+"concurrent/BrokenBarrierException",_JL+"Exception"],
+[_JL+"IllegalThreadStateException",_JL+"IllegalArgumentException"],
+[_JU+"IllegalFormatException",_JL+"IllegalArgumentException"],
+[_JU+"DuplicateFormatFlagsException",_JU+"IllegalFormatException"],
+[_JU+"UnknownFormatFlagsException",_JU+"IllegalFormatException"],
+[_JU+"MissingFormatWidthException",_JU+"IllegalFormatException"],
+[_JU+"IllegalFormatWidthException",_JU+"IllegalFormatException"],
+[_JU+"IllegalFormatFlagsException",_JU+"IllegalFormatException"],
+[_JU+"IllegalFormatCodePointException",_JU+"IllegalFormatException"],
+[_JU+"FormatterClosedException",_JL+"IllegalStateException"],
+["java/time/DateTimeException",_JL+"RuntimeException"],
+["java/time/zone/ZoneRulesException","java/time/DateTimeException"],
+["com/google/common/base/VerifyException",_JL+"RuntimeException"]];
 for(var ei=0;ei<exceptionSubclasses.length;ei++){
 _R(exceptionSubclasses[ei][0],{superName:exceptionSubclasses[ei][1],methods:{
 "<init>":throwableMethods["<init>"],
 "<init>()V":throwableMethods["<init>()V"],
 "<init>(Ljava/lang/String;)V":throwableMethods["<init>(Ljava/lang/String;)V"],
 "<init>(Ljava/lang/String;Ljava/lang/Throwable;)V":throwableMethods["<init>(Ljava/lang/String;Ljava/lang/Throwable;)V"],
-"<init>(Ljava/lang/Throwable;)V":throwableMethods["<init>(Ljava/lang/Throwable;)V"]}});}
+"<init>(Ljava/lang/Throwable;)V":throwableMethods["<init>(Ljava/lang/Throwable;)V"],
+"<init>(Ljava/lang/String;Ljava/lang/Throwable;ZZ)V":throwableMethods["<init>(Ljava/lang/String;Ljava/lang/Throwable;ZZ)V"]}});}
 var unsafeStatics={};
 _R("sun/misc/Unsafe",{
 statics:unsafeStatics,
@@ -4504,32 +5092,54 @@ read(){return-1;},
 available:RET_ZERO,
 close:NOOP_FN,
 readAllBytes(){
-var out=[],b;
-var readOne=typeof this.read==="function"
-?this.read.bind(this)
-:function(){return rt.invokeVirtual(this,"read","()I",[]);}.bind(this);
-while((b=readOne())!==-1){out.push((b<<24)>>24);}
-return makeByteArray(rt,out);}}});
+if(this._bytes instanceof Uint8Array&&ioIsNative(this)){var p0=this._pos|0;var sl=this._bytes.subarray(p0);this._pos=this._bytes.length;return makeByteArray(rt,sl);}
+return rt.invokeVirtual(this,"readNBytes","(I)[B",[0x7fffffff]);}}});
 _R(_JI+"EOFException",{superName:_JI+"IOException",methods:{"<init>"(m){this.detailMessage=m!=null?toJsStr(m):null;}}});
 _R(_JI+"DataInput",{isInterface:true});
+/* Only these are read around: a stream that just holds its bytes, and a wrapper that adds nothing of its own.
+   Any other stream (a subclass, a pushback stream, one of a mod) is asked through its own methods, as the JDK does. */
+var STREAM_PLAIN={},STREAM_PASS={};
+STREAM_PLAIN[_JI+"ByteArrayInputStream"]=STREAM_PLAIN[_JI+"FileInputStream"]=true;
+STREAM_PASS[_JI+"FilterInputStream"]=STREAM_PASS[_JI+"BufferedInputStream"]=STREAM_PASS[_JI+"DataInputStream"]=true;
+function streamSource(self){
+var src=self._in||self;
+while(src._in&&STREAM_PASS[src.__cls]===true){src=src._in;}
+return src;}
+function streamPlain(src){
+return!!src._bytes&&typeof src._pos==="number"&&(src.__cls===undefined||STREAM_PLAIN[src.__cls]===true);}
 function streamReadByte(self){
 if(!self){return-1;}
-var src=self._in||self;
-if(src._bytes&&typeof src._pos==="number"){
+var src=streamSource(self);
+if(streamPlain(src)){
 if(src._pos>=src._bytes.length){return-1;}
 return src._bytes[src._pos++]&0xff;}
-if(src._in){return streamReadByte(src._in);}
-if(typeof src.read==="function"){return src.read()|0;}
-if(rt&&typeof rt.invokeVirtual==="function"){return rt.invokeVirtual(src,"read","()I",[])|0;}
-return-1;}
+if(src===self){return-1;}
+if(src.__cls===undefined&&typeof src.read==="function"){return src.read()|0;}
+return rt.invokeVirtual(src,"read","()I",[])|0;}
+/* InputStream.readAllBytes for a class with a read of its own. */
+function streamReadAllVirtual(self){
+var parts=[],total=0;
+for(;;){
+var buf=rt._newPrimitiveArray(8,8192);
+var n=rt.invokeVirtual(self,"read","([BII)I",[buf,0,8192])|0;
+if(n<0){break;}
+if(n>0){parts.push(n===8192?buf:buf.subarray(0,n));total+=n;}}
+var out=rt._newPrimitiveArray(8,total),p=0;
+for(var i=0;i<parts.length;i++){out.set(parts[i],p);p+=parts[i].length;}
+return out;}
 function streamReadByteOrEof(self){
 var b=streamReadByte(self);
-if(b<0){throw rt.makeException(_JI+"EOFException","Unexpected EOF");}
+if(b<0){throw rt.makeException(_JI+"EOFException",null);}
 return b&0xff;}
 function streamReadBytesInto(self,buf,off,len){
 var a=unwrapArray(buf);
 if(!a){return-1;}
 var o=off|0,n=len|0,c=0;
+var src=self?streamSource(self):null;
+if(src&&src!==self&&src.__cls!==undefined&&!streamPlain(src)){
+// A stream that reads in its own way is asked once, for the whole stretch.
+if(n<=0){return 0;}
+return rt.invokeVirtual(src,"read","([BII)I",[buf,o,n])|0;}
 while(c<n&&(o+c)<a.length){
 var b=streamReadByte(self);
 if(b<0){return c>0?c:-1;}
@@ -4545,19 +5155,27 @@ var o=arguments.length>=2?toInt(off):0;
 var n=arguments.length>=3?toInt(len):(a?a.length-o:0);
 return streamReadBytesInto(this,buf,o,n);},
 "read()I"(){return streamReadByte(this);},
-"read([B)I"(b){var a=unwrapArray(b);return streamReadBytesInto(this,b,0,a?a.length:0);},
+"read([B)I"(b){
+var a=unwrapArray(b);
+// A subclass reads through its own read(byte[], int, int).
+if(STREAM_PASS[this.__cls]!==true){return rt.invokeVirtual(this,"read","([BII)I",[b,0,a?a.length:0])|0;}
+return streamReadBytesInto(this,b,0,a?a.length:0);},
 "read([BII)I"(b,o,l){return streamReadBytesInto(this,b,toInt(o),toInt(l));},
 available(){
-var s=this._in;
-while(s&&s._in){s=s._in;}
-if(s&&s._bytes&&typeof s._pos==="number"){return Math.max(0,s._bytes.length-s._pos)|0;}
-return 0;},
+var s=streamSource(this);
+if(streamPlain(s)){return Math.max(0,s._bytes.length-s._pos)|0;}
+if(s===this||s.__cls===undefined){return 0;}
+return rt.invokeVirtual(s,"available","()I",[])|0;},
 skip(n){
-var k=Math.max(0,Number(n||0)),skipped=0;
-while(skipped<k){if(streamReadByte(this)<0){break;}skipped++;}
+var k=Math.max(0,Number(n||0)),skipped=0,own=STREAM_PASS[this.__cls]!==true;
+while(skipped<k){if((own?rt.invokeVirtual(this,"read","()I",[])|0:streamReadByte(this))<0){break;}skipped++;}
 return makeLong(ctx,skipped);},
-close:NOOP_FN,
+close(){
+// The wrapped stream is closed with its wrapper, unless it only holds bytes.
+var s=streamSource(this);
+if(s!==this&&s.__cls!==undefined&&!streamPlain(s)){rt.invokeVirtual(s,"close","()V",[]);}},
 readAllBytes(){
+if(STREAM_PASS[this.__cls]!==true){return streamReadAllVirtual(this);}
 var out=[],b;
 while((b=streamReadByte(this))!==-1){out.push((b<<24)>>24);}
 return makeByteArray(rt,out);}};
@@ -4608,13 +5226,173 @@ _R(_JI+"DataInputStream",{
 superName:_JI+"FilterInputStream",
 interfaces:[_JI+"DataInput"],
 methods:dataInMethods});
+/*io-parity-v1*/
+function ioSplitLines(str){
+var out=[],L=str.length,start=0,i=0;
+while(i<L){
+var c=str.charCodeAt(i);
+if(c===10||c===13){
+out.push(str.slice(start,i));
+if(c===13&&i+1<L&&str.charCodeAt(i+1)===10){i++;}
+start=i+1;}
+i++;}
+if(start<L){out.push(str.slice(start));}
+return out;}
+ctx._ioSplitLines=ioSplitLines;
+ctx._ioReadAllChars=function(r){return ioReadAllChars(r);};
+ctx._ioReadAllBytesU8=function(ins){return ioReadAllBytesU8(ins);};
+// drains a java.io.Reader / InputStream through the JDK funnels so a mod's own subclass is read too
+function ioReadAllChars(r){
+if(!r){return "";}
+if(typeof r._text==="string"&&!r._lazy&&ioIsNative(r)){var t0=r._text.slice(r._pos|0);r._pos=r._text.length;return t0;}
+var cb=makeCharArray(rt,new Uint16Array(8192)),a=unwrapArray(cb),out="";
+for(var g=0;g<10000000;g++){
+var n=rt.invokeVirtual(r,"read","([CII)I",[cb,0,8192])|0;
+if(n<0){break;}
+for(var i=0;i<n;i++){out+=String.fromCharCode(a[i]);}}
+return out;}
+function ioReadAllBytesU8(ins){
+if(!ins){return new Uint8Array(0);}
+var arr=unwrapArray(rt.invokeVirtual(ins,"readAllBytes","()[B",[]))||[];
+var u8=new Uint8Array(arr.length);
+for(var i=0;i<arr.length;i++){u8[i]=arr[i]&0xff;}
+return u8;}
+// java.io / java.nio.file write semantics. A file opens (create, truncate unless appending) when the
+// writer or stream is built; flush adds only what was written since the last flush. Stream and writer
+// bases dispatch virtually the way the JDK does (OutputStream funnels into write(I), Writer into
+// write([CII)), so a mod's own subclass sees every write and wrapped streams get flush/close calls.
+var _ioNC=(rt&&rt.nativeClasses)||null;
+function ioIsNative(o){var c=o&&o.__cls;return!c||!!(_ioNC&&_ioNC.has(c));}
+function ioNpe(){return rt.makeException(_JL+"NullPointerException",null);}
+function ioOob(o,n,len){return rt.makeException(_JL+"IndexOutOfBoundsException","Range ["+o+", "+o+" + "+n+") out of bounds for length "+len);}
+function ioBoolArg(v){return typeof v==="boolean"||typeof v==="number";}
+function ioCharArr(str){var c=new Uint16Array(str.length);for(var i=0;i<str.length;i++){c[i]=str.charCodeAt(i);}return makeCharArray(rt,c);}
+function ioCsq(cs){return(cs===null||cs===undefined)?"null":(isJavaString(cs)?toJsStr(cs):String(javaToString(rt,cs)));}
+function ioEnumNames(args,from){
+var out=[];
+for(var i=from;i<args.length;i++){
+var a=args[i];
+if(!Array.isArray(a)){continue;}
+for(var j=0;j<a.length;j++){var e=a[j];if(e&&typeof e==="object"&&typeof e._enumName==="string"){out.push(e._enumName);}}}
+return out;}
+function ioOpenOpts(args,from){
+var names=ioEnumNames(args,from);
+var o={append:false,create:false,createNew:false,truncate:false};
+for(var i=0;i<names.length;i++){
+var n=names[i];
+if(n==="APPEND"){o.append=true;}else if(n==="CREATE"){o.create=true;}else if(n==="CREATE_NEW"){o.createNew=true;}else if(n==="TRUNCATE_EXISTING"){o.truncate=true;}}
+if(names.length===0){o.create=true;o.truncate=true;}
+return o;}
+function ioCopyOpts(args,from){
+var names=ioEnumNames(args,from);
+return{replace:names.indexOf("REPLACE_EXISTING")>=0,atomic:names.indexOf("ATOMIC_MOVE")>=0};}
+// Opens pathS for writing. Returns "replace" (the file is new or truncated), "append", or the offset to
+// overwrite from when it stays untruncated. deferTruncate leaves the emptying to a caller about to write.
+function ioOpenWrite(pathS,o,nio,deferTruncate){
+if(VFS.isDirectory(pathS)){
+throw rt.makeException(nio?_JN+"file/FileSystemException":_JI+"FileNotFoundException",nio?pathS+": Is a directory":pathS+" (Is a directory)");}
+var exists=VFS.isFile(pathS);
+if(o.createNew&&exists){throw rt.makeException(_JN+"file/FileAlreadyExistsException",pathS);}
+if(!exists){
+if(!o.create&&!o.createNew){throw rt.makeException(nio?_JN+"file/NoSuchFileException":_JI+"FileNotFoundException",pathS);}
+if(!deferTruncate){VFS.writeString(pathS,"",false);}
+return "replace";}
+if(o.append){return "append";}
+if(o.truncate){if(!deferTruncate){VFS.writeString(pathS,"",false);}return "replace";}
+return 0;}
+function ioOpenFor(self,pathS,o,nio){var m=ioOpenWrite(pathS,o,nio,false);self._wpos=(typeof m==="number")?m:null;}
+function ioWriteBytes(self,u8){
+if(!u8||!u8.length||!self._path){return;}
+if(typeof self._wpos==="number"){
+var prev=VFS.readBytes(self._path)||new Uint8Array(0);
+var end=self._wpos+u8.length;
+var out=new Uint8Array(Math.max(prev.length,end));
+out.set(prev,0);
+out.set(u8,self._wpos);
+self._wpos=end;
+VFS.writeBytes(self._path,out,false);
+return;}
+VFS.writeBytes(self._path,u8,true);}
+function ioWriteText(self,str){
+if(!str||!self._path){return;}
+// the writer's charset encoder (or the JDK's '?' for a lone surrogate) decides the bytes; null keeps UTF-8 text
+var jb=rt.__jdkWriterBytes?rt.__jdkWriterBytes(self,str,false):null;
+if(typeof self._wpos==="number"){ioWriteBytes(self,jb||VFS.encodeUtf8(str));return;}
+if(jb){VFS.writeBytes(self._path,jb,true);return;}
+VFS.writeString(self._path,str,true);}
+// a trailing high surrogate waits for its pair, as the JDK encoder does
+function ioTakeOut(self,closing){
+var str=self._out||"";
+if(!str){return "";}
+var keep="";
+if(!closing){var lc=str.charCodeAt(str.length-1);if(lc>=0xD800&&lc<=0xDBFF){keep=str.slice(-1);str=str.slice(0,-1);}}
+self._out=keep;
+return str;}
+function ioFlushChars(self,closing){
+if(!self._path||self._closed){return;}
+ioWriteText(self,ioTakeOut(self,closing));}
+function ioFlushBytes(self){
+if(!self._path||self._closed){return;}
+var ch=self._chunks;
+if(!ch||!ch.length){return;}
+self._chunks=[];
+ioWriteBytes(self,new Uint8Array(ch));}
+function bwDrain(self){
+if(!self._inner){return;}
+var str=self._out||"";
+self._out="";
+if(!str){return;}
+rt.invokeVirtual(self._inner,"write","([CII)V",[ioCharArr(str),0,str.length]);}
+function oswDrain(self,closing){
+if(!self._os){return;}
+var str=ioTakeOut(self,closing);
+if(!str){return;}
+var u8=(rt.__jdkWriterBytes&&rt.__jdkWriterBytes(self,str,closing))||VFS.encodeUtf8(str);
+rt.invokeVirtual(self._os,"write","([BII)V",[makeByteArray(rt,u8),0,u8.length]);}
+// facade writers keep text in _out; buffered and stream-backed ones pass it on at the JDK's 8192 mark
+function ioOut(self,str){
+if(!str){return;}
+self._out=(self._out||"")+str;
+if(self._out.length>=(self._cap||8192)){
+if(self._inner){bwDrain(self);}
+else if(self._os){oswDrain(self,false);}
+else if(self._path){ioFlushChars(self,false);}}}
+function ioPathWriterObj(pathS,append,nio){
+var w=_O(_JI+"BufferedWriter",{_path:pathS,_out:"",_closed:false});
+ioOpenFor(w,pathS,{append:!!append,create:true,createNew:false,truncate:!append},!!nio);
+return w;}
+function ioPathStreamObj(pathS,append,nio){
+var o=_O(_JI+"FileOutputStream",{_path:pathS,_chunks:[],_closed:false});
+ioOpenFor(o,pathS,{append:!!append,create:true,createNew:false,truncate:!append},!!nio);
+return o;}
+ctx._ioPathWriterObj=ioPathWriterObj;
+ctx._ioPathStreamObj=ioPathStreamObj;
+ctx._io={pathOf:pathOfArg,readFile:function(p){return VFS.readBytes(p)||modJarReadBytes(p);},isDir:function(p){return VFS.isDirectory(p)||modJarIsDir(p);},openFor:ioOpenFor,flushBytes:ioFlushBytes,writeBytes:ioWriteBytes,scrub:scrubSecretText};
+function ioMoveTree(a,b){
+VFS.mkdirs(b);
+var kids=VFS.list(a);
+for(var i=0;i<kids.length;i++){
+var ca=a+"/"+kids[i],cb=b+"/"+kids[i];
+if(VFS.isDirectory(ca)){ioMoveTree(ca,cb);}else{VFS.renameRaw(ca,cb);}}
+VFS.deleteEntry(a);}
+var IO_STD_DIRS={"/":1,"/config":1,"/mods":1,"/saves":1,"/resourcepacks":1,"/logs":1,"/shaderpacks":1,"/screenshots":1,"/defaultconfigs":1};
+function ioDirExists(pathS){return VFS.isDirectory(pathS)||!!IO_STD_DIRS[pathS]||modJarIsDir(pathS);}
+function ioDirNonEmpty(pathS){return VFS.isDirectory(pathS)&&VFS.list(pathS).length>0;}
 _R(_JI+"OutputStream",{
 interfaces:[_JI+"Closeable",_JI+"Flushable",_JL+"AutoCloseable"],
 methods:{
 "<init>":NOOP_FN,
 write:NOOP_FN,
-"write([B)V"(arr){var a=unwrapArray(arr)||[];for(var i=0;i<a.length;i++){this.write(a[i]&0xff);}},
-"write([BII)V"(arr,off,len){var a=unwrapArray(arr)||[],o=toInt(off),n=toInt(len);for(var i=0;i<n&&(o+i)<a.length;i++){this.write(a[o+i]&0xff);}},
+"write(I)V":NOOP_FN,
+"write([B)V"(arr){
+if(!arr){throw ioNpe();}
+var a=unwrapArray(arr)||[];
+rt.invokeVirtual(this,"write","([BII)V",[arr,0,a.length]);},
+"write([BII)V"(arr,off,len){
+if(!arr){throw ioNpe();}
+var a=unwrapArray(arr)||[],o=toInt(off),n=toInt(len);
+if(o<0||n<0||o+n>a.length){throw ioOob(o,n,a.length);}
+for(var i=0;i<n;i++){rt.invokeVirtual(this,"write","(I)V",[(a[o+i]<<24)>>24]);}},
 flush:NOOP_FN,
 close:NOOP_FN}});
 _R(_JI+"Reader",{
@@ -4639,36 +5417,94 @@ count++;}
 return count>0?count:-1;},
 ready:_B(function(){return(this._pos|0)<(this._text?this._text.length:0);}),
 close:NOOP_FN}});
+var wrMethods={
+"<init>"(){this._out="";},
+"<init>()V"(){this._out="";},
+"<init>(Ljava/lang/Object;)V"(){this._out="";},
+"write(I)V"(c){
+var ch=toInt(c)&0xffff;
+if(ioIsNative(this)){ioOut(this,String.fromCharCode(ch));return;}
+rt.invokeVirtual(this,"write","([CII)V",[makeCharArray(rt,[ch]),0,1]);},
+"write([C)V"(cb){
+if(!cb){throw ioNpe();}
+var a=unwrapArray(cb)||[];
+rt.invokeVirtual(this,"write","([CII)V",[cb,0,a.length]);},
+"write([CII)V"(cb,off,len){
+if(!cb){throw ioNpe();}
+var a=unwrapArray(cb)||[],o=toInt(off),n=toInt(len);
+if(o<0||n<0||o+n>a.length){throw ioOob(o,n,a.length);}
+var str="";
+for(var i=0;i<n;i++){str+=String.fromCharCode(a[o+i]&0xffff);}
+ioOut(this,str);},
+"write(Ljava/lang/String;)V"(v){
+if(v===null||v===undefined){throw ioNpe();}
+var js=toJsStr(v);
+if(ioIsNative(this)){ioOut(this,js);return;}
+rt.invokeVirtual(this,"write","(Ljava/lang/String;II)V",[js,0,js.length]);},
+"write(Ljava/lang/String;II)V"(v,off,len){
+if(v===null||v===undefined){throw ioNpe();}
+var js=toJsStr(v),o=toInt(off),n=toInt(len);
+if(o<0||n<0||o+n>js.length){throw rt.makeException(_JL+"StringIndexOutOfBoundsException","begin "+o+", end "+(o+n)+", length "+js.length);}
+var sub=js.substr(o,n);
+if(ioIsNative(this)){ioOut(this,sub);return;}
+rt.invokeVirtual(this,"write","([CII)V",[ioCharArr(sub),0,n]);},
+"append(Ljava/lang/CharSequence;)Ljava/io/Writer;"(cs){
+var str=ioCsq(cs);
+if(ioIsNative(this)){ioOut(this,str);return this;}
+rt.invokeVirtual(this,"write","(Ljava/lang/String;)V",[str]);
+return this;},
+"append(Ljava/lang/CharSequence;II)Ljava/io/Writer;"(cs,st,en){
+var str=ioCsq(cs),a=toInt(st),b=toInt(en);
+if(a<0||b<a||b>str.length){throw rt.makeException(_JL+"StringIndexOutOfBoundsException","begin "+a+", end "+b+", length "+str.length);}
+var sub=str.slice(a,b);
+if(ioIsNative(this)){ioOut(this,sub);return this;}
+rt.invokeVirtual(this,"append","(Ljava/lang/CharSequence;)Ljava/io/Writer;",[sub]);
+return this;},
+"append(C)Ljava/io/Writer;"(c){
+var ch=toCharCode(c);
+if(ioIsNative(this)){ioOut(this,String.fromCharCode(ch));return this;}
+rt.invokeVirtual(this,"write","(I)V",[ch]);
+return this;},
+write(a,b,c){
+if(typeof a==="number"){return wrMethods["write(I)V"].call(this,a);}
+if(isJavaString(a)){return arguments.length>=3?wrMethods["write(Ljava/lang/String;II)V"].call(this,a,b,c):wrMethods["write(Ljava/lang/String;)V"].call(this,a);}
+return arguments.length>=3?wrMethods["write([CII)V"].call(this,a,b,c):wrMethods["write([C)V"].call(this,a);},
+append(v,b,c){
+if(arguments.length>=3){return wrMethods["append(Ljava/lang/CharSequence;II)Ljava/io/Writer;"].call(this,v,b,c);}
+if(typeof v==="number"){return wrMethods["append(C)Ljava/io/Writer;"].call(this,v);}
+return wrMethods["append(Ljava/lang/CharSequence;)Ljava/io/Writer;"].call(this,v);},
+flush(){ioFlushChars(this,false);},
+close(){if(this._closed){return;}ioFlushChars(this,true);this._closed=true;}};
+wrMethods["append(Ljava/lang/CharSequence;)Ljava/lang/Appendable;"]=wrMethods["append(Ljava/lang/CharSequence;)Ljava/io/Writer;"];
+wrMethods["append(Ljava/lang/CharSequence;II)Ljava/lang/Appendable;"]=wrMethods["append(Ljava/lang/CharSequence;II)Ljava/io/Writer;"];
+wrMethods["append(C)Ljava/lang/Appendable;"]=wrMethods["append(C)Ljava/io/Writer;"];
 _R(_JI+"Writer",{
 interfaces:[_JI+"Closeable",_JI+"Flushable",_JL+"Appendable",_JL+"AutoCloseable"],
-methods:{
-"<init>"(){this._out="";},
-write(a,b,c){
-if(this._out===undefined){this._out="";}
-if(typeof a==="number"){this._out+=String.fromCharCode(a&0xffff);}
-else if(isJavaString(a)){
-var str=toJsStr(a);
-this._out+=(arguments.length>=3?str.substr(toInt(b),toInt(c)):str);}else{
-var arr=unwrapArray(a)||[];
-var o=arguments.length>=2?toInt(b):0;
-var n=arguments.length>=3?toInt(c):arr.length-o;
-for(var i=0;i<n&&(o+i)<arr.length;i++){this._out+=String.fromCharCode(arr[o+i]&0xffff);}}},
-append(s){this.write(toJsStr(s));return this;},
-"append(C)Ljava/io/Writer;"(c){this.write(toCharCode(c));return this;},
-flush(){if(this._path){VFS.writeString(this._path,this._out||"",!!this._append);}},
-close(){this.flush();}}});
+methods:wrMethods});
 var psMethods={};
-psMethods["<init>"]=function(target){
+psMethods["<init>"]=function(target,autoFlush){
 this._lineBuf="";
-this._target=target||null;
-this._sink=null;};
-psMethods["<init>(Ljava/io/OutputStream;)V"]=psMethods["<init>"];
-psMethods["<init>(Ljava/io/OutputStream;Z)V"]=psMethods["<init>"];
+this._sink=null;
+this._closed=false;
+this._autoFlush=ioBoolArg(autoFlush)?toBool(autoFlush):false;
+if(target!==null&&target!==undefined&&(isJavaString(target)||target.__cls===_JI+"File")){
+// PrintStream(String fileName) / PrintStream(File): an owned FileOutputStream, truncated on open
+var fo=_O(_JI+"FileOutputStream",{_chunks:[],_closed:false});
+fo._path=pathOfArg(target);
+ioOpenFor(fo,fo._path,{append:false,create:true,createNew:false,truncate:true},false);
+this._target=fo;
+return;}
+this._target=target||null;};
+["(Ljava/io/OutputStream;)V","(Ljava/io/OutputStream;Z)V","(Ljava/io/OutputStream;ZLjava/lang/String;)V","(Ljava/io/OutputStream;ZLjava/nio/charset/Charset;)V",
+"(Ljava/lang/String;)V","(Ljava/lang/String;Ljava/lang/String;)V","(Ljava/lang/String;Ljava/nio/charset/Charset;)V",
+"(Ljava/io/File;)V","(Ljava/io/File;Ljava/lang/String;)V","(Ljava/io/File;Ljava/nio/charset/Charset;)V"].forEach(function(d){
+psMethods["<init>"+d]=function(a,b){return psMethods["<init>"].call(this,a,d.indexOf(";Z")>=0?b:undefined);};});
 function psEmit(self,text,newline){
 var s=(self._lineBuf||"")+text;
-if(self._target&&typeof self._target.write==="function"){
+if(self._target){
 var outBytes=VFS.encodeUtf8(text+(newline?"\n":""));
-for(var i=0;i<outBytes.length;i++){self._target.write(outBytes[i]);}
+if(outBytes.length){rt.invokeVirtual(self._target,"write","([BII)V",[makeByteArray(rt,outBytes),0,outBytes.length]);}
+if(self._autoFlush&&newline){rt.invokeVirtual(self._target,"flush","()V",[]);}
 return;}
 if(newline){
 self._lineBuf="";
@@ -4688,8 +5524,8 @@ psMethods["print(Z)V"]=function(z){psEmit(this,toBool(z)?"true":"false",false);}
 psMethods["print(C)V"]=function(c){psEmit(this,String.fromCharCode(toCharCode(c)),false);};
 psMethods["print(I)V"]=function(n){psEmit(this,String(toInt(n)),false);};
 psMethods["print(J)V"]=function(n){psEmit(this,typeof n==="bigint"?n.toString():String(Math.trunc(toNum(n))),false);};
-psMethods["print(F)V"]=function(n){psEmit(this,String(toNum(n)),false);};
-psMethods["print(D)V"]=function(n){psEmit(this,String(toNum(n)),false);};
+psMethods["print(F)V"]=function(n){psEmit(this,jfmtF(n),false);};
+psMethods["print(D)V"]=function(n){psEmit(this,jfmtD(n),false);};
 psMethods["print"]=function(v){psEmit(this,v===null||v===undefined?"null":javaToString(rt,v),false);};
 psMethods["println()V"]=function(){psEmit(this,"",true);};
 psMethods["println(Ljava/lang/String;)V"]=function(s){psEmit(this,s===null||s===undefined?"null":toJsStr(s),true);};
@@ -4698,11 +5534,41 @@ psMethods["println(Z)V"]=function(z){psEmit(this,toBool(z)?"true":"false",true);
 psMethods["println(C)V"]=function(c){psEmit(this,String.fromCharCode(toCharCode(c)),true);};
 psMethods["println(I)V"]=function(n){psEmit(this,String(toInt(n)),true);};
 psMethods["println(J)V"]=function(n){psEmit(this,typeof n==="bigint"?n.toString():String(Math.trunc(toNum(n))),true);};
-psMethods["println(F)V"]=function(n){psEmit(this,String(toNum(n)),true);};
-psMethods["println(D)V"]=function(n){psEmit(this,String(toNum(n)),true);};
+psMethods["println(F)V"]=function(n){psEmit(this,jfmtF(n),true);};
+psMethods["println(D)V"]=function(n){psEmit(this,jfmtD(n),true);};
 psMethods["println"]=function(v){psEmit(this,arguments.length===0?"":(v===null||v===undefined?"null":javaToString(rt,v)),true);};
 addOverloads(psMethods,function(fmt,args){psEmit(this,javaStringFormat(fmt,args),false);return this;},["printf","format"]);
-addOverloads(psMethods,function(){if(this._lineBuf){psEmit(this,"",true);}},["flush","close"]);
+psMethods["write(I)V"]=function(b){
+if(this._target){
+rt.invokeVirtual(this._target,"write","(I)V",[toInt(b)]);
+if(this._autoFlush&&(toInt(b)&0xff)===10){rt.invokeVirtual(this._target,"flush","()V",[]);}
+return;}
+psEmit(this,String.fromCharCode(toInt(b)&0xff),false);};
+psMethods["write([BII)V"]=function(arr,off,len){
+if(!arr){throw ioNpe();}
+var a=unwrapArray(arr)||[],o=toInt(off),n=toInt(len);
+if(o<0||n<0||o+n>a.length){throw ioOob(o,n,a.length);}
+if(this._target){
+rt.invokeVirtual(this._target,"write","([BII)V",[arr,o,n]);
+if(this._autoFlush){rt.invokeVirtual(this._target,"flush","()V",[]);}
+return;}
+var u8=new Uint8Array(n);
+for(var i=0;i<n;i++){u8[i]=a[o+i]&0xff;}
+psEmit(this,VFS.decodeUtf8(u8),false);};
+psMethods["write([B)V"]=function(arr){
+if(!arr){throw ioNpe();}
+psMethods["write([BII)V"].call(this,arr,0,(unwrapArray(arr)||[]).length);};
+psMethods.write=function(a,off,len){
+if(typeof a==="number"){return psMethods["write(I)V"].call(this,a);}
+return arguments.length>=3?psMethods["write([BII)V"].call(this,a,off,len):psMethods["write([B)V"].call(this,a);};
+psMethods.flush=function(){
+if(this._lineBuf){psEmit(this,"",true);}
+if(this._target){rt.invokeVirtual(this._target,"flush","()V",[]);}};
+psMethods.close=function(){
+if(this._closed){return;}
+this._closed=true;
+if(this._lineBuf){psEmit(this,"",true);}
+if(this._target){rt.invokeVirtual(this._target,"flush","()V",[]);rt.invokeVirtual(this._target,"close","()V",[]);}};
 _R(_JI+"PrintStream",{superName:_JI+"OutputStream",methods:psMethods});
 _R(_JI+"PrintWriter",{superName:_JI+"Writer",methods:psMethods});
 var sysOut=_O(_JI+"PrintStream",{_sink:"out",_lineBuf:""});
@@ -4761,9 +5627,43 @@ if(raw&&raw.modId&&modId){return String(raw.modId)===modId;}
 if(relPath&&modId&&ctx._modResOwners&&ctx._modResOwners.has(relPath)){
 return ctx._modResOwners.get(relPath).has(modId);}
 return true;}
+// rel is "data/<ns>/..." or "assets/<ns>/...": a mod's own copy (the namespace's mod, else whichever
+// mod shipped that path) wins over vanilla's, as a mod data pack sits above the vanilla one.
+function readModDataBytes(rel){
+if(!rel){return null;}
+var clean=String(rel).replace(/^\/+/,"");
+var m=/^(?:data|assets)\/([^\/]+)\//.exec(clean);
+var ns=m?m[1]:"";
+if(ns&&ns!=="minecraft"){var own=modJarReadBytes("/_modjar/"+ns+"/"+clean);if(own){return own;}}
+var ow=ctx._modResOwners&&ctx._modResOwners.get(clean);
+if(ow){for(var oid of ow){var ob2=modJarReadBytes("/_modjar/"+oid+"/"+clean);if(ob2){return ob2;}}}
+return vanillaFileBytes(clean);}
+ctx._readModDataBytes=readModDataBytes;
+// The engine's NIO file system and the mod container share this read-only
+// view. Calling modJarReadBytes here would recurse through rt._modFiles.
+ctx._gameFiles={
+read:vanillaFileBytes,
+list:function(path,deep){
+var prefix=path?path+"/":"",names=new Set();
+for(var file of vanillaList(prefix)){
+if(!file.startsWith(prefix))continue;
+var sub=file.slice(prefix.length);
+if(!sub)continue;
+var slash=sub.indexOf("/");
+if(slash<0||deep)names.add(sub);
+while(slash>=0){
+names.add(sub.slice(0,slash));
+if(!deep)break;
+slash=sub.indexOf("/",slash+1);}}
+return Array.from(names);},
+isDir:function(path){return !path||vanillaList(path+"/").length>0;}};
 function modJarReadBytes(normPath){
 var mp=parseModJarPath(normPath);
 if(!mp||!mp.rel||!rt){return null;}
+if(rt._modFiles){var mfb=rt._modFiles.read(mp.modId,mp.rel);if(mfb!==undefined){return mfb;}}
+if(mp.modId==="minecraft"){
+var vb0=vanillaFileBytes(mp.rel);
+if(vb0){return vb0;}}
 var ownMap=ctx._modResById&&ctx._modResById.get(mp.modId);
 if(ownMap&&ownMap.has(mp.rel)){
 var ob=ownMap.get(mp.rel);
@@ -4791,17 +5691,15 @@ if(lb){return lb instanceof Uint8Array?lb:new Uint8Array(lb);}}}
 if(!otherOwns&&typeof rt._readModAssetBytes==="function"){
 var ab=rt._readModAssetBytes(mp.rel);
 if(ab&&ab.length>0){return ab instanceof Uint8Array?ab:new Uint8Array(ab);}}
-if(mp.modId==="minecraft"&&mp.rel.indexOf("data/minecraft/worldgen/structure_set/")===0&&mp.rel.slice(-5)===".json"){
-var ssStem=mp.rel.slice(38,-5).replace(/[^a-z0-9_/-]/g,"");
-if(ssStem){
-return VFS.encodeUtf8(JSON.stringify({structures:[{structure:"minecraft:"+ssStem,weight:1}],placement:{type:"minecraft:random_spread",spacing:32,separation:8,salt:0}}));}}
 return null;}
 ctx._modJarReadBytes=modJarReadBytes;
 function modJarIsDir(normPath){
 var mp=parseModJarPath(normPath);
 if(!mp||!rt){return false;}
 if(!mp.rel){return true;}
+if(rt._modFiles){var mfd=rt._modFiles.isDir(mp.modId,mp.rel);if(mfd!==undefined){return mfd;}}
 var pref=mp.rel+"/";
+if(mp.modId==="minecraft"&&vanillaList(pref).length>0){return true;}
 var ownMap=ctx._modResById&&ctx._modResById.get(mp.modId);
 var ownLazy=ctx._modLazyById&&ctx._modLazyById.get(mp.modId);
 if(ownMap||ownLazy){
@@ -4835,6 +5733,7 @@ return false;}
 function modJarList(normPath,recursive){
 var mp=parseModJarPath(normPath);
 if(!mp||!rt){return null;}
+if(rt._modFiles){var mfl=rt._modFiles.list(mp.modId,mp.rel,!!recursive);if(mfl!==undefined){return mfl;}}
 var pref=mp.rel?(mp.rel+"/"):"";
 var seen=Object.create(null),out=[];
 function addKey(k){
@@ -4847,6 +5746,9 @@ if(!seen[sub]){seen[sub]=true;out.push(sub);}
 var sl=sub.indexOf("/");
 var child=sl>=0?sub.slice(0,sl):sub;
 if(child&&!seen[child]){seen[child]=true;out.push(child);}}}
+if(mp.modId==="minecraft"){
+var vl=vanillaList(pref);
+for(var vli=0;vli<vl.length;vli++){addKey(vl[vli]);}}
 var ownMap=ctx._modResById&&ctx._modResById.get(mp.modId);
 var ownLazy=ctx._modLazyById&&ctx._modLazyById.get(mp.modId);
 if(ownMap||ownLazy){
@@ -4894,39 +5796,47 @@ return par===null?null:_O(_JI+"File",{_path:par});};
 fileMethods.exists=_B(function(){return VFS.exists(this._path)||!!modJarReadBytes(this._path)||modJarIsDir(this._path);});
 fileMethods.isFile=_B(function(){return VFS.isFile(this._path)||!!modJarReadBytes(this._path);});
 fileMethods.isDirectory=_B(function(){return VFS.isDirectory(this._path)||modJarIsDir(this._path);});
-addOverloads(fileMethods,RET_TRUE,["canWrite","canRead","canExecute","isAbsolute"]);
-addOverloads(fileMethods,RET_TRUE,["setWritable","setReadable","setExecutable"]);
+// The JDK answers false for a file that does not exist; directories carry the search bit and the
+// files the VFS creates do not (the usual 022 umask).
+var fileExistsZ=_B(function(){return!!fileMethods.exists.call(this);});
+addOverloads(fileMethods,fileExistsZ,["canWrite","canRead","canWrite()Z","canRead()Z"]);
+addOverloads(fileMethods,_B(function(){return!!fileMethods.isDirectory.call(this);}),["canExecute","canExecute()Z"]);
+fileMethods.isAbsolute=RET_TRUE;
+addOverloads(fileMethods,fileExistsZ,["setWritable","setReadable","setExecutable","setLastModified"]);
 fileMethods.isHidden=RET_FALSE;
 fileMethods.lastModified=function(){return makeLong(ctx,Date.now());};
 fileMethods.toURI=function(){
 var p=this._path||"/";
 var u="file://"+(p.charAt(0)==="/"?p:"/"+p);
 return _O("java/net/URI",{_str:u,_uri:u});};
-addOverloads(fileMethods,_B(function(){return VFS.mkdirs(this._path);}),["mkdir","mkdirs"]);
+fileMethods.mkdirs=_B(function(){
+var ps=this._path;
+if(!ps||VFS.exists(ps)){return false;}
+VFS.mkdirs(ps);
+return true;});
+fileMethods.mkdir=_B(function(){
+var ps=this._path;
+if(!ps||VFS.exists(ps)){return false;}
+var cut=ps.lastIndexOf("/");
+if(!ioDirExists(cut>0?ps.slice(0,cut):"/")){return false;}
+VFS.mkdirs(ps);
+return true;});
 fileMethods.createNewFile=_B(function(){
 if(VFS.exists(this._path)){return false;}
 VFS.writeString(this._path,"",false);
 return true;});
-fileMethods["delete"]=_B(function(){return VFS.deleteEntry(this._path);});
+fileMethods["delete"]=_B(function(){
+if(ioDirNonEmpty(this._path)){return false;}
+return VFS.deleteEntry(this._path);});
 fileMethods.renameTo=_B(function(dest){
-if(!dest){return false;}
+if(dest===null||dest===undefined){throw ioNpe();}
 var sp=this._path,dp=pathOfArg(dest);
-if(!sp||!dp){return false;}
-if(sp===dp){return VFS.exists(sp);}
-var b=VFS.readBytes(sp);
-if(b!==null){
-VFS.writeBytes(dp,b,false);
-VFS.deleteEntry(sp);
-return true;}
-if(VFS.isDirectory(sp)){
-VFS.mkdirs(dp);
-var kids=VFS.list(sp);
-for(var i=0;i<kids.length;i++){
-var kb=VFS.readBytes(sp+"/"+kids[i]);
-if(kb!==null){VFS.writeBytes(dp+"/"+kids[i],kb,false);VFS.deleteEntry(sp+"/"+kids[i]);}}
-VFS.deleteEntry(sp);
-return true;}
-return false;});
+if(!sp||!dp||!VFS.exists(sp)){return false;}
+if(sp===dp){return true;}
+if(ioDirNonEmpty(dp)){return false;}
+if(VFS.exists(dp)){VFS.deleteEntry(dp);}
+if(VFS.isDirectory(sp)){ioMoveTree(sp,dp);}else{VFS.renameRaw(sp,dp);}
+return true;});
 fileMethods.length=function(){
 var b=VFS.readBytes(this._path)||modJarReadBytes(this._path);
 return makeLong(ctx,b?b.length:0);};
@@ -4979,24 +5889,70 @@ function pathOfArg(a){return(a&&typeof a==="object"&&a._path)?a._path:VFS.normal
 _R(_JI+"FileReader",{
 superName:_JI+"Reader",
 methods:{
-"<init>"(f){this._path=pathOfArg(f);var s=VFS.readString(this._path);if(s===null){var jb=modJarReadBytes(this._path);if(jb===null){throw rt.makeException(_JI+"FileNotFoundException",this._path);}s=VFS.decodeUtf8(jb);}this._text=s;this._pos=0;}}});
+"<init>"(f,cs){this._path=pathOfArg(f);var s;
+// FileReader is an InputStreamReader: the JDK decoder keeps a BOM and replaces bad bytes the JDK way
+if(rt.__jdkDecode){var u8=VFS.readBytes(this._path);if(u8===null){u8=modJarReadBytes(this._path);if(u8===null){throw rt.makeException(_JI+"FileNotFoundException",this._path);}}s=rt.__jdkDecode(cs==null?null:cs,u8);}
+else{s=VFS.readString(this._path);if(s===null){var jb=modJarReadBytes(this._path);if(jb===null){throw rt.makeException(_JI+"FileNotFoundException",this._path);}s=VFS.decodeUtf8(jb);}}
+this._text=s;this._pos=0;}}});
+function fwOpen(self,f,append){
+if(f===null||f===undefined){throw ioNpe();}
+self._path=pathOfArg(f);
+self._out="";
+self._closed=false;
+ioOpenFor(self,self._path,{append:!!append,create:true,createNew:false,truncate:!append},false);}
 _R(_JI+"FileWriter",{
 superName:_JI+"Writer",
 methods:{
-"<init>"(f,append){this._path=pathOfArg(f);this._append=!!append;this._out="";},
-"<init>(Ljava/lang/String;)V"(p){this._path=pathOfArg(p);this._append=false;this._out="";},
-"<init>(Ljava/lang/String;Z)V"(p,ap){this._path=pathOfArg(p);this._append=toBool(ap);this._out="";},
-"<init>(Ljava/io/File;)V"(f){this._path=pathOfArg(f);this._append=false;this._out="";},
-"<init>(Ljava/io/File;Z)V"(f,ap){this._path=pathOfArg(f);this._append=toBool(ap);this._out="";}}});
+"<init>"(f,a,b){fwOpen(this,f,ioBoolArg(a)?toBool(a):(ioBoolArg(b)?toBool(b):false));},
+"<init>(Ljava/lang/String;)V"(p){fwOpen(this,p,false);},
+"<init>(Ljava/lang/String;Z)V"(p,ap){fwOpen(this,p,toBool(ap));},
+"<init>(Ljava/io/File;)V"(f){fwOpen(this,f,false);},
+"<init>(Ljava/io/File;Z)V"(f,ap){fwOpen(this,f,toBool(ap));},
+"<init>(Ljava/io/File;Ljava/nio/charset/Charset;)V"(f){fwOpen(this,f,false);},
+"<init>(Ljava/io/File;Ljava/nio/charset/Charset;Z)V"(f,cs,ap){fwOpen(this,f,toBool(ap));},
+"<init>(Ljava/lang/String;Ljava/nio/charset/Charset;)V"(p){fwOpen(this,p,false);},
+"<init>(Ljava/lang/String;Ljava/nio/charset/Charset;Z)V"(p,cs,ap){fwOpen(this,p,toBool(ap));},
+"<init>(Ljava/io/FileDescriptor;)V"(){this._path=null;this._out="";this._closed=false;}}});
 _R(_JI+"StringReader",{
 superName:_JI+"Reader",
 methods:{
 "<init>"(s){this._text=toJsStr(s);this._pos=0;}}});
+function swBuffer(self){
+if(self._sbuf){return self._sbuf;}
+var sbo=rt.newInstance(_JL+"StringBuffer",[]);
+rt.invokeSpecial(sbo,_JL+"StringBuffer","<init>","()V",[]);
+sbo._buf=self._out||"";
+// StringWriter.getBuffer() is the writer's own buffer: setLength(0) on it resets the writer
+Object.defineProperty(self,"_out",{configurable:true,enumerable:true,get:function(){return sbo._buf;},set:function(v){sbo._buf=v;}});
+self._sbuf=sbo;
+return sbo;}
 _R(_JI+"StringWriter",{
 superName:_JI+"Writer",
 methods:{
 "<init>"(){this._out="";},
-toString(){return this._out||"";}}});
+"<init>()V"(){this._out="";},
+"<init>(I)V"(n){if(toInt(n)<0){throw rt.makeException(_JL+"IllegalArgumentException","Negative buffer size");}this._out="";},
+toString(){return this._out||"";},
+getBuffer(){return swBuffer(this);},
+"getBuffer()Ljava/lang/StringBuffer;"(){return swBuffer(this);},
+flush:NOOP_FN,
+close:NOOP_FN}});
+_R(_JI+"CharArrayWriter",{
+superName:_JI+"Writer",
+methods:{
+"<init>"(){this._out="";},
+"<init>()V"(){this._out="";},
+"<init>(I)V"(n){if(toInt(n)<0){throw rt.makeException(_JL+"IllegalArgumentException","Negative initial size: "+toInt(n));}this._out="";},
+toString(){return this._out||"";},
+"toCharArray()[C"(){return ioCharArr(this._out||"");},
+toCharArray(){return ioCharArr(this._out||"");},
+"size()I"(){return(this._out||"").length;},
+size(){return(this._out||"").length;},
+"reset()V"(){this._out="";},
+reset(){this._out="";},
+"writeTo(Ljava/io/Writer;)V"(w){var str=this._out||"";rt.invokeVirtual(w,"write","([CII)V",[ioCharArr(str),0,str.length]);},
+flush:NOOP_FN,
+close:NOOP_FN}});
 function decodeStreamToUtf8(ins){
 if(!ins||typeof ins!=="object"){return "";}
 var cur=ins;
@@ -5030,60 +5986,136 @@ this._text=decodeStreamToUtf8(ins);},
 "<init>(Ljava/io/InputStream;Ljava/nio/charset/Charset;)V"(ins){_ND[_JI+"InputStreamReader"].methods["<init>"].call(this,ins);},
 "<init>(Ljava/io/InputStream;Ljava/lang/String;)V"(ins){_ND[_JI+"InputStreamReader"].methods["<init>"].call(this,ins);},
 "<init>(Ljava/io/InputStream;Ljava/nio/charset/CharsetDecoder;)V"(ins){_ND[_JI+"InputStreamReader"].methods["<init>"].call(this,ins);}}});
+function oswOpen(self,os){if(os===null||os===undefined){throw ioNpe();}self._os=os;self._out="";self._closed=false;}
 _R(_JI+"OutputStreamWriter",{
 superName:_JI+"Writer",
 methods:{
-"<init>"(os){this._os=os;this._out="";},
-flush(){
-if(this._os&&this._out){
-var u8=VFS.encodeUtf8(this._out);
-this._out="";
-for(var i=0;i<u8.length;i++){this._os.write(u8[i]);}
-if(typeof this._os.flush==="function"){this._os.flush();}}},
-close(){this.flush();if(this._os&&typeof this._os.close==="function"){this._os.close();}}}});
-_R(_JI+"BufferedReader",{
-superName:_JI+"Reader",
-methods:{
-"<init>"(r){
-this._inner=r;
-this._text=r&&typeof r._text==="string"?r._text:"";
-this._pos=r&&typeof r._pos==="number"?r._pos:0;},
-"<init>(Ljava/io/Reader;)V"(r){_ND[_JI+"BufferedReader"].methods["<init>"].call(this,r);},
-"<init>(Ljava/io/Reader;I)V"(r){_ND[_JI+"BufferedReader"].methods["<init>"].call(this,r);},
-readLine(){
-var s=this._text||"";
-var p=this._pos|0;
-if(p>=s.length){return null;}
-var nl=s.indexOf("\n",p);
-var line;
-if(nl<0){
-line=s.slice(p);
-this._pos=s.length;}else{
-line=s.slice(p,nl);
-this._pos=nl+1;}
-if(line.endsWith("\r")){line=line.slice(0,-1);}
-return line;},
+"<init>"(os){oswOpen(this,os);},
+"<init>(Ljava/io/OutputStream;)V"(os){oswOpen(this,os);},
+"<init>(Ljava/io/OutputStream;Ljava/lang/String;)V"(os,csn){if(csn===null||csn===undefined){throw rt.makeException(_JL+"NullPointerException","charsetName");}oswOpen(this,os);},
+"<init>(Ljava/io/OutputStream;Ljava/nio/charset/Charset;)V"(os){oswOpen(this,os);},
+"<init>(Ljava/io/OutputStream;Ljava/nio/charset/CharsetEncoder;)V"(os){oswOpen(this,os);},
+"getEncoding()Ljava/lang/String;"(){return this._closed?null:"UTF8";},
+flush(){oswDrain(this,false);if(this._os){rt.invokeVirtual(this._os,"flush","()V",[]);}},
+close(){
+if(this._closed){return;}
+oswDrain(this,true);
+this._closed=true;
+if(this._os){rt.invokeVirtual(this._os,"flush","()V",[]);rt.invokeVirtual(this._os,"close","()V",[]);}}}});
+function brInit(self,r,sz){
+if(r===null||r===undefined){throw ioNpe();}
+if(sz!==undefined&&sz!==null&&toInt(sz)<=0){throw rt.makeException(_JL+"IllegalArgumentException","Buffer size <= 0");}
+self._inner=r;
+self._closed=false;
+if(typeof r._text==="string"&&ioIsNative(r)&&!r._lazy){self._text=r._text;self._pos=r._pos|0;self._lazy=false;}
+else{self._text="";self._pos=0;self._lazy=true;self._eof=false;}}
+function brFill(self,wantLine){
+if(!self._lazy||self._eof){return;}
+var cb=null,a=null;
+for(var g=0;g<10000000;g++){
+var txt=self._text,p=self._pos|0,L=txt.length;
+if(wantLine){
+var k=p,found=false;
+while(k<L){var c=txt.charCodeAt(k);if(c===10){found=true;break;}if(c===13){found=k+1<L;break;}k++;}
+if(found){return;}}
+else if(p<L){return;}
+if(!cb){cb=makeCharArray(rt,new Uint16Array(8192));a=unwrapArray(cb);}
+var n=rt.invokeVirtual(self._inner,"read","([CII)I",[cb,0,8192])|0;
+if(n<0){self._eof=true;return;}
+var add="";
+for(var i=0;i<n;i++){add+=String.fromCharCode(a[i]);}
+if(p>8192&&self._markPos===undefined){self._text=txt.slice(p)+add;self._pos=0;}else{self._text=txt+add;}}}
+function brReadLine(self){
+brFill(self,true);
+var txt=self._text||"",p=self._pos|0,L=txt.length;
+if(p>=L){return null;}
+var i=p;
+while(i<L){var c=txt.charCodeAt(i);if(c===10||c===13){break;}i++;}
+var line=txt.slice(p,i);
+if(i>=L){self._pos=L;return line;}
+if(txt.charCodeAt(i)===13&&i+1<L&&txt.charCodeAt(i+1)===10){i++;}
+self._pos=i+1;
+return line;}
+var brMethods={
+"<init>"(r,sz){brInit(this,r,sz);},
+"<init>(Ljava/io/Reader;)V"(r){brInit(this,r);},
+"<init>(Ljava/io/Reader;I)V"(r,sz){brInit(this,r,sz);},
+readLine(){return brReadLine(this);},
+"readLine()Ljava/lang/String;"(){return brReadLine(this);},
+"read()I"(){
+brFill(this,false);
+var txt=this._text||"",p=this._pos|0;
+if(p>=txt.length){return-1;}
+this._pos=p+1;
+return txt.charCodeAt(p);},
+"read([CII)I"(cb,off,len){
+if(!cb){throw ioNpe();}
+var a=unwrapArray(cb)||[],o=toInt(off),n=toInt(len);
+if(o<0||n<0||o+n>a.length){throw ioOob(o,n,a.length);}
+if(n===0){return 0;}
+brFill(this,false);
+var txt=this._text||"",p=this._pos|0;
+if(p>=txt.length){return-1;}
+var k=Math.min(n,txt.length-p);
+for(var i=0;i<k;i++){a[o+i]=txt.charCodeAt(p+i);}
+this._pos=p+k;
+return k;},
+"skip(J)J"(n){
+var want=typeof n==="bigint"?Number(n):toNum(n);
+if(want<0){throw rt.makeException(_JL+"IllegalArgumentException","skip value is negative");}
+var done=0;
+while(done<want){
+brFill(this,false);
+var txt=this._text||"",p=this._pos|0;
+if(p>=txt.length){break;}
+var k=Math.min(want-done,txt.length-p);
+this._pos=p+k;
+done+=k;}
+return makeLong(ctx,done);},
+"ready()Z"(){
+if((this._pos|0)<(this._text||"").length){return 1;}
+if(this._lazy&&!this._eof&&this._inner){return toBool(rt.invokeVirtual(this._inner,"ready","()Z",[]))?1:0;}
+return 0;},
 lines(){
 var arr=[],ln;
-while((ln=this.readLine())!==null){arr.push(ln);}
+while((ln=brReadLine(this))!==null){arr.push(ln);}
 return _O(_JU+"stream/Stream",{_arr:arr});},
-close(){if(this._inner&&typeof this._inner.close==="function"){this._inner.close();}}}});
+close(){
+if(this._closed){return;}
+this._closed=true;
+if(this._inner){rt.invokeVirtual(this._inner,"close","()V",[]);}}};
+brMethods["lines()Ljava/util/stream/Stream;"]=brMethods.lines;
+brMethods["close()V"]=brMethods.close;
+brMethods.ready=brMethods["ready()Z"];
+brMethods.read=function(cb,off,len){return arguments.length===0?brMethods["read()I"].call(this):brMethods["read([CII)I"].call(this,cb,arguments.length>=3?off:0,arguments.length>=3?len:(unwrapArray(cb)||[]).length);};
+_R(_JI+"BufferedReader",{
+superName:_JI+"Reader",
+methods:brMethods});
+function bwOpen(self,w,sz){
+if(w===null||w===undefined){throw ioNpe();}
+if(sz!==undefined&&sz!==null&&toInt(sz)<=0){throw rt.makeException(_JL+"IllegalArgumentException","Buffer size <= 0");}
+self._inner=w;
+self._out="";
+self._closed=false;
+self._cap=(sz!==undefined&&sz!==null)?toInt(sz):8192;}
 _R(_JI+"BufferedWriter",{
 superName:_JI+"Writer",
 methods:{
-"<init>"(w){this._inner=w;this._out="";this._path=w?w._path:null;this._append=w?w._append:false;},
-"<init>(Ljava/io/Writer;)V"(w){_ND[_JI+"BufferedWriter"].methods["<init>"].call(this,w);},
-"<init>(Ljava/io/Writer;I)V"(w){_ND[_JI+"BufferedWriter"].methods["<init>"].call(this,w);},
-newLine(){this.write("\n");},
+"<init>"(w,sz){bwOpen(this,w,sz);},
+"<init>(Ljava/io/Writer;)V"(w){bwOpen(this,w);},
+"<init>(Ljava/io/Writer;I)V"(w,sz){bwOpen(this,w,sz);},
+newLine(){rt.invokeVirtual(this,"write","(Ljava/lang/String;)V",["\n"]);},
+"newLine()V"(){rt.invokeVirtual(this,"write","(Ljava/lang/String;)V",["\n"]);},
 flush(){
-if(this._inner&&typeof this._inner.write==="function"&&this._out){
-this._inner.write(this._out);
-this._out="";
-if(typeof this._inner.flush==="function"){this._inner.flush();}}else if(this._path&&(this._out||!this._flushed)){
-VFS.writeString(this._path,this._out||"",!!(this._append||this._flushed));
-this._out="";
-this._flushed=true;}},
-close(){this.flush();if(this._inner&&typeof this._inner.close==="function"){this._inner.close();}}}});
+if(this._inner){bwDrain(this);rt.invokeVirtual(this._inner,"flush","()V",[]);return;}
+ioFlushChars(this,false);},
+close(){
+if(this._closed){return;}
+if(this._inner){
+try{bwDrain(this);}finally{this._closed=true;rt.invokeVirtual(this._inner,"close","()V",[]);}
+return;}
+ioFlushChars(this,true);
+this._closed=true;}}});
 _R(_JI+"ByteArrayInputStream",{
 superName:_JI+"InputStream",
 methods:{
@@ -5096,6 +6128,19 @@ for(var i=0;i<n&&(o+i)<a.length;i++){this._bytes[i]=a[o+i]&0xff;}
 this._pos=0;},
 "<init>([B)V"(b){_ND[_JI+"ByteArrayInputStream"].methods["<init>"].call(this,b);},
 "<init>([BII)V"(b,o,l){_ND[_JI+"ByteArrayInputStream"].methods["<init>"].call(this,b,o,l);},
+"skip(J)J"(n){
+var b=this._bytes||new Uint8Array(0),p=this._pos|0;
+var want=typeof n==="bigint"?Number(n):toNum(n);
+var k=Math.max(0,Math.min(want,b.length-p));
+this._pos=p+k;
+return makeLong(ctx,k);},
+"markSupported()Z":RET_TRUE,
+"mark(I)V"(){this._mark=this._pos|0;},
+"reset()V"(){this._pos=this._mark|0;},
+"readAllBytes()[B"(){
+var b=this._bytes||new Uint8Array(0),p=this._pos|0;
+this._pos=b.length;
+return makeByteArray(rt,b.subarray(p));},
 read(dst,off,len){
 var b=this._bytes||new Uint8Array(0);
 if(arguments.length===0){return this._pos<b.length?b[this._pos++]:-1;}
@@ -5136,37 +6181,75 @@ this._path=pathOfArg(f);
 var b=VFS.readBytes(this._path)||modJarReadBytes(this._path);
 if(!b){throw rt.makeException(_JI+"FileNotFoundException",this._path||"");}
 this._bytes=b;this._pos=0;}}});
+function fosOpen(self,f,append){
+if(f===null||f===undefined){throw ioNpe();}
+self._path=pathOfArg(f);
+self._chunks=[];
+self._closed=false;
+ioOpenFor(self,self._path,{append:!!append,create:true,createNew:false,truncate:!append},false);}
 _R(_JI+"FileOutputStream",{
 superName:_JI+"ByteArrayOutputStream",
 methods:{
-"<init>"(f,ap){this._path=pathOfArg(f);this._append=toBool(ap);this._chunks=[];},
-"<init>(Ljava/lang/String;)V"(f){this._path=pathOfArg(f);this._append=false;this._chunks=[];},
-"<init>(Ljava/io/File;)V"(f){this._path=pathOfArg(f);this._append=false;this._chunks=[];},
-flush(){
-if(this._path&&((this._chunks&&this._chunks.length>0)||!this._flushed)){
-VFS.writeBytes(this._path,new Uint8Array(this._chunks||[]),!!(this._append||this._flushed));
-this._chunks=[];
-this._flushed=true;}},
-close(){this.flush();}}});
+"<init>"(f,ap){fosOpen(this,f,ioBoolArg(ap)?toBool(ap):false);},
+"<init>(Ljava/lang/String;)V"(f){fosOpen(this,f,false);},
+"<init>(Ljava/io/File;)V"(f){fosOpen(this,f,false);},
+"<init>(Ljava/lang/String;Z)V"(f,ap){fosOpen(this,f,toBool(ap));},
+"<init>(Ljava/io/File;Z)V"(f,ap){fosOpen(this,f,toBool(ap));},
+"<init>(Ljava/io/FileDescriptor;)V"(){this._path=null;this._chunks=[];this._closed=false;},
+flush(){ioFlushBytes(this);},
+close(){if(this._closed){return;}ioFlushBytes(this);this._closed=true;}}});
 var filterOutMethods={
-"<init>"(out){this.out=out||null;},
+"<init>"(out){this.out=out||null;this._closed=false;},
+"<init>(Ljava/io/OutputStream;)V"(out){this.out=out||null;this._closed=false;},
 write(a,off,len){
-if(!this.out){return;}
-if(arguments.length===1&&typeof a==="number"){
-if(typeof this.out.write==="function"){this.out.write(a&0xff);}
-return;}
-if(typeof this.out.write==="function"){
-if(arguments.length>=3){this.out.write(a,off,len);}
-else{this.out.write(a);}}},
-"write(I)V"(b){if(this.out&&typeof this.out.write==="function"){this.out.write(toInt(b)&0xff);}},
-"write([B)V"(b){if(this.out&&typeof this.out.write==="function"){this.out.write(b);}},
-"write([BII)V"(b,o,l){if(this.out&&typeof this.out.write==="function"){this.out.write(b,o,l);}},
-flush(){if(this.out&&typeof this.out.flush==="function"){this.out.flush();}},
+if(typeof a==="number"){return filterOutMethods["write(I)V"].call(this,a);}
+var arr=unwrapArray(a)||[];
+return rt.invokeVirtual(this,"write","([BII)V",[a,arguments.length>=3?off:0,arguments.length>=3?len:arr.length]);},
+"write(I)V"(b){if(!this.out){throw ioNpe();}rt.invokeVirtual(this.out,"write","(I)V",[toInt(b)]);},
+"write([B)V"(b){
+if(!b){throw ioNpe();}
+rt.invokeVirtual(this,"write","([BII)V",[b,0,(unwrapArray(b)||[]).length]);},
+"write([BII)V"(b,off,len){
+if(!b){throw ioNpe();}
+var a=unwrapArray(b)||[],o=toInt(off),n=toInt(len);
+if(o<0||n<0||o+n>a.length){throw ioOob(o,n,a.length);}
+for(var i=0;i<n;i++){rt.invokeVirtual(this,"write","(I)V",[(a[o+i]<<24)>>24]);}},
+flush(){if(this.out){rt.invokeVirtual(this.out,"flush","()V",[]);}},
 close(){
-if(this.out&&typeof this.out.flush==="function"){this.out.flush();}
-if(this.out&&typeof this.out.close==="function"){this.out.close();}}};
+if(this._closed){return;}
+this._closed=true;
+try{rt.invokeVirtual(this,"flush","()V",[]);}finally{if(this.out){rt.invokeVirtual(this.out,"close","()V",[]);}}}};
 _R(_JI+"FilterOutputStream",{superName:_JI+"OutputStream",methods:filterOutMethods});
-_R(_JI+"BufferedOutputStream",{superName:_JI+"FilterOutputStream",methods:filterOutMethods});
+function bosBuf(self){if(!self._bbuf){self._bbuf=[];if(!self._bcap){self._bcap=8192;}}return self._bbuf;}
+function bosFlushBuf(self){
+var q=bosBuf(self);
+if(!q.length){return;}
+self._bbuf=[];
+rt.invokeVirtual(self.out,"write","([BII)V",[makeByteArray(rt,q),0,q.length]);}
+function bosOpen(self,out,size){
+self.out=out||null;
+self._closed=false;
+self._bcap=(size!==undefined&&size!==null)?toInt(size):8192;
+if(self._bcap<=0){throw rt.makeException(_JL+"IllegalArgumentException","Buffer size <= 0");}
+self._bbuf=[];}
+var bufOutMethods=Object.assign({},filterOutMethods,{
+"<init>"(out,size){bosOpen(this,out,size);},
+"<init>(Ljava/io/OutputStream;)V"(out){bosOpen(this,out);},
+"<init>(Ljava/io/OutputStream;I)V"(out,size){bosOpen(this,out,size);},
+"write(I)V"(b){
+var q=bosBuf(this);
+if(q.length>=this._bcap){bosFlushBuf(this);q=bosBuf(this);}
+q.push((toInt(b)<<24)>>24);},
+"write([BII)V"(b,off,len){
+if(!b){throw ioNpe();}
+var a=unwrapArray(b)||[],o=toInt(off),n=toInt(len);
+if(o<0||n<0||o+n>a.length){throw ioOob(o,n,a.length);}
+if(n>=this._bcap){bosFlushBuf(this);rt.invokeVirtual(this.out,"write","([BII)V",[b,o,n]);return;}
+if(n>this._bcap-bosBuf(this).length){bosFlushBuf(this);}
+var q=bosBuf(this);
+for(var i=0;i<n;i++){q.push((a[o+i]<<24)>>24);}},
+flush(){bosFlushBuf(this);if(this.out){rt.invokeVirtual(this.out,"flush","()V",[]);}}});
+_R(_JI+"BufferedOutputStream",{superName:_JI+"FilterOutputStream",methods:bufOutMethods});
 function makePathObj(p){return _O(_JN+"file/Path",{_path:VFS.normalize(p),_relative:false});}
 function normalizeRelPath(p){
 var raw=String(p||"").replace(/\\/g,"/").split("/"),out=[];
@@ -5363,8 +6446,14 @@ var jb=jarResBytes(p);
 if(jb!==null){return VFS.decodeUtf8(jb);}
 throw rt.makeException(_JN+"file/NoSuchFileException",pathS);};
 filesStatics.writeString=function(p,content){
-VFS.writeString(pStr(p),toJsStr(content),false);
-return p&&p._path?p:makePathObj(pStr(p));};
+var ps=pStr(p);
+if(content===null||content===undefined){throw ioNpe();}
+var str=ioCsq(content);
+var m=ioOpenWrite(ps,ioOpenOpts(arguments,2),true,true);
+if(m==="replace"){VFS.writeString(ps,str,false);}
+else if(m==="append"){VFS.writeString(ps,str,true);}
+else{ioWriteBytes({_path:ps,_wpos:m},VFS.encodeUtf8(str));}
+return p&&p._path?p:makePathObj(ps);};
 filesStatics.readAllBytes=function(p){
 var pathS=pStr(p);
 var u8=VFS.readBytes(pathS);
@@ -5379,13 +6468,45 @@ var pathS=pStr(p);
 var s=VFS.readString(pathS);
 if(s===null){var jb=jarResBytes(p);if(jb!==null){s=VFS.decodeUtf8(jb);}}
 if(s===null){throw rt.makeException(_JN+"file/NoSuchFileException",pathS);}
-var lines=s.length===0?[]:s.split(/\r?\n/);
-return _O(_JU+"ArrayList",{_arr:lines});};
-filesStatics.write=function(p,bytes){
-VFS.writeBytes(pStr(p),bytes,false);
-return p&&p._path?p:makePathObj(pStr(p));};
-addOverloads(filesStatics,function(p){return VFS.deleteEntry(pStr(p));},
-["deleteIfExists","deleteIfExists(Ljava/nio/file/Path;)Z","delete","delete(Ljava/nio/file/Path;)V"]);
+return _O(_JU+"ArrayList",{_arr:ioSplitLines(s)});};
+filesStatics.lines=function(p){
+var pathS=pStr(p);
+var s=VFS.readString(pathS);
+if(s===null){var jb=jarResBytes(p);if(jb!==null){s=VFS.decodeUtf8(jb);}}
+if(s===null){throw rt.makeException(_JN+"file/NoSuchFileException",pathS);}
+return _O(_JU+"stream/Stream",{_arr:ioSplitLines(s)});};
+filesStatics.write=function(p,data){
+var ps=pStr(p);
+if(data===null||data===undefined){throw ioNpe();}
+var raw=unwrapArray(data);
+var isBytes=!!(raw&&ArrayBuffer.isView(raw))||data.__cls==="[B";
+var m=ioOpenWrite(ps,ioOpenOpts(arguments,2),true,true);
+if(isBytes){
+var u8=new Uint8Array(raw.length);
+for(var i=0;i<raw.length;i++){u8[i]=raw[i]&0xff;}
+if(m==="replace"){VFS.writeBytes(ps,u8,false);}
+else if(m==="append"){VFS.writeBytes(ps,u8,true);}
+else{ioWriteBytes({_path:ps,_wpos:m},u8);}}
+else{
+// Files.write(Path, Iterable<CharSequence>[, Charset], OpenOption...): each line plus a line separator
+var lines=collectIterable(data,rt),txt="";
+for(var j=0;j<lines.length;j++){txt+=ioCsq(lines[j])+"\n";}
+if(m==="replace"){VFS.writeString(ps,txt,false);}
+else if(m==="append"){VFS.writeString(ps,txt,true);}
+else{ioWriteBytes({_path:ps,_wpos:m},VFS.encodeUtf8(txt));}}
+return p&&p._path?p:makePathObj(ps);};
+filesStatics["delete"]=function(p){
+var ps=pStr(p);
+if(!VFS.exists(ps)){throw rt.makeException(_JN+"file/NoSuchFileException",ps);}
+if(ioDirNonEmpty(ps)){throw rt.makeException(_JN+"file/DirectoryNotEmptyException",ps);}
+VFS.deleteEntry(ps);};
+filesStatics["delete(Ljava/nio/file/Path;)V"]=filesStatics["delete"];
+filesStatics.deleteIfExists=_B(function(p){
+var ps=pStr(p);
+if(!VFS.exists(ps)){return false;}
+if(ioDirNonEmpty(ps)){throw rt.makeException(_JN+"file/DirectoryNotEmptyException",ps);}
+return VFS.deleteEntry(ps);});
+filesStatics["deleteIfExists(Ljava/nio/file/Path;)Z"]=filesStatics.deleteIfExists;
 addOverloads(filesStatics,function(p){
 var u8=VFS.readBytes(pStr(p));
 if(u8===null){u8=jarResBytes(p);}
@@ -5399,14 +6520,21 @@ if(jb!==null){text=VFS.decodeUtf8(jb);}
 else{throw rt.makeException(_JN+"file/NoSuchFileException",pathS);}}
 return _O(_JI+"BufferedReader",{_text:text,_pos:0});};
 filesStatics.newBufferedWriter=function(p){
-return _O(_JI+"BufferedWriter",{_path:pStr(p),_out:"",_append:false});};
+var ps=pStr(p);
+var w=_O(_JI+"BufferedWriter",{_path:ps,_out:"",_closed:false});
+ioOpenFor(w,ps,ioOpenOpts(arguments,1),true);
+return w;};
 filesStatics.newInputStream=function(p){
 var pathS=pStr(p);
 var u8=VFS.readBytes(pathS);
 if(u8===null){u8=jarResBytes(p);}
-return _O(_JI+"FileInputStream",{_path:pathS,_bytes:u8||new Uint8Array(0),_pos:0});};
+if(u8===null){throw rt.makeException(_JN+"file/NoSuchFileException",pathS);}
+return _O(_JI+"FileInputStream",{_path:pathS,_bytes:u8,_pos:0});};
 filesStatics.newOutputStream=function(p){
-return _O(_JI+"FileOutputStream",{_path:pStr(p),_chunks:[],_append:false});};
+var ps=pStr(p);
+var o=_O(_JI+"FileOutputStream",{_path:ps,_chunks:[],_closed:false});
+ioOpenFor(o,ps,ioOpenOpts(arguments,1),true);
+return o;};
 _R(_JN+"file/OpenOption",{isInterface:true});
 var stdOpenOpts=["READ","WRITE","APPEND","TRUNCATE_EXISTING","CREATE","CREATE_NEW","DELETE_ON_CLOSE","SPARSE","SYNC","DSYNC"];
 var stdOpenStatics=ctx.regEnum(_JN+"file/StandardOpenOption",stdOpenOpts,{interfaces:[_JN+"file/OpenOption"]});
@@ -5427,14 +6555,24 @@ var chunks=[],b0;
 while((b0=toInt(src.read()))>=0){chunks.push(b0&0xff);}
 return new Uint8Array(chunks);}
 return null;}
+// As the JDK's: REPLACE_EXISTING is the one option; without it a target that is there is an error, with it an
+// empty directory there gives way to the file (a mod may have made one by that name), and the stream is read
+// only once the target is clear.
 filesStatics["copy(Ljava/io/InputStream;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)J"]=function(src,dst){
-var u8=readInputStreamAllBytes(src);
+if(src===null||src===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var names=ioEnumNames(arguments,2),replace=false;
+for(var oi=0;oi<names.length;oi++){
+if(names[oi]==="REPLACE_EXISTING"){replace=true;}
+else{throw rt.makeException(_JL+"UnsupportedOperationException",names[oi]+" not supported");}}
 var dp=pStr(dst);
-if(u8!==null){
+if(VFS.exists(dp)){
+if(!replace){throw rt.makeException(_JN+"file/FileAlreadyExistsException",dp);}
+if(ioDirNonEmpty(dp)){throw rt.makeException(_JN+"file/DirectoryNotEmptyException",dp);}
+VFS.deleteEntry(dp);}
+var u8=readInputStreamAllBytes(src)||new Uint8Array(0);
 var par=dp.slice(0,dp.lastIndexOf("/"));if(par){VFS.mkdirs(par);}
 VFS.writeBytes(dp,u8,false);
-return makeLong(ctx,u8.length);}
-return makeLong(ctx,0);};
+return makeLong(ctx,u8.length);};
 filesStatics["copy(Ljava/nio/file/Path;Ljava/io/OutputStream;)J"]=function(src,dst){
 var sp=pStr(src);
 var b=VFS.readBytes(sp);
@@ -5446,12 +6584,19 @@ if(Array.isArray(dst._buf)){for(var wi=0;wi<u8.length;wi++){dst._buf.push(u8[wi]
 else{dst.write(makeByteArray(rt,u8),0,u8.length);}}
 return makeLong(ctx,u8.length);};
 filesStatics["copy(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)Ljava/nio/file/Path;"]=function(src,dst){
-var b=VFS.readBytes(pStr(src));
-if(b===null){b=jarResBytes(src);}
-var dp=pStr(dst);
-if(b!==null){
-var par=dp.slice(0,dp.lastIndexOf("/"));if(par){VFS.mkdirs(par);}
-VFS.writeBytes(dp,b,false);}
+var sp=pStr(src),dp=pStr(dst),o=ioCopyOpts(arguments,2);
+var inVfs=VFS.isFile(sp);
+var isDir=!inVfs&&(VFS.isDirectory(sp)||jarResHasDir(src));
+var b=(inVfs||isDir)?null:jarResBytes(src);
+if(!inVfs&&!isDir&&b===null){throw rt.makeException(_JN+"file/NoSuchFileException",sp);}
+if(sp===dp&&(inVfs||isDir)){return dst&&dst._path?dst:makePathObj(dp);}
+if(VFS.exists(dp)){
+if(!o.replace){throw rt.makeException(_JN+"file/FileAlreadyExistsException",dp);}
+if(ioDirNonEmpty(dp)){throw rt.makeException(_JN+"file/DirectoryNotEmptyException",dp);}
+VFS.deleteEntry(dp);}
+if(isDir){VFS.mkdirs(dp);}
+else if(inVfs){VFS.copyRaw(sp,dp);}
+else{VFS.writeBytes(dp,b,false);}
 return dst&&dst._path?dst:makePathObj(dp);};
 filesStatics.copy=function(src,dst){
 if(src&&typeof src==="object"&&src._path===undefined&&(src._bytes||typeof src.read==="function"||typeof src.readAllBytes==="function")){
@@ -5460,11 +6605,15 @@ if(dst&&typeof dst==="object"&&dst._path===undefined&&typeof dst.write==="functi
 return filesStatics["copy(Ljava/nio/file/Path;Ljava/io/OutputStream;)J"](src,dst);}
 return filesStatics["copy(Ljava/nio/file/Path;Ljava/nio/file/Path;[Ljava/nio/file/CopyOption;)Ljava/nio/file/Path;"](src,dst);};
 filesStatics.move=function(src,dst){
-var sp=pStr(src),dp=pStr(dst);
-var b=VFS.readBytes(sp);
-if(b){
-VFS.writeBytes(dp,b,false);
-if(sp!==dp){VFS.deleteEntry(sp);}}
+var sp=pStr(src),dp=pStr(dst),o=ioCopyOpts(arguments,2);
+if(!VFS.exists(sp)){throw rt.makeException(_JN+"file/NoSuchFileException",sp);}
+if(sp!==dp){
+if(VFS.exists(dp)){
+// ATOMIC_MOVE renames over an existing target, as rename(2)/MoveFileEx do
+if(!o.replace&&!o.atomic){throw rt.makeException(_JN+"file/FileAlreadyExistsException",dp);}
+if(ioDirNonEmpty(dp)){throw rt.makeException(_JN+"file/DirectoryNotEmptyException",dp);}
+VFS.deleteEntry(dp);}
+if(VFS.isDirectory(sp)){ioMoveTree(sp,dp);}else{VFS.renameRaw(sp,dp);}}
 return dst&&dst._path?dst:makePathObj(dp);};
 filesStatics.list=function(p){
 var base=pStr(p);
@@ -5552,49 +6701,122 @@ var cn=cls&&(cls._name||cls.name||"");
 if(String(cn).indexOf("BasicFileAttributeView")>=0){
 return _O(_JN+"file/attribute/BasicFileAttributeView",{_path:pStr(p),_name:"basic"});}
 return null;};
-_R("java/security/MessageDigest",{
-methods:{
-update(a,off,len){
-if(!this._buf){this._buf=[];}
-if(typeof a==="number"){this._buf.push(a&0xff);return;}
+// MessageDigest/Mac: real digests
+function mdReadBuf(bb){
+var pos=bb._pos|0,lim=bb._limit|0,rem=lim-pos;
+if(rem<=0){return new Uint8Array(0);}
+var out;
+if(bb._u8){out=bb._u8.slice(pos,lim);}
+else if(bb._ab){out=new Uint8Array(bb._ab,(bb._byteOffset|0)+pos,rem).slice();}
+else{var raw=unwrapArray(bb._bytes||bb._arr||bb._buf);out=new Uint8Array(rem);if(raw&&typeof raw.length==="number"){for(var i=0;i<rem;i++){out[i]=raw[pos+i]&0xff;}}}
+bb._pos=lim;
+return out;}
+function mdIsBuffer(a){return!!(a&&typeof a==="object"&&!ArrayBuffer.isView(a)&&!Array.isArray(a)&&a._limit!==undefined&&a._pos!==undefined);}
+function mdFeed(st,a,off,len,nArgs){
+if(typeof a==="number"){st._buf.push(a&0xff);return;}
+if(a==null){throw rt.makeException(_JL+"NullPointerException",null);}
+if(mdIsBuffer(a)){var bu=mdReadBuf(a);for(var bi=0;bi<bu.length;bi++){st._buf.push(bu[bi]);}return;}
 var arr=unwrapArray(a);
-if(arr&&typeof arr.length==="number"){
-var s=arguments.length>=3?Math.max(0,toInt(off)):0;
-var e=arguments.length>=3?Math.min(arr.length,s+Math.max(0,toInt(len))):arr.length;
-for(var i=s;i<e;i++){this._buf.push(arr[i]&0xff);}}},
-digest(input){
-if(arguments.length>=1&&input!=null){this.update(input);}
-var buf=this._buf||[];
-var alg=String(this._alg||"SHA-256").toUpperCase();
-var outLen=alg.indexOf("512")>=0?64:(alg.indexOf("MD5")>=0?16:(alg.indexOf("SHA-1")>=0||alg==="SHA1"?20:32));
-var i8=new Int8Array(outLen);
-var h1=0x6a09e667|0,h2=0xbb67ae85|0,h3=0x3c6ef372|0,h4=0xa54ff53a|0;
-for(var i=0;i<buf.length;i++){
-var b=buf[i]&0xff;
-h1=(Math.imul(h1^b,0x01000193)+i)|0;
-h2=(Math.imul(h2^((b<<3)|i),0x85ebca6b)+h1)|0;
-h3=(Math.imul(h3^((h1>>>7)^b),0xc2b2ae35)+h2)|0;
-h4=(Math.imul(h4^((h2>>>11)^b),0x27d4eb2f)+h3)|0;}
-for(var j=0;j<outLen;j++){
-h1=(Math.imul(h1^j,0x01000193)^h2)|0;
-h2=(Math.imul(h2^(h1>>>13),0x85ebca6b)^h3)|0;
-h3=(Math.imul(h3^(h2>>>15),0xc2b2ae35)^h4)|0;
-h4=(Math.imul(h4^(h3>>>16),0x27d4eb2f)^h1)|0;
-i8[j]=(((h1^h2^h3^h4)>>>((j&3)*8))&0xff)<<24>>24;}
-this._buf=[];
-return makeByteArray(rt,i8);},
+if(!arr||typeof arr.length!=="number"){return;}
+var s=0,e=arr.length;
+if(nArgs>=3){
+s=toInt(off);var n=toInt(len);
+if(s<0||n<0||s>arr.length-n){throw rt.makeException(_JL+"IllegalArgumentException","Bad arguments");}
+e=s+n;}
+for(var i=s;i<e;i++){st._buf.push(arr[i]&0xff);}}
+function mdNoAlg(kind,alg){return rt.makeException("java/security/NoSuchAlgorithmException",String(alg)+" "+kind+" not available");}
+function mdFinish(st){
+var d=JDigest.digest(st._alg,st._buf);
+st._buf=[];
+return d;}
+_R("java/security/MessageDigest",{
+interfaces:[_JL+"Cloneable"],
+methods:{
+update(a,off,len){if(!this._buf){this._buf=[];}mdFeed(this,a,off,len,arguments.length);},
+digest(a,off,len){
+if(!this._buf){this._buf=[];}
+if(arguments.length>=3){
+var dst=unwrapArray(a),o=toInt(off),l=toInt(len),dl=JDigest.lengthOf(this._alg);
+if(a==null){throw rt.makeException(_JL+"IllegalArgumentException","No output buffer given");}
+if(o<0||l<0||o>dst.length-l){throw rt.makeException(_JL+"IllegalArgumentException","Output buffer too small for specified offset and length");}
+if(l<dl){throw rt.makeException("java/security/DigestException","partial digests not returned");}
+var r=mdFinish(this);for(var i=0;i<r.length;i++){dst[o+i]=(r[i]<<24)>>24;}
+return r.length|0;}
+if(arguments.length===1&&a!=null){mdFeed(this,a,0,0,1);}
+return makeByteArray(rt,mdFinish(this));},
 reset(){this._buf=[];},
-getAlgorithm(){return this._alg||"SHA-256";},
-getDigestLength(){
-var alg=String(this._alg||"SHA-256").toUpperCase();
-return alg.indexOf("512")>=0?64:(alg.indexOf("MD5")>=0?16:(alg.indexOf("SHA-1")>=0||alg==="SHA1"?20:32));}},
+getAlgorithm(){return this._name||this._alg;},
+getDigestLength(){return JDigest.lengthOf(this._alg)|0;},
+getProvider(){return null;},
+clone(){return _O("java/security/MessageDigest",{_alg:this._alg,_name:this._name,_buf:(this._buf||[]).slice()});},
+toString(){return(this._name||this._alg)+" Message Digest from SUN, "+((this._buf&&this._buf.length)?"<in progress>":"<initialized>")+"\n";}},
 staticMethods:{
-getInstance(alg){return _O("java/security/MessageDigest",{_alg:toJsStr(alg)||"SHA-256",_buf:[]});},
+getInstance(alg){
+if(alg==null){throw rt.makeException(_JL+"NullPointerException","null algorithm name");}
+var nm=toJsStr(alg);
+if(JDigest.lengthOf(nm)<0){throw mdNoAlg("MessageDigest",nm);}
+return _O("java/security/MessageDigest",{_alg:JDigest.canonical(nm),_name:nm,_buf:[]});},
 isEqual:_B(function(a,b){
+if(a===b){return true;}
+if(a==null||b==null){return false;}
 var ua=unwrapArray(a),ub=unwrapArray(b);
 if(!ua||!ub||ua.length!==ub.length){return false;}
-for(var i=0;i<ua.length;i++){if((ua[i]&0xff)!==(ub[i]&0xff)){return false;}}
-return true;})}});
+var r=0;for(var i=0;i<ua.length;i++){r|=(ua[i]^ub[i])&0xff;}
+return r===0;})}});
+var macAlgs={HMACMD5:"MD5",HMACSHA1:"SHA-1",HMACSHA224:"SHA-224",HMACSHA256:"SHA-256",HMACSHA384:"SHA-384",HMACSHA512:"SHA-512","HMACSHA3-224":"SHA3-224","HMACSHA3-256":"SHA3-256","HMACSHA3-384":"SHA3-384","HMACSHA3-512":"SHA3-512"};
+function macKeyBytes(k){
+if(k==null){throw rt.makeException("java/security/InvalidKeyException","Missing key data");}
+if(k._key){return k._key;}
+var enc=rt.invokeInterface(k,"java/security/Key","getEncoded","()[B",[]);
+var u=unwrapArray(enc);
+if(!u){throw rt.makeException("java/security/InvalidKeyException","Missing key data");}
+return JDigest.u8(u);}
+function macNeed(m){if(!m._init){throw rt.makeException(_JL+"IllegalStateException","MAC not initialized");}}
+_R("javax/crypto/Mac",{
+interfaces:[_JL+"Cloneable"],
+methods:{
+init(k){this._kb=macKeyBytes(k);this._buf=[];this._init=true;},
+update(a,off,len){macNeed(this);mdFeed(this,a,off,len,arguments.length);},
+doFinal(a,off){
+macNeed(this);
+if(arguments.length>=2){
+var dst=unwrapArray(a),o=toInt(off),r0=JDigest.hmac(this._alg,this._kb,this._buf);this._buf=[];
+if(dst==null||o<0||dst.length-o<r0.length){throw rt.makeException("javax/crypto/ShortBufferException","Cannot store MAC in output buffer");}
+for(var i=0;i<r0.length;i++){dst[o+i]=(r0[i]<<24)>>24;}
+return;}
+if(arguments.length===1&&a!=null){mdFeed(this,a,0,0,1);}
+var r=JDigest.hmac(this._alg,this._kb,this._buf);this._buf=[];
+return makeByteArray(rt,r);},
+reset(){this._buf=[];},
+getMacLength(){return JDigest.lengthOf(this._alg)|0;},
+getAlgorithm(){return this._name;},
+clone(){return _O("javax/crypto/Mac",{_alg:this._alg,_name:this._name,_kb:this._kb,_init:this._init,_buf:(this._buf||[]).slice()});}},
+staticMethods:{
+getInstance(alg){
+if(alg==null){throw rt.makeException(_JL+"NullPointerException","null algorithm name");}
+var nm=toJsStr(alg),d=macAlgs[nm.toUpperCase()];
+if(!d){throw rt.makeException("java/security/NoSuchAlgorithmException","Algorithm "+nm+" not available");}
+return _O("javax/crypto/Mac",{_alg:d,_name:nm,_buf:[],_init:false});}}});
+_R("java/security/Key",{isInterface:true,interfaces:["java/io/Serializable"],methods:{}});
+_R("javax/crypto/SecretKey",{isInterface:true,interfaces:["java/security/Key"],methods:{}});
+_R("javax/crypto/spec/SecretKeySpec",{
+interfaces:["javax/crypto/SecretKey","java/security/spec/KeySpec"],
+methods:{
+"<init>([BLjava/lang/String;)V":function(key,alg){
+if(key==null||alg==null){throw rt.makeException(_JL+"IllegalArgumentException","Missing argument");}
+var u=unwrapArray(key);if(!u||!u.length){throw rt.makeException(_JL+"IllegalArgumentException","Empty key");}
+this._key=JDigest.u8(u).slice();this._alg=toJsStr(alg);},
+"<init>([BIILjava/lang/String;)V":function(key,off,len,alg){
+if(key==null||alg==null){throw rt.makeException(_JL+"IllegalArgumentException","Missing argument");}
+var u=unwrapArray(key),o=toInt(off),l=toInt(len);
+if(!u||u.length===0){throw rt.makeException(_JL+"IllegalArgumentException","Empty key");}
+if(u.length-o<l){throw rt.makeException(_JL+"IllegalArgumentException","Invalid offset/length combination");}
+if(l<0){throw rt.makeException(_JL+"ArrayIndexOutOfBoundsException","len is negative");}
+this._key=JDigest.u8(u).slice(o,o+l);this._alg=toJsStr(alg);},
+getEncoded(){return makeByteArray(rt,this._key||new Uint8Array(0));},
+getAlgorithm(){return this._alg;},
+getFormat(){return"RAW";}}});
+// end MessageDigest/Mac
 function makeTypedCopyArr(arr,clsHint){
 var out=arr.slice();
 if(clsHint){out.__cls=clsHint;out.$cls=clsHint;}
@@ -5659,6 +6881,7 @@ subarray(a,s,e){if(a==null){return null;}var u=unwrapArray(a)||[];return makeTyp
 addOverloads(filesStatics,RET_TRUE,["isWritable","isReadable","isExecutable"]);
 addOverloads(filesStatics,RET_FALSE,["isSymbolicLink","isHidden"]);
 filesStatics.isSameFile=_B(function(a,b){return pStr(a)===pStr(b);});
+filesStatics.newByteChannel=function(p,opts){return makeFileChannelObj(p,opts);};
 _R(_JN+"file/Files",{staticMethods:filesStatics});
 _R(_JN+"channels/FileLock",{
 interfaces:[_JL+"AutoCloseable"],
@@ -5672,52 +6895,89 @@ position(){return makeLong(ctx,0);},
 size(){return makeLong(ctx,0x7fffffff);}}});
 function makeFileChannelObj(p,opts){
 var norm=pStr(p);
-var trunc=false,append=false;
+var o={read:false,write:false,append:false,trunc:false,create:false,createNew:false,del:false};
 if(opts){
 var arr=collectIterable(opts,rt);
 for(var oi=0;oi<arr.length;oi++){
-var o=arr[oi];
-var nm=o&&(o._enumName||o.name||(typeof o==="string"?o:javaToString(rt,o)));
-if(nm==="TRUNCATE_EXISTING"){trunc=true;}
-else if(nm==="APPEND"){append=true;}}}
-if(trunc||!VFS.exists(norm)){VFS.writeBytes(norm,new Uint8Array(0),false);}
+var x=arr[oi];
+var nm=x&&(x._enumName||x.name||(typeof x==="string"?x:javaToString(rt,x)));
+if(nm==="READ"){o.read=true;}
+else if(nm==="WRITE"){o.write=true;}
+else if(nm==="APPEND"){o.append=true;}
+else if(nm==="TRUNCATE_EXISTING"){o.trunc=true;}
+else if(nm==="CREATE"){o.create=true;}
+else if(nm==="CREATE_NEW"){o.createNew=true;}
+else if(nm==="DELETE_ON_CLOSE"){o.del=true;}}}
+// As the JDK does it: reading unless told otherwise, and appending is writing.
+if(!o.read&&!o.write){if(o.append){o.write=true;}else{o.read=true;}}
+if(o.read&&o.append){throw rt.makeException(_JL+"IllegalArgumentException","READ + APPEND not allowed");}
+if(o.append&&o.trunc){throw rt.makeException(_JL+"IllegalArgumentException","APPEND + TRUNCATE_EXISTING not allowed");}
+var ro;
+if(VFS.isFile(norm)){
+if(o.write&&o.createNew){throw rt.makeException(_JN+"file/FileAlreadyExistsException",norm);}
+if(o.write&&o.trunc){VFS.writeBytes(norm,new Uint8Array(0),false);}
+}else{
+// A file inside a mod jar can only be read.
+var jar=jarResBytes(p);
+if(jar!==null){
+if(o.write){throw rt.makeException(_JN+"file/ReadOnlyFileSystemException",null);}
+ro=jar;
+}else{
+if(!o.write||!(o.create||o.createNew)){throw rt.makeException(_JN+"file/NoSuchFileException",norm);}
+VFS.writeBytes(norm,new Uint8Array(0),false);}}
 var initPos=0;
-if(append){var curB=VFS.readBytes(norm);initPos=curB?curB.length:0;}
-return _O(_JN+"channels/FileChannel",{_path:norm,_pos:initPos,_append:append,_closed:false});}
+if(o.append){var curB=VFS.readBytes(norm);initPos=curB?curB.length:0;}
+return _O(_JN+"channels/FileChannel",{_path:norm,_pos:initPos,_append:o.append,_closed:false,_read:o.read,_write:o.write,_del:o.del,_ro:ro});}
+function chanOpen(c){if(c._closed){throw rt.makeException(_JN+"channels/ClosedChannelException",null);}}
+function chanBytes(c){return c._ro!==undefined?c._ro:(VFS.readBytes(c._path)||new Uint8Array(0));}
+function chanAt(v,what){
+var n=Math.floor(toNum(v));
+if(n<0){throw rt.makeException(_JL+"IllegalArgumentException","Negative "+what);}
+return n;}
 var fileChannelMethods={
-tryLock(){return _O(_JN+"channels/FileLock",{_ch:this,_released:false});},
-lock(){return _O(_JN+"channels/FileLock",{_ch:this,_released:false});},
+tryLock(){chanOpen(this);return _O(_JN+"channels/FileLock",{_ch:this,_released:false});},
+lock(){chanOpen(this);return _O(_JN+"channels/FileLock",{_ch:this,_released:false});},
 isOpen:_B(function(){return!this._closed;}),
-close(){this._closed=true;},
-force:NOOP_FN,
+close(){
+if(this._closed){return;}
+this._closed=true;
+if(this._del&&this._ro===undefined){VFS.deleteEntry(this._path);}},
+force(){chanOpen(this);},
 truncate(sz){
-var n=Math.max(0,Math.floor(toNum(sz)));
+chanOpen(this);
+if(this._write===false){throw rt.makeException(_JN+"channels/NonWritableChannelException",null);}
+var n=chanAt(sz,"size");
 var b=VFS.readBytes(this._path)||new Uint8Array(0);
 if(n<b.length){VFS.writeBytes(this._path,b.slice(0,n),false);}
 if((this._pos|0)>n){this._pos=n;}
 return this;},
-size(){var b=VFS.readBytes(this._path);return makeLong(ctx,b?b.length:0);},
+size(){chanOpen(this);return makeLong(ctx,chanBytes(this).length);},
 position(np){
-if(arguments.length>0){this._pos=Math.max(0,Math.floor(toNum(np)));return this;}
+chanOpen(this);
+if(arguments.length>0){this._pos=chanAt(np,"position");return this;}
 return makeLong(ctx,this._pos|0);},
 read(bb,atPos){
-var b=VFS.readBytes(this._path);
+chanOpen(this);
+if(this._read===false){throw rt.makeException(_JN+"channels/NonReadableChannelException",null);}
 var hasAt=arguments.length>=2&&atPos!==undefined&&atPos!==null;
-var pos=hasAt?Math.max(0,Math.floor(toNum(atPos))):(this._pos|0);
-if(!b||pos>=b.length){return-1;}
-var rem=bb&&typeof bb.remaining==="function"?(bb.remaining()|0):0;
-var n=Math.min(rem,b.length-pos);
-for(var i=0;i<n;i++){bb.put(b[pos+i]);}
+var pos=hasAt?chanAt(atPos,"position"):(this._pos|0);
+var room=rt.invokeVirtual(bb,"remaining","()I",[]);
+if(room===0){return 0;}
+var b=chanBytes(this);
+if(pos>=b.length){return-1;}
+var n=Math.min(room,b.length-pos);
+rt._buffers.fill(bb,b.subarray(pos,pos+n));
 if(!hasAt){this._pos=pos+n;}
 return n|0;},
 write(bb,atPos){
-var rem=bb&&typeof bb.remaining==="function"?(bb.remaining()|0):0;
-if(rem<=0){return 0;}
-var chunk=new Uint8Array(rem);
-for(var i=0;i<rem;i++){chunk[i]=bb.get()&0xff;}
-var prev=VFS.readBytes(this._path)||new Uint8Array(0);
+chanOpen(this);
+if(this._write===false){throw rt.makeException(_JN+"channels/NonWritableChannelException",null);}
 var hasAt=arguments.length>=2&&atPos!==undefined&&atPos!==null;
-var pos=hasAt?Math.max(0,Math.floor(toNum(atPos))):(this._append?prev.length:(this._pos|0));
+var at=hasAt?chanAt(atPos,"position"):0;
+var chunk=rt._buffers.drain(bb),rem=chunk.length;
+if(rem<=0){return 0;}
+var prev=VFS.readBytes(this._path)||new Uint8Array(0);
+var pos=hasAt?at:(this._append?prev.length:(this._pos|0));
 var out=new Uint8Array(Math.max(prev.length,pos+rem));
 out.set(prev,0);
 out.set(chunk,pos);
@@ -5725,7 +6985,7 @@ VFS.writeBytes(this._path,out,false);
 if(!hasAt){this._pos=pos+rem;}
 return rem|0;}};
 _R(_JN+"channels/FileChannel",{
-interfaces:[_JL+"AutoCloseable"],
+interfaces:[_JN+"channels/SeekableByteChannel",_JL+"AutoCloseable"],
 methods:fileChannelMethods,
 staticMethods:{
 open(p,opts){return makeFileChannelObj(p,opts);}}});}
@@ -5818,397 +7078,16 @@ dv.setUint32(off,lo,true);
 dv.setInt32(off+4,hi,true);}else{
 dv.setInt32(off,hi,false);
 dv.setUint32(off+4,lo,false);}}
-var boStatics={};
-_R(_JN+"ByteOrder",{
-statics:boStatics,
-methods:{
-toString(){return this._name||"BIG_ENDIAN";}},
-staticMethods:{
-nativeOrder(){return HOST_LE?boStatics.LITTLE_ENDIAN:boStatics.BIG_ENDIAN;}}});
-boStatics.BIG_ENDIAN=_O(_JN+"ByteOrder",{_name:"BIG_ENDIAN",_le:false});
-boStatics.LITTLE_ENDIAN=_O(_JN+"ByteOrder",{_name:"LITTLE_ENDIAN",_le:true});
-_SF(_JN+"ByteOrder","BIG_ENDIAN",boStatics.BIG_ENDIAN);
-_SF(_JN+"ByteOrder","LITTLE_ENDIAN",boStatics.LITTLE_ENDIAN);
-function makeBufBaseMethods(clsDesc){
-var m={
-capacity(){return this._cap|0;},
-position(newPos){
-if(arguments.length===0){return this._pos|0;}
-var p=Math.max(0,Math.min(this._limit|0,toInt(newPos)));
-this._pos=p;
-if(this._mark>p){this._mark=-1;}
-return this;},
-"position()I"(){return this._pos|0;},
-limit(newLim){
-if(arguments.length===0){return this._limit|0;}
-var l=Math.max(0,Math.min(this._cap|0,toInt(newLim)));
-this._limit=l;
-if(this._pos>l){this._pos=l;}
-if(this._mark>l){this._mark=-1;}
-return this;},
-"limit()I"(){return this._limit|0;},
-mark(){this._mark=this._pos|0;return this;},
-reset(){if(this._mark>=0){this._pos=this._mark;}return this;},
-clear(){this._pos=0;this._limit=this._cap|0;this._mark=-1;return this;},
-flip(){this._limit=this._pos|0;this._pos=0;this._mark=-1;return this;},
-rewind(){this._pos=0;this._mark=-1;return this;},
-remaining(){return Math.max(0,(this._limit|0)-(this._pos|0))|0;},
-hasRemaining:_B(function(){return(this._pos|0)<(this._limit|0);}),
-isReadOnly:_B(function(){return!!this._ro;}),
-isDirect:_B(function(){return!!this._direct;}),
-hasArray:_B(function(){return!this._direct&&!this._ro&&!!this._arr;}),
-arrayOffset(){return this._arrOff|0;},
-order(bo){
-if(arguments.length===0){return this._le?boStatics.LITTLE_ENDIAN:boStatics.BIG_ENDIAN;}
-if(bo&&typeof bo._le==="boolean"){this._le=bo._le;}
-return this;},
-"order()Ljava/nio/ByteOrder;"(){return this._le?boStatics.LITTLE_ENDIAN:boStatics.BIG_ENDIAN;}};
-if(clsDesc){
-m["position(I)"+clsDesc]=function(p){return m.position.call(this,p);};
-m["limit(I)"+clsDesc]=function(l){return m.limit.call(this,l);};
-m["mark()"+clsDesc]=function(){return m.mark.call(this);};
-m["reset()"+clsDesc]=function(){return m.reset.call(this);};
-m["clear()"+clsDesc]=function(){return m.clear.call(this);};
-m["flip()"+clsDesc]=function(){return m.flip.call(this);};
-m["rewind()"+clsDesc]=function(){return m.rewind.call(this);};}
-return m;}
-_R(_JN+"Buffer",{methods:makeBufBaseMethods(null)});
+// The buffers themselves are the translator's (rt._buffers).
+var bufKinds={ByteBuffer:0,CharBuffer:1,ShortBuffer:2,IntBuffer:3,LongBuffer:4,FloatBuffer:5,DoubleBuffer:6};
 function makeTypedBufObj(clsName,ab,byteOffset,cap,elemBytes,le,isDirect,backingArr,arrOff,onWrite){
-var bLen=cap*elemBytes;
-return _O(clsName,{
-_ab:ab,
-_byteOffset:byteOffset|0,
-_elemBytes:elemBytes|0,
-_cap:cap|0,
-_pos:0,
-_limit:cap|0,
-_mark:-1,
-_le:!!le,
-_direct:!!isDirect,
-_ro:false,
-_arr:backingArr||null,
-_arrOff:arrOff|0,
-_u8:new Uint8Array(ab,byteOffset|0,bLen),
-_dv:new DataView(ab,byteOffset|0,bLen),
-_onWrite:onWrite||null});}
+return rt._buffers.at(bufKinds[clsName.slice(9)],ab,byteOffset|0,cap|0,!!le,!!isDirect,backingArr||null,onWrite||null);}
 function makeByteBufferFromU8(u8,isDirect,le,onWrite){
-var view=(u8 instanceof Uint8Array||u8 instanceof Uint8ClampedArray)?u8:new Uint8Array(0);
-var backing=isDirect?null:new Int8Array(view.buffer,view.byteOffset,view.byteLength);
-if(backing&&!backing.__cls){backing.__cls="[B";}
-return makeTypedBufObj(_JN+"ByteBuffer",view.buffer,view.byteOffset,view.byteLength,1,!!le,!!isDirect,backing,0,onWrite);}
+var view=u8 instanceof Uint8Array?u8:u8 instanceof Uint8ClampedArray?new Uint8Array(u8.buffer,u8.byteOffset,u8.byteLength):new Uint8Array(0);
+return rt._buffers.over(view,!!isDirect,!!le,onWrite||null);}
 ctx.makeByteBufferFromU8=makeByteBufferFromU8;
 function notifyBufWrite(buf){
 if(buf&&typeof buf._onWrite==="function"){buf._onWrite(buf);}}
-function makeNumericBufferClass(clsName,desc,arrDesc,elemBytes,readFn,writeFn,typedCtor){
-var base=makeBufBaseMethods(desc);
-var methods=Object.assign(base,{
-get(a,b,c){
-if(arguments.length===0){
-var p=this._pos|0;
-var v=readFn(this._dv,p*elemBytes,this._le);
-this._pos=p+1;
-return v;}
-if(arguments.length===1&&typeof a==="number"){
-return readFn(this._dv,toInt(a)*elemBytes,this._le);}
-var dst=unwrapArray(a);
-var off=arguments.length>=2?toInt(b):0;
-var len=arguments.length>=3?toInt(c):(dst?dst.length:0);
-if(dst){
-var pos=this._pos|0;
-for(var i=0;i<len&&pos+i<this._limit;i++){
-dst[off+i]=readFn(this._dv,(pos+i)*elemBytes,this._le);}
-this._pos=Math.min(this._limit,pos+len);}
-return this;},
-put(a,b,c){
-if(arguments.length===1){
-if(a&&typeof a==="object"&&a._dv&&a._elemBytes===elemBytes){
-var rem=Math.min(a.remaining(),this.remaining());
-var sp=a._pos|0,dp=this._pos|0;
-for(var ri=0;ri<rem;ri++){
-writeFn(this._dv,(dp+ri)*elemBytes,readFn(a._dv,(sp+ri)*elemBytes,a._le),this._le);}
-a._pos=sp+rem;
-this._pos=dp+rem;
-notifyBufWrite(this);
-return this;}
-var srcArr=unwrapArray(a);
-if(srcArr&&(Array.isArray(srcArr)||ArrayBuffer.isView(srcArr))){
-var p0=this._pos|0;
-var n0=Math.min(srcArr.length,this._limit-p0);
-for(var i0=0;i0<n0;i0++){
-writeFn(this._dv,(p0+i0)*elemBytes,srcArr[i0],this._le);}
-this._pos=p0+n0;
-notifyBufWrite(this);
-return this;}
-var p1=this._pos|0;
-if(p1<this._limit){
-writeFn(this._dv,p1*elemBytes,a,this._le);
-this._pos=p1+1;
-notifyBufWrite(this);}
-return this;}
-if(arguments.length===2&&typeof a==="number"){
-var idx=toInt(a);
-if(idx>=0&&idx<this._cap){
-writeFn(this._dv,idx*elemBytes,b,this._le);
-notifyBufWrite(this);}
-return this;}
-var src2=unwrapArray(a);
-var off2=toInt(b),len2=toInt(c);
-if(src2){
-var p2=this._pos|0;
-var n2=Math.min(len2,this._limit-p2);
-for(var i2=0;i2<n2;i2++){
-writeFn(this._dv,(p2+i2)*elemBytes,src2[off2+i2],this._le);}
-this._pos=p2+n2;
-notifyBufWrite(this);}
-return this;},
-duplicate(){
-var dup=makeTypedBufObj(clsName,this._ab,this._byteOffset,this._cap,elemBytes,this._le,this._direct,this._arr,this._arrOff,this._onWrite);
-dup._pos=this._pos;dup._limit=this._limit;dup._mark=this._mark;dup._ro=this._ro;
-return dup;},
-slice(idx,len){
-var start=arguments.length>=1?toInt(idx):(this._pos|0);
-var cap2=arguments.length>=2?toInt(len):Math.max(0,(this._limit|0)-start);
-return makeTypedBufObj(clsName,this._ab,this._byteOffset+start*elemBytes,cap2,elemBytes,this._le,this._direct,this._arr,(this._arrOff|0)+start,this._onWrite);},
-compact(){
-var rem=Math.max(0,(this._limit|0)-(this._pos|0));
-if(rem>0&&this._pos>0){
-this._u8.copyWithin(0,this._pos*elemBytes,this._limit*elemBytes);
-notifyBufWrite(this);}
-this._pos=rem;
-this._limit=this._cap;
-this._mark=-1;
-return this;},
-array(){
-if(this._arr){return this._arr;}
-var out=new typedCtor(this._cap);
-for(var i=0;i<this._cap;i++){out[i]=readFn(this._dv,i*elemBytes,this._le);}
-out.__cls=arrDesc;
-return out;},
-toString(){return clsName.replace(/\//g,".")+"[pos="+this._pos+" lim="+this._limit+" cap="+this._cap+"]";}});
-methods["duplicate()"+desc]=methods.duplicate;
-methods["slice()"+desc]=methods.slice;
-methods["slice(II)"+desc]=methods.slice;
-methods["compact()"+desc]=methods.compact;
-methods["array()"+arrDesc]=methods.array;
-var statics={
-allocate(cap){
-var c=Math.max(0,toInt(cap));
-var arr=makeTypedArray(rt,arrDesc,new typedCtor(c));
-var ab=arr&&arr.buffer?arr.buffer:new ArrayBuffer(c*elemBytes);
-var bo=arr&&typeof arr.byteOffset==="number"?arr.byteOffset:0;
-return makeTypedBufObj(clsName,ab,bo,c,elemBytes,HOST_LE,false,arr,0,null);},
-wrap(arr,off,len){
-var u=unwrapArray(arr);
-var c=u?u.length:0;
-var ab,bo;
-if(u&&ArrayBuffer.isView(u)&&u.BYTES_PER_ELEMENT===elemBytes){
-ab=u.buffer;bo=u.byteOffset;}else{
-var copy=new typedCtor(c);
-for(var i=0;i<c;i++){copy[i]=u?u[i]:0;}
-ab=copy.buffer;bo=0;}
-var buf=makeTypedBufObj(clsName,ab,bo,c,elemBytes,HOST_LE,false,arr,0,null);
-if(arguments.length>=3){
-var o=Math.max(0,toInt(off)),l=Math.max(0,toInt(len));
-buf._pos=Math.min(c,o);
-buf._limit=Math.min(c,o+l);}
-return buf;}};
-statics["allocate(I)"+desc]=statics.allocate;
-statics["wrap("+arrDesc+")"+desc]=statics.wrap;
-statics["wrap("+arrDesc+"II)"+desc]=statics.wrap;
-_R(clsName,{
-superName:_JN+"Buffer",
-interfaces:[_JL+"Comparable"],
-methods:methods,
-staticMethods:statics});}
-makeNumericBufferClass(_JN+"ShortBuffer","Ljava/nio/ShortBuffer;","[S",2,
-function(dv,o,le){return dv.getInt16(o,le);},
-function(dv,o,v,le){dv.setInt16(o,toInt(v),le);},Int16Array);
-makeNumericBufferClass(_JN+"IntBuffer","Ljava/nio/IntBuffer;","[I",4,
-function(dv,o,le){return dv.getInt32(o,le);},
-function(dv,o,v,le){dv.setInt32(o,toInt(v),le);},Int32Array);
-makeNumericBufferClass(_JN+"FloatBuffer","Ljava/nio/FloatBuffer;","[F",4,
-function(dv,o,le){return Math.fround(dv.getFloat32(o,le));},
-function(dv,o,v,le){dv.setFloat32(o,toNum(v),le);},Float32Array);
-makeNumericBufferClass(_JN+"DoubleBuffer","Ljava/nio/DoubleBuffer;","[D",8,
-function(dv,o,le){return dv.getFloat64(o,le);},
-function(dv,o,v,le){dv.setFloat64(o,toNum(v),le);},Float64Array);
-makeNumericBufferClass(_JN+"LongBuffer","Ljava/nio/LongBuffer;","[J",8,
-function(dv,o,le){return dvGetLong(dv,o,le);},
-function(dv,o,v,le){dvSetLong(dv,o,v,le);},BigInt64Array);
-var bbBase=makeBufBaseMethods("Ljava/nio/ByteBuffer;");
-var bbMethods=Object.assign(bbBase,{
-"order(Ljava/nio/ByteOrder;)Ljava/nio/ByteBuffer;"(bo){return bbBase.order.call(this,bo);},
-get(a,b,c,d){
-if(arguments.length===0){
-var p=this._pos|0;
-var v=this._dv.getInt8(p);
-this._pos=p+1;
-return v;}
-if(arguments.length===1&&typeof a==="number"){
-return this._dv.getInt8(toInt(a));}
-if(typeof a==="number"&&b&&typeof b==="object"){
-var idx=toInt(a),dstI=unwrapArray(b);
-var offI=arguments.length>=3?toInt(c):0;
-var lenI=arguments.length>=4?toInt(d):(dstI?dstI.length:0);
-if(dstI){
-for(var k=0;k<lenI&&idx+k<this._cap;k++){dstI[offI+k]=this._dv.getInt8(idx+k);}}
-return this;}
-var dst=unwrapArray(a);
-var off=arguments.length>=2?toInt(b):0;
-var len=arguments.length>=3?toInt(c):(dst?dst.length:0);
-if(dst){
-var pos=this._pos|0;
-for(var i=0;i<len&&pos+i<this._limit;i++){dst[off+i]=this._dv.getInt8(pos+i);}
-this._pos=Math.min(this._limit,pos+len);}
-return this;},
-"get(I)B"(i){return this._dv.getInt8(toInt(i));},
-put(a,b,c,d){
-if(arguments.length===1){
-if(a&&typeof a==="object"&&a._u8){
-var rem=Math.min(a.remaining(),this.remaining());
-if(rem>0){
-this._u8.set(a._u8.subarray(a._pos,a._pos+rem),this._pos);
-a._pos+=rem;
-this._pos+=rem;
-notifyBufWrite(this);}
-return this;}
-var srcA=unwrapArray(a);
-if(srcA&&(Array.isArray(srcA)||ArrayBuffer.isView(srcA))){
-var p0=this._pos|0,n0=Math.min(srcA.length,this._limit-p0);
-for(var i0=0;i0<n0;i0++){this._u8[p0+i0]=srcA[i0]&0xff;}
-this._pos=p0+n0;
-notifyBufWrite(this);
-return this;}
-if(this._pos<this._limit){
-this._u8[this._pos++]=toInt(a)&0xff;
-notifyBufWrite(this);}
-return this;}
-if(arguments.length===2&&typeof a==="number"&&typeof b==="number"){
-var idx=toInt(a);
-if(idx>=0&&idx<this._cap){this._u8[idx]=toInt(b)&0xff;notifyBufWrite(this);}
-return this;}
-if(typeof a==="number"&&b&&typeof b==="object"){
-var idx2=toInt(a);
-if(b._u8){
-var srcOff=arguments.length>=3?toInt(c):0;
-var lenB=arguments.length>=4?toInt(d):b.remaining();
-var nB=Math.min(lenB,this._cap-idx2);
-if(nB>0){this._u8.set(b._u8.subarray(srcOff,srcOff+nB),idx2);notifyBufWrite(this);}
-return this;}
-var srcArr=unwrapArray(b);
-var oI=arguments.length>=3?toInt(c):0;
-var lI=arguments.length>=4?toInt(d):(srcArr?srcArr.length:0);
-if(srcArr){
-for(var k=0;k<lI&&idx2+k<this._cap;k++){this._u8[idx2+k]=srcArr[oI+k]&0xff;}
-notifyBufWrite(this);}
-return this;}
-var src2=unwrapArray(a);
-var off2=toInt(b),len2=toInt(c);
-if(src2){
-var p2=this._pos|0,n2=Math.min(len2,this._limit-p2);
-for(var i2=0;i2<n2;i2++){this._u8[p2+i2]=src2[off2+i2]&0xff;}
-this._pos=p2+n2;
-notifyBufWrite(this);}
-return this;},
-getShort(i){if(arguments.length===0){var p=this._pos;this._pos=p+2;return this._dv.getInt16(p,this._le);}return this._dv.getInt16(toInt(i),this._le);},
-"getShort()S"(){var p=this._pos;this._pos=p+2;return this._dv.getInt16(p,this._le);},
-"getShort(I)S"(i){return this._dv.getInt16(toInt(i),this._le);},
-putShort(a,b){
-if(arguments.length===1){var p=this._pos;this._dv.setInt16(p,toInt(a),this._le);this._pos=p+2;}
-else{this._dv.setInt16(toInt(a),toInt(b),this._le);}
-notifyBufWrite(this);return this;},
-getChar(i){if(arguments.length===0){var p=this._pos;this._pos=p+2;return this._dv.getUint16(p,this._le);}return this._dv.getUint16(toInt(i),this._le);},
-putChar(a,b){
-if(arguments.length===1){var p=this._pos;this._dv.setUint16(p,toCharCode(a),this._le);this._pos=p+2;}
-else{this._dv.setUint16(toInt(a),toCharCode(b),this._le);}
-notifyBufWrite(this);return this;},
-getInt(i){if(arguments.length===0){var p=this._pos;this._pos=p+4;return this._dv.getInt32(p,this._le);}return this._dv.getInt32(toInt(i),this._le);},
-"getInt()I"(){var p=this._pos;this._pos=p+4;return this._dv.getInt32(p,this._le);},
-"getInt(I)I"(i){return this._dv.getInt32(toInt(i),this._le);},
-putInt(a,b){
-if(arguments.length===1){var p=this._pos;this._dv.setInt32(p,toInt(a),this._le);this._pos=p+4;}
-else{this._dv.setInt32(toInt(a),toInt(b),this._le);}
-notifyBufWrite(this);return this;},
-getLong(i){if(arguments.length===0){var p=this._pos;this._pos=p+8;return dvGetLong(this._dv,p,this._le);}return dvGetLong(this._dv,toInt(i),this._le);},
-"getLong()J"(){var p=this._pos;this._pos=p+8;return dvGetLong(this._dv,p,this._le);},
-"getLong(I)J"(i){return dvGetLong(this._dv,toInt(i),this._le);},
-putLong(a,b){
-if(arguments.length===1){var p=this._pos;dvSetLong(this._dv,p,a,this._le);this._pos=p+8;}
-else{dvSetLong(this._dv,toInt(a),b,this._le);}
-notifyBufWrite(this);return this;},
-getFloat(i){if(arguments.length===0){var p=this._pos;this._pos=p+4;return Math.fround(this._dv.getFloat32(p,this._le));}return Math.fround(this._dv.getFloat32(toInt(i),this._le));},
-"getFloat()F"(){var p=this._pos;this._pos=p+4;return Math.fround(this._dv.getFloat32(p,this._le));},
-"getFloat(I)F"(i){return Math.fround(this._dv.getFloat32(toInt(i),this._le));},
-putFloat(a,b){
-if(arguments.length===1){var p=this._pos;this._dv.setFloat32(p,toNum(a),this._le);this._pos=p+4;}
-else{this._dv.setFloat32(toInt(a),toNum(b),this._le);}
-notifyBufWrite(this);return this;},
-getDouble(i){if(arguments.length===0){var p=this._pos;this._pos=p+8;return this._dv.getFloat64(p,this._le);}return this._dv.getFloat64(toInt(i),this._le);},
-"getDouble()D"(){var p=this._pos;this._pos=p+8;return this._dv.getFloat64(p,this._le);},
-"getDouble(I)D"(i){return this._dv.getFloat64(toInt(i),this._le);},
-putDouble(a,b){
-if(arguments.length===1){var p=this._pos;this._dv.setFloat64(p,toNum(a),this._le);this._pos=p+8;}
-else{this._dv.setFloat64(toInt(a),toNum(b),this._le);}
-notifyBufWrite(this);return this;},
-asShortBuffer(){return makeTypedBufObj(_JN+"ShortBuffer",this._ab,this._byteOffset+this._pos,Math.floor((this._limit-this._pos)/2),2,this._le,this._direct,null,0,this._onWrite);},
-asIntBuffer(){return makeTypedBufObj(_JN+"IntBuffer",this._ab,this._byteOffset+this._pos,Math.floor((this._limit-this._pos)/4),4,this._le,this._direct,null,0,this._onWrite);},
-asFloatBuffer(){return makeTypedBufObj(_JN+"FloatBuffer",this._ab,this._byteOffset+this._pos,Math.floor((this._limit-this._pos)/4),4,this._le,this._direct,null,0,this._onWrite);},
-asLongBuffer(){return makeTypedBufObj(_JN+"LongBuffer",this._ab,this._byteOffset+this._pos,Math.floor((this._limit-this._pos)/8),8,this._le,this._direct,null,0,this._onWrite);},
-asDoubleBuffer(){return makeTypedBufObj(_JN+"DoubleBuffer",this._ab,this._byteOffset+this._pos,Math.floor((this._limit-this._pos)/8),8,this._le,this._direct,null,0,this._onWrite);},
-duplicate(){
-var dup=makeTypedBufObj(_JN+"ByteBuffer",this._ab,this._byteOffset,this._cap,1,this._le,this._direct,this._arr,this._arrOff,this._onWrite);
-dup._pos=this._pos;dup._limit=this._limit;dup._mark=this._mark;dup._ro=this._ro;
-return dup;},
-asReadOnlyBuffer(){var d=bbMethods.duplicate.call(this);d._ro=true;return d;},
-slice(idx,len){
-var start=arguments.length>=1?toInt(idx):(this._pos|0);
-var cap2=arguments.length>=2?toInt(len):Math.max(0,(this._limit|0)-start);
-return makeTypedBufObj(_JN+"ByteBuffer",this._ab,this._byteOffset+start,cap2,1,this._le,this._direct,this._arr,(this._arrOff|0)+start,this._onWrite);},
-compact(){
-var rem=Math.max(0,(this._limit|0)-(this._pos|0));
-if(rem>0&&this._pos>0){this._u8.copyWithin(0,this._pos,this._limit);notifyBufWrite(this);}
-this._pos=rem;this._limit=this._cap;this._mark=-1;
-return this;},
-array(){
-if(this._arr){return this._arr;}
-var out=new Int8Array(this._ab,this._byteOffset,this._cap);
-out.__cls="[B";
-return out;},
-toString(){return "java.nio.ByteBuffer[pos="+this._pos+" lim="+this._limit+" cap="+this._cap+"]";}});
-var bbStatics={
-allocate(cap){
-var c=Math.max(0,toInt(cap));
-var arr=makeByteArray(rt,new Int8Array(c));
-var ab=arr&&arr.buffer?arr.buffer:new ArrayBuffer(c);
-var bo=arr&&typeof arr.byteOffset==="number"?arr.byteOffset:0;
-return makeTypedBufObj(_JN+"ByteBuffer",ab,bo,c,1,false,false,arr,0,null);},
-"allocate(I)Ljava/nio/ByteBuffer;"(c){return bbStatics.allocate(c);},
-allocateDirect(cap){
-var c=Math.max(0,toInt(cap));
-return makeTypedBufObj(_JN+"ByteBuffer",new ArrayBuffer(c),0,c,1,false,true,null,0,null);},
-"allocateDirect(I)Ljava/nio/ByteBuffer;"(c){return bbStatics.allocateDirect(c);},
-wrap(arr,off,len){
-var u=unwrapArray(arr);
-var c=u?u.length:0;
-var ab,bo;
-if(u&&ArrayBuffer.isView(u)&&u.BYTES_PER_ELEMENT===1){
-ab=u.buffer;bo=u.byteOffset;}else{
-var copy=new Int8Array(c);
-for(var i=0;i<c;i++){copy[i]=u?(u[i]&0xff):0;}
-ab=copy.buffer;bo=0;}
-var buf=makeTypedBufObj(_JN+"ByteBuffer",ab,bo,c,1,false,false,arr,0,null);
-if(arguments.length>=3){
-var o=Math.max(0,toInt(off)),l=Math.max(0,toInt(len));
-buf._pos=Math.min(c,o);
-buf._limit=Math.min(c,o+l);}
-return buf;},
-"wrap([B)Ljava/nio/ByteBuffer;"(a){return bbStatics.wrap(a);},
-"wrap([BII)Ljava/nio/ByteBuffer;"(a,o,l){return bbStatics.wrap(a,o,l);}};
-_R(_JN+"ByteBuffer",{
-superName:_JN+"Buffer",
-interfaces:[_JL+"Comparable"],
-methods:bbMethods,
-staticMethods:bbStatics});
 function checksumUpdateByteBuffer(bb){
 if(!bb){return;}
 var pos=bb._pos|0,lim=bb._limit|0,rem=lim-pos;
@@ -6288,14 +7167,7 @@ n=rt.invokeVirtual(this._in,"read","([BII)I",[tmp,0,rem])|0;}
 else if(typeof this._in.read==="function"){
 n=this._in.read(tmp,0,rem)|0;}}
 if(n<=0){return n|0;}
-var dstU8=bb._u8||(bb._ab?new Uint8Array(bb._ab,bb._byteOffset|0,bb._cap||lim):null);
-if(dstU8){
-for(var i=0;i<n;i++){dstU8[pos+i]=tmp[i]&0xff;}
-if(typeof bb._onWrite==="function"){bb._onWrite();}}
-else{
-var raw=bb._bytes||bb._arr||bb._buf;
-if(raw){for(var j=0;j<n;j++){raw[pos+j]=tmp[j];}}}
-bb._pos=pos+n;
+rt._buffers.fill(bb,new Uint8Array(tmp.buffer,tmp.byteOffset,n));
 return n|0;}
 function rbcCloseFn(){
 if(this._open===false){return;}
@@ -6608,6 +7480,9 @@ return out;}
 catch(eEb){logHookErrorOnce(ctx,"extractIterableItems",coll&&coll.__cls||"",eEb);}}
 if(typeof coll.iterator==="function"){
 var it=coll.iterator();
+if(it&&typeof it.hasNext!=="function"&&rt&&typeof rt.invokeInterface==="function"){
+while(toBool(rt.invokeInterface(it,_JU+"Iterator","hasNext","()Z",[]))){out.push(rt.invokeInterface(it,_JU+"Iterator","next","()Ljava/lang/Object;",[]));}
+return out;}
 while(it&&toBool(it.hasNext())){out.push(it.next());}
 return out;}
 if(rt&&typeof rt.invokeInterface==="function"&&typeof rt.isInstanceOf==="function"&&rt.isInstanceOf(coll,_JL+"Iterable")){
@@ -6625,6 +7500,7 @@ var a=self._items;
 if(Array.isArray(a)){self._arr=a;return a;}
 a=self._arr;
 if(Array.isArray(a)){self._items=a;return a;}
+if(isForeignBytecodeColl(self)){return collectIterable(self);}
 a=[];
 self._arr=a;
 self._items=a;
@@ -6914,7 +7790,29 @@ if(!cmp){slice.sort(function(x,y){return javaCompare(rt,x,y);});}
 else{var fn=compileFastCallbackInvoker(rt,cmp,"compare","(Ljava/lang/Object;Ljava/lang/Object;)I",2);slice.sort(function(x,y){return toInt(fn(x,y));});}
 for(var i=0;i<slice.length;i++){this._subParent[this._subOff+i]=slice[i];}}});
 _R(_JU+"SubList",{superName:_JU+"AbstractList",interfaces:[_JU+"List"],methods:subListMethods});
-_R(_JU+"Vector",{superName:_JU+"AbstractList",interfaces:[_JU+"List"],methods:listMethods});
+// java.util.Vector's own (pre-Collections) API on top of the shared list facade, with Vector's exact
+// bounds checks and exception messages.
+var vecIndexCheck=function(a,i,forInsert){
+if(i<0||i>a.length||(!forInsert&&i===a.length)){
+throw rt.makeException(_JL+"ArrayIndexOutOfBoundsException",i<0?("Array index out of range: "+i):(i+(forInsert?" > ":" >= ")+a.length));}};
+var vectorMethods=Object.assign({},listMethods,{
+"<init>(II)V":function(){this._arr=[];this._items=this._arr;},
+setSize(n){var a=arrOf(this),k=toInt(n);if(k<0){throw rt.makeException(_JL+"ArrayIndexOutOfBoundsException","Array index out of range: "+k);}if(k<a.length){a.length=k;}else{while(a.length<k){a.push(null);}}},
+elementAt(i){var a=arrOf(this),k=toInt(i);vecIndexCheck(a,k,false);return a[k];},
+firstElement(){var a=arrOf(this);if(!a.length){throw rt.makeException(_JU+"NoSuchElementException",null);}return a[0];},
+lastElement(){var a=arrOf(this);if(!a.length){throw rt.makeException(_JU+"NoSuchElementException",null);}return a[a.length-1];},
+addElement(e){arrOf(this).push(e);},
+removeElement:_B(function(o){var a=arrOf(this);for(var i=0;i<a.length;i++){if(javaEquals(rt,o,a[i])){a.splice(i,1);return true;}}return false;}),
+removeElementAt(i){var a=arrOf(this),k=toInt(i);vecIndexCheck(a,k,false);a.splice(k,1);},
+insertElementAt(e,i){var a=arrOf(this),k=toInt(i);vecIndexCheck(a,k,true);a.splice(k,0,e);},
+setElementAt(e,i){var a=arrOf(this),k=toInt(i);vecIndexCheck(a,k,false);a[k]=e;},
+removeAllElements(){arrOf(this).length=0;},
+capacity(){var n=arrOf(this).length;return n>10?n:10;},
+copyInto(dst){var a=arrOf(this),u=unwrapArray(dst)||dst;if(!u){throw rt.makeException(_JL+"NullPointerException",null);}if(a.length>u.length){throw rt.makeException(_JL+"ArrayIndexOutOfBoundsException","arraycopy: last destination index "+a.length+" out of bounds for length "+u.length);}for(var i=0;i<a.length;i++){u[i]=a[i];}},
+elements(){var self=this,idx=0;return _O(_JU+"Enumeration",{hasMoreElements:_B(function(){return idx<arrOf(self).length;}),nextElement(){var a=arrOf(self);if(idx>=a.length){throw rt.makeException(_JU+"NoSuchElementException","Vector Enumeration");}return a[idx++];}});},
+"indexOf(Ljava/lang/Object;I)I":function(o,from){var a=arrOf(this);for(var i=toInt(from);i<a.length;i++){if(i>=0&&javaEquals(rt,o,a[i])){return i;}}return -1;},
+"lastIndexOf(Ljava/lang/Object;I)I":function(o,from){var a=arrOf(this),k=toInt(from);if(k>=a.length){throw rt.makeException(_JL+"IndexOutOfBoundsException",k+" >= "+a.length);}for(var i=k;i>=0;i--){if(javaEquals(rt,o,a[i])){return i;}}return -1;}});
+_R(_JU+"Vector",{superName:_JU+"AbstractList",interfaces:[_JU+"List",_JU+"RandomAccess",_JL+"Cloneable","java/io/Serializable"],methods:vectorMethods});
 var dequeExtras={
 addFirst(e){arrOf(this).unshift(e);},
 addLast(e){arrOf(this).push(e);},
@@ -7075,8 +7973,10 @@ return res===1;}
 function normMapKey(k,isId){
 return(!isId&&k!==null&&typeof k==="object"&&k.__cls===_JL+"String")?toJsStr(k):k;}
 function mapEnsureIdx(self){
-var es=self._entries||mapEntries(self);
 var curEp=rt?(rt._cacheEpoch|0):0;
+// a large map of the collections module counts its entries itself; its array is made only when asked for
+if(self._js&&self._idx&&self._idxCount===self._jn&&self._idxEpoch===curEp){return self._idx;}
+var es=self._entries||mapEntries(self);
 if(self._idx&&self._idxCount===es.length&&self._idxEpoch===curEp){return self._idx;}
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var idx=new Map();
@@ -7097,13 +7997,15 @@ self._idxCount=es.length;
 self._idxEpoch=curEp;
 return idx;}
 function mapFindEntry(self,key){
-var es=self._entries;
+var es=null,len;
+if(self._js){len=self._jn;}else{
+es=self._entries;
 if(!es){return null;}
-var len=es.length;
+len=es.length;}
 if(len===0){return null;}
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var nk=normMapKey(key,isId);
-if(len<=6&&!self._idx){
+if(es!==null&&len<=6&&!self._idx){
 for(var i0=0;i0<len;i0++){
 var e0=es[i0];
 if(normMapKey(e0._key===undefined?e0[0]:e0._key,isId)===nk){return e0;}}
@@ -7125,12 +8027,19 @@ var bj=b[j];
 var bjk=bj._key===undefined?bj[0]:bj._key;
 if(bjk===nk||javaEquals(rt,bjk,nk)){return bj;}}
 return null;}
-function mapInsertEntry(self,k,v){
+function mapInsertEntry(self,k,v,mode){
+var hx=ctx._hx,pair,n;
+// a HashMap keeps its entries in the order of its table: the collections module places the new one
+if(hx!==undefined&&self._jk!==-1&&hx.own(self)){
+pair=[k,v,0,0,undefined];
+n=hx.ins(self,pair,k,mode|0);}else{
 var es=self._entries||mapEntries(self);
-var pair=[k,v,es.length];
+pair=[k,v,es.length];
 es.push(pair);
+if(self._mc!==undefined){self._mc++;}
+n=es.length;}
 var curEp=rt?(rt._cacheEpoch|0):0;
-if(self._idx&&self._idxCount===es.length-1&&self._idxEpoch===curEp){
+if(self._idx&&self._idxCount===n-1&&self._idxEpoch===curEp){
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var nk=normMapKey(k,isId);
 if(isId||isIdentityEqKey(nk)){
@@ -7139,12 +8048,22 @@ var h=javaHashCode(rt,nk);
 var b=self._buckets.get(h);
 if(!b){self._buckets.set(h,[pair]);}
 else{b.push(pair);}}
-self._idxCount=es.length;}
+self._idxCount=n;}
 return pair;}
+var _ordMapCache=new Map();
 function isOrderedMapObj(self){
 var c=self&&self.__cls;
-return c===_JU+"LinkedHashMap"||c===_JU+"TreeMap"||c===_JU+"EnumMap";}
-function mapDeleteEntry(self,key,entry){
+if(c===_JU+"LinkedHashMap"||c===_JU+"TreeMap"||c===_JU+"EnumMap"){return true;}
+if(!c||c===_JU+"HashMap"){return false;}
+var r=_ordMapCache.get(c);
+if(r===undefined){
+r=!!(rt&&typeof rt.isInstanceOf==="function"&&(rt.isInstanceOf(self,_JU+"LinkedHashMap")||rt.isInstanceOf(self,_JU+"__LooseLinkedMap")||rt.isInstanceOf(self,_JU+"TreeMap")||rt.isInstanceOf(self,_JU+"EnumMap")||rt.isInstanceOf(self,_JUC+"ConcurrentSkipListMap")));
+_ordMapCache.set(c,r);}
+return r;}
+function mapDeleteEntry(self,key,entry,fixed){
+var hx=ctx._hx,n;
+if(hx!==undefined&&self._jk!==-1&&hx.own(self)){
+n=hx.del(self,entry,fixed);}else{
 var es=self._entries||mapEntries(self);
 var pos=(entry._key===undefined&&entry.length>=3&&es[entry[2]]===entry)
 ?entry[2]:es.indexOf(entry);
@@ -7156,7 +8075,9 @@ if(pos!==last){
 var moved=es[last];
 es[pos]=moved;
 if(moved._key===undefined){moved[2]=pos;}}
-es.pop();}}
+es.pop();}
+if(self._mc!==undefined){self._mc++;}}
+n=es.length;}
 if(self._idx){
 var curEp=rt?(rt._cacheEpoch|0):0;
 if(self._idxEpoch!==curEp){
@@ -7173,13 +8094,14 @@ var bLast=b.length-1;
 if(bi!==bLast){b[bi]=b[bLast];}
 b.pop();}
 if(b.length===0){self._buckets.delete(h);}}}
-self._idxCount=es.length;}}}
+self._idxCount=n;}}}
 function mapResetIdx(self){
 self._idx=null;
 self._buckets=null;
 self._idxCount=-1;
 self._idxEpoch=-1;}
 ctx._mapFindEntry=mapFindEntry;
+ctx._ju={arrOf:arrOf,readListElements:readListElements,extractIterableItems:extractIterableItems,makeIteratorObj:makeIteratorObj,makeListObj:makeListObj,mapFindEntry:mapFindEntry,mapInsertEntry:mapInsertEntry,mapDeleteEntry:mapDeleteEntry,mapEnsureIdx:mapEnsureIdx,mapResetIdx:mapResetIdx,isOrderedMapObj:isOrderedMapObj,isIdentityMapObj:isIdentityMapObj,isIdentityEqKey:isIdentityEqKey,normMapKey:normMapKey,mapEntries:mapEntries,entryKey:entryKey,entryVal:entryVal,setEntryVal:setEntryVal,javaEquals:javaEquals,javaHashCode:javaHashCode,javaToString:javaToString,javaCompare:javaCompare,cb:compileFastCallbackInvoker,makeObjectArray:makeObjectArray,unwrapArray:unwrapArray,toInt:toInt,toBool:toBool,collectIterable:collectIterable,isForeign:isForeignBytecodeColl,get listMethods(){return listMethods;},get subListMethods(){return subListMethods;},get vectorMethods(){return vectorMethods;},get dequeExtras(){return dequeExtras;},get mapMethods(){return mapMethods;},get setMethods(){return setMethods;},get pqMethods(){return pqMethods;},get bitSetMethods(){return bitSetMethods;},get colStatics(){return colStatics;},get arraysStatics(){return arraysStatics;},get propsMethods(){return propsMethods;},setEnsureIdx:function(s){return setEnsureIdx(s);},setHasEl:function(s,e){return setHasEl(s,e);},setAdd:function(s,e){return setMethods["add(Ljava/lang/Object;)Z"].call(s,e);},setRemove:function(s,e,f){return setMethods["remove(Ljava/lang/Object;)Z"].call(s,e,f);},setResetIdx:function(s){setResetIdx(s);},normSetKey:function(e){return normSetKey(e);}};
 ctx._mapDeleteEntry=mapDeleteEntry;
 var mapMethods={};
 mapMethods["<init>()V"]=function(){this._entries=[];this._isId=isIdentityMapObj(this);mapResetIdx(this);};
@@ -7293,12 +8215,13 @@ var fn=compileFastCallbackInvoker(rt,biConsumer,"accept","(Ljava/lang/Object;Lja
 for(var i=0;i<n;i++){
 fn(entryKey(es[i]),entryVal(es[i]));}};
 mapMethods.computeIfAbsent=function(k,fn){
+if(ctx._hx!==undefined){ctx._hx.pre(this);}
 var e=mapFindEntry(this,k);
 if(e!==null&&entryVal(e)!==null&&entryVal(e)!==undefined){return entryVal(e);}
 var nv=invokeJavaCallback(rt,fn,"apply",_DOO,[k]);
 if(nv!==null&&nv!==undefined){
 var e2=mapFindEntry(this,k);
-if(e2!==null){setEntryVal(e2,nv);}else{mapInsertEntry(this,k,nv);}}
+if(e2!==null){setEntryVal(e2,nv);}else{mapInsertEntry(this,k,nv,1);}}
 return nv;};
 mapMethods.computeIfPresent=function(k,fn){
 var e=mapFindEntry(this,k);
@@ -7308,18 +8231,20 @@ if(nv===null||nv===undefined){mapDeleteEntry(this,k,e);return null;}
 setEntryVal(e,nv);
 return nv;};
 mapMethods.compute=function(k,fn){
+if(ctx._hx!==undefined){ctx._hx.pre(this);}
 var e=mapFindEntry(this,k);
 var old=e!==null?entryVal(e):null;
 var nv=invokeJavaCallback(rt,fn,"apply",_DOOO,[k,old]);
 if(nv===null||nv===undefined){if(e!==null){mapDeleteEntry(this,k,e);}return null;}
-if(e!==null){setEntryVal(e,nv);}else{mapInsertEntry(this,k,nv);}
+if(e!==null){setEntryVal(e,nv);}else{mapInsertEntry(this,k,nv,1);}
 return nv;};
 mapMethods.merge=function(k,val,remapper){
+if(ctx._hx!==undefined){ctx._hx.pre(this);}
 var e=mapFindEntry(this,k);
 var old=e!==null?entryVal(e):null;
 var nv=(old===null||old===undefined)?val:invokeJavaCallback(rt,remapper,"apply",_DOOO,[old,val]);
 if(nv===null||nv===undefined){if(e!==null){mapDeleteEntry(this,k,e);}return null;}
-if(e!==null){setEntryVal(e,nv);}else{mapInsertEntry(this,k,nv);}
+if(e!==null){setEntryVal(e,nv);}else{mapInsertEntry(this,k,nv,1);}
 return nv;};
 mapMethods.toString=function(){
 var es=mapEntries(this),parts=[];
@@ -7557,6 +8482,7 @@ return _O(_JUC+"ConcurrentHashMap$KeySetView",{_arr:[]});};
 _R(_JUC+"ConcurrentHashMap",{superName:_JU+"HashMap",interfaces:[_JUC+"ConcurrentMap"],methods:mapMethods,staticMethods:chmStatics});
 function normSetKey(e){return(e!==null&&typeof e==="object"&&e.__cls===_JL+"String")?toJsStr(e):e;}
 function setEnsureIdx(self){
+if(self._js&&self._setIdx&&self._setIdxCount===self._jn){return self._setIdx;}
 var a=arrOf(self);
 if(self._setIdx&&self._setIdxCount===a.length){return self._setIdx;}
 var idx=new Map();
@@ -7574,10 +8500,11 @@ self._setBuckets=buckets;
 self._setIdxCount=a.length;
 return idx;}
 function setHasEl(self,e){
-var a=arrOf(self);
-if(a.length===0){return false;}
+var a=null,len;
+if(self._js){len=self._jn;}else{a=arrOf(self);len=a.length;}
+if(len===0){return false;}
 var ne=normSetKey(e);
-if(a.length<=6&&!self._setIdx){
+if(a!==null&&len<=6&&!self._setIdx){
 for(var i=0;i<a.length;i++){if(javaEquals(rt,a[i],ne)){return true;}}
 return false;}
 var idx=setEnsureIdx(self);
@@ -7602,21 +8529,48 @@ setMethods["contains(Ljava/lang/Object;)Z"]=function(e){return setHasEl(this,e);
 setMethods["contains"]=setMethods["contains(Ljava/lang/Object;)Z"];
 setMethods["add(Ljava/lang/Object;)Z"]=function(e){
 if(setHasEl(this,e)){return false;}
+var hxA=ctx._hx,pos,nA,loc;
+if(hxA!==undefined&&this._jk!==-1&&hxA.sown(this)){pos=hxA.n(this);nA=hxA.sadd(this,e);loc=hxA.at;}else{
 var a=arrOf(this);
-var pos=a.length;
+pos=a.length;
 a.push(e);
+nA=a.length;
+loc=pos;}
 if(this._setIdx&&this._setIdxCount===pos){
 var neA=normSetKey(e);
-if(neA===null||neA===undefined||typeof neA!=="object"){this._setIdx.set(neA,pos);}
+if(neA===null||neA===undefined||typeof neA!=="object"){this._setIdx.set(neA,loc);}
 else{
 var h=javaHashCode(rt,neA);
 var b=this._setBuckets.get(h);
-if(!b){this._setBuckets.set(h,[[neA,pos]]);}
-else{b.push([neA,pos]);}}
-this._setIdxCount=a.length;}
+if(!b){this._setBuckets.set(h,[[neA,loc]]);}
+else{b.push([neA,loc]);}}
+this._setIdxCount=nA;}
 return true;};
 setMethods["add"]=setMethods["add(Ljava/lang/Object;)Z"];
-setMethods["remove(Ljava/lang/Object;)Z"]=function(e){
+setMethods["remove(Ljava/lang/Object;)Z"]=function(e,fixed){
+var hxR=ctx._hx;
+// a HashSet or LinkedHashSet: the collections module finds the element's place and takes it out
+if(hxR!==undefined&&this._jk!==-1&&hxR.sown(this)){
+var n0=hxR.n(this);
+if(n0===0){return false;}
+var k0=normSetKey(e);
+var prim0=(k0===null||k0===undefined||typeof k0!=="object");
+var live0=!!(this._setIdx&&this._setIdxCount===n0);
+var h0=0,b0=null,bi0=-1,loc0=-1;
+if(live0){
+if(prim0){loc0=this._setIdx.get(k0);if(loc0===undefined){return false;}}else{
+h0=javaHashCode(rt,k0);
+b0=this._setBuckets.get(h0);
+if(!b0){return false;}
+for(var q0=0;q0<b0.length;q0++){if(javaEquals(rt,b0[q0][0],k0)){bi0=q0;break;}}
+if(bi0<0){return false;}
+loc0=b0[bi0][1];}}
+var n1=hxR.sdel(this,e,fixed,loc0);
+if(n1<0){return false;}
+if(live0){
+if(prim0){this._setIdx.delete(k0);}else if(b0.length===1){this._setBuckets.delete(h0);}else{b0[bi0]=b0[b0.length-1];b0.pop();}
+this._setIdxCount=n1;}else{setResetIdx(this);}
+return true;}
 var a=arrOf(this);
 var prevLen=a.length;
 if(prevLen===0){return false;}
@@ -7801,7 +8755,9 @@ _R(_JUC+"ConcurrentHashMap$KeySetView",{superName:_JU+"HashSet",interfaces:[_JU+
 _R(_JUC+"CopyOnWriteArraySet",{superName:_JU+"HashSet",interfaces:[_JU+"Set"],methods:setMethods});
 var bitSetMethods={};
 function bsBits(o){return o._bits||(o._bits=[]);}
-bitSetMethods["<init>"]=function(){this._bits=[];};
+bitSetMethods["<init>"]=function(n){
+if(n<0)throw rt.makeException(_JL+"NegativeArraySizeException","nbits < 0: "+n);
+this._bits=[];this._capacity=n===undefined?64:Math.ceil(n/64)*64;};
 bitSetMethods["set(I)V"]=function(idx){var b=bsBits(this),i=toInt(idx);if(i>=0){b[i]=true;}};
 bitSetMethods["set(IZ)V"]=function(idx,val){var b=bsBits(this),i=toInt(idx);if(i>=0){b[i]=toBool(val);}};
 bitSetMethods["set(II)V"]=function(from,to){var b=bsBits(this),f=toInt(from),t=toInt(to);for(var i=Math.max(0,f);i<t;i++){b[i]=true;}};
@@ -7876,18 +8832,36 @@ return false;});
 bitSetMethods.cardinality=function(){var b=bsBits(this),c=0;for(var i=0;i<b.length;i++){if(b[i]){c++;}}return c;};
 bitSetMethods.isEmpty=_B(function(){var b=bsBits(this);for(var i=0;i<b.length;i++){if(b[i]){return false;}}return true;});
 bitSetMethods.length=function(){var b=bsBits(this);for(var i=b.length-1;i>=0;i--){if(b[i]){return i+1;}}return 0;};
-bitSetMethods.size=function(){return((bitSetMethods.length.call(this)+63)>>6)<<6||64;};
-bitSetMethods.clone=function(){return _O(_JU+"BitSet",{_bits:bsBits(this).slice()});};
+bitSetMethods.size=function(){return Math.max(this._capacity===undefined?64:this._capacity,Math.ceil(bsBits(this).length/64)*64);};
+bitSetMethods.clone=function(){return _O(_JU+"BitSet",{_bits:bsBits(this).slice(),_capacity:bitSetMethods.size.call(this)});};
 bitSetMethods.equals=_B(function(o){
 if(o===this){return true;}
 if(!o||o.__cls!==_JU+"BitSet"){return false;}
 var a=bsBits(this),b=bsBits(o),n=Math.max(a.length,b.length);
 for(var i=0;i<n;i++){if(!!a[i]!==!!b[i]){return false;}}
 return true;});
+// Both Java array encodings are little-endian and omit high zero words.
+function bsRead(src,width,buffer){
+if(src==null)throw rt.makeException(_JL+"NullPointerException",null);
+var bits=[],base=buffer?rt.invokeVirtual(src,"position","()I",[]):0;
+var n=buffer?rt.invokeVirtual(src,"remaining","()I",[]):src.length;
+for(var i=0;i<n;i++){
+var value=buffer?rt.invokeVirtual(src,"get",width===8?"(I)B":"(I)J",[base+i]):src[i];
+var word=BigInt.asUintN(width,BigInt(value));
+for(var j=0;word!==0n;j++,word>>=1n)if(word&1n)bits[i*width+j]=true;}
+return _O(_JU+"BitSet",{_bits:bits,_capacity:Math.ceil(bits.length/64)*64});}
+bitSetMethods.toLongArray=function(){
+var b=bsBits(this),a=rt._newPrimitiveArray(11,Math.ceil(bitSetMethods.length.call(this)/64));
+for(var i=0;i<b.length;i++)if(b[i])a[i>>>6]|=1n<<BigInt(i&63);
+return a;};
+bitSetMethods.toByteArray=function(){
+var b=bsBits(this),a=rt._newPrimitiveArray(8,Math.ceil(bitSetMethods.length.call(this)/8));
+for(var i=0;i<b.length;i++)if(b[i])a[i>>>3]|=1<<(i&7);
+return a;};
 bitSetMethods.hashCode=function(){
-var b=bsBits(this),h=1234;
-for(var i=0;i<b.length;i++){if(b[i]){h=((h*31)+i)|0;}}
-return h|0;};
+var a=bitSetMethods.toLongArray.call(this),h=1234n;
+for(var i=0;i<a.length;i++)h^=a[i]*BigInt(i+1);
+return Number(BigInt.asIntN(32,h^(h>>32n)));};
 bitSetMethods.toString=function(){
 var b=bsBits(this),out=[];
 for(var i=0;i<b.length;i++){if(b[i]){out.push(i);}}
@@ -7896,7 +8870,11 @@ bitSetMethods.stream=function(){
 var b=bsBits(this),out=[];
 for(var i=0;i<b.length;i++){if(b[i]){out.push(i);}}
 return _O(_JU+"stream/IntStream",{_nums:out});};
-_R(_JU+"BitSet",{methods:bitSetMethods});
+_R(_JU+"BitSet",{methods:bitSetMethods,staticMethods:{
+"valueOf([J)Ljava/util/BitSet;"(a){return bsRead(a,64,false);},
+"valueOf([B)Ljava/util/BitSet;"(a){return bsRead(a,8,false);},
+"valueOf(Ljava/nio/LongBuffer;)Ljava/util/BitSet;"(a){return bsRead(a,64,true);},
+"valueOf(Ljava/nio/ByteBuffer;)Ljava/util/BitSet;"(a){return bsRead(a,8,true);}}});
 var pqMethods=Object.assign({},listMethods);
 function pqCmp(q,x,y){
 if(q._cmp){return toInt(invokeJavaCallback(rt,q._cmp,"compare","(Ljava/lang/Object;Ljava/lang/Object;)I",[x,y]));}
@@ -8536,14 +9514,12 @@ var a=r(),b=(r()&0xffff0fff)|0x00004000,c=(r()&0x3fffffff)|0x80000000,d=r();
 return makeUuidFromParts(a,b,c,d);};
 uuidStatics.fromString=parseUuidStr;
 uuidStatics.nameUUIDFromBytes=function(bytes){
-var a=unwrapArray(bytes)||[],h1=0x811c9dc5,h2=0x9e3779b9,h3=0x85ebca6b,h4=0xc2b2ae35;
-for(var i=0;i<a.length;i++){
-var v=a[i]&0xff;
-h1=Math.imul(h1^v,0x01000193)>>>0;
-h2=Math.imul(h2^v,0x85ebca6b)>>>0;
-h3=Math.imul(h3^v,0xc2b2ae35)>>>0;
-h4=Math.imul(h4^v,0x27d4eb2f)>>>0;}
-return makeUuidFromParts(h1,(h2&0xffff0fff)|0x3000,(h3&0x3fffffff)|0x80000000,h4);};
+var a=unwrapArray(bytes);
+if(a==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var h=JDigest.md5(a);
+h[6]=(h[6]&0x0f)|0x30;h[8]=(h[8]&0x3f)|0x80;
+var w=function(i){return((h[i]<<24)|(h[i+1]<<16)|(h[i+2]<<8)|h[i+3])|0;};
+return makeUuidFromParts(w(0),w(4),w(8),w(12));};
 uuidMethods.version=function(){return((this._msbLo>>>12)&0x0f)|0;};
 uuidMethods.variant=function(){
 var hi=this._lsbHi>>>0;
@@ -8552,62 +9528,270 @@ if((hi>>>30)===2){return 2;}
 if((hi>>>29)===6){return 6;}
 return 7;};
 _R(_JU+"UUID",{interfaces:[_JI+"Serializable",_JL+"Comparable"],methods:uuidMethods,staticMethods:uuidStatics});
+/*locale-v2*/
+// java.util.Locale as the JDK normalizes it (lower-case language with the old iw/ji/in codes mapped, upper-case
+// region, script, variant), its constants, per-category defaults, BCP 47 tags, display names from Intl (CLDR,
+// like the JDK's own data) and Locale.Builder.
+var LOC_OLD={iw:"he",ji:"yi","in":"id"};
+var LOC_ISO3L={aa:"aar",af:"afr",am:"amh",ar:"ara",az:"aze",be:"bel",bg:"bul",bn:"ben",bs:"bos",ca:"cat",cs:"ces",cy:"cym",da:"dan",de:"deu",el:"ell",en:"eng",eo:"epo",es:"spa",et:"est",eu:"eus",fa:"fas",fi:"fin",fil:"fil",fr:"fra",ga:"gle",gl:"glg",he:"heb",hi:"hin",hr:"hrv",hu:"hun",hy:"hye",id:"ind",is:"isl",it:"ita",ja:"jpn",ka:"kat",kk:"kaz",km:"khm",ko:"kor",la:"lat",lt:"lit",lv:"lav",mk:"mkd",ms:"msa",mt:"mlt",nb:"nob",nl:"nld",nn:"nno",no:"nor",pl:"pol",pt:"por",ro:"ron",ru:"rus",sk:"slk",sl:"slv",sq:"sqi",sr:"srp",sv:"swe",sw:"swa",ta:"tam",th:"tha",tl:"tgl",tr:"tur",uk:"ukr",ur:"urd",uz:"uzb",vi:"vie",yi:"yid",zh:"zho"};
+var LOC_ISO3C={AR:"ARG",AT:"AUT",AU:"AUS",BE:"BEL",BG:"BGR",BR:"BRA",BY:"BLR",CA:"CAN",CH:"CHE",CL:"CHL",CN:"CHN",CO:"COL",CZ:"CZE",DE:"DEU",DK:"DNK",EE:"EST",EG:"EGY",ES:"ESP",FI:"FIN",FR:"FRA",GB:"GBR",GR:"GRC",HK:"HKG",HR:"HRV",HU:"HUN",ID:"IDN",IE:"IRL",IL:"ISR",IN:"IND",IS:"ISL",IT:"ITA",JP:"JPN",KR:"KOR",KZ:"KAZ",LT:"LTU",LV:"LVA",MX:"MEX",MY:"MYS",NL:"NLD",NO:"NOR",NZ:"NZL",PE:"PER",PH:"PHL",PL:"POL",PT:"PRT",RO:"ROU",RS:"SRB",RU:"RUS",SA:"SAU",SE:"SWE",SG:"SGP",SI:"SVN",SK:"SVK",TH:"THA",TR:"TUR",TW:"TWN",UA:"UKR",US:"USA",VE:"VEN",VN:"VNM",ZA:"ZAF"};
+function locNormLang(v){var x=toJsStr(v).toLowerCase();return LOC_OLD[x]||x;}
+function locMk(lang,country,variant,script){
+return _O(_JU+"Locale",{_lang:lang,_country:country,_variant:variant||"",_script:script||""});}
+function locArg(v){if(v==null){throw rt.makeException(_JL+"NullPointerException",null);}return toJsStr(v);}
+function locNew(lang,country,variant){
+return locMk(locNormLang(locArg(lang)),locArg(country==null&&arguments.length<2?"":country).toUpperCase(),arguments.length<3?"":locArg(variant));}
+function locStr(l){
+var la=l._lang||"",r=l._country||"",v=l._variant||"",sc=l._script||"";
+var out=la;
+if(r||(la&&(v||sc))){out+="_"+r;}
+if(v&&(la||r)){out+="_"+v;}
+if(sc&&(la||r)){out+="_#"+sc;}
+return out;}
+function locTag(l){
+if(!l){return"und";}
+var parts=[l._lang?l._lang:"und"];
+if(l._script){parts.push(l._script);}
+if(l._country){parts.push(l._country);}
+if(l._variant){parts.push(String(l._variant).replace(/_/g,"-"));}
+return parts.join("-");}
+function locParseTag(tag){
+var sub=locArg(tag).split("-"),i=0,la="",sc="",rg="",vs=[];
+if(sub.length&&/^[A-Za-z]{2,8}$/.test(sub[0])){
+la=sub[0].toLowerCase();if(la==="und"){la="";}
+la=LOC_OLD[la]||la;i=1;
+if(i<sub.length&&/^[A-Za-z]{4}$/.test(sub[i])){sc=sub[i].charAt(0).toUpperCase()+sub[i].slice(1).toLowerCase();i++;}
+if(i<sub.length&&(/^[A-Za-z]{2}$/.test(sub[i])||/^[0-9]{3}$/.test(sub[i]))){rg=sub[i].toUpperCase();i++;}
+while(i<sub.length&&(/^[A-Za-z0-9]{5,8}$/.test(sub[i])||/^[0-9][A-Za-z0-9]{3}$/.test(sub[i]))){vs.push(sub[i]);i++;}}
+return locMk(la,rg,vs.join("_"),sc);}
+var locDnCache={};
+function locDn(type,inLoc,code){
+if(!code){return"";}
+var tag=locTag(inLoc||locDefs.d);if(tag==="und"){tag="en";}
+var key=type+"|"+tag,dn=locDnCache[key];
+if(dn===undefined){try{dn=new Intl.DisplayNames([tag],{type:type,fallback:"code"});}catch(_e){dn=null;}locDnCache[key]=dn;}
+var r=null;
+if(dn){try{r=dn.of(code);}catch(_e2){r=null;}}
+return r==null?code:String(r);}
+function locDisplayName(l,inLoc){
+var names=[],la=locDn("language",inLoc,l._lang),sc=locDn("script",inLoc,l._script),co=locDn("region",inLoc,l._country);
+if(la){names.push(la);}
+if(sc){names.push(sc);}
+if(co){names.push(co);}
+if(l._variant){names.push(String(l._variant));}
+if(!names.length){return"";}
+return names.length>1?names[0]+" ("+names.slice(1).join(", ")+")":names[0];}
+function locHash(l){
+var h=0,parts=[l._lang||"",l._script||"",l._country||"",l._variant||""];
+for(var p=0;p<parts.length;p++){var sh=0,t=parts[p];for(var i=0;i<t.length;i++){sh=(Math.imul(31,sh)+t.charCodeAt(i))|0;}h=p===0?sh:(Math.imul(31,h)+sh)|0;}
+return h;}
+function locEq(a,b){return!!(b&&b.__cls===_JU+"Locale"&&(a._lang||"")===(b._lang||"")&&(a._country||"")===(b._country||"")&&(a._variant||"")===(b._variant||"")&&(a._script||"")===(b._script||""));}
 var locMethods={
-"<init>"(lang,country){this._lang=toJsStr(lang||"");this._country=toJsStr(country||"");},
+"<init>"(lang,country,variant){
+this._lang=locNormLang(locArg(lang));
+this._country=arguments.length>1?locArg(country).toUpperCase():"";
+this._variant=arguments.length>2?locArg(variant):"";
+this._script="";},
 getLanguage(){return this._lang||"";},
 getCountry(){return this._country||"";},
 getVariant(){return this._variant||"";},
-toString(){return this._country?(this._lang+"_"+this._country):(this._lang||"");}};
+getScript(){return this._script||"";},
+getDisplayLanguage(inLoc){return locDn("language",arguments.length?locArg(inLoc)&&inLoc:null,this._lang||"");},
+getDisplayCountry(inLoc){return locDn("region",arguments.length?locArg(inLoc)&&inLoc:null,this._country||"");},
+getDisplayScript(inLoc){return locDn("script",arguments.length?locArg(inLoc)&&inLoc:null,this._script||"");},
+getDisplayVariant(){return this._variant||"";},
+getDisplayName(inLoc){if(arguments.length&&inLoc==null){throw rt.makeException(_JL+"NullPointerException",null);}return locDisplayName(this,arguments.length?inLoc:null);},
+getISO3Language(){var la=this._lang||"";if(la.length===3||la===""){return la;}var r=LOC_ISO3L[la];if(r){return r;}throw rt.makeException(_JU+"MissingResourceException","Couldn't find 3-letter language code for "+la);},
+getISO3Country(){var c=this._country||"";if(c.length===3||c===""){return c;}var r=LOC_ISO3C[c];if(r){return r;}throw rt.makeException(_JU+"MissingResourceException","Couldn't find 3-letter country code for "+c);},
+toLanguageTag(){return locTag(this);},
+hasExtensions:_B(function(){return false;}),
+stripExtensions(){return this;},
+getExtension(){return null;},
+getUnicodeLocaleType(){return null;},
+clone(){return locMk(this._lang||"",this._country||"",this._variant||"",this._script||"");},
+equals:_B(function(o){return locEq(this,o);}),
+hashCode(){return locHash(this);},
+toString(){return locStr(this);}};
 var locRoot=null,locUs=null,locEn=null;
 var locFields={};
+var locDefs={g:null,d:null,f:null};
+rt.__locDefs=locDefs;
+var locCat=ctx.regEnum(_JU+"Locale$Category",["DISPLAY","FORMAT"]);
+function locIsDisplay(c){return!!(c&&c._enumName==="DISPLAY");}
 _R(_JU+"Locale",{
+interfaces:[_JL+"Cloneable",_JI+"Serializable"],
 statics:locFields,
 methods:locMethods,
 staticMethods:{
-getDefault(){return locUs;},
-forLanguageTag(tag){var p=toJsStr(tag).split(/[-_]/);return _O(_JU+"Locale",{_lang:p[0]||"",_country:p[1]||""});},
-of(l,c){return _O(_JU+"Locale",{_lang:toJsStr(l||""),_country:toJsStr(c||"")});}}});
-locRoot=_O(_JU+"Locale",{_lang:"",_country:""});
-locUs=_O(_JU+"Locale",{_lang:"en",_country:"US"});
-locEn=_O(_JU+"Locale",{_lang:"en",_country:""});
-_SF(_JU+"Locale","ROOT",locRoot);
-_SF(_JU+"Locale","US",locUs);
-_SF(_JU+"Locale","ENGLISH",locEn);
-_SF(_JU+"Locale","UK",_O(_JU+"Locale",{_lang:"en",_country:"GB"}));
+getDefault(cat){if(!arguments.length){return locDefs.g;}if(cat==null){throw rt.makeException(_JL+"NullPointerException",null);}return locIsDisplay(cat)?locDefs.d:locDefs.f;},
+setDefault(a,b){
+if(arguments.length<2){if(a==null){throw rt.makeException(_JL+"NullPointerException","Can't set default locale to NULL");}locDefs.g=a;locDefs.d=a;locDefs.f=a;return;}
+if(a==null){throw rt.makeException(_JL+"NullPointerException","Category cannot be NULL");}
+if(b==null){throw rt.makeException(_JL+"NullPointerException","Can't set default locale to NULL");}
+if(locIsDisplay(a)){locDefs.d=b;}else{locDefs.f=b;}},
+forLanguageTag(tag){return locParseTag(tag);},
+of(l,c,v){return arguments.length>=3?locNew(l,c,v):arguments.length===2?locNew(l,c):locNew(l);},
+getAvailableLocales(){var out=[];for(var k in locFields){if(Object.prototype.hasOwnProperty.call(locFields,k)&&out.indexOf(locFields[k])<0){out.push(locFields[k]);}}return makeObjectArray(rt,"Ljava/util/Locale;",out);},
+getISOLanguages(){return makeObjectArray(rt,"Ljava/lang/String;",Object.keys(LOC_ISO3L).filter(function(k){return k.length===2;}).sort());},
+getISOCountries(){return makeObjectArray(rt,"Ljava/lang/String;",Object.keys(LOC_ISO3C).sort());}}});
+locRoot=locMk("","","","");
+locUs=locMk("en","US","","");
+locEn=locMk("en","","","");
+locDefs.g=locUs;locDefs.d=locUs;locDefs.f=locUs;
+var locZhCn=locMk("zh","CN","",""),locZhTw=locMk("zh","TW","","");
+var locConsts={ROOT:locRoot,US:locUs,ENGLISH:locEn,UK:locMk("en","GB","",""),CANADA:locMk("en","CA","",""),CANADA_FRENCH:locMk("fr","CA","",""),
+FRENCH:locMk("fr","","",""),GERMAN:locMk("de","","",""),ITALIAN:locMk("it","","",""),JAPANESE:locMk("ja","","",""),KOREAN:locMk("ko","","",""),CHINESE:locMk("zh","","",""),
+SIMPLIFIED_CHINESE:locZhCn,TRADITIONAL_CHINESE:locZhTw,CHINA:locZhCn,PRC:locZhCn,TAIWAN:locZhTw,
+FRANCE:locMk("fr","FR","",""),GERMANY:locMk("de","DE","",""),ITALY:locMk("it","IT","",""),JAPAN:locMk("ja","JP","",""),KOREA:locMk("ko","KR","","")};
+for(var locK in locConsts){if(Object.prototype.hasOwnProperty.call(locConsts,locK)){locFields[locK]=locConsts[locK];_SF(_JU+"Locale",locK,locConsts[locK]);}}
+_R(_JU+"Locale$Builder",{
+methods:{
+"<init>"(){this._la="";this._rg="";this._sc="";this._va="";},
+setLanguage(v){this._la=v==null?"":locNormLang(v);return this;},
+setRegion(v){this._rg=v==null?"":toJsStr(v).toUpperCase();return this;},
+setScript(v){var x=v==null?"":toJsStr(v);this._sc=x?x.charAt(0).toUpperCase()+x.slice(1).toLowerCase():"";return this;},
+setVariant(v){this._va=v==null?"":toJsStr(v).replace(/-/g,"_");return this;},
+setLocale(l){if(l==null){throw rt.makeException(_JL+"NullPointerException",null);}this._la=l._lang||"";this._rg=l._country||"";this._sc=l._script||"";this._va=l._variant||"";return this;},
+setLanguageTag(t){var l=t==null?locRoot:locParseTag(t);return this.setLocale(l);},
+setExtension(){return this;},
+setUnicodeLocaleKeyword(){return this;},
+addUnicodeLocaleAttribute(){return this;},
+removeUnicodeLocaleAttribute(){return this;},
+clearExtensions(){return this;},
+clear(){this._la="";this._rg="";this._sc="";this._va="";return this;},
+build(){return locMk(this._la||"",this._rg||"",this._va||"",this._sc||"");}}});
 var propsMethods={};
 propsMethods["<init>()V"]=function(){this._entries=[];this._defaults=null;};
 propsMethods["<init>(Ljava/util/Properties;)V"]=function(d){this._entries=[];this._defaults=d||null;};
 propsMethods["<init>"]=function(d){this._entries=[];this._defaults=d||null;};
+function propsLogicalLines(text){
+var lines=[],L=text.length,i=0,c;
+while(i<L){
+while(i<L){c=text.charCodeAt(i);if(c===32||c===9||c===12){i++;}else{break;}}
+if(i>=L){break;}
+c=text.charCodeAt(i);
+if(c===10||c===13){i++;continue;}
+if(c===35||c===33){while(i<L){c=text.charCodeAt(i);if(c===10||c===13){break;}i++;}continue;}
+var buf="";
+for(;;){
+var st=i;
+while(i<L){c=text.charCodeAt(i);if(c===10||c===13){break;}i++;}
+var seg=text.slice(st,i);
+if(i<L){if(text.charCodeAt(i)===13&&i+1<L&&text.charCodeAt(i+1)===10){i+=2;}else{i++;}}
+var bs=0;
+for(var k=seg.length-1;k>=0&&seg.charCodeAt(k)===92;k--){bs++;}
+if(bs%2===1){
+buf+=seg.slice(0,seg.length-1);
+if(i>=L){break;}
+while(i<L){c=text.charCodeAt(i);if(c===32||c===9||c===12){i++;}else{break;}}
+continue;}
+buf+=seg;
+break;}
+lines.push(buf);}
+return lines;}
+function propsUnescape(str){
+var out="",i=0,L=str.length;
+while(i<L){
+var c=str.charAt(i++);
+if(c!=="\\"){out+=c;continue;}
+if(i>=L){break;}
+c=str.charAt(i++);
+if(c==="u"){
+var hex=str.substr(i,4);
+if(!/^[0-9a-fA-F]{4}$/.test(hex)){throw rt.makeException(_JL+"IllegalArgumentException","Malformed \\uxxxx encoding.");}
+out+=String.fromCharCode(parseInt(hex,16));
+i+=4;
+continue;}
+if(c==="t"){c="\t";}else if(c==="r"){c="\r";}else if(c==="n"){c="\n";}else if(c==="f"){c="\f";}
+out+=c;}
+return out;}
+function propsParseInto(self,text){
+var lines=propsLogicalLines(text);
+for(var li=0;li<lines.length;li++){
+var line=lines[li],L=line.length,keyLen=0,valueStart=L,hasSep=false,pre=false,c;
+while(keyLen<L){
+c=line.charCodeAt(keyLen);
+if((c===61||c===58)&&!pre){valueStart=keyLen+1;hasSep=true;break;}
+if((c===32||c===9||c===12)&&!pre){valueStart=keyLen+1;break;}
+pre=(c===92)?!pre:false;
+keyLen++;}
+while(valueStart<L){
+c=line.charCodeAt(valueStart);
+if(c!==32&&c!==9&&c!==12){if(!hasSep&&(c===61||c===58)){hasSep=true;}else{break;}}
+valueStart++;}
+var pk=propsUnescape(line.slice(0,keyLen)),pv=propsUnescape(line.slice(valueStart));
+if(ctx._propsPut){ctx._propsPut(self,pk,pv);}else{mapMethods.put.call(self,pk,pv);}}}
+function propsHex4(c){return("000"+c.toString(16).toUpperCase()).slice(-4);}
+function propsEscape(str,isKey,escUnicode){
+var out="",L=str.length;
+for(var i=0;i<L;i++){
+var c=str.charCodeAt(i);
+if(c>61&&c<127){out+=(c===92)?"\\\\":String.fromCharCode(c);continue;}
+if(c===32){out+=(i===0||isKey)?"\\ ":" ";}
+else if(c===9){out+="\\t";}
+else if(c===10){out+="\\n";}
+else if(c===13){out+="\\r";}
+else if(c===12){out+="\\f";}
+else if(c===61||c===58||c===35||c===33){out+="\\"+String.fromCharCode(c);}
+else if((c<0x20||c>0x7e)&&escUnicode){out+="\\u"+propsHex4(c);}
+else{out+=String.fromCharCode(c);}}
+return out;}
+function propsComments(cm){
+var out="#",L=cm.length,last=0,cur=0;
+while(cur<L){
+var c=cm.charCodeAt(cur);
+if(c>0xff||c===10||c===13){
+if(last!==cur){out+=cm.slice(last,cur);}
+if(c>0xff){out+="\\u"+propsHex4(c);}
+else{
+out+="\n";
+if(c===13&&cur!==L-1&&cm.charCodeAt(cur+1)===10){cur++;}
+if(cur===L-1||(cm.charAt(cur+1)!=="#"&&cm.charAt(cur+1)!=="!")){out+="#";}}
+last=cur+1;}
+cur++;}
+if(last!==cur){out+=cm.slice(last,cur);}
+return out+"\n";}
+function propsDateLine(){
+var d=new Date(),D=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var p2=function(n){return(n<10?"0":"")+n;};
+return "#"+D[d.getUTCDay()]+" "+M[d.getUTCMonth()]+" "+p2(d.getUTCDate())+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+":"+p2(d.getUTCSeconds())+" UTC "+d.getUTCFullYear()+"\n";}
+function propsStoreText(self,comments,escUnicode){
+var out=comments!=null?propsComments(toJsStr(comments)):"";
+out+=propsDateLine();
+var es=ctx._propsEntries?ctx._propsEntries(self):mapEntries(self);
+for(var i=0;i<es.length;i++){out+=propsEscape(toJsStr(entryKey(es[i])),true,escUnicode)+"="+propsEscape(toJsStr(entryVal(es[i])),false,escUnicode)+"\n";}
+return out;}
+function propsIsWriter(dst){return!!(dst&&rt.isInstanceOf&&rt.isInstanceOf(dst,_JI+"Writer"));}
+function propsLoadFrom(self,src,asStream){
+if(src===null||src===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+if(asStream){
+// load(InputStream) reads ISO 8859-1 (non-Latin-1 text arrives as \\uXXXX escapes)
+var u8=ctx._ioReadAllBytesU8(src),txt="";
+for(var i=0;i<u8.length;i++){txt+=String.fromCharCode(u8[i]);}
+propsParseInto(self,txt);
+return;}
+propsParseInto(self,ctx._ioReadAllChars(src));}
+function propsStoreTo(self,dst,comments,asStream){
+if(dst===null||dst===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+if(asStream){
+var txt=propsStoreText(self,comments,true),u8=new Uint8Array(txt.length);
+for(var i=0;i<txt.length;i++){u8[i]=txt.charCodeAt(i)&0xff;}
+rt.invokeVirtual(dst,"write","([BII)V",[makeByteArray(rt,u8),0,u8.length]);
+rt.invokeVirtual(dst,"flush","()V",[]);
+return;}
+rt.invokeVirtual(dst,"write","(Ljava/lang/String;)V",[propsStoreText(self,comments,false)]);
+rt.invokeVirtual(dst,"flush","()V",[]);}
+propsMethods["load(Ljava/io/Reader;)V"]=function(r){propsLoadFrom(this,r,false);};
+propsMethods["load(Ljava/io/InputStream;)V"]=function(ins){propsLoadFrom(this,ins,true);};
 propsMethods.load=function(src){
-var text="";
-if(src&&typeof src._text==="string"){text=src._text;}
-else if(src&&src._bytes){text=VFS.decodeUtf8(src._bytes);}
-else if(src&&typeof src.readLine==="function"){
-var lines=[],ln;
-while((ln=src.readLine())!==null){lines.push(ln);}
-text=lines.join("\n");}
-var arr=text.split(/\r?\n/);
-for(var i=0;i<arr.length;i++){
-var line=arr[i].trim();
-if(!line||line.charAt(0)==="#"||line.charAt(0)==="!"){continue;}
-var eq=line.search(/[=:]/);
-if(eq>=0){
-mapMethods.put.call(this,line.slice(0,eq).trim(),line.slice(eq+1).trim());}}};
-propsMethods.store=function(dst,comments){
-var lines=[];
-if(comments!=null){
-var cLines=toJsStr(comments).split(/\r\n|\r|\n/);
-for(var ci=0;ci<cLines.length;ci++){lines.push("#"+cLines[ci]);}}
-var es=mapEntries(this);
-for(var i=0;i<es.length;i++){lines.push(toJsStr(entryKey(es[i]))+"="+toJsStr(entryVal(es[i])));}
-var out=lines.join("\n")+"\n";
-if(dst&&typeof dst.write==="function"){
-var dstCls=getClassNameOf(dst);
-if(dstCls===_JI+"FileOutputStream"||dstCls===_JI+"ByteArrayOutputStream"){
-var u8=VFS.encodeUtf8(out);
-for(var j=0;j<u8.length;j++){dst.write(u8[j]);}}else{
-dst.write(out);}
-if(typeof dst.flush==="function"){dst.flush();}}};
+if(src===null||src===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var isRd=propsIsReader(src);
+if(!isRd&&typeof src._text==="string"&&!(src._bytes instanceof Uint8Array)){isRd=true;}
+propsLoadFrom(this,src,!isRd);};
+function propsIsReader(src){return!!(src&&rt.isInstanceOf&&rt.isInstanceOf(src,_JI+"Reader"));}
+propsMethods["store(Ljava/io/Writer;Ljava/lang/String;)V"]=function(w,c){propsStoreTo(this,w,c,false);};
+propsMethods["store(Ljava/io/OutputStream;Ljava/lang/String;)V"]=function(o,c){propsStoreTo(this,o,c,true);};
+propsMethods.store=function(dst,comments){propsStoreTo(this,dst,comments,!propsIsWriter(dst));};
 propsMethods.getProperty=function(key,defVal){
 var v=mapMethods.get.call(this,toJsStr(key));
 if(v!==null&&v!==undefined){return toJsStr(v);}
@@ -9321,39 +10505,140 @@ _R(_JN+"file/FileSystems",{
 staticMethods:{
 getDefault(){return defaultFs;},
 newFileSystem(){return defaultFs;}}});
-function makeEnumSet(items,elemCls){
-var s=_O(_JU+"EnumSet",{_arr:[],_elemCls:elemCls||null});
-var setDef=_ND[_JU+"HashSet"];
-if(items&&items.length){
-for(var i=0;i<items.length;i++){
-if(items[i]!==null&&items[i]!==undefined){
-if(setDef&&setDef.methods&&setDef.methods.add){setDef.methods.add.call(s,items[i]);}
-else{s._arr.push(items[i]);}}}}
-return s;}
-var enumSetStatics={
-noneOf(cls){return makeEnumSet([],cls);},
-allOf(cls){
-var cn=cls&&(cls._internalName||cls._name);
-var def=cn?_ND[cn]:null;
+// java.util.EnumSet as the JDK has it: one element type, elements kept in ordinal order (iteration,
+// toString and toArray follow it), a type check on every add, and complementOf/range over the enum's
+// own constants.
+function enumDeclType(e){
+var cn=e&&e.__cls;
+if(!cn||!rt||typeof rt._resolveClassNoInit!=="function"){return cn||null;}
+var c=rt._resolveClassNoInit(cn);
+if(c&&c.superName&&c.superName!==_JL+"Enum"&&c.superName!==_JL+"Object"){
+var sc=rt._resolveClassNoInit(c.superName);
+if(sc&&sc.superName===_JL+"Enum"){return c.superName;}}
+return cn;}
+function enumOrdinal(e){
+if(e&&typeof e._ordinal==="number"){return e._ordinal|0;}
+try{return toInt(rt.invokeVirtual(e,"ordinal","()I",[]));}catch(_eOrd){return 0;}}
+function enumUniverse(cn){
+if(!cn){return[];}
+var def=_ND[cn];
 if(def&&def.staticMethods&&typeof def.staticMethods.values==="function"){
-return makeEnumSet(unwrapArray(def.staticMethods.values())||[],cls);}
-if(cn&&rt&&typeof rt.invokeStatic==="function"){
-try{return makeEnumSet(unwrapArray(rt.invokeStatic(cn,"values","()[L"+cn+";",[]))||[],cls);}catch(e){}}
-return makeEnumSet([],cls);},
+return(unwrapArray(def.staticMethods.values())||[]).slice();}
+try{return(unwrapArray(rt.invokeStatic(cn,"values","()[L"+cn+";",[]))||[]).slice();}catch(_eVals){return[];}}
+function enumClsName(clsObj){
+if(!clsObj){return null;}
+if(typeof clsObj==="string"){return clsObj.replace(/\./g,"/");}
+var n=clsObj._internalName||clsObj._name;
+return n?String(n).replace(/\./g,"/"):null;}
+function esJavaName(cn){return"class "+String(cn).replace(/\//g,".");}
+function esMake(cn,clsObj,items){
+var arr=[];
+var s=_O(_JU+"EnumSet",{_arr:arr,_items:arr,_elemCls:clsObj||null,_enumType:cn||null});
+if(items){for(var i=0;i<items.length;i++){esAdd(s,items[i]);}}
+return s;}
+function esTypeCheck(s,e){
+if(e===null||e===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var t=s._enumType;
+if(!t){s._enumType=enumDeclType(e);return;}
+if(e.__cls!==t&&enumDeclType(e)!==t){
+throw rt.makeException(_JL+"ClassCastException",esJavaName(e.__cls)+" != "+esJavaName(t));}}
+function esAdd(s,e){
+esTypeCheck(s,e);
+var a=arrOf(s);
+for(var i=0;i<a.length;i++){if(a[i]===e){return false;}}
+var o=enumOrdinal(e),pos=a.length;
+while(pos>0&&enumOrdinal(a[pos-1])>o){pos--;}
+a.splice(pos,0,e);
+setResetIdx(s);
+return true;}
+function esRemove(s,e){
+var a=arrOf(s);
+for(var i=0;i<a.length;i++){if(a[i]===e){a.splice(i,1);setResetIdx(s);return true;}}
+return false;}
+function esCheckEnumCls(cn,clsObj){
+if(clsObj===null||clsObj===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+if(!cn||!rt||typeof rt._isAssignableFrom!=="function"||!rt._isAssignableFrom(cn,_JL+"Enum")||cn===_JL+"Enum"){
+throw rt.makeException(_JL+"ClassCastException",esJavaName(cn||"?")+" not an enum");}}
+function esEnumStr(e){return toJsStr(javaToString(rt,e));}
+function makeEnumSet(items,elemCls){
+var cn=enumClsName(elemCls);
+if(!cn&&items){for(var i=0;i<items.length;i++){if(items[i]!==null&&items[i]!==undefined){cn=enumDeclType(items[i]);break;}}}
+var s=esMake(cn,elemCls,null);
+if(items){for(var j=0;j<items.length;j++){if(items[j]!==null&&items[j]!==undefined){esAdd(s,items[j]);}}}
+return s;}
+var enumSetMethods={
+"add(Ljava/lang/Object;)Z"(e){return esAdd(this,e);},
+"addAll(Ljava/util/Collection;)Z"(c){
+if(c===null||c===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var items=extractIterableItems(c).slice(),ch=false;
+for(var i=0;i<items.length;i++){if(esAdd(this,items[i])){ch=true;}}
+return ch;},
+"contains(Ljava/lang/Object;)Z"(e){
+if(e===null||e===undefined){return false;}
+var a=arrOf(this);
+for(var i=0;i<a.length;i++){if(a[i]===e){return true;}}
+return false;},
+"remove(Ljava/lang/Object;)Z"(e){return(e===null||e===undefined)?false:esRemove(this,e);},
+"clear()V"(){arrOf(this).length=0;setResetIdx(this);},
+"clone()Ljava/util/EnumSet;"(){return esMake(this._enumType,this._elemCls,arrOf(this));},
+"clone()Ljava/lang/Object;"(){return esMake(this._enumType,this._elemCls,arrOf(this));}};
+enumSetMethods.add=enumSetMethods["add(Ljava/lang/Object;)Z"];
+enumSetMethods.addAll=enumSetMethods["addAll(Ljava/util/Collection;)Z"];
+enumSetMethods.contains=enumSetMethods["contains(Ljava/lang/Object;)Z"];
+enumSetMethods.remove=enumSetMethods["remove(Ljava/lang/Object;)Z"];
+enumSetMethods.clear=enumSetMethods["clear()V"];
+enumSetMethods.clone=enumSetMethods["clone()Ljava/util/EnumSet;"];
+var enumSetStatics={
+noneOf(cls){
+var cn=enumClsName(cls);
+esCheckEnumCls(cn,cls);
+return esMake(cn,cls,null);},
+allOf(cls){
+var cn=enumClsName(cls);
+esCheckEnumCls(cn,cls);
+return esMake(cn,cls,enumUniverse(cn));},
 of(){
 var items=[];
 for(var i=0;i<arguments.length;i++){
 var a=arguments[i];
 if(Array.isArray(a)||(a&&a.__cls&&String(a.__cls).charAt(0)==="[")){
-var u=unwrapArray(a)||[];
+var u=unwrapArray(a);
+if(!u){throw rt.makeException(_JL+"NullPointerException",null);}
 for(var j=0;j<u.length;j++){items.push(u[j]);}}else{items.push(a);}}
-return makeEnumSet(items,null);},
-copyOf(c){return makeEnumSet(extractIterableItems(c),c&&c._elemCls);},
-complementOf(s){return makeEnumSet([],s&&s._elemCls);},
-range(from,to){return makeEnumSet([from,to],null);}};
+if(!items.length||items[0]===null||items[0]===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var s=esMake(enumDeclType(items[0]),null,null);
+for(var k=0;k<items.length;k++){esAdd(s,items[k]);}
+return s;},
+copyOf(c){
+if(c===null||c===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+if(rt.isInstanceOf(c,_JU+"EnumSet")&&Array.isArray(c._arr||c._items)){
+return esMake(c._enumType,c._elemCls,arrOf(c));}
+var items=extractIterableItems(c).slice();
+if(!items.length){throw rt.makeException(_JL+"IllegalArgumentException","Collection is empty");}
+if(items[0]===null||items[0]===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var s=esMake(enumDeclType(items[0]),null,null);
+for(var i=0;i<items.length;i++){esAdd(s,items[i]);}
+return s;},
+complementOf(src){
+if(src===null||src===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var cn=src._enumType||enumClsName(src._elemCls);
+var cur=arrOf(src),u=enumUniverse(cn),out=[];
+for(var i=0;i<u.length;i++){if(cur.indexOf(u[i])<0){out.push(u[i]);}}
+return esMake(cn,src._elemCls,out);},
+range(from,to){
+if(from===null||from===undefined||to===null||to===undefined){throw rt.makeException(_JL+"NullPointerException",null);}
+var cn=enumDeclType(from);
+var lo=enumOrdinal(from),hi=enumOrdinal(to);
+if(lo>hi){throw rt.makeException(_JL+"IllegalArgumentException",esEnumStr(from)+" > "+esEnumStr(to));}
+var s=esMake(cn,null,null);
+if(enumDeclType(to)!==cn){esTypeCheck(s,to);}
+var u=enumUniverse(cn);
+for(var i=0;i<u.length;i++){var o=enumOrdinal(u[i]);if(o>=lo&&o<=hi){esAdd(s,u[i]);}}
+return s;}};
 _R(_JU+"EnumSet",{
 superName:_JU+"LinkedHashSet",
 interfaces:[_JU+"Set",_JL+"Cloneable",_JI+"Serializable"],
+methods:enumSetMethods,
 staticMethods:enumSetStatics});
 var tuSpecs=[
 ["NANOSECONDS",1e-6],["MICROSECONDS",1e-3],["MILLISECONDS",1],
@@ -9384,83 +10669,36 @@ var cause=err;
 if(err&&typeof err==="object"&&err.__cls===_JUC+"CompletionException"&&err.cause){cause=err.cause;}
 if(cause&&!(typeof cause==="object"&&cause.__cls&&rt&&typeof rt.isInstanceOf==="function"&&rt.isInstanceOf(cause,_JL+"Throwable"))){
 cause=(rt&&typeof rt.wrapException==="function")?rt.wrapException(cause):_O(_JL+"RuntimeException",{detailMessage:String(cause),message:String(cause)});}
-var msg=(cause&&(cause.detailMessage||cause.message))?String(cause.detailMessage||cause.message):String(cause||"Future failed");
+var msg=cfThrowableToStr(cause);
 return _O(excCls,{detailMessage:msg,message:msg,cause:cause||null});}
+// Throwable(Throwable cause) keeps cause.toString() ("java.lang.X: msg") as the message.
+function cfThrowableToStr(t){
+if(t==null){return null;}
+if(typeof t==="object"&&t.__cls){
+try{var s=rt.invokeVirtual(t,"toString","()Ljava/lang/String;",[]);if(s!=null){return toJsStr(s);}}catch(_eTs){}
+var n=String(t.__cls).replace(/\//g,".");
+var m=t.detailMessage!=null?String(t.detailMessage):null;
+return m!=null?n+": "+m:n;}
+return String(t);}
 var cfExcMethods={
 "<init>"(a,b){
 if(arguments.length>=2){this.detailMessage=a!=null?toJsStr(a):null;this.message=this.detailMessage;this.cause=b||null;}
-else if(a&&typeof a==="object"&&(a.__cls||a instanceof Error)){this.cause=a;this.detailMessage=a.detailMessage||a.message||String(a);this.message=this.detailMessage;}
+else if(a&&typeof a==="object"&&(a.__cls||a instanceof Error)){this.cause=a;this.detailMessage=cfThrowableToStr(a);this.message=this.detailMessage;}
 else{this.detailMessage=a!=null?toJsStr(a):null;this.message=this.detailMessage;this.cause=null;}},
 getCause(){return this.cause||null;},
-getMessage(){return this.detailMessage!=null?this.detailMessage:(this.cause?(this.cause.detailMessage||this.cause.message||String(this.cause)):null);}};
+getMessage(){return this.detailMessage!=null?this.detailMessage:null;}};
 _R(_JUC+"ExecutionException",{superName:_JL+"Exception",methods:cfExcMethods});
 _R(_JUC+"CompletionException",{superName:_JL+"RuntimeException",methods:cfExcMethods});
 var cfMethods={
-"<init>"(){this._val=null;this._err=null;this._done=false;},
-complete(v){this._val=v;this._err=null;this._done=true;return true;},
-completeExceptionally(e){this._err=e||_O(_JL+"RuntimeException",{detailMessage:"Failed",message:"Failed"});this._done=true;return true;},
 isDone(){return this._done!==false;},
-isCancelled(){return false;},
+isCancelled(){return !!this._cancelled;},
 cancel(){return false;},
 get(){
 if(this._err){throw wrapCfErr(_JUC+"ExecutionException",this._err);}
 return this._val!==undefined?this._val:null;},
 join(){
 if(this._err){throw wrapCfErr(_JUC+"CompletionException",this._err);}
-return this._val!==undefined?this._val:null;},
-getNow(d){
-if(this._err){throw wrapCfErr(_JUC+"CompletionException",this._err);}
-return this._done?(this._val!==undefined?this._val:null):d;},
-thenApply(fn){
-if(this._err){return _O(_JUC+"CompletableFuture",{_val:null,_err:this._err,_done:true});}
-try{var v=fn?invokeJavaCallback(rt,fn,"apply",_DOO,[this._val]):null;return _O(_JUC+"CompletableFuture",{_val:v,_err:null,_done:true});}
-catch(eTa){return _O(_JUC+"CompletableFuture",{_val:null,_err:eTa,_done:true});}},
-thenApplyAsync(fn){return cfMethods.thenApply.call(this,fn);},
-thenAccept(fn){
-if(this._err){return _O(_JUC+"CompletableFuture",{_val:null,_err:this._err,_done:true});}
-try{if(fn){invokeJavaCallback(rt,fn,"accept",_DOV,[this._val]);}return _O(_JUC+"CompletableFuture",{_val:null,_err:null,_done:true});}
-catch(eTc){return _O(_JUC+"CompletableFuture",{_val:null,_err:eTc,_done:true});}},
-thenAcceptAsync(fn){return cfMethods.thenAccept.call(this,fn);},
-thenRun(r){
-if(this._err){return _O(_JUC+"CompletableFuture",{_val:null,_err:this._err,_done:true});}
-try{if(r){invokeJavaCallback(rt,r,"run","()V",[]);}return _O(_JUC+"CompletableFuture",{_val:null,_err:null,_done:true});}
-catch(eTr){return _O(_JUC+"CompletableFuture",{_val:null,_err:eTr,_done:true});}},
-thenRunAsync(r){return cfMethods.thenRun.call(this,r);},
-thenCompose(fn){
-if(this._err){return _O(_JUC+"CompletableFuture",{_val:null,_err:this._err,_done:true});}
-try{var f=fn?invokeJavaCallback(rt,fn,"apply",_DOO,[this._val]):null;return f||_O(_JUC+"CompletableFuture",{_val:null,_err:null,_done:true});}
-catch(eTcm){return _O(_JUC+"CompletableFuture",{_val:null,_err:eTcm,_done:true});}},
-thenComposeAsync(fn){return cfMethods.thenCompose.call(this,fn);},
-thenCombine(other,fn){
-var cErr=this._err||(other&&other._err)||null;
-if(cErr){return _O(_JUC+"CompletableFuture",{_val:null,_err:cErr,_done:true});}
-try{var v=fn?invokeJavaCallback(rt,fn,"apply",_DOOO,[this._val,other&&other._val]):null;return _O(_JUC+"CompletableFuture",{_val:v,_err:null,_done:true});}
-catch(eTcb){return _O(_JUC+"CompletableFuture",{_val:null,_err:eTcb,_done:true});}},
-thenCombineAsync(other,fn){return cfMethods.thenCombine.call(this,other,fn);},
-thenAcceptBoth(other,fn){
-var cErr=this._err||(other&&other._err)||null;
-if(cErr){return _O(_JUC+"CompletableFuture",{_val:null,_err:cErr,_done:true});}
-try{if(fn){invokeJavaCallback(rt,fn,"accept","(Ljava/lang/Object;Ljava/lang/Object;)V",[this._val,other&&other._val]);}return _O(_JUC+"CompletableFuture",{_val:null,_err:null,_done:true});}
-catch(eTab){return _O(_JUC+"CompletableFuture",{_val:null,_err:eTab,_done:true});}},
-thenAcceptBothAsync(other,fn){return cfMethods.thenAcceptBoth.call(this,other,fn);},
-whenComplete(fn){
-var err=this._err||null;
-if(fn){
-try{invokeJavaCallback(rt,fn,"accept","(Ljava/lang/Object;Ljava/lang/Object;)V",[err?null:this._val,err]);}
-catch(eWc){if(!err){err=eWc;}}}
-return _O(_JUC+"CompletableFuture",{_val:err?null:this._val,_done:true,_err:err});},
-whenCompleteAsync(fn){return cfMethods.whenComplete.call(this,fn);},
-exceptionally(fn){
-if(this._err&&fn){
-try{var rec=invokeJavaCallback(rt,fn,"apply",_DOO,[this._err]);return _O(_JUC+"CompletableFuture",{_val:rec,_done:true,_err:null});}
-catch(eEx){return _O(_JUC+"CompletableFuture",{_val:null,_done:true,_err:eEx});}}
-return this;},
-exceptionallyAsync(fn){return cfMethods.exceptionally.call(this,fn);},
-isCompletedExceptionally:_B(function(){return!!(this._done&&this._err);}),
-handle(fn){
-try{var v=fn?invokeJavaCallback(rt,fn,"apply",_DOOO,[this._err?null:this._val,this._err||null]):null;return _O(_JUC+"CompletableFuture",{_val:v,_err:null,_done:true});}
-catch(eH){return _O(_JUC+"CompletableFuture",{_val:null,_err:eH,_done:true});}},
-handleAsync(fn){return cfMethods.handle.call(this,fn);}};
+return this._val!==undefined?this._val:null;}};
 _R(_JUC+"Future",{isInterface:true,methods:{get:cfMethods.get,isDone:cfMethods.isDone,isCancelled:cfMethods.isCancelled,cancel:cfMethods.cancel}});
 _R(_JUC+"RunnableFuture",{isInterface:true,interfaces:[_JL+"Runnable",_JUC+"Future"]});
 _R(_JUC+"FutureTask",{
@@ -9489,36 +10727,13 @@ done:NOOP_FN,
 isDone:_B(function(){return!!(this._done||this._cancelled);}),
 isCancelled:_B(function(){return!!this._cancelled;}),
 cancel:_B(function(){if(this._done){return false;}this._cancelled=true;this._done=true;return true;})}});
-_R(_JUC+"ScheduledFuture",{isInterface:true,interfaces:[_JUC+"Future"]});
-_R(_JUC+"CompletionStage",{isInterface:true,methods:cfMethods});
-_R(_JUC+"CompletableFuture",{
-interfaces:[_JUC+"Future",_JUC+"CompletionStage"],
-methods:cfMethods,
-staticMethods:{
-completedFuture(v){return _O(_JUC+"CompletableFuture",{_val:v,_done:true});},
-failedFuture(e){return _O(_JUC+"CompletableFuture",{_err:e,_done:true});},
-supplyAsync(sup){
-var v=null,err=null;
-try{v=sup?invokeJavaCallback(rt,sup,"get","()Ljava/lang/Object;",[]):null;}catch(e){err=e;}
-return _O(_JUC+"CompletableFuture",{_val:v,_err:err,_done:true});},
-runAsync(r){
-var err=null;
-try{if(r){invokeJavaCallback(rt,r,"run","()V",[]);}}catch(e){err=e;}
-return _O(_JUC+"CompletableFuture",{_val:null,_err:err,_done:true});},
-allOf(arr){
-var err=null;
-var list=unwrapArray(arr)||arr;
-if(list&&list.length){for(var i=0;i<list.length;i++){if(list[i]&&list[i]._err){err=list[i]._err;break;}}}
-return _O(_JUC+"CompletableFuture",{_val:null,_err:err,_done:true});},
-anyOf(){return _O(_JUC+"CompletableFuture",{_val:null,_done:true});},
-delayedExecutor(delay,unit,baseExec){
-var dMs=timeUnitToMs(delay,unit);
-if(dMs>0){return{__cls:_JUC+"Executor",__interfaces:[_JUC+"Executor"],execute(r){if(r){queueScheduledTask(r,delay,0,unit,false);}}};}
-return baseExec||_O(_JUC+"ThreadPoolExecutor",{});},
-"delayedExecutor(JLjava/util/concurrent/TimeUnit;)Ljava/util/concurrent/Executor;"(delay,unit){
-var dMs=timeUnitToMs(delay,unit);
-if(dMs>0){return{__cls:_JUC+"Executor",__interfaces:[_JUC+"Executor"],execute(r){if(r){queueScheduledTask(r,delay,0,unit,false);}}};}
-return _O(_JUC+"ThreadPoolExecutor",{});}}});
+_R(_JUC+"Delayed",{isInterface:true,interfaces:[_JL+"Comparable"]});
+_R(_JUC+"ScheduledFuture",{isInterface:true,interfaces:[_JUC+"Future",_JUC+"Delayed"]});
+_R(_JUC+"RunnableScheduledFuture",{isInterface:true,interfaces:[_JUC+"RunnableFuture",_JUC+"ScheduledFuture"]});
+// The translator has the class itself; this is what the bridge's own code makes and reads.
+_ND[_JUC+"CompletableFuture"]={name:_JUC+"CompletableFuture",superName:_JL+"Object",interfaces:[_JUC+"Future",_JUC+"CompletionStage"],statics:{},staticFields:{},fields:null,methods:cfMethods,staticMethods:{
+completedFuture(v){return _O(_JUC+"CompletableFuture",{_val:v===undefined?null:v,_err:null,_done:true});},
+failedFuture(e){return _O(_JUC+"CompletableFuture",{_val:null,_err:e,_done:true});}}};
 function timeUnitToMs(val,unit){
 var n=Math.max(0,toNum(val));
 var un=unit&&unit._enumName?String(unit._enumName):"MILLISECONDS";
@@ -9529,25 +10744,57 @@ if(un==="MINUTES"){return n*60000;}
 if(un==="HOURS"){return n*3600000;}
 if(un==="DAYS"){return n*86400000;}
 return n;}
+// A scheduled future must survive checkcast and aastore as a Delayed,
+// RunnableFuture and ScheduledFuture, including when the task ran inline.
+var scheduledType=_JUC+"ScheduledThreadPoolExecutor$ScheduledFutureTask",scheduledSequence=0;
+_R(scheduledType,{superName:_JUC+"FutureTask",interfaces:[_JUC+"RunnableScheduledFuture"],methods:{
+getDelay(unit){
+if(unit==null){throw rt.makeException(_JL+"NullPointerException",null);}
+return makeLong(ctx,Math.trunc((this._record.nextRunMs-Date.now())/timeUnitToMs(1,unit)));},
+compareTo(other){
+if(other===this){return 0;}
+if(other==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var a=this._record,b=other._record;
+if(b){return Math.sign(a.nextRunMs-b.nextRunMs||a.sequence-b.sequence);}
+var ns=rt.invokeInterface(other,_JUC+"Delayed","getDelay","(Ljava/util/concurrent/TimeUnit;)J",[tuStatics.NANOSECONDS]);
+return Math.sign((a.nextRunMs-Date.now())*1e6-toNum(ns));},
+isPeriodic:_B(function(){return this._record.periodMs>0;}),
+isDone:_B(function(){return !!this._completion._done;}),
+isCancelled:_B(function(){return this._record.cancelled;}),
+cancel:_B(function(){
+if(this._completion._done){return false;}
+this._record.cancelled=true;
+rt.invokeVirtual(this._completion,"cancel","(Z)Z",[0]);
+return true;}),
+get(n,u){return arguments.length===0?rt.invokeVirtual(this._completion,"get","()Ljava/lang/Object;",[]):
+rt.invokeVirtual(this._completion,"get","(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;",[n,u]);},
+run(){this._record.run();}}});
 function queueScheduledTask(task,delay,period,unit,fixedDelay){
-var fut=_O(_JUC+"CompletableFuture",{_val:null,_done:false,_cancelled:false});
-if(!task){fut._done=true;return fut;}
+if(task==null||unit==null){throw rt.makeException(_JL+"NullPointerException",null);}
 var dMs=timeUnitToMs(delay,unit);
 var pMs=period>0?Math.max(1,timeUnitToMs(period,unit)):0;
-if(dMs===0&&pMs===0){
-var qDepth=ctx._execDepth|0;
-if(qDepth>=4){dMs=1;}
-else{
-ctx._execDepth=qDepth+1;
-try{fut._val=invokeJavaCallback(rt,task,["call","run"],null,[]);}catch(eNow){fut._err=eNow;}
-finally{ctx._execDepth=qDepth;}
-fut._done=true;return fut;}}
-var rec={task:task,nextRunMs:Date.now()+dMs,periodMs:pMs,fixedDelay:!!fixedDelay,cancelled:false,future:fut,modId:(rt&&rt.currentModId)?String(rt.currentModId):""};
-fut.cancel=_B(function(){rec.cancelled=true;fut._cancelled=true;fut._done=true;return true;});
+var completion=_O(_JUC+"CompletableFuture",{_val:null,_done:false});
+var rec={nextRunMs:Date.now()+dMs,periodMs:pMs,sequence:scheduledSequence++,cancelled:false,running:false,
+future:completion,modId:rt.currentModId||""};
+var fut=_O(scheduledType,{_completion:completion,_record:rec});
+rec.run=function(){
+if(rec.running||completion._done){return;}
+var depth=ctx._execDepth|0;
+rec.running=true;ctx._execDepth=depth+1;
+try{
+var value=invokeJavaCallback(rt,task,["call","run"],null,[]);
+if(!pMs){rt._settleFuture(completion,value===undefined?null:value,null);}
+else{rec.nextRunMs=(fixedDelay?Date.now():rec.nextRunMs)+pMs;}
+}catch(error){
+rt._settleFuture(completion,null,error);
+logHookErrorOnce(ctx,"ScheduledExecutor",rec.modId,error);
+}finally{rec.running=false;ctx._execDepth=depth;}};
+if(dMs===0&&pMs===0&&(ctx._execDepth|0)<4){rec.run();return fut;}
 if(!ctx._scheduledTasks){ctx._scheduledTasks=[];}
-if(ctx._scheduledTasks.length<256){ctx._scheduledTasks.push(rec);ctx._hookEpoch=((ctx._hookEpoch|0)+1)|0;}
+ctx._scheduledTasks.push(rec);ctx._hookEpoch=((ctx._hookEpoch|0)+1)|0;
 return fut;}
 ctx._queueScheduledTask=queueScheduledTask;
+rt._runDueTasks=function(ahead){return runScheduledTasks(ctx,ahead);};
 var execMethods={
 execute(r){
 if(!r){return;}
@@ -9570,8 +10817,12 @@ if(res===undefined&&rVal!==undefined){out=rVal;}}catch(e){err=e;}
 finally{ctx._execDepth=d;}}
 return _O(_JUC+"CompletableFuture",{_val:out,_err:err,_done:true});},
 schedule(task,delay,unit){return queueScheduledTask(task,delay,0,unit,false);},
-scheduleAtFixedRate(task,initDelay,period,unit){return queueScheduledTask(task,initDelay,period,unit,false);},
-scheduleWithFixedDelay(task,initDelay,delay,unit){return queueScheduledTask(task,initDelay,delay,unit,true);},
+scheduleAtFixedRate(task,initDelay,period,unit){
+if(period<=0){throw rt.makeException(_JL+"IllegalArgumentException",null);}
+return queueScheduledTask(task,initDelay,period,unit,false);},
+scheduleWithFixedDelay(task,initDelay,delay,unit){
+if(delay<=0){throw rt.makeException(_JL+"IllegalArgumentException",null);}
+return queueScheduledTask(task,initDelay,delay,unit,true);},
 shutdown(){this._shut=true;},
 shutdownNow(){this._shut=true;return _O(_JU+"ArrayList",{_arr:[]});},
 isShutdown(){return!!this._shut;},
@@ -9580,13 +10831,60 @@ awaitTermination(){return true;}};
 _R(_JUC+"ExecutorService",{isInterface:true,interfaces:[_JUC+"Executor"],methods:execMethods});
 _R(_JUC+"ScheduledExecutorService",{isInterface:true,interfaces:[_JUC+"ExecutorService",_JUC+"Executor"],methods:execMethods});
 _R(_JUC+"ThreadPoolExecutor",{interfaces:[_JUC+"ExecutorService",_JUC+"Executor"],methods:Object.assign({"<init>":NOOP_FN,allowCoreThreadTimeOut:NOOP_FN,allowsCoreThreadTimeOut:RET_FALSE,setCorePoolSize:NOOP_FN,getCorePoolSize(){return 1;},setMaximumPoolSize:NOOP_FN,getMaximumPoolSize(){return 4;},setKeepAliveTime:NOOP_FN,prestartCoreThread:RET_FALSE,prestartAllCoreThreads(){return 0;},getActiveCount(){return 0;},getPoolSize(){return 1;},purge:NOOP_FN,getQueue(){return _O(_JUC+"LinkedBlockingQueue",{_arr:[]});}},execMethods)});
+// java.util.concurrent.AbstractExecutorService: submit/invokeAll/invokeAny go through the subclass's
+// own newTaskFor and execute, as in the JDK. A task execute() left queued runs when get() reaches it.
+function aesTaskFor(self,task,val,isCallable){
+return isCallable
+?rt.invokeVirtual(self,"newTaskFor","(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/RunnableFuture;",[task])
+:rt.invokeVirtual(self,"newTaskFor","(Ljava/lang/Runnable;Ljava/lang/Object;)Ljava/util/concurrent/RunnableFuture;",[task,val]);}
+function aesSubmit(self,task,val,isCallable){
+if(task==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var ft=aesTaskFor(self,task,val,isCallable);
+rt.invokeVirtual(self,"execute","(Ljava/lang/Runnable;)V",[ft]);
+return ft;}
+function aesInvokeAll(self,tasks){
+if(tasks==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var items=extractIterableItems(tasks),futs=[];
+for(var i=0;i<items.length;i++){futs.push(aesSubmit(self,items[i],null,true));}
+for(var j=0;j<futs.length;j++){
+if(!toBool(rt.invokeInterface(futs[j],_JUC+"Future","isDone","()Z",[]))){
+try{rt.invokeInterface(futs[j],_JUC+"Future","get","()Ljava/lang/Object;",[]);}catch(_eIa){}}}
+return makeListObj(futs);}
+function aesInvokeAny(self,tasks){
+if(tasks==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var items=extractIterableItems(tasks),last=null;
+if(items.length===0){throw rt.makeException(_JL+"IllegalArgumentException",null);}
+for(var i=0;i<items.length;i++){
+var ft=aesSubmit(self,items[i],null,true);
+try{return rt.invokeInterface(ft,_JUC+"Future","get","()Ljava/lang/Object;",[]);}catch(eIn){last=eIn;}}
+if(last&&last.__cls===_JUC+"ExecutionException"){throw last;}
+var ee=rt.makeException(_JUC+"ExecutionException",last?javaToString(rt,last):null);
+ee.cause=last;
+throw ee;}
+_R(_JUC+"AbstractExecutorService",{
+interfaces:[_JUC+"ExecutorService",_JUC+"Executor"],
+methods:{
+"<init>()V":NOOP_FN,
+"newTaskFor(Ljava/lang/Runnable;Ljava/lang/Object;)Ljava/util/concurrent/RunnableFuture;"(r,v){
+return _O(_JUC+"FutureTask",{_done:false,_cancelled:false,_val:null,_err:null,_runnable:r,_callable:null,_res:v===undefined?null:v});},
+"newTaskFor(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/RunnableFuture;"(c){
+return _O(_JUC+"FutureTask",{_done:false,_cancelled:false,_val:null,_err:null,_runnable:null,_callable:c,_res:null});},
+"submit(Ljava/lang/Runnable;)Ljava/util/concurrent/Future;"(t){return aesSubmit(this,t,null,false);},
+"submit(Ljava/lang/Runnable;Ljava/lang/Object;)Ljava/util/concurrent/Future;"(t,v){return aesSubmit(this,t,v,false);},
+"submit(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/Future;"(t){return aesSubmit(this,t,null,true);},
+"invokeAll(Ljava/util/Collection;)Ljava/util/List;"(ts){return aesInvokeAll(this,ts);},
+"invokeAll(Ljava/util/Collection;JLjava/util/concurrent/TimeUnit;)Ljava/util/List;"(ts){return aesInvokeAll(this,ts);},
+"invokeAny(Ljava/util/Collection;)Ljava/lang/Object;"(ts){return aesInvokeAny(this,ts);},
+"invokeAny(Ljava/util/Collection;JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;"(ts){return aesInvokeAny(this,ts);},
+"close()V"(){
+if(!toBool(rt.invokeVirtual(this,"isTerminated","()Z",[]))){rt.invokeVirtual(this,"shutdown","()V",[]);}}}});
 _R(_JUC+"Executors",{
 staticMethods:{
 newSingleThreadExecutor(){return _O(_JUC+"ThreadPoolExecutor",{});},
 newFixedThreadPool(){return _O(_JUC+"ThreadPoolExecutor",{});},
 newCachedThreadPool(){return _O(_JUC+"ThreadPoolExecutor",{});},
-newScheduledThreadPool(){return _O(_JUC+"ThreadPoolExecutor",{});},
-newSingleThreadScheduledExecutor(){return _O(_JUC+"ThreadPoolExecutor",{});},
+newScheduledThreadPool(){return _O(_JUC+"ScheduledThreadPoolExecutor",{});},
+newSingleThreadScheduledExecutor(){return _O(_JUC+"ScheduledThreadPoolExecutor",{});},
 newVirtualThreadPerTaskExecutor(){return _O(_JUC+"ThreadPoolExecutor",{});},
 defaultThreadFactory(){return _O(_JUC+"ThreadFactory",{});}}});
 _R(_JUC+"LinkedBlockingQueue",{superName:_JU+"ArrayDeque"});
@@ -9751,7 +11049,7 @@ if(cls===_JL+"Character"){return String.fromCharCode(toCharCode(val));}
 if(cls===_GJ+"JsonObject"||cls===_GJ+"JsonArray"||
 cls===_GJ+"JsonPrimitive"||cls===_GJ+"JsonNull"){
 return jsonElementToJs(val);}
-if(cls&&gsonInst&&(gsonInst._adapters||gsonInst._hierAdapters)){
+if(cls&&gsonInst){
 var serAdp=resolveGsonAdapter(gsonInst,cls);
 if(serAdp&&hasGsonMethod(serAdp,"serialize","(Ljava/lang/Object;Ljava/lang/reflect/Type;Lcom/google/gson/JsonSerializationContext;)Lcom/google/gson/JsonElement;")){
 if(!gsonInst._inAdapterKeys){gsonInst._inAdapterKeys=Object.create(null);}
@@ -9964,6 +11262,48 @@ else if(ch===">"){depth--;}
 else if(ch===";"&&depth===0){return clsSig.slice(start,i+1);}
 i++;}
 return null;}
+// @JsonAdapter(X.class) on a class or a field: Gson reads and writes that type or field with a new X
+// when no adapter is registered for it. Instances are kept per class object, so a reloaded mod gets
+// fresh ones.
+var GSON_DESER_DESC="(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;Lcom/google/gson/JsonDeserializationContext;)Ljava/lang/Object;";
+var gsonAdapterInstances=new WeakMap();
+var gsonClassAdapters=new WeakMap();
+function gsonResolveNoInit(cn){
+try{return rt&&typeof rt._resolveClassNoInit==="function"?rt._resolveClassNoInit(cn):null;}catch(_eGr){return null;}}
+function jsonAdapterClassOf(annotations){
+if(!Array.isArray(annotations)){return null;}
+for(var i=0;i<annotations.length;i++){
+var a=annotations[i];
+if(a&&(a.internalName===_GJ+"annotations/JsonAdapter"||a.type==="Lcom/google/gson/annotations/JsonAdapter;")){
+var v=a.values&&a.values.value;
+return(v&&v.className)||null;}}
+return null;}
+function gsonAdapterInstance(an){
+var c=gsonResolveNoInit(an);
+if(!c||typeof c!=="object"){return null;}
+if(gsonAdapterInstances.has(c)){return gsonAdapterInstances.get(c);}
+var inst=null;
+try{inst=rt.newInstance(an,[])||null;}catch(_eGai){logHookErrorOnce(ctx,"gson:JsonAdapter",an,_eGai);}
+gsonAdapterInstances.set(c,inst);
+return inst;}
+function classJsonAdapter(clsName){
+var c=gsonResolveNoInit(clsName);
+if(!c||typeof c!=="object"){return null;}
+if(!gsonClassAdapters.has(c)){
+var an=jsonAdapterClassOf(c.parsed&&c.parsed.annotations);
+gsonClassAdapters.set(c,an);}
+var adName=gsonClassAdapters.get(c);
+return adName?gsonAdapterInstance(adName):null;}
+// A field's @JsonAdapter value read with its deserializer; undefined when it has none usable.
+function readWithFieldAdapter(gsonInst,adName,rawV,fDesc){
+var adp=gsonAdapterInstance(adName);
+if(!adp||!hasGsonMethod(adp,"deserialize",GSON_DESER_DESC)){return undefined;}
+var g=gsonInst||_O(_GJ+"Gson",{});
+var tn=fDesc?(fDesc.charAt(0)==="L"?fDesc.slice(1,-1):fDesc):_JL+"Object";
+var tObj=(rt&&typeof rt.getClassObject==="function")?rt.getClassObject(tn):null;
+var dCtx=_O(_GJ+"JsonDeserializationContext",{_gson:g,deserialize(el,t){return g.fromJson(el,t);}});
+try{return invokeJavaCallback(rt,adp,"deserialize",GSON_DESER_DESC,[jsToJsonElement(rawV),tObj,dCtx]);}
+catch(_eFa){logHookErrorOnce(ctx,"gson:field-adapter",adName,_eFa);return undefined;}}
 function resolveGsonAdapter(gsonInst,clsName){
 if(!gsonInst||!clsName){return null;}
 if(gsonInst._inAdapterKeys&&gsonInst._inAdapterKeys[clsName]){return null;}
@@ -9972,6 +11312,7 @@ if(!adp&&gsonInst._hierAdapters&&rt&&typeof rt._isAssignableFrom==="function"){
 for(var hai=gsonInst._hierAdapters.length-1;hai>=0;hai--){
 var ha=gsonInst._hierAdapters[hai];
 if(ha&&ha.cls&&rt._isAssignableFrom(clsName,ha.cls)){adp=ha.adapter;break;}}}
+if(!adp&&clsName.charCodeAt(0)!==91&&clsName.indexOf("java/")!==0){adp=classJsonAdapter(clsName);}
 return(adp&&typeof adp==="object")?adp:null;}
 function parseMapGenericSig(sig,typeVars){
 var args=parseGenericTypeArgs(sig,typeVars);
@@ -10100,6 +11441,7 @@ return mapObj;}
 var fieldDescMap=Object.create(null);
 var fieldSigMap=Object.create(null);
 var fieldTvMap=Object.create(null);
+var fieldAdapterMap=Object.create(null);
 var serializedNameMap=Object.create(null);
 var rootDefCls=null;
 if(rt&&rt.definedClasses){
@@ -10124,6 +11466,7 @@ var fDefs=defCls.instanceFieldDefs||[];
 for(var fdi=0;fdi<fDefs.length;fdi++){
 var fd=fDefs[fdi];
 if(!fieldDescMap[fd.name]){fieldDescMap[fd.name]=fd.descriptor;}
+if(fieldAdapterMap[fd.name]===undefined){fieldAdapterMap[fd.name]=jsonAdapterClassOf(fd.annotations);}
 if(fd.signature&&!fieldSigMap[fd.name]){fieldSigMap[fd.name]=fd.signature;if(snapTv){fieldTvMap[fd.name]=snapTv;}}
 if(Array.isArray(fd.annotations)){
 for(var ai=0;ai<fd.annotations.length;ai++){
@@ -10144,6 +11487,7 @@ if(Array.isArray(recComps)){
 for(var rci0=0;rci0<recComps.length;rci0++){
 var rc0=recComps[rci0];
 if(rc0.descriptor&&!fieldDescMap[rc0.name]){fieldDescMap[rc0.name]=rc0.descriptor;}
+if(!fieldAdapterMap[rc0.name]){fieldAdapterMap[rc0.name]=jsonAdapterClassOf(rc0.annotations);}
 if(rc0.signature&&!fieldSigMap[rc0.name]){fieldSigMap[rc0.name]=rc0.signature;}
 if(Array.isArray(rc0.annotations)){
 for(var rai=0;rai<rc0.annotations.length;rai++){
@@ -10168,7 +11512,9 @@ var rc=recComps[rci];
 var rName=rc.name,rDesc=rc.descriptor||fieldDescMap[rName]||"Ljava/lang/Object;";
 var rSig=rc.signature||fieldSigMap[rName]||null,rTv=fieldTvMap[rName]||null;
 ctorDesc+=rDesc;
-if(hasDataField[rName]){
+var rAdv=(hasDataField[rName]&&fieldAdapterMap[rName])?readWithFieldAdapter(gsonInst,fieldAdapterMap[rName],dataByField[rName],rDesc):undefined;
+if(rAdv!==undefined){ctorArgs.push(rAdv);}
+else if(hasDataField[rName]){
 var rRaw=dataByField[rName];
 if(rDesc==="Z"){ctorArgs.push(rRaw?1:0);}
 else if(rDesc==="I"||rDesc==="B"||rDesc==="S"||rDesc==="C"){ctorArgs.push(toInt(rRaw));}
@@ -10205,8 +11551,9 @@ var rawV=data[rawKey];
 var fDesc=fieldDescMap[key];
 var fSig=fieldSigMap[key]||null;
 var fTv=fieldTvMap[key]||null;
-var converted;
-if(fDesc==="Z"){converted=rawV?1:0;}
+var converted=fieldAdapterMap[key]?readWithFieldAdapter(gsonInst,fieldAdapterMap[key],rawV,fDesc):undefined;
+if(converted!==undefined){/* read by the field's @JsonAdapter */}
+else if(fDesc==="Z"){converted=rawV?1:0;}
 else if(fDesc==="I"||fDesc==="B"||fDesc==="S"||fDesc==="C"){converted=toInt(rawV);}
 else if(fDesc==="J"){converted=makeLong(ctx,rawV);}
 else if(fDesc==="F"){converted=Math.fround(toNum(rawV));}
@@ -10226,112 +11573,392 @@ try{rt.putField(inst,cls,key,fDesc||null,converted);}catch(ep){inst[key]=convert
 inst[key]=converted;}
 if(inst.$fields&&typeof inst.$fields==="object"){inst.$fields[key]=converted;}}
 return inst;}
+// JSON tree facades (JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull). The bridge builds and
+// reads these everywhere through _props, _arr and _val; everything else follows Gson 2.14. A primitive
+// made from a Java Number keeps it in _num, so its text, integral equality and hash are Gson's.
+// A JsonObject keeps its insertion order in _keys (JS objects put integer-like keys first).
+var GSON_REPL=(function(){
+var r=new Array(128);
+for(var i=0;i<128;i++){r[i]=null;}
+for(var c=0;c<32;c++){r[c]="\\u00"+(c<16?"0":"")+c.toString(16);}
+r[34]="\\\"";r[92]="\\\\";r[9]="\\t";r[8]="\\b";r[10]="\\n";r[13]="\\r";r[12]="\\f";
+return r;})();
+function gsonQuote(s){
+var out="\"",last=0,n=s.length;
+for(var i=0;i<n;i++){
+var c=s.charCodeAt(i),rep;
+if(c<128){rep=GSON_REPL[c];if(rep===null){continue;}}
+else if(c===0x2028){rep="\\u2028";}
+else if(c===0x2029){rep="\\u2029";}
+else{continue;}
+if(last<i){out+=s.slice(last,i);}
+out+=rep;last=i+1;}
+if(last<n){out+=s.slice(last);}
+return out+"\"";}
+var JSON_TREE_SIMPLE={"com/google/gson/JsonObject":"JsonObject","com/google/gson/JsonArray":"JsonArray","com/google/gson/JsonPrimitive":"JsonPrimitive","com/google/gson/JsonNull":"JsonNull"};
+function jsonKind(el){return(el&&typeof el==="object")?(JSON_TREE_SIMPLE[getClassNameOf(el)]||""):"";}
+function jsonUnsupported(el){return rt.makeException(_JL+"UnsupportedOperationException",jsonKind(el)||"JsonElement");}
+function joProps(self){return self._props||(self._props=Object.create(null));}
+// Keys in insertion order. Code that writes _props directly gets its keys appended, in JS order.
+function joKeys(self){
+var p=joProps(self),ks=self._keys,own=Object.keys(p);
+if(!ks){return own;}
+if(ks.length===own.length){
+var ok=true;
+for(var i=0;i<ks.length;i++){if(!_HOP.call(p,ks[i])){ok=false;break;}}
+if(ok){return ks.slice();}}
+var seen=Object.create(null),out=[];
+for(var j=0;j<ks.length;j++){var k=ks[j];if(_HOP.call(p,k)&&!seen[k]){seen[k]=1;out.push(k);}}
+for(var m=0;m<own.length;m++){if(!seen[own[m]]){out.push(own[m]);}}
+self._keys=out;
+return out.slice();}
+function joPut(self,k,v){
+var p=joProps(self);
+if(!_HOP.call(p,k)){
+if(!self._keys||self._keysFor!==p){self._keys=joKeys(self);self._keysFor=p;}
+self._keys.push(k);}
+p[k]=v;}
+function joDelete(self,k){
+var p=joProps(self);
+if(!_HOP.call(p,k)){return null;}
+var old=p[k];
+delete p[k];
+if(self._keys){var at=self._keys.indexOf(k);if(at>=0){self._keys.splice(at,1);}}
+return old;}
+rt._jsonObjectKeys=joKeys;
+rt._jsonObjectPut=joPut;
+rt._jsonObjectDelete=joDelete;
+function jaItems(self){return self._arr||(self._arr=self._items||[]);}
+var JAVA_INTEGRAL_BOXES={"java/lang/Integer":1,"java/lang/Long":1,"java/lang/Short":1,"java/lang/Byte":1,"java/math/BigInteger":1};
+var GSON_LAZY_NUMBER=_GJ+"internal/LazilyParsedNumber";
+// Number classes whose value cannot change, so _val stays their doubleValue().
+var JAVA_FIXED_NUMBERS={"java/lang/Integer":1,"java/lang/Long":1,"java/lang/Short":1,"java/lang/Byte":1,"java/lang/Double":1,"java/lang/Float":1,"java/math/BigInteger":1,"java/math/BigDecimal":1};
+JAVA_FIXED_NUMBERS[GSON_LAZY_NUMBER]=1;
+// LazilyParsedNumber keeps the literal it was read from; JSON number literals parse the same in JS and Java.
+function lazyNumberText(n){return(n&&typeof n==="object"&&typeof n.value==="string"&&getClassNameOf(n)===GSON_LAZY_NUMBER)?n.value:null;}
+// The JS number a Java Number stands for.
+function javaNumberJs(n){
+if(n===null||n===undefined){return 0;}
+if(typeof n!=="object"){return toNum(n);}
+if(typeof n._numValue==="number"||typeof n._numValue==="bigint"||typeof n.value==="number"||typeof n.value==="bigint"){return toNum(n);}
+var lt=lazyNumberText(n);
+if(lt!==null){var d=Number(lt);if(d===d){return d;}}
+try{return toNum(rt.invokeVirtual(n,"doubleValue","()D",[]));}catch(_eJn){return toNum(n);}}
+function jpFromNumber(n){
+if(n===null||n===undefined){return jsonNullSingleton;}
+if(typeof n==="object"){return _O(_GJ+"JsonPrimitive",{_val:javaNumberJs(n),_num:n});}
+return _O(_GJ+"JsonPrimitive",{_val:toNum(n)});}
+function jpHasNum(p){return p._num!==undefined&&p._num!==null;}
+function jpIsNumber(p){return jpHasNum(p)||typeof p._val==="number"||typeof p._val==="bigint";}
+function jsSafeInt(v){return Number.isInteger(v)&&Math.abs(v)<=9007199254740991;}
+function jpNumText(p){
+if(jpHasNum(p)){var lt=lazyNumberText(p._num);return lt!==null?lt:javaToString(rt,p._num);}
+var v=p._val;
+if(typeof v==="bigint"){return v.toString();}
+if(typeof v!=="number"){return String(v);}
+return jsSafeInt(v)?String(v):jfmtD(v);}
+function jpString(p){
+var v=p._val;
+if(typeof v==="string"){return v;}
+if(typeof v==="boolean"){return v?"true":"false";}
+return jpNumText(p);}
+function makeLazyNumber(s){
+var cn=_GJ+"internal/LazilyParsedNumber";
+try{var o=rt.newInstance(cn);rt.invokeSpecial(o,cn,"<init>","(Ljava/lang/String;)V",[s]);return o;}
+catch(_eLn){return rt._boxDouble?rt._boxDouble(Number(s)):Number(s);}}
+function jpNumber(p){
+if(jpHasNum(p)){return p._num;}
+var v=p._val;
+if(typeof v==="string"){return makeLazyNumber(v);}
+if(typeof v==="bigint"){return rt._boxLong?rt._boxLong(v):ctx._boxInt(Number(v));}
+if(typeof v==="number"){
+if(Number.isInteger(v)&&v>=-2147483648&&v<=2147483647){return ctx._boxInt(v);}
+if(jsSafeInt(v)&&rt._boxLong){return rt._boxLong(v);}
+return rt._boxDouble?rt._boxDouble(v):v;}
+throw rt.makeException(_JL+"UnsupportedOperationException","Primitive is neither a number nor a string");}
+function jpParse(p,cls,name,desc){
+return rt.invokeStatic(cls,name,desc,[jpString(p)]);}
+// Java's (int)/(long) casts of a double: NaN is 0, out-of-range values saturate.
+function d2i(v){if(v!==v){return 0;}if(v>=2147483647){return 2147483647;}if(v<=-2147483648){return-2147483648;}return Math.trunc(v)|0;}
+function d2l(v){if(v!==v){return makeLong(ctx,0);}if(v>=9223372036854775807){return makeLong(ctx,BigInt("9223372036854775807"));}if(v<=-9223372036854775808){return makeLong(ctx,BigInt("-9223372036854775808"));}return makeLong(ctx,Math.trunc(v));}
+// A bare JS number has no Java type: a safe integer is read as the Integer/Long it came from, anything else as a Double.
+function jsI32(v){return typeof v==="bigint"?Number(BigInt.asIntN(32,v)):(jsSafeInt(v)?(v|0):d2i(v));}
+function jsI64(v){return typeof v==="bigint"?makeLong(ctx,v):(jsSafeInt(v)?makeLong(ctx,v):d2l(v));}
+function jpIntegral(p){
+if(jpHasNum(p)){return!!JAVA_INTEGRAL_BOXES[getClassNameOf(p._num)];}
+var v=p._val;
+return typeof v==="bigint"||(typeof v==="number"&&jsSafeInt(v));}
+function jpBigOf(p){
+var n=p._num;
+if(n&&typeof n==="object"&&getClassNameOf(n)==="java/math/BigInteger"){
+if(typeof n._val==="bigint"){return n._val;}
+return BigInt(javaToString(rt,n));}
+if(jpHasNum(p)){var l=rt.invokeVirtual(n,"longValue","()J",[]);return typeof l==="bigint"?l:BigInt(Math.trunc(toNum(l)));}
+var v=p._val;
+return typeof v==="bigint"?v:BigInt(Math.trunc(toNum(v)));}
+function jpIsClass(p,cn){return jpHasNum(p)&&typeof p._num==="object"&&getClassNameOf(p._num)===cn;}
+var hashView=new DataView(new ArrayBuffer(8));
+function javaDoubleHash(v){
+if(v!==v){return 0x7ff80000|0;}
+hashView.setFloat64(0,v);
+return(hashView.getInt32(0)^hashView.getInt32(4))|0;}
+function jpDouble(p){
+if(jpHasNum(p)){
+if(typeof p._val==="number"&&typeof p._num==="object"&&JAVA_FIXED_NUMBERS[getClassNameOf(p._num)]){return p._val;}
+return toNum(rt.invokeVirtual(p._num,"doubleValue","()D",[]));}
+var v=p._val;
+if(typeof v==="number"){return v;}
+if(typeof v==="bigint"){return Number(v);}
+return toNum(jpParse(p,_JL+"Double","parseDouble","(Ljava/lang/String;)D"));}
+function jsonTreeEquals(a,b){
+if(a===b){return true;}
+var ka=jsonKind(a);
+if(!ka||jsonKind(b)!==ka){return false;}
+if(ka==="JsonNull"){return true;}
+if(ka==="JsonPrimitive"){
+var va=a._val,vb=b._val;
+if(va===null||va===undefined){return vb===null||vb===undefined;}
+var na=jpIsNumber(a),nb=jpIsNumber(b);
+if(na&&nb){
+if(jpIntegral(a)&&jpIntegral(b)){
+if(jpIsClass(a,"java/math/BigInteger")||jpIsClass(b,"java/math/BigInteger")){return jpBigOf(a)===jpBigOf(b);}
+return BigInt.asIntN(64,jpBigOf(a))===BigInt.asIntN(64,jpBigOf(b));}
+if(jpIsClass(a,"java/math/BigDecimal")&&jpIsClass(b,"java/math/BigDecimal")){
+return(rt.invokeVirtual(a._num,"compareTo","(Ljava/math/BigDecimal;)I",[b._num])|0)===0;}
+var da=jpDouble(a),db=jpDouble(b);
+return da===db||(da!==da&&db!==db);}
+if(na||nb){return false;}
+return va===vb;}
+if(ka==="JsonArray"){
+var xa=jaItems(a),xb=jaItems(b);
+if(xa.length!==xb.length){return false;}
+for(var i=0;i<xa.length;i++){if(!jsonTreeEquals(xa[i]||jsonNullSingleton,xb[i]||jsonNullSingleton)){return false;}}
+return true;}
+var pa=joProps(a),pb=joProps(b),ks=Object.keys(pa);
+if(ks.length!==Object.keys(pb).length){return false;}
+for(var j=0;j<ks.length;j++){
+if(!_HOP.call(pb,ks[j])||!jsonTreeEquals(pa[ks[j]]||jsonNullSingleton,pb[ks[j]]||jsonNullSingleton)){return false;}}
+return true;}
+function jsonTreeHash(el){
+var k=jsonKind(el);
+if(k==="JsonNull"||!k){return 0x2a2a2a2a;}
+if(k==="JsonPrimitive"){
+var v=el._val;
+if(v===null||v===undefined){return 31;}
+if(jpIntegral(el)){var l=BigInt.asIntN(64,jpBigOf(el));return Number(BigInt.asIntN(32,l^(BigInt.asUintN(64,l)>>BigInt(32))));}
+if(jpIsNumber(el)){return javaDoubleHash(jpDouble(el));}
+if(typeof v==="boolean"){return v?1231:1237;}
+return javaHashCode(rt,v)|0;}
+if(k==="JsonArray"){
+var h=1,items=jaItems(el);
+for(var i=0;i<items.length;i++){h=(Math.imul(31,h)+jsonTreeHash(items[i]||jsonNullSingleton))|0;}
+return h;}
+var p=joProps(el),ks=Object.keys(p),sum=0;
+for(var j=0;j<ks.length;j++){sum=(sum+((javaHashCode(rt,ks[j])|0)^jsonTreeHash(p[ks[j]]||jsonNullSingleton)))|0;}
+return sum;}
+// JsonElement.toString(): compact, lenient, not HTML-safe, nulls kept, as Gson's JsonWriter writes it.
+function jsonTreeToString(el){
+var k=jsonKind(el);
+if(k==="JsonPrimitive"){
+var v=el._val;
+if(typeof v==="string"){return gsonQuote(v);}
+if(typeof v==="boolean"){return v?"true":"false";}
+if(v===null||v===undefined){return"null";}
+return jpNumText(el);}
+if(k==="JsonArray"){
+var items=jaItems(el),parts=new Array(items.length);
+for(var i=0;i<items.length;i++){parts[i]=jsonTreeToString(items[i]||jsonNullSingleton);}
+return"["+parts.join(",")+"]";}
+if(k==="JsonObject"){
+var p=joProps(el),ks=joKeys(el),out=new Array(ks.length);
+for(var j=0;j<ks.length;j++){out[j]=gsonQuote(ks[j])+":"+jsonTreeToString(p[ks[j]]||jsonNullSingleton);}
+return"{"+out.join(",")+"}";}
+return"null";}
+function jsonNotA(el,what){return rt.makeException(_JL+"IllegalStateException","Not a JSON "+what+": "+jsonTreeToString(el));}
 var jeMethods={
 isJsonObject:_B(function(){return getClassNameOf(this)===_GJ+"JsonObject";}),
 isJsonArray:_B(function(){return getClassNameOf(this)===_GJ+"JsonArray";}),
 isJsonPrimitive:_B(function(){return getClassNameOf(this)===_GJ+"JsonPrimitive";}),
 isJsonNull:_B(function(){return getClassNameOf(this)===_GJ+"JsonNull";}),
-getAsJsonObject:RET_THIS,
-getAsJsonArray:RET_THIS,
-getAsJsonPrimitive:RET_THIS,
-getAsString(){return String(this._val!=null?this._val:"");},
-getAsInt(){return toInt(this._val);},
-getAsLong(){return makeLong(ctx,this._val);},
-getAsFloat(){return Math.fround(toNum(this._val));},
-getAsDouble(){return toNum(this._val);},
-getAsNumber(){
-var v=this._val;
-if(typeof v==="number"){return Number.isInteger(v)&&v>=-2147483648&&v<=2147483647?ctx._boxInt(v):(rt._boxDouble?rt._boxDouble(v):v);}
-if(typeof v==="string"){var n=Number(v);return isNaN(n)?ctx._boxInt(0):(rt._boxDouble?rt._boxDouble(n):n);}
-return ctx._boxInt(toInt(v));},
-getAsBoolean:_B(function(){return typeof this._val==="string"?this._val.toLowerCase()==="true":!!this._val;}),
+getAsJsonObject(){if(getClassNameOf(this)===_GJ+"JsonObject"){return this;}throw jsonNotA(this,"Object");},
+getAsJsonArray(){if(getClassNameOf(this)===_GJ+"JsonArray"){return this;}throw jsonNotA(this,"Array");},
+getAsJsonPrimitive(){if(getClassNameOf(this)===_GJ+"JsonPrimitive"){return this;}throw jsonNotA(this,"Primitive");},
+getAsJsonNull(){if(getClassNameOf(this)===_GJ+"JsonNull"){return this;}throw jsonNotA(this,"Null");},
+getAsString(){throw jsonUnsupported(this);},
+getAsInt(){throw jsonUnsupported(this);},
+getAsLong(){throw jsonUnsupported(this);},
+getAsFloat(){throw jsonUnsupported(this);},
+getAsDouble(){throw jsonUnsupported(this);},
+getAsShort(){throw jsonUnsupported(this);},
+getAsByte(){throw jsonUnsupported(this);},
+getAsCharacter(){throw jsonUnsupported(this);},
+getAsNumber(){throw jsonUnsupported(this);},
+getAsBoolean(){throw jsonUnsupported(this);},
 deepCopy(){return this;},
-toString(){return JSON.stringify(jsonElementToJs(this));},
-equals:_B(function(o){
-if(this===o){return true;}
-if(!o||typeof o!=="object"||o.__cls!==this.__cls){return false;}
-var a=jsonElementToJs(this),b=jsonElementToJs(o);
-var eq=function(x,y){
-if(x===y){return true;}
-if(x==null||y==null||typeof x!==typeof y||typeof x!=="object"){return false;}
-var xa=Array.isArray(x),ya=Array.isArray(y);
-if(xa!==ya){return false;}
-if(xa){if(x.length!==y.length){return false;}for(var i=0;i<x.length;i++){if(!eq(x[i],y[i])){return false;}}return true;}
-var kx=Object.keys(x),ky=Object.keys(y);
-if(kx.length!==ky.length){return false;}
-for(var j=0;j<kx.length;j++){if(!_HOP.call(y,kx[j])||!eq(x[kx[j]],y[kx[j]])){return false;}}
-return true;};
-return eq(a,b);}),
-hashCode(){return javaHashCode(rt,JSON.stringify(jsonElementToJs(this)));}};
+toString(){return jsonTreeToString(this);},
+equals:_B(function(o){return jsonTreeEquals(this,o);}),
+hashCode(){return jsonTreeHash(this);}};
 _R(_GJ+"JsonElement",{methods:jeMethods});
 _R(_GJ+"JsonNull",{superName:_GJ+"JsonElement",statics:{},methods:{
+"<init>"(){},
 forEach:NOOP_FN,
-getAsJsonObject(){throw rt.makeException(_JL+"IllegalStateException","Not a JSON Object: null");},
-getAsJsonArray(){throw rt.makeException(_JL+"IllegalStateException","Not a JSON Array: null");},
-getAsJsonPrimitive(){throw rt.makeException(_JL+"IllegalStateException","Not a JSON Primitive: null");}}});
+deepCopy(){return this;}}});
 var jsonNullSingleton=_O(_GJ+"JsonNull");
 _SF(_GJ+"JsonNull","INSTANCE",jsonNullSingleton);
-_R(_GJ+"JsonPrimitive",{
-superName:_GJ+"JsonElement",
-methods:{
-"<init>"(v){this._val=isJavaString(v)?toJsStr(v):(typeof v==="boolean"?v:toNum(v));},
-"<init>(Ljava/lang/String;)V"(s){this._val=toJsStr(s);},
-"<init>(Ljava/lang/Boolean;)V"(b){this._val=toBool(b);},
-"<init>(Ljava/lang/Number;)V"(n){this._val=toNum(n);},
-"<init>(Ljava/lang/Character;)V"(c){this._val=String.fromCharCode(toCharCode(c));},
+var DIGITS_RE=/^-?[0-9]+$/;
+var jpMethodsTree={
+"<init>"(v){
+if(isJavaString(v)){this._val=toJsStr(v);}
+else if(typeof v==="boolean"){this._val=v;}
+else if(v&&typeof v==="object"&&getClassNameOf(v)===_JL+"Boolean"){this._val=toBool(v);}
+else if(v&&typeof v==="object"&&getClassNameOf(v)===_JL+"Character"){this._val=String.fromCharCode(toCharCode(v));}
+else if(v&&typeof v==="object"){this._val=javaNumberJs(v);this._num=v;}
+else{this._val=toNum(v);}},
+"<init>(Ljava/lang/String;)V"(s){if(s==null){throw rt.makeException(_JL+"NullPointerException",null);}this._val=toJsStr(s);},
+"<init>(Ljava/lang/Boolean;)V"(b){if(b==null){throw rt.makeException(_JL+"NullPointerException",null);}this._val=toBool(b);},
+"<init>(Ljava/lang/Number;)V"(n){
+if(n==null){throw rt.makeException(_JL+"NullPointerException",null);}
+if(typeof n==="object"){this._val=javaNumberJs(n);this._num=n;}else{this._val=toNum(n);}},
+"<init>(Ljava/lang/Character;)V"(c){if(c==null){throw rt.makeException(_JL+"NullPointerException",null);}this._val=String.fromCharCode(toCharCode(c));},
 isBoolean:_B(function(){return typeof this._val==="boolean";}),
-isNumber:_B(function(){return typeof this._val==="number";}),
+isNumber:_B(function(){return jpIsNumber(this);}),
 isString:_B(function(){return typeof this._val==="string";}),
-deepCopy(){return this;}}});
-function joProps(self){return self._props||(self._props=Object.create(null));}
+getAsString(){return jpString(this);},
+getAsBoolean:_B(function(){return typeof this._val==="boolean"?this._val:jpString(this).toLowerCase()==="true";}),
+getAsNumber(){return jpNumber(this);},
+getAsInt(){
+if(jpHasNum(this)){
+var lt=lazyNumberText(this._num),v=this._val;
+if(lt!==null&&typeof v==="number"&&(v|0)===v&&DIGITS_RE.test(lt)){return v;}
+return rt.invokeVirtual(this._num,"intValue","()I",[])|0;}
+if(jpIsNumber(this)){return jsI32(this._val);}
+return jpParse(this,_JL+"Integer","parseInt","(Ljava/lang/String;)I")|0;},
+getAsLong(){
+if(jpHasNum(this)){
+var lt=lazyNumberText(this._num),v=this._val;
+if(lt!==null&&typeof v==="number"&&jsSafeInt(v)&&DIGITS_RE.test(lt)){return makeLong(ctx,v);}
+return rt.invokeVirtual(this._num,"longValue","()J",[]);}
+if(jpIsNumber(this)){return jsI64(this._val);}
+return jpParse(this,_JL+"Long","parseLong","(Ljava/lang/String;)J");},
+getAsDouble(){return jpDouble(this);},
+getAsFloat(){
+if(jpHasNum(this)){return Math.fround(toNum(rt.invokeVirtual(this._num,"floatValue","()F",[])));}
+if(jpIsNumber(this)){return Math.fround(toNum(this._val));}
+return Math.fround(toNum(jpParse(this,_JL+"Float","parseFloat","(Ljava/lang/String;)F")));},
+getAsShort(){
+if(jpHasNum(this)){return rt.invokeVirtual(this._num,"shortValue","()S",[])|0;}
+if(jpIsNumber(this)){return(jsI32(this._val)<<16)>>16;}
+return jpParse(this,_JL+"Short","parseShort","(Ljava/lang/String;)S")|0;},
+getAsByte(){
+if(jpHasNum(this)){return rt.invokeVirtual(this._num,"byteValue","()B",[])|0;}
+if(jpIsNumber(this)){return(jsI32(this._val)<<24)>>24;}
+return jpParse(this,_JL+"Byte","parseByte","(Ljava/lang/String;)B")|0;},
+getAsCharacter(){
+var s=jpString(this);
+if(!s.length){throw rt.makeException(_JL+"UnsupportedOperationException","String value is empty");}
+return s.charCodeAt(0);},
+deepCopy(){return this;}};
+_R(_GJ+"JsonPrimitive",{superName:_GJ+"JsonElement",methods:jpMethodsTree});
+function joCast(v,cn){
+if(v!==null&&v!==undefined&&getClassNameOf(v)!==cn){
+throw rt.makeException(_JL+"ClassCastException","class "+getClassNameOf(v).replace(/\//g,".")+" cannot be cast to class "+cn.replace(/\//g,"."));}
+return v===undefined?null:v;}
 var joMethods={
 "<init>"(){this._props=Object.create(null);},
 has:_B(function(k){return _HOP.call(joProps(this),toJsStr(k));}),
 get(k){var p=joProps(this),s=toJsStr(k);return _HOP.call(p,s)?p[s]:null;},
-getAsJsonObject(k){return arguments.length?joMethods.get.call(this,k):this;},
-"getAsJsonObject(Ljava/lang/String;)Lcom/google/gson/JsonObject;"(k){return joMethods.get.call(this,k);},
-getAsJsonArray(k){return arguments.length?joMethods.get.call(this,k):this;},
-"getAsJsonArray(Ljava/lang/String;)Lcom/google/gson/JsonArray;"(k){return joMethods.get.call(this,k);},
-getAsJsonPrimitive(k){return arguments.length?joMethods.get.call(this,k):this;},
-"getAsJsonPrimitive(Ljava/lang/String;)Lcom/google/gson/JsonPrimitive;"(k){return joMethods.get.call(this,k);},
-add(k,v){joProps(this)[toJsStr(k)]=v||jsonNullSingleton;},
+getAsJsonObject(k){return arguments.length?joCast(joMethods.get.call(this,k),_GJ+"JsonObject"):this;},
+"getAsJsonObject(Ljava/lang/String;)Lcom/google/gson/JsonObject;"(k){return joCast(joMethods.get.call(this,k),_GJ+"JsonObject");},
+getAsJsonArray(k){if(!arguments.length){throw jsonNotA(this,"Array");}return joCast(joMethods.get.call(this,k),_GJ+"JsonArray");},
+"getAsJsonArray(Ljava/lang/String;)Lcom/google/gson/JsonArray;"(k){return joCast(joMethods.get.call(this,k),_GJ+"JsonArray");},
+getAsJsonPrimitive(k){if(!arguments.length){throw jsonNotA(this,"Primitive");}return joCast(joMethods.get.call(this,k),_GJ+"JsonPrimitive");},
+"getAsJsonPrimitive(Ljava/lang/String;)Lcom/google/gson/JsonPrimitive;"(k){return joCast(joMethods.get.call(this,k),_GJ+"JsonPrimitive");},
+add(k,v){joPut(this,toJsStr(k),v||jsonNullSingleton);},
 addProperty(k,v){
-var jv=v===null||v===undefined?jsonNullSingleton
-:_O(_GJ+"JsonPrimitive",{_val:isJavaString(v)?toJsStr(v):(typeof v==="boolean"?v:toNum(v))});
-joProps(this)[toJsStr(k)]=jv;},
-"addProperty(Ljava/lang/String;Ljava/lang/String;)V"(k,v){joProps(this)[toJsStr(k)]=v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:toJsStr(v)});},
-"addProperty(Ljava/lang/String;Ljava/lang/Number;)V"(k,v){joProps(this)[toJsStr(k)]=v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:toNum(v)});},
-"addProperty(Ljava/lang/String;Ljava/lang/Boolean;)V"(k,v){joProps(this)[toJsStr(k)]=v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:toBool(v)});},
-"addProperty(Ljava/lang/String;Ljava/lang/Character;)V"(k,v){joProps(this)[toJsStr(k)]=v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:String.fromCharCode(toCharCode(v))});},
-remove(k){var p=joProps(this),s=toJsStr(k),old=p[s]||null;delete p[s];return old;},
-keySet(){return _O(_JU+"LinkedHashSet",{_arr:Object.keys(joProps(this))});},
+var jv;
+if(v===null||v===undefined){jv=jsonNullSingleton;}
+else if(isJavaString(v)){jv=_O(_GJ+"JsonPrimitive",{_val:toJsStr(v)});}
+else if(typeof v==="boolean"){jv=_O(_GJ+"JsonPrimitive",{_val:v});}
+else if(typeof v==="object"&&getClassNameOf(v)===_JL+"Boolean"){jv=_O(_GJ+"JsonPrimitive",{_val:toBool(v)});}
+else if(typeof v==="object"&&getClassNameOf(v)===_JL+"Character"){jv=_O(_GJ+"JsonPrimitive",{_val:String.fromCharCode(toCharCode(v))});}
+else{jv=jpFromNumber(v);}
+joPut(this,toJsStr(k),jv);},
+"addProperty(Ljava/lang/String;Ljava/lang/String;)V"(k,v){joPut(this,toJsStr(k),v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:toJsStr(v)}));},
+"addProperty(Ljava/lang/String;Ljava/lang/Number;)V"(k,v){joPut(this,toJsStr(k),jpFromNumber(v));},
+"addProperty(Ljava/lang/String;Ljava/lang/Boolean;)V"(k,v){joPut(this,toJsStr(k),v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:toBool(v)}));},
+"addProperty(Ljava/lang/String;Ljava/lang/Character;)V"(k,v){joPut(this,toJsStr(k),v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:String.fromCharCode(toCharCode(v))}));},
+remove(k){return joDelete(this,toJsStr(k));},
+keySet(){return _O(_JU+"LinkedHashSet",{_arr:joKeys(this)});},
 entrySet(){
-var p=joProps(this),ks=Object.keys(p),es=[];
+var p=joProps(this),ks=joKeys(this),es=[];
 for(var i=0;i<ks.length;i++){es.push(_O(_JU+"Map$Entry",{_key:ks[i],_val:p[ks[i]]}));}
 return _O(_JU+"LinkedHashSet",{_arr:es});},
 size(){return Object.keys(joProps(this)).length;},
+isEmpty:_B(function(){return Object.keys(joProps(this)).length===0;}),
 deepCopy(){
-var src=joProps(this),dst=Object.create(null),ks=Object.keys(src);
+var src=joProps(this),ks=joKeys(this),dst=Object.create(null);
 for(var i=0;i<ks.length;i++){var v=src[ks[i]];dst[ks[i]]=(v&&typeof v.deepCopy==="function")?v.deepCopy():v;}
-return _O(_GJ+"JsonObject",{_props:dst});}};
+return _O(_GJ+"JsonObject",{_props:dst,_keys:ks});}};
 _R(_GJ+"JsonObject",{superName:_GJ+"JsonElement",methods:joMethods});
+function jaSingle(self){
+var a=jaItems(self);
+if(a.length===1){return a[0]||jsonNullSingleton;}
+throw rt.makeException(_JL+"IllegalStateException","Array must have size 1, but has size "+a.length);}
+function jaIndex(self,i,forAdd){
+var a=jaItems(self),n=toInt(i);
+if(n<0||n>=a.length+(forAdd?1:0)){throw rt.makeException(_JL+"IndexOutOfBoundsException","Index "+n+" out of bounds for length "+a.length);}
+return n;}
+function jaElementOf(v){
+if(v===null||v===undefined){return jsonNullSingleton;}
+if(isJavaString(v)){return _O(_GJ+"JsonPrimitive",{_val:toJsStr(v)});}
+if(typeof v==="boolean"){return _O(_GJ+"JsonPrimitive",{_val:v});}
+if(typeof v==="object"){
+var cn=getClassNameOf(v);
+if(cn.indexOf("com/google/gson/")===0){return v;}
+if(cn===_JL+"Boolean"){return _O(_GJ+"JsonPrimitive",{_val:toBool(v)});}
+if(cn===_JL+"Character"){return _O(_GJ+"JsonPrimitive",{_val:String.fromCharCode(toCharCode(v))});}
+return jpFromNumber(v);}
+return _O(_GJ+"JsonPrimitive",{_val:toNum(v)});}
 var jaMethods={
 "<init>"(){this._arr=[];},
-add(v){
-if(!this._arr){this._arr=[];}
-if(v&&typeof v==="object"&&getClassNameOf(v).indexOf("com/google/gson/")===0){this._arr.push(v);}
-else{this._arr.push(jsToJsonElement(v===null||v===undefined?null:(isJavaString(v)?toJsStr(v):(typeof v==="boolean"?v:toNum(v)))));}},
-"add(Lcom/google/gson/JsonElement;)V"(v){if(!this._arr){this._arr=[];}this._arr.push(v||jsonNullSingleton);},
-"add(Ljava/lang/String;)V"(v){if(!this._arr){this._arr=[];}this._arr.push(jsToJsonElement(v==null?null:toJsStr(v)));},
-"add(Ljava/lang/Number;)V"(v){if(!this._arr){this._arr=[];}this._arr.push(jsToJsonElement(v==null?null:toNum(v)));},
-"add(Ljava/lang/Boolean;)V"(v){if(!this._arr){this._arr=[];}this._arr.push(jsToJsonElement(v==null?null:toBool(v)));},
-get(i){return(this._arr||[])[toInt(i)];},
-size(){return(this._arr||[]).length;},
-isEmpty:_B(function(){return(this._arr||[]).length===0;}),
-iterator(){return _O(_JU+"Iterator",{_arr:this._arr||[],_idx:0});},
-asList(){return makeJavaList(ctx,this._arr||[]);},
+"<init>(I)V"(){this._arr=[];},
+add(v){jaItems(this).push(jaElementOf(v));},
+"add(Lcom/google/gson/JsonElement;)V"(v){jaItems(this).push(v||jsonNullSingleton);},
+"add(Ljava/lang/String;)V"(v){jaItems(this).push(v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:toJsStr(v)}));},
+"add(Ljava/lang/Number;)V"(v){jaItems(this).push(jpFromNumber(v));},
+"add(Ljava/lang/Boolean;)V"(v){jaItems(this).push(v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:toBool(v)}));},
+"add(Ljava/lang/Character;)V"(v){jaItems(this).push(v==null?jsonNullSingleton:_O(_GJ+"JsonPrimitive",{_val:String.fromCharCode(toCharCode(v))}));},
+addAll(o){var src=jaItems(o).slice(),a=jaItems(this);for(var i=0;i<src.length;i++){a.push(src[i]);}},
+set(i,v){var a=jaItems(this),n=jaIndex(this,i,false),old=a[n];a[n]=v||jsonNullSingleton;return old;},
+"remove(I)Lcom/google/gson/JsonElement;"(i){var a=jaItems(this),n=jaIndex(this,i,false);return a.splice(n,1)[0];},
+"remove(Lcom/google/gson/JsonElement;)Z":_B(function(v){
+var a=jaItems(this);
+for(var i=0;i<a.length;i++){if(jsonTreeEquals(a[i]||jsonNullSingleton,v||jsonNullSingleton)){a.splice(i,1);return true;}}
+return false;}),
+remove(x){
+if(x&&typeof x==="object"){return jaMethods["remove(Lcom/google/gson/JsonElement;)Z"].call(this,x);}
+return jaMethods["remove(I)Lcom/google/gson/JsonElement;"].call(this,x);},
+contains:_B(function(v){
+var a=jaItems(this);
+for(var i=0;i<a.length;i++){if(jsonTreeEquals(a[i]||jsonNullSingleton,v||jsonNullSingleton)){return true;}}
+return false;}),
+get(i){var a=jaItems(this);return a[jaIndex(this,i,false)]||jsonNullSingleton;},
+size(){return jaItems(this).length;},
+isEmpty:_B(function(){return jaItems(this).length===0;}),
+iterator(){return _O(_JU+"Iterator",{_arr:jaItems(this),_idx:0});},
+asList(){return makeJavaList(ctx,jaItems(this));},
+getAsString(){return rt.invokeVirtual(jaSingle(this),"getAsString","()Ljava/lang/String;",[]);},
+getAsBoolean:_B(function(){return toBool(rt.invokeVirtual(jaSingle(this),"getAsBoolean","()Z",[]));}),
+getAsNumber(){return rt.invokeVirtual(jaSingle(this),"getAsNumber","()Ljava/lang/Number;",[]);},
+getAsInt(){return rt.invokeVirtual(jaSingle(this),"getAsInt","()I",[])|0;},
+getAsLong(){return rt.invokeVirtual(jaSingle(this),"getAsLong","()J",[]);},
+getAsDouble(){return rt.invokeVirtual(jaSingle(this),"getAsDouble","()D",[]);},
+getAsFloat(){return rt.invokeVirtual(jaSingle(this),"getAsFloat","()F",[]);},
+getAsShort(){return rt.invokeVirtual(jaSingle(this),"getAsShort","()S",[])|0;},
+getAsByte(){return rt.invokeVirtual(jaSingle(this),"getAsByte","()B",[])|0;},
+getAsCharacter(){return rt.invokeVirtual(jaSingle(this),"getAsCharacter","()C",[]);},
 deepCopy(){
-var src=this._arr||[],dst=new Array(src.length);
+var src=jaItems(this),dst=new Array(src.length);
 for(var i=0;i<src.length;i++){var v=src[i];dst[i]=(v&&typeof v.deepCopy==="function")?v.deepCopy():v;}
 return _O(_GJ+"JsonArray",{_arr:dst});}};
 _R(_GJ+"JsonArray",{superName:_GJ+"JsonElement",interfaces:[_JL+"Iterable"],methods:jaMethods});
@@ -10548,7 +12175,7 @@ else{var tn=(ta&&(ta._internalName||ta._name||(ta._rawType&&(ta._rawType._intern
 genSig="L"+String(clsName).replace(/\./g,"/")+"<"+partsG.join("")+">;";}}}
 else if(typeof classOfT==="string"){clsName=classOfT.replace(/\./g,"/");}
 if(clsName&&clsName.indexOf(".")>=0){clsName=clsName.replace(/\./g,"/");}
-if(clsName&&(this._adapters||this._hierAdapters)){
+if(clsName){
 var adp=resolveGsonAdapter(this,clsName);
 if(adp){
 var selfGson=this;
@@ -11284,72 +12911,230 @@ toImmutableSet(){return _O(_JU+"stream/Collector",{_collect(a){return makeGuavaS
 _R(_GC+"io/CharSource",{
 methods:{
 read(){return this._text!=null?this._text:(this._path?(VFS.readString(this._path)||""):"");},
-readLines(){var s=this._text!=null?this._text:(this._path?(VFS.readString(this._path)||""):"");return makeJavaList(ctx,s?s.split(/\r?\n/):[]);},
+readLines(){var s=this._text!=null?this._text:(this._path?(VFS.readString(this._path)||""):"");return makeJavaList(ctx,ctx._ioSplitLines(s));},
 openBufferedStream(){var s=this._text!=null?this._text:(this._path?(VFS.readString(this._path)||""):"");return _O(_JI+"BufferedReader",{_text:s,_pos:0});}}});
-function guavaMurmur32(bytes,seed){
-var h=seed|0,len=bytes.length,i=0;
-var rotl=function(x,r){return(x<<r)|(x>>>(32-r));};
-while(i+4<=len){
-var k=(bytes[i]&0xff)|((bytes[i+1]&0xff)<<8)|((bytes[i+2]&0xff)<<16)|((bytes[i+3]&0xff)<<24);
-k=Math.imul(k,0xcc9e2d51);k=rotl(k,15);k=Math.imul(k,0x1b873593);
-h^=k;h=rotl(h,13);h=(Math.imul(h,5)+0xe6546b64)|0;
-i+=4;}
-var k1=0,rem=len&3;
-if(rem===3){k1^=(bytes[i+2]&0xff)<<16;}
-if(rem>=2){k1^=(bytes[i+1]&0xff)<<8;}
-if(rem>=1){k1^=(bytes[i]&0xff);k1=Math.imul(k1,0xcc9e2d51);k1=rotl(k1,15);k1=Math.imul(k1,0x1b873593);h^=k1;}
-h^=len;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;
-return h|0;}
-_R(_GC+"hash/HashCode",{
+// Guava hashing: exact algorithms
+var _GH=_GC+"hash/";
+function ghLE(u,n){var v=0;for(var i=Math.min(n,u.length)-1;i>=0;i--){v=(v<<8)|u[i];}return v|0;}
+function ghLE64(u,n){var v=0n;for(var i=Math.min(n,u.length)-1;i>=0;i--){v=(v<<8n)|BigInt(u[i]);}return BigInt.asIntN(64,v);}
+function ghMk(u,kind){return _O(_GH+"HashCode",{_bytes:u,_kind:kind||"bytes",_int:u.length>=4?ghLE(u,4):0});}
+function ghFromInt(v){v=v|0;return ghMk(new Uint8Array([v&0xff,(v>>>8)&0xff,(v>>>16)&0xff,(v>>>24)&0xff]),"int");}
+function ghFromLong(v){var b=BigInt.asUintN(64,toLongBig64(v)),u=new Uint8Array(8);for(var i=0;i<8;i++){u[i]=Number((b>>BigInt(8*i))&0xffn);}return ghMk(u,"long");}
+function ghBytes(hc){
+if(!hc){throw rt.makeException(_JL+"NullPointerException",null);}
+if(hc._bytes){return hc._bytes;}
+var raw=unwrapArray(hc.asBytes?hc.asBytes():null);
+return raw?JDigest.u8(raw):new Uint8Array(0);}
+function ghIAE(m){return rt.makeException(_JL+"IllegalArgumentException",m);}
+function ghISE(m){return rt.makeException(_JL+"IllegalStateException",m);}
+var ghF32=new Float32Array(1),ghI32=new Int32Array(ghF32.buffer),ghF64=new Float64Array(1),ghI64=new BigInt64Array(ghF64.buffer);
+function ghEncode(cs,ch){
+var s=toJsStr(cs);
+var cn=String(ch?(ch._charsetName||ch._name||(typeof ch.name==="function"?toJsStr(ch.name()):"")||"UTF-8"):"UTF-8").toUpperCase().replace(/_/g,"-");
+var i,c,u;
+if(cn==="ISO-8859-1"||cn==="LATIN1"||cn==="ISO8859-1"){u=new Uint8Array(s.length);for(i=0;i<s.length;i++){c=s.charCodeAt(i);u[i]=c<=0xff?c:0x3f;}return u;}
+if(cn==="US-ASCII"||cn==="ASCII"){u=new Uint8Array(s.length);for(i=0;i<s.length;i++){c=s.charCodeAt(i);u[i]=c<=0x7f?c:0x3f;}return u;}
+if(cn==="UTF-16LE"){u=new Uint8Array(s.length*2);for(i=0;i<s.length;i++){c=s.charCodeAt(i);u[i*2]=c&0xff;u[i*2+1]=c>>>8;}return u;}
+if(cn==="UTF-16BE"||cn==="UTF-16"){var bom=cn==="UTF-16"?2:0;u=new Uint8Array(bom+s.length*2);if(bom){u[0]=0xfe;u[1]=0xff;}for(i=0;i<s.length;i++){c=s.charCodeAt(i);u[bom+i*2]=c>>>8;u[bom+i*2+1]=c&0xff;}return u;}
+return JDigest.u8(VFS.encodeUtf8(s));}
+function ghPutLE(buf,v,n){for(var i=0;i<n;i++){buf.push((v>>>(8*i))&0xff);}}
+function ghPutLong(buf,v){var b=BigInt.asUintN(64,toLongBig64(v));for(var i=0;i<8;i++){buf.push(Number((b>>BigInt(8*i))&0xffn));}}
+function ghPutBytes(buf,a,off,len,nArgs){
+if(a==null){throw rt.makeException(_JL+"NullPointerException",null);}
+if(a&&typeof a==="object"&&!ArrayBuffer.isView(a)&&!Array.isArray(a)&&a._limit!==undefined){
+var pos=a._pos|0,lim=a._limit|0;
+var src=a._u8?a._u8:(a._ab?new Uint8Array(a._ab,a._byteOffset|0):unwrapArray(a._bytes||a._arr||a._buf));
+for(var p=pos;p<lim;p++){buf.push(src[p]&0xff);}
+a._pos=lim;return;}
+var arr=unwrapArray(a),s=0,e=arr.length;
+if(nArgs>=3){s=toInt(off);var n=toInt(len);if(s<0||n<0||s+n>arr.length){throw rt.makeException(_JL+"IndexOutOfBoundsException","start index ("+s+") must not be negative");}e=s+n;}
+for(var i=s;i<e;i++){buf.push(arr[i]&0xff);}}
+var GH_BITS={m32:32,m128:128,MD5:128,"SHA-1":160,"SHA-256":256,"SHA-384":384,"SHA-512":512,crc32:32,crc32c:32,adler32:32,sip:64,cat:0};
+function ghCompute(fn,buf){
+var u=JDigest.u8(buf);
+switch(fn._alg){
+case"m32":return ghFromInt(JDigest.murmur3_32(u,fn._seed|0));
+case"m128":return ghMk(JDigest.murmur3_128(u,fn._seed|0));
+case"crc32":return ghFromInt(JDigest.crc32(u)|0);
+case"crc32c":return ghFromInt(JDigest.crc32c(u)|0);
+case"adler32":return ghFromInt(JDigest.adler32(u)|0);
+case"sip":return ghFromLong(JDigest.sipHash24(u,fn._k0,fn._k1));
+case"cat":{
+var parts=fn._fns.map(function(f){return ghBytes(ghCompute(f,buf));});
+var tot=0;parts.forEach(function(p){tot+=p.length;});
+var out=new Uint8Array(tot),o=0;parts.forEach(function(p){out.set(p,o);o+=p.length;});
+return ghMk(out);}
+default:return ghMk(JDigest.digest(fn._alg,u));}}
+function ghBitsOf(fn){if(fn._alg==="cat"){var b=0;fn._fns.forEach(function(f){b+=ghBitsOf(f);});return b;}return GH_BITS[fn._alg]|0;}
+function ghIsDigest(fn){return fn._alg==="MD5"||fn._alg.indexOf("SHA")===0;}
+_R(_GH+"PrimitiveSink",{isInterface:true,methods:{}});
+_R(_GH+"Funnel",{isInterface:true,interfaces:[_JI+"Serializable"],methods:{}});
+_R(_GH+"HashCode",{
 methods:{
-asInt(){return this._int|0;},
-asLong(){return makeLong(ctx,this._int|0);},
-bits(){return 32;},
-asBytes(){var v=this._int|0;var a=new Int8Array([v&0xff,(v>>>8)&0xff,(v>>>16)&0xff,(v>>>24)&0xff]);a.__cls="[B";return a;},
-toString(){var h=(this._int>>>0).toString(16);while(h.length<8){h="0"+h;}return h;},
-equals:_B(function(o){return!!(o&&o.__cls===_GC+"hash/HashCode"&&(o._int|0)===(this._int|0));}),
-hashCode(){return this._int|0;}},
+bits(){return(ghBytes(this).length*8)|0;},
+asInt(){
+var u=ghBytes(this);
+if(u.length<4){throw ghISE("HashCode#asInt() requires >= 4 bytes (it only has "+u.length+" bytes).");}
+return ghLE(u,4);},
+asLong(){
+var u=ghBytes(this);
+if(this._kind==="int"){throw ghISE("this HashCode only has 32 bits; cannot create a long");}
+if(u.length<8){throw ghISE("HashCode#asLong() requires >= 8 bytes (it only has "+u.length+" bytes).");}
+return makeLong(ctx,ghLE64(u,8));},
+padToLong(){
+var u=ghBytes(this);
+if(this._kind==="int"){return makeLong(ctx,BigInt(ghLE(u,4)>>>0));}
+return makeLong(ctx,ghLE64(u,8));},
+asBytes(){return makeByteArray(rt,ghBytes(this).slice());},
+writeBytesTo(dest,off,maxLen){
+var u=ghBytes(this),d=unwrapArray(dest),o=toInt(off),n=Math.min(toInt(maxLen),u.length);
+if(o<0||n<0||o+n>d.length){throw rt.makeException(_JL+"IndexOutOfBoundsException","end index ("+(o+n)+") must not be greater than size ("+d.length+")");}
+for(var i=0;i<n;i++){d[o+i]=(u[i]<<24)>>24;}
+return n|0;},
+toString(){return JDigest.hex(ghBytes(this));},
+equals:_B(function(o){
+if(o===this){return true;}
+if(!o||o.__cls!==_GH+"HashCode"){return false;}
+var a=ghBytes(this),b=ghBytes(o);
+if(a.length!==b.length){return false;}
+var r=0;for(var i=0;i<a.length;i++){r|=a[i]^b[i];}
+return r===0;}),
+hashCode(){var u=ghBytes(this);if(u.length>=4){return ghLE(u,4);}var v=0;for(var i=0;i<u.length;i++){v|=u[i]<<(8*i);}return v|0;}},
 staticMethods:{
-fromInt(v){return _O(_GC+"hash/HashCode",{_int:toInt(v)});},
-fromLong(v){return _O(_GC+"hash/HashCode",{_int:toInt(v)});}}});
-_R(_GC+"hash/Hasher",{
+fromInt(v){return ghFromInt(toInt(v));},
+fromLong(v){return ghFromLong(v);},
+fromBytes(b){var u=unwrapArray(b);if(!u||u.length<1){throw ghIAE("A HashCode must contain at least 1 byte.");}return ghMk(JDigest.u8(u).slice());},
+fromString(s){
+var str=toJsStr(s);
+if(str.length<2){throw ghIAE("input string ("+str+") must have at least 2 characters");}
+if(str.length%2!==0){throw ghIAE("input string ("+str+") must have an even number of characters");}
+var u=new Uint8Array(str.length/2);
+var dig=function(ch){var c=ch.charCodeAt(0);if(c>=48&&c<=57){return c-48;}if(c>=97&&c<=102){return c-87;}throw ghIAE("Illegal hexadecimal character: "+ch);};
+for(var i=0;i<str.length;i+=2){u[i/2]=(dig(str.charAt(i))<<4)+dig(str.charAt(i+1));}
+return ghMk(u);}}});
+_R(_GH+"Hasher",{
+isInterface:true,
+interfaces:[_GH+"PrimitiveSink"],
+methods:{
+putByte(b){this._buf.push(toInt(b)&0xff);return this;},
+putBytes(a,off,len){ghPutBytes(this._buf,a,off,len,arguments.length);return this;},
+putShort(v){ghPutLE(this._buf,toInt(v),2);return this;},
+putChar(v){ghPutLE(this._buf,toCharCode(v),2);return this;},
+putInt(v){ghPutLE(this._buf,toInt(v),4);return this;},
+putLong(v){ghPutLong(this._buf,v);return this;},
+putFloat(v){ghF32[0]=toNum(v);ghPutLE(this._buf,ghI32[0],4);return this;},
+putDouble(v){ghF64[0]=toNum(v);ghPutLong(this._buf,ghI64[0]);return this;},
+putBoolean(v){this._buf.push(toBool(v)?1:0);return this;},
+putUnencodedChars(cs){var s=toJsStr(cs);for(var i=0;i<s.length;i++){ghPutLE(this._buf,s.charCodeAt(i),2);}return this;},
+putString(cs,ch){var u=ghEncode(cs,ch);for(var i=0;i<u.length;i++){this._buf.push(u[i]);}return this;},
+putObject(o,funnel){rt.invokeInterface(funnel,_GH+"Funnel","funnel","(Ljava/lang/Object;Lcom/google/common/hash/PrimitiveSink;)V",[o,this]);return this;},
+hash(){
+if(this._done&&ghIsDigest(this._fn)){throw ghISE("Cannot re-use a Hasher after calling hash() on it");}
+this._done=true;
+return ghCompute(this._fn,this._buf);}}});
+function ghHasher(fn){return _O(_GH+"Hasher",{_buf:[],_fn:fn,_done:false});}
+_R(_GH+"HashFunction",{
 isInterface:true,
 methods:{
-putByte(b){if(!this._buf){this._buf=[];}this._buf.push(toInt(b)&0xff);return this;},
-putBytes(arr,off,len){
-var u=unwrapArray(arr)||arr;
-if(u&&u.length){if(!this._buf){this._buf=[];}var s=arguments.length>=3?Math.max(0,toInt(off)):0,n=arguments.length>=3?Math.min(u.length-s,toInt(len)):u.length;for(var i=0;i<n;i++){this._buf.push(u[s+i]&0xff);}}
-return this;},
-putInt(v){var n=toInt(v);if(!this._buf){this._buf=[];}this._buf.push(n&0xff,(n>>>8)&0xff,(n>>>16)&0xff,(n>>>24)&0xff);return this;},
-putLong(v){var lo=typeof v==="bigint"?Number(v&0xffffffffn):(toInt(v)),hi=typeof v==="bigint"?Number((v>>32n)&0xffffffffn):0;return this.putInt(lo).putInt(hi);},
-putUnencodedChars(cs){var s=toJsStr(cs);if(!this._buf){this._buf=[];}for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);this._buf.push(c&0xff,(c>>>8)&0xff);}return this;},
-putString(cs){var b=VFS.encodeUtf8(toJsStr(cs));if(!this._buf){this._buf=[];}for(var i=0;i<b.length;i++){this._buf.push(b[i]);}return this;},
-hash(){return _O(_GC+"hash/HashCode",{_int:guavaMurmur32(this._buf||[],this._seed|0)});}}});
-_R(_GC+"hash/HashFunction",{
-isInterface:true,
-methods:{
-bits(){return 32;},
-newHasher(){return _O(_GC+"hash/Hasher",{_buf:[],_seed:this._seed|0});},
-hashInt(v){return this.newHasher().putInt(v).hash();},
-hashLong(v){return this.newHasher().putLong(v).hash();},
-hashBytes(arr,off,len){return arguments.length>=3?this.newHasher().putBytes(arr,off,len).hash():this.newHasher().putBytes(arr).hash();},
-hashUnencodedChars(cs){return this.newHasher().putUnencodedChars(cs).hash();},
-hashString(cs){return this.newHasher().putString(cs).hash();}}});
-var defaultMurmur32Fn=_O(_GC+"hash/HashFunction",{_seed:0});
-_R(_GC+"hash/Hashing",{
+bits(){return ghBitsOf(this)|0;},
+newHasher(n){if(arguments.length>=1&&toInt(n)<0){throw ghIAE("expectedInputSize must be >= 0 but was "+toInt(n));}return ghHasher(this);},
+hashInt(v){var b=[];ghPutLE(b,toInt(v),4);return ghCompute(this,b);},
+hashLong(v){var b=[];ghPutLong(b,v);return ghCompute(this,b);},
+hashBytes(a,off,len){var b=[];ghPutBytes(b,a,off,len,arguments.length);return ghCompute(this,b);},
+hashUnencodedChars(cs){var s=toJsStr(cs),b=[];for(var i=0;i<s.length;i++){ghPutLE(b,s.charCodeAt(i),2);}return ghCompute(this,b);},
+hashString(cs,ch){return ghCompute(this,ghEncode(cs,ch));},
+hashObject(o,funnel){var h=ghHasher(this);h.putObject(o,funnel);return h.hash();},
+toString(){
+var a=this._alg;
+if(a==="m32"){return"Hashing.murmur3_32("+(this._seed|0)+")";}
+if(a==="m128"){return"Hashing.murmur3_128("+(this._seed|0)+")";}
+if(a==="sip"){return"Hashing.sipHash24("+BigInt.asIntN(64,this._k0)+", "+BigInt.asIntN(64,this._k1)+")";}
+if(a==="crc32"||a==="crc32c"||a==="adler32"){return"Hashing."+a+"()";}
+if(a==="cat"){return"Hashing.concatenating("+this._fns.map(function(f){return f.toString();}).join(", ")+")";}
+return"Hashing."+({"MD5":"md5","SHA-1":"sha1","SHA-256":"sha256","SHA-384":"sha384","SHA-512":"sha512"}[a]||a)+"()";}}});
+function ghFn(alg,props){var o=_O(_GH+"HashFunction",props||{});o._alg=alg;return o;}
+var ghCache={};
+function ghShared(alg){return ghCache[alg]||(ghCache[alg]=ghFn(alg,{_seed:0}));}
+var defaultMurmur32Fn=ghShared("m32");
+var GH_GOOD_SEED=(Date.now()|0);
+_R(_GH+"Hashing",{
 staticMethods:{
-murmur3_32_fixed(seed){return arguments.length>=1?_O(_GC+"hash/HashFunction",{_seed:toInt(seed)}):defaultMurmur32Fn;},
-murmur3_32(seed){return arguments.length>=1?_O(_GC+"hash/HashFunction",{_seed:toInt(seed)}):defaultMurmur32Fn;},
-murmur3_128(seed){return arguments.length>=1?_O(_GC+"hash/HashFunction",{_seed:toInt(seed)}):defaultMurmur32Fn;},
-sha256(){return defaultMurmur32Fn;},
-md5(){return defaultMurmur32Fn;},
-crc32(){return defaultMurmur32Fn;},
-adler32(){return defaultMurmur32Fn;},
-goodFastHash(){return defaultMurmur32Fn;}}});
+murmur3_32(seed){return arguments.length>=1?ghFn("m32",{_seed:toInt(seed)}):defaultMurmur32Fn;},
+murmur3_32_fixed(seed){return ghFn("m32",{_seed:arguments.length>=1?toInt(seed):0,_fixed:true});},
+murmur3_128(seed){return arguments.length>=1?ghFn("m128",{_seed:toInt(seed)}):ghShared("m128");},
+sipHash24(k0,k1){return arguments.length>=2?ghFn("sip",{_k0:BigInt.asUintN(64,toLongBig64(k0)),_k1:BigInt.asUintN(64,toLongBig64(k1))}):ghFn("sip",{_k0:0x0706050403020100n,_k1:0x0f0e0d0c0b0a0908n});},
+md5(){return ghShared("MD5");},
+sha1(){return ghShared("SHA-1");},
+sha256(){return ghShared("SHA-256");},
+sha384(){return ghShared("SHA-384");},
+sha512(){return ghShared("SHA-512");},
+crc32(){return ghShared("crc32");},
+crc32c(){return ghShared("crc32c");},
+adler32(){return ghShared("adler32");},
+farmHashFingerprint64(){return ghFn("m128",{_seed:0});},
+fingerprint2011(){return ghFn("m128",{_seed:0});},
+goodFastHash(bits){
+var b=toInt(bits);
+if(b<=0){throw ghIAE("Number of bits must be positive");}
+b=(b+31)&~31;
+if(b===32){return ghFn("m32",{_seed:GH_GOOD_SEED});}
+if(b<=128){return ghFn("m128",{_seed:GH_GOOD_SEED});}
+var n=(b+127)>>>7,fns=[],seed=GH_GOOD_SEED;
+for(var i=0;i<n;i++){fns.push(ghFn("m128",{_seed:seed}));seed=(seed+1500450271)|0;}
+return ghFn("cat",{_fns:fns});},
+concatenating(a,b,rest){
+var fns;
+if(arguments.length===1){fns=collectIterable(a,rt);}
+else{fns=[a,b];var r=unwrapArray(rest);if(r){for(var i=0;i<r.length;i++){fns.push(r[i]);}}}
+if(!fns.length){throw ghIAE("number of hash functions (0) must be > 0");}
+return ghFn("cat",{_fns:fns});},
+combineOrdered(it){
+var hs=collectIterable(it,rt);
+if(!hs.length){throw ghIAE("Must be at least 1 hash code to combine.");}
+var bits=ghBytes(hs[0]).length,res=new Uint8Array(bits);
+for(var i=0;i<hs.length;i++){
+var nb=ghBytes(hs[i]);
+if(nb.length!==bits){throw ghIAE("All hashcodes must have the same bit length.");}
+for(var j=0;j<nb.length;j++){res[j]=(res[j]*37)^nb[j];}}
+return ghMk(res);},
+combineUnordered(it){
+var hs=collectIterable(it,rt);
+if(!hs.length){throw ghIAE("Must be at least 1 hash code to combine.");}
+var res=new Uint8Array(ghBytes(hs[0]).length);
+for(var i=0;i<hs.length;i++){
+var nb=ghBytes(hs[i]);
+if(nb.length!==res.length){throw ghIAE("All hashcodes must have the same bit length.");}
+for(var j=0;j<nb.length;j++){res[j]=res[j]+nb[j];}}
+return ghMk(res);},
+consistentHash(input,buckets){
+var bk=toInt(buckets);
+if(bk<=0){throw ghIAE("buckets must be positive: "+bk);}
+var state=(input&&typeof input==="object"&&input.__cls===_GH+"HashCode")?toLongBig64(input.padToLong()):toLongBig64(input);
+var cand=0;
+for(;;){
+state=BigInt.asIntN(64,2862933555777941757n*state+1n);
+var d=((Number(BigInt.asIntN(32,BigInt.asUintN(64,state)>>33n))+1))/2147483648;
+var next=Math.trunc((cand+1)/d);
+if(next>=0&&next<bk){cand=next;}else{return cand|0;}}}}});
+function ghFunnel(kind,props){var o=_O(_GH+"Funnels$"+kind,props||{});return o;}
+_R(_GH+"Funnels$ByteArrayFunnel",{interfaces:[_GH+"Funnel"],methods:{funnel(o,sink){rt.invokeInterface(sink,_GH+"PrimitiveSink","putBytes","([B)Lcom/google/common/hash/PrimitiveSink;",[o]);},toString(){return"Funnels.byteArrayFunnel()";}}});
+_R(_GH+"Funnels$UnencodedCharsFunnel",{interfaces:[_GH+"Funnel"],methods:{funnel(o,sink){rt.invokeInterface(sink,_GH+"PrimitiveSink","putUnencodedChars","(Ljava/lang/CharSequence;)Lcom/google/common/hash/PrimitiveSink;",[o]);},toString(){return"Funnels.unencodedCharsFunnel()";}}});
+_R(_GH+"Funnels$StringCharsetFunnel",{interfaces:[_GH+"Funnel"],methods:{funnel(o,sink){rt.invokeInterface(sink,_GH+"PrimitiveSink","putString","(Ljava/lang/CharSequence;Ljava/nio/charset/Charset;)Lcom/google/common/hash/PrimitiveSink;",[o,this._cs]);},toString(){return"Funnels.stringFunnel("+toJsStr(this._cs?(this._cs._charsetName||"UTF-8"):"UTF-8")+")";}}});
+_R(_GH+"Funnels$IntegerFunnel",{interfaces:[_GH+"Funnel"],methods:{funnel(o,sink){rt.invokeInterface(sink,_GH+"PrimitiveSink","putInt","(I)Lcom/google/common/hash/PrimitiveSink;",[toInt(o)]);},toString(){return"Funnels.integerFunnel()";}}});
+_R(_GH+"Funnels$LongFunnel",{interfaces:[_GH+"Funnel"],methods:{funnel(o,sink){rt.invokeInterface(sink,_GH+"PrimitiveSink","putLong","(J)Lcom/google/common/hash/PrimitiveSink;",[toLongBig64(o)]);},toString(){return"Funnels.longFunnel()";}}});
+_R(_GH+"Funnels$SequentialFunnel",{interfaces:[_GH+"Funnel"],methods:{funnel(o,sink){var items=collectIterable(o,rt);for(var i=0;i<items.length;i++){rt.invokeInterface(this._el,_GH+"Funnel","funnel","(Ljava/lang/Object;Lcom/google/common/hash/PrimitiveSink;)V",[items[i],sink]);}},toString(){return"Funnels.sequentialFunnel("+this._el+")";}}});
+_R(_GH+"Funnels",{staticMethods:{
+byteArrayFunnel(){return ghFunnel("ByteArrayFunnel");},
+unencodedCharsFunnel(){return ghFunnel("UnencodedCharsFunnel");},
+stringFunnel(cs){return ghFunnel("StringCharsetFunnel",{_cs:cs});},
+integerFunnel(){return ghFunnel("IntegerFunnel");},
+longFunnel(){return ghFunnel("LongFunnel");},
+sequentialFunnel(el){return ghFunnel("SequentialFunnel",{_el:el});}}});
+// end Guava hashing
 _R(_GC+"io/CharSink",{
 methods:{
 write(cs){if(this._path){VFS.writeString(this._path,toJsStr(cs),false);}},
-openBufferedStream(){return _O(_JI+"BufferedWriter",{_path:this._path||"/tmp",_out:"",_append:false});}}});
+openBufferedStream(){return ctx._ioPathWriterObj(this._path||"/tmp",false,false);}}});
 _R(_GC+"io/ByteSink",{
 methods:{
 "<init>":NOOP_FN,
@@ -11400,7 +13185,7 @@ readLines(f){
 var fp=f&&f._path?f._path:VFS.normalize(toJsStr(f));
 var s=readGuavaString(fp);
 if(s===null){throw rt.makeException(_JI+"FileNotFoundException",fp);}
-return makeJavaList(ctx,s.split(/\r?\n/));},
+return makeJavaList(ctx,ctx._ioSplitLines(s));},
 copy(src,dst){
 var sp=src&&src._path?src._path:VFS.normalize(toJsStr(src));
 var dp=dst&&dst._path?dst._path:VFS.normalize(toJsStr(dst));
@@ -11858,10 +13643,10 @@ _R(_GC+"io/CharSource",{methods:{
 openStream(){return this._open?this._open():_O(_JI+"BufferedReader",{_text:"",_pos:0});},
 openBufferedStream(){return this.openStream();},
 read(){var s=guavaReadString(this._path||"");if(s===null){throw rt.makeException(_JI+"FileNotFoundException",this._path||"");}return s;},
-readLines(){var s=this.read();return makeJavaList(ctx,s?s.split(/\r?\n/):[]);},
+readLines(){var s=this.read();return makeJavaList(ctx,ctx._ioSplitLines(s||""));},
 isEmpty:_B(function(){var s=guavaReadString(this._path||"");return!s||s.length===0;})}});
 _R(_GC+"io/CharSink",{methods:{
-openStream(){guavaEnsureParent(this._path||"/");return _O(_JI+"BufferedWriter",{_path:this._path,_out:"",_append:!!this._append});},
+openStream(){guavaEnsureParent(this._path||"/");return ctx._ioPathWriterObj(this._path,!!this._append,false);},
 openBufferedStream(){return this.openStream();},
 write(cs){guavaEnsureParent(this._path||"/");VFS.writeString(this._path,toJsStr(cs==null?"":cs),!!this._append);}}});
 function guavaByteSourceBytes(self){
@@ -11909,13 +13694,13 @@ var out=new Uint8Array(tot),pos=0;
 for(var j=0;j<chunks.length;j++){out.set(chunks[j],pos);pos+=chunks[j].length;}
 return _O(_GC+"io/ByteSource",{_bytes:out});}}});
 _R(_GC+"io/ByteSink",{methods:{
-openStream(){guavaEnsureParent(this._path||"/");return _O(_JI+"FileOutputStream",{_path:this._path,_chunks:[],_append:!!this._append});},
+openStream(){guavaEnsureParent(this._path||"/");return ctx._ioPathStreamObj(this._path,!!this._append,false);},
 write(arr){guavaEnsureParent(this._path||"/");var a=unwrapArray(arr)||arr;var u=new Uint8Array(a?a.length:0);for(var i=0;i<u.length;i++){u[i]=a[i]&0xff;}VFS.writeBytes(this._path,u,!!this._append);}}});
 _R(_GC+"io/Files",{
 staticMethods:{
 newWriter(file,_cs){
 var p=guavaFilePath(file);guavaEnsureParent(p);
-return _O(_JI+"BufferedWriter",{_path:p,_out:"",_append:false});},
+return ctx._ioPathWriterObj(p,false,false);},
 newReader(file,_cs){
 var p=guavaFilePath(file);var s=guavaReadString(p);
 if(s===null){throw rt.makeException(_JI+"FileNotFoundException",p);}
@@ -11927,7 +13712,7 @@ if(s===null){throw rt.makeException(_JI+"FileNotFoundException",p);}
 return s;},
 readLines(file,_cs){
 var s=_ND[_GC+"io/Files"].staticMethods.toString(file,_cs);
-return makeJavaList(ctx,s?s.split(/\r?\n/):[]);},
+return makeJavaList(ctx,ctx._ioSplitLines(s||""));},
 write(data,file,_cs){
 var p=guavaFilePath(file);guavaEnsureParent(p);
 if(typeof data==="string"||(data&&data.__cls===_JL+"String")||arguments.length>=3){
@@ -12764,6 +14549,270 @@ for(var fti=0;fti<FU_TYPES.length;fti++){
 fuTypeByName[FU_TYPES[fti][0]]=fti;
 if(!fuTypeByPkg[FU_TYPES[fti][1]]){fuTypeByPkg[FU_TYPES[fti][1]]=[];}
 fuTypeByPkg[FU_TYPES[fti][1]].push(fti);}
+// fastutil's interface defaults and abstract skeletons, for mod classes that implement the
+// interfaces or extend the abstract classes (fastutil 8.5). A default runs only when `this` is
+// bytecode: the bridge's own iterator objects keep the method they own, or the java.util facade
+// method they used before.
+var FU_BOX={Int:"Integer",Long:"Long",Float:"Float",Double:"Double",Byte:"Byte",Short:"Short",Char:"Character",Boolean:"Boolean"};
+function fuSuperFn(self,cn,name){
+if(self&&typeof self==="object"&&_HOP.call(self,name)&&typeof self[name]==="function"){return self[name];}
+var cur=cn,hop=0;
+while(cur&&hop++<16){
+var nd=_ND[cur];
+if(!nd){break;}
+var ms=nd.methods;
+if(ms&&_HOP.call(ms,name)&&typeof ms[name]==="function"){return ms[name];}
+cur=nd.superName||null;}
+return null;}
+function fuSuperCall(self,cn,name,args){
+var f=fuSuperFn(self,cn,name);
+if(!f){throw rt.makeException(_JL+"AbstractMethodError",cn+"."+name);}
+return f.apply(self,args);}
+function fuBox(d,v){return d==="L"?v:boxJvmValueForDesc(ctx,rt,v,d);}
+function fuUnbox(d,v){
+if(d==="L"){return v;}
+if(v==null){throw rt.makeException(_JL+"NullPointerException",null);}
+return unboxJvmValueForDesc(ctx,v,d);}
+function fuPrimEq(d,a,b){
+if(d==="J"){return makeLong(ctx,a)===makeLong(ctx,b);}
+if(d==="F"){return Object.is(Math.fround(toNum(a)),Math.fround(toNum(b)));}
+if(d==="D"){return Object.is(toNum(a),toNum(b));}
+if(d==="Z"){return toBool(a)===toBool(b);}
+if(d==="C"){return toCharCode(a)===toCharCode(b);}
+return toInt(a)===toInt(b);}
+function fuElemHash(d,v){
+if(d==="L"){return v==null?0:javaHashCode(rt,v)|0;}
+if(d==="Z"){return toBool(v)?1231:1237;}
+if(d==="J"){var lv=BigInt(makeLong(ctx,v));return Number(BigInt.asIntN(32,lv^(BigInt.asUintN(64,lv)>>32n)));}
+if(d==="F"){var fb=new DataView(new ArrayBuffer(4));fb.setFloat32(0,toNum(v));return fb.getInt32(0)|0;}
+if(d==="D"){var db=new DataView(new ArrayBuffer(8));db.setFloat64(0,toNum(v));return(db.getInt32(0)^db.getInt32(4))|0;}
+if(d==="C"){return toCharCode(v);}
+return toInt(v);}
+function fuIsPrimConsumer(c,T,pkg){
+if(c==null||typeof c!=="object"){return false;}
+var cn=(T==="Int"||T==="Long"||T==="Double")?(_JUF+T+"Consumer"):(_FU+pkg+"/"+T+"Consumer");
+try{return!!rt.isInstanceOf(c,cn);}catch(_eIc){return false;}}
+function fuHasNx(it){return toBool(rt.invokeVirtual(it,"hasNext","()Z",[]));}
+function fuSkipBy(self,nx,nxD,n){
+n=toInt(n);
+if(n<0){throw rt.makeException(_JL+"IllegalArgumentException","Argument must be nonnegative: "+n);}
+var i=n;
+while(i--!==0&&fuHasNx(self)){rt.invokeVirtual(self,nx,nxD,[]);}
+return(n-i-1)|0;}
+function fuBackBy(self,pv,pvD,n){
+n=toInt(n);
+var i=n;
+while(i--!==0&&toBool(rt.invokeVirtual(self,"hasPrevious","()Z",[]))){rt.invokeVirtual(self,pv,pvD,[]);}
+return(n-i-1)|0;}
+function fuThrowUoe(){throw rt.makeException(_JL+"UnsupportedOperationException",null);}
+function fuIterDefaults(T,pkg,d){
+var m={};
+if(d==="L"){
+m["skip(I)I"]=function(n){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"Iterator","skip",[n]);}
+return fuSkipBy(this,"next","()Ljava/lang/Object;",n);};
+return m;}
+var nx="next"+T,nxD="()"+d,bx="L"+_JL+FU_BOX[T]+";";
+m["next()Ljava/lang/Object;"]=m["next()"+bx]=function(){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"Iterator","next",[]);}
+return fuBox(d,rt.invokeVirtual(this,nx,nxD,[]));};
+m.forEachRemaining=function(c){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"Iterator","forEachRemaining",[c]);}
+if(c==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var prim=fuIsPrimConsumer(c,T,pkg),acc="("+d+")V";
+while(fuHasNx(this)){
+var v=rt.invokeVirtual(this,nx,nxD,[]);
+if(prim){invokeJavaCallback(rt,c,"accept",acc,[v]);}else{invokeJavaCallback(rt,c,"accept",_DOV,[fuBox(d,v)]);}}};
+m["skip(I)I"]=function(n){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"Iterator","skip",[n]);}
+return fuSkipBy(this,nx,nxD,n);};
+return m;}
+function fuBidiDefaults(T,pkg,d){
+var m=fuIterDefaults(T,pkg,d);
+var nx=d==="L"?"next":"next"+T,nxD=d==="L"?"()Ljava/lang/Object;":"()"+d;
+var pv=d==="L"?"previous":"previous"+T;
+m["skip(I)I"]=function(n){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"ListIterator","skip",[n]);}
+return fuSkipBy(this,nx,nxD,n);};
+m["back(I)I"]=function(n){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"ListIterator","back",[n]);}
+return fuBackBy(this,pv,nxD,n);};
+if(d!=="L"){
+var bx="L"+_JL+FU_BOX[T]+";";
+m["previous()Ljava/lang/Object;"]=m["previous()"+bx]=function(){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"ListIterator","previous",[]);}
+return fuBox(d,rt.invokeVirtual(this,pv,nxD,[]));};}
+return m;}
+function fuListIterDefaults(T,pkg,d){
+var m=fuBidiDefaults(T,pkg,d);
+var mk=function(name){
+return function(v){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"ListIterator",name,[v]);}
+if(d!=="L"&&v!==null&&typeof v==="object"){return rt.invokeVirtual(this,name,"("+d+")V",[fuUnbox(d,v)]);}
+fuThrowUoe();};};
+m.set=mk("set");
+m.add=mk("add");
+m["remove()V"]=function(){
+if(!isBytecodeObj(rt,this)){return fuSuperCall(this,_JU+"ListIterator","remove",[]);}
+fuThrowUoe();};
+return m;}
+function fuConsumerDefaults(T,d){
+if(d==="L"){return {};}
+var m={};
+m["accept(Ljava/lang/Object;)V"]=m["accept(L"+_JL+FU_BOX[T]+";)V"]=function(v){
+return rt.invokeVirtual(this,"accept","("+d+")V",[fuUnbox(d,v)]);};
+return m;}
+function fuPredicateDefaults(T,d){
+if(d==="L"){return {};}
+var m={};
+m["test(Ljava/lang/Object;)Z"]=m["test(L"+_JL+FU_BOX[T]+";)Z"]=function(v){
+return rt.invokeVirtual(this,"test","("+d+")Z",[fuUnbox(d,v)]);};
+return m;}
+function fuComparatorDefaults(T,pkg,d){
+if(d==="L"){return {};}
+var m={},cd="("+d+d+")I";
+m["compare(Ljava/lang/Object;Ljava/lang/Object;)I"]=m["compare(L"+_JL+FU_BOX[T]+";L"+_JL+FU_BOX[T]+";)I"]=function(a,b){
+return rt.invokeVirtual(this,"compare",cd,[fuUnbox(d,a),fuUnbox(d,b)]);};
+m["reversed()Ljava/util/Comparator;"]=m["reversed()L"+_FU+pkg+"/"+T+"Comparator;"]=function(){
+var base=this;
+return _O(_FU+pkg+"/"+T+"Comparators$OppositeComparator",{_base:base});};
+return m;}
+function fuSkelMark(name){
+if(!rt){return;}
+if(!rt._skelFacades){rt._skelFacades=new Set();}
+rt._skelFacades.add(name);}
+function fuIterOf(self){return rt.invokeVirtual(self,"iterator","()Ljava/util/Iterator;",[]);}
+function fuCollItems(self,T,d){
+var it=fuIterOf(self),out=[],nx=d==="L"?"next":"next"+T,nxD=d==="L"?"()Ljava/lang/Object;":"()"+d;
+while(fuHasNx(it)){out.push(rt.invokeVirtual(it,nx,nxD,[]));}
+return out;}
+function fuAbsCollSpec(T,pkg,d){
+var m={"<init>()V":function(){}};
+if(d==="L"){return m;}
+var nx="next"+T,nxD="()"+d,bx="L"+_JL+FU_BOX[T]+";",arrD="["+d,cons="L"+_FU+pkg+"/"+T+"Consumer;";
+m["add("+d+")Z"]=fuThrowUoe;
+m["contains("+d+")Z"]=function(k){
+var it=fuIterOf(this);
+while(fuHasNx(it)){if(fuPrimEq(d,k,rt.invokeVirtual(it,nx,nxD,[]))){return 1;}}
+return 0;};
+m["rem("+d+")Z"]=function(k){
+var it=fuIterOf(this);
+while(fuHasNx(it)){if(fuPrimEq(d,k,rt.invokeVirtual(it,nx,nxD,[]))){rt.invokeVirtual(it,"remove","()V",[]);return 1;}}
+return 0;};
+m["add(Ljava/lang/Object;)Z"]=m["add("+bx+")Z"]=function(o){return rt.invokeVirtual(this,"add","("+d+")Z",[fuUnbox(d,o)]);};
+m["contains(Ljava/lang/Object;)Z"]=function(o){if(o==null){return 0;}return rt.invokeVirtual(this,"contains","("+d+")Z",[fuUnbox(d,o)]);};
+m["remove(Ljava/lang/Object;)Z"]=function(o){if(o==null){return 0;}return rt.invokeVirtual(this,"rem","("+d+")Z",[fuUnbox(d,o)]);};
+m["to"+T+"Array()"+arrD]=function(){return fuMakeTypedArr(d,fuCollItems(this,T,d));};
+m["toArray("+arrD+")"+arrD]=m["to"+T+"Array("+arrD+")"+arrD]=function(a){
+var items=fuCollItems(this,T,d);
+if(a==null||a.length<items.length){return fuMakeTypedArr(d,items);}
+for(var i=0;i<items.length;i++){a[i]=fuCoerce(d,items[i]);}
+return a;};
+m["forEach("+cons+")V"]=function(c){
+if(c==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var it=fuIterOf(this),acc="("+d+")V";
+while(fuHasNx(it)){invokeJavaCallback(rt,c,"accept",acc,[rt.invokeVirtual(it,nx,nxD,[])]);}};
+return m;}
+function fuAbsSetSpec(T,pkg,d){
+var m={"<init>()V":function(){}};
+m["equals(Ljava/lang/Object;)Z"]=function(o){
+if(o===this){return 1;}
+if(o==null||typeof o!=="object"||!rt.isInstanceOf(o,_JU+"Set")){return 0;}
+if((toInt(rt.invokeVirtual(o,"size","()I",[])))!==(toInt(rt.invokeVirtual(this,"size","()I",[])))){return 0;}
+return toBool(rt.invokeVirtual(this,"containsAll","(Ljava/util/Collection;)Z",[o]))?1:0;};
+m["hashCode()I"]=function(){
+var items=fuCollItems(this,T,d),h=0;
+for(var i=0;i<items.length;i++){h=(h+fuElemHash(d,items[i]))|0;}
+return h;};
+if(d!=="L"){
+m["remove("+d+")Z"]=function(k){
+var it=fuIterOf(this),nx="next"+T,nxD="()"+d;
+while(fuHasNx(it)){if(fuPrimEq(d,k,rt.invokeVirtual(it,nx,nxD,[]))){rt.invokeVirtual(it,"remove","()V",[]);return 1;}}
+return 0;};
+m["rem("+d+")Z"]=function(k){return rt.invokeVirtual(this,"remove","("+d+")Z",[k]);};}
+return m;}
+function fuListSize(self){return toInt(rt.invokeVirtual(self,"size","()I",[]));}
+function fuAbsListSpec(T,pkg,d,itrCls){
+var m={"<init>()V":function(){}};
+var lit=function(self,idx){
+var n=fuListSize(self);
+idx=toInt(idx);
+if(idx<0||idx>n){throw rt.makeException(_JL+"IndexOutOfBoundsException","Index: "+idx);}
+return _O(itrCls,{_l:self,_pos:idx,_last:-1});};
+m["iterator()Ljava/util/Iterator;"]=function(){return lit(this,0);};
+m["listIterator()Ljava/util/ListIterator;"]=function(){return lit(this,0);};
+m["listIterator(I)Ljava/util/ListIterator;"]=function(i){return lit(this,i);};
+if(d==="L"){
+m["iterator()L"+_FU+"objects/ObjectIterator;"]=m["iterator()L"+_FU+"objects/ObjectListIterator;"]=m["iterator()Ljava/util/Iterator;"];
+m["listIterator()L"+_FU+"objects/ObjectListIterator;"]=m["listIterator()Ljava/util/ListIterator;"];
+m["listIterator(I)L"+_FU+"objects/ObjectListIterator;"]=m["listIterator(I)Ljava/util/ListIterator;"];
+m["push(Ljava/lang/Object;)V"]=function(k){rt.invokeVirtual(this,"add","(Ljava/lang/Object;)Z",[k]);};
+m["pop()Ljava/lang/Object;"]=function(){var n=fuListSize(this);if(n===0){throw rt.makeException(_JU+"NoSuchElementException",null);}return rt.invokeVirtual(this,"remove","(I)Ljava/lang/Object;",[n-1]);};
+m["top()Ljava/lang/Object;"]=function(){var n=fuListSize(this);if(n===0){throw rt.makeException(_JU+"NoSuchElementException",null);}return rt.invokeVirtual(this,"get","(I)Ljava/lang/Object;",[n-1]);};
+m["peek(I)Ljava/lang/Object;"]=function(i){return rt.invokeVirtual(this,"get","(I)Ljava/lang/Object;",[fuListSize(this)-1-toInt(i)]);};
+return m;}
+var col=fuAbsCollSpec(T,pkg,d);
+for(var ck in col){if(_HOP.call(col,ck)){m[ck]=col[ck];}}
+var gt="get"+T,gtD="(I)"+d,bx="L"+_JL+FU_BOX[T]+";",arrD="["+d,pf="L"+_FU+pkg+"/"+T;
+m["iterator()"+pf+"Iterator;"]=m["iterator()"+pf+"ListIterator;"]=m["iterator()Ljava/util/Iterator;"];
+m["listIterator()"+pf+"ListIterator;"]=m["listIterator()Ljava/util/ListIterator;"];
+m["listIterator(I)"+pf+"ListIterator;"]=m["listIterator(I)Ljava/util/ListIterator;"];
+m["get(I)Ljava/lang/Object;"]=m["get(I)"+bx]=function(i){return fuBox(d,rt.invokeVirtual(this,gt,gtD,[toInt(i)]));};
+m["add("+d+")Z"]=function(k){rt.invokeVirtual(this,"add","(I"+d+")V",[fuListSize(this),k]);return 1;};
+m["add(I"+d+")V"]=fuThrowUoe;
+m["add(ILjava/lang/Object;)V"]=m["add(I"+bx+")V"]=function(i,o){rt.invokeVirtual(this,"add","(I"+d+")V",[toInt(i),fuUnbox(d,o)]);};
+m["set(I"+d+")"+d]=fuThrowUoe;
+m["set(ILjava/lang/Object;)Ljava/lang/Object;"]=m["set(I"+bx+")"+bx]=function(i,o){return fuBox(d,rt.invokeVirtual(this,"set","(I"+d+")"+d,[toInt(i),fuUnbox(d,o)]));};
+m["remove"+T+"(I)"+d]=fuThrowUoe;
+m["remove(I)Ljava/lang/Object;"]=m["remove(I)"+bx]=function(i){return fuBox(d,rt.invokeVirtual(this,"remove"+T,"(I)"+d,[toInt(i)]));};
+m["indexOf("+d+")I"]=function(k){var n=fuListSize(this);for(var i=0;i<n;i++){if(fuPrimEq(d,k,rt.invokeVirtual(this,gt,gtD,[i]))){return i;}}return -1;};
+m["lastIndexOf("+d+")I"]=function(k){for(var i=fuListSize(this)-1;i>=0;i--){if(fuPrimEq(d,k,rt.invokeVirtual(this,gt,gtD,[i]))){return i;}}return -1;};
+m["contains("+d+")Z"]=function(k){return toInt(rt.invokeVirtual(this,"indexOf","("+d+")I",[k]))>=0?1:0;};
+m["rem("+d+")Z"]=function(k){var i=toInt(rt.invokeVirtual(this,"indexOf","("+d+")I",[k]));if(i===-1){return 0;}rt.invokeVirtual(this,"remove"+T,"(I)"+d,[i]);return 1;};
+m["to"+T+"Array()"+arrD]=function(){var n=fuListSize(this),out=[];for(var i=0;i<n;i++){out.push(rt.invokeVirtual(this,gt,gtD,[i]));}return fuMakeTypedArr(d,out);};
+m["push("+d+")V"]=function(k){rt.invokeVirtual(this,"add","("+d+")Z",[k]);};
+m["pop"+T+"()"+d]=function(){var n=fuListSize(this);if(n===0){throw rt.makeException(_JU+"NoSuchElementException",null);}return rt.invokeVirtual(this,"remove"+T,"(I)"+d,[n-1]);};
+m["top"+T+"()"+d]=function(){var n=fuListSize(this);if(n===0){throw rt.makeException(_JU+"NoSuchElementException",null);}return rt.invokeVirtual(this,gt,gtD,[n-1]);};
+m["peek"+T+"(I)"+d]=function(i){return rt.invokeVirtual(this,gt,gtD,[fuListSize(this)-1-toInt(i)]);};
+return m;}
+// index-based list iterator over an abstract list's own get/set/add/remove
+function fuListItrSpec(T,d){
+var prim=d!=="L",gt=prim?("get"+T):"get",gtD=prim?("(I)"+d):"(I)Ljava/lang/Object;";
+var rmN=prim?("remove"+T):"remove",rmD=prim?("(I)"+d):"(I)Ljava/lang/Object;";
+var setD=prim?("(I"+d+")"+d):"(ILjava/lang/Object;)Ljava/lang/Object;",addD=prim?("(I"+d+")V"):"(ILjava/lang/Object;)V";
+var nsee=function(){return rt.makeException(_JU+"NoSuchElementException",null);};
+var nextRaw=function(self){if(self._pos>=fuListSize(self._l)){throw nsee();}self._last=self._pos;return rt.invokeVirtual(self._l,gt,gtD,[self._pos++]);};
+var prevRaw=function(self){if(self._pos<=0){throw nsee();}self._last=--self._pos;return rt.invokeVirtual(self._l,gt,gtD,[self._pos]);};
+var m={
+hasNext:_B(function(){return this._pos<fuListSize(this._l);}),
+hasPrevious:_B(function(){return this._pos>0;}),
+nextIndex(){return this._pos|0;},
+previousIndex(){return(this._pos-1)|0;},
+next(){var v=nextRaw(this);return prim?fuBox(d,v):v;},
+previous(){var v=prevRaw(this);return prim?fuBox(d,v):v;},
+remove(){
+if(this._last===-1){throw rt.makeException(_JL+"IllegalStateException",null);}
+rt.invokeVirtual(this._l,rmN,rmD,[this._last]);
+if(this._last<this._pos){this._pos--;}
+this._last=-1;},
+set(v){
+if(this._last===-1){throw rt.makeException(_JL+"IllegalStateException",null);}
+rt.invokeVirtual(this._l,"set",setD,[this._last,prim?fuUnbox(d,v):v]);},
+add(v){
+rt.invokeVirtual(this._l,"add",addD,[this._pos++,prim?fuUnbox(d,v):v]);
+this._last=-1;},
+skip(n){n=toInt(n);if(n<0){throw rt.makeException(_JL+"IllegalArgumentException","Argument must be nonnegative: "+n);}var rem=fuListSize(this._l)-this._pos,k=n<rem?n:rem;this._pos+=k;if(k>0){this._last=this._pos-1;}return k|0;},
+back(n){n=toInt(n);var k=n<this._pos?n:this._pos;this._pos-=k;if(k>0){this._last=this._pos;}return k|0;},
+forEachRemaining(c){
+if(c==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var primC=prim&&fuIsPrimConsumer(c,T,FU_TYPES[fuTypeByName[T]][1]);
+while(this._pos<fuListSize(this._l)){
+var v=nextRaw(this);
+if(primC){invokeJavaCallback(rt,c,"accept","("+d+")V",[v]);}else{invokeJavaCallback(rt,c,"accept",_DOV,[prim?fuBox(d,v):v]);}}}};
+if(prim){
+m["next"+T]=function(){return nextRaw(this);};
+m["previous"+T]=function(){return prevRaw(this);};}
+return m;}
 function registerFuSingle(ti){
 if(ti<0||ti>=FU_TYPES.length||fuDoneSingle[ti]){return;}
 fuDoneSingle[ti]=1;
@@ -12773,21 +14822,41 @@ var arrListCls=pfx+"ArrayList",immListCls=pfx+"ImmutableList",openSetCls=pfx+"Op
 var isRef=(T==="Reference");
 _R(pfx+"Iterable",{isInterface:true,interfaces:[_JL+"Iterable"],methods:emptySpec});
 _R(pfx+"Collection",{isInterface:true,interfaces:[_JU+"Collection",pfx+"Iterable"],methods:emptySpec});
-_R(pfx+"Iterator",{isInterface:true,superName:_JU+"Iterator",methods:emptySpec});
-_R(pfx+"BidirectionalIterator",{isInterface:true,superName:_JU+"ListIterator",interfaces:[pfx+"Iterator"],methods:emptySpec});
-_R(pfx+"ListIterator",{isInterface:true,superName:_JU+"ListIterator",interfaces:[pfx+"BidirectionalIterator"],methods:emptySpec});
+_R(pfx+"Iterator",{isInterface:true,superName:_JU+"Iterator",methods:fuIterDefaults(T,pkg,d)});
+_R(pfx+"BidirectionalIterator",{isInterface:true,superName:_JU+"ListIterator",interfaces:[pfx+"Iterator"],methods:fuBidiDefaults(T,pkg,d)});
+_R(pfx+"ListIterator",{isInterface:true,superName:_JU+"ListIterator",interfaces:[pfx+"BidirectionalIterator"],methods:fuListIterDefaults(T,pkg,d)});
 _R(pfx+"Spliterator",{isInterface:true,interfaces:[_JU+"Spliterator"],methods:emptySpec});
 _R(pfx+"Stack",{isInterface:true,interfaces:[_FU+"Stack"],methods:emptySpec});
-_R(pfx+"Comparator",{isInterface:true,interfaces:[_JU+"Comparator"],methods:emptySpec});
-_R(pfx+"Consumer",{isInterface:true,interfaces:[_JUF+"Consumer"],methods:emptySpec});
-_R(pfx+"Predicate",{isInterface:true,interfaces:[_JUF+"Predicate"],methods:emptySpec});
+var jdkT=(T==="Int"||T==="Long"||T==="Double");
+_R(pfx+"Comparator",{isInterface:true,interfaces:[_JU+"Comparator"],methods:fuComparatorDefaults(T,pkg,d)});
+_R(pfx+"Consumer",{isInterface:true,interfaces:jdkT?[_JUF+T+"Consumer",_JUF+"Consumer"]:[_JUF+"Consumer"],methods:fuConsumerDefaults(T,d)});
+_R(pfx+"Predicate",{isInterface:true,interfaces:jdkT?[_JUF+T+"Predicate",_JUF+"Predicate"]:[_JUF+"Predicate"],methods:fuPredicateDefaults(T,d)});
 _R(pfx+"UnaryOperator",{isInterface:true,interfaces:[_JUF+"UnaryOperator"],methods:emptySpec});
 _R(pfx+"BinaryOperator",{isInterface:true,interfaces:[_JUF+"BinaryOperator"],methods:emptySpec});
 _R(pfx+"PriorityQueue",{isInterface:true,interfaces:[_FU+"PriorityQueue"],methods:emptySpec});
-_R(pfx+"AbstractCollection",{superName:BASE_LIST,interfaces:[pfx+"Collection"],methods:emptySpec});
+var absPfx=_FU+pkg+"/Abstract"+T,fuInit={"<init>()V":function(){}};
+if(T!=="Reference"){
+_R(absPfx+"Iterator",{superName:_JL+"Object",interfaces:[pfx+"Iterator"],methods:fuInit});
+_R(absPfx+"BidirectionalIterator",{superName:absPfx+"Iterator",interfaces:[pfx+"BidirectionalIterator"],methods:fuInit});
+_R(absPfx+"ListIterator",{superName:absPfx+"BidirectionalIterator",interfaces:[pfx+"ListIterator"],methods:fuInit});
+_R(absPfx+"Spliterator",{superName:_JL+"Object",interfaces:[pfx+"Spliterator"],methods:fuInit});
+_R(absPfx+"Comparator",{superName:_JL+"Object",interfaces:[pfx+"Comparator"],methods:fuInit});
+if(d!=="L"){
+(function(cd,bxD){
+var opp={};
+opp["compare"+cd]=function(a,b){return rt.invokeVirtual(this._base,"compare",cd,[b,a]);};
+opp["compare(Ljava/lang/Object;Ljava/lang/Object;)I"]=opp["compare("+bxD+bxD+")I"]=function(a,b){return rt.invokeVirtual(this._base,"compare",cd,[fuUnbox(d,b),fuUnbox(d,a)]);};
+opp["reversed()Ljava/util/Comparator;"]=opp["reversed()L"+pfx+"Comparator;"]=function(){return this._base;};
+_R(_FU+pkg+"/"+T+"Comparators$OppositeComparator",{superName:_JL+"Object",interfaces:[pfx+"Comparator",_JL+"Comparable"],methods:opp});
+})("("+d+d+")I","L"+_JL+FU_BOX[T]+";");}}
+_R(absPfx+"Collection",{superName:_JU+"AbstractCollection",interfaces:[pfx+"Collection"],methods:fuAbsCollSpec(T,pkg,d)});
+fuSkelMark(absPfx+"Collection");
 var listOfFn=function(){return fuCopyFromArgs(arrListCls,arguments);};
 _R(pfx+"List",{isInterface:true,superName:BASE_LIST,interfaces:[_JU+"List",pfx+"Collection"],methods:emptySpec,staticMethods:{of:listOfFn}});
-_R("it/unimi/dsi/fastutil/"+pkg+"/Abstract"+T+"List",{superName:BASE_LIST,interfaces:[pfx+"List",pfx+"Stack"],methods:fuListCtors});
+var absListItr=absPfx+"List$ListItr";
+_R(absListItr,{superName:_JL+"Object",interfaces:[pfx+"ListIterator"],methods:fuListItrSpec(T,d)});
+_R(absPfx+"List",{superName:_JU+"AbstractList",interfaces:[pfx+"List",pfx+"Stack",pfx+"Collection"],methods:fuAbsListSpec(T,pkg,d,absListItr)});
+fuSkelMark(absPfx+"List");
 var fuStreamToList=function(targetCls,stream){
 if(stream&&typeof stream==="object"){
 var src=Array.isArray(stream._nums)?stream._nums:(Array.isArray(stream._arr)?stream._arr:(typeof stream.toArray==="function"?(unwrapArray(stream.toArray())||[]):[]));
@@ -12820,8 +14889,10 @@ _SF(pfx+"Lists","EMPTY_LIST",emptyL);
 var setOfFn=function(){var o=fuCopyFromArgs(openSetCls,arguments);if(isRef){o._identity=true;}return o;};
 _R(pfx+"Set",{isInterface:true,superName:BASE_SET,interfaces:[_JU+"Set",pfx+"Collection"],methods:emptySpec,staticMethods:{of:setOfFn}});
 _R(pfx+"SortedSet",{isInterface:true,superName:BASE_SET,interfaces:[_JU+"SortedSet",pfx+"Set"],methods:emptySpec});
-_R("it/unimi/dsi/fastutil/"+pkg+"/Abstract"+T+"Set",{superName:BASE_SET,interfaces:[pfx+"Set"],methods:fuSetCtors});
-_R("it/unimi/dsi/fastutil/"+pkg+"/Abstract"+T+"SortedSet",{superName:BASE_SET,interfaces:[pfx+"SortedSet"],methods:fuSetCtors});
+_R(absPfx+"Set",{superName:absPfx+"Collection",interfaces:[pfx+"Set",_JL+"Cloneable"],methods:fuAbsSetSpec(T,pkg,d)});
+fuSkelMark(absPfx+"Set");
+_R(absPfx+"SortedSet",{superName:absPfx+"Set",interfaces:[pfx+"SortedSet"],methods:{"<init>()V":function(){}}});
+fuSkelMark(absPfx+"SortedSet");
 var setImpls=[openSetCls,lnkSetCls,arrSetCls,pfx+"OpenCustomHashSet",pfx+"LinkedOpenCustomHashSet",pfx+"AVLTreeSet",pfx+"RBTreeSet"];
 for(var si=0;si<setImpls.length;si++){
 _R(setImpls[si],{superName:BASE_SET,interfaces:[pfx+"Set",pfx+"SortedSet"],methods:fuSetCtors,staticMethods:{of:setOfFn}});}
@@ -12961,9 +15032,20 @@ var inFuMat=false;
 var fuPairRe=/^(?:Abstract)?(Int|Long|Float|Double|Byte|Short|Char|Object|Reference)2(Int|Long|Float|Double|Byte|Short|Char|Boolean|Object|Reference)/;
 var fuTupleRe=/^(Int|Long|Float|Double|Byte|Short|Char|Object|Reference)(Int|Long|Float|Double|Byte|Short|Char|Boolean|Object|Reference)(?:Immutable|Mutable)?Pair$/;
 var fuSingleRe=/^(?:Abstract)?(Int|Long|Float|Double|Byte|Short|Char|Boolean|Object|Reference)/;
+function fuRealOn(){
+if(!rt||typeof rt!=="object"){return false;}
+if(rt._fuReal!==undefined){return rt._fuReal===true;}
+return typeof rt._fuRealMode==="function"&&rt._fuRealMode()===true;}
+// Names the class pack holds (fastutil real): looked up on every class resolve, so remembered.
+var fuPackedNames=null;
 function materializeFastUtil(cn){
 if(inFuMat||typeof cn!=="string"||cn.length<=_FU.length||cn.charCodeAt(0)!==105||cn.indexOf(_FU)!==0){return false;}
-if(_HOP.call(_ND,cn)){return true;}
+// With fastutil's real classes in the class pack, a facade only stands in for a class the pack lacks,
+// and registering one never leaves a facade over a class the pack has.
+if(fuPackedNames!==null&&fuPackedNames.has(cn)){return false;}
+var realFu=fuRealOn();
+if(realFu&&rt._packHasClass(cn)){(fuPackedNames||(fuPackedNames=new Set())).add(cn);return false;}
+if(_HOP.call(_ND,cn)){return realFu?rt.nativeClasses.has(cn):true;}
 var rest=cn.slice(_FU.length);
 var sl=rest.indexOf("/");
 if(sl<=0){return false;}
@@ -12988,11 +15070,31 @@ if(sm){
 var si=fuTypeByName[sm[1]];
 if(si!==undefined&&FU_TYPES[si][1]===pkg){registerFuSingle(si);didReg=true;}}}}}finally{
 inFuMat=false;
+if(realFu&&didReg&&typeof rt._dropPackedFastutilFacades==="function"){rt._dropPackedFastutilFacades();}
 if(rt&&typeof rt==="object"){
 rt._deferInvalidate=prevDefer;
 if(didReg&&!prevDefer&&typeof rt._invalidateCaches==="function"){rt._invalidateCaches();}}}
 return _HOP.call(_ND,cn);}
 ctx._materializeFastUtil=materializeFastUtil;
+// The bridge's own fastutil objects (vanilla fields and results mods read). With fastutil real they are
+// real instances built through their constructors and used through invoke calls; without the class
+// pack they stay the facade's storage-backed objects.
+function fuNewReal(cls,desc,args){var k=rt.loadClass(cls);var o=rt._getAllocFn(k)();rt.invokeSpecial(o,cls,"<init>",desc||"()V",args||[]);return o;}
+ctx._fuIsReal=function(cls){return fuRealOn()&&rt._packHasClass(cls||(_FU+"ints/IntArrayList"));};
+ctx._fuNew=function(cls,facadeProps,desc,args){
+if(ctx._fuIsReal(cls)){return fuNewReal(cls,desc,args);}
+materializeFastUtil(cls);
+return _HOP.call(_ND,cls)?_O(cls,facadeProps||{_entries:[]}):null;};
+ctx._fuIntList=function(vals){
+var a=vals||[],cls=_FU+"ints/IntArrayList";
+if(ctx._fuIsReal(cls)){var l=fuNewReal(cls,"(I)V",[a.length|0]);for(var i=0;i<a.length;i++){rt.invokeVirtual(l,"add","(I)Z",[toInt(a[i])]);}return l;}
+materializeFastUtil(cls);
+return _O(cls,{_arr:a});};
+ctx._fuObjList=function(vals){
+var a=vals||[],cls=_FU+"objects/ObjectArrayList";
+if(ctx._fuIsReal(cls)){var l=fuNewReal(cls,"(I)V",[a.length|0]);for(var i=0;i<a.length;i++){rt.invokeVirtual(l,"add","(Ljava/lang/Object;)Z",[a[i]]);}return l;}
+materializeFastUtil(cls);
+return _O(cls,{_arr:a});};
 ctx.regLazyResolver(function(cn){return materializeFastUtil(cn);});
 if(rt&&rt.nativeClasses&&!rt.__bridgeFuLazyWrapped){
 rt.__bridgeFuLazyWrapped=true;
@@ -13458,7 +15560,17 @@ getClassName(){return this._className||"";},
 getMethodName(){return this._methodName||"";},
 getFileName(){return this._fileName||null;},
 getLineNumber(){return this._lineNumber|0;},
-isNativeMethod:RET_FALSE,
+getModuleName:RET_NULL,
+getModuleVersion:RET_NULL,
+getClassLoaderName:RET_NULL,
+"<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V"(_cl,_mn,_mv,c,m,f,l){
+this._className=toJsStr(c);this._methodName=toJsStr(m);this._fileName=f!=null?toJsStr(f):null;this._lineNumber=toInt(l);},
+equals(o){
+return !!o&&o.__cls===this.__cls&&o._className===this._className&&o._methodName===this._methodName&&
+(o._fileName||null)===(this._fileName||null)&&(o._lineNumber|0)===(this._lineNumber|0);},
+hashCode(){
+return (Math.imul(31,javaHashCode(rt,this._className||""))+javaHashCode(rt,this._methodName||"")+Math.imul(31,javaHashCode(rt,this._fileName||""))+(this._lineNumber|0))|0;},
+isNativeMethod(){return (this._lineNumber|0)===-2;},
 toString(){return(this._className||"")+"."+(this._methodName||"")+"("+(this._fileName||"Unknown Source")+(this._lineNumber>0?(":"+this._lineNumber):"")+")";}}});
 if(rt&&typeof rt.registerNativeClass==="function"){
 var defaultThreadStackFn=function(){
@@ -13621,7 +15733,8 @@ return(0xff000000|((r&255)<<16)|((g&255)<<8)|(b&255))|0;}}});
 function makeLoggerMethods(prefixTag){
 function emit(level,self,msg,rest){
 var name=self._logName||"mod";
-var formatted=scrubSecretText(formatSlf4j(rt,msg,rest));
+var l4Line=(typeof ctx._l4jLine==="function"&&(self._msgFactory||(msg&&typeof msg==="object"&&msg.__cls)))?ctx._l4jLine(self,msg,rest):null;
+var formatted=scrubSecretText(l4Line!=null?l4Line:formatSlf4j(rt,msg,rest));
 var line="["+prefixTag+":"+name+"] "+formatted;
 if(level==="error"||level==="fatal"){console.error(line);}
 else if(level==="warn"){console.warn(line);}
@@ -13826,7 +15939,8 @@ toString(){
 var nm=(this._obj&&this._obj.__cls)?String(this._obj.__cls).replace(/\//g,"."):"Object";
 return nm+"["+(this._parts?this._parts.join(","):"")+"]";},
 build(){return this.toString();}}});
-_R("org/apache/logging/log4j/Logger",{isInterface:true,methods:Object.assign(makeLoggerMethods("mod"),{catching:NOOP_FN})});
+_R("org/apache/logging/log4j/Logger",{isInterface:true,methods:Object.assign(makeLoggerMethods("mod"),{catching:NOOP_FN,
+getMessageFactory(){return this._msgFactory||ctx._l4jParamFactory||null;}})});
 if(rt&&typeof rt.registerNativeClass==="function"){
 var logIfEn=NOOP_FN;
 rt.registerNativeClass("org/apache/logging/log4j/core/Logger",{fallbackOnly:true,methods:{
@@ -13853,13 +15967,277 @@ rt.registerNativeClass("org/apache/logging/log4j/core/config/Configurator",{fall
 setLevel:NOOP_FN,setAllLevels:NOOP_FN,setRootLevel:NOOP_FN,reconfigure:NOOP_FN}});}
 _R("org/apache/logging/log4j/LogManager",{
 staticMethods:{
-getLogger(arg){
+getLogger(arg,factoryArg){
 var cn=arg&&(arg._internalName||arg._name);
+var fac=(factoryArg&&typeof factoryArg==="object")?factoryArg:((arg&&typeof arg==="object"&&arg.__cls&&rt&&typeof rt.isInstanceOf==="function"&&rt.isInstanceOf(arg,"org/apache/logging/log4j/message/MessageFactory"))?arg:null);
+if(fac===arg){arg=null;cn=null;}
 var n=!arg?"mod":(cn?cn.split("/").pop():toJsStr(arg));
-return _O("org/apache/logging/log4j/Logger",{_logName:n});},
+return _O("org/apache/logging/log4j/Logger",fac?{_logName:n,_msgFactory:fac}:{_logName:n});},
 "getLogger()Lorg/apache/logging/log4j/Logger;"(){return _O("org/apache/logging/log4j/Logger",{_logName:"mod"});},
 "getLogger(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;"(s){return _O("org/apache/logging/log4j/Logger",{_logName:toJsStr(s)});},
 "getLogger(Ljava/lang/Class;)Lorg/apache/logging/log4j/Logger;"(c){var cn=c&&(c._internalName||c._name);var n=cn?cn.split("/").pop():toJsStr(c);return _O("org/apache/logging/log4j/Logger",{_logName:n});}}});
+/*log4j-messages-v1*/
+// log4j-api 2.26 message classes and factories, matching the real jar line for line (see the
+// log4j half of jdk_parity_selfcheck). Loggers made with LogManager.getLogger(name, factory)
+// build each line through that factory, as log4j does.
+(function(){
+var L4M="org/apache/logging/log4j/message/";
+var MSG_I=L4M+"Message";
+var D_NEWV="(Ljava/lang/String;[Ljava/lang/Object;)Lorg/apache/logging/log4j/message/Message;";
+function isThr(o){return!!(o&&typeof o==="object"&&o.__cls&&typeof rt.isInstanceOf==="function"&&rt.isInstanceOf(o,_JL+"Throwable"));}
+function argsOf(a){if(a==null){return null;}var u=unwrapArray(a);return(Array.isArray(u)||ArrayBuffer.isView(u))?u:null;}
+function objArr(list){return makeObjectArray(rt,"Ljava/lang/Object;",list);}
+function lastThrowable(args){var u=argsOf(args);if(u&&u.length>0&&isThr(u[u.length-1])){return u[u.length-1];}return null;}
+// ParameterFormatter: placeholders are unescaped "{}"; "\\" prints one backslash, "\{" prints "{",
+// and any other escaped character keeps its backslash.
+function l4jAnalyze(p){
+var idx=[],esc=false,found=false;
+for(var i=0;i<p.length-1;i++){
+var c=p.charCodeAt(i);
+if(c===92){found=true;esc=!esc;}
+else if(esc){esc=false;}
+else if(c===123&&p.charCodeAt(i+1)===125){idx.push(i);i++;}}
+return{idx:idx,esc:found};}
+function l4jCopy(out,p,from,to,hasEsc){
+if(!hasEsc){out.push(p.slice(from,to));return;}
+var esc=false;
+for(var i=from;i<to;i++){
+var c=p.charAt(i);
+if(c==="\\"){
+if(esc){out.push("\\");esc=false;}else{esc=true;}}
+else{
+if(esc){if(c!=="{"){out.push("\\");}esc=false;}
+out.push(c);}}
+if(esc){out.push("\\");}}
+function l4jDeep(o,out,seen){
+if(o===null||o===undefined){out.push("null");return;}
+if(isJavaString(o)){out.push(toJsStr(o));return;}
+var isArr=(Array.isArray(o)||ArrayBuffer.isView(o))&&typeof o.__cls==="string"&&o.__cls.charAt(0)==="[";
+if(isArr&&o.__cls.length===2){out.push(toJsStr(rt.invokeStatic("java/util/Arrays","toString","("+o.__cls+")Ljava/lang/String;",[o])));return;}
+if(isArr){
+if(seen.has(o)){out.push("[...]");return;}
+seen.add(o);out.push("[");
+for(var i=0;i<o.length;i++){if(i){out.push(", ");}l4jDeep(o[i],out,seen);}
+out.push("]");seen.delete(o);return;}
+if(typeof o==="object"&&o.__cls&&typeof rt.isInstanceOf==="function"){
+if(rt.isInstanceOf(o,_JU+"Map")){
+if(seen.has(o)){out.push("[...]");return;}
+seen.add(o);out.push("{");
+var es=collectIterable(rt.invokeInterface(o,_JU+"Map","entrySet","()Ljava/util/Set;",[]),rt);
+for(var j=0;j<es.length;j++){
+if(j){out.push(", ");}
+l4jDeep(rt.invokeInterface(es[j],_JU+"Map$Entry","getKey","()Ljava/lang/Object;",[]),out,seen);out.push("=");
+l4jDeep(rt.invokeInterface(es[j],_JU+"Map$Entry","getValue","()Ljava/lang/Object;",[]),out,seen);}
+out.push("}");seen.delete(o);return;}
+if(rt.isInstanceOf(o,_JU+"Collection")){
+if(seen.has(o)){out.push("[...]");return;}
+seen.add(o);out.push("[");
+var it=collectIterable(o,rt);
+for(var k=0;k<it.length;k++){if(k){out.push(", ");}l4jDeep(it[k],out,seen);}
+out.push("]");seen.delete(o);return;}}
+try{out.push(javaToString(rt,o));}
+catch(eTs){
+var tcls=(eTs&&eTs.__cls)?String(eTs.__cls).replace(/\//g,"."):"java.lang.Throwable";
+var tmsg=(eTs&&eTs.detailMessage!=null)?String(eTs.detailMessage):"null";
+out.push("[!!!"+(o.__cls?String(o.__cls).replace(/\//g,"."):"Object")+"=>"+tcls+":"+tmsg+"!!!]");}}
+function l4jFormat(p,args){
+if(p==null){return "null";}
+var s=toJsStr(p);
+var a=argsOf(args);
+var an=l4jAnalyze(s);
+if(!a||an.idx.length===0){return s;}
+var out=[],from=0,n=Math.min(an.idx.length,a.length);
+for(var i=0;i<n;i++){l4jCopy(out,s,from,an.idx[i],an.esc);l4jDeep(a[i],out,new Set());from=an.idx[i]+2;}
+l4jCopy(out,s,from,s.length,an.esc);
+return out.join("");}
+function paramInit(self,p,args,thr){
+self._pattern=p==null?null:toJsStr(p);
+self._args=args==null?null:args;
+var a=argsOf(args),ph=self._pattern==null?0:l4jAnalyze(self._pattern).idx.length;
+self._thr=thr||((a&&a.length>ph&&isThr(a[a.length-1]))?a[a.length-1]:null);
+self._fmt=undefined;}
+function paramFormatted(self){if(self._fmt===undefined){self._fmt=self._pattern==null?"null":l4jFormat(self._pattern,self._args);}return self._fmt;}
+function strFormatted(self){
+if(self._fmt!==undefined){return self._fmt;}
+var p=self._pattern;
+try{self._fmt=p==null?"null":toJsStr(rt.invokeStatic(_JL+"String","format","(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",[p,self._args||objArr([])]));}
+catch(eSf){
+if(eSf&&eSf.__cls&&rt.isInstanceOf(eSf,_JU+"IllegalFormatException")){self._fmt=p;}else{throw eSf;}}
+return self._fmt;}
+function mfFormatted(self){
+if(self._fmt!==undefined){return self._fmt;}
+var p=self._pattern;
+try{self._fmt=p==null?"null":toJsStr(rt.invokeStatic("java/text/MessageFormat","format","(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",[p,self._args||objArr([])]));}
+catch(eMf){
+if(eMf&&eMf.__cls&&rt.isInstanceOf(eMf,_JU+"IllegalFormatException")){self._fmt=p;}else{throw eMf;}}
+return self._fmt;}
+// java.text.MessageFormat would find at least one "{index[,type[,style]]}" element in the pattern.
+function hasMessageFormatArgs(p){
+var inQuote=false,n=0;
+for(var i=0;i<p.length;i++){
+var c=p.charAt(i);
+if(c==="'"){if(p.charAt(i+1)==="'"){i++;}else{inQuote=!inQuote;}continue;}
+if(inQuote){continue;}
+if(c==="{"){
+var depth=1,j=i+1;
+for(;j<p.length&&depth>0;j++){var cj=p.charAt(j);if(cj==="{"){depth++;}else if(cj==="}"){depth--;}}
+if(depth>0){return false;}
+var body=p.slice(i+1,j-1),comma=body.indexOf(",");
+var num=comma<0?body:body.slice(0,comma);
+if(!/^[0-9]+$/.test(num)){return false;}
+n++;i=j-1;}
+else if(c==="}"){continue;}}
+return n>0;}
+var FMT_SPEC=/%(\d+\$)?([-#+ 0,(<]*)?(\d+)?(\.\d+)?([tT])?([a-zA-Z%])/;
+function fmtDelegate(self){
+if(self._delegate){return self._delegate;}
+var p=self._pattern==null?"":self._pattern,d;
+if(hasMessageFormatArgs(p)){d=_O(L4M+"MessageFormatMessage",{});d._pattern=self._pattern;d._args=self._args;d._thr=lastThrowable(self._args);}
+else if(FMT_SPEC.test(p)){d=_O(L4M+"StringFormattedMessage",{});d._pattern=self._pattern;d._args=self._args;d._thr=lastThrowable(self._args);}
+else{d=_O(L4M+"ParameterizedMessage",{});paramInit(d,self._pattern,self._args,self._thrExplicit||null);}
+self._delegate=d;
+return d;}
+function fmtFormatted(self){
+var d=fmtDelegate(self);
+var c=d.__cls;
+return c===L4M+"MessageFormatMessage"?mfFormatted(d):(c===L4M+"StringFormattedMessage"?strFormatted(d):paramFormatted(d));}
+_R(MSG_I,{isInterface:true,interfaces:[_JI+"Serializable"],abstractMethods:["getFormattedMessage()Ljava/lang/String;","getParameters()[Ljava/lang/Object;","getThrowable()Ljava/lang/Throwable;"],
+methods:{getFormat(){return null;}}});
+var paramMethods={
+"<init>(Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Throwable;)V"(p,a,t){paramInit(this,p,a,t||null);},
+"<init>(Ljava/lang/String;[Ljava/lang/String;Ljava/lang/Throwable;)V"(p,a,t){paramInit(this,p,a,t||null);},
+"<init>(Ljava/lang/String;[Ljava/lang/Object;)V"(p,a){paramInit(this,p,a,null);},
+"<init>(Ljava/lang/String;Ljava/lang/Object;)V"(p,a0){paramInit(this,p,objArr([a0]),null);},
+"<init>(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"(p,a0,a1){paramInit(this,p,objArr([a0,a1]),null);},
+getFormattedMessage(){return paramFormatted(this);},
+getFormat(){return this._pattern==null?null:this._pattern;},
+getParameters(){return this._args==null?null:this._args;},
+getThrowable(){return this._thr||null;},
+equals(o){
+if(o===this){return true;}
+if(!o||o.__cls!==this.__cls){return false;}
+if(this._pattern!==o._pattern){return false;}
+var a=argsOf(this._args)||[],b2=argsOf(o._args)||[];
+if(a.length!==b2.length){return false;}
+for(var i=0;i<a.length;i++){if(!javaEquals(rt,a[i],b2[i])){return false;}}
+return true;},
+hashCode(){var h=this._pattern!=null?javaStringHash(this._pattern):0;var a=argsOf(this._args);var ah=1;if(a){for(var i=0;i<a.length;i++){ah=(31*ah+(a[i]==null?0:javaHashCode(rt,a[i])))|0;}}else{ah=0;}return(31*h+ah)|0;},
+toString(){var a=argsOf(this._args);return "ParameterizedMessage[messagePattern="+this._pattern+", argCount="+(a?a.length:0)+", throwableProvided="+(this._thr!=null)+"]";}};
+_R(L4M+"ParameterizedMessage",{interfaces:[MSG_I,L4M+"StringBuilderFormattable",L4M+"ParameterVisitable"],methods:paramMethods,
+staticMethods:{
+format(p,a){return l4jFormat(p,a);},
+deepToString(o){if(o==null){return null;}var out=[];l4jDeep(o,out,new Set());return out.join("");},
+identityToString(o){if(o==null){return null;}return String(o.__cls||"java/lang/Object").replace(/\//g,".")+"@"+(getIdentityHash(o)>>>0).toString(16);},
+countArgumentPlaceholders(p){return p==null?0:l4jAnalyze(toJsStr(p)).idx.length;}},
+statics:{RECURSION_PREFIX:"[...",RECURSION_SUFFIX:"...]",ERROR_PREFIX:"[!!!",ERROR_SEPARATOR:"=>",ERROR_MSG_SEPARATOR:":",ERROR_SUFFIX:"!!!]"}});
+function simpleInit(self,m){self._msg=m==null?null:toJsStr(m);}
+_R(L4M+"SimpleMessage",{interfaces:[MSG_I,L4M+"StringBuilderFormattable",_JL+"CharSequence"],methods:{
+"<init>()V"(){simpleInit(this,"");},
+"<init>(Ljava/lang/String;)V"(m){simpleInit(this,m);},
+"<init>(Ljava/lang/CharSequence;)V"(m){simpleInit(this,m==null?null:javaToString(rt,m));},
+getFormattedMessage(){return this._msg==null?"null":this._msg;},
+getFormat(){return this._msg==null?null:this._msg;},
+getParameters(){return null;},
+getThrowable(){return null;},
+length(){return this._msg==null?0:this._msg.length;},
+charAt(i){return this._msg.charCodeAt(toInt(i));},
+subSequence(a,c){return this._msg.slice(toInt(a),toInt(c));},
+equals(o){return!!(o&&o.__cls===this.__cls&&o._msg===this._msg);},
+hashCode(){return this._msg==null?0:javaStringHash(this._msg);},
+toString(){return this._msg==null?"null":this._msg;}}});
+_R(L4M+"ObjectMessage",{interfaces:[MSG_I,L4M+"StringBuilderFormattable"],methods:{
+"<init>(Ljava/lang/Object;)V"(o){this._obj=o==null?null:o;},
+getFormattedMessage(){return javaToString(rt,this._obj);},
+getFormat(){return javaToString(rt,this._obj);},
+getParameter(){return this._obj;},
+getParameters(){return objArr([this._obj]);},
+getThrowable(){return isThr(this._obj)?this._obj:null;},
+equals(o){return!!(o&&o.__cls===this.__cls&&javaEquals(rt,this._obj,o._obj));},
+hashCode(){return this._obj==null?0:javaHashCode(rt,this._obj);},
+toString(){return javaToString(rt,this._obj);}}});
+function fmtArgsInit(self,p,args){self._pattern=p==null?null:toJsStr(p);self._args=args==null?null:args;self._thr=lastThrowable(args);self._fmt=undefined;}
+var strMethods={
+"<init>(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)V"(_loc,p,a){fmtArgsInit(this,p,a);},
+"<init>(Ljava/lang/String;[Ljava/lang/Object;)V"(p,a){fmtArgsInit(this,p,a);},
+getFormattedMessage(){return strFormatted(this);},
+getFormat(){return this._pattern;},
+getParameters(){return this._args==null?null:this._args;},
+getThrowable(){return this._thr||null;},
+toString(){return this.getFormattedMessage?strFormatted(this):"";}};
+_R(L4M+"StringFormattedMessage",{interfaces:[MSG_I],methods:strMethods});
+_R(L4M+"MessageFormatMessage",{interfaces:[MSG_I],methods:{
+"<init>(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)V"(_loc,p,a){fmtArgsInit(this,p,a);},
+"<init>(Ljava/lang/String;[Ljava/lang/Object;)V"(p,a){fmtArgsInit(this,p,a);},
+getFormattedMessage(){return mfFormatted(this);},
+getFormat(){return this._pattern;},
+getParameters(){return this._args==null?null:this._args;},
+getThrowable(){return this._thr||null;},
+toString(){return mfFormatted(this);}}});
+function fmtInit(self,p,args,thr){self._pattern=p==null?null:toJsStr(p);self._args=args==null?null:args;self._thrExplicit=thr||null;self._delegate=null;}
+_R(L4M+"FormattedMessage",{interfaces:[MSG_I],methods:{
+"<init>(Ljava/lang/String;Ljava/lang/Object;)V"(p,a0){fmtInit(this,p,objArr([a0]),null);},
+"<init>(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"(p,a0,a1){fmtInit(this,p,objArr([a0,a1]),null);},
+"<init>(Ljava/lang/String;[Ljava/lang/Object;)V"(p,a){fmtInit(this,p,a,null);},
+"<init>(Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Throwable;)V"(p,a,t){fmtInit(this,p,a,t);},
+"<init>(Ljava/util/Locale;Ljava/lang/String;Ljava/lang/Object;)V"(_l,p,a0){fmtInit(this,p,objArr([a0]),null);},
+"<init>(Ljava/util/Locale;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"(_l,p,a0,a1){fmtInit(this,p,objArr([a0,a1]),null);},
+"<init>(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)V"(_l,p,a){fmtInit(this,p,a,null);},
+"<init>(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Throwable;)V"(_l,p,a,t){fmtInit(this,p,a,t);},
+getFormattedMessage(){return fmtFormatted(this);},
+getFormat(){return this._pattern;},
+getParameters(){return this._args==null?null:this._args;},
+getThrowable(){if(this._thrExplicit){return this._thrExplicit;}fmtFormatted(this);return this._delegate&&this._delegate._thr||null;},
+toString(){return fmtFormatted(this);}}});
+// Factories. AbstractMessageFactory routes the fixed-arity forms to newMessage(String, Object...).
+_R(L4M+"MessageFactory",{isInterface:true,abstractMethods:["newMessage(Ljava/lang/Object;)Lorg/apache/logging/log4j/message/Message;","newMessage(Ljava/lang/String;)Lorg/apache/logging/log4j/message/Message;",D_NEWV.replace("(","newMessage(")]});
+var mf2Methods={};
+var fixedDescs=[];
+for(var ar=1;ar<=10;ar++){
+var d="(Ljava/lang/String;";
+for(var ai=0;ai<ar;ai++){d+="Ljava/lang/Object;";}
+d+=")Lorg/apache/logging/log4j/message/Message;";
+fixedDescs.push(d);
+(function(desc){
+mf2Methods["newMessage"+desc]=function(m){
+var rest=Array.prototype.slice.call(arguments,1);
+return rt.invokeVirtual(this,"newMessage",D_NEWV,[m,objArr(rest)]);};})(d);}
+_R(L4M+"MessageFactory2",{isInterface:true,interfaces:[L4M+"MessageFactory"],methods:mf2Methods});
+var absMethods=Object.assign({},mf2Methods,{
+"<init>()V":NOOP_FN,
+"newMessage(Ljava/lang/CharSequence;)Lorg/apache/logging/log4j/message/Message;"(m){var s=_O(L4M+"SimpleMessage",{});simpleInit(s,m==null?null:javaToString(rt,m));return s;},
+"newMessage(Ljava/lang/Object;)Lorg/apache/logging/log4j/message/Message;"(o){return _O(L4M+"ObjectMessage",{_obj:o==null?null:o});},
+"newMessage(Ljava/lang/String;)Lorg/apache/logging/log4j/message/Message;"(m){var s=_O(L4M+"SimpleMessage",{});simpleInit(s,m);return s;}});
+_R(L4M+"AbstractMessageFactory",{interfaces:[L4M+"MessageFactory2",L4M+"MessageFactory",_JI+"Serializable"],methods:absMethods});
+function factory(cls,make){
+var ms={"<init>()V":NOOP_FN};
+ms[D_NEWV.replace("(","newMessage(")]=function(m,a){return make(m,a);};
+_R(cls,{superName:L4M+"AbstractMessageFactory",interfaces:[L4M+"MessageFactory2",L4M+"MessageFactory"],methods:ms});
+var inst=_O(cls,{});
+_SF(cls,"INSTANCE",inst);
+return inst;}
+var paramFactory=factory(L4M+"ParameterizedMessageFactory",function(m,a){var o=_O(L4M+"ParameterizedMessage",{});paramInit(o,m,a,null);return o;});
+factory(L4M+"FormattedMessageFactory",function(m,a){var o=_O(L4M+"FormattedMessage",{});fmtInit(o,m,a,null);return o;});
+factory(L4M+"StringFormatterMessageFactory",function(m,a){var o=_O(L4M+"StringFormattedMessage",{});fmtArgsInit(o,m,a);return o;});
+factory(L4M+"MessageFormatMessageFactory",function(m,a){var o=_O(L4M+"MessageFormatMessage",{});fmtArgsInit(o,m,a);return o;});
+factory(L4M+"SimpleMessageFactory",function(m){var o=_O(L4M+"SimpleMessage",{});simpleInit(o,m);return o;});
+factory(L4M+"ReusableMessageFactory",function(m,a){var o=_O(L4M+"ParameterizedMessage",{});paramInit(o,m,a,null);return o;});
+ctx._l4jParamFactory=paramFactory;
+// A logger's line, built the way log4j builds it: through the logger's factory when it has one,
+// or from a Message passed directly.
+ctx._l4jLine=function(self,msg,rest){
+var mObj=null;
+if(msg&&typeof msg==="object"&&msg.__cls&&typeof rt.isInstanceOf==="function"&&rt.isInstanceOf(msg,MSG_I)){mObj=msg;}
+else if(self&&self._msgFactory&&(msg==null||isJavaString(msg))){
+var r=rest||[];
+if(r.length===1&&r[0]&&typeof r[0]==="object"&&typeof r[0].__cls==="string"&&r[0].__cls.charAt(0)==="["){r=Array.prototype.slice.call(r[0]);}
+mObj=r.length===0
+?rt.invokeVirtual(self._msgFactory,"newMessage","(Ljava/lang/String;)Lorg/apache/logging/log4j/message/Message;",[msg])
+:rt.invokeVirtual(self._msgFactory,"newMessage",D_NEWV,[msg,objArr(r)]);}
+if(!mObj){return null;}
+var text=toJsStr(rt.invokeInterface(mObj,MSG_I,"getFormattedMessage","()Ljava/lang/String;",[]));
+var thr=rt.invokeInterface(mObj,MSG_I,"getThrowable","()Ljava/lang/Throwable;",[]);
+if(thr){var tm=thr.detailMessage!=null?toJsStr(thr.detailMessage):"";text+=" ["+String(thr.__cls||"Throwable")+(tm?": "+tm:"")+"]";}
+return text;};})();
 var julLevelNames=[["OFF",2147483647],["SEVERE",1000],["WARNING",900],["INFO",800],["CONFIG",700],["FINE",500],["FINER",400],["FINEST",300],["ALL",-2147483648]];
 _R("org/apache/logging/log4j/util/Strings",{
 statics:{EMPTY:"",LINE_SEPARATOR:"\n"},
@@ -13903,6 +16281,69 @@ _R("org/apache/logging/log4j/core/LoggerContext",{methods:{start:NOOP_FN,stop:NO
 _R("org/apache/logging/log4j/core/config/Configurator",{staticMethods:{
 initialize(){return _O("org/apache/logging/log4j/core/LoggerContext",{});},
 reconfigure:NOOP_FN,setLevel:NOOP_FN,setRootLevel:NOOP_FN,setAllLevels:NOOP_FN,shutdown:NOOP_FN}});
+// log4j-core pieces mods build a log file sink from (JourneyMap's JMLogger): the page keeps logs on the
+// console, so the file appender starts and stops but writes nothing.
+var L4C="org/apache/logging/log4j/core/";
+_R(L4C+"layout/PatternLayout",{
+interfaces:[L4C+"StringLayout",L4C+"Layout"],
+methods:{
+getConversionPattern(){return this._pattern||"%m%n";},
+toSerializable(ev){var msg=ev&&typeof ev==="object"?rt.invokeInterface(ev,L4C+"LogEvent","getMessage","()Lorg/apache/logging/log4j/message/Message;",[]):null;return(msg?toJsStr(rt.invokeInterface(msg,"org/apache/logging/log4j/message/Message","getFormattedMessage","()Ljava/lang/String;",[])):"")+"\n";},
+getContentType(){return "text/plain";},
+toString(){return this._pattern||"%m%n";}},
+staticMethods:{
+createLayout(pattern){return _O(L4C+"layout/PatternLayout",{_pattern:pattern==null?"%m%n":toJsStr(pattern)});},
+createDefaultLayout(){return _O(L4C+"layout/PatternLayout",{_pattern:"%m%n"});},
+newBuilder(){return _O(L4C+"layout/PatternLayout$Builder",{_pattern:"%m%n"});}}});
+var plBuilderSelf=function(){return this;};
+_R(L4C+"layout/PatternLayout$Builder",{methods:{
+withPattern(p){this._pattern=p==null?"%m%n":toJsStr(p);return this;},
+withConfiguration:plBuilderSelf,withCharset:plBuilderSelf,withAlwaysWriteExceptions:plBuilderSelf,withNoConsoleNoAnsi:plBuilderSelf,
+withHeader:plBuilderSelf,withFooter:plBuilderSelf,withPatternSelector:plBuilderSelf,withRegexReplacement:plBuilderSelf,withDisableAnsi:plBuilderSelf,
+build(){return _O(L4C+"layout/PatternLayout",{_pattern:this._pattern||"%m%n"});}}});
+function makeFileAppender(cls,fileName,name,layout){
+return _O(cls,{_fileName:fileName==null?"":toJsStr(fileName),_name:name==null?"":toJsStr(name),_layout:layout||null,_started:false});}
+var fileAppenderMethods={
+getName(){return this._name||"";},
+getLayout(){return this._layout||null;},
+getFileName(){return this._fileName||"";},
+start(){this._started=true;},
+stop(){this._started=false;},
+isStarted:_B(function(){return!!this._started;}),
+isStopped:_B(function(){return!this._started;}),
+initialize:NOOP_FN,append:NOOP_FN,setHandler:NOOP_FN,
+getHandler(){return null;},
+ignoreExceptions:RET_TRUE};
+_R(L4C+"appender/RandomAccessFileAppender",{
+interfaces:[L4C+"Appender",L4C+"LifeCycle"],
+methods:fileAppenderMethods,
+staticMethods:{createAppender(fileName,_append,name,_flush,_buf,_ignore,layout){return makeFileAppender(L4C+"appender/RandomAccessFileAppender",fileName,name,layout);}}});
+_R(L4C+"appender/FileAppender",{
+interfaces:[L4C+"Appender",L4C+"LifeCycle"],
+methods:fileAppenderMethods,
+staticMethods:{createAppender(fileName,_append,_locking,name,_flush,_ignore,_buf,_bufSize,layout){return makeFileAppender(L4C+"appender/FileAppender",fileName,name,layout);}}});
+var logEventMethods={
+"<init>"(loggerName,marker,fqcn,level,msg,thrown){this._loggerName=loggerName;this._marker=marker||null;this._fqcn=fqcn;this._level=level;this._message=msg;this._thrown=thrown||null;this._timeMillis=Date.now();},
+getLoggerName(){return this._loggerName==null?"":this._loggerName;},
+getMarker(){return this._marker||null;},
+getLoggerFqcn(){return this._fqcn==null?null:this._fqcn;},
+getLevel(){return this._level||null;},
+getMessage(){return this._message||null;},
+getThrown(){return this._thrown||null;},
+getTimeMillis(){return makeLong(ctx,this._timeMillis||0);},
+getThreadName(){return "Render thread";},
+toImmutable(){return this;},
+getSource(){return null;},
+isEndOfBatch:RET_FALSE,isIncludeLocation:RET_FALSE};
+_R(L4C+"impl/Log4jLogEvent",{
+interfaces:[L4C+"LogEvent"],
+methods:logEventMethods,
+staticMethods:{newBuilder(){return _O(L4C+"impl/Log4jLogEvent$Builder",{});}}});
+_R(L4C+"impl/Log4jLogEvent$Builder",{methods:{
+setLoggerName(v){this._loggerName=v;return this;},setMarker(v){this._marker=v;return this;},setLoggerFqcn(v){this._fqcn=v;return this;},
+setLevel(v){this._level=v;return this;},setMessage(v){this._message=v;return this;},setThrown(v){this._thrown=v;return this;},
+setTimeMillis(){return this;},setThreadName(){return this;},setEndOfBatch(){return this;},setIncludeLocation(){return this;},
+build(){return _O(L4C+"impl/Log4jLogEvent",{_loggerName:this._loggerName,_marker:this._marker||null,_fqcn:this._fqcn,_level:this._level,_message:this._message,_thrown:this._thrown||null,_timeMillis:Date.now()});}}});
 var stdLvlInts={OFF:0,FATAL:100,ERROR:200,WARN:300,INFO:400,DEBUG:500,TRACE:600,ALL:2147483647};
 var stdLvlList=[];
 var stdLvlStatics=ctx.regEnum("org/apache/logging/log4j/spi/StandardLevel",["OFF","FATAL","ERROR","WARN","INFO","DEBUG","TRACE","ALL"],{
@@ -13948,6 +16389,66 @@ getGlobal(){return julGlobal;},
 getAnonymousLogger(){return _O(_JU+"logging/Logger",{_logName:""});}}});
 julGlobal=_O(_JU+"logging/Logger",{_logName:"global"});
 _SF(_JU+"logging/Logger","global",julGlobal);}
+/** Engine mode: what mods may know of the player's account. The engine's own account objects never cross. */
+function installEngineAccount(ctx){
+var rt=ctx.rt,engine=rt._engine,_R=ctx.regClass,_O=ctx.makeObj,_ND=ctx.nativeDefs;
+var userName=function(){return ctx.getGameState(false).username||"Player";};
+var offlineId=function(name){return _ND[_JU+"UUID"].staticMethods.nameUUIDFromBytes(VFS.encodeUtf8("OfflinePlayer:"+name));};
+var gpKey=function(p){return p._id?javaToString(rt,p._id):"";};
+_R(_CM+"authlib/GameProfile",{
+engine:true,
+methods:{
+"<init>"(id,name){this._id=id;this._name=toJsStr(name||"");},
+"<init>(Ljava/util/UUID;Ljava/lang/String;Lcom/mojang/authlib/properties/PropertyMap;)V"(id,name,props){this._id=id;this._name=toJsStr(name||"");this._props=props;},
+getId(){return this._id;},
+id(){return this._id;},
+getName(){return this._name;},
+name(){return this._name;},
+getProperties(){return this.properties();},
+properties(){return this._props||(this._props=rt.getStatic(_CM+"authlib/properties/PropertyMap","EMPTY","Lcom/mojang/authlib/properties/PropertyMap;"));},
+"equals(Ljava/lang/Object;)Z"(o){return o===this||!!(o&&o.__cls===this.__cls&&o._name===this._name&&gpKey(o)===gpKey(this));},
+"hashCode()I"(){var h=0,s=gpKey(this)+this._name;for(var i=0;i<s.length;i++){h=(Math.imul(h,31)+s.charCodeAt(i))|0;}return h;},
+"toString()Ljava/lang/String;"(){return"GameProfile[id="+gpKey(this)+", name="+this._name+"]";}}});
+// The values of a skin or cape: public data, held by mods in profiles they make themselves.
+var PM=_CM+"authlib/properties/PropertyMap",PR=_CM+"authlib/properties/Property";
+_R(PR,{
+engine:true,
+methods:{
+"<init>(Ljava/lang/String;Ljava/lang/String;)V"(n,v){this._n=n;this._v=v;this._s=null;},
+"<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"(n,v,s){this._n=n;this._v=v;this._s=s;},
+name(){return this._n;},value(){return this._v;},signature(){return this._s;},
+"hasSignature()Z"(){return this._s!=null;}}});
+var emptyMap=null;
+_R(PM,{
+engine:true,
+superName:_GC+"collect/ForwardingMultimap",
+staticFields:Object.defineProperty({},"EMPTY",{configurable:true,enumerable:true,get(){
+if(!emptyMap){
+emptyMap=_O(PM,{});
+emptyMap._map=rt.invokeStatic(_GC+"collect/ImmutableMultimap","of","()Lcom/google/common/collect/ImmutableMultimap;",[]);}
+return emptyMap;}}),
+methods:{
+"<init>()V"(){this._map=rt.invokeStatic(_GC+"collect/LinkedHashMultimap","create","()Lcom/google/common/collect/LinkedHashMultimap;",[]);},
+"<init>(Lcom/google/common/collect/Multimap;)V"(m){this._map=m;},
+"delegate()Lcom/google/common/collect/Multimap;"(){return this._map;},
+"delegate()Ljava/lang/Object;"(){return this._map;}}});
+_R(_MC+"User",{
+engine:true,
+methods:{
+getName(){return userName();},
+getProfileId(){return offlineId(userName());},
+getAccessToken(){recordAuthBlock("bridge_read","User.getAccessToken","redacted");return REDACTED_SESSION_TOKEN;},
+getSessionId(){recordAuthBlock("bridge_read","User.getSessionId","redacted");return"token:"+REDACTED_SESSION_TOKEN;},
+getXuid(){return optEmptyOf(ctx);},
+getClientId(){return optEmptyOf(ctx);}}});
+ctx._engineProfile=function(id,name){return _O(_CM+"authlib/GameProfile",{_id:id,_name:name==null?"":String(name)});};
+if(!engine){return;}
+var user=null;
+engine.answer(_MC+"Minecraft","getUser()Lnet/minecraft/client/User;",function(){return user||(user=_O(_MC+"User",{}));});
+engine.answer(_MC+"Minecraft","getProfileKeyPairManager()Lnet/minecraft/client/multiplayer/ProfileKeyPairManager;",RET_NULL);
+engine.answer(_M+"world/entity/player/Player","getGameProfile()Lcom/mojang/authlib/GameProfile;",function(r,self){
+if(!self._profile){self._profile=ctx._engineProfile(r.invokeVirtual(self,"getUUID","()Ljava/util/UUID;",[]),r.asJsString(r.invokeVirtual(self,"getPlainTextName","()Ljava/lang/String;",[])));}
+return self._profile;});}
 function installFabricAndBrigadier(ctx){var _R=ctx.regClass,_O=ctx.makeObj,_SF=ctx.setStaticField,_ND=ctx.nativeDefs,parseIdentifier=ctx.parseIdentifier;
 var rt=ctx.rt;
 ctx.regIfaces([_F+"api/ModInitializer",_F+"api/ClientModInitializer",_F+"api/DedicatedServerModInitializer",_F+"api/Environment"]);
@@ -14126,19 +16627,20 @@ var ks=Object.keys(this._custom);
 for(var i=0;i<ks.length;i++){
 entries.push([ks[i],this.getCustomValue(ks[i])]);}}
 return _O(_JU+"HashMap",{_entries:entries});}}});
+// A mod's own jar; the "minecraft" container is the game jar (vanillaFileBytes), other built-ins the file system.
+function containerRootPath(c){
+var id=(c&&c._meta&&c._meta._id)?String(c._meta._id):"";
+return(id&&(!c._isBuiltin||id==="minecraft"))?("/_modjar/"+id):"/";}
 _R(_F+"loader/api/ModContainer",{
 isInterface:true,
 methods:{
 getMetadata(){return this._meta;},
 getRootPaths(){
-var mid=(!this._isBuiltin&&this._meta&&this._meta._id)?String(this._meta._id):"";
-return _O(_JU+"ArrayList",{_arr:[_O(_JN+"file/Path",{_path:mid?("/_modjar/"+mid):"/"})]});},
+return _O(_JU+"ArrayList",{_arr:[_O(_JN+"file/Path",{_path:containerRootPath(this)})]});},
 getRootPath(){
-var mid=(!this._isBuiltin&&this._meta&&this._meta._id)?String(this._meta._id):"";
-return _O(_JN+"file/Path",{_path:mid?("/_modjar/"+mid):"/"});},
+return _O(_JN+"file/Path",{_path:containerRootPath(this)});},
 getRoot(){
-var mid=(!this._isBuiltin&&this._meta&&this._meta._id)?String(this._meta._id):"";
-return _O(_JN+"file/Path",{_path:mid?("/_modjar/"+mid):"/"});},
+return _O(_JN+"file/Path",{_path:containerRootPath(this)});},
 getContainingMod(){return optEmptyOf(ctx);},
 getContainedMods(){return _O(_JU+"ArrayList",{_arr:[]});},
 getOrigin(){return _O(_F+"loader/api/metadata/ModOrigin",{_modId:(this._meta&&this._meta._id)||"mod"});},
@@ -14158,6 +16660,7 @@ if(!this._isBuiltin&&rt&&rt._resources&&rt._resources.has(clean)){
 var raw0=rt._resources.get(clean);
 if(!raw0||!raw0.modId||!mid0||raw0.modId===mid0){
 return _O(_JN+"file/Path",{_path:(mid0?"/_modjar/"+mid0+"/":"/")+clean,_jarRes:clean});}}
+if(this._isBuiltin&&mid0==="minecraft"){return _O(_JN+"file/Path",{_path:VFS.normalize("/_modjar/minecraft/"+clean)});}
 return _O(_JN+"file/Path",{_path:VFS.normalize(clean)});},
 findPath(rel){
 var clean=toJsStr(rel).replace(/^\/+/,"");
@@ -14272,6 +16775,11 @@ return optOfVal(ctx,_O(_JN+"file/Path",{_path:base+clean,_jarResDir:clean}));}
 if(jijParent&&!isCrossModScan&&!jijDirMatch&&((rv&&rv.modId===jijParent)||(owD&&owD.has(jijParent)))&&!(ctx._fpOwnHits&&ctx._fpOwnHits.has(jijParent+"\0"+clean))){jijDirMatch=jijParent;}}}
 if(jijDirMatch){
 return optOfVal(ctx,_O(_JN+"file/Path",{_path:"/_modjar/"+jijDirMatch+"/"+clean,_jarResDir:clean}));}}}
+if(this._isBuiltin&&mid==="minecraft"){
+var vRel=clean.replace(/\/+$/,"");
+if(!vRel||vanillaFileBytes(vRel)||vanillaList(vRel+"/").length>0){
+return optOfVal(ctx,_O(_JN+"file/Path",{_path:vRel?("/_modjar/minecraft/"+vRel):"/_modjar/minecraft"}));}
+return optEmptyOf(ctx);}
 var norm=VFS.normalize(clean);
 var otherOwnsVfs=!!(ctx._modResOwners&&ctx._modResOwners.has(clean)&&mid&&!ctx._modResOwners.get(clean).has(mid));
 if(!otherOwnsVfs&&VFS.exists(norm)){return optOfVal(ctx,_O(_JN+"file/Path",{_path:norm}));}
@@ -14352,8 +16860,8 @@ newJsonConfig(){return _O("com/supermartijn642/configlib/api/IConfigBuilder",{})
 ctx._resolveEntrypointSpec=function(specStr){
 return resolveEntrypointContainerInstance({_spec:specStr,_resolved:false,_instance:null});};
 var BUILTIN_MODS=[
-{id:"minecraft",name:"Minecraft",version:"26.3",description:"Minecraft 26.3 Browser Edition"},
-{id:"java",name:"OpenJDK",version:"25",description:"minecraft-web In-Browser JVM"},
+{id:"minecraft",name:"Minecraft",version:"26.3",description:"Minecraft 26.3 Browser Edition",loader:"builtin"},
+{id:"java",name:"OpenJDK",version:"25",description:"minecraft-web In-Browser JVM",loader:"builtin"},
 {id:"fabricloader",name:"Fabric Loader",version:"0.19.5",description:"In-Browser Fabric Loader Bridge"},
 {id:"fabric",name:"Fabric API",version:"0.167.0+26.3",description:"In-Browser Fabric API Bridge"},
 {id:"fabric-api",name:"Fabric API",version:"0.167.0+26.3",description:"In-Browser Fabric API Bridge"},
@@ -14395,6 +16903,9 @@ var BUILTIN_MODS=[
 {id:"fabric-sound-api-v1",name:"Fabric Sound API",version:"1.0.0",description:""},
 {id:"fabric-dimensions-v1",name:"Fabric Dimensions",version:"4.0.0",description:""},
 {id:"fabric-transitive-access-wideners-v1",name:"Fabric Transitive Access Wideners",version:"6.3.0",description:""}];
+// With the game's own classes, Fabric API and its modules are mods like any other.
+if(rt&&rt._engine){BUILTIN_MODS=[BUILTIN_MODS[0],BUILTIN_MODS[1],{id:"fabricloader",name:"Fabric Loader",version:"0.20.0",description:"The base mod loader."},
+{id:"mixinextras",name:"MixinExtras",version:"0.5.5",description:""}];}
 function maybeEnableNativeLodForMod(modId){
 var lid=String(modId||"").toLowerCase();
 if(lid!=="distanthorizons"&&lid!=="distant_horizons"&&lid!=="bobby"){return false;}
@@ -14417,11 +16928,11 @@ ctx._maybeEnableNativeLodForMod=maybeEnableNativeLodForMod;
 function getModContainersCache(){
 var rtCount=rt&&rt.mods?(typeof rt.mods.size==="number"?rt.mods.size:(Array.isArray(rt.mods)?rt.mods.length:Object.keys(rt.mods).length)):0;
 var rtEpoch=rt&&typeof rt._modsEpoch==="number"?rt._modsEpoch:0;
-var tr=root.EaglerJvmTranslator;
+var tr=rt&&rt._engine?null:root.EaglerJvmTranslator;
 var hasTrList=!!(tr&&typeof tr.listTranslatedMods==="function");
 var hasTrEpoch=!!(tr&&typeof tr.getModsEpoch==="function");
 var trEpoch=hasTrEpoch?(tr.getModsEpoch()|0):-1;
-var em=ctx.eagler();
+var em=rt&&rt._engine?null:ctx.eagler();
 var hasEmList=!!(em&&typeof em.list==="function");
 var hasEmEpoch=!!(em&&typeof em._modListEpoch==="number");
 var emEpoch=hasEmEpoch?(em._modListEpoch|0):-1;
@@ -14453,7 +16964,10 @@ _contact:(m.contact&&typeof m.contact==="object")?m.contact:null,
 _license:m.license||null,
 _provides:Array.isArray(m.provides)?m.provides:null,
 _depends:(m.depends&&typeof m.depends==="object")?m.depends:null,
-_breaks:(m.breaks&&typeof m.breaks==="object")?m.breaks:null,
+_breaks:(m.breaks&&typeof m.breaks==="object")?m.breaks:null,/*fabric-dep-kinds-v1*/
+_recommends:(m.recommends&&typeof m.recommends==="object")?m.recommends:null,
+_suggests:(m.suggests&&typeof m.suggests==="object")?m.suggests:null,
+_conflicts:(m.conflicts&&typeof m.conflicts==="object")?m.conflicts:null,
 _icon:m.icon||null,
 _custom:(m.custom&&typeof m.custom==="object")?m.custom:null});
 var container=_O(_F+"loader/impl/ModContainerImpl",{_meta:meta,_isBuiltin:!!isBuiltin});
@@ -14478,6 +16992,7 @@ ctx._modContainerCache={list:out,byId:byId};
 ctx._modContainerCacheKey=key;
 return ctx._modContainerCache;}
 function collectAllModContainers(){return getModContainersCache().list.slice();}
+ctx._modContainer=function(id){return getModContainersCache().byId[String(id||"")]||null;};
 ctx.isModIdLoaded=function(id){return!!getModContainersCache().byId[String(id||"")];};
 ctx._queriedEntrypointKeys=Object.create(null);
 ctx._invokedCustomEntrypoints=Object.create(null);
@@ -14552,7 +17067,9 @@ var flMethods={
 isModLoaded:_B(function(id){
 return!!getModContainersCache().byId[toJsStr(id)];}),
 getConfigDir(){VFS.mkdirs("/config");return _O(_JN+"file/Path",{_path:"/config"});},
+getConfigDirectory(){VFS.mkdirs("/config");return _O(_JI+"File",{_path:"/config"});},
 getGameDir(){return _O(_JN+"file/Path",{_path:"/"});},
+getGameDirectory(){return _O(_JI+"File",{_path:"/"});},
 getAllMods(){return _O(_JU+"ArrayList",{_arr:collectAllModContainers()});},
 getModContainer(id){
 var found=getModContainersCache().byId[toJsStr(id)];
@@ -14654,11 +17171,14 @@ statics:{INSTANCE:fabricLoaderImplSingleton},
 methods:flMethods,
 staticMethods:{
 getInstance(){return fabricLoaderImplSingleton;}}});
+// On the game's own classes the real Fabric API and the real brigadier do the rest.
+if(rt._engine){return;}
 function extractListenerClassName(typeObj){
 if(!typeObj){return null;}
 if(typeof typeObj==="string"){return typeObj.replace(/\./g,"/");}
 var raw=typeObj._internalName||typeObj._name||typeObj.name||null;
 return raw?String(raw).replace(/\./g,"/"):null;}
+ctx._createFabricEvent=function(a,b,c,d,e){return createFabricEvent(a,b,c,d,e);};
 function createFabricEvent(onReg,invokerFactory,listenerType,emptyInvoker,isModCreated){
 var ev=_O(_FA+"event/Event",{
 _listeners:[],
@@ -15096,9 +17616,11 @@ InputState.registeredMappings.push(km);
 if(ctx){ctx._hookEpoch=((ctx._hookEpoch|0)+1)|0;}}}
 InputState.attachDomListeners();
 return km;}
+// KeyBindingHelper.getBoundKeyOf: the mapping's bound key (its key field), which follows rebinding.
 function getModBoundKey(km){
-return km&&typeof km.getDefaultKey==="function"?km.getDefaultKey()
-:_O(_B3+"platform/InputConstants$Key",{_type:"KEYSYM",_code:km?(km._keyCode|0):-1});}
+if(km==null){throw rt.makeException(_JL+"NullPointerException",null);}
+try{var bk=rt.getField(km,_MC+"KeyMapping","key","Lcom/mojang/blaze3d/platform/InputConstants$Key;");if(bk){return bk;}}catch(_eBk){}
+return typeof km.getDefaultKey==="function"?km.getDefaultKey():null;}
 var kbhStatics={};
 addOverloads(kbhStatics,registerModKeyMapping,["registerKeyBinding","registerKeyMapping"]);
 kbhStatics.getBoundKeyOf=getModBoundKey;
@@ -15313,7 +17835,7 @@ var rkBase=(reg&&reg._key)?reg._key:ctx.makeResourceKey("minecraft:root","minecr
 var mkRef=function(ek,ev){
 var idObj=(ek&&ek._ns!==undefined)?ek:_O(_MRES+"Identifier",{_ns:"minecraft",_path:String(ek||"unknown")});
 var rk=ctx.makeResourceKey(rkBase._id||rkBase,idObj);
-return _O(_MO+"Holder$Reference",{_id:idObj,_key:rk,_val:ev});};
+return ctx.internHolderRef({_id:idObj,_key:rk,_val:ev});};
 var m=reg._map,es=(m&&m._entries)?m._entries.slice():[];
 for(var i=0;i<es.length;i++){
 var e=es[i],ek=Array.isArray(e)?e[0]:e._key,ev=Array.isArray(e)?e[1]:e._val;
@@ -16211,7 +18733,8 @@ var ownerId=(rt&&rt.currentModId)||"__fabric_srvnet__";
 var inv=compileFastCallbackInvoker(rt,l,["onPlayReady","accept"],null,3);
 registerHookOn(ctx,ownerId,"serverPlayerJoin",function(ev){
 var srv=resolveTargetLiveObject(ctx,_MS+"MinecraftServer");
-var h=(ev&&ev.handler)||_O(_MS+"network/ServerGamePacketListenerImpl",{_player:getServerPlayerInstance(ctx),_server:srv});
+var spJ=getServerPlayerInstance(ctx);
+var h=(ev&&ev.handler)||(spJ&&spJ.connection)||_O(_MS+"network/ServerGamePacketListenerImpl",{_player:spJ,_server:srv});
 var snd=(ev&&ev.sender)||_O(_FA+"networking/v1/PacketSender",{_isClient:false});
 inv(h,snd,srv);});});
 var srvPlayDiscEv=createFabricEvent(function(l){
@@ -16220,7 +18743,8 @@ var ownerId=(rt&&rt.currentModId)||"__fabric_srvnet__";
 var inv=compileFastCallbackInvoker(rt,l,["onPlayDisconnect","accept"],null,2);
 registerHookOn(ctx,ownerId,ctx._envSide==="SERVER"?"serverPlayerLeave":"worldLeave",function(ev){
 var srv=resolveTargetLiveObject(ctx,_MS+"MinecraftServer");
-var h=(ev&&ev.handler)||_O(_MS+"network/ServerGamePacketListenerImpl",{_player:getServerPlayerInstance(ctx),_server:srv});
+var spL=getServerPlayerInstance(ctx);
+var h=(ev&&ev.handler)||(spL&&spL.connection)||_O(_MS+"network/ServerGamePacketListenerImpl",{_player:spL,_server:srv});
 inv(h,srv);});});
 _R(_FA+"networking/v1/ServerPlayConnectionEvents",{statics:{INIT:srvPlayJoinEv,JOIN:srvPlayJoinEv,DISCONNECT:srvPlayDiscEv}});
 _R(_FC+"rendering/v1/ClientTooltipComponentCallback",{isInterface:true,statics:{EVENT:noopFabricEv}});
@@ -17665,8 +20189,44 @@ var raw=String(ev.message||"");
 if(raw.charAt(0)==="/"&&ctx.tryExecuteClientCommand(raw)){
 ev.cancelled=true;}});
 ctx._unregCmdHook=function(){u1();u2();};}
+// CommandDispatcher.findAmbiguities: Brigadier's CommandNode walk. Each child's examples are tried
+// against every sibling; matches go to the consumer with the parent, child and sibling nodes.
+function brigExamplesOf(n){
+if(!n){return [];}
+if(n._nodeKind==="literal"){return [toJsStr(n._literal)];}
+var t=n._argType;
+if(!t){return [];}
+try{return collectIterable(rt.invokeInterface(t,_CM+"brigadier/arguments/ArgumentType","getExamples","()Ljava/util/Collection;",[]),rt).map(toJsStr);}
+catch(_eEx){return [];}}
+function brigIsValidInput(n,input){
+if(!n){return false;}
+if(n._nodeKind==="literal"){var lit=toJsStr(n._literal);return input===lit||input.indexOf(lit+" ")===0;}
+var t=n._argType;
+if(!t){return false;}
+try{
+var rd=rt.newInstance(_CM+"brigadier/StringReader",[input]);
+rt.invokeInterface(t,_CM+"brigadier/arguments/ArgumentType","parse","(Lcom/mojang/brigadier/StringReader;)Ljava/lang/Object;",[rd]);
+var canRead=toBool(rt.invokeVirtual(rd,"canRead","()Z",[]));
+return !canRead||toJsStr(String.fromCharCode(toInt(rt.invokeVirtual(rd,"peek","()C",[]))))===" ";}
+catch(_eVi){return false;}}
+function brigFindAmbiguities(parent,kids,consumer,seen){
+if(!kids||kids.length===0){return;}
+for(var ci=0;ci<kids.length;ci++){
+var child=kids[ci];
+for(var si=0;si<kids.length;si++){
+var sib=kids[si];
+if(sib===child){continue;}
+var ex=brigExamplesOf(child),hits=[];
+for(var ei=0;ei<ex.length;ei++){if(brigIsValidInput(sib,ex[ei])&&hits.indexOf(ex[ei])<0){hits.push(ex[ei]);}}
+if(hits.length>0){
+invokeJavaCallback(rt,consumer,"ambiguous","(Lcom/mojang/brigadier/tree/CommandNode;Lcom/mojang/brigadier/tree/CommandNode;Lcom/mojang/brigadier/tree/CommandNode;Ljava/util/Collection;)V",[parent,child,sib,makeJavaSet(ctx,hits)]);}}
+if(!seen.has(child)){seen.add(child);brigFindAmbiguities(child,child._children||[],consumer,seen);}}}
 var dispatcherMethods={
 "<init>"(){this._roots=[];},
+findAmbiguities(consumer){
+if(!consumer){throw rt.makeException(_JL+"NullPointerException",null);}
+var root=dispatcherMethods.getRoot.call(this);
+brigFindAmbiguities(root,this._roots||[],consumer,new Set());},
 getRoot(){
 if(!this._rootNode){this._rootNode=_O(_CM+"brigadier/tree/RootCommandNode",{_roots:this._roots||[]});}
 this._rootNode._roots=this._roots||[];
@@ -21117,7 +23677,7 @@ value(){return this.get();},
 getHolder(){
 var v=this.get();
 if(v==null&&!this._id){return optEmptyOf(ctx);}
-if(!this._holderRef){this._holderRef=_O(_MO+"Holder$Reference",{_key:this.getKey(),_val:v});}
+if(!this._holderRef){this._holderRef=ctx.internHolderRef({_key:this.getKey(),_val:v});}
 else if(v!==undefined){this._holderRef._val=v;}
 return optOfVal(ctx,this._holderRef);},
 getId(){return this._id||null;},
@@ -22350,8 +24910,9 @@ if(!_ND[_ML+"levelgen/NoiseRouter"]){rt.loadClass(_ML+"levelgen/NoiseRouter");}
 var ngsC=ctx._dfu?ctx._dfu.makeCodec(function(){return ctx._dfu.drOk(_O(cn,{}));},function(){return ctx._dfu.drOk(_O(_GJ+"JsonObject",{_props:Object.create(null)}));}):_O(_CS+"Codec",{});
 _R(cn,{
 statics:{CODEC:ngsC,DIRECT_CODEC:ngsC},
-fields:{noiseRouter:{get(){return this._noiseRouter||(this._noiseRouter=_O(_ML+"levelgen/NoiseRouter",{}));},set(v){this._noiseRouter=v;}}},
-methods:{"<init>":NOOP,noiseRouter(){return this._noiseRouter||(this._noiseRouter=_O(_ML+"levelgen/NoiseRouter",{}));},seaLevel(){return 63;},disableMobGeneration:RET_0,aquifersEnabled:RET_1,aquifers:RET_1,oreVeinsEnabled:RET_1,useLegacyRandomSource:RET_0}});
+fields:{noiseRouter:{get(){return this._noiseRouter||(this._noiseRouter=_O(_ML+"levelgen/NoiseRouter",{}));},set(v){this._noiseRouter=v;}},
+aquifers:{get(){return this._aquifers!==undefined?this._aquifers:optEmptyOf(ctx);},set(v){this._aquifers=v;}}},
+methods:{"<init>":NOOP,noiseRouter(){return this._noiseRouter||(this._noiseRouter=_O(_ML+"levelgen/NoiseRouter",{}));},seaLevel(){return 63;},disableMobGeneration:RET_0,aquifersEnabled:RET_1,aquifers(){return this._aquifers!==undefined?this._aquifers:optEmptyOf(ctx);},oreVeinsEnabled:RET_1,useLegacyRandomSource:RET_0}});
 _SF(cn,"CODEC",ngsC);_SF(cn,"DIRECT_CODEC",ngsC);
 return true;}
 if(cn==="net/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings"){
@@ -22367,14 +24928,25 @@ _R(cn,{statics:{CODEC:jC,DEFAULT_DIMENSION_PADDING:jDp,DEFAULT_LIQUID_SETTINGS:j
 _SF(cn,"CODEC",jC);_SF(cn,"DEFAULT_DIMENSION_PADDING",jDp);_SF(cn,"DEFAULT_LIQUID_SETTINGS",jLs);
 return true;}
 if(cn==="net/minecraft/world/timeline/Timeline"){
+var timelineTotalTicks=function(cm){
+if(typeof cm==="number"||typeof cm==="bigint"){return Number(cm);}
+if(cm&&typeof cm==="object"){try{return Number(rt.invokeInterface(cm,_MW+"clock/ClockManager","getTotalTicks","(Lnet/minecraft/core/Holder;)J",[null]));}catch(_eTt){}}
+if(ctx._clockTotalTicks!==undefined){return Number(ctx._clockTotalTicks);}
+var tlSt=ctx.getGameState(false);
+return Number((tlSt&&tlSt.world&&tlSt.world.gameTime)||0);};
 var tlC=ctx._dfu?ctx._dfu.makeCodec(function(){return ctx._dfu.drOk(_O(cn,{_periodTicks:24000}));},function(){return ctx._dfu.drOk(_O(_GJ+"JsonObject",{_props:Object.create(null)}));}):_O(_CS+"Codec",{});
 _R(cn,{
 statics:{CODEC:tlC,DIRECT_CODEC:tlC,HOLDER_CODEC:tlC},
 methods:{
 "<init>":NOOP,
 periodTicks(){return optOfVal(ctx,ctx._boxInt(this._periodTicks||24000));},
-getPeriodCount(t){var p=this._periodTicks||24000;return Math.floor(toNum(t)/p)|0;},
-getCurrentTicks(t){var p=this._periodTicks||24000;var m=toNum(t)%p;return Math.floor(m<0?m+p:m)|0;}}});
+getTotalTicks(cm){return makeLong(ctx,timelineTotalTicks(cm));},
+getPeriodCount(cm){var p=this._periodTicks||24000;return Math.floor(timelineTotalTicks(cm)/p)|0;},
+getCurrentTicks(cm){var p=this._periodTicks||24000;var m=timelineTotalTicks(cm)%p;return makeLong(ctx,Math.floor(m<0?m+p:m));},
+clock(){return this._clock||null;},
+registerTimeMarkers:NOOP_FN,
+attributes(){return makeJavaSet(ctx,this._attrs||[]);},
+createTrackSampler(){return null;}}});
 _SF(cn,"CODEC",tlC);_SF(cn,"DIRECT_CODEC",tlC);_SF(cn,"HOLDER_CODEC",tlC);
 return true;}
 if(cn==="net/minecraft/world/level/biome/BiomeSource"||
@@ -24631,6 +27203,15 @@ withInsertion(ins){return styleMethods._cloneStyle.call(this,{_insertion:ins==nu
 withFont(f){return styleMethods._cloneStyle.call(this,{_font:f||null});},
 getColor(){return this._color!=null?_O(_MN+"chat/TextColor",{_val:toInt(this._color)&0xffffff}):null;},
 getFont(){return this._font||parseIdentifier("minecraft:default");},
+"getFont()Lnet/minecraft/network/chat/FontDescription;"(){
+var f=this._font;
+if(f&&typeof f==="object"&&typeof f.__cls==="string"&&f.__cls.indexOf("FontDescription")>=0){return f;}
+var fid=f||parseIdentifier("minecraft:default");
+var key=javaToString(rt,fid);
+var fc=ctx._fontDescCache||(ctx._fontDescCache=Object.create(null));
+if(fc[key]){return fc[key];}
+var fdc=_MN+"chat/FontDescription$Resource";
+try{var fd=rt.newInstance(fdc);rt.invokeSpecial(fd,fdc,"<init>","(Lnet/minecraft/resources/Identifier;)V",[fid]);fc[key]=fd;return fd;}catch(_eFd){return null;}},
 getShadowColor(){return this._shadowColor!=null?_ND[_JL+"Integer"].staticMethods.valueOf(this._shadowColor|0):null;},
 getClickEvent(){return this._clickEvent||null;},
 getHoverEvent(){return this._hoverEvent||null;},
@@ -25141,11 +27722,29 @@ if(!codec){return drOk(prefix!=null?prefix:_O(_GJ+"JsonObject",{_props:Object.cr
 if(typeof codec._encodeFn==="function"){return codec._encodeFn(val,ops,prefix);}
 try{
 return rt.invokeInterface(codec,_CS+"Codec","encode","(Ljava/lang/Object;Lcom/mojang/serialization/DynamicOps;Ljava/lang/Object;)Lcom/mojang/serialization/DataResult;",[val,ops,prefix]);}catch(_eEc){return drOk(prefix!=null?prefix:_O(_GJ+"JsonObject",{_props:Object.create(null)}));}}
+// A bridge encoder may answer a bare JS string/number/boolean; DynamicOps values must come from the
+// ops (JsonOps wants a JsonPrimitive, NbtOps a tag), or Gson's adapters meet a String in the tree.
+function dfuOpsFromRaw(ops,v){
+var t=typeof v,r=null;
+if(t==="string"){r=tryDfuOpsCall(ops,"createString","(Ljava/lang/String;)Ljava/lang/Object;",[v]);}
+else if(t==="boolean"){r=tryDfuOpsCall(ops,"createBoolean","(Z)Ljava/lang/Object;",[v?1:0]);}
+else if(t==="number"){
+r=(Number.isInteger(v)&&v>=-2147483648&&v<=2147483647)
+?tryDfuOpsCall(ops,"createInt","(I)Ljava/lang/Object;",[v|0])
+:tryDfuOpsCall(ops,"createDouble","(D)Ljava/lang/Object;",[v]);}
+return r!=null?r:v;}
+function dfuNormEncoded(dr,ops){
+if(ops&&dr&&!dr._isError&&dr._val!=null){
+var t=typeof dr._val;
+if(t==="string"||t==="number"||t==="boolean"){
+var cv=dfuOpsFromRaw(ops,dr._val);
+if(cv!==dr._val){return drOk(cv);}}}
+return dr;}
 function makeBridgeCodec(decodeFn,encodeFn,clsName){
 return{
 __cls:clsName||_CS+"Codec",
 _decodeFn:decodeFn,
-_encodeFn:encodeFn||function(_v,_ops,prefix){
+_encodeFn:encodeFn?function(v,ops,prefix){return dfuNormEncoded(encodeFn.call(this,v,ops,prefix),ops);}:function(_v,_ops,prefix){
 return drOk(prefix!=null?prefix:_O(_GJ+"JsonObject",{_props:Object.create(null)}));}};}
 function makeBridgeMapCodec(decodeMapFn,encodeMapFn){
 return{
@@ -25591,7 +28190,7 @@ _R(_MO+"IdMapper",{
 interfaces:[_JL+"Iterable"],
 fields:{
 nextId:{get(){return this._nextId!==undefined?(this._nextId|0):((this._arr||[]).length|0);},set(v){this._nextId=toInt(v);}},
-tToId:{get(){if(!this._tToIdMap){if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"objects/Reference2IntOpenHashMap");}this._tToIdMap=_ND[_FU+"objects/Reference2IntOpenHashMap"]?_O(_FU+"objects/Reference2IntOpenHashMap",{_entries:[],_identity:true}):makeJavaMap(ctx);}return this._tToIdMap;},set(v){this._tToIdMap=v;}},
+tToId:{get(){if(!this._tToIdMap){this._tToIdMap=ctx._fuNew(_FU+"objects/Reference2IntOpenHashMap",{_entries:[],_identity:true})||makeJavaMap(ctx);}return this._tToIdMap;},set(v){this._tToIdMap=v;}},
 idToT:{get(){return this._idToTList||(this._idToTList=makeJavaList(ctx,this._arr||[]));},set(v){this._idToTList=v;}}},
 methods:{
 "<init>"(){this._arr=[];this._ids=new Map();},
@@ -25636,11 +28235,14 @@ var hex=s.charAt(0)==="#"?s.slice(1):s;
 var n=parseInt(hex,16);
 return drOk(_O(_MN+"chat/TextColor",{_val:isNaN(n)?0xffffff:(n&0xffffff)}));},
 function(val){
-var rgb=(val&&typeof val._val==="number")?(val._val&0xffffff):0xffffff;
-return drOk("#"+rgb.toString(16).padStart(6,"0"));});
+// TextColor.serialize: the legacy name for named colours, else String.format("#%06X", value).
+if(val&&val._name){return drOk(String(val._name));}
+var rgb=(val&&typeof val._val==="number")?(val._val&0xffffff):((val&&typeof val._rgb==="number")?(val._rgb&0xffffff):0xffffff);
+return drOk("#"+rgb.toString(16).toUpperCase().padStart(6,"0"));});
 textColorStatics.CODEC=textColorCodec;
 _SF(_MN+"chat/TextColor","CODEC",textColorCodec);
 var mobCatStatics=ctx.regEnum(_ME+"MobCategory",["MONSTER","CREATURE","AMBIENT","AXOLOTLS","UNDERGROUND_WATER_CREATURE","WATER_CREATURE","WATER_AMBIENT","MISC"],{
+sr:true,
 methods:{getName(){return(this._enumName||"misc").toLowerCase();},getMaxInstancesPerChunk(){return 70;},isFriendly:_B(function(){return this._enumName!=="MONSTER";}),isPersistent:_B(function(){return this._enumName!=="MONSTER"&&this._enumName!=="AMBIENT";}),getDespawnDistance(){return 128;},getNoDespawnDistance(){return 32;}}});
 var eqTypeStatics=ctx.regEnum(_ME+"EquipmentSlot$Type",["HAND","HUMANOID_ARMOR","ANIMAL_ARMOR","SADDLE"],{});
 var eqSlotTypeMap={MAINHAND:eqTypeStatics.HAND,OFFHAND:eqTypeStatics.HAND,FEET:eqTypeStatics.HUMANOID_ARMOR,LEGS:eqTypeStatics.HUMANOID_ARMOR,CHEST:eqTypeStatics.HUMANOID_ARMOR,HEAD:eqTypeStatics.HUMANOID_ARMOR,BODY:eqTypeStatics.ANIMAL_ARMOR,SADDLE:eqTypeStatics.SADDLE};
@@ -25788,7 +28390,7 @@ _R(_MR+"fog/environment/FogEnvironment",{
 methods:{
 isApplicable:RET_FALSE,
 setupFog:NOOP_FN,
-getBaseColor:RET_ZERO,
+getBaseColor(){return _O("org/joml/Vector3f",{x:0,y:0,z:0});},
 getModifiedDarkness:RET_ZERO,
 providesColor:RET_FALSE,
 onNotApplicable:NOOP_FN}});
@@ -25980,6 +28582,7 @@ values(){return makeObjectArray(rt,"Lnet/minecraft/core/Direction;",dirList);},
 byName(name){if(name==null){return null;}var k=toJsStr(name).toUpperCase();return dirStatics[k]||null;},
 stream(){return _O(_JU+"stream/Stream",{_arr:dirList.slice()});},
 from3DDataValue(v){return dirList[((toInt(v)%6)+6)%6]||dirList[0];},
+fromYRot(yRot){return _ND[_MO+"Direction"].staticMethods.from2DDataValue(Math.floor(toNum(yRot)/90+0.5)&3);},
 from2DDataValue(v){
 var idx=((toInt(v)%4)+4)%4;
 return idx===0?dirStatics.SOUTH:(idx===1?dirStatics.WEST:(idx===2?dirStatics.NORTH:dirStatics.EAST));},
@@ -26142,8 +28745,22 @@ if(uName==="MINUTES"){return n*60000;}
 if(uName==="HOURS"){return n*3600000;}
 if(uName==="DAYS"){return n*86400000;}}
 return n;}
+/*guava-removal-v1*/
+// Guava calls the builder's RemovalListener for every entry that leaves the cache, with the cause:
+// EXPLICIT (invalidate), REPLACED (put over a value), EXPIRED and SIZE (evictions).
+function guavaRemovalCause(name){
+var d=_ND[_GC+"cache/RemovalCause"];
+return(d&&d.statics&&d.statics[name])||null;}
+function guavaNotifyRemoval(self,k,v,causeName){
+var l=self&&self._removalListener;
+if(!l||v===null||v===undefined){return;}
+var n=_O(_GC+"cache/RemovalNotification",{_key:k,_value:v,_cause:guavaRemovalCause(causeName)});
+try{invokeJavaCallback(rt,l,"onRemoval","(Lcom/google/common/cache/RemovalNotification;)V",[n]);}
+catch(eRl){logHookErrorOnce(ctx,"guavaRemovalListener","",eRl);}}
 function guavaCacheMap(self){
 return self._map||(self._map=_O(_JU+"LinkedHashMap",{_entries:[]}));}
+// Slots 3 and 4 of a pair belong to the map's hash/index and Map.Entry view.
+// Keep eviction data independent of both, even after asMap().entrySet().
 function guavaCachePrune(self,now){
 var m=self._map;
 if(!m||!m._entries||m._entries.length===0){return;}
@@ -26155,68 +28772,112 @@ self._lastPruneMs=now;
 var es=m._entries;
 for(var i=es.length-1;i>=0;i--){
 var e=es[i];
-var t=e[3];
+var t=e._cacheTime;
 if(t!==undefined&&(now-t)>expMs){
-ctx._mapDeleteEntry(m,e[0],e);}}}}
+ctx._mapDeleteEntry(m,e[0],e);
+guavaNotifyRemoval(self,e[0],e[1],"EXPIRED");}}}}
 var maxSz=self._maxSize|0;
 if(maxSz>0){
+/*guava-cache-v2*/
+// Size eviction is least-recently-used: reads and writes stamp an access tick on the entry.
 while(m._entries.length>maxSz){
-var oldest=m._entries[0];
-ctx._mapDeleteEntry(m,oldest[0],oldest);}}}
+var es2=m._entries,lru=es2[0],lruT=lru._cacheAccess||0;
+for(var li=1;li<es2.length;li++){var tli=es2[li]._cacheAccess||0;if(tli<lruT){lru=es2[li];lruT=tli;}}
+ctx._mapDeleteEntry(m,lru[0],lru);
+guavaNotifyRemoval(self,lru[0],lru[1],"SIZE");}}}
 function guavaCacheGetIfPresent(self,k){
 var m=guavaCacheMap(self);
 var e=ctx._mapFindEntry(m,k);
 if(!e){return null;}
 if((self._expireMs|0)>0){
-var t=e[3];
+var t=e._cacheTime;
 if(t!==undefined){
 var now=Date.now();
 if((now-t)>self._expireMs){
 ctx._mapDeleteEntry(m,e[0],e);
+guavaNotifyRemoval(self,e[0],e[1],"EXPIRED");
 return null;}
-if(self._expireOnAccess){e[3]=now;}}}
+if(self._expireOnAccess){e._cacheTime=now;}}}
+if((self._maxSize|0)>0){e._cacheAccess=self._accTick=(self._accTick||0)+1;}
 return e[1]!==undefined?e[1]:null;}
 function guavaCachePut(self,k,v){
 var m=guavaCacheMap(self);
 var hm=_ND[_JU+"LinkedHashMap"].methods;
+var prevE=ctx._mapFindEntry(m,k);
+var prevV=prevE?prevE[1]:null;
 hm.put.call(m,k,v);
+if(prevE&&prevV!==null&&prevV!==undefined){guavaNotifyRemoval(self,k,prevV,"REPLACED");}
 var now=(self._expireMs|0)>0?Date.now():0;
-if(now>0){
+if(now>0||(self._maxSize|0)>0){
 var e=ctx._mapFindEntry(m,k);
-if(e){e[3]=now;}}
+if(e){if(now>0){e._cacheTime=now;}if((self._maxSize|0)>0){e._cacheAccess=self._accTick=(self._accTick||0)+1;}}}
 if((self._maxSize|0)>0||now>0){guavaCachePrune(self,now);}}
-function guavaCacheLoad(self,k,callable){
+// Guava wraps loader failures: get() throws ExecutionException for checked exceptions and
+// UncheckedExecutionException for unchecked ones; getUnchecked() turns both into
+// UncheckedExecutionException; Errors become ExecutionError. A null result is an
+// InvalidCacheLoadException, and a failed load leaves nothing cached.
+function guavaThrowableOf(e){
+if(e&&typeof e==="object"&&e.__cls){return e;}
+return(rt&&typeof rt.wrapException==="function")?rt.wrapException(e):e;}
+function guavaWrapped(cls,cause){
+var ex=rt.makeException(cls,cause==null?null:javaToString(rt,cause));
+ex.cause=cause||null;
+return ex;}
+function guavaCacheLoad(self,k,callable,unchecked){
+if(k==null){throw rt.makeException(_JL+"NullPointerException",null);}
 var existing=guavaCacheGetIfPresent(self,k);
 if(existing!==null&&existing!==undefined){return existing;}
 var loaded=null;
+try{
 if(callable){
 loaded=invokeJavaCallback(rt,callable,"call","()Ljava/lang/Object;",[]);}else if(self._loader){
 if(self._loader._fn){
 loaded=invokeJavaCallback(rt,self._loader._fn,"apply",_DOO,[k]);}else if(self._loader._sup){
 loaded=invokeJavaCallback(rt,self._loader._sup,"get","()Ljava/lang/Object;",[]);}else if(rt&&typeof rt.invokeVirtual==="function"){
-loaded=rt.invokeVirtual(self._loader,"load",_DOO,[k]);}}
-if(loaded!==null&&loaded!==undefined){
-guavaCachePut(self,k,loaded);}
+loaded=rt.invokeVirtual(self._loader,"load",_DOO,[k]);}}}
+catch(eLoad){
+// Background-thread yields and the step limit pass through untouched.
+if(eLoad&&(eLoad.__bgYield||eLoad.__jvmStepLimit)){throw eLoad;}
+var thr=guavaThrowableOf(eLoad);
+if(!thr||typeof thr!=="object"||!thr.__cls||typeof rt.isInstanceOf!=="function"){throw eLoad;}
+if(rt.isInstanceOf(thr,_JL+"Error")){throw guavaWrapped(_GC+"util/concurrent/ExecutionError",thr);}
+if(!unchecked&&!rt.isInstanceOf(thr,_JL+"RuntimeException")){throw guavaWrapped(_JUC+"ExecutionException",thr);}
+throw guavaWrapped(_GC+"util/concurrent/UncheckedExecutionException",thr);}
+if(loaded===null||loaded===undefined){
+throw rt.makeException(_GC+"cache/CacheLoader$InvalidCacheLoadException","CacheLoader returned null for key "+javaToString(rt,k)+".");}
+guavaCachePut(self,k,loaded);
 return loaded;}
 var guavaCacheMethods={
 getIfPresent(k){return guavaCacheGetIfPresent(this,k);},
-get(k,callable){return guavaCacheLoad(this,k,arguments.length>=2?callable:null);},
-"get(Ljava/lang/Object;Ljava/util/concurrent/Callable;)Ljava/lang/Object;"(k,c){return guavaCacheLoad(this,k,c);},
-"get(Ljava/lang/Object;)Ljava/lang/Object;"(k){return guavaCacheLoad(this,k,null);},
-getUnchecked(k){return guavaCacheLoad(this,k,null);},
-apply(k){return guavaCacheLoad(this,k,null);},
+get(k,callable){return guavaCacheLoad(this,k,arguments.length>=2?callable:null,false);},
+"get(Ljava/lang/Object;Ljava/util/concurrent/Callable;)Ljava/lang/Object;"(k,c){return guavaCacheLoad(this,k,c,false);},
+"get(Ljava/lang/Object;)Ljava/lang/Object;"(k){return guavaCacheLoad(this,k,null,false);},
+getUnchecked(k){return guavaCacheLoad(this,k,null,true);},
+apply(k){return guavaCacheLoad(this,k,null,true);},
 refresh(k){
-if(this._map){_ND[_JU+"LinkedHashMap"].methods.remove.call(this._map,k);}
-guavaCacheLoad(this,k,null);},
+// Guava keeps the old value when a refresh fails and logs the failure instead of throwing.
+var hmR=_ND[_JU+"LinkedHashMap"].methods;
+var old=this._map?ctx._mapFindEntry(this._map,k):null;
+if(old){hmR.remove.call(this._map,k);}
+try{guavaCacheLoad(this,k,null,true);}
+catch(eRf){if(old&&old[1]!=null){hmR.put.call(guavaCacheMap(this),k,old[1]);}logHookErrorOnce(ctx,"guavaCacheRefresh","",eRf);}},
 put(k,v){guavaCachePut(this,k,v);},
 putAll(other){
 if(!other||!this._map){return;}
 var hm=_ND[_JU+"LinkedHashMap"].methods;
 hm.putAll.call(guavaCacheMap(this),other);},
 invalidate(k){
-if(this._map){_ND[_JU+"LinkedHashMap"].methods.remove.call(this._map,k);}},
-invalidateAll(){
-if(this._map){_ND[_JU+"LinkedHashMap"].methods.clear.call(this._map);}},
+if(this._map){var old=_ND[_JU+"LinkedHashMap"].methods.remove.call(this._map,k);guavaNotifyRemoval(this,k,old,"EXPLICIT");}},
+invalidateAll(keys){
+if(!this._map){return;}
+var hmI=_ND[_JU+"LinkedHashMap"].methods;
+if(arguments.length>=1&&keys){
+var ks=collectIterable(keys,rt);
+for(var ki=0;ki<ks.length;ki++){var ov=hmI.remove.call(this._map,ks[ki]);guavaNotifyRemoval(this,ks[ki],ov,"EXPLICIT");}
+return;}
+var es=this._map._entries?this._map._entries.slice():[];
+hmI.clear.call(this._map);
+for(var ei=0;ei<es.length;ei++){if(es[ei]){guavaNotifyRemoval(this,es[ei][0],es[ei][1],"EXPLICIT");}}},
 cleanUp:NOOP_FN,
 asMap(){return guavaCacheMap(this);},
 size(){return makeLong(ctx,this._map?_ND[_JU+"LinkedHashMap"].methods.size.call(this._map):0);}};
@@ -26229,7 +28890,13 @@ if(this._sup){return invokeJavaCallback(rt,this._sup,"get","()Ljava/lang/Object;
 return null;}},
 staticMethods:{
 from(fnOrSup){
-return _O(_GC+"cache/CacheLoader",{_fn:fnOrSup,_sup:fnOrSup});}}});
+if(fnOrSup==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var isSup=!!(fnOrSup&&typeof rt.isInstanceOf==="function"&&(rt.isInstanceOf(fnOrSup,_GC+"base/Supplier")||rt.isInstanceOf(fnOrSup,_JUF+"Supplier"))&&!rt.isInstanceOf(fnOrSup,_GC+"base/Function")&&!rt.isInstanceOf(fnOrSup,_JUF+"Function"));
+return _O(_GC+"cache/CacheLoader",isSup?{_sup:fnOrSup}:{_fn:fnOrSup});}}});
+_R(_GC+"cache/CacheLoader$InvalidCacheLoadException",{superName:_JL+"RuntimeException"});
+_R(_GC+"cache/CacheLoader$UnsupportedLoadingOperationException",{superName:_JL+"UnsupportedOperationException"});
+_R(_GC+"util/concurrent/UncheckedExecutionException",{superName:_JL+"RuntimeException"});
+_R(_GC+"util/concurrent/ExecutionError",{superName:_JL+"Error"});
 _R(_GC+"cache/Cache",{
 isInterface:true,
 methods:guavaCacheMethods});
@@ -26249,7 +28916,7 @@ weakKeys:RET_THIS,
 weakValues:RET_THIS,
 softValues:RET_THIS,
 concurrencyLevel:RET_THIS,
-removalListener:RET_THIS,
+removalListener(l){this._removalListener=l||null;return this;},
 recordStats:RET_THIS,
 ticker:RET_THIS,
 weigher:RET_THIS,
@@ -26260,8 +28927,25 @@ _maxSize:this._maxSize||0,
 _expireMs:this._expireMs||0,
 _expireOnAccess:!!this._expireOnAccess,
 _lastPruneMs:0,
-_loader:loader||null});}},
+_loader:loader||null,
+_removalListener:this._removalListener||null});}},
 staticMethods:{newBuilder(){return _O(_GC+"cache/CacheBuilder",{});}}});
+_R(_GC+"cache/RemovalListener",{isInterface:true,abstractMethods:["onRemoval(Lcom/google/common/cache/RemovalNotification;)V"]});
+_R(_GC+"cache/RemovalListeners",{staticMethods:{asynchronous(l,_ex){return l;}}});
+ctx.regEnum(_GC+"cache/RemovalCause",["EXPLICIT","REPLACED","COLLECTED","EXPIRED","SIZE"],{methods:{
+wasEvicted(){var n=this._enumName;return(n==="COLLECTED"||n==="EXPIRED"||n==="SIZE")?1:0;}}});
+_R(_GC+"cache/RemovalNotification",{
+interfaces:[_JU+"Map$Entry"],
+methods:{
+getKey(){return this._key===undefined?null:this._key;},
+getValue(){return this._value===undefined?null:this._value;},
+setValue(){throw rt.makeException(_JL+"UnsupportedOperationException",null);},
+getCause(){return this._cause||null;},
+wasEvicted(){var c=this._cause;var n=c&&c._enumName;return(n==="COLLECTED"||n==="EXPIRED"||n==="SIZE")?1:0;},
+equals(o){return!!(o&&o.__cls===_GC+"cache/RemovalNotification"&&javaEquals(rt,this._key,o._key)&&javaEquals(rt,this._value,o._value));},
+hashCode(){return((this._key==null?0:javaHashCode(rt,this._key))^(this._value==null?0:javaHashCode(rt,this._value)))|0;},
+toString(){return javaToString(rt,this._key)+"="+javaToString(rt,this._value);}},
+staticMethods:{create(k,v,c){return _O(_GC+"cache/RemovalNotification",{_key:k,_value:v,_cause:c});}}});
 var makeResourceKey=ctx.makeResourceKey;
 function rkId(rk){return(rk&&rk._id)||parseIdentifier("minecraft:overworld");}
 function rkReg(rk){return(rk&&rk._registry)||parseIdentifier("minecraft:root");}
@@ -26303,9 +28987,16 @@ location(){return this._id||parseIdentifier("minecraft:empty");},
 identifier(){return this._id||parseIdentifier("minecraft:empty");},
 registry(){return this._registry||makeResourceKey("minecraft:root","minecraft:block");},
 getName(){var id=this._id||parseIdentifier("minecraft:empty");var rPath=(this._registry&&this._registry._id&&this._registry._id._path)?String(this._registry._id._path):"item";var tkKey="tag."+rPath+"."+(id._ns||"minecraft")+"."+String(id._path||"empty").replace(/\//g,".");var cSm=_ND[_MN+"chat/Component"]&&_ND[_MN+"chat/Component"].staticMethods;return(cSm&&typeof cSm.translatable==="function")?cSm.translatable(tkKey):makeComponentLiteral(ctx,tkKey);},
-equals(o){return!!(o&&o.__cls===_M+"tags/TagKey"&&javaEquals(rt,this._id,o._id));},
-hashCode(){return javaStringHash(this.toString());},
-toString(){return "TagKey["+javaToString(rt,this._registry)+" / "+javaToString(rt,this._id)+"]";}},
+/*mc-members-v1*/
+isFor(rk){var mine=this._registry||makeResourceKey("minecraft:root","minecraft:block");return!!(rk&&(mine===rk||javaEquals(rt,mine,rk)));},
+cast(rk){return _ND[_M+"tags/TagKey"].methods.isFor.call(this,rk)?optOfVal(ctx,this):optEmptyOf(ctx);},
+equals(o){
+if(o===this){return true;}
+if(!o||o.__cls!==_M+"tags/TagKey"){return false;}
+var r1=this._registry||null,r2=o._registry||null;
+return javaEquals(rt,this._id,o._id)&&(r1===r2||(r1!=null&&r2!=null&&javaEquals(rt,r1,r2)));},
+hashCode(){return(Math.imul(31,this._registry?javaHashCode(rt,this._registry):0)+(this._id?javaHashCode(rt,this._id):0))|0;},
+toString(){var r=this._registry;var rid=(r&&r._id)?r._id:r;return "TagKey["+javaToString(rt,rid)+" / "+javaToString(rt,this._id)+"]";}},
 staticMethods:{
 create(regKey,loc){return _O(_M+"tags/TagKey",{_registry:regKey,_id:loc});},
 codec(regKey){
@@ -26463,8 +29154,8 @@ if(key!==undefined&&key!==null){this._key=key;}
 if(val!==undefined){this._val=val;}},
 kind(){var hk=_ND[_MO+"Holder$Kind"];return(hk&&hk.statics&&hk.statics.REFERENCE)||null;}},holderMethods),
 staticMethods:{
-createStandAlone(o,key){return _O(_MO+"Holder$Reference",{_owner:o||null,_key:key});},
-createIntrusive(o,val){return _O(_MO+"Holder$Reference",{_owner:o||null,_val:val});}}});
+createStandAlone(o,key){return ctx.internHolderRef({_owner:o||null,_key:key});},
+createIntrusive(o,val){return ctx.internHolderRef({_owner:o||null,_val:val});}}});
 var holderSetMethods={
 stream(){return _O(_JU+"stream/Stream",{_arr:(this._arr||[]).slice()});},
 size(){return(this._arr&&this._arr.length)|0;},
@@ -26482,11 +29173,20 @@ return _O(_MO+"HolderSet$Direct",{_arr:list});},
 empty(){return _O(_MO+"HolderSet$Direct",{_arr:[]});}}});
 _R(_MO+"HolderSet$Direct",{interfaces:[_MO+"HolderSet",_JL+"Iterable"],methods:holderSetMethods});
 _R(_MO+"HolderSet$Named",{interfaces:[_MO+"HolderSet",_JL+"Iterable"],methods:holderSetMethods});
+// HolderGetter (RegistryLookup) over a data-driven registry: an enchantment key the game ships a
+// definition for (vanilla's or a mod's data/<ns>/enchantment/<path>.json) is bound to its Enchantment.
+function bindDataHolder(h,k){
+if(h&&(h._val===undefined||h._val===null)&&k&&k._registry&&k._id&&k._registry._path==="enchantment"&&k._registry._ns==="minecraft"){
+var eid=k._id._ns+":"+k._id._path;
+if(enchantmentDataJson(eid)){h._val=_O(_MI+"enchantment/Enchantment",{_id:eid});}}
+return h;}
 _R(_MO+"HolderGetter",{
 isInterface:true,
 methods:{
-get(){return optEmptyOf(ctx);},
-getOrThrow(k){return _O(_MO+"Holder$Reference",{_key:k});}}});
+get(k){
+var hg=k&&k.__cls===_MRES+"ResourceKey"?bindDataHolder(ctx.internHolderRef({_key:k}),k):null;
+return hg&&hg._val!=null?optOfVal(ctx,hg):optEmptyOf(ctx);},
+getOrThrow(k){return bindDataHolder(ctx.internHolderRef({_key:k}),k);}}});
 _R(_MO+"HolderLookup",{isInterface:true,interfaces:[_MO+"HolderGetter"]});
 _R(_MO+"HolderLookup$RegistryLookup",{
 isInterface:true,
@@ -26644,12 +29344,12 @@ return v;},
 var v=mcRegMethods.getValue.call(this,k);
 if(v==null){return optEmptyOf(ctx);}
 return optOfVal(ctx,
-_O(_MO+"Holder$Reference",{_key:makeResourceKey(regKeyOf(this),k),_val:v}));},
+ctx.internHolderRef({_key:makeResourceKey(regKeyOf(this),k),_val:v}));},
 "get(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;"(k){
 var v=mcRegMethods.getValue.call(this,k);
 if(v==null){return optEmptyOf(ctx);}
 return optOfVal(ctx,
-_O(_MO+"Holder$Reference",{_key:k,_val:v}));},
+ctx.internHolderRef({_key:k,_val:v}));},
 "get(I)Ljava/util/Optional;"(){return optEmptyOf(ctx);},
 getValue(k){
 var id=k&&k._id?k._id:k;
@@ -26661,6 +29361,10 @@ var autoHit=this._autoResolveVanilla(id);
 if(autoHit!==null&&autoHit!==undefined){return autoHit;}}
 var rn=String(this._regName||this._name||"").toLowerCase();
 var idStr=id?(id._ns?(id._ns+":"+id._path):toJsStr(id)):"minecraft:air";
+if((rn==="enchantment"||rn==="minecraft:enchantment")&&id&&enchantmentDataJson(idStr)){
+var ench=_O(_MI+"enchantment/Enchantment",{_id:idStr});
+_ND[_JU+"LinkedHashMap"].methods.put.call(m,id,ench);
+return ench;}
 if(rn==="block"||rn==="minecraft:block"){
 var b=_O(_MB+"Block",{_id:idStr});
 _ND[_JU+"LinkedHashMap"].methods.put.call(m,id,b);
@@ -26771,8 +29475,8 @@ syncBuiltInItemRegistry(this);
 var es=(this._map&&this._map._entries)||[],i=toInt(idx);
 if(i>=0&&i<es.length){return Array.isArray(es[i])?es[i][1]:es[i]._val;}
 return null;},
-wrapAsHolder(v){return _O(_MO+"Holder$Reference",{_val:v,_key:makeResourceKey(regKeyOf(this),(v&&v._id)||"minecraft:unknown")});},
-getHolder(k){return optOfVal(ctx,_O(_MO+"Holder$Reference",{_key:k&&k.__cls===_MRES+"ResourceKey"?k:makeResourceKey(regKeyOf(this),k),_val:mcRegMethods.getValue.call(this,k)}));},
+wrapAsHolder(v){return ctx.internHolderRef({_val:v,_key:makeResourceKey(regKeyOf(this),(v&&v._id)||"minecraft:unknown")});},
+getHolder(k){return optOfVal(ctx,ctx.internHolderRef({_key:k&&k.__cls===_MRES+"ResourceKey"?k:makeResourceKey(regKeyOf(this),k),_val:mcRegMethods.getValue.call(this,k)}));},
 createIntrusiveHolder(v){return mcRegMethods.wrapAsHolder.call(this,v);},
 listElements(){
 syncBuiltInItemRegistry(this);
@@ -26782,7 +29486,7 @@ for(var i=0;i<entries.length;i++){
 var ek=Array.isArray(entries[i])?entries[i][0]:entries[i]._key;
 var ev=Array.isArray(entries[i])?entries[i][1]:entries[i]._val;
 var rKey=(ek&&ek.__cls===_MRES+"ResourceKey")?ek:makeResourceKey(rk,ek);
-out[i]=_O(_MO+"Holder$Reference",{_key:rKey,_val:ev});}
+out[i]=ctx.internHolderRef({_key:rKey,_val:ev});}
 return _O(_JU+"stream/Stream",{_arr:out});},
 getOrCreateTag(tag){
 var arr=resolveLiveRegistryTagHolders(this,tag);
@@ -26790,7 +29494,7 @@ return _O(_MO+"HolderSet$Named",{_tag:tag,_arr:arr||[]});},
 getOrThrow(k){
 if(k&&k.__cls===_M+"tags/TagKey"){
 return _O(_MO+"HolderSet$Named",{_tag:k,_arr:resolveLiveRegistryTagHolders(this,k)||[]});}
-return _O(_MO+"Holder$Reference",{_key:k,_val:mcRegMethods.getValue.call(this,k)});},
+return bindDataHolder(ctx.internHolderRef({_key:k,_val:mcRegMethods.getValue.call(this,k)}),k);},
 "getOrThrow(Lnet/minecraft/tags/TagKey;)Lnet/minecraft/core/HolderSet$Named;"(tag){
 return _O(_MO+"HolderSet$Named",{_tag:tag,_arr:resolveLiveRegistryTagHolders(this,tag)||[]});},
 getTag(tag){
@@ -26807,7 +29511,7 @@ return arr!==null?optOfVal(ctx,_O(_MO+"HolderSet$Named",{_tag:tag,_arr:arr})):op
 "get(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;"(rk){
 var v=mcRegMethods.getValue.call(this,rk);
 if(v==null){return optEmptyOf(ctx);}
-return optOfVal(ctx,_O(_MO+"Holder$Reference",{_key:rk,_val:v}));},
+return optOfVal(ctx,ctx.internHolderRef({_key:rk,_val:v}));},
 byNameCodec(){
 var reg=this,dfu=ctx._dfu;
 if(!dfu){return{__cls:_CS+"Codec"};}
@@ -26825,7 +29529,7 @@ var p=dfu.readPrim(input);
 if(p.kind!=="str"){return dfu.drErr("Not a registry id");}
 var id=parseIdentifier(p.val);
 var v=mcRegMethods.getValue.call(reg,id);
-return dfu.drOk(_O(_MO+"Holder$Reference",{_key:makeResourceKey(regKeyOf(reg),id),_val:v}));});},
+return dfu.drOk(ctx.internHolderRef({_key:makeResourceKey(regKeyOf(reg),id),_val:v}));});},
 freeze(){
 if(!this._frozen){
 this._frozen=true;
@@ -26876,7 +29580,7 @@ var mid=String(members[i]||"").trim();
 if(!mid){continue;}
 var idObj=parseIdentifier(mid);
 var val=mcRegMethods.getValue.call(reg,idObj);
-out.push(_O(_MO+"Holder$Reference",{_key:makeResourceKey(rk,idObj),_val:val}));}
+out.push(ctx.internHolderRef({_key:makeResourceKey(rk,idObj),_val:val}));}
 return out;}
 function inferDynRegKind(reg){
 if(!reg){return "";}
@@ -27111,10 +29815,25 @@ return val;},
 registerForHolder(reg,idOrKey,val){
 mcRegStatics.register(reg,idOrKey,val);
 var rk=(idOrKey&&idOrKey.__cls===_MRES+"ResourceKey")?idOrKey:makeResourceKey(regKeyOf(reg),idOrKey);
-return _O(_MO+"Holder$Reference",{_key:rk,_val:val});}};
+return ctx.internHolderRef({_key:rk,_val:val},true);}};
+// Fabric API's MappedRegistryMixin makes every registry a ListenableRegistry and RemappableRegistry
+// (RegistryIdRemapCallback.event, RegistryEntryAddedCallback.event go through them). The real
+// interfaces replace these when fabric-api's jar is loaded.
+_R("net/fabricmc/fabric/impl/registry/sync/ListenableRegistry",{
+isInterface:true,fallbackOnly:true,
+staticMethods:{get(reg){
+if(reg===null||reg===undefined||!rt.isInstanceOf(reg,"net/fabricmc/fabric/impl/registry/sync/ListenableRegistry")){
+var rkn=reg&&reg._key?String(reg._key._id||reg._key):"null";
+throw rt.makeException(_JL+"IllegalArgumentException","Unsupported registry: "+rkn);}
+return reg;}}});
+_R("net/fabricmc/fabric/impl/registry/sync/RemappableRegistry",{isInterface:true,fallbackOnly:true});
+mcRegMethods.fabric_getAddObjectEvent=function(){return _ND[_FA+"event/registry/RegistryEntryAddedCallback"].staticMethods.event(this);};
+mcRegMethods.fabric_getRemapEvent=function(){return this._remapEv||(this._remapEv=ctx._createFabricEvent(null));};
+mcRegMethods.remap=NOOP_FN;
+mcRegMethods.unmap=NOOP_FN;
 _R(_MO+"Registry",{
 isInterface:true,
-interfaces:[_JL+"Iterable",_MO+"HolderLookup$RegistryLookup",_FA+"event/registry/FabricRegistry"],
+interfaces:[_JL+"Iterable",_MO+"HolderLookup$RegistryLookup",_FA+"event/registry/FabricRegistry","net/fabricmc/fabric/impl/registry/sync/ListenableRegistry","net/fabricmc/fabric/impl/registry/sync/RemappableRegistry"],
 methods:mcRegMethods,
 staticMethods:mcRegStatics});
 _R(_MO+"WritableRegistry",{
@@ -27123,7 +29842,7 @@ interfaces:[_MO+"Registry",_JL+"Iterable",_FA+"event/registry/FabricRegistry"],
 methods:Object.assign({
 register(rk,val){
 mcRegStatics.register(this,rk,val);
-return _O(_MO+"Holder$Reference",{_key:rk,_val:val});},
+return ctx.internHolderRef({_key:rk,_val:val},true);},
 isEmpty(){return mcRegMethods.size.call(this)===0;}},mcRegMethods)});
 _R(_MO+"MappedRegistry",{
 interfaces:[_MO+"WritableRegistry",_MO+"Registry",_JL+"Iterable",_FA+"event/registry/FabricRegistry"],
@@ -28930,7 +31649,7 @@ _R(_B3+"platform/InputConstants$Type",{
 superName:_JL+"Enum",
 statics:icTypeStatics,
 staticMethods:{
-values(){return makeObjectArray(rt,"Lcom/mojang/blaze3d/platform/InputConstants$Type;",[icTypeStatics.KEYBOARD,icTypeStatics.MOUSE,icTypeStatics.KEYSYM,icTypeStatics.SCANCODE]);},
+values(){return makeObjectArray(rt,"Lcom/mojang/blaze3d/platform/InputConstants$Type;",[icTypeStatics.KEYBOARD,icTypeStatics.MOUSE]);},
 valueOf(name){return icTypeStatics[toJsStr(name||"")]||icTypeStatics.KEYSYM;},
 addKey(type,name,code){
 var tn=(type&&type._enumName)?String(type._enumName):"KEYSYM";
@@ -28982,8 +31701,14 @@ toString(){return keyNameForObj(this);},
 equals(o){return!!(o&&o._type===this._type&&(o._code|0)===(this._code|0));},
 hashCode(){return(((this._type==="MOUSE"?31:7)*31)+(this._code|0))|0;}}});
 _SF(_B3+"platform/InputConstants$Key","NAME_MAP",icKeyNameMap);
+(function(){
+var hmPut=_ND[_JU+"HashMap"]&&_ND[_JU+"HashMap"].methods&&_ND[_JU+"HashMap"].methods.put;
+if(typeof hmPut!=="function"){return;}
+var addAll=function(tn,names,prefix){for(var kc in names){if(_HOP.call(names,kc)){var k=getOrCreateIcKey(tn,kc|0);k._name=prefix+names[kc];hmPut.call(icKeyNameMap,k._name,k);}}};
+addAll("KEYBOARD",VANILLA_KEYBOARD_NAMES,"key.keyboard.");
+addAll("MOUSE",VANILLA_MOUSE_NAMES,"key.mouse.");})();
 var icStatics=Object.assign({},GLFW_KEYS,SDL_KEYS,{
-UNKNOWN:_O(_B3+"platform/InputConstants$Key",{_type:"KEYBOARD",_code:-1})});
+UNKNOWN:getOrCreateIcKey("KEYBOARD",0)});
 function isNativeWasmScreenBlockingRawKey(k){
 if(ctx._activeModScreen||ctx._overlayScreenObj){return false;}
 if((k>=340&&k<=347)||(k>=224&&k<=231)){return false;}
@@ -29021,18 +31746,16 @@ return checkInputKeyDown(toInt(a),true);},
 getKey(a,b){
 if(isJavaString(a)){
 var ks=toJsStr(a);
-if(ks==="key.mouse.left"){return getOrCreateIcKey("MOUSE",1);}
-if(ks==="key.mouse.middle"){return getOrCreateIcKey("MOUSE",2);}
-if(ks==="key.mouse.right"){return getOrCreateIcKey("MOUSE",3);}
-if(ks.indexOf("key.mouse.")===0){
-var mn=parseInt(ks.slice(10),10);
-if(!isNaN(mn)){return getOrCreateIcKey("MOUSE",mn);}}
-if(ks.indexOf("key.keyboard.")===0){
-var kn=ks.slice(13).toUpperCase().replace(/\./g,"_");
-if(kn.length===1&&kn>="A"&&kn<="Z"){return getOrCreateIcKey("KEYSYM",kn.charCodeAt(0));}
-if(kn.length===1&&kn>="0"&&kn<="9"){return getOrCreateIcKey("KEYSYM",kn.charCodeAt(0));}
-if(GLFW_KEYS["KEY_"+kn]!==undefined){return getOrCreateIcKey("KEYSYM",GLFW_KEYS["KEY_"+kn]);}}
-return _O(_B3+"platform/InputConstants$Key",{_type:"KEYBOARD",_code:-1,_name:ks});}
+var named=_ND[_JU+"HashMap"].methods.get.call(icKeyNameMap,ks);
+if(named){return named;}
+var pfx=[["key.keyboard","KEYBOARD"],["key.mouse","MOUSE"]];
+for(var pi=0;pi<pfx.length;pi++){
+if(ks.indexOf(pfx[pi][0])===0){
+var num=ks.substring(pfx[pi][0].length+1);
+if(!/^[+-]?\d+$/.test(num)||!isFinite(parseInt(num,10))||Math.abs(parseInt(num,10))>2147483647){
+throw rt.makeException(_JL+"NumberFormatException","For input string: \""+num+"\"");}
+return getOrCreateIcKey(pfx[pi][1],parseInt(num,10)|0);}}
+throw rt.makeException(_JL+"IllegalArgumentException","Unknown key name: "+ks);}
 if(a&&typeof a==="object"&&a.key!==undefined){
 return getOrCreateIcKey("KEYBOARD",toInt(a.key));}
 return getOrCreateIcKey("KEYSYM",toInt(a));},
@@ -29082,7 +31805,9 @@ var isCat3=!!(b&&typeof b==="object"&&b.__cls===_MC+"KeyMapping$Category");
 this._keyType=isCat3?"KEYBOARD":"KEYSYM";
 this._keyCode=toInt(a);
 this._category=isCat3?b:toJsStr(b||"key.categories.misc");}
-this._keyObj=_O(_B3+"platform/InputConstants$Key",{_type:this._keyType,_code:this._keyCode|0});
+if(arguments.length>=5&&typeof arguments[4]==="number"){this._order=arguments[4]|0;}
+this._defaultKeyType=this._keyType;this._defaultKeyCode=this._keyCode|0;
+this._keyObj=getOrCreateIcKey(this._keyType,this._keyCode|0);
 this.key=this._keyObj;
 this._down=false;
 this._clickCount=0;
@@ -29095,14 +31820,14 @@ InputState.attachDomListeners();},
 "<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILjava/lang/String;)V"(n,t,k,c){kmMethods["<init>"].call(this,n,t,k,c);},
 "<init>(Ljava/lang/String;ILnet/minecraft/client/KeyMapping$Category;)V"(n,k,c){kmMethods["<init>"].call(this,n,k,c);},
 "<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILnet/minecraft/client/KeyMapping$Category;)V"(n,t,k,c){kmMethods["<init>"].call(this,n,t,k,c);},
+"<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILnet/minecraft/client/KeyMapping$Category;I)V"(n,t,k,c,o){kmMethods["<init>"].call(this,n,t,k,c,toInt(o));},
 isDown:_B(function(){
 if(this._inSetDown){return!!this._down;}
 if(this._down){return true;}
 var code=this._keyCode|0;
 if(this._keyType==="MOUSE"){
-var mIdx=code===1?0:(code===3?1:(code===2?2:code));
-return(code>=0&&code<16&&InputState.mouseDownBits[code]!==0)||
-(mIdx>=0&&mIdx<16&&InputState.mouseDownBits[mIdx]!==0);}
+var mIdx=sdlMouseButtonBit(code);
+return mIdx>=0&&mIdx<16&&InputState.mouseDownBits[mIdx]!==0;}
 if(this._keyType==="KEYBOARD"){
 if(code<=0){return false;}
 if(code<512&&InputState.sdlKeyDownBits[code]!==0){return true;}
@@ -29120,18 +31845,39 @@ return false;}),
 getName(){return this._name||"";},
 getCategory(){return this._category||"key.categories.misc";},
 "getCategory()Ljava/lang/String;"(){return toJsStr(this._category||"key.categories.misc");},
-getDefaultKey(){return this._keyObj||_O(_B3+"platform/InputConstants$Key",{_type:this._keyType||"KEYBOARD",_code:this._keyCode|0});},
+"getCategory()Lnet/minecraft/client/KeyMapping$Category;"(){
+var c=this._category;
+if(c&&typeof c==="object"&&c.__cls===_MC+"KeyMapping$Category"){return c;}
+var s=toJsStr(c||"key.categories.misc");
+var m=/^key\.categor(?:y|ies)\.(?:([a-z0-9_.-]+)\.)?([a-z0-9_.\/-]+)$/.exec(s);
+var nm=m?m[2]:s.toLowerCase().replace(/[^a-z0-9_.\/-]/g,"_");
+var up=nm.toUpperCase();
+if((!m||!m[1]||m[1]==="minecraft")&&_HOP.call(kmCatStatics,up)){return kmCatStatics[up];}
+var cache=ctx._kmLegacyCats||(ctx._kmLegacyCats=Object.create(null));
+if(cache[s]){return cache[s];}
+var cat=_O(_MC+"KeyMapping$Category",{_id:makeIdentifier((m&&m[1])?m[1]:"minecraft",nm),_legacyKey:s});
+cache[s]=cat;
+return cat;},
+getDefaultKey(){return getOrCreateIcKey(this._defaultKeyType||this._keyType||"KEYBOARD",this._defaultKeyCode!==undefined?(this._defaultKeyCode|0):(this._keyCode|0));},
 getTranslatedKeyMessage(){
-var kObj=kmMethods.getDefaultKey.call(this);
+var kObj=kmBoundKey(this);
 return(kObj&&typeof kObj.getDisplayName==="function")?kObj.getDisplayName():makeComponentLiteral(ctx,keyDisplayStrForObj(kObj));},
+// matches(KeyEvent), matches(Key) and matchesMouse(MouseButtonEvent) as 26.3 defines them: the bound key's
+// type and value against the event, never for an unbound mapping.
 matches:_B(function(key,scan){
+if(key&&typeof key==="object"){
+if(key.__cls===_B3+"platform/InputConstants$Key"||typeof key._type==="string"){return kmMatchesKey(this,key);}
+return kmMatchesKeyEvent(this,key);}
 var kcM=this._keyCode|0;
-if(this._keyType!=="MOUSE"&&kcM<=0){return false;}
-if(key&&typeof key==="object"&&key.key!==undefined){
-return this._keyType==="KEYBOARD"&&kcM===toInt(key.key);}
+if(kmIsUnbound(this)){return false;}
 return(this._keyType==="KEYSYM"||this._keyType==="KEYBOARD"||!this._keyType)&&kcM===toInt(key);}),
-matchesMouse(btn){return this._keyType==="MOUSE"&&(this._keyCode|0)===toInt(btn);},
-isUnbound(){return this._keyType==="MOUSE"?((this._keyCode|0)<0):((this._keyCode|0)<=0);},
+"matches(Lnet/minecraft/client/input/KeyEvent;)Z":_B(function(ev){return kmMatchesKeyEvent(this,ev);}),
+"matches(Lcom/mojang/blaze3d/platform/InputConstants$Key;)Z":_B(function(k){return kmMatchesKey(this,k);}),
+matchesMouse:_B(function(ev){
+if(ev&&typeof ev==="object"){return kmMatchesMouseEvent(this,ev);}
+return this._keyType==="MOUSE"&&(this._keyCode|0)===toInt(ev)&&!kmIsUnbound(this);}),
+"matchesMouse(Lnet/minecraft/client/input/MouseButtonEvent;)Z":_B(function(ev){return kmMatchesMouseEvent(this,ev);}),
+isUnbound:_B(function(){return kmIsUnbound(this);}),
 same(other){return!!(other&&other._keyCode===this._keyCode&&other._keyType===this._keyType);}};
 var kmCatStatics={};
 var kmCatSortOrder=_O(_JU+"ArrayList",{_items:[]});
@@ -29143,6 +31889,7 @@ methods:{
 "<init>"(id){this._id=id;},
 id(){return this._id||null;},
 label(){
+if(this._legacyKey){return compStatics.translatable(this._legacyKey);}
 var id=this._id;
 var key=id?("key.category."+(id._ns||"minecraft")+"."+(id._path||"misc")):"key.categories.misc";
 return compStatics.translatable(key);},
@@ -29167,32 +31914,59 @@ kmMethods["<init>"]=function(){
 kmOrigInit.apply(this,arguments);
 var nm=this._name||this.name;
 if(nm){kmAllMap.put(String(nm),this);}};}
-if(!kmMethods.setKey){kmMethods.setKey=function(k){this._key=k||null;this.key=k||null;};}
-if(!kmMethods.getKey){kmMethods.getKey=function(){
-if(this._key||this.key){return this._key||this.key;}
-var kc=this._keyCode!==undefined?(this._keyCode|0):-1;
-var icKey=_O(_B3+"platform/InputConstants$Key",{_value:kc,_type:this._keyType||"KEYSYM",_name:String(this._defaultKeyName||this._name||"key.keyboard.unknown")});
-this._key=icKey;return icKey;};}
+// The bound key (KeyMapping.key): set by setKey, else the constructor's key, else built from the key
+// type and code. Rebinding moves _keyType/_keyCode too, which isDown and matches read.
+function kmBoundKey(self){
+if(self._key){return self._key;}
+if(_HOP.call(self,"key")&&self.key&&typeof self.key==="object"){return self.key;}
+var kc=self._keyCode!==undefined?(self._keyCode|0):0;
+var icKey=getOrCreateIcKey(self._keyType||"KEYBOARD",kc);
+self._key=icKey;return icKey;}
+function kmSetBoundKey(self,k){
+self._key=k||null;self.key=k||null;
+if(k&&typeof k==="object"){
+if(typeof k._type==="string"){self._keyType=k._type;}
+if(k._code!==undefined){self._keyCode=k._code|0;}}}
+// isUnbound: the bound key equals InputConstants.UNKNOWN (KEYBOARD 0); legacy KEYSYM keys used -1.
+function kmIsUnbound(self){var t=self._keyType||"KEYBOARD",c=self._keyCode|0;return t==="MOUSE"?false:(t==="KEYSYM"?c<=0:c===0);}
+function kmEvInt(ev,name){if(!ev){throw rt.makeException(_JL+"NullPointerException",null);}var v=ev[name];if(typeof v==="function"){v=v.call(ev);}return toInt(v);}
+function kmMatchesKeyEvent(self,ev){return(self._keyType||"KEYBOARD")==="KEYBOARD"&&(self._keyCode|0)===kmEvInt(ev,"key")&&!kmIsUnbound(self);}
+function kmMatchesMouseEvent(self,ev){return self._keyType==="MOUSE"&&(self._keyCode|0)===kmEvInt(ev,"button")&&!kmIsUnbound(self);}
+function kmMatchesKey(self,k){return!!(k&&typeof k==="object"&&k._type===(self._keyType||"KEYBOARD")&&(k._code|0)===(self._keyCode|0))&&!kmIsUnbound(self);}
+function kmJavaStrCmp(a,b2){var n=Math.min(a.length,b2.length);for(var ci=0;ci<n;ci++){var d=a.charCodeAt(ci)-b2.charCodeAt(ci);if(d!==0){return d;}}return a.length-b2.length;}
+function kmI18n(name){var s=String(name||"");var t=ctx._lookupTranslation?ctx._lookupTranslation(s):undefined;return typeof t==="string"?t:s;}
+// KeyMapping.click/set/setAll/releaseAll: every mapping bound to the key, through virtual setDown/release so
+// a mod's ToggleKeyMapping or KeyMapping subclass runs its own override.
+function kmForBound(key,fn){
+if(!key||typeof key!=="object"){return;}
+var list=InputState.registeredMappings.slice();
+for(var fi=0;fi<list.length;fi++){var km=list[fi];if(km&&(km._keyType||"KEYBOARD")===key._type&&(km._keyCode|0)===(key._code|0)){fn(km);}}}
+function kmVirtual(km,name,desc,args){
+if(rt&&typeof rt.invokeVirtual==="function"){return rt.invokeVirtual(km,name,desc,args);}
+var f=km[name];return typeof f==="function"?f.apply(km,args):undefined;}
+kmMethods.release=function(){this._clickCount=0;kmVirtual(this,"setDown","(Z)V",[0]);};
+kmMethods.shouldSetOnIngameFocus=_B(function(){return(this._keyType||"KEYBOARD")==="KEYBOARD"&&(this._keyCode|0)!==0;});
+if(!kmMethods.setKey){kmMethods.setKey=function(k){kmSetBoundKey(this,k);};}
+if(!kmMethods.getKey){kmMethods.getKey=function(){return kmBoundKey(this);};}
 if(!kmMethods.saveString){
 kmMethods.saveString=function(){
 var k=this._key||this.key;
 if(k&&typeof k.getName==="function"){return k.getName();}
 return String(this._defaultKeyName||this._name||this.name||"key.keyboard.unknown");};}
-if(!kmMethods.compareTo){
+// compareTo: same category by order then translated name (String.compareTo), else by Category.SORT_ORDER.
 kmMethods.compareTo=function(other){
-if(!other||other===this){return 0;}
-var aCat=this._category||this.category||"",bCat=other._category||other.category||"";
-if(aCat!==bCat){
+if(other==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var aCat=this._category||null,bCat=other._category||null;
+if(aCat===bCat){
+var ao=this._order|0,bo=other._order|0;
+if(ao===bo){return kmJavaStrCmp(kmI18n(this._name||this.name),kmI18n(other._name||other.name));}
+return ao<bo?-1:1;}
 var ai=kmCatSortOrder._items.indexOf(aCat),bi=kmCatSortOrder._items.indexOf(bCat);
-if(ai>=0&&bi>=0&&ai!==bi){return(ai-bi)|0;}
-var acs=javaToString(rt,aCat),bcs=javaToString(rt,bCat);
-if(acs!==bcs){return acs<bcs?-1:1;}}
-var an=String(this._name||this.name||""),bn=String(other._name||other.name||"");
-return an<bn?-1:(an>bn?1:0);};}
+return ai<bi?-1:(ai>bi?1:0);};
+kmMethods["compareTo(Ljava/lang/Object;)I"]=function(o){return kmMethods.compareTo.call(this,o);};
 kmMethods.isDefault=_B(function(){
-var cur=this._keyCode!==undefined?(this._keyCode|0):(this._key&&this._key._value!==undefined?(this._key._value|0):-1);
-var def=this._defaultKeyCode!==undefined?(this._defaultKeyCode|0):(this._defaultKey&&this._defaultKey._value!==undefined?(this._defaultKey._value|0):cur);
-return cur===def;});
+var dt=this._defaultKeyType||this._keyType||"KEYBOARD",dc=this._defaultKeyCode!==undefined?(this._defaultKeyCode|0):(this._keyCode|0);
+return(this._keyType||"KEYBOARD")===dt&&(this._keyCode|0)===dc;});
 kmMethods.setKeyConflictContext=function(c){this._keyConflictCtx=c||null;};
 kmMethods.getKeyConflictContext=function(){return this._keyConflictCtx||null;};
 _R(_MC+"KeyMapping",{
@@ -29203,10 +31977,18 @@ name:{get(){return this._name||"key.unknown";},set(v){this._name=v!=null?toJsStr
 methods:kmMethods,
 staticMethods:{
 get(nm){return kmAllMap.get(toJsStr(nm))||null;},
-setAll:NOOP_FN,
+setAll(){
+var list=InputState.registeredMappings.slice();
+for(var si=0;si<list.length;si++){
+var km=list[si];
+if(!km||!toBool(kmVirtual(km,"shouldSetOnIngameFocus","()Z",[]))){continue;}
+kmVirtual(km,"setDown","(Z)V",[checkInputKeyDown(kmBoundKey(km)._code|0,true)?1:0]);}},
 resetMapping:NOOP_FN,
-releaseAll:NOOP_FN,
-click:NOOP_FN,set:NOOP_FN}});
+releaseAll(){
+var list=InputState.registeredMappings.slice();
+for(var ri=0;ri<list.length;ri++){if(list[ri]){kmVirtual(list[ri],"release","()V",[]);}}},
+click(key){kmForBound(key,function(km){km._clickCount=((km._clickCount|0)+1)|0;});},
+set(key,down){var d=toBool(down)?1:0;kmForBound(key,function(km){kmVirtual(km,"setDown","(Z)V",[d]);});}}});
 _SF(_MC+"KeyMapping","MAP",kmAllMap);
 _R(_MC+"ToggleKeyMapping",{
 superName:_MC+"KeyMapping",
@@ -29214,7 +31996,7 @@ methods:Object.assign({},kmMethods,{
 "<init>"(a,b,c,d,e){
 var hasType=(arguments.length>=5&&b&&typeof b==="object");
 var nm=a,code=hasType?c:b,cat=hasType?d:c,needsToggle=hasType?e:d;
-kmMethods["<init>"].call(this,nm,code,cat);
+if(hasType){kmMethods["<init>"].call(this,nm,b,code,cat);}else{kmMethods["<init>"].call(this,nm,code,cat);}
 this._needsToggle=needsToggle||null;this._held=false;},
 setDown(v){
 var b=toBool(v);
@@ -29256,6 +32038,7 @@ set(v){this._currentCursor=v||null;}}},
 methods:{
 handle(){return makeLong(ctx,1);},
 getWindow(){return makeLong(ctx,1);},
+isFocused:_B(function(){return typeof document!=="undefined"&&typeof document.hasFocus==="function"?document.hasFocus():true;}),
 getGuiScaledWidth(){return computeWindowMetrics(ctx).guiWidth;},
 getGuiScaledHeight(){return computeWindowMetrics(ctx).guiHeight;},
 getWidth(){return computeWindowMetrics(ctx).fbW;},
@@ -29425,7 +32208,7 @@ setDamage(stk,d){if(stk){if(typeof stk.setDamageValue==="function"){stk.setDamag
 getMaxDamage(stk){return stk&&typeof stk.getMaxDamage==="function"?stk.getMaxDamage():(stk?(stk._maxDamage|0):0);},
 isDamaged:_B(function(stk){return!!(stk&&(typeof stk.isDamaged==="function"?stk.isDamaged():(stk._damage|0)>0));}),
 builtInRegistryHolder(){
-return _O(_MO+"Holder$Reference",{
+return ctx.internHolderRef({
 _key:this._key||makeResourceKey("minecraft:item",this._id||"minecraft:air"),
 _val:this});},
 getCreatorModId(providerOrStk,stkArg){
@@ -29610,6 +32393,10 @@ getMaxStackSize(){return(this._maxStack||64)|0;},
 getDamageValue(){return this._damage|0;},
 getMaxDamage(){return this._maxDamage|0;},
 isDamageableItem(){return(this._maxDamage|0)>0;},
+// Vanilla reads the TOOL component; the engine keeps no tool rules here, so these answer as for an
+// item without one (hand speed, never the correct tool) unless a mod set them on the stack.
+isCorrectToolForDrops:_B(function(state){return this._correctTool===true;}),
+getDestroySpeed(state){return Math.fround(typeof this._destroySpeed==="number"?this._destroySpeed:1.0);},
 isDamaged(){return(this._damage|0)>0;},
 isStackable:_B(function(){return((this._maxStack||64)|0)>1&&!((this._maxDamage|0)>0&&(this._damage|0)>0);}),
 isEnchantable:_B(function(){
@@ -29680,10 +32467,11 @@ var v=patch._entries[ks[i]];
 if(v===rm||v===null||v===undefined){delete dcm._map[ks[i]];}
 else{dcm._map[ks[i]]=v;}}},
 enchant(holder,lvl){
-this._enchanted=true;
-if(!this._enchantments){this._enchantments=Object.create(null);}
-var eid=(holder&&holder._key&&holder._key._id)?holder._key._id.toString():(holder&&holder._id?String(holder._id):javaToString(rt,holder));
-if(eid){this._enchantments[eid]=Math.max(1,toInt(lvl));}},
+var lv=toInt(lvl);
+if(!holder||lv<=0){return;}
+var self=this;
+ctx._updateStackEnchantments(this,function(m){m.upgrade(holder,lv);});
+if(!ctx._isEnchantedBookStack(self)){this._enchanted=true;}},
 getTooltipLines(){return makeJavaList(ctx,[itemStackMethods.getHoverName.call(this)]);},
 addAttributeTooltips:NOOP_FN,
 getHoverName(){return makeComponentLiteral(ctx,formatItemDisplayName(this._name||this._id||"Air"));},
@@ -29706,7 +32494,7 @@ getItemHolder(){
 var it=itemStackMethods.getItem.call(this);
 if(it&&typeof it.builtInRegistryHolder==="function"){return it.builtInRegistryHolder();}
 var iid=(it&&it._id)||this._id||"minecraft:air";
-return _O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:item",iid),_val:it});},
+return ctx.internHolderRef({_key:makeResourceKey("minecraft:item",iid),_val:it});},
 typeHolder(){return itemStackMethods.getItemHolder.call(this);},
 is:_B(function(other){
 if(!other){return false;}
@@ -29870,15 +32658,16 @@ if(!e||!e.id){continue;}
 var eid=String(e.id);
 var catName=String(e.category||(e.harmful?"HARMFUL":(e.beneficial?"BENEFICIAL":"NEUTRAL"))).toUpperCase();
 var catObj=(catStatics&&catStatics[catName])||(catStatics&&catStatics.NEUTRAL)||null;
-var effObj=_O(_MW+"effect/MobEffect",{
+var effFields={
 _id:eid,_name:e.name||eid,_descId:e.descriptionId||("effect."+eid.replace(":",".")),
 _cat:catObj,_color:(e.color!==undefined?(e.color&0xffffff):0xffffff),
 _beneficial:e.beneficial!==undefined?!!e.beneficial:(catName==="BENEFICIAL"),
-_harmful:e.harmful!==undefined?!!e.harmful:(catName==="HARMFUL")});
-var holder=_O(_MO+"Holder$Reference",{
-_key:makeResourceKey("minecraft:mob_effect",eid),
-_val:effObj});
-var inst=_O(_MW+"effect/MobEffectInstance",{
+_harmful:e.harmful!==undefined?!!e.harmful:(catName==="HARMFUL")};
+var holder=ctx.internHolderRef({_key:makeResourceKey("minecraft:mob_effect",eid)});
+var hv=holder._val;
+if(hv===undefined||hv===null){holder._val=_O(_MW+"effect/MobEffect",effFields);}
+else if(hv.__cls===_MW+"effect/MobEffect"){for(var efk in effFields){hv[efk]=effFields[efk];}}
+var instFields={
 _effect:holder,
 _effectId:eid,
 _duration:e.infinite?-1:(e.duration|0),
@@ -29886,9 +32675,14 @@ _infinite:!!e.infinite||(e.duration|0)===-1,
 _amp:e.amplifier|0,
 _ambient:!!e.ambient,
 _visible:e.showParticles!==false,
-_showIcon:e.showIcon!==false});
+_showIcon:e.showIcon!==false};
+var stable=ctx._effectInstById||(ctx._effectInstById=Object.create(null));
+var inst=stable[eid];
+if(inst){for(var ifk in instFields){inst[ifk]=instFields[ifk];}}
+else{inst=stable[eid]=_O(_MW+"effect/MobEffectInstance",instFields);}
 list.push(inst);
 byId[eid]=inst;}}
+if(ctx._effectInstById){for(var sid in ctx._effectInstById){if(!byId[sid]){delete ctx._effectInstById[sid];}}}
 ctx._effectsCache={list:list,byId:byId};
 ctx._effectsCacheTick=tick;
 return ctx._effectsCache;}
@@ -29932,19 +32726,28 @@ ctx._hitResultCache=res;
 ctx._hitResultTick=tick;
 return res;}
 ctx._getLiveHitResult=getLiveHitResult;
+var i2oIface=null;
+if(!(typeof ctx._fuIsReal==="function"&&ctx._fuIsReal(_FU+"ints/Int2ObjectMap"))){
 if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"ints/Int2ObjectOpenHashMap");ctx.materializeLazy(_FU+"ints/Int2ObjectMap");}
-var i2oIface=_ND[_FU+"ints/Int2ObjectMap"];
+i2oIface=_ND[_FU+"ints/Int2ObjectMap"];}
 if(i2oIface){
 if(!i2oIface.staticMethods){i2oIface.staticMethods={};}
 i2oIface.staticMethods.entry=function(k,v){return _O(_FU+"ints/Int2ObjectMap$Entry",{_key:toInt(k),_val:v,getIntKey(){return this._key|0;},getKey(){return ctx._boxInt(this._key|0);},getValue(){return this._val;}});};
 rt.registerNativeClass(_FU+"ints/Int2ObjectMap",i2oIface);}
-var invEqSlotMap=_ND[_FU+"ints/Int2ObjectOpenHashMap"]?_O(_FU+"ints/Int2ObjectOpenHashMap",{_entries:[]}):makeJavaMap(ctx);
+var invEqSlotMap=null;
 var invEqPairs=[[36,"FEET"],[37,"LEGS"],[38,"CHEST"],[39,"HEAD"],[40,"OFFHAND"],[41,"BODY"],[42,"SADDLE"]];
+function getInvEqSlotMap(){
+if(invEqSlotMap){return invEqSlotMap;}
+var realI2o=typeof ctx._fuIsReal==="function"&&ctx._fuIsReal(_FU+"ints/Int2ObjectOpenHashMap");
+if(!realI2o&&typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"ints/Int2ObjectOpenHashMap");}
+invEqSlotMap=realI2o?ctx._fuNew(_FU+"ints/Int2ObjectOpenHashMap"):(_ND[_FU+"ints/Int2ObjectOpenHashMap"]?_O(_FU+"ints/Int2ObjectOpenHashMap",{_entries:[]}):makeJavaMap(ctx));
 for(var iepi=0;iepi<invEqPairs.length;iepi++){
 var eqSlotVal=eqStatics&&eqStatics[invEqPairs[iepi][1]];
 if(eqSlotVal){
-if(typeof invEqSlotMap.put==="function"){invEqSlotMap.put(invEqPairs[iepi][0],eqSlotVal);}
+if(realI2o){rt.invokeVirtual(invEqSlotMap,"put","(ILjava/lang/Object;)Ljava/lang/Object;",[invEqPairs[iepi][0],eqSlotVal]);}
+else if(typeof invEqSlotMap.put==="function"){invEqSlotMap.put(invEqPairs[iepi][0],eqSlotVal);}
 else if(Array.isArray(invEqSlotMap._entries)){invEqSlotMap._entries.push([invEqPairs[iepi][0],eqSlotVal]);}}}
+return invEqSlotMap;}
 function eqSlotToLiveInvIdx(slot){
 var nm=slot?(slot._enumName||slot._name||""):"";
 if(nm==="FEET"){return 36;}if(nm==="LEGS"){return 37;}if(nm==="CHEST"){return 38;}if(nm==="HEAD"){return 39;}if(nm==="OFFHAND"){return 40;}
@@ -29981,7 +32784,7 @@ return true;}),
 setAll(other){if(other&&other._slots){this._slots=Object.assign(Object.create(null),other._slots);}if(other&&other._itemsMap){this._itemsMap=other._itemsMap;}}}});
 _R(_ME+"player/Inventory",{
 interfaces:[_MW+"Container"],
-statics:{EQUIPMENT_SLOT_MAPPING:invEqSlotMap,INVENTORY_SIZE:36,SLOT_OFFHAND:40,SLOT_BODY_ARMOR:41,SLOT_SADDLE:42},
+statics:{get EQUIPMENT_SLOT_MAPPING(){return getInvEqSlotMap();},INVENTORY_SIZE:36,SLOT_OFFHAND:40,SLOT_BODY_ARMOR:41,SLOT_SADDLE:42},
 fields:{
 selected:{get(){return getLiveInventoryData().selected|0;},set(v){var d=getLiveInventoryData();d.selected=Math.max(0,Math.min(8,toInt(v)));}},
 items:{get(){return makeJavaList(ctx,getLiveInventoryData().slots.slice(0,36));}},
@@ -30075,6 +32878,9 @@ return makeVec3(entityMethods.getX.call(this),entityMethods.getY.call(this)+1.62
 getYRot(){
 if(this._entData){return Math.fround(toNum(this._entData.yaw));}
 var p=playerState();return Math.fround(ctx.yawLocal!==null?ctx.yawLocal:(p?toNum(p.yaw):0));},
+// Entity.getDirection(): the horizontal facing for the entity's yaw (Direction.fromYRot).
+getDirection(){return _ND[_MO+"Direction"].staticMethods.fromYRot(entityMethods.getYRot.call(this));},
+getMotionDirection(){return _ND[_MO+"Direction"].staticMethods.fromYRot(entityMethods.getYRot.call(this));},
 getXRot(){
 if(this._entData){return Math.fround(toNum(this._entData.pitch));}
 var p=playerState();return Math.fround(ctx.pitchLocal!==null?ctx.pitchLocal:(p?toNum(p.pitch):0));},
@@ -30190,6 +32996,9 @@ var catKey=this._entData&&this._entData.category?String(this._entData.category).
 var cat=mcStatics?(mcStatics[catKey]||(isHostile?mcStatics.MONSTER:(isLiving?mcStatics.CREATURE:mcStatics.MISC))):null;
 this._entityTypeObj=_O(_ME+"EntityType",{_id:tid,_category:cat,_isHostile:isHostile});
 return this._entityTypeObj;},
+typeHolder(){
+var et=entityMethods.getType.call(this);
+return et&&typeof et.builtInRegistryHolder==="function"?et.builtInRegistryHolder():null;},
 getBoundingBox(){
 var x=entityMethods.getX.call(this),y=entityMethods.getY.call(this),z=entityMethods.getZ.call(this);
 return _O(_MP+"AABB",{minX:x-0.3,minY:y,minZ:z-0.3,maxX:x+0.3,maxY:y+1.8,maxZ:z+0.3});},
@@ -30283,6 +33092,12 @@ if(this._entData){return ctx.emptyItemStack;}
 var d=getLiveInventoryData();
 return d.slots[d.selected]||ctx.emptyItemStack;},
 getWeaponItem(){return this.getMainHandItem();},
+getItemHeldByArm(arm){
+var main=typeof this.getMainArm==="function"?this.getMainArm():null;
+return(arm&&main&&arm===main)?this.getMainHandItem():this.getOffhandItem();},
+getMainArm(){
+var ha=_ND[_ME+"HumanoidArm"];
+return ha&&ha.statics?ha.statics.RIGHT:null;},
 getOffhandItem(){
 if(this._entData){return ctx.emptyItemStack;}
 return getLiveInventoryData().slots[40]||ctx.emptyItemStack;},
@@ -30490,7 +33305,7 @@ entityMethods.isInvisibleTo=_B(function(){return!!(this._entData&&this._entData.
 entityMethods.isInvisible=_B(function(){return!!(this._entData&&this._entData.invisible);});
 entityMethods.isNoGravity=_B(function(){return!!this._noGravity;});
 entityMethods.setNoGravity=function(b){this._noGravity=toBool(b);};
-entityMethods.getEntityData=function(){return this._entityData||(this._entityData=_O(_MN+"syncher/SynchedEntityData",{_vals:new Map(),_dirty:false}));};
+entityMethods.getEntityData=function(){return this._entityData||(this._entityData=_O(_MN+"syncher/SynchedEntityData",{_vals:new Map(),_dirty:false,_ent:this}));};
 entityMethods.getGravity=function(){return 0.08;};
 entityMethods.getPassengers=function(){return makeJavaList(ctx,[]);};
 entityMethods.isInvulnerableTo=RET_FALSE;
@@ -30582,7 +33397,7 @@ portalProcess:{get(){return this._portalProcess||null;},set(v){this._portalProce
 deltaMovement:{get(){return this._deltaMovement||entityMethods.getDeltaMovement.call(this);},set(v){this._deltaMovement=v||null;}},
 dimensions:{get(){return this._dimensions||(this._dimensions=_O(_ME+"EntityDimensions",{width:Math.fround(0.6),height:Math.fround(1.8),eyeHeight:Math.fround(1.62),fixed:0}));},set(v){this._dimensions=v||null;}},
 random:{get(){return this._random||(this._random=_O(_M+"util/RandomSource",{}));},set(v){this._random=v||null;}},
-entityData:{get(){return this._entityData||(this._entityData=_O(_MN+"syncher/SynchedEntityData",{_vals:new Map(),_dirty:false}));},set(v){this._entityData=v||null;}},
+entityData:{get(){return this._entityData||(this._entityData=_O(_MN+"syncher/SynchedEntityData",{_vals:new Map(),_dirty:false,_ent:this}));},set(v){this._entityData=v||null;}},
 field_6011:{get(){return this._entityData||(this._entityData=_O(_MN+"syncher/SynchedEntityData",{_vals:new Map(),_dirty:false}));},set(v){this._entityData=v||null;}},
 blockPosition:{get(){return this._blockPosField||entityMethods.blockPosition.call(this);},set(v){this._blockPosField=v||null;}},
 fallDistance:{get(){return this._fallDistance!==undefined?toNum(this._fallDistance):0;},set(v){this._fallDistance=toNum(v);}},
@@ -30631,7 +33446,60 @@ livingMethods.isSwinging=_B(function(){return!!this._swinging;});
 livingMethods.setInvulnerableTime=function(t){this._invulnerableTime=toInt(t);};
 playerMethods.mayUseItemAt=RET_TRUE;
 playerMethods.canPlayerFitWithinBlocksAndEntitiesWhen=RET_TRUE;
-_R(_ME+"LivingEntity",{superName:_ME+"Entity",fields:{equipment:{get(){return this._equipment||(this._equipment=_O(_ME+"EntityEquipment",{_livePlayer:(this===ctx.playerSingleton||this===ctx._localPlayer),_slots:Object.create(null)}));},set(v){this._equipment=v;}}},methods:livingMethods,staticMethods:{createLivingAttributes(){return _O(_ME+"ai/attributes/AttributeSupplier$Builder",{_map:new Map()});}}});
+// Vanilla WalkAnimationState. The fields share names with speed()/position(), so the methods are
+// keyed by descriptor and never shadow the fields on the prototype.
+var waLerp=function(t,a,b2){return Math.fround(a+Math.fround(t*Math.fround(b2-a)));};
+_R(_ME+"WalkAnimationState",{
+fields:{speedOld:0,speed:0,position:0,positionScale:1},
+fieldDescriptors:{speedOld:"F",speed:"F",position:"F",positionScale:"F"},
+methods:{
+"<init>"(){this.speedOld=0;this.speed=0;this.position=0;this.positionScale=1;},
+"setSpeed(F)V"(v){this.speed=Math.fround(v);},
+"update(FFF)V"(target,factor,scale){
+var sp=Math.fround(this.speed||0);
+this.speedOld=sp;
+sp=Math.fround(sp+Math.fround(Math.fround(Math.fround(target)-sp)*Math.fround(factor)));
+this.speed=sp;
+this.position=Math.fround(Math.fround(this.position||0)+sp);
+this.positionScale=Math.fround(scale);},
+"stop()V"(){this.speedOld=0;this.speed=0;this.position=0;},
+"speed()F"(){return Math.fround(this.speed||0);},
+"speed(F)F"(pt){return Math.min(waLerp(Math.fround(pt),Math.fround(this.speedOld||0),Math.fround(this.speed||0)),1);},
+"position()F"(){return Math.fround(Math.fround(this.position||0)*Math.fround(this.positionScale===undefined?1:this.positionScale));},
+"position(F)F"(pt){
+var sp=Math.fround(this.speed||0);
+return Math.fround(Math.fround(Math.fround(this.position||0)-Math.fround(sp*Math.fround(1-Math.fround(pt))))*Math.fround(this.positionScale===undefined?1:this.positionScale));},
+"isMoving()Z"(){return Math.fround(this.speed||0)>Math.fround(1e-5)?1:0;}}});
+_R(_ME+"LivingEntity",{superName:_ME+"Entity",methods:{getBrain(){if(!_ND[_ME+"ai/Brain"]&&typeof ctx._materializeLazyMc==="function"){ctx._materializeLazyMc(_ME+"ai/Brain");}return this._brain||(this._brain=_O(_ME+"ai/Brain",{}));}},fields:{equipment:{get(){return this._equipment||(this._equipment=_O(_ME+"EntityEquipment",{_livePlayer:(this===ctx.playerSingleton||this===ctx._localPlayer),_slots:Object.create(null)}));},set(v){this._equipment=v;}},
+/*living-effect-fields-v1*/
+// @Shadow targets of effect mixins: the active-effect map (live for the local player, built from the
+// effects a server-side facade was given otherwise) and its dirty flag.
+activeEffects:{get(){
+if(this._activeEffectsOv){return this._activeEffectsOv;}
+if((this===ctx.playerSingleton||this===ctx._localPlayer)&&typeof ctx._getLiveActiveEffects==="function"){
+var live=ctx._getLiveActiveEffects();
+if(ctx._activeEffectsMapSrc!==live){
+var am=makeJavaMap(ctx);
+for(var ai=0;ai<live.list.length;ai++){am.put(live.list[ai]._effect,live.list[ai]);}
+ctx._activeEffectsMapSrc=live;ctx._activeEffectsMap=am;}
+return ctx._activeEffectsMap;}
+var own=this._activeEffectsMap||(this._activeEffectsMap=makeJavaMap(ctx));
+if(Array.isArray(this._activeEffects)&&this._activeEffects.length!==(this._activeEffectsMapN|0)){
+for(var oi=0;oi<this._activeEffects.length;oi++){var oe=this._activeEffects[oi];if(oe&&oe._effect){own.put(oe._effect,oe);}}
+this._activeEffectsMapN=this._activeEffects.length;}
+return own;},
+set(v){this._activeEffectsOv=v||null;}},
+effectsDirty:{get(){return!!this._effectsDirty;},set(v){this._effectsDirty=!!v;}},
+// public final WalkAnimationState walkAnimation: the engine's own for the local player.
+walkAnimation:{get(){
+var wa=this._walkAnim;
+if(!wa){wa=this._walkAnim=_O(_ME+"WalkAnimationState",{});}
+if(this===ctx.playerSingleton||this===ctx._localPlayer){
+var wgs=ctx.getGameState(false),wlp=wgs&&wgs.player;
+if(wlp&&typeof wlp.walkPos==="number"){
+wa.position=Math.fround(wlp.walkPos);wa.speed=Math.fround(wlp.walkSpeed||0);wa.speedOld=Math.fround(wlp.walkSpeedOld||0);wa.positionScale=1;}}
+return wa;},
+set(v){this._walkAnim=v;}}},methods:livingMethods,staticMethods:{createLivingAttributes(){return _O(_ME+"ai/attributes/AttributeSupplier$Builder",{_map:new Map()});}}});
 var avatarDefVehAtt=makeVec3Obj(ctx,0,0.6,0);
 var avatarDefHand=(_ND[_ME+"HumanoidArm"]&&_ND[_ME+"HumanoidArm"].statics&&_ND[_ME+"HumanoidArm"].statics.RIGHT)||null;
 _R(_ME+"Avatar",{
@@ -30703,6 +33571,13 @@ playerMethods.setScore=function(s){this._score=toInt(s);};
 playerMethods.createAttackSource=function(){return _O(_M+"world/damagesource/DamageSource",{_name:"player",_entity:this});};
 playerMethods.baseDamageScaleFactor=function(){return Math.fround(1.0);};
 playerMethods.hurtServer=RET_FALSE;
+playerMethods.isHurt=_B(function(){var h=toNum(this.getHealth());return h>0&&h<toNum(this.getMaxHealth());});
+// Vanilla Player.getDestroySpeed before attribute/effect modifiers: the held stack's dig speed for the state.
+playerMethods.getDestroySpeed=function(state){
+var held=typeof this.getMainHandItem==="function"?this.getMainHandItem():null;
+if(held&&!(typeof held.isEmpty==="function"&&held.isEmpty())){
+try{var v=toNum(rt.invokeVirtual(held,"getDestroySpeed","(Lnet/minecraft/world/level/block/state/BlockState;)F",[state]));if(v>0){return Math.fround(v);}}catch(_eDs){}}
+return Math.fround(1.0);};
 _R(_ME+"player/Player",{
 superName:_ME+"Avatar",
 fields:{
@@ -30957,7 +33832,12 @@ esgStatics.CODEC=esgCodec;esgStatics.STREAM_CODEC=esgSc;
 _SF(_ME+"EquipmentSlotGroup","CODEC",esgCodec);
 _SF(_ME+"EquipmentSlotGroup","STREAM_CODEC",esgSc);
 ctx.regEnum(_ME+"player/PlayerModelType",["SLIM","WIDE"],{sr:true});
-var tickRateManagerSingleton=null;
+var tickRateManagerSingleton=null,serverTickRateManagerSingleton=null;
+_R(_MS+"ServerTickRateManager",{
+superName:_MW+"TickRateManager",
+methods:{
+isSprinting:RET_FALSE,isSteppingForward:RET_FALSE,stepGameIfPaused:RET_FALSE,stopStepping:RET_FALSE,stopSprinting:RET_FALSE,
+requestGameToSprint:RET_FALSE,checkShouldSprintThisTick:RET_FALSE,endTickWork:NOOP_FN,updateJoiningPlayer:NOOP_FN}});
 _R(_MW+"TickRateManager",{
 methods:{
 tickrate(){return Math.fround(20.0);},
@@ -31094,7 +33974,7 @@ _R(_ME+"ai/attributes/Attributes",{statics:attrStatics});
 ctx.setDynamicStaticFields(_ME+"ai/attributes/Attributes",function(prop){
 var nm=String(prop).toLowerCase();
 var aObj=_O(_ME+"ai/attributes/Attribute",{_name:nm,_id:"minecraft:"+nm,_def:nm==="max_health"?20:(nm==="attack_damage"?1:(nm==="movement_speed"?0.1:0))});
-return _O(_MO+"Holder$Reference",{_val:aObj,_key:makeResourceKey("minecraft:attribute","minecraft:"+nm),_id:parseIdentifier("minecraft:"+nm)});},attrStatics);}
+return ctx.internHolderRef({_val:aObj,_key:makeResourceKey("minecraft:attribute","minecraft:"+nm),_id:parseIdentifier("minecraft:"+nm)});},attrStatics);}
 var emptyContextMapObj=_O(_M+"util/context/ContextMap",{_map:new Map()});
 _R(_M+"util/context/ContextKey",{
 methods:{
@@ -31166,6 +34046,20 @@ SDL_GetDisplays:RET_NULL,
 SDL_GetWindowFlags(){return makeLong(ctx,0);},
 SDL_SetWindowTitle:NOOP_FN,
 SDL_FlashWindow:RET_TRUE}});
+// LWJGL's MathUtil (org.lwjgl.system), the bit helpers mods size buffers with.
+function lwU64(v){return BigInt.asUintN(64,typeof v==="bigint"?v:BigInt(Math.trunc(Number(v)||0)));}
+function lwS64(v){return BigInt.asIntN(64,typeof v==="bigint"?v:BigInt(Math.trunc(Number(v)||0)));}
+_R("org/lwjgl/system/MathUtil",{staticMethods:{
+mathIsPoT:_B(function(v){v=toInt(v);return v!==0&&(v&((v-1)|0))===0;}),
+mathRoundPoT(v){v=toInt(v);return(1<<(32-Math.clz32((v-1)|0)))|0;},
+"mathHasZeroByte(I)Z":_B(function(v){v=toInt(v);return(((v-0x01010101)|0)&~v&0x80808080)!==0;}),
+"mathHasZeroByte(J)Z":_B(function(v){var x=lwS64(v);return BigInt.asIntN(64,(x-0x0101010101010101n)&~x&BigInt.asIntN(64,0x8080808080808080n))!==0n;}),
+"mathHasZeroShort(I)Z":_B(function(v){v=toInt(v);return(((v-0x00010001)|0)&~v&0x80008000)!==0;}),
+"mathHasZeroShort(J)Z":_B(function(v){var x=lwS64(v);return BigInt.asIntN(64,(x-0x0001000100010001n)&~x&BigInt.asIntN(64,0x8000800080008000n))!==0n;}),
+mathMultiplyHighU64(x,y){return BigInt.asIntN(64,(lwU64(x)*lwU64(y))>>64n);},
+mathMultiplyHighS64(x,y){return BigInt.asIntN(64,(lwS64(x)*lwS64(y))>>64n);},
+mathDivideUnsigned(a,b){var d=lwU64(b);if(d===0n){throw rt.makeException(_JL+"ArithmeticException","/ by zero");}return BigInt.asIntN(64,lwU64(a)/d);},
+mathRemainderUnsigned(a,b){var d=lwU64(b);if(d===0n){throw rt.makeException(_JL+"ArithmeticException","/ by zero");}return BigInt.asIntN(64,lwU64(a)%d);}}});
 _R("org/lwjgl/sdl/SDLMouse",{
 statics:{
 SDL_BUTTON_LEFT:1,SDL_BUTTON_MIDDLE:2,SDL_BUTTON_RIGHT:3,SDL_BUTTON_X1:4,SDL_BUTTON_X2:5,
@@ -31182,7 +34076,9 @@ SDL_GetGlobalMouseState(xBuf,yBuf){return _ND["org/lwjgl/sdl/SDLMouse"].staticMe
 SDL_GetRelativeMouseState:RET_ZERO,
 SDL_ShowCursor:RET_TRUE,SDL_HideCursor:RET_TRUE,SDL_CursorVisible:RET_TRUE,
 SDL_SetWindowRelativeMouseMode:RET_TRUE,SDL_GetWindowRelativeMouseMode:RET_FALSE,
-SDL_WarpMouseInWindow:NOOP_FN,SDL_SetCursor:RET_TRUE,
+SDL_WarpMouseInWindow:NOOP_FN,
+SDL_SetCursor(c){ctx._sdlCursor=c;return 1;},
+SDL_GetCursor(){return ctx._sdlCursor!=null?ctx._sdlCursor:makeLong(ctx,1);},
 SDL_GetDefaultCursor(){return makeLong(ctx,1);},
 SDL_CreateSystemCursor(){ctx._nextSdlCursorId=(ctx._nextSdlCursorId||100)+1;return makeLong(ctx,ctx._nextSdlCursorId);},
 SDL_CreateColorCursor(){ctx._nextSdlCursorId=(ctx._nextSdlCursorId||100)+1;return makeLong(ctx,ctx._nextSdlCursorId);},
@@ -31369,6 +34265,12 @@ _key:toJsStr(key||"options.unknown"),_caption:compStatics.translatable(toJsStr(k
 _tooltip:tt,_values:optBoolValues,_val:bv,_defaultBoxed:bv,_onValueUpdate:onUpd});}}});
 _SF(_MC+"OptionInstance","BOOLEAN_TO_STRING",optBoolToStr);
 _SF(_MC+"OptionInstance","NO_ACTION",optNoAction);
+ctx._optEnumConst=function(owner,name){return optEnumConst(owner,name);};
+function optEnumConst(owner,name){
+if(!_ND[owner]&&typeof ctx._materializeLazyMc==="function"){try{ctx._materializeLazyMc(owner);}catch(_eOe){}}
+var od=_ND[owner];
+if(od&&od.statics&&od.statics[name]){return od.statics[name];}
+try{return rt.getStatic(owner,name,"L"+owner+";");}catch(_eOg){return null;}}
 function makeOption(getter,setter,captionKey){
 return _O(_MC+"OptionInstance",{
 _getter:getter,_setter:setter,
@@ -31466,69 +34368,73 @@ function(val){
 var em=ctx.eagler();
 if(em&&typeof em.setOption==="function"){try{em.setOption("guiScale",toInt(val)|0);}catch(_eGs){}}},
 "options.guiScale");
-function makeDefaultKey(name,type,code){
+// The vanilla key mappings with 26.3's default bindings (Options' constructor): SDL scancodes, SDL mouse
+// buttons, their Category and order. Registered in KeyMapping.ALL under their names as vanilla does.
+function makeDefaultKey(name,type,code,cat,order){
 var km=_O(_MC+"KeyMapping",{
-_name:name,_keyType:type,_keyCode:code,_category:"key.categories.movement",_down:false,_clickCount:0});
+_name:name,_keyType:type,_keyCode:code,_defaultKeyType:type,_defaultKeyCode:code,
+_category:kmCatStatics[cat]||kmCatStatics.MISC,_order:order|0,_down:false,_clickCount:0});
+km._keyObj=getOrCreateIcKey(type,code);
 InputState.registeredMappings.push(km);
+kmAllMap.put(name,km);
 return km;}
 var optFields={
-keyUp:makeDefaultKey("key.forward","KEYSYM",87),
-keyDown:makeDefaultKey("key.back","KEYSYM",83),
-keyLeft:makeDefaultKey("key.left","KEYSYM",65),
-keyRight:makeDefaultKey("key.right","KEYSYM",68),
-keyJump:makeDefaultKey("key.jump","KEYSYM",32),
-keyShift:makeDefaultKey("key.sneak","KEYSYM",340),
-keySprint:makeDefaultKey("key.sprint","KEYSYM",341),
-keyInventory:makeDefaultKey("key.inventory","KEYSYM",69),
-keySwapOffhand:makeDefaultKey("key.swapOffhand","KEYSYM",70),
-keyDrop:makeDefaultKey("key.drop","KEYSYM",81),
-keyUse:makeDefaultKey("key.use","MOUSE",1),
-keyAttack:makeDefaultKey("key.attack","MOUSE",0),
-keyPickItem:makeDefaultKey("key.pickItem","MOUSE",2),
-keyChat:makeDefaultKey("key.chat","KEYSYM",84),
-keyPlayerList:makeDefaultKey("key.playerlist","KEYSYM",258),
-keyCommand:makeDefaultKey("key.command","KEYSYM",47),
-keyFriends:makeDefaultKey("key.socialInteractions","KEYSYM",80),
-keySocialInteractions:makeDefaultKey("key.socialInteractions","KEYSYM",80),
-keyScreenshot:makeDefaultKey("key.screenshot","KEYSYM",291),
-keyTogglePerspective:makeDefaultKey("key.togglePerspective","KEYSYM",294),
-keyZoom:makeDefaultKey("key.zoom","KEYSYM",67),
-keySmoothCamera:makeDefaultKey("key.smoothCamera","KEYSYM",-1),
-keyFullscreen:makeDefaultKey("key.fullscreen","KEYSYM",300),
-keySpectatorOutlines:makeDefaultKey("key.spectatorOutlines","KEYSYM",-1),
-keySpectatorHotbar:makeDefaultKey("key.spectatorHotbar","KEYSYM",-1),
-keyAdvancements:makeDefaultKey("key.advancements","KEYSYM",76),
-keyQuickActions:makeDefaultKey("key.quickActions","KEYSYM",71),
-keyToggleGui:makeDefaultKey("key.toggleGui","KEYSYM",290),
-keyToggleSpectatorShaderEffects:makeDefaultKey("key.toggleSpectatorShaderEffects","KEYSYM",-1),
-keySaveHotbarActivator:makeDefaultKey("key.saveToolbarActivator","KEYSYM",67),
-keyLoadHotbarActivator:makeDefaultKey("key.loadToolbarActivator","KEYSYM",88),
-keyDebugOverlay:makeDefaultKey("key.debug.overlay","KEYSYM",292),
-keyDebugModifier:makeDefaultKey("key.debug.modifier","KEYSYM",292),
-keyDebugCrash:makeDefaultKey("key.debug.crash","KEYSYM",67),
-keyDebugReloadChunk:makeDefaultKey("key.debug.reloadChunk","KEYSYM",65),
-keyDebugShowHitboxes:makeDefaultKey("key.debug.showHitboxes","KEYSYM",66),
-keyDebugClearChat:makeDefaultKey("key.debug.clearChat","KEYSYM",68),
-keyDebugShowChunkBorders:makeDefaultKey("key.debug.showChunkBorders","KEYSYM",71),
-keyDebugShowAdvancedTooltips:makeDefaultKey("key.debug.showAdvancedTooltips","KEYSYM",72),
-keyDebugCopyRecreateCommand:makeDefaultKey("key.debug.copyRecreateCommand","KEYSYM",73),
-keyDebugSpectate:makeDefaultKey("key.debug.spectate","KEYSYM",78),
-keyDebugSwitchGameMode:makeDefaultKey("key.debug.switchGameMode","KEYSYM",293),
-keyDebugDebugOptions:makeDefaultKey("key.debug.debugOptions","KEYSYM",295),
-keyDebugFocusPause:makeDefaultKey("key.debug.focusPause","KEYSYM",80),
-keyDebugDumpDynamicTextures:makeDefaultKey("key.debug.dumpDynamicTextures","KEYSYM",83),
-keyDebugReloadResourcePacks:makeDefaultKey("key.debug.reloadResourcePacks","KEYSYM",84),
-keyDebugProfiling:makeDefaultKey("key.debug.profiling","KEYSYM",76),
-keyDebugCopyLocation:makeDefaultKey("key.debug.copyLocation","KEYSYM",67),
-keyDebugDumpVersion:makeDefaultKey("key.debug.dumpVersion","KEYSYM",86),
-keyDebugPofilingChart:makeDefaultKey("key.debug.profilingChart","KEYSYM",49),
-keyDebugFpsCharts:makeDefaultKey("key.debug.fpsCharts","KEYSYM",50),
-keyDebugNetworkCharts:makeDefaultKey("key.debug.networkCharts","KEYSYM",51),
-keyDebugLightmapTexture:makeDefaultKey("key.debug.lightmapTexture","KEYSYM",52),
-keyDebugSwitchTranslucencyMode:makeDefaultKey("key.debug.switchTranslucencyMode","KEYSYM",89)};
+keyUp:makeDefaultKey("key.forward","KEYBOARD",26,"MOVEMENT",0),
+keyDown:makeDefaultKey("key.back","KEYBOARD",22,"MOVEMENT",0),
+keyLeft:makeDefaultKey("key.left","KEYBOARD",4,"MOVEMENT",0),
+keyRight:makeDefaultKey("key.right","KEYBOARD",7,"MOVEMENT",0),
+keyJump:makeDefaultKey("key.jump","KEYBOARD",44,"MOVEMENT",0),
+keyShift:makeDefaultKey("key.sneak","KEYBOARD",225,"MOVEMENT",0),
+keySprint:makeDefaultKey("key.sprint","KEYBOARD",224,"MOVEMENT",0),
+keyInventory:makeDefaultKey("key.inventory","KEYBOARD",8,"INVENTORY",0),
+keySwapOffhand:makeDefaultKey("key.swapOffhand","KEYBOARD",9,"INVENTORY",0),
+keyDrop:makeDefaultKey("key.drop","KEYBOARD",20,"INVENTORY",0),
+keyUse:makeDefaultKey("key.use","MOUSE",3,"GAMEPLAY",0),
+keyAttack:makeDefaultKey("key.attack","MOUSE",1,"GAMEPLAY",0),
+keyPickItem:makeDefaultKey("key.pickItem","MOUSE",2,"GAMEPLAY",0),
+keyChat:makeDefaultKey("key.chat","KEYBOARD",23,"MULTIPLAYER",0),
+keyPlayerList:makeDefaultKey("key.playerlist","KEYBOARD",43,"MULTIPLAYER",0),
+keyCommand:makeDefaultKey("key.command","KEYBOARD",56,"MULTIPLAYER",0),
+keyFriends:makeDefaultKey("key.friends","KEYBOARD",18,"MULTIPLAYER",0),
+keySocialInteractions:makeDefaultKey("key.socialInteractions","KEYBOARD",19,"MULTIPLAYER",0),
+keyScreenshot:makeDefaultKey("key.screenshot","KEYBOARD",59,"MISC",0),
+keyTogglePerspective:makeDefaultKey("key.togglePerspective","KEYBOARD",62,"MISC",0),
+keySmoothCamera:makeDefaultKey("key.smoothCamera","KEYBOARD",0,"MISC",0),
+keyFullscreen:makeDefaultKey("key.fullscreen","KEYBOARD",68,"MISC",0),
+keySpectatorOutlines:makeDefaultKey("key.spectatorOutlines","KEYBOARD",0,"SPECTATOR",0),
+keySpectatorHotbar:makeDefaultKey("key.spectatorHotbar","MOUSE",2,"SPECTATOR",0),
+keyAdvancements:makeDefaultKey("key.advancements","KEYBOARD",15,"MISC",0),
+keyQuickActions:makeDefaultKey("key.quickActions","KEYBOARD",10,"MISC",0),
+keyToggleGui:makeDefaultKey("key.toggleGui","KEYBOARD",58,"MISC",0),
+keyToggleSpectatorShaderEffects:makeDefaultKey("key.toggleSpectatorShaderEffects","KEYBOARD",61,"MISC",0),
+keySaveHotbarActivator:makeDefaultKey("key.saveToolbarActivator","KEYBOARD",6,"CREATIVE",0),
+keyLoadHotbarActivator:makeDefaultKey("key.loadToolbarActivator","KEYBOARD",27,"CREATIVE",0),
+keyDebugOverlay:makeDefaultKey("key.debug.overlay","KEYBOARD",60,"DEBUG",-2),
+keyDebugModifier:makeDefaultKey("key.debug.modifier","KEYBOARD",60,"DEBUG",-1),
+keyDebugCrash:makeDefaultKey("key.debug.crash","KEYBOARD",6,"DEBUG",0),
+keyDebugReloadChunk:makeDefaultKey("key.debug.reloadChunk","KEYBOARD",4,"DEBUG",0),
+keyDebugShowHitboxes:makeDefaultKey("key.debug.showHitboxes","KEYBOARD",5,"DEBUG",0),
+keyDebugClearChat:makeDefaultKey("key.debug.clearChat","KEYBOARD",7,"DEBUG",0),
+keyDebugShowChunkBorders:makeDefaultKey("key.debug.showChunkBorders","KEYBOARD",10,"DEBUG",0),
+keyDebugShowAdvancedTooltips:makeDefaultKey("key.debug.showAdvancedTooltips","KEYBOARD",11,"DEBUG",0),
+keyDebugCopyRecreateCommand:makeDefaultKey("key.debug.copyRecreateCommand","KEYBOARD",12,"DEBUG",0),
+keyDebugSpectate:makeDefaultKey("key.debug.spectate","KEYBOARD",17,"DEBUG",0),
+keyDebugSwitchGameMode:makeDefaultKey("key.debug.switchGameMode","KEYBOARD",61,"DEBUG",0),
+keyDebugDebugOptions:makeDefaultKey("key.debug.debugOptions","KEYBOARD",63,"DEBUG",0),
+keyDebugFocusPause:makeDefaultKey("key.debug.focusPause","KEYBOARD",19,"DEBUG",0),
+keyDebugDumpDynamicTextures:makeDefaultKey("key.debug.dumpDynamicTextures","KEYBOARD",22,"DEBUG",0),
+keyDebugReloadResourcePacks:makeDefaultKey("key.debug.reloadResourcePacks","KEYBOARD",23,"DEBUG",0),
+keyDebugProfiling:makeDefaultKey("key.debug.profiling","KEYBOARD",15,"DEBUG",0),
+keyDebugCopyLocation:makeDefaultKey("key.debug.copyLocation","KEYBOARD",6,"DEBUG",0),
+keyDebugDumpVersion:makeDefaultKey("key.debug.dumpVersion","KEYBOARD",25,"DEBUG",0),
+keyDebugPofilingChart:makeDefaultKey("key.debug.profilingChart","KEYBOARD",30,"DEBUG",1),
+keyDebugFpsCharts:makeDefaultKey("key.debug.fpsCharts","KEYBOARD",31,"DEBUG",2),
+keyDebugNetworkCharts:makeDefaultKey("key.debug.networkCharts","KEYBOARD",32,"DEBUG",3),
+keyDebugLightmapTexture:makeDefaultKey("key.debug.lightmapTexture","KEYBOARD",33,"DEBUG",4),
+keyDebugSwitchTranslucencyMode:makeDefaultKey("key.debug.improvedTransparency","KEYBOARD",27,"DEBUG",0)};
 var hotbarKeys=[];
 for(var hki=0;hki<9;hki++){
-hotbarKeys.push(makeDefaultKey("key.hotbar."+(hki+1),"KEYSYM",49+hki));}
+hotbarKeys.push(makeDefaultKey("key.hotbar."+(hki+1),"KEYBOARD",30+hki,"INVENTORY",0));}
 var debugKeyList=[
 optFields.keyDebugOverlay,optFields.keyDebugModifier,optFields.keyDebugCrash,optFields.keyDebugReloadChunk,
 optFields.keyDebugShowHitboxes,optFields.keyDebugClearChat,optFields.keyDebugShowChunkBorders,
@@ -31611,8 +34517,17 @@ methods:{
 isFirstPerson:_B(function(){return!!this._firstPerson;}),
 isMirrored:_B(function(){return!!this._mirrored;}),
 cycle(){return camTypeList[((this._ordinal|0)+1)%camTypeList.length]||camTypeStatics.FIRST_PERSON;}}});
+// Vanilla Options' OptionInstance fields (read by accessor mixins and by copied vanilla methods)
+// answer with the facade's accessor of the same name.
+var OPT_INSTANCE_FIELDS=["darkMojangStudiosBackground","hideLightningFlash","hideSplashTexts","sensitivity","renderDistance","simulationDistance","entityDistanceScaling","framerateLimit","preferredGraphicsBackend","graphicsPreset","inactivityFpsLimit","cloudStatus","cloudRange","weatherRadius","cutoutLeaves","vignette","improvedTransparency","ambientOcclusion","chunkSectionFadeInTime","prioritizeChunkUpdates","chatVisibility","chatOpacity","chatLineSpacing","menuBackgroundBlurriness","textBackgroundOpacity","panoramaSpeed","highContrast","highContrastBlockOutline","narratorHotkey","mainHand","chatScale","chatWidth","chatHeightUnfocused","chatHeightFocused","chatDelay","notificationDisplayTime","mipmapLevels","maxAnisotropyBit","textureFiltering","attackIndicator","biomeBlendRadius","mouseWheelSensitivity","allowCursorChanges","quitShortcuts","ctrlClickEmulatesRightClick","autoJump","rotateWithMinecart","operatorItemsTab","autoSuggestions","chatColors","chatLinks","chatLinksPrompt","enableVsync","entityShadows","forceUnicodeFont","japaneseGlyphVariants","invertXMouse","invertYMouse","discreteMouseScroll","realmsNotifications","allowServerListing","reducedDebugInfo","inGameNotification","sharePresence","soundSourceVolumes","showSubtitles","directionalAudio","backgroundForChatOnly","fullscreen","exclusiveFullscreen","macFullscreenMenuVisibility","bobView","toggleCrouch","toggleSprint","toggleAttack","toggleUse","sprintWindow","hideMatchedNames","showAutosaveIndicator","onlyShowSecureChat","saveChatDrafts","fov","telemetryOptInExtra","screenEffectScale","fovEffectScale","darknessEffectScale","glintSpeed","glintStrength","damageTiltStrength","gamma","guiScale","debugGuiScale","particles","narrator","soundDevice","musicFrequency","musicToast"];
+var optInstFieldDefs={};
+for(var oif=0;oif<OPT_INSTANCE_FIELDS.length;oif++){
+(function(fname){
+optInstFieldDefs[fname]={enumerable:true,configurable:true,
+get(){var m=this[fname];return typeof m==="function"?m.call(this):null;},
+set(_v){}};})(OPT_INSTANCE_FIELDS[oif]);}
 _R(_MC+"Options",{
-fields:Object.assign({},optFieldDefs,{
+fields:Object.assign({},optInstFieldDefs,optFieldDefs,{
 bobView:{get(){return bobOpt;}},
 cameraType:{
 get(){
@@ -31652,6 +34567,54 @@ var ord=this._cameraType._ordinal|0;
 var em=ctx.eagler();
 if(em&&typeof em.setCameraType==="function"){try{em.setCameraType(ord);}catch(_eCts){}}},
 fov(){return fovOpt;},
+getMenuBackgroundBlurriness(){var o=this.menuBackgroundBlurriness();var v=o&&typeof o.get==="function"?o.get():null;return v==null?5:(typeof v==="object"&&typeof v.intValue==="function"?v.intValue()|0:toInt(v));},
+hideLightningFlash(){return this._xopt_hideLightningFlash||(this._xopt_hideLightningFlash=_O(_MC+"OptionInstance",{_key:"options.hideLightningFlashes",_caption:compStatics.translatable("options.hideLightningFlashes"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+hideSplashTexts(){return this._xopt_hideSplashTexts||(this._xopt_hideSplashTexts=_O(_MC+"OptionInstance",{_key:"options.hideSplashTexts",_caption:compStatics.translatable("options.hideSplashTexts"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+preferredGraphicsBackend(){return this._xopt_preferredGraphicsBackend||(this._xopt_preferredGraphicsBackend=_O(_MC+"OptionInstance",{_key:"options.graphicsApi",_caption:compStatics.translatable("options.graphicsApi"),_val:optEnumConst("net/minecraft/client/PreferredGraphicsApi","DEFAULT")}));},
+graphicsPreset(){return this._xopt_graphicsPreset||(this._xopt_graphicsPreset=_O(_MC+"OptionInstance",{_key:"options.graphics.preset",_caption:compStatics.translatable("options.graphics.preset"),_val:optEnumConst("net/minecraft/client/GraphicsPreset","FANCY")}));},
+cloudStatus(){return this._xopt_cloudStatus||(this._xopt_cloudStatus=_O(_MC+"OptionInstance",{_key:"options.renderClouds",_caption:compStatics.translatable("options.renderClouds"),_val:optEnumConst("net/minecraft/client/CloudStatus","FANCY")}));},
+weatherRadius(){return this._xopt_weatherRadius||(this._xopt_weatherRadius=_O(_MC+"OptionInstance",{_key:"options.weatherRadius",_caption:compStatics.translatable("options.weatherRadius"),_val:_ND[_JL+"Integer"].staticMethods.valueOf(10)}));},
+cutoutLeaves(){return this._xopt_cutoutLeaves||(this._xopt_cutoutLeaves=_O(_MC+"OptionInstance",{_key:"options.cutoutLeaves",_caption:compStatics.translatable("options.cutoutLeaves"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+vignette(){return this._xopt_vignette||(this._xopt_vignette=_O(_MC+"OptionInstance",{_key:"options.vignette",_caption:compStatics.translatable("options.vignette"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+improvedTransparency(){return this._xopt_improvedTransparency||(this._xopt_improvedTransparency=_O(_MC+"OptionInstance",{_key:"options.improvedTransparency",_caption:compStatics.translatable("options.improvedTransparency"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+ambientOcclusion(){return this._xopt_ambientOcclusion||(this._xopt_ambientOcclusion=_O(_MC+"OptionInstance",{_key:"options.ao",_caption:compStatics.translatable("options.ao"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+menuBackgroundBlurriness(){return this._xopt_menuBackgroundBlurriness||(this._xopt_menuBackgroundBlurriness=_O(_MC+"OptionInstance",{_key:"options.accessibility.menu_background_blurriness",_caption:compStatics.translatable("options.accessibility.menu_background_blurriness"),_val:_ND[_JL+"Integer"].staticMethods.valueOf(5)}));},
+textBackgroundOpacity(){return this._xopt_textBackgroundOpacity||(this._xopt_textBackgroundOpacity=_O(_MC+"OptionInstance",{_key:"options.accessibility.text_background_opacity",_caption:compStatics.translatable("options.accessibility.text_background_opacity"),_val:_ND[_JL+"Double"].staticMethods.valueOf(0.5)}));},
+highContrastBlockOutline(){return this._xopt_highContrastBlockOutline||(this._xopt_highContrastBlockOutline=_O(_MC+"OptionInstance",{_key:"options.accessibility.high_contrast_block_outline",_caption:compStatics.translatable("options.accessibility.high_contrast_block_outline"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+narratorHotkey(){return this._xopt_narratorHotkey||(this._xopt_narratorHotkey=_O(_MC+"OptionInstance",{_key:"options.accessibility.narrator_hotkey",_caption:compStatics.translatable("options.accessibility.narrator_hotkey"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+mainHand(){return this._xopt_mainHand||(this._xopt_mainHand=_O(_MC+"OptionInstance",{_key:"options.mainHand",_caption:compStatics.translatable("options.mainHand"),_val:optEnumConst("net/minecraft/world/entity/HumanoidArm","RIGHT")}));},
+chatDelay(){return this._xopt_chatDelay||(this._xopt_chatDelay=_O(_MC+"OptionInstance",{_key:"options.chat.delay_instant",_caption:compStatics.translatable("options.chat.delay_instant"),_val:_ND[_JL+"Double"].staticMethods.valueOf(0.0)}));},
+mipmapLevels(){return this._xopt_mipmapLevels||(this._xopt_mipmapLevels=_O(_MC+"OptionInstance",{_key:"options.mipmapLevels",_caption:compStatics.translatable("options.mipmapLevels"),_val:_ND[_JL+"Integer"].staticMethods.valueOf(4)}));},
+maxAnisotropyBit(){return this._xopt_maxAnisotropyBit||(this._xopt_maxAnisotropyBit=_O(_MC+"OptionInstance",{_key:"options.maxAnisotropy",_caption:compStatics.translatable("options.maxAnisotropy"),_val:_ND[_JL+"Integer"].staticMethods.valueOf(2)}));},
+textureFiltering(){return this._xopt_textureFiltering||(this._xopt_textureFiltering=_O(_MC+"OptionInstance",{_key:"options.textureFiltering",_caption:compStatics.translatable("options.textureFiltering"),_val:optEnumConst("net/minecraft/client/TextureFilteringMethod","NONE")}));},
+allowCursorChanges(){return this._xopt_allowCursorChanges||(this._xopt_allowCursorChanges=_O(_MC+"OptionInstance",{_key:"options.allowCursorChanges",_caption:compStatics.translatable("options.allowCursorChanges"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+quitShortcuts(){return this._xopt_quitShortcuts||(this._xopt_quitShortcuts=_O(_MC+"OptionInstance",{_key:"options.quitShortcuts",_caption:compStatics.translatable("options.quitShortcuts"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+ctrlClickEmulatesRightClick(){return this._xopt_ctrlClickEmulatesRightClick||(this._xopt_ctrlClickEmulatesRightClick=_O(_MC+"OptionInstance",{_key:"options.ctrlClickEmulatesRightClick",_caption:compStatics.translatable("options.ctrlClickEmulatesRightClick"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+rotateWithMinecart(){return this._xopt_rotateWithMinecart||(this._xopt_rotateWithMinecart=_O(_MC+"OptionInstance",{_key:"options.rotateWithMinecart",_caption:compStatics.translatable("options.rotateWithMinecart"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+autoSuggestions(){return this._xopt_autoSuggestions||(this._xopt_autoSuggestions=_O(_MC+"OptionInstance",{_key:"options.autoSuggestCommands",_caption:compStatics.translatable("options.autoSuggestCommands"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+chatLinksPrompt(){return this._xopt_chatLinksPrompt||(this._xopt_chatLinksPrompt=_O(_MC+"OptionInstance",{_key:"options.chat.links.prompt",_caption:compStatics.translatable("options.chat.links.prompt"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+enableVsync(){return this._xopt_enableVsync||(this._xopt_enableVsync=_O(_MC+"OptionInstance",{_key:"options.vsync",_caption:compStatics.translatable("options.vsync"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+japaneseGlyphVariants(){return this._xopt_japaneseGlyphVariants||(this._xopt_japaneseGlyphVariants=_O(_MC+"OptionInstance",{_key:"options.japaneseGlyphVariants",_caption:compStatics.translatable("options.japaneseGlyphVariants"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+invertXMouse(){return this._xopt_invertXMouse||(this._xopt_invertXMouse=_O(_MC+"OptionInstance",{_key:"options.invertMouseX",_caption:compStatics.translatable("options.invertMouseX"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+invertYMouse(){return this._xopt_invertYMouse||(this._xopt_invertYMouse=_O(_MC+"OptionInstance",{_key:"options.invertMouseY",_caption:compStatics.translatable("options.invertMouseY"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+realmsNotifications(){return this._xopt_realmsNotifications||(this._xopt_realmsNotifications=_O(_MC+"OptionInstance",{_key:"options.realmsNotifications.button",_caption:compStatics.translatable("options.realmsNotifications.button"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+allowServerListing(){return this._xopt_allowServerListing||(this._xopt_allowServerListing=_O(_MC+"OptionInstance",{_key:"options.allowServerListing",_caption:compStatics.translatable("options.allowServerListing"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+inGameNotification(){return this._xopt_inGameNotification||(this._xopt_inGameNotification=_O(_MC+"OptionInstance",{_key:"options.inGameNotification",_caption:compStatics.translatable("options.inGameNotification"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+sharePresence(){return this._xopt_sharePresence||(this._xopt_sharePresence=_O(_MC+"OptionInstance",{_key:"options.sharePresence",_caption:compStatics.translatable("options.sharePresence"),_val:optEnumConst("net/minecraft/client/PresenceSharing","ALL")}));},
+directionalAudio(){return this._xopt_directionalAudio||(this._xopt_directionalAudio=_O(_MC+"OptionInstance",{_key:"options.directionalAudio",_caption:compStatics.translatable("options.directionalAudio"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+backgroundForChatOnly(){return this._xopt_backgroundForChatOnly||(this._xopt_backgroundForChatOnly=_O(_MC+"OptionInstance",{_key:"options.accessibility.text_background",_caption:compStatics.translatable("options.accessibility.text_background"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+macFullscreenMenuVisibility(){return this._xopt_macFullscreenMenuVisibility||(this._xopt_macFullscreenMenuVisibility=_O(_MC+"OptionInstance",{_key:"options.macFullscreenMenuVisibility",_caption:compStatics.translatable("options.macFullscreenMenuVisibility"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+toggleAttack(){return this._xopt_toggleAttack||(this._xopt_toggleAttack=_O(_MC+"OptionInstance",{_key:"key.attack",_caption:compStatics.translatable("key.attack"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+toggleUse(){return this._xopt_toggleUse||(this._xopt_toggleUse=_O(_MC+"OptionInstance",{_key:"key.use",_caption:compStatics.translatable("key.use"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+sprintWindow(){return this._xopt_sprintWindow||(this._xopt_sprintWindow=_O(_MC+"OptionInstance",{_key:"options.sprintWindow",_caption:compStatics.translatable("options.sprintWindow"),_val:_ND[_JL+"Integer"].staticMethods.valueOf(7)}));},
+showAutosaveIndicator(){return this._xopt_showAutosaveIndicator||(this._xopt_showAutosaveIndicator=_O(_MC+"OptionInstance",{_key:"options.autosaveIndicator",_caption:compStatics.translatable("options.autosaveIndicator"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(true)}));},
+onlyShowSecureChat(){return this._xopt_onlyShowSecureChat||(this._xopt_onlyShowSecureChat=_O(_MC+"OptionInstance",{_key:"options.onlyShowSecureChat",_caption:compStatics.translatable("options.onlyShowSecureChat"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+telemetryOptInExtra(){return this._xopt_telemetryOptInExtra||(this._xopt_telemetryOptInExtra=_O(_MC+"OptionInstance",{_key:"options.telemetry.button",_caption:compStatics.translatable("options.telemetry.button"),_val:_ND[_JL+"Boolean"].staticMethods.valueOf(false)}));},
+debugGuiScale(){return this._xopt_debugGuiScale||(this._xopt_debugGuiScale=_O(_MC+"OptionInstance",{_key:"options.guiScale",_caption:compStatics.translatable("options.guiScale"),_val:_ND[_JL+"Integer"].staticMethods.valueOf(0)}));},
+narrator(){return this._xopt_narrator||(this._xopt_narrator=_O(_MC+"OptionInstance",{_key:"options.narrator",_caption:compStatics.translatable("options.narrator"),_val:optEnumConst("net/minecraft/client/NarratorStatus","OFF")}));},
+soundDevice(){return this._xopt_soundDevice||(this._xopt_soundDevice=_O(_MC+"OptionInstance",{_key:"options.audioDevice",_caption:compStatics.translatable("options.audioDevice"),_val:""}));},
+musicFrequency(){return this._xopt_musicFrequency||(this._xopt_musicFrequency=_O(_MC+"OptionInstance",{_key:"options.music_frequency",_caption:compStatics.translatable("options.music_frequency"),_val:optEnumConst("net/minecraft/client/sounds/MusicManager$MusicFrequency","DEFAULT")}));},
+musicToast(){return this._xopt_musicToast||(this._xopt_musicToast=_O(_MC+"OptionInstance",{_key:"options.musicToast",_caption:compStatics.translatable("options.musicToast"),_val:optEnumConst("net/minecraft/client/MusicToastDisplayState","NEVER")}));},
 gamma(){return gammaOpt;},
 renderDistance(){return rdOpt;},
 simulationDistance(){return simDistOpt;},
@@ -31667,6 +34630,21 @@ fovEffectScale(){return optFovEff;},
 screenEffectScale(){return optScrEff;},
 darknessEffectScale(){return optDarkEff;},
 chunkSectionFadeInTime(){return this._chunkFadeOpt||(this._chunkFadeOpt=_O(_MC+"OptionInstance",{_key:"options.chunkSectionFadeInTime",_val:0.0}));},
+glintSpeed(){return this._glintSpeedOpt||(this._glintSpeedOpt=_O(_MC+"OptionInstance",{_key:"options.glintSpeed",_val:_ND[_JL+"Double"].staticMethods.valueOf(0.5)}));},
+glintStrength(){return this._glintStrengthOpt||(this._glintStrengthOpt=_O(_MC+"OptionInstance",{_key:"options.glintStrength",_val:_ND[_JL+"Double"].staticMethods.valueOf(0.75)}));},
+cloudRange(){return this._cloudRangeOpt||(this._cloudRangeOpt=_O(_MC+"OptionInstance",{_key:"options.renderCloudsDistance",_val:_ND[_JL+"Integer"].staticMethods.valueOf(128)}));},
+inactivityFpsLimit(){
+if(!this._inactFpsOpt){
+var ifCls=_MC+"InactivityFpsLimit";
+if(!_ND[ifCls]&&typeof ctx._materializeLazyMc==="function"){ctx._materializeLazyMc(ifCls);}
+var ifS=_ND[ifCls]&&_ND[ifCls].statics;
+this._inactFpsOpt=_O(_MC+"OptionInstance",{_key:"options.inactivityFpsLimit",_val:(ifS&&ifS.AFK)||null});}
+return this._inactFpsOpt;},
+getSoundSourceVolume(){return Math.fround(1.0);},
+getSoundSourceOptionInstance(src){
+var nm=src&&src._enumName?String(src._enumName).toLowerCase():"master";
+if(!this._soundSrcOpts){this._soundSrcOpts=Object.create(null);}
+return this._soundSrcOpts[nm]||(this._soundSrcOpts[nm]=_O(_MC+"OptionInstance",{_key:"soundCategory."+nm,_val:_ND[_JL+"Double"].staticMethods.valueOf(1.0)}));},
 attackIndicator(){
 if(!this._atkIndOpt){
 var aiCls=_MC+"AttackIndicatorStatus";
@@ -32689,6 +35667,20 @@ renderFakeItem:ggRenderItemDispatch,
 fakeItem:ggRenderItemDispatch,
 renderItemDecorations:ggRenderItemDecorationsImpl,
 itemDecorations:ggRenderItemDecorationsImpl,
+// 26.x GuiGraphicsExtractor.itemBar (private; mods reach it with @Invoker): the durability bar only.
+itemBar(stack,x,y){
+if(!stack||(typeof stack.isEmpty==="function"&&stack.isEmpty())||!stack._count||stack._id==="minecraft:air"){return;}
+var maxD=stack._maxDamage|0,dmg=stack._damage|0;
+if(!(maxD>0&&dmg>0)){return;}
+var ix=toInt(x),iy=toInt(y);
+if(this._nativeScreen){
+pushNativeScreenCmd(this._ctx,NSCR_ITEM_DECORATIONS,ix,iy,1,dmg,maxD,2,0,0,0,0,0,String(stack._id||(stack._item&&stack._item._id)||"minecraft:stone"));
+return;}
+var frac=Math.max(0,Math.min(1,(maxD-dmg)/maxD));
+var barW=Math.round(frac*13);
+var col=frac>0.5?(0xff55ff55|0):(frac>0.25?(0xffffff55|0):(0xffff5555|0));
+ggMethods.fill.call(this,ix+2,iy+13,ix+15,iy+15,0xff000000|0);
+if(barW>0){ggMethods.fill.call(this,ix+2,iy+13,ix+2+barW,iy+14,col);}},
 enableScissor(x1,y1,x2,y2){
 var ix1=toInt(x1),iy1=toInt(y1),ix2=toInt(x2),iy2=toInt(y2);
 var w=Math.max(0,ix2-ix1),h=Math.max(0,iy2-iy1);
@@ -32721,6 +35713,12 @@ renderTooltip(a,b,c,d){ggMethods.setTooltipForNextFrame.apply(this,arguments);},
 renderComponentTooltip(a,b,c,d){ggMethods.setTooltipForNextFrame.apply(this,arguments);},
 setComponentTooltipForNextFrame(a,b,c,d){ggMethods.setTooltipForNextFrame.apply(this,arguments);},
 containsPointInScissor(x,y){
+// a ModifyArgs handler on the ScissorStack.containsPoint call moves the tested point (FancyMenu's GUI scale)
+var sc=this._ctx||ctx;
+if(hasRegisteredHooks(sc,"scissorPointArgs")){
+var spEv={args:[sc._boxInt(toInt(x)),sc._boxInt(toInt(y))]};
+fireHooks(sc,"scissorPointArgs",spEv);
+x=toInt(spEv.args[0]);y=toInt(spEv.args[1]);}
 if(this._scissorStack&&typeof this._scissorStack.containsPoint==="function"){return this._scissorStack.containsPoint(x,y);}
 return true;},
 peekScissorStack(){
@@ -32852,10 +35850,12 @@ gui._lastToolHighlight=cur;
 gui._lastToolHighlightSig=curSig;
 gui._toolHighlightTimer=(cur&&typeof cur.isEmpty==="function"&&!cur.isEmpty())?40:0;}else if((gui._toolHighlightTimer|0)>0){
 gui._toolHighlightTimer=((gui._toolHighlightTimer|0)-1)|0;}};
+// Hud's sprite and texture constants (26.3 Hud.<clinit>), for @Accessor mixins and reflection on Gui/Hud
+var HUD_SPRITE_STATICS={CROSSHAIR_SPRITE:parseIdentifier("minecraft:hud/crosshair"),CROSSHAIR_ATTACK_INDICATOR_FULL_SPRITE:parseIdentifier("minecraft:hud/crosshair_attack_indicator_full"),CROSSHAIR_ATTACK_INDICATOR_BACKGROUND_SPRITE:parseIdentifier("minecraft:hud/crosshair_attack_indicator_background"),CROSSHAIR_ATTACK_INDICATOR_PROGRESS_SPRITE:parseIdentifier("minecraft:hud/crosshair_attack_indicator_progress"),HOTBAR_SPRITE:parseIdentifier("minecraft:hud/hotbar"),HOTBAR_SELECTION_SPRITE:parseIdentifier("minecraft:hud/hotbar_selection"),HOTBAR_OFFHAND_LEFT_SPRITE:parseIdentifier("minecraft:hud/hotbar_offhand_left"),HOTBAR_OFFHAND_RIGHT_SPRITE:parseIdentifier("minecraft:hud/hotbar_offhand_right"),HOTBAR_ATTACK_INDICATOR_BACKGROUND_SPRITE:parseIdentifier("minecraft:hud/hotbar_attack_indicator_background"),HOTBAR_ATTACK_INDICATOR_PROGRESS_SPRITE:parseIdentifier("minecraft:hud/hotbar_attack_indicator_progress"),ARMOR_EMPTY_SPRITE:parseIdentifier("minecraft:hud/armor_empty"),ARMOR_HALF_SPRITE:parseIdentifier("minecraft:hud/armor_half"),ARMOR_FULL_SPRITE:parseIdentifier("minecraft:hud/armor_full"),FOOD_EMPTY_HUNGER_SPRITE:parseIdentifier("minecraft:hud/food_empty_hunger"),FOOD_HALF_HUNGER_SPRITE:parseIdentifier("minecraft:hud/food_half_hunger"),FOOD_FULL_HUNGER_SPRITE:parseIdentifier("minecraft:hud/food_full_hunger"),FOOD_EMPTY_SPRITE:parseIdentifier("minecraft:hud/food_empty"),FOOD_HALF_SPRITE:parseIdentifier("minecraft:hud/food_half"),FOOD_FULL_SPRITE:parseIdentifier("minecraft:hud/food_full"),AIR_SPRITE:parseIdentifier("minecraft:hud/air"),AIR_POPPING_SPRITE:parseIdentifier("minecraft:hud/air_bursting"),AIR_EMPTY_SPRITE:parseIdentifier("minecraft:hud/air_empty"),HEART_VEHICLE_CONTAINER_SPRITE:parseIdentifier("minecraft:hud/heart/vehicle_container"),HEART_VEHICLE_FULL_SPRITE:parseIdentifier("minecraft:hud/heart/vehicle_full"),HEART_VEHICLE_HALF_SPRITE:parseIdentifier("minecraft:hud/heart/vehicle_half"),VIGNETTE_LOCATION:parseIdentifier("minecraft:textures/misc/vignette.png"),NAUSEA_LOCATION:parseIdentifier("minecraft:textures/misc/nausea.png"),SPYGLASS_SCOPE_LOCATION:parseIdentifier("minecraft:textures/misc/spyglass_scope.png"),POWDER_SNOW_OUTLINE_LOCATION:parseIdentifier("minecraft:textures/misc/powder_snow_outline.png")};
 var guiEffBgSprite=parseIdentifier("minecraft:hud/effect_background");
 var guiEffAmbSprite=parseIdentifier("minecraft:hud/effect_background_ambient");
 _R(_MG+"Gui",{
-statics:{LINE_HEIGHT:9,NUM_HEARTS_PER_ROW:10,EFFECT_BACKGROUND_SPRITE:guiEffBgSprite,EFFECT_BACKGROUND_AMBIENT_SPRITE:guiEffAmbSprite},
+statics:Object.assign({LINE_HEIGHT:9,NUM_HEARTS_PER_ROW:10,EFFECT_BACKGROUND_SPRITE:guiEffBgSprite,EFFECT_BACKGROUND_AMBIENT_SPRITE:guiEffAmbSprite},HUD_SPRITE_STATICS),
 fields:{
 minecraft:{get(){return getMinecraftInstance(ctx);}},
 hud:{get:RET_THIS},
@@ -32953,7 +35953,7 @@ var ggDef=_ND[_MG+"GuiGraphics"];
 if(ggDef&&ggDef.methods&&typeof ggDef.methods.drawString==="function"){
 ggDef.methods.drawString.call(gg,fn,msg,widgetGetX(this),widgetGetY(this),0xFFFFFFFF|0,true);}}}});
 var fogEnvsList=makeJavaList(ctx,[]);
-_R(_MR+"fog/FogRenderer",{statics:{FOG_ENVIRONMENTS:fogEnvsList},methods:{"<init>":NOOP_FN,setupFog:NOOP_FN,close:NOOP_FN}});
+_R(_MR+"fog/FogRenderer",{statics:{FOG_ENVIRONMENTS:fogEnvsList},methods:{"<init>":NOOP_FN,setupFog:NOOP_FN,endFrame:NOOP_FN,close:NOOP_FN}});
 _SF(_MR+"fog/FogRenderer","FOG_ENVIRONMENTS",fogEnvsList);
 var emptyBplObj=_O(_MBE+"BannerPatternLayers",{_layers:[]});
 _R(_MBE+"BannerPatternLayers",{statics:{EMPTY:emptyBplObj},methods:{layers(){return makeJavaList(ctx,this._layers||[]);}}});
@@ -33280,6 +36280,8 @@ ggDef.methods.fill.call(gg,ix-3,iy+ih+2,ix+iw+3,iy+ih+3,0xFF28007F|0);
 ggDef.methods.fill.call(gg,ix-3,iy-2,ix-2,iy+ih+2,0xFF5000FF|0);
 ggDef.methods.fill.call(gg,ix+iw+2,iy-2,ix+iw+3,iy+ih+2,0xFF5000FF|0);}}
 _R(_MGS+"inventory/tooltip/TooltipRenderUtil",{
+statics:{BACKGROUND_SPRITE:parseIdentifier("minecraft:tooltip/background"),FRAME_SPRITE:parseIdentifier("minecraft:tooltip/frame"),
+MOUSE_OFFSET:12,PADDING:3,PADDING_LEFT:3,PADDING_RIGHT:3,PADDING_TOP:3,PADDING_BOTTOM:3,MARGIN:9},
 staticMethods:{
 getBackgroundSprite:tooltipBgSprite,
 getFrameSprite:tooltipFrameSprite,
@@ -33367,13 +36369,54 @@ showsActiveEffects:RET_FALSE}});
 _R(_MGS+"inventory/EffectsInInventory",{
 fields:{
 screen:{get(){return this._screen||ctx._overlayScreenObj||null;},set(v){this._screen=v;}}},
-methods:{canSeeEffects:RET_FALSE,showsActiveEffects:RET_FALSE,extractEffects:NOOP_FN}});
+statics:{SPACING:7,SPRITE_SQUARE_SIZE:32,ICON_SIZE:18,TEXT_X_OFFSET:32},
+methods:{
+// The engine draws this panel natively; these mirror 26.3's members so mod mixins weave into them.
+"<init>"(scr){this._screen=scr||null;},
+canSeeEffects:RET_FALSE,showsActiveEffects:RET_FALSE,
+extractRenderState:NOOP_FN,extractEffects:NOOP_FN,extractText:NOOP_FN,
+extractBackground(g,font,name,dur,x,y,ambient,maxW){
+var fw=function(c){try{return font?toInt(rt.invokeVirtual(font,"width","(Lnet/minecraft/network/chat/FormattedText;)I",[c])):0;}catch(_eFw){return 0;}};
+return Math.min(toInt(maxW),Math.max(32+fw(name)+7,32+fw(dur)+7));},
+getEffectName(inst){
+var name=null;
+try{
+var holder=inst?rt.invokeVirtual(inst,"getEffect","()Lnet/minecraft/core/Holder;",[]):null;
+var eff=holder?rt.invokeInterface(holder,_MO+"Holder","value","()Ljava/lang/Object;",[]):null;
+var dn=eff?rt.invokeVirtual(eff,"getDisplayName","()Lnet/minecraft/network/chat/Component;",[]):null;
+name=dn?rt.invokeInterface(dn,_MN+"chat/Component","copy","()Lnet/minecraft/network/chat/MutableComponent;",[]):null;
+}catch(_eEn){logHookErrorOnce(ctx,"EffectsInInventory.getEffectName","",_eEn);}
+if(!name){name=compStatics.literal("");}
+var amp=0;
+try{amp=inst?toInt(rt.invokeVirtual(inst,"getAmplifier","()I",[])):0;}catch(_eAm){amp=0;}
+if(amp>=1&&amp<=9){
+try{
+var apD="(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;";
+rt.invokeVirtual(name,"append",apD,[compStatics.literal(" ")]);
+rt.invokeVirtual(name,"append",apD,[compStatics.translatable("enchantment.level."+(amp+1))]);
+}catch(_eAp){logHookErrorOnce(ctx,"EffectsInInventory.getEffectName","",_eAp);}}
+return name;}}});
 _R(_MGS+"recipebook/RecipeBookComponent",{
 fields:{
 searchBox:{
 get(){return this._searchBox||(this._searchBox=_O(_MGC+"EditBox",{_x:0,_y:0,_w:80,_h:12,_val:"",_focused:0,visible:1}));},
 set(v){this._searchBox=v;}}},
 methods:{isVisible:RET_FALSE,getXOrigin:RET_ZERO,getYOrigin:RET_ZERO}});
+_R(_MGS+"GenericMessageScreen",{
+superName:_MGS+"Screen",
+methods:{
+"<init>"(title){this._title=this.title=title||makeComponentLiteral(ctx,"");},
+init:NOOP_FN,
+repositionElements:NOOP_FN,
+shouldCloseOnEsc:_B(function(){return false;}),
+shouldNarrateNavigation:_B(function(){return false;}),
+extractBackground(gg){screenFillBackdrop(this,gg,0xC0101010);},
+extractRenderState(gg,mx,my,td){
+var w=this.width||427,h=this.height||240,f=this.font||getFontInstance(ctx);
+screenFillBackdrop(this,gg,0xC0101010);
+if(this._title){_ND[_MG+"GuiGraphics"].methods.drawCenteredString.call(gg,f,this._title,(w/2)|0,((h-9)/2)|0,0xFFFFFFFF|0);}
+screenRenderRenderables(this,gg,mx,my,td);},
+render(gg,mx,my,td){_ND[_MGS+"GenericMessageScreen"].methods.extractRenderState.call(this,gg,mx,my,td);}}});
 _R(_MGS+"ProgressScreen",{
 superName:_MGS+"Screen",
 methods:{
@@ -33436,13 +36479,21 @@ getScreenFactory(menuType){return menuScreenConstructors.get(menuType)||null;},
 create:NOOP_FN}});
 _R(_MRS+"LightmapRenderState",{
 methods:{"<init>"(){this.darknessEffectScale=0.0;this.needsUpdate=0;}}});
+function optsRenderEnum(opt,owner,dflt){
+var o=getOptionsInstance(ctx);
+if(o&&typeof o[opt]==="function"){try{var oi=o[opt]();var v=oi&&typeof oi.get==="function"?oi.get():null;if(v){return v;}}catch(_eOr){}}
+return optEnumConst(owner,dflt);}
 _R(_MRS+"OptionsRenderState",{
 fields:{
 cloudRange:12,cutoutLeaves:0,improvedTransparency:0,ambientOcclusion:1,menuBackgroundBlurriness:5,
 panoramaSpeed:1.0,maxAnisotropyValue:0,bobView:0,screenEffectScale:Math.fround(1.0),glintSpeed:0.5,
 glintStrength:0.75,damageTiltStrength:1.0,backgroundForChatOnly:0,textBackgroundOpacity:Math.fround(0.5),
 renderDistance:8,chunkSectionFadeInTime:0.0,fov:70,
-cameraType:{get(){return this._cameraType||getOptionsInstance(ctx).getCameraType();},set(v){this._cameraType=v;}}},
+cameraType:{get(){return this._cameraType||getOptionsInstance(ctx).getCameraType();},set(v){this._cameraType=v;}},
+// the enum-valued fields LevelRenderer.extractOptions copies from Options each frame
+cloudStatus:{get(){return this._cloudStatus||optsRenderEnum("cloudStatus","net/minecraft/client/CloudStatus","FANCY");},set(v){this._cloudStatus=v;}},
+textureFiltering:{get(){return this._textureFiltering||optsRenderEnum("textureFiltering","net/minecraft/client/TextureFilteringMethod","NONE");},set(v){this._textureFiltering=v;}},
+prioritizeChunkUpdates:{get(){return this._prioritizeChunkUpdates||optsRenderEnum("prioritizeChunkUpdates","net/minecraft/client/PrioritizeChunkUpdates","NONE");},set(v){this._prioritizeChunkUpdates=v;}}},
 methods:{"<init>":NOOP_FN,getBackgroundOpacity(a){return Math.fround(toNum(a)*0.5);}}});
 _R(_MRS+"WindowRenderState",{fields:{width:854,height:480,guiScale:2},methods:{"<init>":NOOP_FN}});
 _R(_MRS+"GameRenderState",{
@@ -33489,7 +36540,22 @@ return ctx._gameRenderStateSingleton;},
 set(v){ctx._gameRenderStateSingleton=v;}},
 resourcePool:{
 get(){return this._resPool||(this._resPool=_O(_B3+"resource/CrossFrameResourcePool",{}));},
-set(v){this._resPool=v;}}},
+set(v){this._resPool=v;}},
+globalSettingsUniform:{get(){return ctx._globalSettingsUniform||(ctx._globalSettingsUniform=_O(_MR+"GlobalSettingsUniform",{}));}},
+overlayTexture:{get(){return this.overlayTexture();}},
+lightmap:{get(){return this.lightmap();}},
+featureRenderDispatcher:{get(){return this.featureRenderDispatcher();}},
+renderBuffers:{get(){var mc=getMinecraftInstance(ctx);return mc&&typeof mc.renderBuffers==="function"?mc.renderBuffers():null;}},
+requestedPostEffects:{get(){return this._reqPost||(this._reqPost=makeJavaList(ctx,[]));}},
+appliedPostEffects:{get(){return this._appliedPost||(this._appliedPost=makeJavaList(ctx,[]));}},
+failedPostEffects:{get(){return this._failedPost||(this._failedPost=makeJavaList(ctx,[]));}},
+spectatedEntityPostEffect:{get(){return this._specPost||null;},set(v){this._specPost=v||null;}},
+spectatedEntityEffectActive:{get(){return this._specPostOn?1:0;},set(v){this._specPostOn=toBool(v);}},
+renderBlockOutline:{get(){return this._noOutline?0:1;},set(v){this._noOutline=!toBool(v);}},
+hasWorldScreenshot:{get(){return 0;},set(_v){}},
+useUiLightmap:{get(){return this._uiLm?1:0;},set(v){this._uiLm=toBool(v);}},
+bossOverlayWorldDarkening:{get(){return Math.fround(0);},set(_v){}},
+bossOverlayWorldDarkeningO:{get(){return Math.fround(0);},set(_v){}}},
 methods:{
 getFov(){return ctx.getGameState(false).fov||70;},
 useImprovedTransparency:RET_FALSE,
@@ -33512,12 +36578,18 @@ bobHurt:NOOP_FN,
 bobView:NOOP_FN,
 bossOverlayWorldDarkening(){return Math.fround(0);},
 clearSpectatedEntityPostEffect:NOOP_FN}});
+_R(_MR+"GlobalSettingsUniform",{
+interfaces:[_JL+"AutoCloseable"],
+statics:{UBO_SIZE:48},
+methods:{"<init>":NOOP_FN,update:NOOP_FN,close:NOOP_FN}});
 function getDefaultParticleMaterial(){
 if(!ctx._defaultParticleMat){
 var atlasId=parseIdentifier("minecraft:textures/atlas/blocks.png");
 var texId=parseIdentifier("minecraft:block/stone");
-ctx._defaultParticleMat=_O(_MCR+"model/Material",{
-_atlas:atlasId,_tex:texId,
+ctx._defaultParticleMat=_O(_MCR+"model/sprite/Material$Baked",{
+_atlas:atlasId,_tex:texId,_translucent:false,
+atlasLocation(){return atlasId;},
+texture(){return texId;},
 sprite(){
 if(!ctx._defaultParticleSprite){
 ctx._defaultParticleSprite=_O(_MR+"texture/TextureAtlasSprite",{
@@ -33728,9 +36800,66 @@ methods:{
 getData(key){return(this._fabricData&&key!=null&&this._fabricData.has(key))?this._fabricData.get(key):null;},
 getDataOrDefault(key,def){return(this._fabricData&&key!=null&&this._fabricData.has(key))?this._fabricData.get(key):def;},
 setData(key,val){if(key==null){return;}if(!this._fabricData){this._fabricData=new Map();}if(val===null||val===undefined){this._fabricData.delete(key);}else{this._fabricData.set(key,val);}}}});
-_R(_MR+"entity/state/LivingEntityRenderState",{superName:_MR+"entity/state/EntityRenderState"});
-_R(_MR+"entity/state/HumanoidRenderState",{superName:_MR+"entity/state/LivingEntityRenderState"});
-_R(_MR+"entity/state/AvatarRenderState",{superName:_MR+"entity/state/HumanoidRenderState"});
+// The render-state chain with vanilla's constructor defaults (ItemStack.EMPTY equipment, Pose.STANDING,
+// HumanoidArm.RIGHT, ArmPose.EMPTY, a fresh ItemStackRenderState per slot): mods read these before
+// any extract fills them.
+var rsEnumC=function(cls,nm){var d=_ND[cls];return(d&&d.statics&&d.statics[nm])||null;};
+var rsSlot=function(slot,dflt){return{enumerable:true,configurable:true,get(){var v=this[slot];return v!==undefined?v:dflt();},set(v){this[slot]=v;}};};
+var rsLazy=function(slot,make){return{enumerable:true,configurable:true,get(){var v=this[slot];if(v===undefined||v===null){v=this[slot]=make();}return v;},set(v){this[slot]=v;}};};
+var rsEmpty=function(){return ctx.emptyItemStack;};
+var rsNewIsrs=function(){return _O(_MR+"item/ItemStackRenderState",{});};
+var RS_LIVING=_MR+"entity/state/LivingEntityRenderState",RS_ARMED=_MR+"entity/state/ArmedEntityRenderState",RS_HUMANOID=_MR+"entity/state/HumanoidRenderState";
+var RS_ARM_D="L"+_ME+"HumanoidArm;",RS_STACK_D="L"+_MI+"ItemStack;",RS_ISRS_D="L"+_MR+"item/ItemStackRenderState;",RS_POSE_D="L"+_MCLM+"HumanoidModel$ArmPose;";
+var rsArmRight=function(){return rsEnumC(_ME+"HumanoidArm","RIGHT");};
+_R(RS_LIVING,{superName:_MR+"entity/state/EntityRenderState",
+fields:{scale:1,ageScale:1,
+pose:rsSlot("_rsPose",function(){return rsEnumC(_ME+"Pose","STANDING");}),
+headItem:rsLazy("_rsHeadItem",rsNewIsrs)},
+fieldDescriptors:{scale:"F",ageScale:"F",pose:"L"+_ME+"Pose;",headItem:RS_ISRS_D},
+methods:{
+"hasPose(Lnet/minecraft/world/entity/Pose;)Z"(p){return rt.getField(this,RS_LIVING,"pose","L"+_ME+"Pose;")===p?1:0;}}});
+_R(RS_ARMED,{superName:RS_LIVING,
+fields:{
+mainArm:rsSlot("_rsMainArm",rsArmRight),
+rightArmPose:rsSlot("_rsRArmPose",function(){return rsEnumC(_MCLM+"HumanoidModel$ArmPose","EMPTY");}),
+leftArmPose:rsSlot("_rsLArmPose",function(){return rsEnumC(_MCLM+"HumanoidModel$ArmPose","EMPTY");}),
+rightHandItemState:rsLazy("_rsRHandState",rsNewIsrs),
+leftHandItemState:rsLazy("_rsLHandState",rsNewIsrs),
+rightHandItemStack:rsSlot("_rsRHandStack",rsEmpty),
+leftHandItemStack:rsSlot("_rsLHandStack",rsEmpty)},
+fieldDescriptors:{mainArm:RS_ARM_D,rightArmPose:RS_POSE_D,leftArmPose:RS_POSE_D,rightHandItemState:RS_ISRS_D,leftHandItemState:RS_ISRS_D,rightHandItemStack:RS_STACK_D,leftHandItemStack:RS_STACK_D},
+methods:{
+"getMainHandItemState()Lnet/minecraft/client/renderer/item/ItemStackRenderState;"(){
+return rt.getField(this,RS_ARMED,rt.getField(this,RS_ARMED,"mainArm",RS_ARM_D)===rsArmRight()?"rightHandItemState":"leftHandItemState",RS_ISRS_D);},
+"getMainHandItemStack()Lnet/minecraft/world/item/ItemStack;"(){
+return rt.getField(this,RS_ARMED,rt.getField(this,RS_ARMED,"mainArm",RS_ARM_D)===rsArmRight()?"rightHandItemStack":"leftHandItemStack",RS_STACK_D);},
+"getUseItemStackForArm(Lnet/minecraft/world/entity/HumanoidArm;)Lnet/minecraft/world/item/ItemStack;"(arm){
+return rt.getField(this,RS_ARMED,arm===rsArmRight()?"rightHandItemStack":"leftHandItemStack",RS_STACK_D);},
+"getArmPose(Lnet/minecraft/world/entity/HumanoidArm;)Lnet/minecraft/client/model/HumanoidModel$ArmPose;"(arm){
+if(arm===null||arm===undefined){throw rt.makeException(_JL+"NullPointerException","Cannot invoke \"net.minecraft.world.entity.HumanoidArm.ordinal()\" because \"arm\" is null");}
+return rt.getField(this,RS_ARMED,arm._enumName==="LEFT"?"leftArmPose":"rightArmPose",RS_POSE_D);},
+"ticksUsingItem(Lnet/minecraft/world/entity/HumanoidArm;)F"(){return 0;}}});
+_R(RS_HUMANOID,{superName:RS_ARMED,
+fields:{speedValue:1,
+useItemHand:rsSlot("_rsUseHand",function(){return rsEnumC(_MW+"InteractionHand","MAIN_HAND");}),
+headEquipment:rsSlot("_rsHeadEq",rsEmpty),
+chestEquipment:rsSlot("_rsChestEq",rsEmpty),
+legsEquipment:rsSlot("_rsLegsEq",rsEmpty),
+feetEquipment:rsSlot("_rsFeetEq",rsEmpty)},
+fieldDescriptors:{speedValue:"F",useItemHand:"L"+_MW+"InteractionHand;",headEquipment:RS_STACK_D,chestEquipment:RS_STACK_D,legsEquipment:RS_STACK_D,feetEquipment:RS_STACK_D},
+methods:{
+"ticksUsingItem(Lnet/minecraft/world/entity/HumanoidArm;)F"(arm){
+if(!rt.getField(this,RS_HUMANOID,"isUsingItem","Z")){return 0;}
+var hand=rt.getField(this,RS_HUMANOID,"useItemHand","L"+_MW+"InteractionHand;");
+var main=rt.getField(this,RS_ARMED,"mainArm",RS_ARM_D);
+if(hand===null||hand===undefined){throw rt.makeException(_JL+"NullPointerException","Cannot invoke \"net.minecraft.world.InteractionHand.asArm(net.minecraft.world.entity.HumanoidArm)\" because \"this.useItemHand\" is null");}
+var used=hand._enumName==="MAIN_HAND"?main:(main&&typeof main.getOpposite==="function"?main.getOpposite():null);
+return used===arm?rt.getField(this,RS_HUMANOID,"ticksUsingItem","F"):0;}}});
+_R(_MR+"entity/state/AvatarRenderState",{superName:RS_HUMANOID,
+fields:{showHat:1,showJacket:1,showLeftPants:1,showRightPants:1,showLeftSleeve:1,showRightSleeve:1,showCape:1,showExtraEars:0,
+skin:rsSlot("_rsSkin",function(){var d=_ND[_MCR+"DefaultPlayerSkin"];if(!d&&rt&&typeof rt.loadClass==="function"){try{rt.loadClass(_MCR+"DefaultPlayerSkin");}catch(_eDps){}d=_ND[_MCR+"DefaultPlayerSkin"];}return(d&&d.staticMethods&&typeof d.staticMethods.getDefaultSkin==="function")?d.staticMethods.getDefaultSkin():null;}),
+heldOnHead:rsLazy("_rsHeldOnHead",rsNewIsrs)},
+fieldDescriptors:{showHat:"Z",showJacket:"Z",showLeftPants:"Z",showRightPants:"Z",showLeftSleeve:"Z",showRightSleeve:"Z",showCape:"Z",showExtraEars:"Z",skin:"L"+_ME+"player/PlayerSkin;",heldOnHead:RS_ISRS_D}});
 _R(_MRS+"level/CameraEntityRenderState",{
 fields:{
 avatarRenderState:{
@@ -33974,20 +37103,47 @@ var fs=_ND[ftCls]&&_ND[ftCls].statics;
 return(fs&&(fs.NONE||fs.ATMOSPHERIC))||null;},
 attributeProbe(){return this._attrProbe||(this._attrProbe=_O(_MW+"attribute/EnvironmentAttributeProbe",{}));},
 tick:NOOP_FN}});
+// KeyboardHandler's clipboard is the game's (EaglerMods option "clipboard"): what the player pasted into
+// the page and what the game copied. Without the engine (tests), the last text a mod set.
 _R(_MC+"KeyboardHandler",{
-fields:{minecraft:{get(){return getMinecraftInstance(ctx);}}}});
+fields:{minecraft:{get(){return getMinecraftInstance(ctx);}}},
+methods:{
+getClipboard(){
+var em=ctx.eagler();
+if(em&&typeof em.getOption==="function"){try{var cv=em.getOption("clipboard");if(typeof cv==="string"){return cv;}}catch(_eCg){}}
+return ctx._clipboardText||"";},
+setClipboard(s){
+if(s==null){throw rt.makeException(_JL+"NullPointerException","Cannot invoke \"String.isEmpty()\" because \"string\" is null");}
+var t=toJsStr(s);
+if(!t){return;}
+ctx._clipboardText=t;
+var em=ctx.eagler();
+if(em&&typeof em.setOption==="function"){try{if(em.setOption("clipboard",t)){return;}}catch(_eCs){}}
+if(typeof navigator!=="undefined"&&navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+try{navigator.clipboard.writeText(t).catch(NOOP_FN);}catch(_eNc){}}},
+tick:NOOP_FN}});
+// MouseHandler.xpos/ypos, in window pixels: the mod screen's last pointer event, else the engine's own
+// MouseHandler (live state slots 48-49), else the window centre.
 function getMouseHandlerX(self){
 var m=computeWindowMetrics(ctx);
 if((ctx._activeModScreen||ctx._overlayScreenObj)&&ctx._modScreenMouseX!==undefined){return ctx._modScreenMouseX*m.scaleX;}
-return(self&&typeof self.xpos==="number")?self.xpos:(m.fbW*0.5);}
+var gs=ctx.getGameState(false);
+if(gs&&typeof gs.mouseX==="number"){return gs.mouseX;}
+return(self&&_HOP.call(self,"xpos")&&typeof self.xpos==="number")?self.xpos:(m.fbW*0.5);}
 function getMouseHandlerY(self){
 var m=computeWindowMetrics(ctx);
 if((ctx._activeModScreen||ctx._overlayScreenObj)&&ctx._modScreenMouseY!==undefined){return ctx._modScreenMouseY*m.scaleY;}
-return(self&&typeof self.ypos==="number")?self.ypos:(m.fbH*0.5);}
+var gs=ctx.getGameState(false);
+if(gs&&typeof gs.mouseY==="number"){return gs.mouseY;}
+return(self&&_HOP.call(self,"ypos")&&typeof self.ypos==="number")?self.ypos:(m.fbH*0.5);}
+function mouseButtonDown(bit){var gs=ctx.getGameState(false);return!!(gs&&((gs.mouseButtons|0)&bit));}
 _R(_MC+"MouseHandler",{
 fields:{minecraft:{get(){return getMinecraftInstance(ctx);}}},
 methods:{
 isMouseGrabbed:_B(function(){return typeof document!=="undefined"&&!!document.pointerLockElement;}),
+isLeftPressed:_B(function(){return mouseButtonDown(1);}),
+isRightPressed:_B(function(){return mouseButtonDown(2);}),
+isMiddlePressed:_B(function(){return mouseButtonDown(4);}),
 xpos(){return getMouseHandlerX(this);},
 ypos(){return getMouseHandlerY(this);},
 getScaledXPos(win){
@@ -34124,7 +37280,41 @@ return _O(_ML+"biome/Climate$ParameterPoint",{
 _t:t||defaultClimateParam,_h:h||defaultClimateParam,_c:c||defaultClimateParam,
 _e:e||defaultClimateParam,_d:d||defaultClimateParam,_w:w||defaultClimateParam,
 _off:Math.trunc(toNum(offQ))});}
+function climateParamFromJson(j){
+var p=dfuReadPrim(j);
+if(p.kind==="num"){var q=quantizeClimate(p.val);return makeClimateParam(q,q);}
+var arr=(j&&j.__cls===_GJ+"JsonArray")?(j._arr||j._items||[]):null;
+if(arr&&arr.length===2){return makeClimateParam(quantizeClimate(dfuReadPrim(arr[0]).val),quantizeClimate(dfuReadPrim(arr[1]).val));}
+var props=(j&&j.__cls===_GJ+"JsonObject")?(j._props||j._map||null):null;
+if(props&&props.min!=null&&props.max!=null){return makeClimateParam(quantizeClimate(dfuReadPrim(props.min).val),quantizeClimate(dfuReadPrim(props.max).val));}
+return null;}
+function climateParamToJson(p){
+var lo=(p._min|0)/10000,hi=(p._max|0)/10000;
+if((p._min|0)===(p._max|0)){return _O(_GJ+"JsonPrimitive",{_val:Math.fround(lo)});}
+return _O(_GJ+"JsonArray",{_arr:[_O(_GJ+"JsonPrimitive",{_val:Math.fround(lo)}),_O(_GJ+"JsonPrimitive",{_val:Math.fround(hi)})]});}
+var CLIMATE_KEYS=["temperature","humidity","continentalness","erosion","depth","weirdness"];
+var climatePointCodec=makeBridgeCodec(
+function(_ops,input){
+var props=(input&&input.__cls===_GJ+"JsonObject")?(input._props||input._map||null):null;
+if(!props){return drErr("Not a JSON object: "+javaToString(rt,input));}
+var ps=[];
+for(var ki=0;ki<CLIMATE_KEYS.length;ki++){
+var k=CLIMATE_KEYS[ki];
+if(props[k]==null){return drErr("No key "+k+" in MapLike["+javaToString(rt,input)+"]");}
+var pv=climateParamFromJson(props[k]);
+if(!pv){return drErr("Invalid "+k);}
+ps.push(pv);}
+if(props.offset==null){return drErr("No key offset in MapLike["+javaToString(rt,input)+"]");}
+var off=dfuReadPrim(props.offset).val;
+return drOk(makeClimatePoint(ps[0],ps[1],ps[2],ps[3],ps[4],ps[5],quantizeClimate(off)));},
+function(val){
+var o=Object.create(null);
+var ps=[val._t,val._h,val._c,val._e,val._d,val._w];
+for(var ki=0;ki<CLIMATE_KEYS.length;ki++){o[CLIMATE_KEYS[ki]]=climateParamToJson(ps[ki]||defaultClimateParam);}
+o.offset=_O(_GJ+"JsonPrimitive",{_val:Math.fround((val._off|0)/10000)});
+return drOk(_O(_GJ+"JsonObject",{_props:o}));});
 _R(_ML+"biome/Climate$ParameterPoint",{
+statics:{CODEC:climatePointCodec},
 methods:{
 "<init>"(t,h,c,e,d,w,off){
 this._t=t||defaultClimateParam;this._h=h||defaultClimateParam;this._c=c||defaultClimateParam;
@@ -34231,7 +37421,9 @@ var tid=tagOrF._id?toJsStr(tagOrF._id):(tagOrF._name||"");
 var fid=this._id||"";
 return!!(fid&&tid&&(fid===tid||(tid.indexOf("water")>=0&&fid.indexOf("water")>=0)||(tid.indexOf("lava")>=0&&fid.indexOf("lava")>=0)));}),
 getBucket(){return airItem;},
-builtInRegistryHolder(){return _O(_MC+"Holder$Reference",{_val:this,_key:parseIdentifier(this._id||"minecraft:empty")});},
+builtInRegistryHolder(){
+if(!this._holder){this._holder=ctx.internHolderRef({_key:this._key||makeResourceKey("minecraft:fluid",this._id||"minecraft:empty"),_val:this});}
+return this._holder;},
 fabric_getCachedFluidVariant:getFluidCachedVariant}});
 _R(_ML+"material/FlowingFluid",{
 superName:_ML+"material/Fluid",
@@ -34415,14 +37607,31 @@ SLAB_TYPE:"type",CHEST_TYPE:"type",PISTON_TYPE:"type",BED_PART:"part",DOOR_HINGE
 ATTACH_FACE:"face",BELL_ATTACHMENT:"attachment",MODE_COMPARATOR:"mode",STRUCTUREBLOCK_MODE:"mode",
 NOTEBLOCK_INSTRUMENT:"instrument",BAMBOO_LEAVES:"leaves",DRIPSTONE_THICKNESS:"thickness",
 TIP_DIRECTION:"vertical_direction",SHORT_PISTON:"short",CAULDRON_LEVEL:"level",COMPOSTER_LEVEL:"level"};
+var BSP_VANILLA={ATTACHED:["B","attached"],BERRIES:["B","berries"],BLOOM:["B","bloom"],BOTTOM:["B","bottom"],CAN_SUMMON:["B","can_summon"],CONDITIONAL:["B","conditional"],DISARMED:["B","disarmed"],DRAG:["B","drag"],ENABLED:["B","enabled"],EXTENDED:["B","extended"],EYE:["B","eye"],FALLING:["B","falling"],HANGING:["B","hanging"],HAS_BOTTLE_0:["B","has_bottle_0"],HAS_BOTTLE_1:["B","has_bottle_1"],HAS_BOTTLE_2:["B","has_bottle_2"],HAS_RECORD:["B","has_record"],HAS_BOOK:["B","has_book"],INVERTED:["B","inverted"],IN_WALL:["B","in_wall"],LIT:["B","lit"],LOCKED:["B","locked"],NATURAL:["B","natural"],OCCUPIED:["B","occupied"],OPEN:["B","open"],PERSISTENT:["B","persistent"],POWERED:["B","powered"],SHORT:["B","short"],SHRIEKING:["B","shrieking"],SIGNAL_FIRE:["B","signal_fire"],SNOWY:["B","snowy"],TIP:["B","tip"],TRIGGERED:["B","triggered"],UNSTABLE:["B","unstable"],WATERLOGGED:["B","waterlogged"],HORIZONTAL_AXIS:["E","axis","net/minecraft/core/Direction$Axis"],AXIS:["E","axis","net/minecraft/core/Direction$Axis"],UP:["B","up"],DOWN:["B","down"],NORTH:["B","north"],EAST:["B","east"],SOUTH:["B","south"],WEST:["B","west"],FACING:["E","facing","net/minecraft/core/Direction"],FACING_HOPPER:["E","facing","net/minecraft/core/Direction"],HORIZONTAL_FACING:["E","facing","net/minecraft/core/Direction"],FLOWER_AMOUNT:["I","flower_amount",1,4],SEGMENT_AMOUNT:["I","segment_amount",1,4],ORIENTATION:["E","orientation","net/minecraft/core/FrontAndTop"],ATTACH_FACE:["E","face","net/minecraft/world/level/block/state/properties/AttachFace"],BELL_ATTACHMENT:["E","attachment","net/minecraft/world/level/block/state/properties/BellAttachType"],EAST_WALL:["E","east","net/minecraft/world/level/block/state/properties/WallSide"],NORTH_WALL:["E","north","net/minecraft/world/level/block/state/properties/WallSide"],SOUTH_WALL:["E","south","net/minecraft/world/level/block/state/properties/WallSide"],WEST_WALL:["E","west","net/minecraft/world/level/block/state/properties/WallSide"],EAST_REDSTONE:["E","east","net/minecraft/world/level/block/state/properties/RedstoneSide"],NORTH_REDSTONE:["E","north","net/minecraft/world/level/block/state/properties/RedstoneSide"],SOUTH_REDSTONE:["E","south","net/minecraft/world/level/block/state/properties/RedstoneSide"],WEST_REDSTONE:["E","west","net/minecraft/world/level/block/state/properties/RedstoneSide"],DOUBLE_BLOCK_HALF:["E","half","net/minecraft/world/level/block/state/properties/DoubleBlockHalf"],HALF:["E","half","net/minecraft/world/level/block/state/properties/Half"],SIDE_CHAIN_PART:["E","side_chain","net/minecraft/world/level/block/state/properties/SideChainPart"],RAIL_SHAPE:["E","shape","net/minecraft/world/level/block/state/properties/RailShape"],RAIL_SHAPE_STRAIGHT:["E","shape","net/minecraft/world/level/block/state/properties/RailShape"],AGE_1:["I","age",0,1],AGE_2:["I","age",0,2],AGE_3:["I","age",0,3],AGE_4:["I","age",0,4],AGE_5:["I","age",0,5],AGE_7:["I","age",0,7],AGE_15:["I","age",0,15],AGE_25:["I","age",0,25],BITES:["I","bites",0,6],CANDLES:["I","candles",1,4],DELAY:["I","delay",1,4],DISTANCE:["I","distance",1,7],EGGS:["I","eggs",1,4],HATCH:["I","hatch",0,2],LAYERS:["I","layers",1,8],LEVEL_CAULDRON:["I","level",1,3],LEVEL_COMPOSTER:["I","level",0,8],LEVEL_FLOWING:["I","level",1,8],LEVEL_HONEY:["I","honey_level",0,5],LEVEL:["I","level",0,15],MOISTURE:["I","moisture",0,7],NOTE:["I","note",0,24],PICKLES:["I","pickles",1,4],POWER:["I","power",0,15],STAGE:["I","stage",0,1],STABILITY_DISTANCE:["I","distance",0,7],RESPAWN_ANCHOR_CHARGES:["I","charges",0,4],DRIED_GHAST_HYDRATION_LEVELS:["I","hydration",0,3],ROTATION_16:["I","rotation",0,15],BED_PART:["E","part","net/minecraft/world/level/block/state/properties/BedPart"],CHEST_TYPE:["E","type","net/minecraft/world/level/block/state/properties/ChestType"],MODE_COMPARATOR:["E","mode","net/minecraft/world/level/block/state/properties/ComparatorMode"],DOOR_HINGE:["E","hinge","net/minecraft/world/level/block/state/properties/DoorHingeSide"],NOTEBLOCK_INSTRUMENT:["E","instrument","net/minecraft/world/level/block/state/properties/NoteBlockInstrument"],PISTON_TYPE:["E","type","net/minecraft/world/level/block/state/properties/PistonType"],SLAB_TYPE:["E","type","net/minecraft/world/level/block/state/properties/SlabType"],STAIRS_SHAPE:["E","shape","net/minecraft/world/level/block/state/properties/StairsShape"],STRUCTUREBLOCK_MODE:["E","mode","net/minecraft/world/level/block/state/properties/StructureMode"],BAMBOO_LEAVES:["E","leaves","net/minecraft/world/level/block/state/properties/BambooLeaves"],TILT:["E","tilt","net/minecraft/world/level/block/state/properties/Tilt"],VERTICAL_DIRECTION:["E","vertical_direction","net/minecraft/core/Direction"],SPELEOTHEM_THICKNESS:["E","thickness","net/minecraft/world/level/block/state/properties/SpeleothemThickness"],SCULK_SENSOR_PHASE:["E","sculk_sensor_phase","net/minecraft/world/level/block/state/properties/SculkSensorPhase"],SLOT_0_OCCUPIED:["B","slot_0_occupied"],SLOT_1_OCCUPIED:["B","slot_1_occupied"],SLOT_2_OCCUPIED:["B","slot_2_occupied"],SLOT_3_OCCUPIED:["B","slot_3_occupied"],SLOT_4_OCCUPIED:["B","slot_4_occupied"],SLOT_5_OCCUPIED:["B","slot_5_occupied"],DUSTED:["I","dusted",0,3],CRACKED:["B","cracked"],CRAFTING:["B","crafting"],TRIAL_SPAWNER_STATE:["E","trial_spawner_state","net/minecraft/world/level/block/entity/trialspawner/TrialSpawnerState"],VAULT_STATE:["E","vault_state","net/minecraft/world/level/block/entity/vault/VaultState"],CREAKING_HEART_STATE:["E","creaking_heart_state","net/minecraft/world/level/block/state/properties/CreakingHeartState"],OMINOUS:["B","ominous"],TEST_BLOCK_MODE:["E","mode","net/minecraft/world/level/block/state/properties/TestBlockMode"],MAP:["B","map"],COPPER_GOLEM_POSE:["E","copper_golem_pose","net/minecraft/world/level/block/CopperGolemStatueBlock$Pose"],POTENT_SULFUR_STATE:["E","potent_sulfur_state","net/minecraft/world/level/block/state/properties/PotentSulfurState"]};
+var BSP_ENUM_PICK={VERTICAL_DIRECTION:["UP","DOWN"],RAIL_SHAPE_STRAIGHT:["NORTH_SOUTH","EAST_WEST","ASCENDING_EAST","ASCENDING_WEST","ASCENDING_NORTH","ASCENDING_SOUTH"]};
+function bspVanillaEnum(key,vs){
+var p=_O(_MBS+"properties/EnumProperty",{_name:vs[1],_enumCls:vs[2],_values:[],_def:null});
+resolveLazyEnumProp(p);
+var pick=_HOP.call(BSP_ENUM_PICK,key)?BSP_ENUM_PICK[key]:null;
+if(pick&&p._values&&p._values.length){
+var byName=Object.create(null);
+for(var i=0;i<p._values.length;i++){var ev=p._values[i];var en=ev&&(ev._enumName||ev._name);if(en){byName[String(en)]=ev;}}
+var sel=[];
+for(var j=0;j<pick.length;j++){if(byName[pick[j]]){sel.push(byName[pick[j]]);}}
+if(sel.length===pick.length){p._values=sel;p._def=sel[0];}}
+return p;}
 function getBlockStateProp(prop,kindHint){
 var key=String(prop||"");
 var cached=bspCache[key];
 if(cached&&(!kindHint||getClassNameOf(cached)!==_MBS+"properties/Property")){return cached;}
 var low=key.toLowerCase();
 var propName=_HOP.call(bspRealName,key)?bspRealName[key]:low;
+var vsp=_HOP.call(BSP_VANILLA,key)?BSP_VANILLA[key]:null;
+if(vsp){propName=vsp[1];kindHint=vsp[0];}
 var p;
-if(kindHint==="B"||(!kindHint&&bspBoolRe.test(key))){p=makeBoolProp(propName);}
+if(vsp&&vsp[0]==="I"){p=makeIntProp(propName,vsp[2],vsp[3]);}
+else if(vsp&&vsp[0]==="E"&&key!=="FACING"&&key!=="HORIZONTAL_FACING"&&key!=="FACING_HOPPER"&&key!=="AXIS"&&key!=="HORIZONTAL_AXIS"){p=bspVanillaEnum(key,vsp);}
+else if(kindHint==="B"||(!kindHint&&bspBoolRe.test(key))){p=makeBoolProp(propName);}
 else if(kindHint==="I"||(!kindHint&&bspIntRe.test(key))){
 var mxM=/_(\d+)$/.exec(key);
 var hi=mxM?parseInt(mxM[1],10):(key==="HATCH"?2:(key==="EGGS"?4:15));
@@ -34457,11 +37666,106 @@ var bDef=_ND[_JL+"Boolean"];
 return bDef&&bDef.statics?bDef.statics.FALSE:false;}
 if(Array.isArray(prop._values)&&prop._values.length){return prop._values[0];}
 return null;}
+var nativeStatePropsBySid=new Map();
+function parseStatePropStr(s){
+var out=Object.create(null);
+if(!s){return out;}
+var parts=String(s).split(",");
+for(var i=0;i<parts.length;i++){var eq=parts[i].indexOf("=");if(eq>0){out[parts[i].slice(0,eq)]=parts[i].slice(eq+1);}}
+return out;}
+// Property values (serialized names) of a world block's state, plus those a derived state inherits.
+function nativeStatePropStrs(st){
+if(!st||typeof st!=="object"){return null;}
+if(st._nprops!==undefined){return st._nprops;}
+var res=null;
+if(typeof st._npropStr==="string"){res=parseStatePropStr(st._npropStr);}
+else if((st._nativeSid|0)>0){
+var sid=st._nativeSid|0;
+var hit=nativeStatePropsBySid.get(sid);
+if(hit!==undefined){res=hit;}else{
+var em=ctx.eagler();
+var meta=null;
+if(em&&typeof em.getBlockStateMeta==="function"){try{meta=em.getBlockStateMeta(sid);}catch(_eNm){meta=null;}}
+res=(meta&&typeof meta.props==="string")?parseStatePropStr(meta.props):null;
+if(nativeStatePropsBySid.size>8192){nativeStatePropsBySid.clear();}
+nativeStatePropsBySid.set(sid,res);}}
+if(st._nbase){
+var merged=Object.create(null),bk=Object.keys(st._nbase);
+for(var bi=0;bi<bk.length;bi++){merged[bk[bi]]=st._nbase[bk[bi]];}
+if(res){var rk=Object.keys(res);for(var ri=0;ri<rk.length;ri++){merged[rk[ri]]=res[rk[ri]];}}
+res=merged;}
+st._nprops=res;
+return res;}
+// A property value's serialized name, as BlockStateParser reads it.
+function propValStr(v){
+if(v===null||v===undefined){return "";}
+if(typeof v==="boolean"){return v?"true":"false";}
+if(typeof v==="number"){return String(v|0);}
+if(typeof v==="object"){
+if(typeof v.getSerializedName==="function"){try{return toJsStr(v.getSerializedName());}catch(_eSn){}}
+if(typeof v._enumName==="string"){return v._enumName.toLowerCase();}
+if(v.__cls===_JL+"Boolean"){return(v._boolVal||v.value)?"true":"false";}
+if(typeof v._numValue==="number"){return String(v._numValue);}}
+return String(v);}
+function stateValueFromName(prop,name){
+if(!prop||name===undefined||name===null){return undefined;}
+var pv=null;
+try{pv=typeof prop.getPossibleValues==="function"?prop.getPossibleValues():null;}catch(_ePv){pv=null;}
+var arr=(pv&&Array.isArray(pv._arr))?pv._arr:null;
+if(arr){for(var i=0;i<arr.length;i++){if(propValStr(arr[i])===name){return arr[i];}}}
+if(getClassNameOf(prop)===_MBS+"properties/IntegerProperty"&&/^-?[0-9]+$/.test(name)){return ctx._boxInt(parseInt(name,10)|0);}
+return undefined;}
+function stateNativeValue(st,prop,pk){
+var nc=st._nvals;
+if(nc&&_HOP.call(nc,pk)){return nc[pk];}
+var ns=nativeStatePropStrs(st);
+if(!ns||!_HOP.call(ns,pk)){return undefined;}
+var v=stateValueFromName(prop,ns[pk]);
+if(v!==undefined){(st._nvals||(st._nvals=Object.create(null)))[pk]=v;}
+return v;}
+var bspKeysByName=null;
+function nativePropObj(nm,valStr){
+if(!bspKeysByName){
+bspKeysByName=Object.create(null);
+var vk=Object.keys(BSP_VANILLA);
+for(var i=0;i<vk.length;i++){var pn=BSP_VANILLA[vk[i]][1];(bspKeysByName[pn]||(bspKeysByName[pn]=[])).push(vk[i]);}
+var rk=Object.keys(bspRealName);
+for(var j=0;j<rk.length;j++){var pn2=bspRealName[rk[j]];var l=bspKeysByName[pn2]||(bspKeysByName[pn2]=[]);if(l.indexOf(rk[j])<0){l.push(rk[j]);}}}
+var keys=bspKeysByName[nm]||[nm.toUpperCase()];
+var first=null;
+for(var k=0;k<keys.length;k++){
+var pr=null;
+try{pr=getBlockStateProp(keys[k]);}catch(_eBp){pr=null;}
+if(!pr){continue;}
+if(!first){first=pr;}
+if(stateValueFromName(pr,valStr)!==undefined){return pr;}}
+return first;}
+function stateHolderPropList(st){
+var blk=st&&st._block;
+var sd=null;
+try{sd=(blk&&typeof blk.getStateDefinition==="function")?blk.getStateDefinition():null;}catch(_eSd){sd=null;}
+if(sd&&Array.isArray(sd._props)&&sd._props.length){return sd._props.slice();}
+var out=[];
+var ns=nativeStatePropStrs(st);
+if(ns){
+var nk=Object.keys(ns);
+for(var ni=0;ni<nk.length;ni++){var np=nativePropObj(nk[ni],ns[nk[ni]]);if(np&&out.indexOf(np)<0){out.push(np);}}
+if(out.length){return out;}}
+var pm=st&&st._props;
+if(pm&&sd&&typeof sd.getProperty==="function"){
+var ks=Object.keys(pm);
+for(var i=0;i<ks.length;i++){
+var pr=null;
+try{pr=sd.getProperty(ks[i]);}catch(_ePr){pr=null;}
+if(pr&&out.indexOf(pr)<0){out.push(pr);}}}
+return out;}
 var stateHolderMethods={
 getValue(prop){
 if(!prop){return null;}
 var pk=prop._name||"p";
 if(this._props&&_HOP.call(this._props,pk)&&this._props[pk]!==undefined){return this._props[pk];}
+var nv=stateNativeValue(this,prop,pk);
+if(nv!==undefined){return nv;}
 return defaultPropValue(prop);},
 getOptionalValue(prop){
 var v=stateHolderMethods.getValue.call(this,prop);
@@ -34470,9 +37774,13 @@ getValueOrElse(prop,def){
 if(!prop){return def!==undefined?def:null;}
 var pk=prop._name||"p";
 if(this._props&&_HOP.call(this._props,pk)&&this._props[pk]!==undefined){return this._props[pk];}
+var nv=stateNativeValue(this,prop,pk);
+if(nv!==undefined){return nv;}
 return def!==undefined?def:null;},
 setValue(prop,val){
 var extra={_block:this._block,_props:Object.assign({},this._props||{})};
+var nbase=nativeStatePropStrs(this);
+if(nbase){extra._nbase=nbase;}
 if(this._fluid!==undefined){extra._fluid=this._fluid;extra._isEmpty=this._isEmpty;extra._isSource=this._isSource;extra._amount=this._amount;extra._falling=this._falling;}
 var next=_O(getClassNameOf(this)||_MBS+"BlockState",extra);
 if(prop){next._props[prop._name||"p"]=val;}
@@ -34489,9 +37797,40 @@ for(var ci=0;ci<arr.length;ci++){
 if(arr[ci]===cur||javaEquals(rt,arr[ci],cur)){idx=ci;break;}}
 var nextVal=arr[(idx+1)%arr.length];
 return stateHolderMethods.setValue.call(this,prop,nextVal);},
-hasProperty(p){return!!p;},
-getValues(){return _O(_GC+"collect/ImmutableMap",{_entries:[]});}};
+hasProperty(p){
+if(!p){return false;}
+var pk=p._name||"p";
+if(this._props&&_HOP.call(this._props,pk)){return true;}
+var ns=nativeStatePropStrs(this);
+if(ns){return _HOP.call(ns,pk);}
+var lst=stateHolderPropList(this);
+if(lst.length){for(var hi=0;hi<lst.length;hi++){if(lst[hi]===p||(lst[hi]&&lst[hi]._name===pk)){return true;}}return false;}
+return true;},
+getValues(){return _O(_GC+"collect/ImmutableMap",{_entries:[]});},
+"getProperties()Ljava/util/Collection;"(){return makeJavaList(ctx,stateHolderPropList(this));},
+toString(){
+if(!this._block){return "Fluid{"+String(this._fluidId||(this._lava?"minecraft:lava":(this._water||this._fluid?"minecraft:water":"minecraft:empty")))+"}";}
+var s=formatBlockStateStr(this);
+var br=s.indexOf("[");
+return "Block{"+(br>=0?s.slice(0,br):s)+"}"+(br>=0?s.slice(br):"");},
+"getValues()Ljava/util/stream/Stream;"(){
+var props=stateHolderPropList(this),out=[];
+for(var i=0;i<props.length;i++){out.push(_O(_MBS+"properties/Property$Value",{_prop:props[i],_val:stateHolderMethods.getValue.call(this,props[i])}));}
+return _O(_JU+"stream/Stream",{_arr:out});}};
 _R(_MBS+"StateHolder",{methods:stateHolderMethods});
+_R(_MBS+"properties/Property$Value",{
+superName:_JL+"Record",
+methods:{
+"<init>"(p,v){this._prop=p||null;this._val=v;},
+property(){return this._prop||null;},
+value(){return this._val;},
+toString(){
+var p=this._prop,v=this._val;
+var pn=(p&&p._name)?String(p._name):"?";
+var vn=(v&&typeof v==="object"&&typeof v.getSerializedName==="function")?toJsStr(v.getSerializedName()):String(javaToString(rt,v));
+return pn+"="+vn;},
+equals(o){return!!(o&&o.__cls===this.__cls&&o._prop===this._prop&&(o._val===this._val||javaEquals(rt,o._val,this._val)));},
+hashCode(){var h=(this._prop&&this._prop._name)?String(this._prop._name).length:0;return(h*31+String(javaToString(rt,this._val)).length)|0;}}});
 _R(_MBS+"StateDefinition",{
 methods:{
 any(){return(this._states&&this._states.length&&this._states[0])||_O(_MBS+"BlockState",{_block:this._owner||airBlock});},
@@ -34862,7 +38201,7 @@ this.soundType=blockBehaviourSoundType(this);
 if(props&&props._idKey){this._key=props._idKey;this._id=props._idKey._id?props._idKey._id.toString():this._id;}
 initBlockStateDef(this);},
 builtInRegistryHolder(){
-return _O(_MO+"Holder$Reference",{
+return ctx.internHolderRef({
 _key:this._key||makeResourceKey("minecraft:block",this._id||"minecraft:air"),
 _val:this});},
 defaultBlockState(){return this._defState||(this._defState=_O(_MBS+"BlockState",{_block:this}));},
@@ -34939,11 +38278,11 @@ getDrops(state,level,pos,be,ent,tool){
 var blk=state&&typeof state.getBlock==="function"?state.getBlock():(state&&state._block)||null;
 var bid=(blk&&blk._id)?String(blk._id):"";
 var dropItemId=null;
-if(bid&&bid!=="minecraft:air"&&typeof ctx._modJarReadBytes==="function"){
+if(bid&&bid!=="minecraft:air"&&typeof ctx._readModDataBytes==="function"){
 var np=parseIdNsPath(bid);
-var p1="/data/"+np.ns+"/loot_table/blocks/"+np.path+".json";
-var p2="/data/"+np.ns+"/loot_tables/blocks/"+np.path+".json";
-var rawBytes=ctx._modJarReadBytes(p1)||ctx._modJarReadBytes(p2);
+var p1="data/"+np.ns+"/loot_table/blocks/"+np.path+".json";
+var p2="data/"+np.ns+"/loot_tables/blocks/"+np.path+".json";
+var rawBytes=ctx._readModDataBytes(p1)||ctx._readModDataBytes(p2);
 if(rawBytes&&rawBytes.length){
 try{
 var ltJson=JSON.parse(VFS.decodeUtf8(rawBytes));
@@ -35287,7 +38626,7 @@ ctx.regEnum(_MBS+"properties/StairsShape",["STRAIGHT","INNER_LEFT","INNER_RIGHT"
 _R(_M+"commands/arguments/ResourceOrTagKeyArgument",{
 staticMethods:{resourceOrTagKey(rk){return _O(_M+"commands/arguments/ResourceOrTagKeyArgument",{_regKey:rk||null});}}});
 _R(_MN+"syncher/EntityDataAccessor",{methods:{id(){return this._id|0;},serializer(){return this._ser||null;}}});
-var _edAccNextId=1;
+var _edAccNextId=64;
 _R(_MN+"syncher/SynchedEntityData$Builder",{
 methods:{
 "<init>"(ent){this._ent=ent||null;this._vals=new Map();},
@@ -35311,7 +38650,9 @@ if(sn.indexOf("OPTIONAL")===0){return optEmptyOf(ctx);}
 return null;}
 _R(_MN+"syncher/SynchedEntityData",{
 methods:{
-get(acc){if(!acc){return null;}var k=acc._id|0;if(this._vals&&this._vals.has(k)){return this._vals.get(k);}return defaultEntityDataVal(acc);},
+get(acc){if(!acc){return null;}var k=acc._id|0;if(this._vals&&this._vals.has(k)){return this._vals.get(k);}
+if(this._ent&&typeof acc._live==="function"){try{var lv=acc._live(this._ent);if(lv!==undefined&&lv!==null){return lv;}}catch(_eLv){}}
+return defaultEntityDataVal(acc);},
 set(acc,val){if(!acc){return;}if(!this._vals){this._vals=new Map();}this._vals.set(acc._id|0,val);this._dirty=true;},
 define(acc,val){if(!acc){return;}if(!this._vals){this._vals=new Map();}this._vals.set(acc._id|0,val);if(acc._defVal===undefined){acc._defVal=val;}},
 isDirty:_B(function(){return!!this._dirty;}),
@@ -35488,7 +38829,7 @@ var k=String(prop||"block_activate");
 if(_HOP.call(gameEventSeed,k)){return gameEventSeed[k];}
 var id=parseIdentifier("minecraft:"+k.toLowerCase());
 var rk=makeResourceKey("minecraft:game_event",id);
-var hr=_O(_MO+"Holder$Reference",{_id:id,_key:rk,_val:_O(_ML+"gameevent/GameEvent",{_radius:16,_id:id})});
+var hr=ctx.internHolderRef({_id:id,_key:rk,_val:_O(_ML+"gameevent/GameEvent",{_radius:16,_id:id})});
 gameEventSeed[k]=hr;return hr;},gameEventSeed);
 _R(_MBE+"BaseContainerBlockEntity",{superName:_MBE+"BlockEntity",methods:{"<init>":NOOP_FN}});
 _R(_MBE+"RandomizableContainerBlockEntity",{superName:_MBE+"BaseContainerBlockEntity",methods:{"<init>":NOOP_FN}});
@@ -35504,7 +38845,7 @@ _R(_B3+"platform/TextInputManager",{methods:{startTextInput:NOOP_FN,stopTextInpu
 _R("org/lwjgl/sdl/SDLKeyboard",{staticMethods:{
 SDL_ClearComposition:RET_TRUE,SDL_StartTextInput:RET_TRUE,SDL_StopTextInput:RET_TRUE,SDL_TextInputActive:RET_FALSE,
 SDL_GetKeyboardState(){
-if(!ctx._sdlKbState){var b=new Uint8Array(512);ctx._sdlKbState=_O(_JN+"ByteBuffer",{_u8:b,_dv:new DataView(b.buffer),_pos:0,_lim:512,_cap:512,_mark:-1,_le:true,_elemBytes:1});}
+if(!ctx._sdlKbState){ctx._sdlKbState=ctx.makeByteBufferFromU8(new Uint8Array(512),true,true);}
 return ctx._sdlKbState;}}});
 _R(_ME+"Mob",{superName:_ME+"LivingEntity",methods:{"<init>":NOOP_FN},staticMethods:{createMobAttributes(){return _O(_ME+"ai/attributes/AttributeSupplier$Builder",{_map:new Map()});}}});
 _R(_MB+"CropBlock",{superName:_MB+"VegetationBlock",methods:{"<init>":blockSubInit,getAgeProperty(){return getBlockStateProp("AGE_7");},getMaxAge(){return 7;},getAge(st){return st&&typeof st.getValue==="function"?toInt(st.getValue(this.getAgeProperty())):0;},getStateForAge(age){var st=this.defaultBlockState();return st&&typeof st.setValue==="function"?st.setValue(this.getAgeProperty(),ctx._boxInt(toInt(age))):st;},isMaxAge:_B(function(st){return this.getAge(st)>=this.getMaxAge();})}});
@@ -35758,13 +39099,13 @@ ckbcStatics.CODEC=ckbcCodec;_SF(_MI+"crafting/CookingBookCategory","CODEC",ckbcC
 var ckbcStreamCodec=_O(_MN+"codec/StreamCodec",{decode(){return ckbcStatics.MISC;},encode:NOOP_FN});
 ckbcStatics.STREAM_CODEC=ckbcStreamCodec;_SF(_MI+"crafting/CookingBookCategory","STREAM_CODEC",ckbcStreamCodec);
 function makePlacementInfoObj(slots,ings,impossible){
-var il=_O(_FU+"ints/IntArrayList",{_arr:slots||[]});
+var il=ctx._fuIntList(slots||[]);
 return _O(_MI+"crafting/PlacementInfo",{_slots:il,_ings:ings||[],_impossible:!!impossible});}
 var notPlaceableInfo=_O(_MI+"crafting/PlacementInfo",{_slots:null,_ings:[],_impossible:true});
 _R(_MI+"crafting/PlacementInfo",{
 statics:{NOT_PLACEABLE:notPlaceableInfo},
 methods:{
-slotsToIngredientIndex(){return this._slots||(this._slots=_O(_FU+"ints/IntArrayList",{_arr:[]}));},
+slotsToIngredientIndex(){return this._slots||(this._slots=ctx._fuIntList([]));},
 ingredients(){return makeJavaList(ctx,this._ings||[]);},
 isImpossibleToPlace:_B(function(){return!!this._impossible;})},
 staticMethods:{
@@ -35901,6 +39242,13 @@ return{__cls:_CS+"codecs/RecordCodecBuilder",_mapCodec:curriedMc,_getter:null};}
 return origApply?origApply.call(this,applicative,fnOrApp):null;};
 patchM.apply=applyWrap;
 patchM["apply(Lcom/mojang/datafixers/kinds/Applicative;Lcom/mojang/datafixers/kinds/App;)Lcom/mojang/datafixers/kinds/App;"]=applyWrap;
+// Pn.t1()..tn() hand back the field apps in order (mods splice products into wider records).
+for(var tk=1;tk<=n;tk++){
+(function(k){
+if(pNc&&pNc.methods&&pNc.methods["t"+k]){return;}
+var tGet=function(){var fs=this._fields;return(fs&&fs.length>=k)?fs[k-1]:null;};
+patchM["t"+k]=tGet;
+patchM["t"+k+"()Lcom/mojang/datafixers/kinds/App;"]=tGet;})(tk);}
 rt.registerNativeClass(pCls,{methods:patchM});})(dfPi);}}
 _R(_MO+"dispenser/DispenseItemBehavior",{isInterface:true});
 _R(_MO+"dispenser/DefaultDispenseItemBehavior",{interfaces:[_MO+"dispenser/DispenseItemBehavior"],methods:{"<init>":NOOP_FN}});
@@ -36021,11 +39369,13 @@ out.__cls="[J";return out;}}});}}
 _R(_ML+"saveddata/SavedDataType",{
 methods:{
 "<init>"(id,ctor,codec,dataFix){
+this._idObj=(id&&typeof id==="object"&&id.__cls)?id:null;
 this._id=id?toJsStr(id):"data";
 this._ctor=ctor||null;
 this._codec=codec||null;
 this._dataFix=dataFix||null;},
 id(){return this._id||"data";},
+"id()Lnet/minecraft/resources/Identifier;"(){return this._idObj||parseIdentifier(this._id||"minecraft:data");},
 constructor(){return this._ctor||null;},
 codec(){return this._codec||null;}}});
 _R(_M+"nbt/TagType",{isInterface:true,methods:{getName(){return this._name||"TAG";},getPrettyName(){return this._pretty||("TAG_"+(this._name||""));},isValue:RET_TRUE}});
@@ -37081,7 +40431,7 @@ var attrEntries=attrReg&&attrReg._map?attrReg._map._entries:null;
 for(var vai=0;vai<vanillaAttrDefs.length;vai++){
 var vad=vanillaAttrDefs[vai],vaIdStr="minecraft:"+vad[1],vaIdObj=parseIdentifier(vaIdStr);
 var vaObj=_O(_ME+"ai/attributes/RangedAttribute",{_name:vad[1],_id:vaIdStr,_def:vad[2],_min:vad[3],_max:vad[4],_syncable:true});
-var vaHolder=_O(_MO+"Holder$Reference",{_val:vaObj,_key:makeResourceKey("minecraft:attribute",vaIdStr),_id:vaIdObj});
+var vaHolder=ctx.internHolderRef({_val:vaObj,_key:makeResourceKey("minecraft:attribute",vaIdStr),_id:vaIdObj});
 attrById[vad[1]]=vaObj;attrHolderByField[vad[0]]=vaHolder;attrSeed2[vad[0]]=vaHolder;
 if(attrEntries){attrEntries.push([vaIdObj,vaObj]);}}
 ctx.setDynamicStaticFields(_ME+"ai/attributes/Attributes",function(prop){
@@ -37089,7 +40439,7 @@ var ps=String(prop||"");
 if(attrHolderByField[ps]){return attrHolderByField[ps];}
 var nm=ps.toLowerCase(),idStr="minecraft:"+nm,idObj=parseIdentifier(idStr);
 var aObj=attrById[nm]||(attrById[nm]=_O(_ME+"ai/attributes/RangedAttribute",{_name:nm,_id:idStr,_def:0,_min:0,_max:1024,_syncable:false}));
-var h=_O(_MO+"Holder$Reference",{_val:aObj,_key:makeResourceKey("minecraft:attribute",idStr),_id:idObj});
+var h=ctx.internHolderRef({_val:aObj,_key:makeResourceKey("minecraft:attribute",idStr),_id:idObj});
 attrHolderByField[ps]=h;return h;},attrSeed2);
 _R(_MI+"component/ContainerComponent$Mutable",{isInterface:true});
 _R(_MI+"component/SimpleMutableContainer",{
@@ -37119,7 +40469,7 @@ _R(_B3+"buffers/Std140Builder",{
 methods:{
 putFloat:RET_THIS,putInt:RET_THIS,putIVec2:RET_THIS,putIVec3:RET_THIS,putIVec4:RET_THIS,
 putVec2:RET_THIS,putVec3:RET_THIS,putVec4:RET_THIS,putMat4f:RET_THIS,align:RET_THIS,
-get(){return _O(_JN+"ByteBuffer",{_arr:new Uint8Array(64),_pos:0,_lim:64,_cap:64});}},
+get(){return this._buf||ctx.makeByteBufferFromU8(new Uint8Array(64),true,true);}},
 staticMethods:{
 intoBuffer(b){return _O(_B3+"buffers/Std140Builder",{_buf:b||null});},
 onStack(s,sz){return _O(_B3+"buffers/Std140Builder",{});}}});
@@ -37761,13 +41111,13 @@ if(!_ND[cgCls]&&typeof ctx._materializeLazyMc==="function"){ctx._materializeLazy
 if(!_ND[cgCls]||!_ND[cgCls].methods||!_ND[cgCls].methods.getBiomeSource){
 _R(cgCls,{statics:{CODEC:passthroughCodec},methods:{getBiomeSource(){var bsCls=_ML+"biome/BiomeSource";if(!_ND[bsCls]&&rt&&typeof rt.loadClass==="function"){rt.loadClass(bsCls);}return _ND[bsCls]?_O(bsCls,{}):null;}}});}
 var gen=_O(cgCls,{});
-var dtHolder=_O(_MO+"Holder$Reference",{_key:dimKey||lsOverworldKey,_val:_O(_ML+"dimension/DimensionType",{})});
+var dtHolder=ctx.internHolderRef({_key:dimKey||lsOverworldKey,_val:_O(_ML+"dimension/DimensionType",{})});
 return _O(_ML+"dimension/LevelStem",{_type:dtHolder,_gen:gen});}
 _R(_ML+"dimension/LevelStem",{
 statics:{OVERWORLD:lsOverworldKey,NETHER:lsNetherKey,END:lsEndKey,CODEC:passthroughCodec},
 methods:{
 "<init>"(t,g){this._type=t||null;this._gen=g||null;},
-type(){return this._type||_O(_MO+"Holder$Reference",{_key:lsOverworldKey,_val:_O(_ML+"dimension/DimensionType",{})});},
+type(){return this._type||ctx.internHolderRef({_key:lsOverworldKey,_val:_O(_ML+"dimension/DimensionType",{})});},
 generator(){
 if(this._gen){return this._gen;}
 var cgCls=_ML+"chunk/ChunkGenerator";
@@ -37794,7 +41144,19 @@ var reg=this.dimensions();
 var v=reg&&typeof reg.getValue==="function"?reg.getValue(id):null;
 return optOfVal(ctx,v||makeDefaultLevelStem(rk||lsOverworldKey));},
 bake(){return _O(_ML+"levelgen/WorldDimensions$Complete",{});},
-overworld(){return this._owStem||(this._owStem=makeDefaultLevelStem(lsOverworldKey));}}});
+overworld(){return this._owStem||(this._owStem=makeDefaultLevelStem(lsOverworldKey));},
+"dimensions()Ljava/util/Map;"(){
+if(!this._dimsMap){
+var reg=this.dimensions();
+var keys=[lsOverworldKey,lsNetherKey,lsEndKey],ents=[];
+for(var di=0;di<keys.length;di++){
+var st=(reg&&typeof reg.getValue==="function")?reg.getValue(keys[di]._id):null;
+ents.push([keys[di],st||makeDefaultLevelStem(keys[di])]);}
+this._dimsMap=_O(_JU+"LinkedHashMap",{_entries:ents});}
+return this._dimsMap;},
+"overworld()Lnet/minecraft/world/level/chunk/ChunkGenerator;"(){
+var st=this.overworld();
+return(st&&typeof st.generator==="function")?st.generator():null;}}});
 _R(_ML+"levelgen/presets/WorldPreset",{
 methods:{
 "<init>"(dims){this._dims=dims||null;},
@@ -38063,8 +41425,11 @@ methods:{
 get(v,fmt){return _O(_M+"stats/Stat",{_val:v,_fmt:fmt});}}});
 ctx.setDynamicStaticFields(_M+"stats/Stats",function(prop){
 return _O(_M+"stats/StatType",{_name:String(prop)});});
-_R(_MR+"entity/EntityRenderers",{staticMethods:{register:NOOP_FN}});
-_R(_MR+"blockentity/BlockEntityRenderers",{staticMethods:{register:NOOP_FN}});
+var erProviders=makeJavaMap(ctx),berProviders=makeJavaMap(ctx);
+_R(_MR+"entity/EntityRenderers",{statics:{PROVIDERS:erProviders},staticMethods:{register(type,provider){erProviders.put(type,provider);}}});
+_SF(_MR+"entity/EntityRenderers","PROVIDERS",erProviders);
+_R(_MR+"blockentity/BlockEntityRenderers",{statics:{PROVIDERS:berProviders},staticMethods:{register(type,provider){berProviders.put(type,provider);}}});
+_SF(_MR+"blockentity/BlockEntityRenderers","PROVIDERS",berProviders);
 function makeDcInit(fn){
 return _O(_MOC+"DataComponentInitializers$Initializer",{_fn:fn||null});}
 _R(_MOC+"DataComponentInitializers$Initializer",{
@@ -38431,7 +41796,7 @@ _ND[_M+"sounds/SoundEvent"].statics={DIRECT_CODEC:seCodec,CODEC:seCodec};
 _SF(_M+"sounds/SoundEvent","DIRECT_CODEC",seCodec);_SF(_M+"sounds/SoundEvent","CODEC",seCodec);
 function makeSoundHolder(idStr){
 var idO=parseIdentifier(idStr);
-return _O(_MO+"Holder$Reference",{_id:idO,_key:makeResourceKey("minecraft:sound_event",idStr),_val:_O(_M+"sounds/SoundEvent",{_id:idO})});}
+return ctx.internHolderRef({_id:idO,_key:makeResourceKey("minecraft:sound_event",idStr),_val:_O(_M+"sounds/SoundEvent",{_id:idO})});}
 var catSndSetEnum=ctx.regEnum(_ME+"animal/feline/CatSoundVariants$SoundSet",["CLASSIC","ROYAL"],{sr:true});
 _R(_ME+"animal/feline/CatSoundVariant$CatSoundSet",{
 methods:{
@@ -38550,7 +41915,7 @@ compareTo(o){return((this._duration|0)-(o?(o._duration|0):0))|0;}}});
 ctx.setDynamicStaticFields(_MW+"effect/MobEffects",function(prop){
 var nm="minecraft:"+String(prop).toLowerCase();
 var eff=_O(_MW+"effect/MobEffect",{_id:nm,_name:String(prop).toLowerCase(),_cat:meCatStatics.BENEFICIAL,_beneficial:true,_color:0xffffff});
-return _O(_MO+"Holder$Reference",{_val:eff,_key:makeResourceKey("minecraft:mob_effect",nm)});});
+return ctx.internHolderRef({_val:eff,_key:makeResourceKey("minecraft:mob_effect",nm)});});
 _R(_MOC+"DataComponentHolder",{
 isInterface:true,
 methods:{
@@ -39145,7 +42510,7 @@ holderRegistry(rk){
 var rSc=_ND[_MN+"codec/ByteBufCodecs"].staticMethods.registry(rk);
 return makeStreamCodec(
 function(b,h){var v=(h&&h._val!==undefined)?h._val:h;callScEncode(rSc,b,v);},
-function(b){var id=parseIdentifier(fbbReadUtf(b));var reg=ctx._resolveRegistryByKey?ctx._resolveRegistryByKey(rk):null;var v=reg&&typeof reg.getValue==="function"?reg.getValue(id):null;return _O(_MO+"Holder$Reference",{_key:makeResourceKey(rk,id),_val:v});});},
+function(b){var id=parseIdentifier(fbbReadUtf(b));var reg=ctx._resolveRegistryByKey?ctx._resolveRegistryByKey(rk):null;var v=reg&&typeof reg.getValue==="function"?reg.getValue(id):null;return ctx.internHolderRef({_key:makeResourceKey(rk,id),_val:v});});},
 holder(rk){return _ND[_MN+"codec/ByteBufCodecs"].staticMethods.holderRegistry(rk);},
 holderSet(rk){return makeStreamCodec(NOOP_FN,function(){return _O(_MO+"HolderSet",{_arr:[]});});},
 idMapper(toIntFn,fromIntFn){
@@ -39286,7 +42651,7 @@ prototype:{
 get(){if(!this._proto){this._proto=(_ND[_MOC+"DataComponentMap"]&&_ND[_MOC+"DataComponentMap"].statics&&_ND[_MOC+"DataComponentMap"].statics.EMPTY)||_O(_MOC+"DataComponentMap",{_map:Object.create(null)});}return this._proto;},
 set(v){this._proto=v;}},
 patch:{
-get(){if(!this._patch){this._patch=_O(_FU+"objects/Reference2ObjectArrayMap",{_entries:[]});}return this._patch;},
+get(){if(!this._patch){this._patch=ctx._fuNew(_FU+"objects/Reference2ObjectArrayMap",{_entries:[]})||makeJavaMap(ctx);}return this._patch;},
 set(v){this._patch=v;}}},
 methods:Object.assign({},dcMapMethods,{
 "<init>"(base){this._proto=base||(_ND[_MOC+"DataComponentMap"]&&_ND[_MOC+"DataComponentMap"].statics&&_ND[_MOC+"DataComponentMap"].statics.EMPTY)||null;this._map=(base&&base._map)?Object.assign(Object.create(null),base._map):Object.create(null);},
@@ -39342,7 +42707,7 @@ var list=this._list||[];
 for(var i=0;i<list.length;i++){
 if(!list[i]){continue;}
 var idStr=String(list[i].id||"minecraft:unbreaking");
-arr.push(_O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:enchantment",idStr),_val:_O(_MI+"enchantment/Enchantment",{_id:idStr})}));}
+arr.push(ctx.internHolderRef({_key:makeResourceKey("minecraft:enchantment",idStr),_val:_O(_MI+"enchantment/Enchantment",{_id:idStr})}));}
 return _O(_JU+"LinkedHashSet",{_arr:arr});},
 entrySet(){
 var arr=[];
@@ -39352,20 +42717,59 @@ for(var i=0;i<list.length;i++){
 if(!list[i]){continue;}
 var idStr=String(list[i].id||"minecraft:unbreaking");
 var lvl=list[i].level|0;
-var h=_O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:enchantment",idStr),_val:_O(_MI+"enchantment/Enchantment",{_id:idStr})});
-arr.push(_O(_FU+"objects/Object2IntMap$Entry",{_key:h,_val:intBox(lvl),_iv:lvl}));}
+var h=ctx.internHolderRef({_key:makeResourceKey("minecraft:enchantment",idStr),_val:_O(_MI+"enchantment/Enchantment",{_id:idStr})});
+arr.push(ctx._fuIsReal(_FU+"objects/AbstractObject2IntMap$BasicEntry")?ctx._fuNew(_FU+"objects/AbstractObject2IntMap$BasicEntry",null,"(Ljava/lang/Object;I)V",[h,lvl]):_O(_FU+"objects/Object2IntMap$Entry",{_key:h,_val:intBox(lvl),_iv:lvl}));}
 return _O(_JU+"LinkedHashSet",{_arr:arr});}},
 staticMethods:{
 getTagOrEmpty(){
 return _O(_MO+"HolderSet",{_arr:[]});}}});
+// An enchantment's definition is data (data/<ns>/enchantment/<path>.json, the mod's or vanilla's): max
+// level, weight, anvil cost, the min/max cost curves (base + per_level_above_first * (level - 1)) and the
+// description component come from that file when the game ships one.
+function enchantmentDataJson(idStr){
+var cache=ctx._enchDataCache||(ctx._enchDataCache=new Map());
+if(cache.has(idStr)){return cache.get(idStr);}
+var js=null;
+var np=parseIdNsPath(idStr);
+if(np&&np.path){
+try{
+var raw=typeof ctx._readModDataBytes==="function"?ctx._readModDataBytes("data/"+(np.ns||"minecraft")+"/enchantment/"+np.path+".json"):null;
+if(raw&&raw.length){js=JSON.parse(VFS.decodeUtf8(raw));}}catch(_eEd){js=null;}}
+if(js&&typeof js!=="object"){js=null;}
+cache.set(idStr,js);
+return js;}
+function hydrateEnchantment(e){
+if(!e||e._enchHydrated){return e;}
+e._enchHydrated=true;
+if(!e._id){return e;}
+var js=enchantmentDataJson(String(e._id));
+if(!js){return e;}
+if(e._maxLevel===undefined&&typeof js.max_level==="number"){e._maxLevel=js.max_level|0;}
+if(e._weight===undefined&&typeof js.weight==="number"){e._weight=js.weight|0;}
+if(e._anvilCost===undefined&&typeof js.anvil_cost==="number"){e._anvilCost=js.anvil_cost|0;}
+if(e._minCostDef===undefined&&js.min_cost&&typeof js.min_cost==="object"){e._minCostDef=js.min_cost;}
+if(e._maxCostDef===undefined&&js.max_cost&&typeof js.max_cost==="object"){e._maxCostDef=js.max_cost;}
+if(e._descDef===undefined&&js.description!==undefined){e._descDef=js.description;}
+return e;}
+function enchCost(def,lvl){return((def.base|0)+(def.per_level_above_first|0)*(toInt(lvl)-1))|0;}
+function enchDescription(def){
+if(typeof def==="string"){return makeComponentLiteral(ctx,def);}
+if(def&&typeof def==="object"&&!Array.isArray(def)&&typeof def.translate==="string"){
+return typeof def.fallback==="string"?compStatics.translatableWithFallback(def.translate,def.fallback):compStatics.translatable(def.translate);}
+if(def&&typeof def==="object"&&!Array.isArray(def)&&typeof def.text==="string"){return makeComponentLiteral(ctx,def.text);}
+return null;}
 _R(_MI+"enchantment/Enchantment",{
 methods:{
-description(){return makeComponentLiteral(ctx,String(this._id||"enchantment").replace(/^[^:]+:/,"").replace(/_/g," "));},
+description(){
+hydrateEnchantment(this);
+var dc=this._descDef!==undefined?enchDescription(this._descDef):null;
+return dc||makeComponentLiteral(ctx,String(this._id||"enchantment").replace(/^[^:]+:/,"").replace(/_/g," "));},
 getMinLevel(){return 1;},
-getMaxLevel(){return this._maxLevel!==undefined?(this._maxLevel|0):1;},
-getAnvilCost(){return 1;},
-getMinCost(lvl){return(1+toInt(lvl)*10)|0;},
-getMaxCost(lvl){return(6+toInt(lvl)*10)|0;},
+getMaxLevel(){hydrateEnchantment(this);return this._maxLevel!==undefined?(this._maxLevel|0):1;},
+getAnvilCost(){hydrateEnchantment(this);return this._anvilCost!==undefined?(this._anvilCost|0):1;},
+getWeight(){hydrateEnchantment(this);return this._weight!==undefined?(this._weight|0):1;},
+getMinCost(lvl){hydrateEnchantment(this);return this._minCostDef?enchCost(this._minCostDef,lvl):((1+toInt(lvl)*10)|0);},
+getMaxCost(lvl){hydrateEnchantment(this);return this._maxCostDef?enchCost(this._maxCostDef,lvl):((6+toInt(lvl)*10)|0);},
 canEnchant:_B(function(stk){return!!(stk&&!(typeof stk.isEmpty==="function"&&toBool(stk.isEmpty())));}),
 isSupportedItem:_B(function(stk){return!!(stk&&!(typeof stk.isEmpty==="function"&&toBool(stk.isEmpty())));}),
 isPrimaryItem:_B(function(stk){return!!(stk&&!(typeof stk.isEmpty==="function"&&toBool(stk.isEmpty())));}),
@@ -39373,7 +42777,7 @@ getSupportedItems(){return _O(_MO+"HolderSet",{_arr:[]});},
 getPrimaryItems(){return optEmptyOf(ctx);},
 exclusiveSet(){return _O(_MO+"HolderSet",{_arr:[]});},
 effects(){return(_ND[_MOC+"DataComponentMap"]&&_ND[_MOC+"DataComponentMap"].statics&&_ND[_MOC+"DataComponentMap"].statics.EMPTY)||_O(_MOC+"DataComponentMap",{_map:Object.create(null)});},
-definition(){return _O(_MI+"enchantment/Enchantment$EnchantmentDefinition",{_maxLevel:this._maxLevel!==undefined?(this._maxLevel|0):1});}},
+definition(){hydrateEnchantment(this);return _O(_MI+"enchantment/Enchantment$EnchantmentDefinition",{_maxLevel:this._maxLevel!==undefined?(this._maxLevel|0):1});}},
 staticMethods:{
 areCompatible:_B(function(a,b){return a!==b;}),
 constantCost(c){return _O(_MI+"enchantment/Enchantment$Cost",{_base:toInt(c),_perLevel:0});},
@@ -39436,7 +42840,7 @@ methods:{
 _idOf(holder){return(holder&&holder._key&&holder._key._id)?holder._key._id.toString():(holder&&holder._id?String(holder._id):javaToString(rt,holder));},
 set(holder,lvl){
 if(!holder){return;}
-var tid=this._idOf(holder),lv=toInt(lvl);
+var tid=this._idOf(holder),lv=Math.min(toInt(lvl),255);
 if(!this._list){this._list=[];}
 for(var i=0;i<this._list.length;i++){
 if(this._list[i]&&this._list[i].id===tid){
@@ -39444,8 +42848,8 @@ if(lv<=0){this._list.splice(i,1);}else{this._list[i].level=lv;}
 return;}}
 if(lv>0){this._list.push({id:tid,level:lv});}},
 upgrade(holder,lvl){
-var cur=this.getLevel(holder),lv=toInt(lvl);
-if(lv>cur){this.set(holder,lv);}},
+var cur=this.getLevel(holder),lv=Math.min(toInt(lvl),255);
+if(lv>0&&lv>cur){this.set(holder,lv);}},
 getLevel(holder){
 if(!this._list||!holder){return 0;}
 var tid=this._idOf(holder);
@@ -39454,12 +42858,51 @@ return 0;},
 removeIf(pred){
 if(!this._list||!pred){return;}
 this._list=this._list.filter(function(e){
-var h=_O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:enchantment",e.id),_val:_O(_MI+"enchantment/Enchantment",{_id:e.id})});
+var h=ctx.internHolderRef({_key:makeResourceKey("minecraft:enchantment",e.id),_val:_O(_MI+"enchantment/Enchantment",{_id:e.id})});
 return!toBool(invokeJavaCallback(rt,pred,"test","(Ljava/lang/Object;)Z",[h]));});},
 keySet(){return _ND[_MI+"enchantment/ItemEnchantments"].methods.keySet.call(this);},
 toImmutable(){return _O(_MI+"enchantment/ItemEnchantments",{_list:(this._list||[]).map(function(e){return{id:e.id,level:e.level|0};})});}}});
+function ehStatic(owner,name,desc){try{return rt.getStatic(owner,name,desc);}catch(_eEh){return null;}}
+function ehBookItem(){return ehStatic(_MI+"Items","ENCHANTED_BOOK","L"+_MI+"Item;");}
+ctx._isEnchantedBookStack=function(stk){
+if(!stk){return false;}
+if(String(stk._id||"")==="minecraft:enchanted_book"){return true;}
+var bi=ehBookItem();
+var it=null;try{it=typeof stk.getItem==="function"?stk.getItem():null;}catch(_eEi){it=null;}
+return!!(bi&&it===bi);};
+// getComponentType: STORED_ENCHANTMENTS on an enchanted book, ENCHANTMENTS on anything else
+function ehComponentType(stk){
+var dc=_MO+"component/DataComponents",dt="L"+_MO+"component/DataComponentType;";
+return ehStatic(dc,ctx._isEnchantedBookStack(stk)?"STORED_ENCHANTMENTS":"ENCHANTMENTS",dt);}
+function ehStackGet(stk,type){
+var v=typeof stk.getOrDefault==="function"?stk.getOrDefault(type,emptyEnchantments):rt.invokeVirtual(stk,"getOrDefault","(Lnet/minecraft/core/component/DataComponentType;Ljava/lang/Object;)Ljava/lang/Object;",[type,emptyEnchantments]);
+return v||emptyEnchantments;}
+function ehStackSet(stk,type,val){
+if(typeof stk.set==="function"){return stk.set(type,val);}
+return rt.invokeVirtual(stk,"set","(Lnet/minecraft/core/component/DataComponentType;Ljava/lang/Object;)Ljava/lang/Object;",[type,val]);}
+ctx._updateStackEnchantments=function(stk,fn){
+var type=ehComponentType(stk);
+var m=_O(_MI+"enchantment/ItemEnchantments$Mutable",{});
+_ND[_MI+"enchantment/ItemEnchantments$Mutable"].methods["<init>"].call(m,ehStackGet(stk,type));
+fn(m);
+var out=m.toImmutable();
+ehStackSet(stk,type,out);
+return out;};
 _R(_MI+"enchantment/EnchantmentHelper",{
 staticMethods:{
+createBook(inst){
+var st=rt.newInstance(_MI+"ItemStack");
+rt.invokeSpecial(st,_MI+"ItemStack","<init>","(Lnet/minecraft/world/level/ItemLike;)V",[ehBookItem()]);
+var h=rt.invokeVirtual(inst,"enchantment","()Lnet/minecraft/core/Holder;",[]);
+var lv=rt.invokeVirtual(inst,"level","()I",[]);
+rt.invokeVirtual(st,"enchant","(Lnet/minecraft/core/Holder;I)V",[h,lv|0]);
+return st;},
+updateEnchantments(stk,consumer){
+return ctx._updateStackEnchantments(stk,function(m){invokeJavaCallback(rt,consumer,"accept","(Ljava/lang/Object;)V",[m]);});},
+canStoreEnchantments:_B(function(stk){
+var type=ehComponentType(stk);
+return!!(typeof stk.has==="function"?toBool(stk.has(type)):toBool(rt.invokeVirtual(stk,"has","(Lnet/minecraft/core/component/DataComponentType;)Z",[type])));}),
+setEnchantments(stk,ench){ehStackSet(stk,ehComponentType(stk),ench);},
 getEnchantmentsForCrafting(stk){
 if(!stk||typeof stk.get!=="function"){return emptyEnchantments;}
 var se=stk.get("stored_enchantments");
@@ -39485,7 +42928,7 @@ if(!e||!Array.isArray(e._list)||e._list.length===0){return;}
 for(var i=0;i<e._list.length;i++){
 var ent=e._list[i];if(!ent){continue;}
 var idStr=String(ent.id||"minecraft:unbreaking");
-var h=_O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:enchantment",idStr),_val:_O(_MI+"enchantment/Enchantment",{_id:idStr})});
+var h=ctx.internHolderRef({_key:makeResourceKey("minecraft:enchantment",idStr),_val:_O(_MI+"enchantment/Enchantment",{_id:idStr})});
 invokeJavaCallback(rt,visitor,"accept","(Lnet/minecraft/core/Holder;I)V",[h,ent.level|0]);}},
 pickHighestLevel(){return optEmptyOf(ctx);},
 hasTag:RET_FALSE,
@@ -39562,28 +43005,27 @@ _SF(_MI+"component/FireworkExplosion$Shape",fwShapeSpec[fsi][0],fso);
 fwShapeList.push(fso);}
 var defaultFwExplosion=_O(_MI+"component/FireworkExplosion",{
 _shape:fwShapeStatics.SMALL_BALL,
-_colors:_O(_FU+"ints/IntArrayList",{_arr:[]}),
-_fadeColors:_O(_FU+"ints/IntArrayList",{_arr:[]}),
+
 _trail:false,_twinkle:false});
 _R(_MI+"component/FireworkExplosion",{
 statics:{DEFAULT:defaultFwExplosion},
 methods:{
 "<init>"(shape,colors,fadeColors,hasTrail,hasTwinkle){
 this._shape=shape||fwShapeStatics.SMALL_BALL;
-this._colors=colors||_O(_FU+"ints/IntArrayList",{_arr:[]});
-this._fadeColors=fadeColors||_O(_FU+"ints/IntArrayList",{_arr:[]});
+this._colors=colors||ctx._fuIntList([]);
+this._fadeColors=fadeColors||ctx._fuIntList([]);
 this._trail=toBool(hasTrail);this._twinkle=toBool(hasTwinkle);},
 shape(){return this._shape||fwShapeStatics.SMALL_BALL;},
-colors(){return this._colors||(this._colors=_O(_FU+"ints/IntArrayList",{_arr:[]}));},
-fadeColors(){return this._fadeColors||(this._fadeColors=_O(_FU+"ints/IntArrayList",{_arr:[]}));},
+colors(){return this._colors||(this._colors=ctx._fuIntList([]));},
+fadeColors(){return this._fadeColors||(this._fadeColors=ctx._fuIntList([]));},
 hasTrail:_B(function(){return!!this._trail;}),
 hasTwinkle:_B(function(){return!!this._twinkle;}),
-withFadeColors(fc){return _O(_MI+"component/FireworkExplosion",{_shape:this._shape,_colors:this._colors,_fadeColors:fc||_O(_FU+"ints/IntArrayList",{_arr:[]}),_trail:this._trail,_twinkle:this._twinkle});},
+withFadeColors(fc){return _O(_MI+"component/FireworkExplosion",{_shape:this._shape,_colors:this._colors,_fadeColors:fc||ctx._fuIntList([]),_trail:this._trail,_twinkle:this._twinkle});},
 equals:_B(function(o){
 if(this===o){return true;}
 if(!o||o.__cls!==_MI+"component/FireworkExplosion"){return false;}
-return this._shape===o._shape&&this._trail===o._trail&&this._twinkle===o._twinkle&&javaEquals(rt,this._colors,o._colors)&&javaEquals(rt,this._fadeColors,o._fadeColors);}),
-hashCode(){return((this._shape?this._shape._id:0)*31+(this._trail?1:0)*7+(this._twinkle?1:0)*3+javaHashCode(rt,this._colors))|0;}}});
+return this._shape===o._shape&&this._trail===o._trail&&this._twinkle===o._twinkle&&javaEquals(rt,this.colors(),o.colors())&&javaEquals(rt,this.fadeColors(),o.fadeColors());}),
+hashCode(){return((this._shape?this._shape._id:0)*31+(this._trail?1:0)*7+(this._twinkle?1:0)*3+javaHashCode(rt,this.colors()))|0;}}});
 _SF(_MI+"component/FireworkExplosion","DEFAULT",defaultFwExplosion);
 _R(_MI+"component/Fireworks",{
 methods:{
@@ -39679,6 +43121,77 @@ _SF(_MI+"equipment/trim/TrimPattern","DIRECT_CODEC",passthroughCodec);
 _SF(_MI+"equipment/trim/TrimPattern","DIRECT_STREAM_CODEC",defaultStreamCodec);
 setCodecStatics(_MI+"DyeColor",passthroughCodec,defaultStreamCodec,null);
 setCodecStatics(_MI+"Rarity",passthroughCodec,defaultStreamCodec,null);
+/*facade-codecs-v1*/
+// Codec statics mods read off partial facades: ResolvableInt/ResolvableFloat take a constant or a
+// context provider id (26.3: Codec.either(Constant.CODEC, Reference.CODEC)); UniformInt reads
+// {min_inclusive,max_inclusive}; Variant reads a blockstate variant object.
+(function(){
+var RI=_ML+"storage/loot/providers/number/ints/ResolvableInt";
+var RF=_ML+"storage/loot/providers/number/floats/ResolvableFloat";
+function nsId(v){var sId=toJsStr(v);return sId.indexOf(":")<0?"minecraft:"+sId:sId;}
+function jsonProp(obj,k){return obj&&obj.__cls===_GJ+"JsonObject"&&obj._props?obj._props[k]:undefined;}
+function jPrim(v){return _O(_GJ+"JsonPrimitive",{_val:v});}
+_R(RI+"$Constant",{superName:_JL+"Record",interfaces:[RI],
+methods:{"<init>"(v){this._val=toInt(v);},get(_c,_d){return this._val|0;},value(){return this._val|0;},
+equals:_B(function(o){return!!(o&&o.__cls===RI+"$Constant"&&(o._val|0)===(this._val|0));}),
+hashCode(){return this._val|0;},toString(){return"Constant[value="+(this._val|0)+"]";}}});
+_R(RI+"$Reference",{superName:_JL+"Record",interfaces:[RI],
+methods:{"<init>"(k){this._key=k||null;},get(_c,d){return toInt(d);},key(){return this._key||null;},
+toString(){return"Reference[key="+javaToString(this._key)+"]";}}});
+var riCodec=makeBridgeCodec(function(_ops,input){
+var pv=dfuReadPrim(input);
+if(pv.kind==="num"){return drOk(_O(RI+"$Constant",{_val:toInt(pv.val)}));}
+if(pv.kind==="str"){return drOk(_O(RI+"$Reference",{_key:makeResourceKey("minecraft:context_int_provider",nsId(pv.val))}));}
+return drErr("Not a number or context int provider id: "+javaToString(input));},
+function(v){
+if(v&&v._key){return drOk(jPrim(javaToString(v._key._id||v._key)));}
+return drOk(jPrim(v?(v._val|0):0));});
+setCodecStatics(RI,riCodec,defaultStreamCodec,null);
+_R(RI,{staticMethods:{fromKey(rk){return _O(RI+"$Reference",{_key:rk||null});}}});
+var rfCodec=makeBridgeCodec(function(_ops,input){
+var pv=dfuReadPrim(input);
+if(pv.kind==="num"){return drOk(_O(RF,{_val:Math.fround(toNum(pv.val))}));}
+if(pv.kind==="str"){return drOk(_O(RF,{_key:makeResourceKey("minecraft:context_float_provider",nsId(pv.val)),_val:1.0}));}
+return drErr("Not a number or context float provider id: "+javaToString(input));},
+function(v){
+if(v&&v._key){return drOk(jPrim(javaToString(v._key._id||v._key)));}
+return drOk(jPrim(v&&v._val!==undefined?v._val:1.0));});
+setCodecStatics(RF,rfCodec,defaultStreamCodec,null);
+_R(RF,{methods:{get(_c,d){return Math.fround(this._key?toNum(d):(this._val!==undefined?this._val:toNum(d)));}}});
+var UI=_M+"util/valueproviders/UniformInt";
+function uiOf(lo,hi){return _O(UI,{_min:toInt(lo),_max:toInt(hi),_val:toInt(lo)});}
+var uiDecode=function(_ops,input){
+var lo=dfuReadPrim(jsonProp(input,"min_inclusive")),hi=dfuReadPrim(jsonProp(input,"max_inclusive"));
+if(lo.kind!=="num"||hi.kind!=="num"){return drErr("UniformInt needs min_inclusive and max_inclusive");}
+if(toInt(hi.val)<toInt(lo.val)){return drErr("Max must be at least min, min_inclusive: "+toInt(lo.val)+", max_inclusive: "+toInt(hi.val));}
+return drOk(uiOf(lo.val,hi.val));};
+var uiEncode=function(v){
+var jo=_O(_GJ+"JsonObject",{_props:Object.create(null)});
+jo._props.min_inclusive=jPrim(v?(v._min|0):0);jo._props.max_inclusive=jPrim(v?(v._max|0):0);
+return drOk(jo);};
+setCodecStatics(UI,makeBridgeCodec(uiDecode,uiEncode),defaultStreamCodec,makeBridgeMapCodec(uiDecode,uiEncode));
+_R(UI,{methods:{
+getMinValue(){return this._min|0;},getMaxValue(){return this._max|0;},
+sample(r){
+var lo=this._min|0,hi=this._max|0;
+if(hi<=lo){return lo;}
+try{return(lo+toInt(rt.invokeInterface(r,_M+"util/RandomSource","nextInt","(I)I",[hi-lo+1])))|0;}
+catch(_eUi){return(lo+Math.floor(Math.random()*(hi-lo+1)))|0;}},
+toString(){return"["+(this._min|0)+"-"+(this._max|0)+"]";}}});
+var ASE=_MI+"consume_effects/ApplyStatusEffectsConsumeEffect";
+setCodecStatics(ASE,null,defaultStreamCodec,null);
+var VR=_MR+"block/dispatch/Variant";
+var vrCodec=makeBridgeCodec(function(_ops,input){
+var mdl=dfuReadPrim(jsonProp(input,"model"));
+if(mdl.kind!=="str"){return drErr("Variant needs a model id");}
+var rx=dfuReadPrim(jsonProp(input,"x")),ry=dfuReadPrim(jsonProp(input,"y")),rz=dfuReadPrim(jsonProp(input,"z")),uv=dfuReadPrim(jsonProp(input,"uvlock"));
+var st=_O(_MR+"block/dispatch/Variant$SimpleModelState",{_x:rx.kind==="num"?toInt(rx.val):0,_y:ry.kind==="num"?toInt(ry.val):0,_z:rz.kind==="num"?toInt(rz.val):0,_uv:uv.kind==="bool"?!!uv.val:false});
+return drOk(_O(VR,{_model:parseIdentifier(nsId(mdl.val)),_state:st}));},
+function(v){
+var jo=_O(_GJ+"JsonObject",{_props:Object.create(null)});
+jo._props.model=jPrim(javaToString(v&&v._model));
+return drOk(jo);});
+setCodecStatics(VR,vrCodec,null,null);})();
 var itemVarLiveCodec=ctx._dfu?ctx._dfu.makeCodec(function(_o,input){return ctx._dfu.drOk(_ND[_FA+"transfer/v1/item/ItemVariant"].staticMethods.blank());},function(){return ctx._dfu.drOk(_O(_GJ+"JsonObject",{_props:Object.create(null)}));}):passthroughCodec;
 if(_ND[_FA+"transfer/v1/item/ItemVariant"]&&_ND[_FA+"transfer/v1/item/ItemVariant"].statics){
 _ND[_FA+"transfer/v1/item/ItemVariant"].statics.CODEC=itemVarLiveCodec;
@@ -40123,7 +43636,7 @@ raw=rem.slice(0,end).trim();
 if(typeof reader.setCursor==="function"){reader.setCursor(s.length);}}
 else if(reader!=null){raw=toJsStr(reader).trim();}
 var idStr=raw?(raw.indexOf(":")>=0?raw:("minecraft:"+raw)):"minecraft:air";
-var h=(typeof ctx._resolveItemHolderById==="function")?ctx._resolveItemHolderById(idStr):_O(_MO+"Holder$Reference",{_id:parseIdentifier(idStr),_val:_O(_MI+"Item",{_id:idStr})});
+var h=(typeof ctx._resolveItemHolderById==="function")?ctx._resolveItemHolderById(idStr):ctx.internHolderRef({_id:parseIdentifier(idStr),_val:_O(_MI+"Item",{_id:idStr})});
 if(arguments.length>=2&&visitor){return;}
 return _O(_M+"commands/arguments/item/ItemInput",{_item:h,_comps:(_ND[_MOC+"DataComponentPatch"]&&_ND[_MOC+"DataComponentPatch"].statics&&_ND[_MOC+"DataComponentPatch"].statics.EMPTY)||null});},
 fillSuggestions(){return _ND[_JUC+"CompletableFuture"].staticMethods.completedFuture(null);}}});
@@ -40246,7 +43759,7 @@ _R(_ML+"saveddata/maps/MapDecorationType",{statics:{CODEC:passthroughCodec},meth
 _R(_ML+"saveddata/maps/MapDecorationTypes",{statics:mapDecSeed});
 ctx.setDynamicStaticFields(_ML+"saveddata/maps/MapDecorationTypes",function(prop){
 var nm=String(prop||"target_x").toLowerCase(),idO=parseIdentifier("minecraft:"+nm);
-var h=_O(_MO+"Holder$Reference",{_id:idO,_key:makeResourceKey("minecraft:map_decoration_type","minecraft:"+nm),_val:_O(_ML+"saveddata/maps/MapDecorationType",{_id:idO,_name:nm})});
+var h=ctx.internHolderRef({_id:idO,_key:makeResourceKey("minecraft:map_decoration_type","minecraft:"+nm),_val:_O(_ML+"saveddata/maps/MapDecorationType",{_id:idO,_name:nm})});
 mapDecSeed[prop]=h;return h;},mapDecSeed);
 _R(_ML+"levelgen/structure/templatesystem/StructurePlaceSettings",{
 methods:{
@@ -40318,7 +43831,14 @@ empty(){return _speFn("EmptyPoolElement",null,null,null);},
 legacy(t,p){return _speFn("LegacySinglePoolElement",t,p,null);},
 single(t,p,l){return _speFn("SinglePoolElement",t,p,l);},
 feature(f){return _speFn("FeaturePoolElement",f,null,null);},
-list(ls){return _speFn("ListPoolElement",ls,null,null);}}});
+list(ls){return _speFn("ListPoolElement",ls,null,null);},
+projectionCodec(){
+var pc=null;
+try{pc=rt.getStatic(_spePfx+"StructureTemplatePool$Projection","CODEC","L"+_CS+"Codec;");}catch(_ePc){pc=null;}
+if(!pc){pc=passthroughCodec;}
+var mc=rt.invokeInterface(pc,_CS+"Codec","fieldOf","(Ljava/lang/String;)L"+_CS+"MapCodec;",["projection"]);
+var getter=_O(_JUF+"Function",{apply(e){return(e&&typeof e.getProjection==="function")?e.getProjection():(e?e._projection||null:null);}});
+return rt.invokeVirtual(mc,"forGetter","(Ljava/util/function/Function;)L"+_CS+"codecs/RecordCodecBuilder;",[getter]);}}});
 _SF(_spePfx+"StructurePoolElement","CODEC",passthroughCodec);
 var _speMc=ctx._dfu?ctx._dfu.makeMapCodec(function(){return ctx._dfu.drOk(_O(_spePfx+"EmptyPoolElement",{}));},NOOP_FN):_O(_CS+"MapCodec",{});
 _R(_spePfx+"SinglePoolElement",{
@@ -40346,13 +43866,13 @@ methods:{
 "<init>"(fbH,raw){
 this.fallback=fbH||null;
 this.rawTemplates=raw||makeJavaList(ctx,[]);
-this.templates=_O(_FU+"objects/ObjectArrayList",{_arr:[]});
+this.templates=ctx._fuObjList([]);
 this.maxSize=-2147483648;},
 getTemplates(){return this.rawTemplates||(this.rawTemplates=makeJavaList(ctx,[]));},
 getFallback(){return this.fallback||null;},
-size(){var t=this.templates;return(t&&Array.isArray(t._arr))?t._arr.length:0;},
-getShuffledTemplates(){var t=this.templates;return makeJavaList(ctx,(t&&Array.isArray(t._arr))?t._arr.slice():[]);},
-getRandomTemplate(){var t=this.templates;return(t&&Array.isArray(t._arr)&&t._arr.length>0)?t._arr[0]:_O(_spePfx+"EmptyPoolElement",{});}}});
+size(){var t=this.templates;return t?collectIterable(t,rt).length:0;},
+getShuffledTemplates(){var t=this.templates;return makeJavaList(ctx,t?collectIterable(t,rt):[]);},
+getRandomTemplate(){var t=this.templates;var ta=t?collectIterable(t,rt):[];return ta.length>0?ta[0]:_O(_spePfx+"EmptyPoolElement",{});}}});
 _SF(_spePfx+"StructureTemplatePool","CODEC",passthroughCodec);
 _SF(_spePfx+"StructureTemplatePool","DIRECT_CODEC",passthroughCodec);
 _ND[_MO+"Direction"].statics.STREAM_CODEC=defaultStreamCodec;_SF(_MO+"Direction","STREAM_CODEC",defaultStreamCodec);
@@ -40531,7 +44051,7 @@ canSummon:RET_TRUE,
 builtInRegistryHolder(){
 if(!this._holder){
 var rk=this._key||makeResourceKey("minecraft:entity_type",this._id||this._name||"minecraft:entity");
-this._holder=_O(_MO+"Holder$Reference",{_key:rk,_val:this});}
+this._holder=ctx.internHolderRef({_key:rk,_val:this});}
 return this._holder;},
 getCategory(){
 if(this._category){return this._category;}
@@ -40929,24 +44449,77 @@ methods:{"<init>":NOOP_FN},
 staticMethods:{register(id){return _O(_ML+"gamerules/GameRuleCategory",{_id:id});}}});
 ctx.setDynamicStaticFields(_ML+"gamerules/GameRuleCategory",function(prop){
 return _O(_ML+"gamerules/GameRuleCategory",{_name:String(prop)});});
-var DEFAULT_TRUE_GAMERULES={
-NATURAL_HEALTH_REGENERATION:true,ADVANCE_TIME:true,ADVANCE_WEATHER:true,
-BLOCK_DROPS:true,ENTITY_DROPS:true,FALL_DAMAGE:true,DROWNING_DAMAGE:true,
-FIRE_DAMAGE:true,FREEZE_DAMAGE:true,MOB_GRIEFING:true,MOB_DROPS:true,
-SPAWN_MOBS:true,SHOW_ADVANCEMENT_MESSAGES:true,SEND_COMMAND_FEEDBACK:true,
-COMMAND_BLOCK_OUTPUT:true,COMMAND_BLOCKS_WORK:true,GLOBAL_SOUND_EVENTS:true,
-ALLOW_ENTERING_NETHER_USING_PORTALS:true,ELYTRA_MOVEMENT_CHECK:true,
-WATER_SOURCE_CONVERSION:true,FORGIVE_DEAD_PLAYERS:true,UNIVERSAL_ANGER:false};
-var DEFAULT_INT_GAMERULES={
-RANDOM_TICK_SPEED:3,MAX_ENTITY_CRAMMING:24,RESPAWN_RADIUS:10,
-PLAYERS_SLEEPING_PERCENTAGE:100,MAX_COMMAND_MODIFICATION_BLOCK_LIMIT:32768,
-FIRE_SPREAD_RADIUS_AROUND_PLAYER:128,SNOW_ACCUMULATION_HEIGHT:1};
+var VANILLA_GAMERULES={ADVANCE_TIME:"b1",ADVANCE_WEATHER:"b1",ALLOW_ENTERING_NETHER_USING_PORTALS:"b1",BLOCK_DROPS:"b1",BLOCK_EXPLOSION_DROP_DECAY:"b1",COMMAND_BLOCKS_WORK:"b1",COMMAND_BLOCK_OUTPUT:"b1",DROWNING_DAMAGE:"b1",ELYTRA_MOVEMENT_CHECK:"b1",ENDER_PEARLS_VANISH_ON_DEATH:"b1",ENTITY_DROPS:"b1",FALL_DAMAGE:"b1",FIRE_DAMAGE:"b1",FIRE_SPREAD_RADIUS_AROUND_PLAYER:"i128",FORGIVE_DEAD_PLAYERS:"b1",FREEZE_DAMAGE:"b1",GLOBAL_SOUND_EVENTS:"b1",IMMEDIATE_RESPAWN:"b0",KEEP_INVENTORY:"b0",LAVA_SOURCE_CONVERSION:"b0",LIMITED_CRAFTING:"b0",LOCATOR_BAR:"b1",LOG_ADMIN_COMMANDS:"b1",MAX_BLOCK_MODIFICATIONS:"i32768",MAX_COMMAND_FORKS:"i65536",MAX_COMMAND_SEQUENCE_LENGTH:"i65536",MAX_ENTITY_CRAMMING:"i24",MAX_MINECART_SPEED:"i8",MAX_SNOW_ACCUMULATION_HEIGHT:"i1",MOB_DROPS:"b1",MOB_EXPLOSION_DROP_DECAY:"b1",MOB_GRIEFING:"b1",NATURAL_HEALTH_REGENERATION:"b1",PLAYER_MOVEMENT_CHECK:"b1",PLAYERS_NETHER_PORTAL_CREATIVE_DELAY:"i0",PLAYERS_NETHER_PORTAL_DEFAULT_DELAY:"i80",PLAYERS_SLEEPING_PERCENTAGE:"i100",PROJECTILES_CAN_BREAK_BLOCKS:"b1",PVP:"b1",RAIDS:"b1",RANDOM_TICK_SPEED:"i3",REDUCED_DEBUG_INFO:"b0",RESPAWN_RADIUS:"i10",SEND_COMMAND_FEEDBACK:"b1",SHOW_ADVANCEMENT_MESSAGES:"b1",SHOW_DEATH_MESSAGES:"b1",SPAWNER_BLOCKS_WORK:"b1",SPAWN_MOBS:"b1",SPAWN_MONSTERS:"b1",SPAWN_PATROLS:"b1",SPAWN_PHANTOMS:"b1",SPAWN_WANDERING_TRADERS:"b1",SPAWN_WARDENS:"b1",SPECTATORS_GENERATE_CHUNKS:"b1",SPREAD_VINES:"b1",TNT_EXPLODES:"b1",TNT_EXPLOSION_DROP_DECAY:"b0",UNIVERSAL_ANGER:"b0",WATER_SOURCE_CONVERSION:"b1",SNOW_ACCUMULATION_HEIGHT:"i1"};
+var grLiveCache=Object.create(null);
+function grKey(rule){return rule&&rule._name?String(rule._name):"";}
+function grVanillaSpec(rule){
+var nm=grKey(rule).toUpperCase();
+if(!nm&&rule&&rule._id){nm=String(rule._id).toUpperCase();}
+return nm&&_HOP.call(VANILLA_GAMERULES,nm)?VANILLA_GAMERULES[nm]:null;}
+function grBox(isInt,v){
+return isInt?_ND[_JL+"Integer"].staticMethods.valueOf(toInt(v)):_ND[_JL+"Boolean"].staticMethods.valueOf(toBool(v));}
+function grKind(rule){
+if(rule&&rule._kind){return rule._kind;}
+var sp=grVanillaSpec(rule);
+if(sp){return sp.charAt(0);}
+var dv=rule?rule._default:null;
+if(dv!=null&&typeof dv==="object"){
+if(dv.__cls===_JL+"Integer"){return"i";}
+if(dv.__cls===_JL+"Boolean"){return"b";}}
+return"b";}
 function gameRuleDefaultBoxed(rule){
-var nm=rule&&rule._name?String(rule._name):"";
-if(_HOP.call(DEFAULT_INT_GAMERULES,nm)){
-return _ND[_JL+"Integer"].staticMethods.valueOf(DEFAULT_INT_GAMERULES[nm]);}
-var bv=_HOP.call(DEFAULT_TRUE_GAMERULES,nm)?!!DEFAULT_TRUE_GAMERULES[nm]:false;
-return _ND[_JL+"Boolean"].staticMethods.valueOf(bv);}
+if(rule&&rule._default!==undefined){return rule._default;}
+var sp=grVanillaSpec(rule);
+if(sp){return sp.charAt(0)==="i"?grBox(true,parseInt(sp.slice(1),10)):grBox(false,sp.charAt(1)==="1");}
+return grBox(false,false);}
+function grId(rule){
+if(!rule){return"";}
+if(rule._id){return String(rule._id);}
+var nm=grKey(rule);
+return nm?nm.toLowerCase():"";}
+function grHost(){var h=ctx._serverHost;return h&&typeof h.getGameRule==="function"?h:null;}
+function grNow(){return(typeof performance!=="undefined"&&performance&&typeof performance.now==="function")?performance.now():Date.now();}
+function grLiveGet(rule){
+var h=grHost();
+if(!h||!grVanillaSpec(rule)){return undefined;}
+var id=grId(rule);
+var now=grNow();
+var c=grLiveCache[id];
+if(c&&now-c.t<50){return c.v;}
+var s=null;
+try{s=h.getGameRule("minecraft:"+id);}catch(_eG){s=null;}
+if(s==null){return undefined;}
+var isInt=grKind(rule)==="i";
+var v=isInt?grBox(true,parseInt(String(s),10)|0):grBox(false,String(s)==="true");
+grLiveCache[id]={v:v,t:now};
+return v;}
+function grLiveSet(rule,val){
+var h=grHost();
+if(!h||typeof h.setGameRule!=="function"||!grVanillaSpec(rule)){return false;}
+var id=grId(rule);
+var isInt=grKind(rule)==="i";
+var ok=false;
+try{ok=!!h.setGameRule("minecraft:"+id,isInt?String(toInt(val)):(toBool(val)?"true":"false"));}catch(_eS){ok=false;}
+if(ok){grLiveCache[id]={v:grBox(isInt,val),t:grNow()};}
+return ok;}
+function grSerialize(rule,v){
+if(v==null){return"";}
+return grKind(rule)==="i"?String(toInt(v)):(toBool(v)?"true":"false");}
+function grDeserialize(rule,s){
+var str=s==null?"":String(toJsStr(s)).trim();
+var isInt=grKind(rule)==="i";
+var ok=isInt?/^[-+]?[0-9]+$/.test(str):(str==="true"||str==="false");
+if(!ok){
+var msg=isInt?"Not a valid integer: "+str:"Not a valid boolean: "+str;
+return rt.invokeStatic(_CS+"DataResult","error","(Ljava/util/function/Supplier;)Lcom/mojang/serialization/DataResult;",[_O(_JU+"function/Supplier",{get:function(){return msg;}})]);}
+var v=isInt?grBox(true,parseInt(str,10)):grBox(false,str==="true");
+return rt.invokeStatic(_CS+"DataResult","success","(Ljava/lang/Object;)Lcom/mojang/serialization/DataResult;",[v]);}
+function grMake(name,id,kind,defBoxed){
+var o=_O(_ML+"gamerules/GameRule",{_name:String(name)});
+if(id){o._id=String(id);}
+if(kind){o._kind=kind;}
+if(defBoxed!==undefined){o._default=defBoxed;}
+return o;}
 _R(_F+"fabric/impl/gamerule/RuleTypeExtensions",{
 isInterface:true,
 fallbackOnly:true,
@@ -40964,14 +44537,29 @@ _R(_ML+"gamerules/GameRule",{
 interfaces:[_F+"fabric/impl/gamerule/RuleTypeExtensions"],
 methods:{
 "<init>"(cat,type,arg,visitor,codec,cmdRes,defVal,req){
-this.category=cat||null;this.gameRuleType=type||null;
-this.argument=arg||null;this.valueCodec=codec||null;
-if(arguments.length>=7&&defVal!==undefined){this._default=defVal;}
-this.requiredFeatures=req||null;},
-defaultValue(){return this._default!==undefined?this._default:gameRuleDefaultBoxed(this);},
-category(){return this.category||null;},
-gameRuleType(){return this.gameRuleType||null;},
-valueCodec(){return this.valueCodec||passthroughCodec;},
+this._category=cat||null;this._gameRuleType=type||null;
+this._argument=arg||null;this._valueCodec=codec||null;
+if(arguments.length>=7&&defVal!==undefined){
+this._default=defVal;
+if(defVal!=null&&typeof defVal==="object"){
+if(defVal.__cls===_JL+"Integer"){this._kind="i";}
+else if(defVal.__cls===_JL+"Boolean"){this._kind="b";}}}
+this._requiredFeatures=req||null;},
+defaultValue(){return gameRuleDefaultBoxed(this);},
+id(){return grId(this);},
+toString(){return grId(this);},
+getIdentifier(){return this._ident||(this._ident=_O(_MRES+"Identifier",{_ns:"minecraft",_path:grId(this)}));},
+getIdentifierWithFallback(){return this.getIdentifier();},
+getDescriptionId(){return"gamerule.minecraft."+grId(this);},
+serialize(v){return grSerialize(this,v);},
+deserialize(s){return grDeserialize(this,s);},
+valueClass(){return rt.getClassObject(grKind(this)==="i"?_JL+"Integer":_JL+"Boolean");},
+getCommandResult(v){return grKind(this)==="i"?toInt(v):(toBool(v)?1:0);},
+category(){return this._category||null;},
+gameRuleType(){return this._gameRuleType||null;},
+argument(){return this._argument||null;},
+valueCodec(){return this._valueCodec||passthroughCodec;},
+requiredFeatures(){return this._requiredFeatures||null;},
 fabric_getType(){return this._fabricRuleType||null;},
 fabric_setType(t){this._fabricRuleType=t||null;},
 fabric_enumCycle(cur){
@@ -40983,25 +44571,36 @@ fabric_getSupportedEnumValues(){return makeJavaList(ctx,unwrapArray(this._fabric
 fabric_setSupportedEnumValues(arr){this._fabricEnumVals=arr||null;}}});
 _R(_ML+"gamerules/GameRules",{
 methods:{
+"<init>"(){this._detached=true;if(!this._overrides){this._overrides=Object.create(null);}},
 get(rule){
-var nm=rule&&rule._name?String(rule._name):"";
+var nm=grKey(rule)||grId(rule);
 if(this._overrides&&_HOP.call(this._overrides,nm)){return this._overrides[nm];}
-if(rule&&rule._default!==undefined){return rule._default;}
+if(!this._detached){
+var lv=grLiveGet(rule);
+if(lv!==undefined){return lv;}}
 return gameRuleDefaultBoxed(rule);},
 set(rule,val){
-var nm=rule&&rule._name?String(rule._name):"";
+var nm=grKey(rule)||grId(rule);
+if(!this._detached&&grLiveSet(rule,val)){
+if(this._overrides){delete this._overrides[nm];}
+return;}
 if(!this._overrides){this._overrides=Object.create(null);}
 this._overrides[nm]=val;},
+getAsString(rule){return grSerialize(rule,this.get(rule));},
 getBoolean(rule){return toBool(this.get(rule));},
 getInt(rule){return toInt(this.get(rule));}},
 staticMethods:{
 registerInteger(name,cat,defVal){
-var dv=toInt(defVal||0);
-return _O(_ML+"gamerules/GameRule",{_name:toJsStr(name),_default:_ND[_JL+"Integer"].staticMethods.valueOf(dv)});},
+var nm=toJsStr(name);
+return grMake(nm,nm,"i",grBox(true,defVal||0));},
 registerBoolean(name,cat,defVal){
-return _O(_ML+"gamerules/GameRule",{_name:toJsStr(name),_default:_ND[_JL+"Boolean"].staticMethods.valueOf(toBool(defVal))});}}});
+var nm=toJsStr(name);
+return grMake(nm,nm,"b",grBox(false,defVal));}}});
 ctx.setDynamicStaticFields(_ML+"gamerules/GameRules",function(prop){
-return _O(_ML+"gamerules/GameRule",{_name:String(prop)});});
+var nm=String(prop);
+var sp=_HOP.call(VANILLA_GAMERULES,nm)?VANILLA_GAMERULES[nm]:null;
+if(sp){return grMake(nm,nm.toLowerCase(),sp.charAt(0),undefined);}
+return grMake(nm,null,null,undefined);});
 _R(_M+"TracingExecutor",{
 interfaces:[_JUC+"Executor"],
 methods:{
@@ -41021,6 +44620,8 @@ _SF(_M+"util/Util$OS","field_1136",osPlatStatics.SOLARIS);
 _SF(_M+"util/Util$OS","field_1133",osPlatStatics.WINDOWS);
 _SF(_M+"util/Util$OS","field_1137",osPlatStatics.OSX);
 _SF(_M+"util/Util$OS","field_1134",osPlatStatics.UNKNOWN);
+function utilMonoMs(){
+return((typeof performance!=="undefined"&&typeof performance.now==="function")?performance.now():Date.now())+((rt&&rt._sleepOffsetMs)||0);}
 _R(_M+"util/Util",{
 statics:{NIL_UUID:_ND[_JU+"UUID"].staticMethods.fromString("00000000-0000-0000-0000-000000000000")},
 staticMethods:{
@@ -41036,9 +44637,13 @@ var ec=consts[ei];if(!ec){continue;}
 var ev=fn?invokeJavaCallback(rt,fn,"apply",_DOO,[ec]):null;
 if(typeof m.put==="function"){m.put(ec,ev);}}
 return m;},
-getMillis(){return makeLong(ctx,Date.now());},
-getEpochMillis(){return makeLong(ctx,Date.now());},
-getNanos(){return makeLong(ctx,Date.now()*1000000);},
+/*util-clock-v1*/
+// Vanilla: getNanos()/getMillis() are System.nanoTime() based (monotonic, arbitrary origin), getEpochMillis()
+// is wall time. Same base as the translator's System.nanoTime(), so vanilla-style catch-up loops
+// (while(getMillis()>=last+1000) last+=1000, as in Minecraft.runTick) start near their target.
+getMillis(){return makeLong(ctx,Math.floor(utilMonoMs()));},
+getEpochMillis(){return makeLong(ctx,Math.floor(Date.now()+((rt&&rt._sleepOffsetMs)||0)));},
+getNanos(){return makeLong(ctx,Math.round(utilMonoMs()*1000000));},
 backgroundExecutor(){return tracingExec;},
 ioPool(){return tracingExec;},
 nonCriticalIoPool(){return tracingExec;},
@@ -41054,15 +44659,10 @@ var kFn={__cls:_JUF+"Function",__interfaces:[_JUF+"Function"],apply(e){return e&
 var vFn={__cls:_JUF+"Function",__interfaces:[_JUF+"Function"],apply(e){return e&&typeof e.getValue==="function"?e.getValue():(e?(e._val!==undefined?e._val:e.value):null);}};
 return rt.invokeStatic(_JU+"stream/Collectors","toMap","(Ljava/util/function/Function;Ljava/util/function/Function;)Ljava/util/stream/Collector;",[kFn,vFn]);},
 sequence(list){
-var out=[];
-var arr=(list&&(list._arr||list._items))||unwrapArray(list)||[];
-for(var si=0;si<arr.length;si++){
-var cf=arr[si];
-if(cf&&typeof cf.join==="function"){out.push(cf.join());}
-else if(cf&&typeof cf.getNow==="function"){out.push(cf.getNow(null));}
-else if(cf&&cf._value!==undefined){out.push(cf._value);}
-else{out.push(cf);}}
-return _ND[_JUC+"CompletableFuture"].staticMethods.completedFuture(makeJavaList(ctx,out));},
+var fCls=_JUC+"CompletableFuture",arr=((list&&(list._arr||list._items))||unwrapArray(list)||[]).slice();
+var all=rt.invokeStatic(fCls,"allOf","([L"+fCls+";)L"+fCls+";",[makeObjectArray(rt,"L"+fCls+";",arr)]);
+return rt.invokeVirtual(all,"thenApply","(Ljava/util/function/Function;)L"+fCls+";",[{__cls:_JUF+"Function",__interfaces:[_JUF+"Function"],apply(){
+return makeJavaList(ctx,arr.map(function(f){return rt.invokeVirtual(f,"join","()Ljava/lang/Object;",[]);}));}}]);},
 sequenceFailFast(list){return _ND[_M+"util/Util"].staticMethods.sequence(list);},
 sequenceFailFastAndCancel(list){return _ND[_M+"util/Util"].staticMethods.sequence(list);},
 blockUntilDone(fn){
@@ -41455,6 +45055,26 @@ if(_ND[_FA+"resource/v1/ResourceLoader"]){
 if(!_ND[_FA+"resource/v1/ResourceLoader"].statics){_ND[_FA+"resource/v1/ResourceLoader"].statics={};}
 _ND[_FA+"resource/v1/ResourceLoader"].statics.REGISTRY_LOOKUP_KEY=rlRegLookupKey;
 _SF(_FA+"resource/v1/ResourceLoader","REGISTRY_LOOKUP_KEY",rlRegLookupKey);}
+// Fabric reload-listener ids, so mods loaded without the Fabric API jar read real Identifiers instead of
+// soft-stub nulls. fallbackOnly lets the jar's own classes win when Fabric API is installed.
+(function(){
+var mkId=typeof ctx.makeIdentifier==="function"?ctx.makeIdentifier:null;
+if(!mkId){return;}
+var RK=_FA+"resource/v1/reloader/ResourceReloaderKeys";
+var defs=[
+[RK,{BEFORE_VANILLA:["fabric","before_vanilla"],AFTER_VANILLA:["fabric","after_vanilla"]}],
+[RK+"$Server",{FUNCTIONS:"functions"}],
+[RK+"$Client",{BLOCK_ENTITY_RENDER_DISPATCHER:"block_entity_render_dispatcher",CLOUD_RENDERER:"cloud_renderer",EQUIPMENT_ASSETS:"equipment_assets",ENTITY_RENDER_DISPATCHER:"entity_render_dispatcher",DRY_FOLIAGE_COLOR:"dry_foliage_color",FOLIAGE_COLOR:"foliage_color",FONTS:"fonts",GAME_RENDERER:"game_renderer",GRASS_COLOR:"grass_color",ATLAS:"atlas",LANGUAGES:"languages",MODELS:"models",PARTICLES:"particles",SHADERS:"shaders",SOUNDS:"sounds",SPLASH_TEXTS:"splash_texts",TEXTURES:"textures",WAYPOINT_STYLE:"waypoint_style"}]];
+for(var di=0;di<defs.length;di++){
+var cls=defs[di][0],flds=defs[di][1];
+if(_ND[cls]){continue;}
+var st={},fd={};
+for(var fk in flds){
+var fv=flds[fk];
+st[fk]=Array.isArray(fv)?mkId(fv[0],fv[1]):mkId("minecraft",fv);
+fd[fk]="L"+_MRES+"Identifier;";}
+_R(cls,{fallbackOnly:true,statics:st,fieldDescriptors:fd});
+for(var fk2 in st){_SF(cls,fk2,st[fk2]);}}})();
 _R(_MGC+"toasts/SystemToast$SystemToastId",{methods:{"<init>":NOOP_FN}});
 _R(_M+"advancements/predicates/MinMaxBounds$Ints",{
 statics:{ANY:_O(_M+"advancements/predicates/MinMaxBounds$Ints",{_min:null,_max:null})},
@@ -41525,8 +45145,13 @@ getNearestLookingDirection(){var dd=_ND[_MO+"Direction"];return(dd&&dd.statics&&
 getNearestLookingVerticalDirection(){var dd=_ND[_MO+"Direction"];return(dd&&dd.statics&&dd.statics.DOWN)||dirUp;},
 getNearestLookingDirections(){var dd=_ND[_MO+"Direction"];var s=dd&&dd.statics;return s?[s.NORTH,s.DOWN,s.EAST,s.SOUTH,s.WEST,s.UP]:[];}}});
 var handStatics=ctx.regEnum(_MW+"InteractionHand",["MAIN_HAND","OFF_HAND"],{
-methods:{asEquipmentSlot(){var es=_ND[_ME+"EquipmentSlot"]&&_ND[_ME+"EquipmentSlot"].statics;return this._enumName==="OFF_HAND"?(es&&es.OFFHAND)||null:(es&&es.MAINHAND)||null;}}});
-var irSwingStatics=ctx.regEnum(_MW+"InteractionResult$SwingSource",["NONE","CLIENT","SERVER"]);
+methods:{
+asArm(mainArm){
+if(this._enumName==="MAIN_HAND"){return mainArm;}
+if(mainArm===null||mainArm===undefined){throw rt.makeException(_JL+"NullPointerException","Cannot invoke \"net.minecraft.world.entity.HumanoidArm.getOpposite()\" because \"mainArm\" is null");}
+return mainArm.getOpposite();},
+asEquipmentSlot(){var es=_ND[_ME+"EquipmentSlot"]&&_ND[_ME+"EquipmentSlot"].statics;return this._enumName==="OFF_HAND"?(es&&es.OFFHAND)||null:(es&&es.MAINHAND)||null;}}});
+var irSwingStatics=ctx.regEnum(_MW+"InteractionResult$SwingSource",["NONE","PREDICTED","SERVER_ONLY"]);
 _R(_MW+"InteractionResult$ItemContext",{
 statics:{
 DEFAULT:_O(_MW+"InteractionResult$ItemContext",{_wasItemInteraction:true,_heldItemTransformedTo:null}),
@@ -41545,9 +45170,9 @@ itemContext(){return this._itemCtx||_ND[_MW+"InteractionResult$ItemContext"].sta
 wasItemInteraction(){return!!(this._itemCtx&&this._itemCtx._wasItemInteraction);},
 heldItemTransformedTo(stk){
 if(arguments.length===0){return(this._itemCtx&&this._itemCtx._heldItemTransformedTo)||null;}
-return _O(_MW+"InteractionResult$Success",{_enumName:this._enumName||"SUCCESS",_consumes:true,_swing:!!this._swing,_indicate:true,_swingSource:this._swingSource||irSwingStatics.CLIENT,_itemCtx:_O(_MW+"InteractionResult$ItemContext",{_wasItemInteraction:true,_heldItemTransformedTo:stk||null})});},
+return _O(_MW+"InteractionResult$Success",{_enumName:this._enumName||"SUCCESS",_consumes:true,_swing:!!this._swing,_indicate:true,_swingSource:this._swingSource||irSwingStatics.PREDICTED,_itemCtx:_O(_MW+"InteractionResult$ItemContext",{_wasItemInteraction:true,_heldItemTransformedTo:stk||null})});},
 withoutItem(){
-return _O(_MW+"InteractionResult$Success",{_enumName:this._enumName||"SUCCESS",_consumes:true,_swing:!!this._swing,_indicate:false,_swingSource:this._swingSource||irSwingStatics.CLIENT,_itemCtx:_ND[_MW+"InteractionResult$ItemContext"].statics.NONE});},
+return _O(_MW+"InteractionResult$Success",{_enumName:this._enumName||"SUCCESS",_consumes:true,_swing:!!this._swing,_indicate:false,_swingSource:this._swingSource||irSwingStatics.PREDICTED,_itemCtx:_ND[_MW+"InteractionResult$ItemContext"].statics.NONE});},
 name(){return this._enumName||"PASS";},
 ordinal(){return this._ordinal|0;},
 toString(){return this._enumName||"PASS";}};
@@ -41559,11 +45184,11 @@ _R(_MW+"InteractionResult$TryEmptyHandInteraction",{interfaces:[_MW+"Interaction
 var irDefCtx=_ND[_MW+"InteractionResult$ItemContext"].statics.DEFAULT;
 var irNoneCtx=_ND[_MW+"InteractionResult$ItemContext"].statics.NONE;
 var irStatics={
-SUCCESS:_O(_MW+"InteractionResult$Success",{_enumName:"SUCCESS",_ordinal:0,_consumes:true,_swing:true,_indicate:true,_swingSource:irSwingStatics.CLIENT,_itemCtx:irDefCtx}),
-SUCCESS_SERVER:_O(_MW+"InteractionResult$Success",{_enumName:"SUCCESS_SERVER",_ordinal:1,_consumes:true,_swing:true,_indicate:true,_swingSource:irSwingStatics.SERVER,_itemCtx:irDefCtx}),
+SUCCESS:_O(_MW+"InteractionResult$Success",{_enumName:"SUCCESS",_ordinal:0,_consumes:true,_swing:true,_indicate:true,_swingSource:irSwingStatics.PREDICTED,_itemCtx:irDefCtx}),
+SUCCESS_SERVER:_O(_MW+"InteractionResult$Success",{_enumName:"SUCCESS_SERVER",_ordinal:1,_consumes:true,_swing:true,_indicate:true,_swingSource:irSwingStatics.SERVER_ONLY,_itemCtx:irDefCtx}),
 CONSUME:_O(_MW+"InteractionResult$Success",{_enumName:"CONSUME",_ordinal:2,_consumes:true,_swing:false,_indicate:false,_swingSource:irSwingStatics.NONE,_itemCtx:irDefCtx}),
 CONSUME_PARTIAL:_O(_MW+"InteractionResult$Success",{_enumName:"CONSUME_PARTIAL",_ordinal:3,_consumes:true,_swing:false,_indicate:false,_swingSource:irSwingStatics.NONE,_itemCtx:irDefCtx}),
-SUCCESS_NO_ITEM_USED:_O(_MW+"InteractionResult$Success",{_enumName:"SUCCESS",_ordinal:4,_consumes:true,_swing:true,_indicate:false,_swingSource:irSwingStatics.CLIENT,_itemCtx:irNoneCtx}),
+SUCCESS_NO_ITEM_USED:_O(_MW+"InteractionResult$Success",{_enumName:"SUCCESS",_ordinal:4,_consumes:true,_swing:true,_indicate:false,_swingSource:irSwingStatics.PREDICTED,_itemCtx:irNoneCtx}),
 PASS:_O(_MW+"InteractionResult$Pass",{_enumName:"PASS",_ordinal:5,_consumes:false,_swing:false,_indicate:false,_swingSource:irSwingStatics.NONE,_itemCtx:irNoneCtx}),
 FAIL:_O(_MW+"InteractionResult$Fail",{_enumName:"FAIL",_ordinal:6,_consumes:false,_swing:false,_indicate:false,_swingSource:irSwingStatics.NONE,_itemCtx:irNoneCtx}),
 TRY_WITH_EMPTY_HAND:_O(_MW+"InteractionResult$TryEmptyHandInteraction",{_enumName:"TRY_WITH_EMPTY_HAND",_ordinal:7,_consumes:false,_swing:false,_indicate:false,_swingSource:irSwingStatics.NONE,_itemCtx:irNoneCtx})};
@@ -41579,7 +45204,7 @@ var dsTypeHolder=function(){
 if(this._typeHolder){return this._typeHolder;}
 var rawId=this._id||(this._msgId?("minecraft:"+this._msgId):"minecraft:generic");
 var idObj=parseIdentifier(rawId);
-this._typeHolder=_O(_MO+"Holder$Reference",{_id:idObj,_key:makeResourceKey("minecraft:damage_type",idObj),_val:_O(_MW+"damagesource/DamageType",{_id:rawId})});
+this._typeHolder=ctx.internHolderRef({_id:idObj,_key:makeResourceKey("minecraft:damage_type",idObj),_val:_O(_MW+"damagesource/DamageType",{_id:rawId})});
 return this._typeHolder;};
 _R(_MW+"damagesource/DamageSource",{
 methods:{
@@ -42299,6 +45924,12 @@ this._x=this.x=toInt(x);this._y=this.y=toInt(y);this._w=this.width=toInt(w);this
 this._msg=this.message=msg||makeComponentLiteral(ctx,"");this.value=toNum(val);this.visible=1;this.active=1;this.isHovered=0;this._focused=0;},
 updateMessage:NOOP_FN,
 applyValue:NOOP_FN,
+setValue(v){
+var old=toNum(this.value);
+var nv=Math.max(0,Math.min(1,toNum(v)));
+this.value=nv;
+if(old!==nv){try{invokeModScreenMethodSafe(ctx,this,["applyValue"],["()V"],[[]]);}catch(_eSv){}}
+try{invokeModScreenMethodSafe(ctx,this,["updateMessage"],["()V"],[[]]);}catch(_eSu){}},
 render(gg,mx,my){
 if(this.visible===0||!gg){return;}
 var x=widgetGetX(this),y=widgetGetY(this),w=widgetGetW(this),h=widgetGetH(this);
@@ -42960,7 +46591,7 @@ var itemReg=_ND[_MO+"registries/BuiltInRegistries"]&&_ND[_MO+"registries/BuiltIn
 var idObj=parseIdentifier(nid);
 var itObj=(itemReg&&itemReg.getValue)?itemReg.getValue(idObj):null;
 if(!itObj||itObj._id!==nid){itObj=_O(_MI+"Item",{_id:nid,_name:nid});}
-var h=_O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:item",nid),_id:idObj,_val:itObj});
+var h=ctx.internHolderRef({_key:makeResourceKey("minecraft:item",nid),_id:idObj,_val:itObj});
 ctx._itemHolderCache[nid]=h;
 return h;}
 ctx._resolveItemHolderById=resolveItemHolderById;
@@ -43176,8 +46807,8 @@ var tpm=_O(_JU+"LinkedHashMap",{_entries:[]});
 var lhmPutTp=_ND[_JU+"LinkedHashMap"].methods.put;
 var tpGroups={"":"empty","abandoned_camp":"camp/bamboo_jungle,camp/birch_forest,camp/cherry_grove,camp/dappled_forest,camp/flower_forest,camp/forest,camp/meadow,camp/old_growth_birch_forest,camp/old_growth_pine_taiga,camp/old_growth_spruce_taiga,camp/pale_garden,camp/savanna,camp/snowy_taiga,camp/sparse_jungle,camp/swamp,camp/taiga,camp/windswept_forest,camp/wooded_badlands,tent/bamboo_jungle,tent/birch_forest,tent/cherry_grove,tent/dappled_forest,tent/flower_forest,tent/forest,tent/meadow,tent/old_growth_birch_forest,tent/old_growth_pine_taiga,tent/old_growth_spruce_taiga,tent/pale_garden,tent/savanna,tent/snowy_taiga,tent/sparse_jungle,tent/swamp,tent/taiga,tent/windswept_forest,tent/wooded_badlands,trees/acacia,trees/bamboo,trees/birch,trees/birch_bees,trees/cherry,trees/cherry_bees,trees/fancy_oak,trees/fancy_oak_bees,trees/jungle,trees/mega_jungle,trees/mega_pine,trees/oak,trees/orange_poplar,trees/pale_oak,trees/pine,trees/red_poplar,trees/spruce,trees/spruce_on_snow,trees/super_birch_bees,trees/thick_spruce,trees/yellow_poplar","ancient_city":"city/entrance,city_center,city_center/walls,sculk,structures,walls,walls/no_corners","bastion":"blocks/gold,bridge/bridge_pieces,bridge/connectors,bridge/legs,bridge/rampart_plates,bridge/ramparts,bridge/starting_pieces,bridge/walls,hoglin_stable/connectors,hoglin_stable/large_stables/inner,hoglin_stable/large_stables/outer,hoglin_stable/mirrored_starting_pieces,hoglin_stable/posts,hoglin_stable/rampart_plates,hoglin_stable/ramparts,hoglin_stable/small_stables/inner,hoglin_stable/small_stables/outer,hoglin_stable/stairs,hoglin_stable/starting_pieces,hoglin_stable/wall_bases,hoglin_stable/walls,mobs/hoglin,mobs/piglin,mobs/piglin_melee,starts,treasure/bases,treasure/bases/centers,treasure/brains,treasure/connectors,treasure/corners/bottom,treasure/corners/edges,treasure/corners/middle,treasure/corners/top,treasure/entrances,treasure/extensions/houses,treasure/extensions/large_pool,treasure/extensions/small_pool,treasure/ramparts,treasure/roofs,treasure/stairs,treasure/walls,treasure/walls/bottom,treasure/walls/mid,treasure/walls/outer,treasure/walls/top,units/center_pieces,units/edge_wall_units,units/edges,units/fillers/stage_0,units/large_ramparts,units/pathways,units/rampart_plates,units/ramparts,units/stages/rot/stage_1,units/stages/stage_0,units/stages/stage_1,units/stages/stage_2,units/stages/stage_3,units/wall_units,units/walls/wall_bases","pillager_outpost":"base_plates,feature_plates,features,towers","trail_ruins":"buildings,buildings/grouped,decor,roads,tower,tower/additions,tower/tower_top","trial_chambers":"atrium,chamber/addon,chamber/assembly,chamber/end,chamber/entrance_cap,chamber/eruption,chamber/pedestal,chamber/slanted,chambers/end,chests/contents/supply,chests/supply,corridor,corridor/slices,corridors/addon/lower,corridors/addon/middle,corridors/addon/middle_upper,decor,decor/bed,decor/chamber,decor/disposal,dispensers/chamber,entrance,hallway,hallway/fallback,reward/all,reward/contents/default,reward/ominous_vault,spawner/all,spawner/breeze,spawner/contents/breeze,spawner/melee,spawner/melee/husk,spawner/melee/spider,spawner/melee/zombie,spawner/ranged,spawner/ranged/poison_skeleton,spawner/ranged/skeleton,spawner/ranged/stray,spawner/slow_ranged,spawner/slow_ranged/poison_skeleton,spawner/slow_ranged/skeleton,spawner/slow_ranged/stray,spawner/small_melee,spawner/small_melee/baby_zombie,spawner/small_melee/cave_spider,spawner/small_melee/silverfish,spawner/small_melee/slime","village":"common/animals,common/butcher_animals,common/cats,common/iron_golem,common/sheep,common/well_bottoms,desert/camel,desert/decor,desert/houses,desert/streets,desert/terminators,desert/town_centers,desert/villagers,desert/zombie/decor,desert/zombie/houses,desert/zombie/streets,desert/zombie/terminators,desert/zombie/villagers,plains/decor,plains/houses,plains/streets,plains/terminators,plains/town_centers,plains/trees,plains/villagers,plains/zombie/decor,plains/zombie/houses,plains/zombie/streets,plains/zombie/villagers,savanna/decor,savanna/houses,savanna/streets,savanna/terminators,savanna/town_centers,savanna/trees,savanna/villagers,savanna/zombie/decor,savanna/zombie/houses,savanna/zombie/streets,savanna/zombie/terminators,savanna/zombie/villagers,snowy/decor,snowy/houses,snowy/streets,snowy/terminators,snowy/town_centers,snowy/trees,snowy/villagers,snowy/zombie/decor,snowy/zombie/houses,snowy/zombie/streets,snowy/zombie/villagers,taiga/decor,taiga/houses,taiga/streets,taiga/terminators,taiga/town_centers,taiga/villagers,taiga/zombie/decor,taiga/zombie/houses,taiga/zombie/streets,taiga/zombie/villagers"};
 var tpCls=_ML+"levelgen/structure/pools/StructureTemplatePool";
-var emptyPoolObj=_O(tpCls,{_id:"minecraft:empty",fallback:null,rawTemplates:makeJavaList(ctx,[]),templates:_O(_FU+"objects/ObjectArrayList",{_arr:[]}),maxSize:-2147483648});
-var emptyPoolHolder=_O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:worldgen/template_pool","minecraft:empty"),_val:emptyPoolObj});
+var emptyPoolObj=_O(tpCls,{_id:"minecraft:empty",fallback:null,rawTemplates:makeJavaList(ctx,[]),templates:ctx._fuObjList([]),maxSize:-2147483648});
+var emptyPoolHolder=ctx.internHolderRef({_key:makeResourceKey("minecraft:worldgen/template_pool","minecraft:empty"),_val:emptyPoolObj});
 emptyPoolObj.fallback=emptyPoolHolder;
 var tpKeys=Object.keys(tpGroups);
 for(var tgi=0;tgi<tpKeys.length;tgi++){
@@ -43185,7 +46816,7 @@ var gp=tpKeys[tgi],items=tpGroups[gp].split(",");
 for(var tii=0;tii<items.length;tii++){
 var fullPath=gp?(gp+"/"+items[tii]):items[tii];
 var idStr="minecraft:"+fullPath;
-var po=fullPath==="empty"?emptyPoolObj:_O(tpCls,{_id:idStr,fallback:emptyPoolHolder,rawTemplates:makeJavaList(ctx,[]),templates:_O(_FU+"objects/ObjectArrayList",{_arr:[]}),maxSize:-2147483648});
+var po=fullPath==="empty"?emptyPoolObj:_O(tpCls,{_id:idStr,fallback:emptyPoolHolder,rawTemplates:makeJavaList(ctx,[]),templates:ctx._fuObjList([]),maxSize:-2147483648});
 lhmPutTp.call(tpm,parseIdentifier(idStr),po);}}
 ctx._templatePoolMappedReg=_O(_MO+"MappedRegistry",{_key:rk,_map:tpm,_regName:"worldgen/template_pool"});}
 return ctx._templatePoolMappedReg;}
@@ -43257,8 +46888,8 @@ if(rPath==="timeline"||rPath.indexOf("timeline")>=0){
 var tlCls=_MW+"timeline/Timeline";
 if(!_ND[tlCls]&&rt&&typeof rt.loadClass==="function"){rt.loadClass(tlCls);}
 var tlVal=_ND[tlCls]?_O(tlCls,{_periodTicks:24000}):_O(_MW+"timeline/Timeline",{_periodTicks:24000});
-return optOfVal(ctx,_O(_MO+"Holder$Reference",{_key:rk,_val:tlVal}));}
-return optOfVal(ctx,_O(_MO+"Holder$Reference",{_key:rk,_val:resolveRegistryForAccess(rk)}));},
+return optOfVal(ctx,ctx.internHolderRef({_key:rk,_val:tlVal}));}
+return optOfVal(ctx,ctx.internHolderRef({_key:rk,_val:resolveRegistryForAccess(rk)}));},
 createSerializationContext(ops){return _ND[_MRES+"RegistryOps"].staticMethods.create(ops,this);},
 listRegistryKeys(){return _O(_JU+"stream/Stream",{_arr:[]});},
 registries(){return _O(_JU+"stream/Stream",{_arr:[]});},
@@ -43315,7 +46946,7 @@ isInterface:true,
 methods:{
 getAddon:RET_NULL}});
 _R(_MCM+"ClientCommonPacketListenerImpl",{
-interfaces:[_F+"fabric/impl/networking/PacketListenerExtensions"],
+interfaces:[_MN+"protocol/common/ClientCommonPacketListener",_F+"fabric/impl/networking/PacketListenerExtensions"],
 fields:{
 minecraft:{get(){return getMinecraftInstance(ctx);}},
 connection:{get(){return ctx._connectionObj||(ctx._connectionObj=_O(_MN+"Connection",{}));}},
@@ -43384,6 +47015,7 @@ updateWaypoint:NOOP_FN,
 untrackWaypoint:NOOP_FN}});
 _R(_MCM+"ClientPacketListener",{
 superName:_MCM+"ClientCommonPacketListenerImpl",
+interfaces:[_MN+"protocol/game/ClientGamePacketListener",_MN+"TickablePacketListener"],
 fields:{
 level:{get(){return getLevelInstance(ctx);}}},
 methods:{
@@ -44296,6 +47928,7 @@ ctx.regAlias(_ML+"storage/SavedDataStorage",_ML+"storage/DimensionDataStorage");
 _R(_ML+"storage/LevelStorageSource$LevelStorageAccess",{
 interfaces:[_JL+"AutoCloseable"],
 methods:{
+getIconFile(){return optEmptyOf(ctx);},
 getLevelId(){
 var meta=typeof ctx._getWorldMetaLive==="function"?ctx._getWorldMetaLive():null;
 return(meta&&meta.levelName)?String(meta.levelName):"world";},
@@ -44348,7 +47981,9 @@ _R(_MC+"main/GameConfig",{
 fields:{
 location:{get(){return ctx._gameConfigFolderData||(ctx._gameConfigFolderData=_O(_MC+"main/GameConfig$FolderData",{}));}}}});
 _R(_MR+"culling/Frustum",{
-methods:{isVisible:RET_TRUE,offsetToFullyIncludeCameraCube:RET_THIS}});
+fields:{camX:0,camY:0,camZ:0},
+methods:{isVisible:RET_TRUE,offsetToFullyIncludeCameraCube:RET_THIS,
+prepare(x,y,z){this.camX=toNum(x);this.camY=toNum(y);this.camZ=toNum(z);}}});
 var moonPhaseStatics=ctx.regEnum(_ML+"MoonPhase",["FULL_MOON","WANING_GIBBOUS","THIRD_QUARTER","WANING_CRESCENT","NEW_MOON","WAXING_CRESCENT","FIRST_QUARTER","WAXING_GIBBOUS"],{
 sr:true,methods:{index(){return this._ordinal|0;}}});
 _R(_MRS+"level/SkyRenderState",{
@@ -44391,7 +48026,10 @@ getLanguage(){return enUsLangInfo;},
 onResourceManagerReload:NOOP_FN,
 getLanguages(){
 if(!this._langs){var m=makeJavaMap(ctx);m.put("en_us",enUsLangInfo);this._langs=m;}
-return this._langs;}}});
+return this._langs;},
+"getLanguages()Ljava/util/SortedMap;"(){
+if(!this._langsSorted){var sm=ctx.makeObj(_JU+"TreeMap",{_entries:[]});sm.put("en_us",enUsLangInfo);this._langsSorted=sm;}
+return this._langsSorted;}}});
 function getServerDataStorage(){
 return ctx._dataStorageSingleton||(ctx._dataStorageSingleton=_O(_ML+"storage/DimensionDataStorage",{_store:Object.create(null)}));}
 function getServerOverworld(){
@@ -44506,7 +48144,7 @@ makeResourceKey("minecraft:dimension","minecraft:the_end")];
 return _O(_JU+"LinkedHashSet",{_arr:arr});},
 getWorldGenSettings:getServerWorldGenSettings,
 getWorldData(){return ctx._worldDataObj||(ctx._worldDataObj=_O(_ML+"storage/WorldData",{}));},
-tickRateManager(){return tickRateManagerSingleton||(tickRateManagerSingleton=_O(_MW+"TickRateManager",{}));},
+tickRateManager(){return serverTickRateManagerSingleton||(serverTickRateManagerSingleton=_O(_MS+"ServerTickRateManager",{}));},
 execute:runServerRunnable,
 executeIfPossible:runServerRunnable,
 executeBlocking:runServerRunnable,
@@ -44518,7 +48156,15 @@ getServerModName(){return "fabric";},
 getPlayerCount(){var pl=this.getPlayerList();var ls=pl&&pl.getPlayers?pl.getPlayers():null;return(ls&&ls._arr)?ls._arr.length:1;},
 getMaxPlayers(){return 20;},
 isSameThread(){return true;},
-isRunning(){return true;},
+/*server-lifecycle-v1*/
+// Vanilla: running until halt(), stopped once stopServer() finished, shut down once the server thread
+// exited. The engine's server is gone by the time worldLeave/serverStop hooks run (see fireHooks), so
+// mods that wait for it (FastQuit's isShutdown() loop) see it finish instead of spinning forever.
+isRunning(){return this._srvState!=="halted"&&this._srvState!=="stopped";},
+isStopped(){return this._srvState==="stopped";},
+isShutdown(){return this._srvState==="stopped";},
+isReady(){return this._srvState!=="stopped";},
+halt(wait){this._srvState=toBool(wait)?"stopped":(this._srvState==="stopped"?"stopped":"halted");},
 isSingleplayer(){return ctx._envSide!=="SERVER";},
 isDedicatedServer(){return ctx._envSide==="SERVER";},
 getScoreboard(){
@@ -44545,6 +48191,7 @@ asComponentProvider(){return this;},
 getComponentContainer(){return ctx._getOrMakeCcaContainer?ctx._getOrMakeCcaContainer(this):null;}}});
 _R(_ML+"storage/ServerLevelData",{
 isInterface:true,
+interfaces:[_ML+"storage/WritableLevelData"],
 methods:{
 getLevelName(){var m=typeof ctx._getWorldMetaLive==="function"?ctx._getWorldMetaLive():null;return(m&&m.levelName)?String(m.levelName):"world";},
 isInitialized:RET_TRUE,
@@ -44558,7 +48205,7 @@ setDifficultyLocked(b){this._diffLocked=toBool(b);},
 isHardcore:RET_FALSE}});
 _R(_ML+"storage/WorldData",{
 isInterface:true,
-interfaces:["org/ladysnake/cca/api/v3/component/ComponentProvider"],
+interfaces:["org/ladysnake/cca/api/v3/component/ComponentProvider",_ML+"storage/ServerLevelData"],
 methods:{
 asComponentProvider(){return this;},
 getComponentContainer(){return ctx._getOrMakeCcaContainer?ctx._getOrMakeCcaContainer(this):null;},
@@ -44647,12 +48294,16 @@ if(!state){return "";}
 if(typeof state._stateStr==="string"&&state._stateStr){return state._stateStr;}
 var bid=(state._block&&state._block._id)?String(state._block._id):(state._id?String(state._id):"");
 if(!bid){return "";}
+var merged=Object.create(null),order=[];
+var ns=nativeStatePropStrs(state);
+if(ns){var nk=Object.keys(ns);for(var ni=0;ni<nk.length;ni++){merged[nk[ni]]=ns[nk[ni]];order.push(nk[ni]);}}
 if(state._props&&typeof state._props==="object"){
 var ks=Object.keys(state._props);
-if(ks.length>0){
+for(var i=0;i<ks.length;i++){if(!_HOP.call(merged,ks[i])){order.push(ks[i]);}merged[ks[i]]=propValStr(state._props[ks[i]]);}}
+if(order.length){
 var ps=[];
-for(var i=0;i<ks.length;i++){ps.push(ks[i]+"="+state._props[ks[i]]);}
-return bid+"["+ps.join(",")+"]";}}
+for(var j=0;j<order.length;j++){ps.push(order[j]+"="+merged[order[j]]);}
+return bid+"["+ps.join(",")+"]";}
 return bid;}
 function entityObjFromJson(e){
 if(!e||typeof e!=="object"){return null;}
@@ -44665,12 +48316,11 @@ _R(_ML+"entity/EntityPersistentStorage",{isInterface:true,methods:{flush:NOOP_FN
 _R(_ML+"entity/PersistentEntitySectionManager",{
 fields:{
 permanentStorage:{get(){return this._permStore||(this._permStore=_O(_ML+"entity/EntityPersistentStorage",{}));},set(v){this._permStore=v;}},
-chunkVisibility:{get(){if(!this._chunkVis){if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"longs/Long2ObjectOpenHashMap");}this._chunkVis=_ND[_FU+"longs/Long2ObjectOpenHashMap"]?_O(_FU+"longs/Long2ObjectOpenHashMap",{_entries:[]}):makeJavaMap(ctx);}return this._chunkVis;},set(v){this._chunkVis=v;}}},
+chunkVisibility:{get(){if(!this._chunkVis){this._chunkVis=ctx._fuNew(_FU+"longs/Long2ObjectOpenHashMap",{_entries:[]})||makeJavaMap(ctx);}return this._chunkVis;},set(v){this._chunkVis=v;}}},
 methods:{
 getEntityGetter(){return this._getter||(this._getter=_O(_ML+"entity/LevelEntityGetter",{}));},
 getAllChunksToSave(){
-if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"longs/LongOpenHashSet");}
-return _ND[_FU+"longs/LongOpenHashSet"]?_O(_FU+"longs/LongOpenHashSet",{_arr:[]}):_O(_JU+"HashSet",{_arr:[]});},
+return ctx._fuNew(_FU+"longs/LongOpenHashSet",{_arr:[]})||_O(_JU+"HashSet",{_arr:[]});},
 processPendingLoads:NOOP_FN,
 processChunkUnload:RET_TRUE,
 storeChunkSections:RET_TRUE,
@@ -44878,8 +48528,7 @@ superName:_MS+"level/DistanceManager",
 methods:{hasTickets:RET_FALSE,runAllUpdates:RET_FALSE,purgeStaleTickets:NOOP_FN,getNaturalSpawnChunkCount(){return 1;}}});
 function getChunkMapEntityMap(self){
 if(!self._entMap){
-if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"ints/Int2ObjectOpenHashMap");}
-self._entMap=_ND[_FU+"ints/Int2ObjectOpenHashMap"]?_O(_FU+"ints/Int2ObjectOpenHashMap",{_entries:[]}):makeJavaMap(ctx);}
+self._entMap=ctx._fuNew(_FU+"ints/Int2ObjectOpenHashMap",{_entries:[]})||makeJavaMap(ctx);}
 return self._entMap;}
 _R(_F+"fabric/mixin/networking/accessor/ChunkMapAccessor",{
 isInterface:true,
@@ -44891,15 +48540,13 @@ fields:{
 visibleChunkMap:{
 get(){
 if(!this._visChunks){
-if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"longs/Long2ObjectLinkedOpenHashMap");}
-this._visChunks=_ND[_FU+"longs/Long2ObjectLinkedOpenHashMap"]?_O(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]}):makeJavaMap(ctx);}
+this._visChunks=ctx._fuNew(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]})||makeJavaMap(ctx);}
 return this._visChunks;},
 set(v){this._visChunks=v;}},
 updatingChunkMap:{
 get(){
 if(!this._updChunks){
-if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"longs/Long2ObjectLinkedOpenHashMap");}
-this._updChunks=_ND[_FU+"longs/Long2ObjectLinkedOpenHashMap"]?_O(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]}):makeJavaMap(ctx);}
+this._updChunks=ctx._fuNew(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]})||makeJavaMap(ctx);}
 return this._updChunks;},
 set(v){this._updChunks=v;}},
 entityMap:{
@@ -44979,21 +48626,21 @@ tick:NOOP_FN,
 save:NOOP_FN}});
 _R(_ML+"NaturalSpawner$SpawnState",{
 fields:{
-mobCategoryCounts:{get(){return this._mcc||(this._mcc=_O(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));},set(v){this._mcc=v;}},
+mobCategoryCounts:{get(){return this._mcc||(this._mcc=ctx._fuNew(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));},set(v){this._mcc=v;}},
 localMobCapCalculator:{get(){return this._lmc||(this._lmc=_O(_ML+"LocalMobCapCalculator",{}));},set(v){this._lmc=v;}}},
 methods:{
 getSpawnableChunkCount(){return 1;},
-getMobCategoryCounts(){return this._mcc||(this._mcc=_O(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));}}});
+getMobCategoryCounts(){return this._mcc||(this._mcc=ctx._fuNew(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));}}});
 _R(_ML+"LocalMobCapCalculator$MobCounts",{
 fields:{
-counts:{get(){return this._cnt||(this._cnt=_O(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));},set(v){this._cnt=v;}}},
+counts:{get(){return this._cnt||(this._cnt=ctx._fuNew(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));},set(v){this._cnt=v;}}},
 methods:{
-add(cat){var m=this._cnt||(this._cnt=_O(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));m.put(cat,(m.getInt(cat)+1)|0);},
+add(cat){var m=this._cnt||(this._cnt=ctx._fuNew(_FU+"objects/Object2IntOpenHashMap",{_entries:[]}));if(isBytecodeObj(rt,m)){rt.invokeVirtual(m,"addTo","(Ljava/lang/Object;I)I",[cat,1]);}else{m.put(cat,(m.getInt(cat)+1)|0);}},
 canSpawn:RET_TRUE}});
 _R(_ML+"LocalMobCapCalculator",{
 fields:{
 playerMobCounts:{get(){return this._pmc||(this._pmc=_O(_JU+"HashMap",{_entries:[]}));},set(v){this._pmc=v;}},
-playersNearChunk:{get(){return this._pnc||(this._pnc=_O(_FU+"longs/Long2ObjectOpenHashMap",{_entries:[]}));},set(v){this._pnc=v;}}},
+playersNearChunk:{get(){return this._pnc||(this._pnc=ctx._fuNew(_FU+"longs/Long2ObjectOpenHashMap",{_entries:[]}));},set(v){this._pnc=v;}}},
 methods:{
 getPlayersNear(cp){return makeJavaList(ctx,[]);},
 canSpawn:RET_TRUE}});
@@ -45200,11 +48847,96 @@ if(gm==="spectator"){return gameTypeStatics.SPECTATOR;}
 return gameTypeStatics.SURVIVAL;},
 isCreative:_B(function(){var p=this.player;return!!(p&&p._gamemode==="creative");}),
 isSurvival:_B(function(){var p=this.player;return!(p&&(p._gamemode==="creative"||p._gamemode==="spectator"));})}});
+// PlayerList's op, ban and whitelist stores (StoredUserList subclasses), kept per bridge: keyed the
+// vanilla way (a NameAndId by its UUID string, an IP ban by the address), empty until a mod adds an
+// entry, as a singleplayer world's are.
+function userListKey(k){
+if(k==null){return "";}
+if(typeof k==="string"){return k;}
+if(k.__cls===_JL+"String"){return toJsStr(k);}
+if(k._id!=null){try{return String(rt.invokeVirtual(k._id,"toString","()Ljava/lang/String;",[]));}catch(_eUk){}}
+try{var kid=rt.invokeVirtual(k,"id","()Ljava/util/UUID;",[]);if(kid!=null){return String(rt.invokeVirtual(kid,"toString","()Ljava/lang/String;",[]));}}catch(_eUk2){}
+return javaToString(rt,k);}
+function userEntryUser(e){
+if(!e){return null;}
+if(e._user!==undefined){return e._user;}
+try{return rt.invokeVirtual(e,"getUser","()Ljava/lang/Object;",[]);}catch(_eUe){return null;}}
+function userEntryName(e){
+var u=userEntryUser(e);
+if(u==null){return null;}
+if(typeof u==="string"){return u;}
+if(u._name!=null){return toJsStr(u._name);}
+try{return toJsStr(rt.invokeVirtual(u,"name","()Ljava/lang/String;",[]));}catch(_eUn){return null;}}
+function isUserListEntry(x){return!!(x&&typeof x==="object"&&typeof x.__cls==="string"&&/ListEntry$/.test(x.__cls));}
+function ipOfAddress(a){
+if(a==null){return "";}
+var s=typeof a==="string"?a:javaToString(rt,a);
+if(s.indexOf("/")>=0){s=s.substring(s.indexOf("/")+1);}
+if(s.indexOf(":")>=0){s=s.substring(0,s.indexOf(":"));}
+return s;}
+var storedUserListMethods={
+getFile(){return this._file;},
+add:_B(function(e){if(e==null){return false;}this._map.set(userListKey(userEntryUser(e)),e);return true;}),
+"add(Lnet/minecraft/server/players/StoredUserEntry;)Z":_B(function(e){if(e==null){return false;}this._map.set(userListKey(userEntryUser(e)),e);return true;}),
+get(k){var v=this._map.get(userListKey(k));return v===undefined?null:v;},
+remove:_B(function(k){if(k==null){return false;}return this._map["delete"](isUserListEntry(k)?userListKey(userEntryUser(k)):userListKey(k));}),
+"remove(Ljava/lang/Object;)Z":_B(function(k){return this._map["delete"](userListKey(k));}),
+"remove(Lnet/minecraft/server/players/StoredUserEntry;)Z":_B(function(e){return e!=null&&this._map["delete"](userListKey(userEntryUser(e)));}),
+clear(){this._map.clear();},
+getUserList(){
+var ns=[];
+if(this._byName){this._map.forEach(function(e){var n=userEntryName(e);if(n!=null){ns.push(n);}});}
+else{this._map.forEach(function(_e,k){ns.push(k);});}
+return makeObjectArray(rt,"Ljava/lang/String;",ns);},
+isEmpty:_B(function(){return this._map.size===0;}),
+getEntries(){return makeJavaList(ctx,Array.from(this._map.values()));},
+contains:_B(function(k){return this._map.has(userListKey(k));}),
+getKeyForUser(k){return userListKey(k);},
+removeExpired:NOOP_FN,save:NOOP_FN,load:NOOP_FN};
+function makeUserList(cls,fileName,byName){
+return _O(cls,{_map:new Map(),_byName:!!byName,_file:_O(_JI+"File",{_path:"/"+fileName,_jpath:fileName})});}
+_R(_MS+"players/ServerOpList",{methods:Object.assign({},storedUserListMethods,{
+canBypassPlayerLimit:_B(function(n){
+var e=this._map.get(userListKey(n));
+if(!e){return false;}
+try{return toBool(rt.invokeVirtual(e,"getBypassesPlayerLimit","()Z",[]));}catch(_eBp){return false;}})})});
+_R(_MS+"players/UserBanList",{methods:Object.assign({},storedUserListMethods,{
+isBanned:_B(function(n){return this._map.has(userListKey(n));})})});
+_R(_MS+"players/UserWhiteList",{methods:Object.assign({},storedUserListMethods,{
+isWhiteListed:_B(function(n){return this._map.has(userListKey(n));})})});
+_R(_MS+"players/IpBanList",{methods:Object.assign({},storedUserListMethods,{
+isBanned:_B(function(a){return this._map.has(ipOfAddress(a));}),
+"isBanned(Ljava/lang/String;)Z":_B(function(a){return this._map.has(toJsStr(a));}),
+"isBanned(Ljava/net/SocketAddress;)Z":_B(function(a){return this._map.has(ipOfAddress(a));}),
+"get(Ljava/net/SocketAddress;)Lnet/minecraft/server/players/IpBanListEntry;"(a){var v=this._map.get(ipOfAddress(a));return v===undefined?null:v;}})});
+function bridgeUserList(slot,cls,fileName,byName){return ctx[slot]||(ctx[slot]=makeUserList(cls,fileName,byName));}
+// ServerStatusPinger: a mod's own pinger. The page has no raw sockets, so a ping never completes and
+// the ServerData keeps its pinging state; formatPlayerCount is vanilla's.
+_R(_MCM+"ServerStatusPinger",{
+methods:{"<init>":NOOP_FN,pingServer:NOOP_FN,tick:NOOP_FN,removeAll:NOOP_FN},
+staticMethods:{
+formatPlayerCount(cur,max){
+var C=_MN+"chat/Component",MCp="L"+_MN+"chat/MutableComponent;",CF=_M+"ChatFormatting",CFd="(L"+CF+";)"+MCp;
+var gray=rt.getStatic(CF,"GRAY","L"+CF+";"),dgray=rt.getStatic(CF,"DARK_GRAY","L"+CF+";");
+var a=rt.invokeVirtual(rt.invokeStatic(C,"literal","(Ljava/lang/String;)"+MCp,[String(toInt(cur))]),"withStyle",CFd,[gray]);
+var m=rt.invokeVirtual(rt.invokeStatic(C,"literal","(Ljava/lang/String;)"+MCp,[String(toInt(max))]),"withStyle",CFd,[gray]);
+var t=rt.invokeStatic(C,"translatable","(Ljava/lang/String;[Ljava/lang/Object;)"+MCp,["multiplayer.status.player_count",makeObjectArray(rt,"Ljava/lang/Object;",[a,m])]);
+return rt.invokeVirtual(t,"withStyle",CFd,[dgray]);}}});
 _R(_MS+"players/PlayerList",{
 fields:{
 server:{get(){return this._server||resolveTargetLiveObject(ctx,_MS+"MinecraftServer");},set(v){this._server=v;}}},
 methods:{
 getServer(){return this._server||resolveTargetLiveObject(ctx,_MS+"MinecraftServer");},
+getOps(){return bridgeUserList("_opsList",_MS+"players/ServerOpList","ops.json",true);},
+getBans(){return bridgeUserList("_bansList",_MS+"players/UserBanList","banned-players.json",true);},
+getIpBans(){return bridgeUserList("_ipBansList",_MS+"players/IpBanList","banned-ips.json",false);},
+getWhiteList(){return bridgeUserList("_whiteList",_MS+"players/UserWhiteList","whitelist.json",true);},
+getOpNames(){return this.getOps().getUserList();},
+getWhiteListNames(){return this.getWhiteList().getUserList();},
+isUsingWhitelist:_B(function(){return!!ctx._usingWhitelist;}),
+setUsingWhiteList(v){ctx._usingWhitelist=toBool(v);},
+reloadWhiteList:NOOP_FN,
+isWhiteListed:_B(function(n){var o=this.getOps(),w=this.getWhiteList();return!ctx._usingWhitelist||o._map.has(userListKey(n))||w._map.has(userListKey(n));}),
 isOp:_B(function(p){
 if(p&&typeof p._permLevel==="number"){return p._permLevel>=2;}
 return true;}),
@@ -45704,7 +49436,7 @@ staticMethods:{
 resource(bCtx,rk){return _O(_M+"commands/arguments/ResourceArgument",{_kind:"id",_regKey:rk||null});},
 getResource(c,name,rk){
 var id=parseIdentifier(toJsStr(c?c.getArgument(name,null):"minecraft:empty"));
-return _O(_MO+"Holder$Reference",{_key:makeResourceKey((rk&&rk._id&&rk._id._path)||"minecraft:item",id._ns+":"+id._path),_id:id});},
+return ctx.internHolderRef({_key:makeResourceKey((rk&&rk._id&&rk._id._path)||"minecraft:item",id._ns+":"+id._path),_id:id});},
 getEntityType(c,name){return _ND[_M+"commands/arguments/ResourceArgument"].staticMethods.getResource(c,name,null);},
 getMobEffect(c,name){return _ND[_M+"commands/arguments/ResourceArgument"].staticMethods.getResource(c,name,null);},
 getEnchantment(c,name){return _ND[_M+"commands/arguments/ResourceArgument"].staticMethods.getResource(c,name,null);}}});
@@ -45990,7 +49722,9 @@ _R(_M+"CrashReportCategory",{methods:{setDetail(k,v){return this;},setDetailErro
 _R(_M+"CrashReport",{
 methods:{"<init>"(t,e){this._title=toJsStr(t||"");this._ex=e||null;},getTitle(){return this._title||"";},getException(){return this._ex||null;},addCategory(n){return _O(_M+"CrashReportCategory",{_name:toJsStr(n||"")});},getFriendlyReport(){return this._title||"CrashReport";}},
 staticMethods:{forThrowable(e,t){return _O(_M+"CrashReport",{_title:toJsStr(t||""),_ex:e||null});}}});
-_R(_M+"ReportedException",{superName:_JL+"RuntimeException",methods:{"<init>"(r){this._report=r||null;},getReport(){return this._report||null;}}});
+_R(_M+"ReportedException",{superName:_JL+"RuntimeException",methods:{"<init>"(r){this._report=r||null;},getReport(){return this._report||null;},
+getCause(){var r=this._report;return r?(r.__cls===_M+"CrashReport"?(r._ex||null):rt.invokeVirtual(r,"getException","()Ljava/lang/Throwable;",[])):null;},
+getMessage(){var r=this._report;var t=r?(r.__cls===_M+"CrashReport"?(r._title||""):rt.invokeVirtual(r,"getTitle","()Ljava/lang/String;",[])):null;return t==null?null:t;}}});
 var pcStatics={};
 _R(_MI+"alchemy/PotionContents",{
 statics:pcStatics,
@@ -46192,6 +49926,8 @@ var defaultLocalSocketAddr=_O("java/net/InetSocketAddress",{_host:"127.0.0.1",_p
 _R(_MN+"Connection",{
 fields:{channel:{get(){return this._channel||(this._channel=_O("io/netty/channel/Channel",{}));},set(v){this._channel=v;}}},
 methods:{
+// Fabric API's ConnectionMixin gives every Connection its PacketContext.
+getPacketContext(){return this._pktCtx||(this._pktCtx=_O(_FA+"networking/v1/context/WebcraftPacketContext",{_conn:this}));},
 isConnected(){return!!ctx.getGameState(false).inWorld;},
 isConnecting:RET_FALSE,
 isMemoryConnection(){return true;},
@@ -46244,7 +49980,7 @@ convertToShort(el){return((_ND[_M+"util/GsonHelper"].staticMethods.convertToInt(
 convertToByte(el){return((_ND[_M+"util/GsonHelper"].staticMethods.convertToInt(el))<<24)>>24;},
 convertToJsonObject(el){return(el&&el.__cls===_GJ+"JsonObject")?el:_O(_GJ+"JsonObject",{_props:Object.create(null)});},
 convertToJsonArray(el){return(el&&el.__cls===_GJ+"JsonArray")?el:_O(_GJ+"JsonArray",{_arr:[]});},
-convertToItem(el){var s=_ND[_M+"util/GsonHelper"].staticMethods.convertToString(el,"item");return typeof ctx._resolveItemHolderById==="function"?ctx._resolveItemHolderById(s||"minecraft:air"):_O(_MO+"Holder$Reference",{_id:parseIdentifier(s||"minecraft:air"),_val:_O(_MI+"Item",{_id:s||"minecraft:air"})});},
+convertToItem(el){var s=_ND[_M+"util/GsonHelper"].staticMethods.convertToString(el,"item");return typeof ctx._resolveItemHolderById==="function"?ctx._resolveItemHolderById(s||"minecraft:air"):ctx.internHolderRef({_id:parseIdentifier(s||"minecraft:air"),_val:_O(_MI+"Item",{_id:s||"minecraft:air"})});},
 getAsString(o,k,def){var e=o&&o._props&&o._props[toJsStr(k)];return e!=null?_ND[_M+"util/GsonHelper"].staticMethods.convertToString(e,k):(arguments.length>=3?def:"");},
 getAsBoolean:_B(function(o,k,def){var e=o&&o._props&&o._props[toJsStr(k)];return e!=null?toBool(_ND[_M+"util/GsonHelper"].staticMethods.convertToBoolean(e,k)):(arguments.length>=3?toBool(def):false);}),
 getAsInt(o,k,def){var e=o&&o._props&&o._props[toJsStr(k)];return e!=null?_ND[_M+"util/GsonHelper"].staticMethods.convertToInt(e,k):(arguments.length>=3?toInt(def):0);},
@@ -46532,43 +50268,46 @@ var b3PipeAliases=[
 ["vertex/VertexFormatElement","vertex/VertexFormatElement"]];
 for(var bpai=0;bpai<b3PipeAliases.length;bpai++){
 ctx.regAlias(_B3+b3PipeAliases[bpai][0],_RP+b3PipeAliases[bpai][1]);}
+function stackBuf(kind,n){return rt._buffers.direct(kind,Math.max(0,toInt(n)),rt._buffers.le);}
+// One array, or the values one by one.
+function stackOf(kind,args,as){
+var arr=args.length===1?unwrapArray(args[0]):null,src=arr&&typeof arr==="object"&&typeof arr.length==="number"?arr:args;
+var b=stackBuf(kind,src.length);
+for(var i=0;i<src.length;i++){b.put(as(src[i]));}
+b.flip();
+return b;}
 _R("org/lwjgl/system/MemoryStack",{
 interfaces:[_JL+"AutoCloseable"],
 methods:{
 push:RET_THIS,pop:RET_THIS,close:NOOP_FN,
-malloc(sz){return _ND[_JN+"ByteBuffer"].staticMethods.allocateDirect(Math.max(0,toInt(sz)));},
-calloc(a,b){var n=arguments.length>=2?(toInt(a)*toInt(b)):toInt(a);return _ND[_JN+"ByteBuffer"].staticMethods.allocateDirect(Math.max(0,n));},
-mallocInt(sz){return _ND[_JN+"IntBuffer"].staticMethods.allocate(Math.max(0,toInt(sz)));},
-callocInt(sz){return _ND[_JN+"IntBuffer"].staticMethods.allocate(Math.max(0,toInt(sz)));},
-mallocFloat(sz){return _ND[_JN+"FloatBuffer"].staticMethods.allocate(Math.max(0,toInt(sz)));},
-callocFloat(sz){return _ND[_JN+"FloatBuffer"].staticMethods.allocate(Math.max(0,toInt(sz)));},
-mallocLong(sz){return _ND[_JN+"LongBuffer"].staticMethods.allocate(Math.max(0,toInt(sz)));},
-bytes(){
-var bb=_ND[_JN+"ByteBuffer"].staticMethods.allocateDirect(arguments.length);
-for(var i=0;i<arguments.length;i++){bb.put(toInt(arguments[i]));}
-bb.flip();
-return bb;},
-ints(){
-var ib=_ND[_JN+"IntBuffer"].staticMethods.allocate(arguments.length);
-for(var i=0;i<arguments.length;i++){ib.put(toInt(arguments[i]));}
-ib.flip();
-return ib;},
-floats(){
-var fb=_ND[_JN+"FloatBuffer"].staticMethods.allocate(arguments.length);
-for(var i=0;i<arguments.length;i++){fb.put(toNum(arguments[i]));}
-fb.flip();
-return fb;},
+malloc(sz){return stackBuf(0,sz);},
+calloc(a,b){return stackBuf(0,arguments.length>=2?toInt(a)*toInt(b):a);},
+mallocInt(sz){return stackBuf(3,sz);},
+callocInt(sz){return stackBuf(3,sz);},
+mallocFloat(sz){return stackBuf(5,sz);},
+callocFloat(sz){return stackBuf(5,sz);},
+mallocLong(sz){return stackBuf(4,sz);},
+callocLong(sz){return stackBuf(4,sz);},
+mallocShort(sz){return stackBuf(2,sz);},
+callocShort(sz){return stackBuf(2,sz);},
+mallocDouble(sz){return stackBuf(6,sz);},
+callocDouble(sz){return stackBuf(6,sz);},
+bytes(){return stackOf(0,arguments,toInt);},
+shorts(){return stackOf(2,arguments,toInt);},
+ints(){return stackOf(3,arguments,toInt);},
+longs(){return stackOf(4,arguments,function(v){return v;});},
+floats(){return stackOf(5,arguments,toNum);},
+doubles(){return stackOf(6,arguments,toNum);},
 UTF8(s){
-var u8=VFS.encodeUtf8(toJsStr(s||"")+"\0");
-var bb=_ND[_JN+"ByteBuffer"].staticMethods.allocateDirect(u8.length);
-if(bb._bytes){bb._bytes.set(u8);}
+var u8=VFS.encodeUtf8(toJsStr(s||"")+"\0"),bb=stackBuf(0,u8.length);
+rt._buffers.putBytes(bb,0,u8);
 return bb;}},
 staticMethods:{
 stackPush(){return _O("org/lwjgl/system/MemoryStack",{});},
 stackGet(){return _O("org/lwjgl/system/MemoryStack",{});},
 stackPop(){return _O("org/lwjgl/system/MemoryStack",{});},
-stackMalloc(sz){return _ND[_JN+"ByteBuffer"].staticMethods.allocateDirect(Math.max(0,toInt(sz)));},
-stackCalloc(a,b){var n=arguments.length>=2?(toInt(a)*toInt(b)):toInt(a);return _ND[_JN+"ByteBuffer"].staticMethods.allocateDirect(Math.max(0,n));}}});
+stackMalloc(sz){return stackBuf(0,sz);},
+stackCalloc(a,b){return stackBuf(0,arguments.length>=2?toInt(a)*toInt(b):a);}}});
 _R(_B3+"buffers/Std140SizeCalculator",{
 methods:{
 "<init>"(){this._size=0;},
@@ -46968,7 +50707,7 @@ ctx.regEnum(_MGC+"toasts/TutorialToast$Icons",["MOVEMENT_KEYS","MOUSE","TREE","R
 _R(_M+"util/ProblemReporter$ScopedCollector",{interfaces:[_M+"util/ProblemReporter",_JL+"AutoCloseable"],methods:{"<init>":NOOP_FN,report:NOOP_FN,forChild:RET_THIS,close:NOOP_FN,getReport(){return "";},isEmpty:RET_TRUE}});
 _R(_ML+"storage/ValueOutput",{isInterface:true,methods:{store:NOOP_FN,storeNullable:NOOP_FN,putBoolean:NOOP_FN,putByte:NOOP_FN,putShort:NOOP_FN,putInt:NOOP_FN,putLong:NOOP_FN,putFloat:NOOP_FN,putDouble:NOOP_FN,putString:NOOP_FN,putIntArray:NOOP_FN,child(){return this;},childrenList(){return _O(_ML+"storage/ValueOutput$ValueOutputList",{});},list(){return _O(_ML+"storage/ValueOutput$TypedOutputList",{});},discard:NOOP_FN,isEmpty:RET_TRUE}});
 _R(_ML+"storage/TagValueOutput",{interfaces:[_ML+"storage/ValueOutput"],methods:{buildResult(){return this._tag||(this._tag=_O(_M+"nbt/CompoundTag",{_tags:Object.create(null)}));}},staticMethods:{createWithContext(rep,lookup){return _O(_ML+"storage/TagValueOutput",{_rep:rep||null,_lookup:lookup||null,_tag:_O(_M+"nbt/CompoundTag",{_tags:Object.create(null)})});},createWithoutContext(rep){return _O(_ML+"storage/TagValueOutput",{_rep:rep||null,_tag:_O(_M+"nbt/CompoundTag",{_tags:Object.create(null)})});}}});
-_R(_ML+"biome/BiomeManager",{fields:{biomeZoomSeed:SMALL_BIGINTS[1]},methods:{"<init>"(src,seed){this.noiseBiomeSource=src||null;this.biomeZoomSeed=makeLong(ctx,seed||0);},getBiome(pos){return _O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:biome","minecraft:plains"),_val:_O(_ML+"biome/Biome",{})});}}});
+_R(_ML+"biome/BiomeManager",{fields:{biomeZoomSeed:SMALL_BIGINTS[1]},methods:{"<init>"(src,seed){this.noiseBiomeSource=src||null;this.biomeZoomSeed=makeLong(ctx,seed||0);},getBiome(pos){return ctx.internHolderRef({_key:makeResourceKey("minecraft:biome","minecraft:plains"),_val:_O(_ML+"biome/Biome",{})});}}});
 if(_ND[_MOC+"DataComponentMap"]){var dcmSt=_ND[_MOC+"DataComponentMap"].statics||(_ND[_MOC+"DataComponentMap"].statics={});dcmSt.CODEC=passthroughCodec;_SF(_MOC+"DataComponentMap","CODEC",passthroughCodec);}
 _SF(_ME+"ai/attributes/AttributeModifier","MAP_CODEC",dummyMapCodec);
 _ND[_ME+"ai/attributes/AttributeModifier"].statics.CODEC=passthroughCodec;
@@ -46990,8 +50729,6 @@ prepareKeyPair(){
 var optEmpty=optEmptyOf(ctx);
 return _ND[_JUC+"CompletableFuture"].staticMethods.completedFuture(optEmpty);},
 shouldRefreshKeyPair:RET_FALSE}});
-_R(_MR+"LevelExtractor",{methods:{allChanged:NOOP_FN,onChunkReadyToRender:NOOP_FN,needsUpdate:NOOP_FN,extractLevel:NOOP_FN,setSectionRangeDirty:NOOP_FN,setSectionDirty:NOOP_FN,setSectionDirtyWithNeighbors:NOOP_FN}});
-ctx.regAlias(_MR+"extract/LevelExtractor",_MR+"LevelExtractor");
 _R(_M+"util/thread/BlockableEventLoop",{
 interfaces:[_JUC+"Executor"],
 methods:{
@@ -47125,6 +50862,19 @@ staticMethods:{
 empty(){return emptyCollisionCtx;},
 of(ent){return ent?_O(_MP+"shapes/CollisionContext",{_entity:ent}):emptyCollisionCtx;},
 placementContext(pl){return _O(_MP+"shapes/CollisionContext",{_entity:pl||null});}}});
+var frThrottleStatics=ctx.regEnum("com/mojang/blaze3d/platform/FramerateLimitTracker$FramerateThrottleReason",["NONE","WINDOW_ICONIFIED","LONG_AFK","SHORT_AFK","OUT_OF_LEVEL_MENU"]);
+var frConfiguredLimit=function(){
+var o=getOptionsInstance(ctx),oi=o&&typeof o.framerateLimit==="function"?o.framerateLimit():null;
+var v=oi&&typeof oi.get==="function"?toInt(oi.get()):0;
+return v>0?v:120;};
+_R("com/mojang/blaze3d/platform/FramerateLimitTracker",{
+methods:{
+"<init>"(opts,mc){this._limit=0;this._latestInput=Date.now();},
+getFramerateLimit(){return this._limit>0?(this._limit|0):frConfiguredLimit();},
+getThrottleReason(){return frThrottleStatics.NONE;},
+isHeavilyThrottled:_B(function(){return false;}),
+setFramerateLimit(v){this._limit=toInt(v)|0;},
+onInputReceived(){this._latestInput=Date.now();}}});
 _R(_MC+"Minecraft",{
 interfaces:[_JUC+"Executor"],
 statics:{LOGGER:_O("org/slf4j/Logger",{_logName:"Minecraft"}),fps:60,FPS:60},
@@ -47146,6 +50896,8 @@ keyboardHandler:{get(){return resolveTargetLiveObject(ctx,_MC+"KeyboardHandler")
 gameRenderer:{get(){return ctx._gameRendererSingleton||(ctx._gameRendererSingleton=_O(_MR+"GameRenderer"));}},
 debugEntries:{get(){return ctx._debugEntriesSingleton||(ctx._debugEntriesSingleton=_O(_MGC+"debug/DebugScreenEntryList",{}));}},
 hitResult:{get(){return ctx._hitResultOverride||getLiveHitResult();},set(v){ctx._hitResultOverride=v||null;}},
+// Vanilla runTick advances lastTime in 1000 ms steps behind Util.getMillis(), so it always reads floor(now/1000)*1000.
+lastTime:{get(){return this._lastTimeOv!==undefined?this._lastTimeOv:makeLong(ctx,Math.floor(utilMonoMs()/1000)*1000);},set(v){this._lastTimeOv=v;}},
 crosshairPickEntity:{get(){var hr=ctx._hitResultOverride||getLiveHitResult();return(hr&&hr._entity)||null;},set(v){this._crosshairPickEntity=v||null;}},
 gameDirectory:{get(){return ctx._gameDirFile||(ctx._gameDirFile=_O(_JI+"File",{_path:"/"}));}},
 profileKeyPairManager:{get(){return ctx._profileKeyPairMgr||(ctx._profileKeyPairMgr=_O(_MCM+"ProfileKeyPairManager",{}));}},
@@ -47157,6 +50909,7 @@ if(!_ND[svCls]&&typeof ctx._materializeLazyMc==="function"){ctx._materializeLazy
 ctx._mcServicesSingleton=_O(svCls,{});}
 return ctx._mcServicesSingleton;}}},
 methods:{
+invalidateSurfaceConfiguration:NOOP_FN,
 isRunning:RET_TRUE,
 isLocalServer:RET_TRUE,
 isMultiplayerServer:RET_FALSE,
@@ -47166,7 +50919,15 @@ hasAltDown:RET_FALSE,
 isGameLoadFinished:RET_TRUE,
 isBlocked:RET_FALSE,
 getPlayerSocialManager(){return ctx._socialMgrSingleton||(ctx._socialMgrSingleton=_O(_MGS+"social/PlayerSocialManager",{}));},
-getNarrator(){return ctx._narratorSingleton||(ctx._narratorSingleton=_O(_MC+"GameNarrator",{}));},
+getNarrator(){
+if(!ctx._narratorSingleton){
+// GameNarrator.narrator is Narrator.getNarrator(); with no text to speech that is Narrator.EMPTY, never null.
+var gn=_O(_MC+"GameNarrator",{});var gnNar=null;
+Object.defineProperty(gn,"narrator",{configurable:true,enumerable:false,get:function(){
+if(gnNar===null){try{gnNar=rt.getStatic(_CM+"text2speech/Narrator","EMPTY","L"+_CM+"text2speech/Narrator;");}catch(e){gnNar=null;}}
+return gnNar;},set:function(v){gnNar=v;}});
+ctx._narratorSingleton=gn;}
+return ctx._narratorSingleton;},
 getItemModelResolver(){return ctx._itemModelResolverSingleton||(ctx._itemModelResolverSingleton=_O(_MR+"item/ItemModelResolver",{}));},
 getMapRenderer(){return ctx._mapRendererSingleton||(ctx._mapRendererSingleton=_O(_MR+"MapRenderer",{}));},
 playerSkinRenderCache(){return ctx._playerSkinRenderCacheSingleton||(ctx._playerSkinRenderCacheSingleton=_O(_MR+"PlayerSkinRenderCache",{}));},
@@ -47231,6 +50992,7 @@ getVanillaPackResources(){return ctx._vanillaPackRes||(ctx._vanillaPackRes=_O(_M
 getOverlay(){return this._overlay||null;},
 setOverlay(o){this._overlay=o||null;},
 getLaunchedVersion(){return "26.3";},
+getFramerateLimitTracker(){return ctx._frLimitTracker||(ctx._frLimitTracker=_O("com/mojang/blaze3d/platform/FramerateLimitTracker",{_limit:0,_latestInput:Date.now()}));},
 getWindow(){return getWindowInstance(ctx);},
 getLastInputType(){if(this._lastInputType){return this._lastInputType;}var itS=_ND[_MC+"InputType"]&&_ND[_MC+"InputType"].statics;return(itS&&(itS.MOUSE||itS.NONE))||null;},
 setLastInputType(t){this._lastInputType=t||null;},
@@ -47425,14 +51187,17 @@ if(cn.indexOf("ProfileKeyPair")>=0||cn.indexOf("HandshakePacketListener")>=0||cn
 var av=typeof globalThis!=="undefined"?globalThis.MinecraftWebAuthVault:null;
 if(av&&typeof av.isProtectedClass==="function"&&av.isProtectedClass(cn)){return true;}
 return false;};
+var BLOCK_PROP_ALIAS={"AbstractBedBlock.PART":"BED_PART","AbstractFurnaceBlock.FACING":"HORIZONTAL_FACING","AnvilBlock.FACING":"HORIZONTAL_FACING","AttachedStemBlock.FACING":"HORIZONTAL_FACING","BambooStalkBlock.AGE":"AGE_1","BambooStalkBlock.LEAVES":"BAMBOO_LEAVES","BannerBlock.ROTATION":"ROTATION_16","BaseCoralWallFanBlock.FACING":"HORIZONTAL_FACING","BeehiveBlock.FACING":"HORIZONTAL_FACING","BeehiveBlock.HONEY_LEVEL":"LEVEL_HONEY","BeetrootBlock.AGE":"AGE_3","BellBlock.ATTACHMENT":"BELL_ATTACHMENT","BellBlock.FACING":"HORIZONTAL_FACING","BubbleColumnBlock.DRAG_DOWN":"DRAG","CactusBlock.AGE":"AGE_15","CalibratedSculkSensorBlock.FACING":"HORIZONTAL_FACING","CampfireBlock.FACING":"HORIZONTAL_FACING","CarvedPumpkinBlock.FACING":"HORIZONTAL_FACING","CeilingHangingSignBlock.ROTATION":"ROTATION_16","ChestBlock.FACING":"HORIZONTAL_FACING","ChestBlock.TYPE":"CHEST_TYPE","ChiseledBookShelfBlock.FACING":"HORIZONTAL_FACING","ChorusFlowerBlock.AGE":"AGE_5","CocoaBlock.AGE":"AGE_2","ComparatorBlock.MODE":"MODE_COMPARATOR","ComposterBlock.LEVEL":"LEVEL_COMPOSTER","CopperGolemStatueBlock.FACING":"HORIZONTAL_FACING","CopperGolemStatueBlock.POSE":"COPPER_GOLEM_POSE","CreakingHeartBlock.STATE":"CREAKING_HEART_STATE","CropBlock.AGE":"AGE_7","DetectorRailBlock.SHAPE":"RAIL_SHAPE_STRAIGHT","DoorBlock.FACING":"HORIZONTAL_FACING","DoorBlock.HALF":"DOUBLE_BLOCK_HALF","DoorBlock.HINGE":"DOOR_HINGE","DoublePlantBlock.HALF":"DOUBLE_BLOCK_HALF","DriedGhastBlock.HYDRATION_LEVEL":"DRIED_GHAST_HYDRATION_LEVELS","EndPortalFrameBlock.FACING":"HORIZONTAL_FACING","EndPortalFrameBlock.HAS_EYE":"EYE","EnderChestBlock.FACING":"HORIZONTAL_FACING","FaceAttachedHorizontalDirectionalBlock.FACE":"ATTACH_FACE","FireBlock.AGE":"AGE_15","FlowerBedBlock.AMOUNT":"FLOWER_AMOUNT","FlowerBedBlock.FACING":"HORIZONTAL_FACING","FrostedIceBlock.AGE":"AGE_3","GrowingPlantHeadBlock.AGE":"AGE_25","HopperBlock.FACING":"FACING_HOPPER","HorizontalDirectionalBlock.FACING":"HORIZONTAL_FACING","LadderBlock.FACING":"HORIZONTAL_FACING","LayeredCauldronBlock.LEVEL":"LEVEL_CAULDRON","LeafLitterBlock.FACING":"HORIZONTAL_FACING","LecternBlock.FACING":"HORIZONTAL_FACING","MangrovePropaguleBlock.AGE":"AGE_4","MossyCarpetBlock.BASE":"BOTTOM","MossyCarpetBlock.EAST":"EAST_WALL","MossyCarpetBlock.NORTH":"NORTH_WALL","MossyCarpetBlock.SOUTH":"SOUTH_WALL","MossyCarpetBlock.WEST":"WEST_WALL","NetherPortalBlock.AXIS":"HORIZONTAL_AXIS","NetherWartBlock.AGE":"AGE_3","NoteBlock.INSTRUMENT":"NOTEBLOCK_INSTRUMENT","PitcherCropBlock.AGE":"AGE_4","PitcherCropBlock.HALF":"DOUBLE_BLOCK_HALF","PotentSulfurBlock.STATE":"POTENT_SULFUR_STATE","PoweredRailBlock.SHAPE":"RAIL_SHAPE_STRAIGHT","RailBlock.SHAPE":"RAIL_SHAPE","RedstoneWallTorchBlock.FACING":"HORIZONTAL_FACING","RedstoneWireBlock.EAST":"EAST_REDSTONE","RedstoneWireBlock.NORTH":"NORTH_REDSTONE","RedstoneWireBlock.SOUTH":"SOUTH_REDSTONE","RedstoneWireBlock.WEST":"WEST_REDSTONE","RespawnAnchorBlock.CHARGE":"RESPAWN_ANCHOR_CHARGES","ScaffoldingBlock.DISTANCE":"STABILITY_DISTANCE","SculkCatalystBlock.PULSE":"BLOOM","SculkSensorBlock.PHASE":"SCULK_SENSOR_PHASE","SegmentableBlock.AMOUNT":"SEGMENT_AMOUNT","ShelfBlock.FACING":"HORIZONTAL_FACING","ShelfMushroomBlock.AGE":"AGE_1","SkullBlock.ROTATION":"ROTATION_16","SlabBlock.TYPE":"SLAB_TYPE","SmallDripleafBlock.FACING":"HORIZONTAL_FACING","SpeleothemBlock.THICKNESS":"SPELEOTHEM_THICKNESS","SpeleothemBlock.TIP_DIRECTION":"VERTICAL_DIRECTION","StairBlock.FACING":"HORIZONTAL_FACING","StairBlock.SHAPE":"STAIRS_SHAPE","StandingSignBlock.ROTATION":"ROTATION_16","StemBlock.AGE":"AGE_7","StonecutterBlock.FACING":"HORIZONTAL_FACING","StructureBlock.MODE":"STRUCTUREBLOCK_MODE","SugarCaneBlock.AGE":"AGE_15","SweetBerryBushBlock.AGE":"AGE_3","TallSeagrassBlock.HALF":"DOUBLE_BLOCK_HALF","TargetBlock.OUTPUT_POWER":"POWER","TestBlock.MODE":"TEST_BLOCK_MODE","TorchflowerCropBlock.AGE":"AGE_1","TrialSpawnerBlock.STATE":"TRIAL_SPAWNER_STATE","TripWireHookBlock.FACING":"HORIZONTAL_FACING","VaultBlock.FACING":"HORIZONTAL_FACING","VaultBlock.STATE":"VAULT_STATE","WallBannerBlock.FACING":"HORIZONTAL_FACING","WallBlock.EAST":"EAST_WALL","WallBlock.NORTH":"NORTH_WALL","WallBlock.SOUTH":"SOUTH_WALL","WallBlock.WEST":"WEST_WALL","WallHangingSignBlock.FACING":"HORIZONTAL_FACING","WallSignBlock.FACING":"HORIZONTAL_FACING","WallSkullBlock.FACING":"HORIZONTAL_FACING","WallTorchBlock.FACING":"HORIZONTAL_FACING","piston/MovingPistonBlock.TYPE":"PISTON_TYPE","piston/PistonHeadBlock.TYPE":"PISTON_TYPE"};
 var _applyBlockProps=function(cn,propStr,stTarget){
 if(!propStr){return;}
 var ps=propStr.split(",");
+var shortCn=cn.indexOf(_MB)===0?cn.slice(_MB.length):cn;
 for(var pi=0;pi<ps.length;pi++){
 var ci=ps[pi].indexOf(":");if(ci<=0){continue;}
 var pn=ps[pi].slice(0,ci),pt=ps[pi].slice(ci+1);
 if(stTarget&&_HOP.call(stTarget,pn)&&stTarget[pn]!=null){continue;}
-var po=getBlockStateProp(pn,pt);
+var pAlias=BLOCK_PROP_ALIAS[shortCn+"."+pn];
+var po=getBlockStateProp(pAlias||pn,pt);
 if(stTarget){stTarget[pn]=po;}
 _SF(cn,pn,po);}};
 var _parseBlk=function(){
@@ -47967,7 +51732,12 @@ _R(cn,{statics:{ENCHANTED_GLINT_ITEM:ifrGlint},methods:{"<init>":NOOP_FN,render:
 _SF(cn,"ENCHANTED_GLINT_ITEM",ifrGlint);
 return true;}
 if(cn===_MN+"chat/HoverEvent$ShowItem"||cn===_MN+"chat/HoverEvent$ShowText"){
-_R(cn,{interfaces:[_MN+"chat/HoverEvent"],methods:{"<init>"(v){this._val=v||null;},item(){return this._val||ctx.emptyItemStack;},value(){return this._val||makeComponentLiteral(ctx,"");}}});
+_R(cn,{interfaces:[_MN+"chat/HoverEvent"],methods:{"<init>"(v){this._val=v||null;},item(){return this._val||ctx.emptyItemStack;},
+"item()Lnet/minecraft/world/item/ItemStackTemplate;"(){
+var v=this._val;
+if(v&&v.__cls===_MI+"ItemStackTemplate"){return v;}
+var istDef=_ND[_MI+"ItemStackTemplate"];
+return(istDef&&istDef.staticMethods&&typeof istDef.staticMethods.fromNonEmptyStack==="function")?istDef.staticMethods.fromNonEmptyStack(v||ctx.emptyItemStack):null;},value(){return this._val||makeComponentLiteral(ctx,"");}}});
 return true;}
 if(cn===_MS+"packs/PackSelectionConfig"){
 _R(cn,{methods:{"<init>"(req,pos,fix){this._req=toBool(req);this._pos=pos||null;this._fix=toBool(fix);},required:_B(function(){return!!this._req;}),defaultPosition(){return this._pos||null;},fixedPosition:_B(function(){return!!this._fix;})}});
@@ -48082,7 +51852,14 @@ _R(_MS+"ReloadableServerRegistries$Holder",{methods:{
 lookup(){return ctx._regAccessObj||(ctx._regAccessObj=_O(_MO+"RegistryAccess$Frozen",{}));},
 getLootTable(rk){if(!_ND[_ML+"storage/loot/LootTable"]){_materialize(_ML+"storage/loot/LootTable");}return(_ND[_ML+"storage/loot/LootTable"]&&_ND[_ML+"storage/loot/LootTable"].statics&&_ND[_ML+"storage/loot/LootTable"].statics.EMPTY)||null;},
 getKeys(){return _O(_JU+"LinkedHashSet",{_arr:[]});}}});
-_R(_MS+"ReloadableServerResources",{methods:{
+_R(_MS+"ReloadableServerResources",{
+staticMethods:{
+// The engine loads data packs natively; this stands in for the call so mixins on its returned
+// future (run-after-data-load hooks) see the finished load. dispatchServerStart calls it once.
+loadResources(){
+var rsr=ctx._reloadableServerResourcesObj||(ctx._reloadableServerResourcesObj=_O(_MS+"ReloadableServerResources",{}));
+return _ND[_JUC+"CompletableFuture"].staticMethods.completedFuture(rsr);}},
+methods:{
 getRegistryLookup(){return ctx._regAccessObj||(ctx._regAccessObj=_O(_MO+"RegistryAccess$Frozen",{}));},
 fullRegistries(){return this._fullRegs||(this._fullRegs=_O(_MS+"ReloadableServerRegistries$Holder",{}));},
 getRecipeManager(){return resolveTargetLiveObject(ctx,_MS+"MinecraftServer").getRecipeManager();},
@@ -48175,7 +51952,7 @@ _R(cn,{isInterface:true,methods:{onResize(bits,val){return 0;}},staticMethods:{n
 prNoop=_O(cn,{});
 return true;}
 if(cn===_ML+"chunk/GlobalPalette"){
-_R(cn,{methods:{"<init>":NOOP_FN,idFor(v){return 0;},maybeHas:RET_TRUE,valueFor:RET_NULL,read:NOOP_FN,write:NOOP_FN,getSerializedSize:RET_ZERO,getSize:RET_ZERO,copy:RET_THIS}});
+_R(cn,{interfaces:[_ML+"chunk/Palette"],methods:{"<init>":NOOP_FN,idFor(v){return 0;},maybeHas:RET_TRUE,valueFor:RET_NULL,read:NOOP_FN,write:NOOP_FN,getSerializedSize:RET_ZERO,getSize:RET_ZERO,copy:RET_THIS}});
 return true;}
 if(cn===_MBS+"predicate/BlockStatePredicate"){
 _R(cn,{
@@ -48313,10 +52090,10 @@ type(){return this.type||null;},
 profession(){return this.profession||null;},
 level(){return(this.level||1)|0;},
 withType(a,b){
-var h=arguments.length>=2?(a&&typeof a.getOrThrow==="function"?a.getOrThrow(b):_O(_MO+"Holder$Reference",{_key:b})):a;
+var h=arguments.length>=2?(a&&typeof a.getOrThrow==="function"?a.getOrThrow(b):ctx.internHolderRef({_key:b})):a;
 return _O(cn,{type:h||null,profession:this.profession||null,level:(this.level||1)|0});},
 withProfession(a,b){
-var h=arguments.length>=2?(a&&typeof a.getOrThrow==="function"?a.getOrThrow(b):_O(_MO+"Holder$Reference",{_key:b})):a;
+var h=arguments.length>=2?(a&&typeof a.getOrThrow==="function"?a.getOrThrow(b):ctx.internHolderRef({_key:b})):a;
 return _O(cn,{type:this.type||null,profession:h||null,level:(this.level||1)|0});},
 withLevel(lvl){return _O(cn,{type:this.type||null,profession:this.profession||null,level:Math.max(1,toInt(lvl))});}},
 staticMethods:{
@@ -48331,7 +52108,15 @@ _SF(cn,"STREAM_CODEC",defaultStreamCodec);
 return true;}
 if(cn===_ML+"levelgen/structure/StructureType"){
 var stSeed={};
-_R(cn,{isInterface:true,statics:stSeed,methods:{codec(){return dummyMapCodec;}}});
+_R(cn,{isInterface:true,statics:stSeed,methods:{codec(){return this._codec||dummyMapCodec;}},
+staticMethods:{register(nm,codec){
+var name=toJsStr(nm||"");
+var st=_O(cn,{_name:name,_codec:codec||null});
+try{
+var stReg=rt.getStatic(_MO+"registries/BuiltInRegistries","STRUCTURE_TYPE","L"+_MO+"Registry;");
+if(stReg){rt.invokeStatic(_MO+"Registry","register","(L"+_MO+"Registry;Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;",[stReg,name,st]);}
+}catch(_eStr){}
+return st;}}});
 ctx.setDynamicStaticFields(cn,function(prop){
 var k=String(prop||"JIGSAW");
 if(!_HOP.call(stSeed,k)){stSeed[k]=_O(cn,{_name:k.toLowerCase()});}
@@ -49365,7 +53150,257 @@ var memberAliases=[
 [_MI+"CreativeModeTab","method_7747","getIconItem"],
 [_MI+"CreativeModeTab","method_47311","getDisplayItems"]];
 for(var mai=0;mai<memberAliases.length;mai++){
-ctx.regMemberAlias(memberAliases[mai][0],memberAliases[mai][1],memberAliases[mai][2]);}}
+ctx.regMemberAlias(memberAliases[mai][0],memberAliases[mai][1],memberAliases[mai][2]);}
+/*facade-field-parity-v1*/
+// Vanilla instance fields mods read and write directly (getfield, @Shadow, @Accessor) that the facades
+// expose only through methods, or not at all. Each trap reads the facade's own live accessor, or vanilla's
+// constructor default, so a field read agrees with the matching getter. Only absent fields are added; the
+// install sequence runs this once every facade is registered, and again after the lazy GPU bridge.
+ctx._applyFacadeFieldParity=function(){
+var fpMeth=Object.create(null);
+var fpFind=function(obj,name){
+var cn=(obj&&obj.__cls)||"";
+var key=cn+"|"+name;
+if(key in fpMeth){return fpMeth[key];}
+var found=null,c=cn,guard=0;
+while(c&&guard++<48){
+var d=_ND[c];
+if(d&&d.methods&&typeof d.methods[name]==="function"){found=d.methods[name];break;}
+var sup=d?d.superName:null;
+if(!d){try{var rcl=rt._resolveClassNoInit(c);sup=rcl?rcl.superName:null;}catch(_eFpR){sup=null;}}
+c=sup||null;}
+fpMeth[key]=found;
+return found;};
+var fpCall=function(self,name,dflt){var f=fpFind(self,name);if(f){try{var v=f.call(self);if(v!==undefined){return v;}}catch(_eFpC){}}return dflt===undefined?null:dflt;};
+var fpVia=function(name,dflt,setter){
+var slot="_fpv_"+name;
+return{enumerable:true,configurable:true,
+get(){var ov=this[slot];return ov!==undefined?ov:fpCall(this,name,dflt);},
+set(v){if(setter){var sf=fpFind(this,setter);if(sf){try{sf.call(this,v);return;}catch(_eFpS){}}}this[slot]=v;}};};
+var fpSlot=function(slot,dflt){return{enumerable:true,configurable:true,get(){var v=this[slot];return v!==undefined?v:dflt.call(this);},set(v){this[slot]=v;}};};
+var fpLazy=function(slot,make){return{enumerable:true,configurable:true,get(){var v=this[slot];if(v===undefined){try{v=make.call(this);}catch(_eFpL){v=null;}if(v===undefined){v=null;}this[slot]=v;}return v;},set(v){this[slot]=v;}};};
+var fpGet=function(fn){return{enumerable:true,configurable:true,get:fn,set(v){}};};
+var fpAdd=function(cls,defs,descs){
+var nd=_ND[cls],nc=rt.nativeClasses?rt.nativeClasses.get(cls):null;
+if(!nd&&!nc){return;}
+var targets=[];
+var fo=(nd&&nd.fields)||(nc&&nc.fields)||null;
+if(!fo){fo={};}
+if(nd&&!nd.fields){nd.fields=fo;}
+if(nc&&!nc.fields){nc.fields=fo;}
+targets.push(fo);
+if(nc&&nc.fields!==fo){targets.push(nc.fields);}
+for(var ti=0;ti<targets.length;ti++){
+var t=targets[ti];
+for(var k in defs){if(_HOP.call(defs,k)&&!_HOP.call(t,k)){t[k]=defs[k];}}}
+if(descs){
+// registerNativeClass copies the spec's descriptor map, so the facade def and the runtime class each get the entries.
+var owners=[nd,nc];
+for(var oi=0;oi<owners.length;oi++){
+var own=owners[oi];
+if(!own){continue;}
+if(!own.fieldDescriptors){own.fieldDescriptors=Object.create(null);}
+for(var dk in descs){if(_HOP.call(descs,dk)&&!_HOP.call(own.fieldDescriptors,dk)){own.fieldDescriptors[dk]=descs[dk];}}}}};
+var D_VEC3="L"+_MW+"phys/Vec3;",D_STACK="L"+_MI+"ItemStack;",D_V3F="L"+_OJ+"Vector3f;";
+var fpIsLocal=function(self){return self===ctx.playerSingleton||self===ctx._localPlayer;};
+var fpYaw=function(){return fpCall(this,"getYRot",0);};
+var fpPitch=function(){return fpCall(this,"getXRot",0);};
+var fpBodyYaw=function(){if(this._entData&&this._entData.bodyYaw!==undefined){return Math.fround(toNum(this._entData.bodyYaw));}return fpYaw.call(this);};
+var fpHeadYaw=function(){if(this._entData&&this._entData.headYaw!==undefined){return Math.fround(toNum(this._entData.headYaw));}return fpCall(this,"getYHeadRot",fpYaw.call(this));};
+fpAdd(_ME+"Entity",{
+position:fpVia("position"),
+yRot:fpVia("getYRot",0,"setYRot"),
+xRot:fpVia("getXRot",0,"setXRot"),
+yRotO:fpSlot("_fpYRotO",fpYaw),
+xRotO:fpSlot("_fpXRotO",fpPitch),
+id:fpVia("getId",0,"setId"),
+uuid:fpVia("getUUID"),
+type:fpVia("getType"),
+eyeHeight:fpVia("getEyeHeight",Math.fround(1.62)),
+passengers:fpVia("getPassengers"),
+vehicle:fpVia("getVehicle"),
+tags:fpLazy("_fpTags",function(){var t=fpCall(this,"getTags",null);return t||makeJavaSet(ctx,[]);}),
+stuckSpeedMultiplier:fpSlot("_fpStuck",function(){return ctx._fpVec3Zero||(ctx._fpVec3Zero=makeVec3(0,0,0));}),
+wasTouchingWater:fpSlot("_fpWasInWater",function(){return fpCall(this,"isInWater",0)?1:0;}),
+noPhysics:fpSlot("_fpNoPhysics",function(){return fpCall(this,"isSpectator",0)?1:0;}),
+levelCallback:fpLazy("_fpLevelCb",function(){var d=_ND[_ML+"entity/EntityInLevelCallback"];return(d&&d.statics&&d.statics.NULL)||null;})},
+{position:D_VEC3,yRot:"F",xRot:"F",yRotO:"F",xRotO:"F",id:"I",uuid:"Ljava/util/UUID;",type:"L"+_ME+"EntityType;",eyeHeight:"F",
+passengers:"Lcom/google/common/collect/ImmutableList;",vehicle:"L"+_ME+"Entity;",tags:"Ljava/util/Set;",stuckSpeedMultiplier:D_VEC3,
+wasTouchingWater:"Z",noPhysics:"Z",levelCallback:"L"+_ML+"entity/EntityInLevelCallback;"});
+fpAdd(_ME+"LivingEntity",{
+yBodyRot:fpSlot("_fpYBodyRot",fpBodyYaw),
+yBodyRotO:fpSlot("_fpYBodyRotO",fpBodyYaw),
+yHeadRot:fpSlot("_fpYHeadRot",fpHeadYaw),
+yHeadRotO:fpSlot("_fpYHeadRotO",fpHeadYaw),
+jumping:fpSlot("_fpJumping",function(){if(this._entData||!fpIsLocal(this)){return 0;}var p=playerState();return p&&p.jumping?1:0;}),
+useItemRemaining:fpVia("getUseItemRemainingTicks",0),
+useItem:fpVia("getUseItem",ctx.emptyItemStack),
+swingState:fpLazy("_fpSwingState",function(){return rt.newInstance(_ME+"LivingEntity$SwingState",[]);}),
+lastEquipmentItems:fpLazy("_fpLastEquip",function(){return makeJavaMap(ctx);})},
+{yBodyRot:"F",yBodyRotO:"F",yHeadRot:"F",yHeadRotO:"F",jumping:"Z",useItemRemaining:"I",useItem:D_STACK,
+swingState:"L"+_ME+"LivingEntity$SwingState;",lastEquipmentItems:"Ljava/util/Map;"});
+fpAdd(_MC+"Minecraft",{
+particleEngine:fpGet(function(){return resolveTargetLiveObject(ctx,_MC+"particle/ParticleEngine")||ctx._fpParticleEngine||(ctx._fpParticleEngine=_O(_MC+"particle/ParticleEngine",{}));}),
+deltaTracker:fpVia("getDeltaTracker"),
+itemModelResolver:fpVia("getItemModelResolver"),
+clientTickCount:fpGet(function(){return makeLong(ctx,ctx.getGameState(false).tick|0);}),
+smartCull:fpSlot("_fpSmartCull",function(){return 1;})},
+{particleEngine:"L"+_MC+"particle/ParticleEngine;",deltaTracker:"L"+_MC+"DeltaTracker$Timer;",itemModelResolver:"L"+_MR+"item/ItemModelResolver;",clientTickCount:"J",smartCull:"Z"});
+var fpOptNames=["darkMojangStudiosBackground","sensitivity","renderDistance","simulationDistance","entityDistanceScaling","framerateLimit","inactivityFpsLimit","cloudRange","chunkSectionFadeInTime","prioritizeChunkUpdates","chatVisibility","chatOpacity","chatLineSpacing","highContrast","chatScale","chatWidth","chatHeightUnfocused","chatHeightFocused","notificationDisplayTime","attackIndicator","biomeBlendRadius","mouseWheelSensitivity","autoJump","operatorItemsTab","chatColors","chatLinks","entityShadows","forceUnicodeFont","discreteMouseScroll","reducedDebugInfo","showSubtitles","fullscreen","exclusiveFullscreen","bobView","toggleCrouch","toggleSprint","hideMatchedNames","saveChatDrafts","fov","screenEffectScale","fovEffectScale","darknessEffectScale","glintSpeed","glintStrength","damageTiltStrength","gamma","guiScale","particles"];
+var fpOptDefs={},fpOptDescs={};
+for(var foi=0;foi<fpOptNames.length;foi++){fpOptDefs[fpOptNames[foi]]=fpVia(fpOptNames[foi]);fpOptDescs[fpOptNames[foi]]="L"+_MC+"OptionInstance;";}
+fpOptDefs.resourcePacks=fpLazy("_fpResourcePacks",function(){return makeJavaList(ctx,["vanilla"]);});
+fpOptDefs.incompatibleResourcePacks=fpLazy("_fpIncompatPacks",function(){return makeJavaList(ctx,[]);});
+fpOptDefs.languageCode=fpSlot("_fpLangCode",function(){try{var lm=getMinecraftInstance(ctx).getLanguageManager();var sel=lm&&typeof lm.getSelected==="function"?lm.getSelected():null;return sel?toJsStr(sel):"en_us";}catch(_eLc){return "en_us";}});
+fpOptDefs.minecraft=fpGet(function(){return getMinecraftInstance(ctx);});
+fpOptDefs.pauseOnLostFocus=fpSlot("_fpPauseLost",function(){return 1;});
+fpOptDescs.resourcePacks="Ljava/util/List;";fpOptDescs.incompatibleResourcePacks="Ljava/util/List;";fpOptDescs.languageCode="Ljava/lang/String;";fpOptDescs.minecraft="L"+_MC+"Minecraft;";fpOptDescs.pauseOnLostFocus="Z";
+fpAdd(_MC+"Options",fpOptDefs,fpOptDescs);
+var D_KEY="L"+_B3+"platform/InputConstants$Key;";
+fpAdd(_MC+"KeyMapping",{
+key:{enumerable:true,configurable:true,get(){return kmBoundKey(this);},set(v){kmSetBoundKey(this,v);}},
+defaultKey:fpGet(function(){return kmMethods.getDefaultKey.call(this);}),
+
+isDown:{enumerable:true,configurable:true,get(){return kmMethods.isDown.call(this)?1:0;},set(v){kmMethods.setDown.call(this,v);}},
+clickCount:{enumerable:true,configurable:true,get(){return this._clickCount|0;},set(v){this._clickCount=toInt(v);}},
+category:fpGet(function(){return(this._category&&typeof this._category==="object")?this._category:null;}),
+order:fpGet(function(){return this._order|0;})},
+{key:D_KEY,defaultKey:D_KEY,isDown:"Z",clickCount:"I",category:"L"+_MC+"KeyMapping$Category;",order:"I"});
+var fpEye=function(){var p=playerState();return Math.fround(p&&typeof p.eyeHeight==="number"?p.eyeHeight:1.62);};
+fpAdd(_MC+"Camera",{
+forwards:fpGet(function(){return makeCameraBasis(ctx).fwd;}),
+up:fpGet(function(){return makeCameraBasis(ctx).up;}),
+left:fpGet(function(){return makeCameraBasis(ctx).left;}),
+rotation:fpGet(function(){return makeCameraBasis(ctx).rot;}),
+eyeHeight:fpGet(fpEye),
+eyeHeightOld:fpGet(fpEye)},
+{forwards:D_V3F,up:D_V3F,left:D_V3F,rotation:"L"+_OJ+"Quaternionf;",eyeHeight:"F",eyeHeightOld:"F"});
+fpAdd(_MC+"MouseHandler",{
+xpos:fpGet(function(){return getMouseHandlerX(this);}),
+ypos:fpGet(function(){return getMouseHandlerY(this);}),
+mouseGrabbed:fpGet(function(){return(typeof document!=="undefined"&&!!document.pointerLockElement)?1:0;}),
+accumulatedDX:fpSlot("_fpAccDX",function(){return 0;}),
+accumulatedDY:fpSlot("_fpAccDY",function(){return 0;}),
+smoothTurnX:fpLazy("_fpSmoothX",function(){return _O(_M+"util/SmoothDouble",{});}),
+smoothTurnY:fpLazy("_fpSmoothY",function(){return _O(_M+"util/SmoothDouble",{});})},
+{xpos:"D",ypos:"D",mouseGrabbed:"Z",accumulatedDX:"D",accumulatedDY:"D",smoothTurnX:"L"+_M+"util/SmoothDouble;",smoothTurnY:"L"+_M+"util/SmoothDouble;"});
+var fpWm=function(){return computeWindowMetrics(ctx);};
+fpAdd(_B3+"platform/Window",{
+handle:fpGet(function(){return makeLong(ctx,1);}),
+width:fpGet(function(){return fpWm().cssW|0;}),
+height:fpGet(function(){return fpWm().cssH|0;}),
+windowedWidth:fpGet(function(){return fpWm().cssW|0;}),
+windowedHeight:fpGet(function(){return fpWm().cssH|0;}),
+framebufferWidth:fpGet(function(){return fpWm().fbW|0;}),
+framebufferHeight:fpGet(function(){return fpWm().fbH|0;}),
+guiScaledWidth:fpGet(function(){return fpWm().guiWidth|0;}),
+guiScaledHeight:fpGet(function(){return fpWm().guiHeight|0;}),
+guiScale:fpGet(function(){return toInt(fpCall(this,"getGuiScale",1));}),
+fullscreen:fpGet(function(){return(typeof document!=="undefined"&&!!document.fullscreenElement)?1:0;}),
+preferredFullscreenVideoMode:fpGet(function(){return optEmptyOf(ctx);})},
+{handle:"J",width:"I",height:"I",windowedWidth:"I",windowedHeight:"I",framebufferWidth:"I",framebufferHeight:"I",guiScaledWidth:"I",guiScaledHeight:"I",guiScale:"I",fullscreen:"Z",preferredFullscreenVideoMode:"Ljava/util/Optional;"});
+fpAdd(_MCM+"ServerData",{
+protocol:fpSlot("_fpProtocol",function(){return 777;}),
+playerList:fpLazy("_fpPlayerList",function(){return makeJavaList(ctx,[]);})},
+{protocol:"I",playerList:"Ljava/util/List;"});
+fpAdd(_MCM+"ClientPacketListener",{
+registryAccess:fpVia("registryAccess"),
+enabledFeatures:fpVia("enabledFeatures"),
+recipes:fpVia("recipes"),
+commands:fpLazy("_fpCommands",function(){return ctx._fpClientCommands||(ctx._fpClientCommands=rt.newInstance("com/mojang/brigadier/CommandDispatcher",[]));}),
+random:fpLazy("_fpRandom",function(){return _O(_M+"util/RandomSource",{});})},
+{registryAccess:"L"+_MO+"RegistryAccess$Frozen;",enabledFeatures:"L"+_MW+"flag/FeatureFlagSet;",commands:"Lcom/mojang/brigadier/CommandDispatcher;",random:"L"+_M+"util/RandomSource;"});
+fpAdd(_MR+"GameRenderer",{
+fogRenderer:fpLazy("_fpFogRenderer",function(){return ctx._fpFogRendererObj||(ctx._fpFogRendererObj=_O(_MR+"fog/FogRenderer",{}));})},
+{fogRenderer:"L"+_MR+"fog/FogRenderer;"});
+fpAdd(_MCM+"MultiPlayerGameMode",{
+destroyBlockPos:fpSlot("_fpDestroyPos",function(){return ctx._fpNoDestroyPos||(ctx._fpNoDestroyPos=makeBlockPos(-1,-1,-1));}),
+destroyingItem:fpSlot("_fpDestroyItem",function(){return ctx.emptyItemStack;}),
+localPlayerMode:fpVia("getPlayerMode")},
+{destroyBlockPos:"L"+_MO+"BlockPos;",destroyingItem:D_STACK,localPlayerMode:"L"+_ML+"GameType;"});
+fpAdd(_MR+"entity/EntityRenderDispatcher",{
+renderers:fpLazy("_fpRenderers",function(){return makeJavaMap(ctx);}),
+playerRenderers:fpLazy("_fpPlayerRenderers",function(){return makeJavaMap(ctx);}),
+mannequinRenderers:fpLazy("_fpMannequinRenderers",function(){return makeJavaMap(ctx);}),
+options:fpGet(function(){var mc=getMinecraftInstance(ctx);return mc?rt.getField(mc,_MC+"Minecraft","options","L"+_MC+"Options;"):null;})},
+{renderers:"Ljava/util/Map;",playerRenderers:"Ljava/util/Map;",mannequinRenderers:"Ljava/util/Map;",options:"L"+_MC+"Options;"});
+fpAdd(_MCM+"ClientLevel",{minecraft:fpGet(function(){return getMinecraftInstance(ctx);})},{minecraft:"L"+_MC+"Minecraft;"});
+fpAdd(_ML+"Level",{
+thread:fpLazy("_fpThread",function(){return rt.invokeStatic(_JL+"Thread","currentThread","()Ljava/lang/Thread;",[]);}),
+blockEntityTickers:fpLazy("_fpBeTickers",function(){return makeJavaList(ctx,[]);}),
+soundSeedGenerator:fpLazy("_fpSoundSeed",function(){return _O(_M+"util/RandomSource",{});})},
+{thread:"Ljava/lang/Thread;",blockEntityTickers:"Ljava/util/List;",soundSeedGenerator:"L"+_M+"util/RandomSource;"});
+fpAdd(_MR+"extract/LevelExtractor",{
+minecraft:fpGet(function(){return getMinecraftInstance(ctx);}),
+level:fpGet(function(){return getLevelInstance(ctx);}),
+levelRenderer:fpGet(function(){var mc=getMinecraftInstance(ctx);return mc?rt.getField(mc,_MC+"Minecraft","levelRenderer","L"+_MR+"LevelRenderer;"):null;})},
+{minecraft:"L"+_MC+"Minecraft;",level:"L"+_MCM+"ClientLevel;",levelRenderer:"L"+_MR+"LevelRenderer;"});
+var fpStatic=function(cls,name,make){
+var nd=_ND[cls],nc=rt.nativeClasses?rt.nativeClasses.get(cls):null;
+if(!nd&&!nc){return;}
+var stores=[];
+if(nd){if(!nd.statics){nd.statics={};}stores.push(nd.statics);if(!nd.staticFields){nd.staticFields={};}if(stores.indexOf(nd.staticFields)<0){stores.push(nd.staticFields);}}
+if(nc){if(!nc.staticFields){nc.staticFields={};}if(stores.indexOf(nc.staticFields)<0){stores.push(nc.staticFields);}}
+for(var si=0;si<stores.length;si++){if(_HOP.call(stores[si],name)&&stores[si][name]!==undefined){return;}}
+var memo,done=false;
+var getter=function(){
+if(!done){done=true;try{memo=make();}catch(_eFs){memo=null;}if(memo===undefined){memo=null;}
+for(var mi=0;mi<stores.length;mi++){try{Object.defineProperty(stores[mi],name,{value:memo,writable:true,enumerable:true,configurable:true});}catch(_eFd){}}}
+return memo;};
+for(var di=0;di<stores.length;di++){try{Object.defineProperty(stores[di],name,{get:getter,set(v){done=true;memo=v;},enumerable:true,configurable:true});}catch(_eFp){}}};
+var fpEnumConst=function(cls,name){var d=_ND[cls];return d&&d.statics?d.statics[name]||null:null;};
+fpStatic(_MC+"Camera","FORWARDS",function(){return ctx.makeObj(_OJ+"Vector3f",{x:0,y:0,z:Math.fround(-1)});});
+fpStatic(_MC+"Camera","UP",function(){return ctx.makeObj(_OJ+"Vector3f",{x:0,y:Math.fround(1),z:0});});
+fpStatic(_MC+"Camera","LEFT",function(){return ctx.makeObj(_OJ+"Vector3f",{x:Math.fround(-1),y:0,z:0});});
+fpStatic(_MO+"Direction$Axis","VALUES",function(){var c=_MO+"Direction$Axis";return makeObjectArray(rt,"L"+c+";",[fpEnumConst(c,"X"),fpEnumConst(c,"Y"),fpEnumConst(c,"Z")]);});
+fpStatic(_MC+"Minecraft","DEFAULT_FONT",function(){return makeIdentifier("minecraft","default");});
+fpStatic(_MGS+"worldselection/CreateWorldScreen","TAB_HEADER_BACKGROUND",function(){return makeIdentifier("minecraft","textures/gui/tab_header_background.png");});
+fpStatic(_MCR+"model/ModelManager","MODEL_LISTER",function(){return _ND[_MRES+"FileToIdConverter"].staticMethods.json("models");});
+fpStatic(_MS+"level/ChunkMap","LOGGER",function(){return _O("org/slf4j/Logger",{_logName:"net.minecraft.server.level.ChunkMap"});});
+fpStatic(_ML+"GameType","DEFAULT_MODE",function(){return fpEnumConst(_ML+"GameType","SURVIVAL");});
+fpStatic(_MI+"ItemDisplayContext","BY_ID",function(){
+var c=_MI+"ItemDisplayContext",names=["NONE","THIRD_PERSON_LEFT_HAND","THIRD_PERSON_RIGHT_HAND","FIRST_PERSON_LEFT_HAND","FIRST_PERSON_RIGHT_HAND","HEAD","GUI","GROUND","FIXED","ON_SHELF"];
+return{__cls:_JUF+"IntFunction",__interfaces:[_JUF+"IntFunction"],apply(i){var n=toInt(i);return fpEnumConst(c,(n>=0&&n<names.length)?names[n]:"NONE");}};});
+var rpsNames=[["SMITHING_BASE","smithing_base"],["SMITHING_TEMPLATE","smithing_template"],["SMITHING_ADDITION","smithing_addition"],["FURNACE_INPUT","furnace_input"],["BLAST_FURNACE_INPUT","blast_furnace_input"],["SMOKER_INPUT","smoker_input"],["CAMPFIRE_INPUT","campfire_input"],["BREWING_INPUTS","brewing_input"],["BREWING_REAGENTS","brewing_reagent"]];
+for(var rpi=0;rpi<rpsNames.length;rpi++){(function(fld,path){fpStatic(_MI+"crafting/RecipePropertySet",fld,function(){return makeResourceKey("minecraft:recipe_property_set","minecraft:"+path);});})(rpsNames[rpi][0],rpsNames[rpi][1]);}
+fpStatic(_MW+"scores/DisplaySlot","CODEC",function(){var c=_MW+"scores/DisplaySlot";return _ND[_M+"util/StringRepresentable"].staticMethods.fromEnum({get(){return makeObjectArray(rt,"L"+c+";",[fpEnumConst(c,"LIST"),fpEnumConst(c,"SIDEBAR"),fpEnumConst(c,"BELOW_NAME")]);}});});
+fpStatic(_MC+"sounds/SoundManager","EMPTY_SOUND_LOCATION",function(){return makeIdentifier("minecraft","empty");});
+fpStatic(_MC+"sounds/SoundManager","INTENTIONALLY_EMPTY_SOUND_LOCATION",function(){return makeIdentifier("minecraft","intentionally_empty");});
+fpStatic(_MC+"sounds/SoundManager","EMPTY_SOUND",function(){return _O(_MCR+"sounds/Sound",{_id:makeIdentifier("minecraft","empty"),_volume:1,_pitch:1});});
+fpStatic(_MC+"sounds/SoundManager","INTENTIONALLY_EMPTY_SOUND",function(){return _O(_MCR+"sounds/Sound",{_id:makeIdentifier("minecraft","intentionally_empty"),_volume:1,_pitch:1});});
+fpStatic(_M+"util/Util","TICKER",function(){return rt.invokeStatic("com/google/common/base/Ticker","systemTicker","()Lcom/google/common/base/Ticker;",[]);});
+// Entity data accessors with vanilla's ids (defineId order in Entity, LivingEntity and Avatar). Reading one
+// from a bridge entity's SynchedEntityData answers from the entity's own getters.
+var fpBox=function(desc,v){
+if(desc==="Z"){return toBool(v)?(rt._boolTrue||_ND[_JL+"Boolean"].staticMethods.valueOf(true)):(rt._boolFalse||_ND[_JL+"Boolean"].staticMethods.valueOf(false));}
+if(desc==="I"){var iv=toInt(v);return rt._boxInt?rt._boxInt(iv):{__cls:_JL+"Integer",_numValue:iv,value:iv};}
+if(desc==="B"){var bv=(toInt(v)<<24)>>24;return rt._boxByte?rt._boxByte(bv):{__cls:_JL+"Byte",_numValue:bv,value:bv};}
+if(desc==="F"){var fv=Math.fround(toNum(v));return rt._boxFloat?rt._boxFloat(fv):{__cls:_JL+"Float",_numValue:fv,value:fv};}
+return v;};
+var fpV=function(ent,name,desc,dflt){try{var r=rt.invokeVirtual(ent,name,desc,[]);return r===undefined?dflt:r;}catch(_eFv){return dflt;}};
+var fpOptOf=function(v){var om=_ND[_JU+"Optional"].staticMethods;return v==null?om.empty():om.of(v);};
+var EDS=_MN+"syncher/EntityDataSerializers";
+var fpAcc=function(cls,name,id,serName,live){
+fpStatic(cls,name,function(){
+var ser=null;try{ser=rt.getStatic(EDS,serName,"L"+_MN+"syncher/EntityDataSerializer;");}catch(_eSer){ser=null;}
+return _O(_MN+"syncher/EntityDataAccessor",{_id:id,_ser:ser,_serializer:ser,_live:live||null});});};
+var E=_ME+"Entity",LE=_ME+"LivingEntity";
+fpAcc(E,"DATA_SHARED_FLAGS_ID",0,"BYTE",function(e){return fpBox("B",(fpV(e,"isOnFire","()Z",0)?1:0)|(fpV(e,"isShiftKeyDown","()Z",0)?2:0)|(fpV(e,"isSprinting","()Z",0)?8:0)|(fpV(e,"isSwimming","()Z",0)?16:0)|(fpV(e,"isInvisible","()Z",0)?32:0)|(fpV(e,"isCurrentlyGlowing","()Z",0)?64:0)|(fpV(e,"isFallFlying","()Z",0)?128:0));});
+fpAcc(E,"DATA_AIR_SUPPLY_ID",1,"INT",function(e){return fpBox("I",fpV(e,"getAirSupply","()I",300));});
+fpAcc(E,"DATA_CUSTOM_NAME",2,"OPTIONAL_COMPONENT",function(e){return fpOptOf(fpV(e,"getCustomName","()Lnet/minecraft/network/chat/Component;",null));});
+fpAcc(E,"DATA_CUSTOM_NAME_VISIBLE",3,"BOOLEAN",function(e){return fpBox("Z",fpV(e,"isCustomNameVisible","()Z",0));});
+fpAcc(E,"DATA_SILENT",4,"BOOLEAN",function(e){return fpBox("Z",fpV(e,"isSilent","()Z",0));});
+fpAcc(E,"DATA_NO_GRAVITY",5,"BOOLEAN",function(e){return fpBox("Z",fpV(e,"isNoGravity","()Z",0));});
+fpAcc(E,"DATA_POSE",6,"POSE",function(e){return fpV(e,"getPose","()L"+_ME+"Pose;",fpEnumConst(_ME+"Pose","STANDING"));});
+fpAcc(E,"DATA_TICKS_FROZEN",7,"INT",function(e){return fpBox("I",fpV(e,"getTicksFrozen","()I",0));});
+fpAcc(LE,"DATA_LIVING_ENTITY_FLAGS",8,"BYTE",function(e){var h=fpV(e,"getUsedItemHand","()L"+_MW+"InteractionHand;",null);return fpBox("B",(fpV(e,"isUsingItem","()Z",0)?1:0)|((h&&h._enumName==="OFF_HAND")?2:0)|(fpV(e,"isAutoSpinAttack","()Z",0)?4:0));});
+fpAcc(LE,"DATA_HEALTH_ID",9,"FLOAT",function(e){return fpBox("F",fpV(e,"getHealth","()F",1));});
+fpAcc(LE,"DATA_EFFECT_PARTICLES",10,"PARTICLES",function(){return makeJavaList(ctx,[]);});
+fpAcc(LE,"DATA_EFFECT_AMBIENCE_ID",11,"BOOLEAN",function(){return fpBox("Z",0);});
+fpAcc(LE,"DATA_ARROW_COUNT_ID",12,"INT",function(e){return fpBox("I",fpV(e,"getArrowCount","()I",0));});
+fpAcc(LE,"DATA_STINGER_COUNT_ID",13,"INT",function(e){return fpBox("I",fpV(e,"getStingerCount","()I",0));});
+fpAcc(LE,"SLEEPING_POS_ID",14,"OPTIONAL_BLOCK_POS",function(e){return fpV(e,"getSleepingPos","()Ljava/util/Optional;",optEmptyOf(ctx));});
+if(typeof rt._invalidateCaches==="function"&&!rt._deferInvalidate){rt._invalidateCaches();}};}
 function installMinecraftGpuAndTextureBridge(ctx){var _R=ctx.regClass,_O=ctx.makeObj,_SF=ctx.setStaticField,_ND=ctx.nativeDefs,parseIdentifier=ctx.parseIdentifier;
 var rt=ctx.rt;
 var nextGpuTexId=1;
@@ -49858,11 +53893,46 @@ hasDepthAspect(){return(this._enumName||"").indexOf("D")===0;},
 hasStencilAspect(){return(this._enumName||"").indexOf("S8")>=0;},
 componentCount(){return 4;},blockSize(){return 4;},pixelSize(){return 4;},byteAlignment(){return 4;}};
 function regRpEnum(clsName,names,extra){return ctx.regEnum(clsName,names,extra?Object.assign({methods:rpEnumM},extra):{methods:rpEnumM});}
-var gpuFmtStatics=regRpEnum(_RP+"GpuFormat",[
-"RGBA8_UNORM","RGBA8_SNORM","RGBA8_UINT","RGBA8_SINT","RGB8_UNORM","RG8_UNORM","R8_UNORM","R8_UINT",
-"RGBA16_UNORM","RGBA16_FLOAT","RGBA32_FLOAT","RGB32_FLOAT","RG32_FLOAT","R32_FLOAT",
-"R32_UINT","R32_SINT","D32_FLOAT","D32_FLOAT_S8_UINT","D24_UNORM_S8_UINT","D16_UNORM","S8_UINT",
-"RGBA8","RED8","RED8I","DEPTH32"]);
+var GPU_CT_SIZES={UNORM_8:1,SNORM_8:1,UINT_8:1,SINT_8:1,UNORM_16:2,SNORM_16:2,UINT_16:2,SINT_16:2,FLOAT_16:2,
+UINT_32:4,SINT_32:4,FLOAT_32:4,OPAQUE_8:1,OPAQUE_16:2,OPAQUE_32:4,OPAQUE_64:8};
+var gpuCtStatics=ctx.regEnum(_RP+"GpuFormat$ComponentType",Object.keys(GPU_CT_SIZES),{
+init(o,nm){o._byteSize=GPU_CT_SIZES[nm]|0;},
+methods:{byteSize(){return this._byteSize|0;}}});
+// name, component type, component count: GpuFormat's static initializer, in its order
+var GPU_FMT_DEFS=[
+["R8_UNORM","UNORM_8",1],["R8_SNORM","SNORM_8",1],["RG8_UNORM","UNORM_8",2],["RG8_SNORM","SNORM_8",2],
+["RGB8_UNORM","UNORM_8",3],["RGB8_SNORM","SNORM_8",3],["RGBA8_UNORM","UNORM_8",4],["RGBA8_SNORM","SNORM_8",4],
+["R16_UNORM","UNORM_16",1],["R16_SNORM","SNORM_16",1],["RG16_UNORM","UNORM_16",2],["RG16_SNORM","SNORM_16",2],
+["RGB16_UNORM","UNORM_16",3],["RGB16_SNORM","SNORM_16",3],["RGBA16_UNORM","UNORM_16",4],["RGBA16_SNORM","SNORM_16",4],
+["R8_UINT","UINT_8",1],["R8_SINT","SINT_8",1],["RG8_UINT","UINT_8",2],["RG8_SINT","SINT_8",2],
+["RGB8_UINT","UINT_8",3],["RGB8_SINT","SINT_8",3],["RGBA8_UINT","UINT_8",4],["RGBA8_SINT","SINT_8",4],
+["R16_UINT","UINT_16",1],["R16_SINT","SINT_16",1],["RG16_UINT","UINT_16",2],["RG16_SINT","SINT_16",2],
+["RGB16_UINT","UINT_16",3],["RGB16_SINT","SINT_16",3],["RGBA16_UINT","UINT_16",4],["RGBA16_SINT","SINT_16",4],
+["R32_UINT","UINT_32",1],["R32_SINT","SINT_32",1],["RG32_UINT","UINT_32",2],["RG32_SINT","SINT_32",2],
+["RGB32_UINT","UINT_32",3],["RGB32_SINT","SINT_32",3],["RGBA32_UINT","UINT_32",4],["RGBA32_SINT","SINT_32",4],
+["R16_FLOAT","FLOAT_16",1],["RG16_FLOAT","FLOAT_16",2],["RGB16_FLOAT","FLOAT_16",3],["RGBA16_FLOAT","FLOAT_16",4],
+["R32_FLOAT","FLOAT_32",1],["RG32_FLOAT","FLOAT_32",2],["RGB32_FLOAT","FLOAT_32",3],["RGBA32_FLOAT","FLOAT_32",4],
+["RGB10A2_UNORM","OPAQUE_32",1],["RGB10A2_UINT","OPAQUE_32",1],["RG11B10_FLOAT","OPAQUE_32",1],
+["D32_FLOAT","OPAQUE_32",1],["D32_FLOAT_S8_UINT","OPAQUE_64",1],["D24_UNORM_S8_UINT","OPAQUE_32",1],
+["D16_UNORM","OPAQUE_16",1],["S8_UINT","OPAQUE_8",1]];
+var gpuFmtDefByName=Object.create(null);
+for(var gfdi=0;gfdi<GPU_FMT_DEFS.length;gfdi++){gpuFmtDefByName[GPU_FMT_DEFS[gfdi][0]]=GPU_FMT_DEFS[gfdi];}
+function gpuFmtDepth(n){return n==="D32_FLOAT"||n==="D32_FLOAT_S8_UINT"||n==="D24_UNORM_S8_UINT"||n==="D16_UNORM";}
+function gpuFmtStencil(n){return n==="S8_UINT"||n==="D32_FLOAT_S8_UINT"||n==="D24_UNORM_S8_UINT";}
+var gpuFmtStatics=regRpEnum(_RP+"GpuFormat",GPU_FMT_DEFS.map(function(d){return d[0];}),{
+init(o,nm){var d=gpuFmtDefByName[nm];o._ctName=d?d[1]:"UNORM_8";o._compCount=d?d[2]:4;},
+methods:{
+componentType(){return gpuCtStatics[this._ctName]||null;},
+componentCount(){return this._compCount|0;},
+byteAlignment(){return GPU_CT_SIZES[this._ctName]|0;},
+blockSize(){return Math.imul(GPU_CT_SIZES[this._ctName]|0,this._compCount|0);},
+pixelSize(){return Math.imul(GPU_CT_SIZES[this._ctName]|0,this._compCount|0);},
+hasDepthAspect:_B(function(){return gpuFmtDepth(this._enumName);}),
+hasStencilAspect:_B(function(){return gpuFmtStencil(this._enumName);}),
+hasColorAspect:_B(function(){return!gpuFmtDepth(this._enumName)&&!gpuFmtStencil(this._enumName);})}});
+// Blaze3D TextureFormat names (aliased to GpuFormat) stay readable as statics, outside values()
+var GPU_FMT_LEGACY={RGBA8:"RGBA8_UNORM",RED8:"R8_UNORM",RED8I:"R8_SINT",DEPTH32:"D32_FLOAT"};
+for(var gflk in GPU_FMT_LEGACY){gpuFmtStatics[gflk]=gpuFmtStatics[GPU_FMT_LEGACY[gflk]];_SF(_RP+"GpuFormat",gflk,gpuFmtStatics[gflk]);}
 ctx.regAlias(_RP+"textures/TextureFormat",_RP+"GpuFormat");
 ctx.regAlias(_B3+"textures/TextureFormat",_RP+"GpuFormat");
 var addrModeStatics=regRpEnum(_RP+"textures/AddressMode",["REPEAT","CLAMP_TO_EDGE"]);
@@ -51519,10 +55589,73 @@ markTexRgbaDirty(dst,idx,idy,idx+cw,idy+ch);}},
 createFence(){return _O(_RP+"commands/GpuFence",{});},
 writeTimestamp:NOOP_FN}});
 ctx.regAlias(_B3+"systems/CommandEncoder",_RP+"commands/CommandEncoder");
+/*device-records-v1*/
+// Full record facades: a missing accessor soft-stubs to 0, and code that sizes atlases from
+// limits().maxTextureSizeForFormat() (Elementa's packer doubles from 0 forever) hangs on that.
+function devRec(obj,key,dflt){var v=obj[key];return v===undefined?dflt:v;}
+function devRecordStr(name,obj,keys,dflts){
+var parts=[];for(var i=0;i<keys.length;i++){parts.push(keys[i]+"="+String(devRec(obj,"_"+keys[i],dflts[i])));}
+return name+"["+parts.join(", ")+"]";}
+function devRecordHash(obj,keys,dflts){
+var h=0;for(var i=0;i<keys.length;i++){var v=devRec(obj,"_"+keys[i],dflts[i]);var e=typeof v==="boolean"?(v?1231:1237):(Number(v)|0);h=(Math.imul(h,31)+e)|0;}
+return h;}
+function devRecordEq(a,b,keys,dflts){
+if(a===b)return true;if(!b||b.__cls!==a.__cls)return false;
+for(var i=0;i<keys.length;i++){if(String(devRec(a,"_"+keys[i],dflts[i]))!==String(devRec(b,"_"+keys[i],dflts[i])))return false;}
+return true;}
+var DEV_LIMIT_KEYS=["maxAnisotropy","minUniformOffsetAlignment","maxTextureSize","maxMemoryAllocationSize","maxMultiDrawDirectInterleavedDrawCount","maxColorAttachments","maxDrawIndirectDrawCount"];
+var DEV_LIMIT_DFLT=[16,256,4096,268435456,1,8,1];
 _R(_RP+"device/DeviceLimits",{
-methods:{maxTextureSize(){return 4096;},uniformOffsetAlignment(){return 256;}}});
-_R(_RP+"device/DeviceFeatures",{methods:{wireframe:RET_FALSE,timestampQueries:RET_FALSE}});
-_R(_RP+"device/HintsAndWorkarounds",{});
+superName:_JL+"Record",
+recordComponents:[{name:"maxAnisotropy",descriptor:"I"},{name:"minUniformOffsetAlignment",descriptor:"I"},{name:"maxTextureSize",descriptor:"I"},{name:"maxMemoryAllocationSize",descriptor:"J"},{name:"maxMultiDrawDirectInterleavedDrawCount",descriptor:"I"},{name:"maxColorAttachments",descriptor:"I"},{name:"maxDrawIndirectDrawCount",descriptor:"I"}],
+methods:{
+"<init>"(a,u,t,m,md,c,di){this._maxAnisotropy=toInt(a);this._minUniformOffsetAlignment=toInt(u);this._maxTextureSize=toInt(t);this._maxMemoryAllocationSize=toNum(m);this._maxMultiDrawDirectInterleavedDrawCount=toInt(md);this._maxColorAttachments=toInt(c);this._maxDrawIndirectDrawCount=toInt(di);},
+maxAnisotropy(){return devRec(this,"_maxAnisotropy",16)|0;},
+minUniformOffsetAlignment(){return devRec(this,"_minUniformOffsetAlignment",256)|0;},
+uniformOffsetAlignment(){return devRec(this,"_minUniformOffsetAlignment",256)|0;},
+maxTextureSize(){return devRec(this,"_maxTextureSize",4096)|0;},
+maxMemoryAllocationSize(){return makeLong(ctx,devRec(this,"_maxMemoryAllocationSize",268435456));},
+maxMultiDrawDirectInterleavedDrawCount(){return devRec(this,"_maxMultiDrawDirectInterleavedDrawCount",1)|0;},
+maxColorAttachments(){return devRec(this,"_maxColorAttachments",8)|0;},
+maxDrawIndirectDrawCount(){return devRec(this,"_maxDrawIndirectDrawCount",1)|0;},
+// Vanilla: Integer.highestOneBit(min(maxTextureSize, (int)sqrt(maxMemoryAllocationSize / format.blockSize())))
+maxTextureSizeForFormat(fmt){
+var bs=4;
+if(fmt&&typeof fmt.blockSize==="function"){try{bs=toInt(fmt.blockSize())||4;}catch(_e){bs=4;}}
+var t=devRec(this,"_maxTextureSize",4096)|0;
+var m=Math.floor(Math.sqrt(Number(devRec(this,"_maxMemoryAllocationSize",268435456))/bs));
+var v=Math.min(t,m)|0;
+if(v<=0)return 0;
+return 1<<(31-Math.clz32(v));},
+toString(){return devRecordStr("DeviceLimits",this,DEV_LIMIT_KEYS,DEV_LIMIT_DFLT);},
+hashCode(){return devRecordHash(this,DEV_LIMIT_KEYS,DEV_LIMIT_DFLT);},
+equals(o){return devRecordEq(this,o,DEV_LIMIT_KEYS,DEV_LIMIT_DFLT);}}});
+var DEV_FEAT_KEYS=["wireframeFillMode","shaderDrawParameters","multiDrawDirectInterleaved","multiDrawDirectSeparate","multiDrawIndirect","drawIndirect","nonZeroFirstInstance","persistentMapping"];
+var DEV_FEAT_DFLT=[false,false,false,false,false,false,false,false];
+var devFeatMethods={
+"<init>"(){for(var i=0;i<DEV_FEAT_KEYS.length;i++){this["_"+DEV_FEAT_KEYS[i]]=toBool(arguments[i]);}},
+wireframe(){return!!devRec(this,"_wireframeFillMode",false);},
+timestampQueries:RET_FALSE,
+toString(){return devRecordStr("DeviceFeatures",this,DEV_FEAT_KEYS,DEV_FEAT_DFLT);},
+hashCode(){return devRecordHash(this,DEV_FEAT_KEYS,DEV_FEAT_DFLT);},
+equals(o){return devRecordEq(this,o,DEV_FEAT_KEYS,DEV_FEAT_DFLT);}};
+DEV_FEAT_KEYS.forEach(function(k){devFeatMethods[k]=function(){return!!devRec(this,"_"+k,false);};});
+_R(_RP+"device/DeviceFeatures",{
+superName:_JL+"Record",
+recordComponents:DEV_FEAT_KEYS.map(function(k){return{name:k,descriptor:"Z"};}),
+methods:devFeatMethods});
+var DEV_HINT_KEYS=["writeToBufferIsSlow","anisotropyHasKnownIssues","isExplicitDepthRequired","multiDrawIndirectHasKnownIssues"];
+var DEV_HINT_DFLT=[false,false,false,false];
+var devHintMethods={
+"<init>"(){for(var i=0;i<DEV_HINT_KEYS.length;i++){this["_"+DEV_HINT_KEYS[i]]=toBool(arguments[i]);}},
+toString(){return devRecordStr("HintsAndWorkarounds",this,DEV_HINT_KEYS,DEV_HINT_DFLT);},
+hashCode(){return devRecordHash(this,DEV_HINT_KEYS,DEV_HINT_DFLT);},
+equals(o){return devRecordEq(this,o,DEV_HINT_KEYS,DEV_HINT_DFLT);}};
+DEV_HINT_KEYS.forEach(function(k){devHintMethods[k]=function(){return!!devRec(this,"_"+k,false);};});
+_R(_RP+"device/HintsAndWorkarounds",{
+superName:_JL+"Record",
+recordComponents:DEV_HINT_KEYS.map(function(k){return{name:k,descriptor:"Z"};}),
+methods:devHintMethods});
 var devTypeStatics=regRpEnum(_RP+"device/DeviceType",["DISCRETE_GPU","INTEGRATED_GPU","VIRTUAL_GPU","CPU","OTHER"]);
 var deviceInfoSingleton=_O(_RP+"device/DeviceInfo",{});
 _R(_RP+"device/DeviceInfo",{
@@ -52077,7 +56210,19 @@ var dssDefault=_O(_RP+"pipeline/DepthStencilState",{_op:cmpOpStatics.GREATER_THA
 dssStatics.DEFAULT=dssDefault;_SF(_RP+"pipeline/DepthStencilState","DEFAULT",dssDefault);
 regRpEnum(_RP+"pipeline/UniformType",["COMBINED_IMAGE_SAMPLER","UNIFORM_BUFFER","TEXEL_BUFFER"]);
 regRpEnum(_RP+"pipeline/PolygonMode",["FILL","WIREFRAME"]);
-regRpEnum(_RP+"pipeline/ShaderType",["VERTEX","FRAGMENT"]);
+var shaderTypeList=[];
+ctx.regEnum(_RP+"pipeline/ShaderType",["VERTEX","FRAGMENT"],{
+list:shaderTypeList,
+init(o,nm){o._stName=nm==="VERTEX"?"vertex":"fragment";o._stExt=nm==="VERTEX"?".vsh":".fsh";},
+methods:{
+getName(){return this._stName;},
+idConverter(){return _O(_MRES+"FileToIdConverter",{_prefix:"shaders",_ext:this._stExt});}},
+staticMethods:{
+byLocation(id){
+if(id==null){throw rt.makeException(_JL+"NullPointerException","Cannot invoke \"net.minecraft.resources.Identifier.getPath()\" because \"location\" is null");}
+var pth=String(rt.invokeVirtual(id,"getPath","()Ljava/lang/String;",[]));
+for(var sti=0;sti<shaderTypeList.length;sti++){if(pth.endsWith(shaderTypeList[sti]._stExt)){return shaderTypeList[sti];}}
+return null;}}});
 _R(_RP+"pipeline/BindGroupLayout$UniformDescription",{
 methods:{
 "<init>"(n,t,f){this._name=toJsStr(n);this._type=t;this._fmt=f||null;},
@@ -52569,50 +56714,33 @@ if(bo+20<=byteLen){
 dv.setFloat32(bo+12,v.u,true);dv.setFloat32(bo+16,v.v,true);}
 if(bo+24<=byteLen){
 dv.setInt32(bo+20,argbToAbgr(v.color),true);}}
-Object.defineProperty(bb,"_ab",{value:u8.buffer,writable:true,configurable:true,enumerable:true});
-Object.defineProperty(bb,"_u8",{value:u8,writable:true,configurable:true,enumerable:true});
-Object.defineProperty(bb,"_dv",{value:dv,writable:true,configurable:true,enumerable:true});
+bb._mem=rt._buffers.memory(u8.buffer);
 bb._lazyVerts=false;
-return bb;}
-var lazyVertBbProto=Object.create(ctx.getProto(_JN+"ByteBuffer"));
-Object.defineProperties(lazyVertBbProto,{
-_u8:{configurable:true,enumerable:true,get(){return materializeLazyVertBb(this)._u8;},set(v){Object.defineProperty(this,"_u8",{value:v,writable:true,configurable:true,enumerable:true});}},
-_dv:{configurable:true,enumerable:true,get(){return materializeLazyVertBb(this)._dv;},set(v){Object.defineProperty(this,"_dv",{value:v,writable:true,configurable:true,enumerable:true});}},
-_ab:{configurable:true,enumerable:true,get(){return materializeLazyVertBb(this)._ab;},set(v){Object.defineProperty(this,"_ab",{value:v,writable:true,configurable:true,enumerable:true});}}});
+return bb._mem;}
+var lazyVertBbProto=Object.create(rt._buffers.classes[0].prototype);
+Object.defineProperty(lazyVertBbProto,"_mem",{configurable:true,get(){return materializeLazyVertBb(this);},
+set(v){Object.defineProperty(this,"_mem",{value:v,writable:true,configurable:true,enumerable:true});}});
 function makeLazyVertBb(verts,format,topo,stride){
 var byteLen=verts.length*stride;
-if(!ctx._hasMixinFieldInits||ctx._mixinInitChainCache[_JN+"ByteBuffer"]===null){
 var bb=Object.create(lazyVertBbProto);
-bb.__cls=_JN+"ByteBuffer";
-bb.__class=_JN+"ByteBuffer";
-bb.$class=_JN+"ByteBuffer";
-bb._byteOffset=0;
-bb._elemBytes=1;
+bb.__cls=rt._buffers.className(0,1,true,false);
+bb._kind=0;
+bb._how=1;
+bb._at=0;
 bb._cap=byteLen;
 bb._pos=0;
 bb._limit=byteLen;
 bb._mark=-1;
 bb._le=true;
-bb._direct=true;
 bb._ro=false;
 bb._arr=null;
 bb._arrOff=0;
-bb._onWrite=null;
 bb._verts=verts;
 bb._format=format;
 bb._topo=topo;
 bb._stride=stride;
 bb._lazyVerts=true;
 return bb;}
-var eager=ctx.makeByteBufferFromU8(new Uint8Array(0),true,true);
-eager._verts=verts;
-eager._format=format;
-eager._topo=topo;
-eager._stride=stride;
-eager._cap=byteLen;
-eager._limit=byteLen;
-materializeLazyVertBb(eager);
-return eager;}
 var bufferBuilderMethods=Object.assign({},vcMethods,{
 "<init>"(bbb,topo,fmt){
 this._bbb=bbb;this._topo=topo||primTopoStatics.QUADS;this._format=fmt||dvfStatics.POSITION_TEX_COLOR;
@@ -53352,6 +57480,8 @@ var rShape=meta.renderShape?String(meta.renderShape):(isFluid?"INVISIBLE":"MODEL
 return _O(_MBS+"BlockState",{
 _block:blk,
 _stateId:meta.stateId|0,
+_nativeSid:(typeof meta.stateId==="number"&&meta.stateId>0)?(meta.stateId|0):0,
+_npropStr:typeof meta.props==="string"?meta.props:undefined,
 _air:false,
 _fluid:isFluid,
 _water:isWater,
@@ -53462,7 +57592,18 @@ var bid=String((this._block&&this._block._id)||"");
 return/(?:plank|wood|log|wool|leaves|fence|door|bookshelf|crafting_table|chest|barrel|hay|banner|bed|carpet|vine|scaffolding|bamboo|beehive|bee_nest|lectern|composter|loom|cartography|fletching|smithing|sign|campfire|tnt)/.test(bid)&&!/(?:crimson|warped|iron|copper|stone|brick|nether|obsidian|ender|soul|metal|oxidized|weathered|exposed)/.test(bid);}),
 hasBlockEntity:RET_FALSE,
 useShapeForLightOcclusion:RET_FALSE,
-getDestroySpeed(){return Math.fround(1.0);},
+getDestroySpeed(){
+var b=this._block,bp=b&&b._props;
+if(bp&&typeof bp._destroyTime==="number"){return Math.fround(bp._destroyTime);}
+return Math.fround(blockStateMethods.isAir.call(this)?0:1.0);},
+// Vanilla Block.getDestroyProgress: speed -1 never breaks; otherwise the player's dig speed over the
+// block's, divided by 30 with the right tool and 100 without.
+getDestroyProgress(player,level,pos){
+var ds=toNum(rt.invokeVirtual(this,"getDestroySpeed","(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F",[level,pos]));
+if(ds===-1){return 0;}
+var correct=player?toBool(rt.invokeVirtual(player,"hasCorrectToolForDrops","(Lnet/minecraft/world/level/block/state/BlockState;)Z",[this])):true;
+var ps=player?toNum(rt.invokeVirtual(player,"getDestroySpeed","(Lnet/minecraft/world/level/block/state/BlockState;)F",[this])):1;
+return Math.fround(Math.fround(ps/ds)/(correct?30:100));},
 getCollisionShape(){return _O(_MP+"shapes/VoxelShape",{_empty:blockStateMethods.isAir.call(this)||!!this._fluid});},
 getShape(){return _O(_MP+"shapes/VoxelShape",{_empty:blockStateMethods.isAir.call(this)});},
 getVisualShape(){return _O(_MP+"shapes/VoxelShape",{_empty:blockStateMethods.isAir.call(this)||!!this._fluid});},
@@ -53485,7 +57626,7 @@ getBlockHolder(){
 var blk=this._block||airBlockRef;
 if(blk&&typeof blk.builtInRegistryHolder==="function"){return blk.builtInRegistryHolder();}
 var bid=(blk&&blk._id)||"minecraft:air";
-return _O(_MO+"Holder$Reference",{_key:makeResourceKey("minecraft:block",bid),_val:blk});},
+return ctx.internHolderRef({_key:makeResourceKey("minecraft:block",bid),_val:blk});},
 typeHolder(){return blockStateMethods.getBlockHolder.call(this);},
 useWithoutItem(lvl,plr,hit){
 var blk=this._block;
@@ -53806,7 +57947,7 @@ _dryFoliageColor:(dryFoliage!==undefined?dryFoliage:0x7b5334)&0xffffff,
 _waterColor:(water!==undefined?water:0x3f76e4)&0xffffff,
 _temperature:temp!==undefined?temp:0.8,
 _downfall:downfall!==undefined?downfall:0.4});
-holder=_O(_MO+"Holder$Reference",{
+holder=ctx.internHolderRef({
 _key:makeResKeyW("minecraft:worldgen/biome",key),
 _val:bObj});
 worldCache.biomeHolderById[key]=holder;
@@ -53916,7 +58057,7 @@ getAverageWaterColor(lvl,pos){
 var h=getBiomeHolderAt(pos?pos.x:0,pos?pos.y:64,pos?pos.z:0);
 return(h&&h._val&&h._val._waterColor!==undefined?h._val._waterColor:0x3f76e4)|0;}}});
 _R(_MW+"clock/WorldClock",{methods:{"<init>":NOOP_FN}});
-var overworldClockHolder=_O(_MO+"Holder$Reference",{_key:makeResKeyW("minecraft:world_clock","minecraft:overworld"),_val:_O(_MW+"clock/WorldClock",{_id:"minecraft:overworld"})});
+var overworldClockHolder=ctx.internHolderRef({_key:makeResKeyW("minecraft:world_clock","minecraft:overworld"),_val:_O(_MW+"clock/WorldClock",{_id:"minecraft:overworld"})});
 _R(_MW+"clock/ClockManager",{
 isInterface:true,
 methods:{
@@ -53926,8 +58067,116 @@ addTicks(_h,dt){ctx._clockTotalTicks=(ctx._clockTotalTicks!==undefined?ctx._cloc
 setPaused(_h,p){ctx._clockPaused=toBool(p);},
 isPaused:_B(function(){return!!ctx._clockPaused;})}});
 _R(_MW+"attribute/EnvironmentAttribute",{methods:{defaultValue(){return this._def!==undefined?this._def:(this._default!==undefined?this._default:null);}}});
+// Vanilla 26.3's EnvironmentAttributes (EnvironmentAttributes.<clinit>): registry id, value kind, default.
+var ENV_ATTR_TABLE={
+FOG_COLOR:["minecraft:visual/fog_color","v3","0"],
+FOG_START_DISTANCE:["minecraft:visual/fog_start_distance","f","0"],
+FOG_END_DISTANCE:["minecraft:visual/fog_end_distance","f","1024"],
+SKY_FOG_END_DISTANCE:["minecraft:visual/sky_fog_end_distance","f","512"],
+CLOUD_FOG_END_DISTANCE:["minecraft:visual/cloud_fog_end_distance","f","2048"],
+WATER_FOG_COLOR:["minecraft:visual/water_fog_color","v3","-16448205"],
+WATER_FOG_START_DISTANCE:["minecraft:visual/water_fog_start_distance","f","-8"],
+WATER_FOG_END_DISTANCE:["minecraft:visual/water_fog_end_distance","f","96"],
+SKY_COLOR:["minecraft:visual/sky_color","v3","0"],
+SUNRISE_SUNSET_COLOR:["minecraft:visual/sunrise_sunset_color","v4","0"],
+CLOUD_COLOR:["minecraft:visual/cloud_color","v4","0"],
+CLOUD_HEIGHT:["minecraft:visual/cloud_height","f","192.33"],
+SUN_ANGLE:["minecraft:visual/sun_angle","f","0"],
+MOON_ANGLE:["minecraft:visual/moon_angle","f","0"],
+STAR_ANGLE:["minecraft:visual/star_angle","f","0"],
+MOON_PHASE:["minecraft:visual/moon_phase","e:net/minecraft/world/level/MoonPhase","FULL_MOON"],
+STAR_BRIGHTNESS:["minecraft:visual/star_brightness","f","0"],
+BLOCK_LIGHT_TINT:["minecraft:visual/block_light_tint","v3","-10100"],
+SKY_LIGHT_COLOR:["minecraft:visual/sky_light_color","v3","-1"],
+SKY_LIGHT_FACTOR:["minecraft:visual/sky_light_factor","f","1"],
+NIGHT_VISION_COLOR:["minecraft:visual/night_vision_color","v3","-6710887"],
+AMBIENT_LIGHT_COLOR:["minecraft:visual/ambient_light_color","v3","-16777216"],
+DEFAULT_DRIPSTONE_PARTICLE:["minecraft:visual/default_dripstone_particle","s:net/minecraft/core/particles/ParticleTypes","DRIPPING_DRIPSTONE_WATER"],
+AMBIENT_PARTICLES:["minecraft:visual/ambient_particles","l",""],
+BACKGROUND_MUSIC:["minecraft:audio/background_music","s:net/minecraft/world/attribute/BackgroundMusic","EMPTY"],
+MUSIC_VOLUME:["minecraft:audio/music_volume","f","1"],
+AMBIENT_SOUNDS:["minecraft:audio/ambient_sounds","s:net/minecraft/world/attribute/AmbientSounds","EMPTY"],
+FIREFLY_BUSH_SOUNDS:["minecraft:audio/firefly_bush_sounds","b","0"],
+SKY_LIGHT_LEVEL:["minecraft:gameplay/sky_light_level","f","15"],
+CAN_START_RAID:["minecraft:gameplay/can_start_raid","b","1"],
+WATER_EVAPORATES:["minecraft:gameplay/water_evaporates","b","0"],
+BED_RULE:["minecraft:gameplay/bed_rule","s:net/minecraft/world/attribute/BedRule","CAN_SLEEP_WHEN_DARK"],
+STRAW_BED_RULE:["minecraft:gameplay/straw_bed_rule","s:net/minecraft/world/attribute/BedRule","DESTROY_ON_LEAVE"],
+RESPAWN_ANCHOR_WORKS:["minecraft:gameplay/respawn_anchor_works","b","0"],
+NETHER_PORTAL_SPAWNS_PIGLINS:["minecraft:gameplay/nether_portal_spawns_piglin","b","0"],
+FAST_LAVA:["minecraft:gameplay/fast_lava","b","0"],
+INCREASED_FIRE_BURNOUT:["minecraft:gameplay/increased_fire_burnout","b","0"],
+EYEBLOSSOM_OPEN:["minecraft:gameplay/eyeblossom_open","e:net/minecraft/util/TriState","DEFAULT"],
+TURTLE_EGG_HATCH_CHANCE:["minecraft:gameplay/turtle_egg_hatch_chance","f","0.002"],
+PIGLINS_ZOMBIFY:["minecraft:gameplay/piglins_zombify","b","1"],
+SNOW_GOLEM_MELTS:["minecraft:gameplay/snow_golem_melts","b","0"],
+CREAKING_ACTIVE:["minecraft:gameplay/creaking_active","b","0"],
+SURFACE_SLIME_SPAWN_CHANCE:["minecraft:gameplay/surface_slime_spawn_chance","f","0"],
+CAT_WAKING_UP_GIFT_CHANCE:["minecraft:gameplay/cat_waking_up_gift_chance","f","0"],
+BEES_STAY_IN_HIVE:["minecraft:gameplay/bees_stay_in_hive","b","0"],
+MONSTERS_BURN:["minecraft:gameplay/monsters_burn","b","0"],
+CAN_PILLAGER_PATROL_SPAWN:["minecraft:gameplay/can_pillager_patrol_spawn","b","1"],
+NATURAL_MOB_SPAWNS:["minecraft:gameplay/natural_mob_spawns","m",""],
+CREATURE_WORLD_GEN_SPAWN_PROBABILITY:["minecraft:gameplay/creature_world_gen_spawn_probability","f","0.1"],
+VILLAGER_ACTIVITY:["minecraft:gameplay/villager_activity","s:net/minecraft/world/entity/schedule/Activity","IDLE"],
+BABY_VILLAGER_ACTIVITY:["minecraft:gameplay/baby_villager_activity","s:net/minecraft/world/entity/schedule/Activity","IDLE"]};
+function envF32(bits){var dv=new DataView(new ArrayBuffer(4));dv.setInt32(0,bits|0);return dv.getFloat32(0);}
+function envRgbVec(c,withAlpha){
+c=c|0;
+var r=Math.fround(((c>>16)&255)/255),g=Math.fround(((c>>8)&255)/255),b=Math.fround((c&255)/255);
+return withAlpha?_O(_OJ+"Vector4f",{x:r,y:g,z:b,w:Math.fround(((c>>>24)&255)/255)}):_O(_OJ+"Vector3f",{x:r,y:g,z:b});}
+function envStaticConst(owner,name){
+var od=_ND[owner];
+if(od&&od.statics&&od.statics[name]!=null){return od.statics[name];}
+var desc=owner===_MO+"particles/ParticleTypes"?"L"+_MO+"particles/SimpleParticleType;":"L"+owner+";";
+try{var v=rt.getStatic(owner,name,desc);return v===undefined?null:v;}catch(_eEs){return null;}}
+function envAttrDefaultFor(kind,raw){
+if(kind==="f"){return boxJvmValueForDesc(ctx,rt,Math.fround(Number(raw)),"F");}
+if(kind==="b"){return boxJvmValueForDesc(ctx,rt,raw==="1","Z");}
+if(kind==="v3"){return envRgbVec(Number(raw),false);}
+if(kind==="v4"){return envRgbVec(Number(raw),true);}
+if(kind==="l"){return makeJavaList(ctx,[]);}
+if(kind==="m"){return emptyMobSpawnSettings;}
+if(kind.indexOf("e:")===0){return ctx._optEnumConst(kind.slice(2),raw);}
+if(kind.indexOf("s:")===0){return envStaticConst(kind.slice(2),raw);}
+return null;}
+// The engine's own EnvironmentAttributeSystem answers for the loaded client level (timelines, dimension and
+// biome layers); one reading per attribute and position per tick, as the vanilla system caches per tick.
+function envAttrLive(attr,pos){
+if(!attr||!attr._id||!attr._kind){return undefined;}
+var k=attr._kind;
+if(k!=="f"&&k!=="b"&&k!=="v3"&&k!=="v4"&&k.indexOf("e:")!==0){return undefined;}
+var em=null;try{em=ctx.eagler();}catch(_eEm){em=null;}
+if(!em||typeof em.getOption!=="function"){return undefined;}
+var spec=attr._id;
+if(pos&&typeof pos==="object"){
+var px=pos.x,py=pos.y,pz=pos.z;
+if(typeof px==="function"){try{px=pos.x();py=pos.y();pz=pos.z();}catch(_eEp){return undefined;}}
+spec+="@"+Number(px)+","+Number(py)+","+Number(pz);}
+var tick=ctx.lastTickNumber|0;
+var cache=ctx._envAttrCache;
+if(!cache||ctx._envAttrCacheTick!==tick){cache=ctx._envAttrCache=new Map();ctx._envAttrCacheTick=tick;}
+if(cache.has(spec)){return cache.get(spec);}
+var tag=null;
+try{tag=em.getOption("envattr:"+spec);}catch(_eEo){tag=null;}
+var out;
+if(typeof tag!=="string"||tag.length<3){out=undefined;}
+else if(tag.charAt(0)==="f"){out=boxJvmValueForDesc(ctx,rt,envF32(parseInt(tag.slice(2),10)),"F");}
+else if(tag.charAt(0)==="b"){out=boxJvmValueForDesc(ctx,rt,tag.charAt(2)==="1","Z");}
+else if(tag.indexOf("v3:")===0||tag.indexOf("v4:")===0){
+var parts=tag.slice(3).split(",");
+var fx=envF32(parseInt(parts[0],10)),fy=envF32(parseInt(parts[1],10)),fz=envF32(parseInt(parts[2],10));
+out=tag.charAt(1)==="4"?_O(_OJ+"Vector4f",{x:fx,y:fy,z:fz,w:envF32(parseInt(parts[3],10))}):_O(_OJ+"Vector3f",{x:fx,y:fy,z:fz});}
+else if(tag.indexOf("e:")===0&&k.indexOf("e:")===0){var ev=ctx._optEnumConst(k.slice(2),tag.slice(2));out=ev==null?undefined:ev;}
+else{out=undefined;}
+cache.set(spec,out);
+return out;}
 ctx.setDynamicStaticFields(_MW+"attribute/EnvironmentAttributes",function(prop){
 var nm=String(prop);
+var row=Object.prototype.hasOwnProperty.call(ENV_ATTR_TABLE,nm)?ENV_ATTR_TABLE[nm]:null;
+if(row){
+var dv=envAttrDefaultFor(row[1],row[2]);
+return _O(_MW+"attribute/EnvironmentAttribute",{_name:nm,_id:row[0],_kind:row[1],_def:dv,_default:dv});}
 var defVal=null;
 if(nm==="NATURAL_MOB_SPAWNS"){defVal=emptyMobSpawnSettings;}
 else if(nm==="SKY_LIGHT_FACTOR"||nm==="SUN_BRIGHTNESS"){defVal=boxJvmValueForDesc(ctx,rt,1.0,"F");}
@@ -54050,12 +58299,23 @@ addTimelineLayer:RET_THIS,
 addTimeBasedLayer:RET_THIS,
 addPositionalLayer:RET_THIS,
 build(){return _O(_MW+"attribute/EnvironmentAttributeSystem",{});}}});
+function envAttrDefault(attr){
+if(!attr){return null;}
+if(attr._def!==undefined){return attr._def;}
+return attr.defaultValue!==undefined&&typeof attr.defaultValue!=="function"?attr.defaultValue:null;}
 _R(_MW+"attribute/EnvironmentAttributeSystem",{
 interfaces:[_MW+"attribute/EnvironmentAttributeReader"],
 methods:{
 invalidateTickCache:NOOP_FN,
-getDimensionValue(attr){return attr&&attr._def!==undefined?attr._def:null;},
-getValue(attr){return attr&&attr._def!==undefined?attr._def:null;}},
+getDimensionValue(attr){var lv=envAttrLive(attr,null);return lv!==undefined?lv:envAttrDefault(attr);},
+// (attribute, pos[, interpolator]) or (LootContext, attribute)
+getValue(a,b){
+var isAttr=a&&(a._def!==undefined||a.defaultValue!==undefined);
+var attr=isAttr?a:b;
+var pos=isAttr?b:null;
+if(pos&&pos.__cls&&pos.__cls.indexOf("BlockPos")>=0){pos={x:Number(pos.x)+0.5,y:Number(pos.y)+0.5,z:Number(pos.z)+0.5};}
+var lv=envAttrLive(attr,pos);
+return lv!==undefined?lv:envAttrDefault(attr);}},
 staticMethods:{
 builder(){return _O(_MW+"attribute/EnvironmentAttributeSystem$Builder",{});}}});
 var emptyTimelinesHolderSet=_O(_MO+"HolderSet$Direct",{_arr:[]});
@@ -54071,6 +58331,7 @@ hasCeiling(){return!!getWorldMetaLive().hasCeiling;},
 coordinateScale(){return getWorldMetaLive().coordinateScale||1.0;},
 ambientLight(){return Math.fround(getWorldMetaLive().ambientLight||0.0);},
 ultraWarm(){return getWorldMetaLive().dimension.indexOf("nether")>=0;},
+hasEndFlashes(){return getWorldMetaLive().dimension.indexOf("the_end")>=0;},
 natural(){return getWorldMetaLive().dimension.indexOf("overworld")>=0;},
 attributes(){return emptyEnvAttrMap;},
 timelines(){return emptyTimelinesHolderSet;},
@@ -54107,24 +58368,40 @@ function getCurrentDimTypeHolder(){
 var dim=getWorldMetaLive().dimension||"minecraft:overworld";
 var key=dim.indexOf("nether")>=0?bdtStatics.NETHER:(dim.indexOf("end")>=0?bdtStatics.END:bdtStatics.OVERWORLD);
 if(!worldCache._dimHolder||worldCache._dimHolder._key!==key){
-worldCache._dimHolder=_O(_MO+"Holder$Reference",{_key:key,_val:dimTypeSingleton});}
+worldCache._dimHolder=ctx.internHolderRef({_key:key,_val:dimTypeSingleton});}
 return worldCache._dimHolder;}
 var csStatics={};
 var allHeightmapsSet=_O(_JU+"LinkedHashSet",{_arr:hmTypeList.slice()});
+var csList=[];
+var csIdx=function(s){if(s===null||s===undefined){throw rt.makeException(_JL+"NullPointerException","Cannot read field \"index\" because \"status\" is null");}return s._index|0;};
 _R(_ML+"chunk/status/ChunkStatus",{
 statics:csStatics,
 methods:{
 heightmapsAfter(){return allHeightmapsSet;},
-getName(){return this._name||"FULL";},
+getName(){return this._id||"full";},
+toString(){return "minecraft:"+(this._id||"full");},
 getIndex(){return this._index|0;},
-isOrAfter:RET_TRUE,
-isOrBefore:RET_TRUE}});
-["EMPTY","STRUCTURE_STARTS","BIOMES","NOISE","SURFACE","CARVERS","FEATURES","LIGHT","SPAWN","FULL"].forEach(function(nm,idx){
-var o=_O(_ML+"chunk/status/ChunkStatus",{_name:nm,_index:idx});
+getParent(){return this._parent||this;},
+getChunkType(){var ct=_ND[_ML+"chunk/status/ChunkType"];var st=ct&&ct.statics;if(!st&&rt){try{return rt.getStatic(_ML+"chunk/status/ChunkType",this._id==="full"?"LEVELCHUNK":"PROTOCHUNK","L"+_ML+"chunk/status/ChunkType;");}catch(_eCt){return null;}}return st?(this._id==="full"?st.LEVELCHUNK:st.PROTOCHUNK)||null:null;},
+isOrAfter:_B(function(o){return(this._index|0)>=csIdx(o);}),
+isAfter:_B(function(o){return(this._index|0)>csIdx(o);}),
+isOrBefore:_B(function(o){return(this._index|0)<=csIdx(o);}),
+isBefore:_B(function(o){return(this._index|0)<csIdx(o);})},
+staticMethods:{
+getStatusList(){return makeJavaList(ctx,csList.slice());},
+byName(n){var s=toJsStr(n);var i=s.indexOf(":");var path=i>=0?s.slice(i+1):s;for(var bi=0;bi<csList.length;bi++){if(csList[bi]._id===path){return csList[bi];}}return csStatics.EMPTY;},
+max(a,b2){return csIdx(a)>csIdx(b2)?a:b2;}}});
+_SF(_ML+"chunk/status/ChunkStatus","MAX_STRUCTURE_DISTANCE",8);
+["EMPTY","STRUCTURE_STARTS","STRUCTURE_REFERENCES","BIOMES","TERRAIN","FEATURES","INITIALIZE_LIGHT","LIGHT","SPAWN","FULL"].forEach(function(nm,idx){
+var o=_O(_ML+"chunk/status/ChunkStatus",{_name:nm,_id:nm.toLowerCase(),_index:idx,_parent:idx>0?csList[idx-1]:null});
+if(!o._parent){o._parent=o;}
+csList.push(o);
 csStatics[nm]=o;_SF(_ML+"chunk/status/ChunkStatus",nm,o);});
 _R(_ML+"chunk/PalettedContainer",{
+interfaces:[_ML+"chunk/PalettedContainerRO",_ML+"chunk/PaletteResize"],
 methods:{
 get(lx,ly,lz){
+if(this._biomeSection){return this._biomeSection.getNoiseBiome(lx,ly,lz);}
 if(this._section){return this._section.getBlockState(lx,ly,lz);}
 return airBlockState;},
 maybeHas:RET_TRUE}});
@@ -54162,7 +58439,7 @@ getFluidState(lx,ly,lz){return this.getBlockState(lx,ly,lz).getFluidState();},
 getNoiseBiome(qx,qy,qz){
 return getBiomeHolderAtQuart(this._cx|0,this._sy|0,this._cz|0,toInt(qx)&3,toInt(qy)&3,toInt(qz)&3);},
 getStates(){return this._pal||(this._pal=_O(_ML+"chunk/PalettedContainer",{_section:this}));},
-getBiomes(){return this._bPal||(this._bPal=_O(_ML+"chunk/PalettedContainer",{}));}}});
+getBiomes(){return this._bPal||(this._bPal=_O(_ML+"chunk/PalettedContainer",{_biomeSection:this}));}}});
 function ensureChunkSurface(chunk){
 if(chunk._surfLoaded){return chunk._surf;}
 chunk._surfLoaded=true;
@@ -54366,8 +58643,7 @@ set(v){this._pos=v;}},
 gameEventListenerRegistrySections:{
 get(){
 if(!this._gelSections){
-if(typeof ctx.materializeLazy==="function"){ctx.materializeLazy(_FU+"ints/Int2ObjectOpenHashMap");}
-this._gelSections=_ND[_FU+"ints/Int2ObjectOpenHashMap"]?_O(_FU+"ints/Int2ObjectOpenHashMap",{_entries:[]}):makeJavaMap(ctx);}
+this._gelSections=ctx._fuNew(_FU+"ints/Int2ObjectOpenHashMap",{_entries:[]})||makeJavaMap(ctx);}
 return this._gelSections;},
 set(v){this._gelSections=v;}}},
 methods:chunkAccessMethods});
@@ -54779,6 +59055,13 @@ getName(){return this._name||"";},
 getColor(){
 var cf=_ND[_M+"ChatFormatting"];
 return(cf&&cf.statics&&cf.statics.RESET)||null;},
+"getColor()Ljava/util/Optional;"(){
+var c=this._color;
+if(!c||typeof c!=="object"){return optEmptyOf(ctx);}
+if(c.__cls===_MW+"scores/TeamColor"){return optOfVal(ctx,c);}
+var tcDef=_ND[_MW+"scores/TeamColor"];
+var tc=(tcDef&&tcDef.statics&&c._enumName&&_HOP.call(tcDef.statics,c._enumName))?tcDef.statics[c._enumName]:null;
+return tc?optOfVal(ctx,tc):optEmptyOf(ctx);},
 getPlayerPrefix(){return makeComponentLiteral(ctx,this._prefix||"");},
 getPlayerSuffix(){return makeComponentLiteral(ctx,this._suffix||"");},
 formatNameForTeam(comp){return comp||makeComponentLiteral(ctx,"");},
@@ -54798,6 +59081,7 @@ setSeeFriendlyInvisibles(b){this._seeInvis=toBool(b);},
 canSeeFriendlyInvisibles:_B(function(){return this._seeInvis!==false;}),
 setColor(c){this._color=(c&&typeof c.orElse==="function")?c.orElse(null):c;},
 getColor(){if(this._color){return this._color;}var cf=_ND[_M+"ChatFormatting"];return(cf&&cf.statics&&cf.statics.RESET)||null;},
+"getColor()Ljava/util/Optional;"(){return _ND[_MW+"scores/Team"].methods["getColor()Ljava/util/Optional;"].call(this);},
 setCollisionRule(r){this._collisionRule=r||null;},
 getCollisionRule(){return this._collisionRule||null;},
 setNameTagVisibility(v){this._nameTagVis=v||null;},
@@ -54959,6 +59243,20 @@ var upgradedLevelMethods=Object.assign({},prevLevelDef?prevLevelDef.methods:{},{
 isClientSide(){return this.isClientSide!==undefined?!!this.isClientSide:(ctx._envSide!=="SERVER");},
 "isClientSide()Z"(){return(this.isClientSide!==undefined?!!this.isClientSide:(ctx._envSide!=="SERVER"))?1:0;},
 clip(clipCtx){return clipLevelImpl(this,clipCtx);},
+clipWithInteractionOverride(from,to,pos,shape,state){
+if(!shape||typeof shape.clip!=="function"){return null;}
+var hit=shape.clip(from,to,pos);
+if(hit&&state&&typeof state.getInteractionShape==="function"&&from){
+try{
+var ish=state.getInteractionShape(this,pos);
+var hit2=ish&&typeof ish.clip==="function"?ish.clip(from,to,pos):null;
+if(hit2&&typeof hit2.getLocation==="function"&&typeof hit.getLocation==="function"&&typeof hit.withDirection==="function"){
+var cfx=toNum(from.x),cfy=toNum(from.y),cfz=toNum(from.z);
+var l1=hit.getLocation(),l2=hit2.getLocation();
+var d1=(toNum(l1.x)-cfx)*(toNum(l1.x)-cfx)+(toNum(l1.y)-cfy)*(toNum(l1.y)-cfy)+(toNum(l1.z)-cfz)*(toNum(l1.z)-cfz);
+var d2=(toNum(l2.x)-cfx)*(toNum(l2.x)-cfx)+(toNum(l2.y)-cfy)*(toNum(l2.y)-cfy)+(toNum(l2.z)-cfz)*(toNum(l2.z)-cfz);
+if(d2<d1){return hit.withDirection(hit2.getDirection());}}}catch(_eCio){}}
+return hit;},
 addParticle(){spawnParticleLive(arguments);},
 addAlwaysVisibleParticle(){spawnParticleLive(arguments);},
 getPlayerByUUID(uuid){
@@ -55147,6 +59445,12 @@ dimension:{get(){return upgradedLevelMethods.dimension.call(this);}}},
 methods:Object.assign({},upgradedLevelMethods,{
 getBiomeManager(){return this._biomeMgr||(this._biomeMgr=_O(_ML+"biome/BiomeManager",{biomeZoomSeed:SMALL_BIGINTS[1]}));},
 getDefaultClockTime(){var w=ctx.getGameState(false).world;return makeLong(ctx,w?(w.clockTime!=null?w.clockTime:(w.gameTime!=null?w.gameTime:6000)):6000);},
+getOverworldClockTime(){var w=ctx.getGameState(false).world;return makeLong(ctx,w?(w.clockTime!=null?w.clockTime:(w.gameTime!=null?w.gameTime:6000)):6000);},
+holderLookup(rk){
+var ra=typeof this.registryAccess==="function"?this.registryAccess():null;
+return ra&&typeof ra.lookupOrThrow==="function"?ra.lookupOrThrow(rk):null;},
+endFlashState(){return null;},
+environmentAttributes(){return ctx._envAttrSystem||(ctx._envAttrSystem=_O(_MW+"attribute/EnvironmentAttributeSystem",{}));},
 setBlock:_B(function(pos,state,flags){return!!(pos&&state);}),
 setBlockAndUpdate:_B(function(pos,state){return!!(pos&&state);}),
 removeBlock:_B(function(pos){return!!pos;}),
@@ -55237,6 +59541,15 @@ var ro=r&&(r.owner||r.cls);
 if(ro&&!ro.isNative){return Math.max(40,toInt(rt.invokeVirtual(self,"getRowWidth","()I",[])));}}catch(_eRw){logHookErrorOnce(ctx,"AbstractSelectionList.getRowWidth",self.__cls,_eRw);}finally{self._inGetRowWidth=false;}}
 return Math.min(310,Math.max(120,(widgetGetW(self)||260)-24));}
 function selListGetEntries(self){return self._entries||(self._entries=[]);}
+// AbstractSelectionList.children is one live list for the widget's whole life: children(), an
+// @Accessor("children") and the entry methods all see the same entries, so the backing array is
+// only ever changed in place.
+function selListLiveChildren(self){
+var es=selListGetEntries(self);
+var l=self._childrenList;
+if(!l){l=makeJavaList(ctx,null);self._childrenList=l;}
+if(l._arr!==es){l._arr=es;l._items=es;}
+return l;}
 function selListEntryHeight(self,e){
 if(!e){return(self.itemHeight|0)>0?(self.itemHeight|0):24;}
 if(!e._inGetH&&rt&&typeof rt.invokeVirtual==="function"&&e.__cls&&e.__cls!==_MGC+"AbstractSelectionList$Entry"&&e.__cls!==_MGC+"ObjectSelectionList$Entry"&&e.__cls!==_MGC+"ContainerObjectSelectionList$Entry"){
@@ -55400,11 +59713,13 @@ var arr=selListGetEntries(this),i=arr.indexOf(e);
 if(i>=0){arr.splice(i,1);selListClampScroll(this);return true;}
 return false;},
 removeEntryFromTop(e){return selListMethods.removeEntry.call(this,e);},
-clearEntries(){this._entries=[];this._scroll=0;this._selected=null;},
+clearEntries(){selListGetEntries(this).length=0;this._scroll=0;this._selected=null;},
 replaceEntries(col){
-this._entries=collectIterable(col,rt);
+var src=collectIterable(col,rt).slice(),es=selListGetEntries(this);
+es.length=0;
+for(var ri=0;ri<src.length;ri++){es.push(src[ri]);}
 selListClampScroll(this);},
-children(){return makeJavaList(ctx,selListGetEntries(this));},
+children(){return selListLiveChildren(this);},
 getEntry(i){return selListGetEntries(this)[toInt(i)]||null;},
 getSelected(){return this._selected||null;},
 setSelected(e){this._selected=e||null;},
@@ -55619,6 +59934,8 @@ return!!(rc.called&&toBool(rc.value));}
 return false;}};
 _R(_MGC+"AbstractSelectionList",{
 superName:_MGC+"AbstractWidget",
+fields:{children:{get(){return selListLiveChildren(this);}}},
+fieldDescriptors:{children:"Ljava/util/List;"},
 statics:{
 SCROLLER_SPRITE:parseIdentifier("minecraft:widget/scroller"),
 SCROLLER_BACKGROUND_SPRITE:parseIdentifier("minecraft:widget/scroller_background"),
@@ -55770,7 +60087,7 @@ return _ND[_JUC+"CompletableFuture"].staticMethods.completedFuture(null);}}});
 function getResourceManagerObj(){
 if(!ctx._resMgrSingleton){ctx._resMgrSingleton=_O(_MS+"packs/resources/ReloadableResourceManager",{});}
 return ctx._resMgrSingleton;}
-function runResourceReloadListeners(ctx0){
+function runResourceReloadListeners(ctx0,onlyPackType){
 var list=ctx0._reloadListeners;
 if(!list||list.length===0){return;}
 var rm=getResourceManagerObj();
@@ -55795,11 +60112,11 @@ return!!(own&&!own.isNative);};
 var driveFuture=function(cf){
 if(!cf||typeof cf!=="object"){return;}
 try{
-if(typeof cf.join==="function"){cf.join();}
-else if(rt&&typeof rt.invokeVirtual==="function"){rt.invokeVirtual(cf,"join","()Ljava/lang/Object;",[]);}}catch(_eCf){}};
+if(rt&&typeof rt.invokeVirtual==="function"){rt.invokeVirtual(cf,"join","()Ljava/lang/Object;",[]);}}catch(_eCf){}};
 for(var i=0;i<list.length;i++){
 var entry=list[i];
 if(!entry||!entry.listener||entry.ran){continue;}
+if(onlyPackType&&entry.packType!==onlyPackType){continue;}
 entry.ran=true;
 var l=entry.listener;
 try{
@@ -55842,10 +60159,18 @@ return(rm&&rm.statics&&rm.statics.INSTANCE)||null;}
 function ensureDcpRefMap(obj){
 if(obj._jmap){return obj._jmap;}
 var r2o=_FU+"objects/Reference2ObjectOpenHashMap";
-if(!_ND[r2o]&&rt&&typeof rt.loadClass==="function"){rt.loadClass(r2o);}
 var initEnts=Array.isArray(obj._rawPairs)?obj._rawPairs.slice():[];
+if(ctx._fuIsReal(r2o)){
+obj._jmap=ctx._fuNew(r2o);
+for(var ri=0;ri<initEnts.length;ri++){if(initEnts[ri]){dcpMapPut(obj._jmap,initEnts[ri][0],initEnts[ri][1]);}}
+return obj._jmap;}
+if(!_ND[r2o]&&rt&&typeof rt.loadClass==="function"){rt.loadClass(r2o);}
 obj._jmap=_O(r2o,{_entries:initEnts,_identity:true});
 return obj._jmap;}
+function dcpMapPut(m,k,v){
+if(!m){return;}
+if(isBytecodeObj(rt,m)){rt.invokeInterface(m,_JU+"Map","put","(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",[k,v]);}
+else if(typeof m.put==="function"){m.put(k,v);}}
 function dcpSetRawPair(obj,type,rawVal){
 if(!obj._rawPairs){obj._rawPairs=[];}
 for(var i=0;i<obj._rawPairs.length;i++){
@@ -55865,26 +60190,29 @@ var k=String((type&&type._id)||type);
 var raw=(val===null||val===undefined)?dcpRemovedSentinel():val;
 this._map[k]=raw;
 dcpSetRawPair(this,type,raw);
-if(this._jmap&&typeof this._jmap.put==="function"){this._jmap.put(type,raw);}
+if(this._jmap){dcpMapPut(this._jmap,type,raw);}
 return this;},
 remove(type){
 if(!this._map){this._map=Object.create(null);}
 var rem=dcpRemovedSentinel();
 this._map[String((type&&type._id)||type)]=rem;
 dcpSetRawPair(this,type,rem);
-if(this._jmap&&typeof this._jmap.put==="function"){this._jmap.put(type,rem);}
+if(this._jmap){dcpMapPut(this._jmap,type,rem);}
 return this;},
 build(){
 var cp=Object.assign(Object.create(null),this._map||{});
 var rem=dcpRemovedSentinel();
 var rp=Array.isArray(this._rawPairs)?this._rawPairs.slice():null;
 var jm=null;
-if(this._jmap&&Array.isArray(this._jmap._entries)&&this._jmap._entries.length){
+var jPairs=this._jmap?mapPairsAny(rt,this._jmap):[];
+if(jPairs.length){
 var r2o=_FU+"objects/Reference2ObjectOpenHashMap";
+if(isBytecodeObj(rt,this._jmap)){jm=ctx._fuNew(r2o,null,"(Ljava/util/Map;)V",[this._jmap]);}
+else{
 if(!_ND[r2o]&&rt&&typeof rt.loadClass==="function"){rt.loadClass(r2o);}
-jm=_O(r2o,{_entries:this._jmap._entries.slice(),_identity:true});
-for(var ei=0;ei<jm._entries.length;ei++){
-var ent=jm._entries[ei],ek=ent&&ent[0],ev=ent&&ent[1];
+jm=_O(r2o,{_entries:this._jmap._entries.slice(),_identity:true});}
+for(var ei=0;ei<jPairs.length;ei++){
+var ent=jPairs[ei],ek=ent&&ent[0],ev=ent&&ent[1];
 var ks=String((ek&&ek._id)||ek);
 if(ev&&ev.__cls===_JU+"Optional"){cp[ks]=ev._val!==undefined?ev._val:rem;}
 else{cp[ks]=ev;}}}
@@ -56066,7 +60394,7 @@ _R(_M+"SharedConstants",{
 statics:{IS_RUNNING_IN_IDE:0,SNAPSHOT:0,CHECK_DATA_FIXER_SCHEMA:0,WORLD_VERSION:4800,CURRENT_VERSION:builtInWorldVersion,ILLEGAL_FILE_CHARACTERS:illegalFileChars},
 staticMethods:{
 getCurrentVersion(){return builtInWorldVersion;},
-getProtocolVersion(){return 775;},
+getProtocolVersion(){return 777;},
 debugFlag:RET_FALSE,
 tryDetectVersion:NOOP_FN}});
 _SF(_M+"SharedConstants","ILLEGAL_FILE_CHARACTERS",illegalFileChars);
@@ -56162,9 +60490,17 @@ if(sid){if(sid.indexOf(":")<0){sid="minecraft:"+sid;}if(!set[sid]){set[sid]=true
 return hs.length?_O(_MI+"crafting/Ingredient",{_holders:hs,_ids:ids,_idSet:set}):emptyIngredient;},
 ofStacks(){return _ND[_MI+"crafting/Ingredient"].staticMethods.of.apply(null,arguments);}}});
 _SF(_MI+"crafting/Ingredient","EMPTY",emptyIngredient);
+// Cube(texU, texV, minX, minY, minZ, width, height, depth, growX, growY, growZ, mirror, texW, texH, visibleFaces):
+// the bounds exclude the grow, as in vanilla.
+function initModelCube(c,x,y,z,w,h,d){
+c.minX=Math.fround(toNum(x||0));c.minY=Math.fround(toNum(y||0));c.minZ=Math.fround(toNum(z||0));
+c.maxX=Math.fround(c.minX+toNum(w||0));c.maxY=Math.fround(c.minY+toNum(h||0));c.maxZ=Math.fround(c.minZ+toNum(d||0));
+return c;}
 _R(_MCLM+"geom/ModelPart$Cube",{
 fields:{minX:0,minY:0,minZ:0,maxX:0,maxY:0,maxZ:0},
-methods:{"<init>":NOOP_FN}});
+methods:{
+"<init>"(u,v,x,y,z,w,h,d){initModelCube(this,x,y,z,w,h,d);},
+compile:NOOP_FN}});
 _R(_MCLM+"geom/ModelPart",{
 fields:{
 cubes:{get(){return this._cubes||(this._cubes=makeJavaList(ctx,[]));},set(v){this._cubes=v;}},
@@ -56198,6 +60534,7 @@ var es=(mp._children&&typeof ctx._mapEntries==="function")?ctx._mapEntries(mp._c
 for(var i=0;i<es.length;i++){visit(Array.isArray(es[i])?es[i][1]:es[i]._val);}}
 visit(this);
 return _O(_JU+"stream/Stream",{_arr:out});},
+"getAllParts()Ljava/util/List;"(){var s=this.getAllParts();return makeJavaList(ctx,(s&&Array.isArray(s._arr))?s._arr:[]);},
 resetPose(){this.x=0;this.y=0;this.z=0;this.xRot=0;this.yRot=0;this.zRot=0;this.xScale=1;this.yScale=1;this.zScale=1;}}});
 var cubeDeformNone=_O(_MCLM+"geom/builders/CubeDeformation",{growX:0,growY:0,growZ:0});
 _R(_MCLM+"geom/builders/CubeDeformation",{
@@ -56222,17 +60559,63 @@ offset(x,y,z){return makePartPose(x,y,z,0,0,0,1,1,1);},
 rotation(xr,yr,zr){return makePartPose(0,0,0,xr,yr,zr,1,1,1);},
 offsetAndRotation(x,y,z,xr,yr,zr){return makePartPose(x,y,z,xr,yr,zr,1,1,1);}}});
 _SF(_MCLM+"geom/PartPose","ZERO",partPoseZero);
+// CubeDefinition (a builder's box) bakes into ModelPart$Cube for a texture size, as in vanilla.
+function makeCubeDefinition(comment,u,v,ox,oy,oz,dx,dy,dz,grow,mirror,su,sv,faces){
+return _O(_MCLM+"geom/builders/CubeDefinition",{
+comment:comment==null?null:toJsStr(comment),
+_u:Math.fround(toNum(u||0)),_v:Math.fround(toNum(v||0)),
+_ox:Math.fround(toNum(ox||0)),_oy:Math.fround(toNum(oy||0)),_oz:Math.fround(toNum(oz||0)),
+_dx:Math.fround(toNum(dx||0)),_dy:Math.fround(toNum(dy||0)),_dz:Math.fround(toNum(dz||0)),
+grow:grow||cubeDeformNone,mirror:mirror?1:0,
+_su:Math.fround(su===undefined?1:toNum(su)),_sv:Math.fround(sv===undefined?1:toNum(sv)),
+visibleFaces:faces||null});}
+// Field values are built with the real constructors (UVPair comes from the class pack, Vector3f is JOML).
+function newByCtor(cn,desc,args,fallback){
+try{var o=rt.newInstance(cn);rt.invokeSpecial(o,cn,"<init>",desc,args);return o;}catch(_eCtor){return _O(cn,fallback);}}
+_R(_MCLM+"geom/builders/CubeDefinition",{
+fields:{
+origin:{get(){return this._origin||(this._origin=newByCtor("org/joml/Vector3f","(FFF)V",[this._ox,this._oy,this._oz],{x:this._ox,y:this._oy,z:this._oz}));}},
+dimensions:{get(){return this._dims||(this._dims=newByCtor("org/joml/Vector3f","(FFF)V",[this._dx,this._dy,this._dz],{x:this._dx,y:this._dy,z:this._dz}));}},
+texCoord:{get(){return this._texCoord||(this._texCoord=newByCtor(_MCLM+"geom/builders/UVPair","(FF)V",[this._u,this._v],{u:this._u,v:this._v}));}},
+texScale:{get(){return this._texScale||(this._texScale=newByCtor(_MCLM+"geom/builders/UVPair","(FF)V",[this._su,this._sv],{u:this._su,v:this._sv}));}}},
+methods:{
+"<init>"(comment,u,v,ox,oy,oz,dx,dy,dz,grow,mirror,su,sv,faces){
+var c=makeCubeDefinition(comment,u,v,ox,oy,oz,dx,dy,dz,grow,toBool(mirror),su,sv,faces);
+var ks=Object.keys(c);
+for(var i=0;i<ks.length;i++){if(ks[i].charAt(0)==="_"||ks[i]==="comment"||ks[i]==="grow"||ks[i]==="mirror"||ks[i]==="visibleFaces"){this[ks[i]]=c[ks[i]];}}},
+bake(tw,th){
+return initModelCube(_O(_MCLM+"geom/ModelPart$Cube",{}),this._ox,this._oy,this._oz,this._dx,this._dy,this._dz);}}});
+function bakeCubeList(cubes,tw,th){
+var out=[];
+for(var i=0;i<cubes.length;i++){
+var c=cubes[i];
+out.push(c&&getClassNameOf(c)===_MCLM+"geom/builders/CubeDefinition"&&typeof c.bake==="function"?c.bake(tw,th):c);}
+return out;}
 _R(_MCLM+"geom/builders/CubeListBuilder",{
 methods:{
 "<init>"(){this._cubes=[];this._xTex=0;this._yTex=0;this._mirror=false;},
 texOffs(u,v){this._xTex=toInt(u);this._yTex=toInt(v);return this;},
 mirror(m){this._mirror=arguments.length>=1?toBool(m):true;return this;},
+// Every vanilla overload: [comment,] x, y, z, w, h, d, then nothing, a CubeDeformation [+ texU, texV for
+// the commented int form | + texScaleU, texScaleV], texU/texV ints (commented form), a mirror flag, or
+// a set of visible faces.
 addBox(){
 if(!this._cubes){this._cubes=[];}
-var off=(typeof arguments[0]==="string")?1:0;
-var ox=toNum(arguments[off]||0),oy=toNum(arguments[off+1]||0),oz=toNum(arguments[off+2]||0);
-var dx=toNum(arguments[off+3]||0),dy=toNum(arguments[off+4]||0),dz=toNum(arguments[off+5]||0);
-this._cubes.push(_O(_MCLM+"geom/ModelPart$Cube",{minX:Math.fround(ox),minY:Math.fround(oy),minZ:Math.fround(oz),maxX:Math.fround(ox+dx),maxY:Math.fround(oy+dy),maxZ:Math.fround(oz+dz)}));
+var a=arguments;
+var comment=null,off=0;
+if(typeof a[0]==="string"||(a[0]&&typeof a[0]==="object"&&a[0].__cls===_JL+"String")){comment=a[0];off=1;}
+var ox=a[off],oy=a[off+1],oz=a[off+2],dx=a[off+3],dy=a[off+4],dz=a[off+5];
+var rest=Array.prototype.slice.call(a,off+6);
+var grow=cubeDeformNone,mirror=this._mirror,u=this._xTex,v=this._yTex,su=1,sv=1,faces=null;
+var k=0;
+if(rest.length>k&&rest[k]&&typeof rest[k]==="object"&&rest[k].growX!==undefined){grow=rest[k];k++;}
+if(comment!==null&&rest.length>=k+2&&typeof rest[k]==="number"&&typeof rest[k+1]==="number"){u=rest[k];v=rest[k+1];k+=2;}
+else if(comment===null&&k===1&&rest.length>=3){su=rest[1];sv=rest[2];k+=2;}
+if(rest.length>k){
+var last=rest[k];
+if(typeof last==="boolean"||(comment===null&&k===0&&rest.length===1&&typeof last==="number")){mirror=toBool(last);}
+else if(last&&typeof last==="object"){faces=last;}}
+this._cubes.push(makeCubeDefinition(comment,u,v,ox,oy,oz,dx,dy,dz,grow,mirror,su,sv,faces));
 return this;},
 getCubes(){return makeJavaList(ctx,(this._cubes||[]).slice());}},
 staticMethods:{create(){return _O(_MCLM+"geom/builders/CubeListBuilder",{_cubes:[],_xTex:0,_yTex:0,_mirror:false});}}});
@@ -56272,7 +60655,7 @@ for(var i=0;i<ks.length;i++){
 if(ch[ks[i]]&&typeof ch[ks[i]].bake==="function"){cMap.put(ks[i],ch[ks[i]].bake(tw,th));}}
 var p=this._pose||partPoseZero;
 return _O(_MCLM+"geom/ModelPart",{
-_cubes:makeJavaList(ctx,(this._cubes||[]).slice()),_children:cMap,
+_cubes:makeJavaList(ctx,bakeCubeList(this._cubes||[],tw,th)),_children:cMap,
 x:Math.fround(p.x||0),y:Math.fround(p.y||0),z:Math.fround(p.z||0),
 xRot:Math.fround(p.xRot||0),yRot:Math.fround(p.yRot||0),zRot:Math.fround(p.zRot||0),
 xScale:Math.fround(p.xScale!==undefined?p.xScale:1),yScale:Math.fround(p.yScale!==undefined?p.yScale:1),zScale:Math.fround(p.zScale!==undefined?p.zScale:1),
@@ -56339,8 +60722,7 @@ renderText:NOOP_FN,renderImage:NOOP_FN,extractText:NOOP_FN,extractImage:NOOP_FN}
 var _vibFreqMap=null;
 function getOrCreateVibFreqMap(){
 if(_vibFreqMap){return _vibFreqMap;}
-if(typeof ctx._materializeFastUtil==="function"){ctx._materializeFastUtil(_FU+"objects/Reference2IntOpenHashMap");}
-_vibFreqMap=_ND[_FU+"objects/Reference2IntOpenHashMap"]?_O(_FU+"objects/Reference2IntOpenHashMap",{_entries:[],_identity:true}):makeJavaMap(ctx);
+_vibFreqMap=ctx._fuNew(_FU+"objects/Reference2IntOpenHashMap",{_entries:[],_identity:true})||makeJavaMap(ctx);
 return _vibFreqMap;}
 _R(_ML+"gameevent/vibrations/VibrationSystem",{isInterface:true,statics:{}});
 var _vibDesc={get:getOrCreateVibFreqMap,enumerable:true,configurable:true};
@@ -56534,7 +60916,7 @@ textColor(){
 var rgb=_HOP.call(tcRgbMap,this._enumName)?tcRgbMap[this._enumName]:16777215;
 var tcDef=_ND[_MN+"chat/TextColor"];
 if(tcDef&&tcDef.staticMethods&&typeof tcDef.staticMethods.fromRgb==="function"){return tcDef.staticMethods.fromRgb(rgb|0);}
-return _O(_MN+"chat/TextColor",{_rgb:rgb|0});},
+return _O(_MN+"chat/TextColor",{_val:rgb|0});},
 getColor(){return _HOP.call(tcRgbMap,this._enumName)?tcRgbMap[this._enumName]:16777215;}}});
 if(_ND[_ME+"Entity"]&&_ND[_ME+"Entity"].methods){
 var entSpawnFn=function(){
@@ -56763,6 +61145,7 @@ getWidth(){return this.width|0;},"getWidth()D"(){return this.width|0;},
 getHeight(){return this.height|0;},"getHeight()D"(){return this.height|0;},
 setSize(w,h){this.width=toInt(w);this.height=toInt(h);}}});
 rt.registerNativeClass("java/awt/Rectangle",{
+superName:"java/awt/geom/Rectangle2D",interfaces:["java/io/Serializable","java/lang/Cloneable"],
 methods:{
 setLocation(x,y){this.x=toInt(x);this.y=toInt(y);},
 "setLocation(II)V"(x,y){this.x=toInt(x);this.y=toInt(y);},
@@ -56853,6 +61236,14 @@ _SF(_MS+"packs/resources/ResourceMetadata","EMPTY",emptyResMeta);
 function makeResourceObj(u8,packId){
 var bytes=u8 instanceof Uint8Array?u8:new Uint8Array(u8||0);
 return _O(_MS+"packs/resources/Resource",{_bytes:bytes,_packId:packId||"webcraft"});}
+// A vanilla file listed by a resource manager, read when the mod opens it.
+function makeVanillaResourceObj(full){
+var res=_O(_MS+"packs/resources/Resource",{_packId:"vanilla"});
+var bytes=null;
+Object.defineProperty(res,"_bytes",{configurable:true,enumerable:true,
+get:function(){if(bytes===null){bytes=vanillaFileBytes(full)||new Uint8Array(0);}return bytes;},
+set:function(v){bytes=v;}});
+return res;}
 _R(_MS+"packs/resources/Resource",{
 methods:{
 sourcePackId(){return this._packId||"webcraft";},
@@ -56883,6 +61274,8 @@ for(var bpi=0;bpi<ctx._builtinPackRoots.length;bpi++){
 var bpRoot=ctx._builtinPackRoots[bpi];
 var bBp=readModRes(bpRoot+"assets/"+ns+"/"+path)||readModRes(bpRoot+"data/"+ns+"/"+path);
 if(bBp&&bBp.length>0){return bBp;}}}}
+var bVan=vanillaFileBytes("assets/"+ns+"/"+path)||vanillaFileBytes("data/"+ns+"/"+path);
+if(bVan){return bVan;}
 return null;}
 ctx._lookupResourceBytes=lookupResourceBytes;
 var resProviderMethods={
@@ -56904,6 +61297,19 @@ var u8=lookupResourceBytes(id);
 return makeJavaList(ctx,u8?[makeResourceObj(u8,"webcraft")]:[]);},
 listResources(prefix,filter){
 var map=makeJavaMap(ctx);
+var vPfx=String(toJsStr(prefix||"")).replace(/^\/+/,"");
+var vRoots=["assets/minecraft/","data/minecraft/"];
+for(var vri=0;vri<vRoots.length;vri++){
+var vAll=vanillaList(vRoots[vri]+vPfx);
+for(var vai=0;vai<vAll.length;vai++){
+var vId=parseIdW("minecraft:"+vAll[vai].slice(vRoots[vri].length));
+if(filter){
+try{
+var okV=typeof filter==="function"
+?!!filter(vId)
+:toBool(invokeJavaCallback(rt,filter,["isIncluded","test"],null,[vId]));
+if(!okV){continue;}}catch(_efV){}}
+map.put(vId,makeVanillaResourceObj(vAll[vai]));}}
 if(rt&&typeof rt._listModAssetPaths==="function"){
 var pfx=String(toJsStr(prefix||"")).replace(/^\/+/,"");
 var roots=["assets/","data/"];
@@ -57803,6 +62209,10 @@ info.cancellable=true;}else if(at===_SM+"injection/Coerce"){
 info.coerce=true;}}}
 out[i]=info;}
 return out;}
+var EFFECT_HOOK_OWNERS=Object.create(null);
+EFFECT_HOOK_OWNERS[_ME+"LivingEntity"]=true;EFFECT_HOOK_OWNERS[_ME+"player/Player"]=true;
+EFFECT_HOOK_OWNERS[_MS+"level/ServerPlayer"]=true;EFFECT_HOOK_OWNERS[_MC+"player/LocalPlayer"]=true;
+var EFFECT_HOOK_NAMES={effectAdd:1,effectRemove:1,effectClear:1,effectExpire:1};
 var MIXIN_HOOK_TABLE=(function buildMixinHookTable(){
 var tbl=Object.create(null);
 function add(classes,rules){
@@ -57817,7 +62227,10 @@ var r=Object.create(null);
 for(var i=0;i<names.length;i++){r[names[i]]=hook;}
 return r;}
 add(_MC+"Minecraft",Object.assign(
-mapAll(["<init>","run","method_1514"],"clientStarted"),
+mapAll(["<init>","run","method_1514","onGameLoadFinished","onResourceLoadFinished","loadCriticalShaders"],"clientStarted"),
+mapAll(["reloadResourcePacks","delayTextureReload"],"resourceReload"),
+mapAll(["disconnectFromWorld","disconnectWithSavingScreen","disconnectWithProgressScreen"],"worldLeave"),
+mapAll(["setScreenAndShow"],"screenChange"),
 mapAll(["tick","runTick","method_1574"],["tickStart","tickEnd"]),
 mapAll(["handleKeybinds"],"playerTick"),
 mapAll(["disconnect","clearClientLevel","exitWorldAndClose","stop","close","method_18096"],"worldLeave"),
@@ -57891,6 +62304,14 @@ _MR+"entity/player/AvatarRenderer"],mapAll(["submit","render","extractRenderStat
 add(_MR+"fog/FogRenderer",mapAll(["setupFog","computeFogColor"],"fogSetup"));
 add(_MR+"ScreenEffectRenderer",mapAll(["submit","renderScreenEffect"],"screenEffectRender"));
 add([_MC+"sounds/SoundManager",_MC+"sounds/SoundEngine"],mapAll(["play","playDelayed"],"soundPlay"));
+add(_MS+"level/ServerLevel",{playSeededSound:"soundPlay"});
+/*early-init-v1*/
+// Mods are loaded into a running game, so the launcher mains never run again. Injections into them
+// are "as early as possible" setup (platform singletons, crash handlers): they run once, right after
+// the batch's mixins attach and before its main/client entrypoints, on the side whose main it is.
+add([_MC+"main/Main",_MS+"Main"],mapAll(["main","run"],"earlyInit"));
+add(_MCM+"ClientLevel",mapAll(["playSeededSound","playLocalSound","playPlayerSound"],"soundPlay"));
+add(_MC+"player/LocalPlayer",{playSound:"soundPlay"});
 add([_MR+"LightmapRenderStateExtractor",_MRS+"LightmapRenderStateExtractor"],
 mapAll(["extract","updateLightTexture"],"gammaModifier"));
 add([_MC+"Options",_MC+"OptionInstance",_MR+"LightTexture",_M+"class_765"],Object.assign(
@@ -57944,7 +62365,11 @@ mapAll(["sendChat","method_44096"],"chatSend"),
 mapAll(["sendCommand"],"commandSend"),
 {die:"entityDeath",startRiding:"entityMount",removeVehicle:"entityDismount",interactOn:"entityInteract",
 attack:"clientLeftClick",getDestroySpeed:"blockBreakSpeed",restoreFrom:"playerClone",
-doCloseContainer:"containerClose",drop:"itemDrop",addEffect:"playerTick"},
+doCloseContainer:"containerClose",drop:"itemDrop"},
+mapAll(["addEffect","forceAddEffect","onEffectAdded","onEffectUpdated"],"effectAdd"),
+mapAll(["removeEffect","removeEffectNoUpdate","onEffectsRemoved"],"effectRemove"),
+mapAll(["removeAllEffects"],"effectClear"),
+mapAll(["tickEffects"],"playerTick"),
 mapAll(["hurtClient","hurtServer","hurt","causeFallDamage","actuallyHurt"],"entityHurt"),
 mapAll(["openMenu","openHorseInventory"],"containerOpen"),
 mapAll(["triggerDimensionChangeTriggers","teleport"],"playerChangeDimension")));
@@ -57972,6 +62397,7 @@ add(_MS+"level/ChunkMap",{"<init>":"serverStart",save:"chunkSave"});
 add(_ML+"chunk/storage/SerializableChunkData",{read:"chunkLoad"});
 add(_MS+"level/ServerPlayerGameMode",{destroyBlock:"blockBreak"});
 add(_MS+"players/PlayerList",{respawn:"playerRespawn",placeNewPlayer:"serverPlayerJoin",remove:"worldLeave"});
+add([_MS+"network/ServerGamePacketListenerImpl",_MS+"network/ServerCommonPacketListenerImpl"],{"<init>":"serverPlayerJoin"});
 add(_MS+"PlayerAdvancements",{award:"playerAdvancement"});
 add(_M+"commands/Commands",mapAll(["finishParsing","performCommand"],"commandExecute"));
 add(_ML+"entity/PersistentEntitySectionManager",{addEntity:"entityJoin"});
@@ -57981,6 +62407,18 @@ add(_ME+"npc/CatSpawner",{spawnCat:"entitySpawn"});
 add(_ML+"levelgen/PatrolSpawner",{spawnPatrolMember:"entitySpawn"});
 add(_ML+"levelgen/PhantomSpawner",{tick:"entitySpawn"});
 return tbl;})();
+// earlyInit/lateInit injections run once per mod batch: before the main entrypoints and after the
+// sided ones. The list is cleared afterwards so a later batch only runs its own.
+function runOnceInitHooks(rtArg,name){
+var c=(rtArg&&rtArg.__bridgeCtx)||activeBridgeCtx;
+var hr=c&&c.rt&&c.rt.hooks;
+if(!hr||typeof hr.get!=="function"){return 0;}
+var list=hr.get(name);
+if(!list||!list.length){return 0;}
+var n=list.length;
+try{fireHooks(c,name,{});}
+finally{list.length=0;}
+return n;}
 function resolveMixinHookName(canonicalTarget,methodName,atPos){
 var bag=MIXIN_HOOK_TABLE[canonicalTarget];
 if(!bag){return null;}
@@ -58005,6 +62443,85 @@ if(rx.test(keys[ki])){entry=bag[keys[ki]];break;}}}}}
 if(!entry){return null;}
 return Array.isArray(entry)?(tail?entry[1]:entry[0]):entry;}
 var MIXIN_CALLSITE_SKIP="__SKIP_INCOMPATIBLE_CALLSITE__";
+/*sound-callsite-v1*/
+// Sound mixins: the engine fires one soundPlay event per sound the player hears. In vanilla each
+// such sound passes exactly one client-side path (ClientLevel.playSeededSound for level/packet sounds,
+// LocalPlayer.playSound for the player's own, the entity overloads for entity-bound ones) and the
+// server path once for everything it broadcasts. A role per target keeps that per-path count.
+var SOUND_PACKET_OWNERS={};
+SOUND_PACKET_OWNERS[_MN+"protocol/game/ClientboundSoundPacket"]=1;
+SOUND_PACKET_OWNERS[_MN+"protocol/game/ClientboundSoundEntityPacket"]=1;
+SOUND_PACKET_OWNERS[_MCR+"sounds/EntityBoundSoundInstance"]=1;
+SOUND_PACKET_OWNERS[_MCR+"sounds/SimpleSoundInstance"]=1;
+function soundHookRole(canonicalTarget,methodSpec){
+var m=stripMethodSpec(methodSpec);
+var raw=String(methodSpec||"");
+var pi=raw.indexOf("(");
+var d=pi>=0?raw.slice(pi):"";
+if(canonicalTarget===_MC+"player/LocalPlayer"){return "player";}
+var isLevel=canonicalTarget===_MS+"level/ServerLevel"||canonicalTarget===_MCM+"ClientLevel"||canonicalTarget===_ML+"Level";
+if(!isLevel){return "";}
+if(m==="playLocalSound"||m==="playPlayerSound"){return "player";}
+if(m!=="playSeededSound"&&m!=="playSound"){return "";}
+if(!d){return canonicalTarget===_MS+"level/ServerLevel"?"server":"";}
+var ents=0,at=0,needle="Lnet/minecraft/world/entity/Entity;";
+while((at=d.indexOf(needle,at))>=0){ents++;at+=needle.length;}
+if(ents>=2){return "entity";}
+return canonicalTarget===_MS+"level/ServerLevel"?"server":"level";}
+function soundEventRole(ctx,ev){
+var snd=ev&&ev.sound;
+if(!snd||typeof snd!=="object"){return "level";}
+if(snd._webSndRole){return snd._webSndRole;}
+var role="level";
+if(ev.soundEntity){role="entity";}
+else{
+var src=snd._source;
+var srcName=src?String(src._enumName||src._name||""):"";
+if(snd._relative){role="player";}
+else if(srcName==="PLAYERS"){
+var pl=ctx.getGameState(false).player||{};
+var dx=toNum(snd._x)-toNum(pl.x||0),dy=toNum(snd._y)-toNum(pl.y||0),dz=toNum(snd._z)-toNum(pl.z||0);
+if(dx*dx+dy*dy+dz*dz<2.25){role="player";}}}
+snd._webSndRole=role;
+return role;}
+// One SoundEvent per played sound, shared by every handler of that sound (the event object
+// itself is reused across sounds, so nothing may be cached on it).
+function soundEventOf(ctx,ev){
+if(ev&&ev.soundEvent){return ev.soundEvent;}
+var snd=(ev&&ev.sound)||null;
+if(snd&&snd._webSndEvent){return snd._webSndEvent;}
+var se=ctx.makeObj(_M+"sounds/SoundEvent",{_id:(snd&&snd._id)||null});
+if(snd){snd._webSndEvent=se;}
+return se;}
+function soundRoleMatches(ctx,role,ev){
+var er=soundEventRole(ctx,ev);
+if(role==="server"){return er!=="entity";}
+return er===role;}
+function boxSoundArg(ctx,d,v){
+if(d==="F"){var fv=Math.fround(toNum(v));return ctx.makeObj(_JL+"Float",{_numValue:fv,value:fv});}
+if(d==="D"){var dv=toNum(v);return ctx.makeObj(_JL+"Double",{_numValue:dv,value:dv});}
+if(d==="J"){var lv=makeLong(ctx,v||0);return ctx.makeObj(_JL+"Long",{_numValue:lv,value:lv});}
+if(d==="I"){var iv=toInt(v);return ctx.makeObj(_JL+"Integer",{_numValue:iv,value:iv});}
+if(d==="Z"){var bd=ctx.nativeDefs[_JL+"Boolean"];return(bd&&bd.staticMethods&&typeof bd.staticMethods.valueOf==="function")?bd.staticMethods.valueOf(!!v):ctx.makeObj(_JL+"Boolean",{value:!!v});}
+return v;}
+function buildSoundCallArgs(ctx,desc,ev){
+var ps=parseJvmParamTypes(desc);
+var snd=(ev&&ev.sound)||null;
+var out=new Array(ps.length);
+var dI=0,fI=0,sndEv=null;
+for(var i=0;i<ps.length;i++){
+var p=ps[i];
+if(p==="D"){out[i]=boxSoundArg(ctx,"D",snd?(dI===0?snd._x:(dI===1?snd._y:snd._z)):0);dI++;}
+else if(p==="F"){out[i]=boxSoundArg(ctx,"F",snd?(fI===0?(snd._volume!=null?snd._volume:1):(fI===1?(snd._pitch!=null?snd._pitch:1):0)):1);fI++;}
+else if(p==="J"||p==="I"||p==="Z"){out[i]=boxSoundArg(ctx,p,0);}
+else if(p==="Lnet/minecraft/sounds/SoundSource;"){out[i]=(snd&&snd._source)||null;}
+else if(p==="Lnet/minecraft/sounds/SoundEvent;"||p==="Lnet/minecraft/core/Holder;"){
+if(!sndEv){sndEv=soundEventOf(ctx,ev);}
+out[i]=p==="Lnet/minecraft/core/Holder;"?ctx.makeObj(_MO+"Holder$Direct",{_val:sndEv}):sndEv;}
+else if(p==="Lnet/minecraft/world/entity/Entity;"||p==="Lnet/minecraft/world/entity/player/Player;"){
+out[i]=(ev&&ev.soundEntity)||getOrCreatePlayerInstance(ctx);}
+else{out[i]=null;}}
+return out;}
 function parseAtTargetMember(rawTarget){
 var s=String(rawTarget||"").trim();
 if(!s){return null;}
@@ -58024,6 +62541,25 @@ var m=stripMethodSpec(methodName);
 var atVal=(atSpec&&atSpec.value)?String(atSpec.value).toUpperCase():"HEAD";
 var atTarget=(atSpec&&atSpec.target)?parseAtTargetMember(atSpec.target):null;
 var atOrd=(atSpec&&typeof atSpec.ordinal==="number")?atSpec.ordinal:-1;
+/*engine-absent-callsites-v1*/
+// Vanilla methods whose inner calls never run for translated code: Bootstrap.wrapStreams swaps
+// System.out/err for logged streams, and translated mods keep the page console streams. Handlers that
+// wrap or cancel those calls (Yumi's BootstrapMixin) already have the outcome they want.
+if(canonicalTarget===_MS+"Bootstrap"&&m==="wrapStreams"&&atVal==="INVOKE"&&atTarget&&
+atTarget.owner===_JL+"System"&&(atTarget.name==="setOut"||atTarget.name==="setErr")){
+return{hookName:MIXIN_CALLSITE_SKIP,ordinal:-1,drawOnly:true};}
+/*effect-hooks-v1*/
+// Inner calls of the effect lifecycle (activeEffects lookups and clears, MobEffectInstance.tickServer)
+// run through the effect tracker: the Operation hands back what the vanilla call would have returned.
+if(atVal==="INVOKE"&&atTarget&&EFFECT_HOOK_OWNERS[canonicalTarget]){
+if((m==="addEffect"||m==="forceAddEffect")&&atTarget.owner===_JU+"Map"&&(atTarget.name==="get"||atTarget.name==="put")){
+return{hookName:"effectAdd",ordinal:atOrd};}
+if(m==="removeAllEffects"&&atTarget.owner===_JU+"Map"&&(atTarget.name==="clear"||atTarget.name==="values")){
+return{hookName:"effectClear",ordinal:atOrd};}
+if((m==="removeEffect"||m==="removeEffectNoUpdate")&&atTarget.owner===_JU+"Map"&&atTarget.name==="remove"){
+return{hookName:"effectRemove",ordinal:atOrd};}
+if(m==="tickEffects"&&atTarget.owner===_MW+"effect/MobEffectInstance"&&(atTarget.name==="tickServer"||atTarget.name==="tickClient")){
+return{hookName:"effectExpire",ordinal:atOrd};}}
 if(canonicalTarget===_MC+"MouseHandler"&&m==="turnPlayer"&&atVal==="INVOKE"&&atTarget){
 if((atTarget.owner===_MC+"player/LocalPlayer"||
 atTarget.owner===_ME+"Entity"||
@@ -58064,6 +62600,15 @@ if(annKind==="WrapOperation"&&
 return{hookName:"debugHudRender",ordinal:atOrd};}
 if(annKind==="ModifyArg"&&atTarget.owner===_MGC+"DebugScreenOverlay"&&atTarget.name==="extractLines"){
 return{hookName:"debugHudRender",ordinal:atOrd};}}
+if((canonicalTarget===_MG+"GuiGraphicsExtractor"||canonicalTarget===_MG+"GuiGraphics")&&m==="containsPointInScissor"&&
+annKind==="ModifyArgs"&&atVal==="INVOKE"&&atTarget&&/ScissorStack$/.test(atTarget.owner||"")&&atTarget.name==="containsPoint"){
+return{hookName:"scissorPointArgs",ordinal:atOrd};}
+// Gui reaches Screen.extractRenderStateWithTooltipAndSubtitles only while a screen is open: a handler
+// around that call (FancyMenu's overlay pass) is a screen-render hook, never a HUD one.
+if((canonicalTarget===_MG+"Gui"||canonicalTarget===_MG+"Hud"||canonicalTarget===_MR+"GameRenderer")&&(m==="extractRenderState"||m==="extract"||m==="render")&&atVal==="INVOKE"&&atTarget&&
+(atTarget.owner===_MGS+"Screen"||atTarget.owner===_M+"class_437")&&
+(atTarget.name==="extractRenderStateWithTooltipAndSubtitles"||atTarget.name==="renderWithTooltipAndSubtitles"||atTarget.name==="renderWithTooltip"||atTarget.name==="method_47413")){
+return{hookName:"screenRender",ordinal:atOrd};}
 if(canonicalTarget===_MR+"GameRenderer"&&
 m==="renderLevel"&&annKind==="WrapOperation"&&atVal==="INVOKE"&&atTarget&&
 atTarget.owner===_JU+"List"&&atTarget.name==="isEmpty"){
@@ -58072,15 +62617,28 @@ if(canonicalTarget===_M+"locale/Language"&&
 m==="loadFromJson"&&annKind==="ModifyArgs"&&atVal==="INVOKE"&&atTarget&&
 atTarget.owner===_JUF+"BiConsumer"&&atTarget.name==="accept"){
 return{hookName:"languageLoad",ordinal:atOrd};}
+if((canonicalTarget===_MS+"level/ServerLevel"||canonicalTarget===_MCM+"ClientLevel"||canonicalTarget===_ML+"Level"||canonicalTarget===_MC+"player/LocalPlayer")&&
+(m==="playSeededSound"||m==="playSound"||m==="playLocalSound"||m==="playPlayerSound")&&
+atVal==="INVOKE"&&atTarget&&
+(annKind==="ModifyArgs"||annKind==="ModifyArg"||annKind==="Inject"||annKind==="WrapWithCondition")&&
+(SOUND_PACKET_OWNERS[atTarget.owner]||((atTarget.owner===_MCM+"ClientLevel"||atTarget.owner===_ML+"Level")&&
+(atTarget.name==="playSound"||atTarget.name==="playLocalSound"||atTarget.name==="playSeededSound")))){
+return{hookName:"soundPlay",ordinal:-1,argsDesc:atTarget.desc||""};}
+/*server-level-put-v1*/
+// MinecraftServer.createLevels puts each ServerLevel it creates into the server's level map. Handlers on
+// that put (Iceberg's LevelEvents.LOAD) run once per level the engine's server creates, as it starts,
+// with the dimension key and the level as the call's arguments. The engine keeps its own map, so a
+// replaced argument is not stored.
+if(canonicalTarget===_MS+"MinecraftServer"&&m==="createLevels"&&atVal==="INVOKE"&&atTarget&&
+atTarget.owner===_JU+"Map"&&atTarget.name==="put"&&(annKind==="ModifyArg"||annKind==="ModifyArgs")){
+return{hookName:"serverLevelPut",ordinal:atOrd};}
 if(annKind==="ModifyArgs"){
 return{hookName:MIXIN_CALLSITE_SKIP,ordinal:-1};}
 if(annKind==="ModifyArg"&&atVal==="INVOKE"&&atTarget){
-if(atTarget.owner===_B3+"vertex/PoseStack"||
-atTarget.owner.indexOf("java/util/")===0||
-atTarget.owner===_MG+"GuiGraphicsExtractor"||
-atTarget.owner===_MG+"GuiGraphics"||
-atTarget.owner===_ME+"LivingEntity"){
-return{hookName:MIXIN_CALLSITE_SKIP,ordinal:-1};}}
+// Arguments of draw calls inside engine-drawn methods only change what the engine already draws natively.
+var drawOnly=atTarget.owner===_B3+"vertex/PoseStack"||atTarget.owner===_MG+"GuiGraphicsExtractor"||atTarget.owner===_MG+"GuiGraphics";
+if(drawOnly||atTarget.owner.indexOf("java/util/")===0||atTarget.owner===_ME+"LivingEntity"){
+return{hookName:MIXIN_CALLSITE_SKIP,ordinal:-1,drawOnly:drawOnly};}}
 if((annKind==="WrapOperation"||annKind==="WrapWithCondition"||annKind==="Redirect")&&(atVal==="INVOKE"||atVal==="FIELD")&&atTarget){
 if(atTarget.owner.indexOf("java/util/")===0||
 atTarget.owner.indexOf("java/lang/")===0||
@@ -58199,7 +62757,7 @@ return ctx._keyboardHandlerObj;}
 if(canonicalTarget===_MC+"MouseHandler"){
 if(!ctx._mouseHandlerObj){
 var mcM=getMinecraftInstance(ctx);
-ctx._mouseHandlerObj=ctx.makeObj(_MC+"MouseHandler",{minecraft:mcM,field_1779:mcM,xpos:0,ypos:0});}
+ctx._mouseHandlerObj=ctx.makeObj(_MC+"MouseHandler",{minecraft:mcM,field_1779:mcM});}
 return ctx._mouseHandlerObj;}
 if(canonicalTarget===_MG+"BundleMouseActions"){
 if(!ctx._bundleMouseActionsObj){
@@ -58213,6 +62771,7 @@ minecraft:mcLr,
 gameRenderer:mcLr.gameRenderer,
 entityRenderDispatcher:mcLr.entityRenderDispatcher,
 level:getLevelInstance(ctx),
+optionsRenderState:ctx._optionsRenderStateSingleton||(ctx._optionsRenderStateSingleton=ctx.makeObj(_MRS+"OptionsRenderState",{})),
 levelRenderState:ctx._levelRenderStateSingleton||(ctx._levelRenderStateSingleton=ctx.makeObj(_MRS+"level/LevelRenderState",{}))});}
 return ctx._levelRendererObj;}
 if(canonicalTarget===_MR+"LevelExtractor"||
@@ -58256,6 +62815,7 @@ canonicalTarget===_MS+"MinecraftServer"){
 if(!ctx._integratedServerObj){
 var mcSrv=getMinecraftInstance(ctx);
 ctx._integratedServerObj=ctx.makeObj(_MC+"server/IntegratedServer",{
+_srvState:ctx._serverFacadeState||"running",
 minecraft:mcSrv,
 client:mcSrv,
 storageSource:ctx._levelStorageAccessObj||(ctx._levelStorageAccessObj=ctx.makeObj(_ML+"storage/LevelStorageSource$LevelStorageAccess",{}))});}
@@ -58278,8 +62838,8 @@ if(canonicalTarget===_MS+"level/ChunkMap"){
 if(!ctx._chunkMapObj){
 ctx._chunkMapObj=ctx.makeObj(_MS+"level/ChunkMap",{
 level:resolveTargetLiveObject(ctx,_MS+"level/ServerLevel"),
-_vcm:ctx.makeObj(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]}),
-_ucm:ctx.makeObj(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]})});}
+_vcm:ctx._fuNew(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]})||makeJavaMap(ctx),
+_ucm:ctx._fuNew(_FU+"longs/Long2ObjectLinkedOpenHashMap",{_entries:[]})||makeJavaMap(ctx)});}
 return ctx._chunkMapObj;}
 if(canonicalTarget===_MS+"PlayerAdvancements"){
 if(!ctx._playerAdvObj){
@@ -58489,9 +63049,16 @@ MP_BLOCK_STATE=127,MP_USE_ON_CTX=128,MP_BLOCK_PLACE_CTX=129,MP_BLOCK_HIT=130,
 MP_PARTICLE_OPTS=131,MP_JSON_OBJ=132,MP_CHAT_BOUND=133,MP_PROTO_CHUNK=134,
 MP_EXPLOSION=135,MP_CLIENT_INFO=136,MP_SRV_GAME_PKT=137,MP_CONTAINER_MENU=138,
 MP_ITEM_ENTITY=139,MP_SERVER=140,MP_DIRECTION=141,MP_BLOCK_ENTITY=142,
-MP_LOGGER=143,MP_PLAYER_RENDER_STATE=144,MP_COMMON_LISTENER_COOKIE=145,MP_ENTITY_TYPE=146,MP_TOOLTIP_DISPLAY=147,MP_ADVANCEMENT_HOLDER=148,MP_CLIENT_TOOLTIP_LIST=149,MP_GAME_MODE=150,MP_GUI=151,MP_CLIENT_LANGUAGE=152,MP_CLIENT_INPUT=153,MP_CAMERA_TYPE=154,MP_CONNECTION=155,MP_COMBAT_TRACKER=156,MP_SERVER_LEVEL=157,MP_SPRITE_PREPS=158,MP_FLUID_STATE=159,MP_PLAYER_INFO=160,MP_UNBOUND_PROTOCOL=161,MP_PARSE_RESULTS=162,MP_CMD_SOURCE=163,MP_MOUSE_EVENT=164,MP_EQUIPMENT_SLOT=165,MP_INVENTORY=166,MP_OPTION_INSTANCE=167,MP_INTEGRATED_SERVER=168,MP_NOISE_GEN_SETTINGS=169,MP_HOLDER_GETTER=170,MP_REGISTRY_ACCESS=171,MP_ENTITY_EQUIPMENT=172,MP_PRINT_WRITER=173,MP_COMPLETABLE_FUTURE=174,MP_ABILITIES=175,MP_POSE_STACK=176,MP_SUBMIT_NODE=177,MP_MODEL_PART=178,MP_TOOLTIP_COMPONENT=179,MP_ENTITY_RENDERER_CTX=180,MP_GAME_PROFILE=181,MP_ENTITY=182,MP_ITEM_STACK_RENDER_STATE=183,MP_FOG_ENV=184,MP_FOG_TYPE=185,MP_SCORE_INFO=186,MP_FIRST_PERSON_RENDER_STATE=187,MP_SLOT=188;
+MP_LOGGER=143,MP_PLAYER_RENDER_STATE=144,MP_COMMON_LISTENER_COOKIE=145,MP_ENTITY_TYPE=146,MP_TOOLTIP_DISPLAY=147,MP_ADVANCEMENT_HOLDER=148,MP_CLIENT_TOOLTIP_LIST=149,MP_GAME_MODE=150,MP_GUI=151,MP_CLIENT_LANGUAGE=152,MP_CLIENT_INPUT=153,MP_CAMERA_TYPE=154,MP_CONNECTION=155,MP_COMBAT_TRACKER=156,MP_SERVER_LEVEL=157,MP_SPRITE_PREPS=158,MP_FLUID_STATE=159,MP_PLAYER_INFO=160,MP_UNBOUND_PROTOCOL=161,MP_PARSE_RESULTS=162,MP_CMD_SOURCE=163,MP_MOUSE_EVENT=164,MP_EQUIPMENT_SLOT=165,MP_INVENTORY=166,MP_OPTION_INSTANCE=167,MP_INTEGRATED_SERVER=168,MP_NOISE_GEN_SETTINGS=169,MP_HOLDER_GETTER=170,MP_REGISTRY_ACCESS=171,MP_ENTITY_EQUIPMENT=172,MP_PRINT_WRITER=173,MP_COMPLETABLE_FUTURE=174,MP_ABILITIES=175,MP_POSE_STACK=176,MP_SUBMIT_NODE=177,MP_MODEL_PART=178,MP_TOOLTIP_COMPONENT=179,MP_ENTITY_RENDERER_CTX=180,MP_GAME_PROFILE=181,MP_ENTITY=182,MP_ITEM_STACK_RENDER_STATE=183,MP_FOG_ENV=184,MP_FOG_TYPE=185,MP_SCORE_INFO=186,MP_FIRST_PERSON_RENDER_STATE=187,MP_SLOT=188,MP_SND_X=189,MP_SND_Y=190,MP_SND_Z=191,MP_SND_VOL=192,MP_SND_PITCH=193,MP_SND_SOURCE=194,MP_SND_EVENT=195,MP_SND_HOLDER=196,MP_EMPTY_ARGS=197,MP_TT_CTX=198,MP_TT_ADDER=199,MP_OPT_EMPTY=200,MP_COMP_GETTER=201,MP_JOPT_PARSER=202,MP_JOPT_SET=203,MP_SLP_KEY=204,MP_SLP_LEVEL=205;
+// Reference parameters no hook can supply are passed as null; counted per hook and type so the
+// parity harness can rank the gaps (Kotlin mods throw on a null non-null parameter).
+var MIXIN_NULL_PARAMS=Object.create(null);/*mp-ttctx-v1*/
+function noteNullMixinParam(hookName,p){
+var k=String(hookName)+"|"+String(p);
+MIXIN_NULL_PARAMS[k]=(MIXIN_NULL_PARAMS[k]|0)+1;}
 function compileMixinParamPlan(desc,hookName,kind,paramMeta,sig,targetCls){
 var params=parseJvmParamTypes(desc);
+var sndD=0,sndF=0;
 var codes=new Uint8Array(params.length);
 var shareKeys=null;
 var needsCi=false;
@@ -58522,8 +63089,17 @@ codes[i]=MP_CI;
 needsCi=true;}else if(p===_DCIR){
 codes[i]=MP_CIR;
 needsCir=true;}else if(p==="Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;"){
-codes[i]=MP_ARGS;}else if(isValMod&&i===0){
-codes[i]=MP_MOD_RET;}else if(p==="Lnet/minecraft/client/gui/GuiGraphics;"||p==="Lnet/minecraft/class_332;"||p==="Lnet/minecraft/client/gui/GuiGraphicsExtractor;"){
+codes[i]=MP_ARGS;}else if(hookName==="serverLevelPut"){
+codes[i]=(params.length===1?(p==="Lnet/minecraft/resources/ResourceKey;"):(i===0))?MP_SLP_KEY:MP_SLP_LEVEL;}else if(isValMod&&i===0){
+codes[i]=MP_MOD_RET;}else if(hookName==="earlyInit"&&p==="[Ljava/lang/String;"){
+codes[i]=MP_EMPTY_ARGS;}else if(hookName==="soundPlay"&&(p==="D"||p==="F"||p==="J"||p==="Lnet/minecraft/sounds/SoundSource;"||p==="Lnet/minecraft/sounds/SoundEvent;"||p==="Lnet/minecraft/core/Holder;")){
+// Level/LocalPlayer playSound overloads: positions follow the target descriptor (x,y,z / volume,pitch / seed).
+if(p==="D"){codes[i]=sndD===0?MP_SND_X:(sndD===1?MP_SND_Y:(sndD===2?MP_SND_Z:MP_ZERO));sndD++;}
+else if(p==="F"){codes[i]=sndF===0?MP_SND_VOL:(sndF===1?MP_SND_PITCH:MP_ZERO);sndF++;}
+else if(p==="J"){codes[i]=MP_LONG0;}
+else if(p==="Lnet/minecraft/sounds/SoundSource;"){codes[i]=MP_SND_SOURCE;}
+else if(p==="Lnet/minecraft/sounds/SoundEvent;"){codes[i]=MP_SND_EVENT;}
+else{codes[i]=MP_SND_HOLDER;}}else if(p==="Lnet/minecraft/client/gui/GuiGraphics;"||p==="Lnet/minecraft/class_332;"||p==="Lnet/minecraft/client/gui/GuiGraphicsExtractor;"){
 codes[i]=MP_GG;}else if(p==="Lnet/minecraft/client/DeltaTracker;"||p==="Lnet/minecraft/class_9779;"){
 codes[i]=MP_DT;}else if(p==="Lnet/minecraft/network/chat/Component;"||p==="Lnet/minecraft/class_2561;"){
 codes[i]=MP_COMP;}else if(p==="Ljava/lang/String;"){
@@ -58547,10 +63123,18 @@ codes[i]=MP_GAME_CONFIG;}else if(p==="Lnet/minecraft/client/renderer/state/level
 codes[i]=MP_LEVEL_RENDER_STATE;}else if(p==="Lnet/minecraft/client/renderer/culling/Frustum;"){
 codes[i]=MP_FRUSTUM;}else if(p==="Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;"){
 codes[i]=MP_LEVEL_STORAGE_ACCESS;}else if(p==="Lnet/minecraft/util/profiling/ProfilerFiller;"){
-codes[i]=MP_PROFILER;}else if(p==="Lnet/minecraft/world/item/TooltipFlag;"){
+codes[i]=MP_PROFILER;}else if(hookName==="tooltipRender"&&p==="Ljava/util/function/Consumer;"){/*mp-tt-adder-v1*/
+codes[i]=MP_TT_ADDER;}else if(p==="Ljoptsimple/OptionParser;"){/*mp-jopt-v1*/
+codes[i]=MP_JOPT_PARSER;}else if(p==="Ljoptsimple/OptionSet;"){
+codes[i]=MP_JOPT_SET;}else if(p==="Ljava/util/Optional;"){
+codes[i]=MP_OPT_EMPTY;}else if(p==="Lnet/minecraft/core/component/DataComponentGetter;"||p==="Lnet/minecraft/world/item/component/TooltipProvider$Getter;"){
+codes[i]=MP_COMP_GETTER;}else if(p==="Lnet/minecraft/world/item/Item$TooltipContext;"||p==="Lnet/minecraft/class_1792$class_9635;"){
+codes[i]=MP_TT_CTX;}else if(p==="Lnet/minecraft/world/item/TooltipFlag;"){
 codes[i]=MP_TOOLTIP_FLAG;}else if(p==="Lnet/minecraft/world/item/component/TooltipDisplay;"){
 codes[i]=MP_TOOLTIP_DISPLAY;}else if(p==="Lnet/minecraft/advancements/AdvancementHolder;"){
-codes[i]=MP_ADVANCEMENT_HOLDER;}else if(p==="Lnet/minecraft/world/effect/MobEffectInstance;"){
+codes[i]=MP_ADVANCEMENT_HOLDER;}else if(EFFECT_HOOK_NAMES[hookName]===1&&p==="Ljava/lang/Object;"){
+codes[i]=MP_HOLDER;}else if(EFFECT_HOOK_NAMES[hookName]===1&&p==="Lnet/minecraft/world/entity/Entity;"){
+codes[i]=MP_NULL;}else if(p==="Lnet/minecraft/world/effect/MobEffectInstance;"){
 codes[i]=MP_MOB_EFFECT_INST;}else if(p==="Lnet/minecraft/world/effect/MobEffect;"){
 codes[i]=MP_MOB_EFFECT;}else if(p==="Ljava/lang/Boolean;"){
 codes[i]=MP_BOOL_BOXED;}else if(p==="Lnet/minecraft/client/multiplayer/chat/GuiMessage;"){
@@ -58722,7 +63306,8 @@ codes[i]=MP_GAMMA_NUM;}else if(hookName==="gammaModifier"&&(p==="Ljava/lang/Doub
 codes[i]=MP_GAMMA_BOXED;}else if(p==="Z"||p==="I"||p==="F"||p==="D"||p==="B"||p==="S"||p==="C"){
 codes[i]=MP_ZERO;}else if(p==="J"){
 codes[i]=MP_LONG0;}else{
-codes[i]=MP_NULL;}}
+codes[i]=MP_NULL;
+if(p.charAt(0)==="L"||p.charAt(0)==="["){noteNullMixinParam(hookName,p);}}}
 var retIdx=desc?desc.lastIndexOf(")"):-1;
 var retDesc=retIdx>=0?desc.slice(retIdx+1):"V";
 return{codes:codes,shareKeys:shareKeys,length:params.length,needsCi:needsCi,needsCir:needsCir,hookName:hookName,retDesc:retDesc,modArgDesc:modArgDesc,wantsClientTooltipList:wantsClientTooltipList};}
@@ -58763,6 +63348,22 @@ var cctx=ctx.makeObj(_CM+"brigadier/context/CommandContext",{_source:src,_args:{
 pr=ctx.makeObj(_CM+"brigadier/ParseResults",{_input:rawStr,_source:src,_ctx:cctx,_reader:sr,_exceptions:makeJavaMap(ctx)});}
 if(ev&&typeof ev==="object"){ev._parseResults=pr;}
 return pr;}
+// The browser build starts without command-line arguments: handlers on the launcher's option parsing
+// get a real joptsimple parser and the option set parsed from an empty argument list.
+function joptLaunchParser(ctx){
+if(ctx._joptParser)return ctx._joptParser;
+var rt=ctx.rt,p=null;
+try{p=rt.newInstance("joptsimple/OptionParser");rt.invokeSpecial(p,"joptsimple/OptionParser","<init>","()V",[]);
+rt.invokeVirtual(p,"allowsUnrecognizedOptions","()V",[]);}catch(_e){p=null;}
+return(ctx._joptParser=p);}
+function joptLaunchOptions(ctx){
+if(ctx._joptSet)return ctx._joptSet;
+var p=joptLaunchParser(ctx),s=null;
+if(p){try{s=ctx.rt.invokeVirtual(p,"parse","([Ljava/lang/String;)Ljoptsimple/OptionSet;",[makeObjectArray(ctx.rt,"Ljava/lang/String;",[])]);}catch(_e){s=null;}}
+return(ctx._joptSet=s);}
+function makeTooltipLineAdder(ctx,list){
+return{__cls:_JUF+"Consumer",__samName:"accept",accept:function(c){
+if(c!=null){ctx.rt.invokeInterface(list,_JU+"List","add","(Ljava/lang/Object;)Z",[c]);}}};}
 function wrapTooltipListForClient(ctx,ev){
 var rawL=(ev&&ev.list&&Array.isArray(ev.list._arr))?ev.list._arr:[];
 var wrappedTt=[];
@@ -58821,7 +63422,7 @@ if(plan&&plan.wantsClientTooltipList){return wrapTooltipListForClient(ctx,ev);}
 return(ev&&ev.list&&typeof ev.list==="object"&&(Array.isArray(ev.list._arr)||typeof ev.list.size==="function"))?ev.list:makeJavaList(ctx,[]);}
 if(clsN===_JU+"Map"){
 return(ev&&ev.map&&typeof ev.map==="object")?ev.map:makeJavaMap(ctx);}
-if(clsN===_MR+"entity/state/EntityRenderState"||clsN===_MR+"entity/state/LivingEntityRenderState"||clsN===_MR+"entity/state/HumanoidRenderState"||clsN===_MR+"entity/state/AvatarRenderState"){
+if(clsN===_MR+"entity/state/EntityRenderState"||clsN===_MR+"entity/state/LivingEntityRenderState"||clsN===_MR+"entity/state/ArmedEntityRenderState"||clsN===_MR+"entity/state/HumanoidRenderState"||clsN===_MR+"entity/state/AvatarRenderState"){
 if(!ctx._avatarRenderStateSingleton){ctx._avatarRenderStateSingleton=ctx.makeObj(_MR+"entity/state/AvatarRenderState",{});}
 return(ev&&ev.renderState&&typeof ev.renderState==="object")?ev.renderState:ctx._avatarRenderStateSingleton;}
 if(clsN===_MRES+"Identifier"||clsN===_MRES+"ResourceLocation"){
@@ -58864,6 +63465,8 @@ if(hkName==="languageLoad"){
 aVals=[(ev&&ev.entryKey!=null)?String(ev.entryKey):"webcraft.lang.probe",(ev&&ev.message!=null)?String(ev.message):"probe"];}
 else if(hkName==="chatReceive"||hkName==="chatSend"){
 aVals=[makeComponentLiteral(ctx,(ev&&ev.message)!=null?ev.message:""),null,null];}
+else if(hkName==="soundPlay"&&plan.argsDesc){
+aVals=buildSoundCallArgs(ctx,plan.argsDesc,ev);}
 else{
 var defPipe=(ctx.nativeDefs[_MR+"RenderPipelines"]&&ctx.nativeDefs[_MR+"RenderPipelines"].statics&&ctx.nativeDefs[_MR+"RenderPipelines"].statics.GUI_TEXTURED)||ctx.makeObj(_RP+"pipeline/RenderPipeline",{_name:"gui_textured"});
 var defId=(ev&&ev.id)||ctx.makeObj(_MRES+"Identifier",{_ns:"minecraft",_path:"hud/crosshair"});
@@ -58895,6 +63498,24 @@ case MP_FOG_TYPE:
 val=(ev&&ev.fogType)||(ctx.nativeDefs[_ML+"material/FogType"]&&ctx.nativeDefs[_ML+"material/FogType"].statics&&ctx.nativeDefs[_ML+"material/FogType"].statics.NONE)||null;break;
 case MP_SCORE_INFO:
 val=(ev&&ev.scoreInfo)||ctx.makeObj(_MW+"scores/ReadOnlyScoreInfo",{_value:0});break;
+case MP_EMPTY_ARGS:
+val=makeObjectArray(ctx.rt,"Ljava/lang/String;",[]);break;
+case MP_SND_X:
+val=(ev&&ev.sound)?toNum(ev.sound._x):0;break;
+case MP_SND_Y:
+val=(ev&&ev.sound)?toNum(ev.sound._y):0;break;
+case MP_SND_Z:
+val=(ev&&ev.sound)?toNum(ev.sound._z):0;break;
+case MP_SND_VOL:
+val=Math.fround((ev&&ev.sound&&ev.sound._volume!=null)?toNum(ev.sound._volume):1);break;
+case MP_SND_PITCH:
+val=Math.fround((ev&&ev.sound&&ev.sound._pitch!=null)?toNum(ev.sound._pitch):1);break;
+case MP_SND_SOURCE:
+val=(ev&&ev.sound&&ev.sound._source)||null;break;
+case MP_SND_EVENT:
+case MP_SND_HOLDER:{
+var sndEv=soundEventOf(ctx,ev);
+val=code===MP_SND_EVENT?sndEv:ctx.makeObj(_MO+"Holder$Direct",{_val:sndEv});break;}
 case MP_SOUND:
 val=(ev&&ev.sound)||ctx.makeObj(_MCR+"sounds/SoundInstance",{});break;
 case MP_SOUND_PKT:
@@ -59288,6 +63909,10 @@ case MP_TOOLTIP_POS:
 val=ctx._defaultTooltipPositioner||ctx.makeObj(_MGS+"inventory/tooltip/DefaultTooltipPositioner",{});break;
 case MP_GAME_RENDERER:
 val=getMinecraftInstance(ctx).gameRenderer;break;
+case MP_SLP_KEY:
+val=(ev&&ev.levelKey)||null;break;
+case MP_SLP_LEVEL:
+val=(ev&&ev.level)||null;break;
 case MP_WORLD_STEM:
 val=ctx.makeObj(_MS+"WorldStem",{});break;
 case MP_SYS_CHAT_PKT:
@@ -59306,6 +63931,22 @@ case MP_PROFILER:
 val=ctx._noopProfilerFiller||ctx.makeObj(_M+"util/profiling/ProfilerFiller",{});break;
 case MP_TOOLTIP_FLAG:
 val=ctx._defaultTooltipFlag||ctx.makeObj(_MI+"TooltipFlag$Default",{_adv:false,_creative:false});break;
+case MP_TT_CTX:
+val=ctx._defaultTooltipContext||(ctx._defaultTooltipContext=ctx.makeObj(_MI+"Item$TooltipContext",{}));break;
+case MP_TT_ADDER:{
+// Vanilla hands tooltip code a Consumer<Component> that appends a line; it writes into the
+// event's list, which the engine renders after the hooks run.
+var addL=ev&&ev.list;
+if(!addL&&ev){addL=ev.list=makeJavaList(ctx,[]);}
+val=addL?makeTooltipLineAdder(ctx,addL):null;break;}
+case MP_OPT_EMPTY:
+val=optEmptyOf(ctx);break;
+case MP_COMP_GETTER:
+val=(ev&&ev.itemStack)||ctx.emptyItemStack||null;break;
+case MP_JOPT_PARSER:
+val=joptLaunchParser(ctx);break;
+case MP_JOPT_SET:
+val=joptLaunchOptions(ctx);break;
 case MP_TOOLTIP_DISPLAY:{
 var tdDef=ctx.nativeDefs[_MI+"component/TooltipDisplay"];
 val=(tdDef&&tdDef.statics&&tdDef.statics.DEFAULT)||ctx.makeObj(_MI+"component/TooltipDisplay",{_hide:false});break;}
@@ -59318,6 +63959,7 @@ val=(ev&&ev.gameProfile)||getMinecraftInstance(ctx).getGameProfile();break;
 case MP_ADVANCEMENT_HOLDER:
 val=(ev&&ev.advancement)||ctx.makeObj(_M+"advancements/AdvancementHolder",{_id:ctx.makeObj(_MRES+"Identifier",{_ns:"minecraft",_path:"story/root"}),_value:ctx.makeObj(_M+"advancements/Advancement",{})});break;
 case MP_MOB_EFFECT_INST:{
+if(ev&&ev.effect){val=ev.effect;break;}
 var liveEffs=typeof ctx._getLiveActiveEffects==="function"?ctx._getLiveActiveEffects().list:null;
 if(liveEffs&&liveEffs.length>0){
 val=liveEffs[0];}else{
@@ -59326,6 +63968,7 @@ var defEffH=ctx.makeObj(_MO+"Holder$Direct",{_val:defEffObj});
 val=ctx.makeObj(_MW+"effect/MobEffectInstance",{_effect:defEffH,_effectId:"minecraft:speed",_duration:600,_infinite:false,_amp:0,_ambient:false,_visible:true,_showIcon:true});}
 break;}
 case MP_MOB_EFFECT:{
+if(ev&&ev.effect&&ev.effect._effect&&ev.effect._effect._val){val=ev.effect._effect._val;break;}
 var liveEffs2=typeof ctx._getLiveActiveEffects==="function"?ctx._getLiveActiveEffects().list:null;
 val=(liveEffs2&&liveEffs2.length>0&&liveEffs2[0]._effect&&liveEffs2[0]._effect._val)
 ||ctx.makeObj(_MW+"effect/MobEffect",{_id:"minecraft:speed",_name:"speed",_beneficial:true,_color:0x33ebff});
@@ -60090,6 +64733,25 @@ if(sc<0||sc>=end){break;}
 i=sc+1;}else{i++;}
 out.push(desc.slice(s,i));}
 return out;}
+function runTargetCtorMixins(thisObj,cTarget){
+if(!thisObj||typeof thisObj!=="object"||!ctx._targetCtorMixins){return;}
+var _tcTargets=[cTarget];
+if(thisObj.__cls&&thisObj.__cls!==cTarget){_tcTargets.push(thisObj.__cls);}
+if(cTarget===_MR+"ItemInHandRenderer"&&_tcTargets.indexOf(_MR+"FirstPersonHandsAndItemsRenderer")<0){_tcTargets.push(_MR+"FirstPersonHandsAndItemsRenderer");}
+else if(cTarget===_MR+"FirstPersonHandsAndItemsRenderer"&&_tcTargets.indexOf(_MR+"ItemInHandRenderer")<0){_tcTargets.push(_MR+"ItemInHandRenderer");}
+if((thisObj.__cls===_MC+"player/LocalPlayer"||cTarget===_MC+"player/LocalPlayer")&&_tcTargets.indexOf(_MC+"player/AbstractClientPlayer")<0){_tcTargets.push(_MC+"player/AbstractClientPlayer");}
+if(cTarget===_MR+"entity/player/AvatarRenderer"&&_tcTargets.indexOf(_MR+"entity/LivingEntityRenderer")<0){_tcTargets.push(_MR+"entity/LivingEntityRenderer");}
+for(var _tci=0;_tci<_tcTargets.length;_tci++){
+var _tcList=ctx._targetCtorMixins[_tcTargets[_tci]];
+if(!_tcList||!_tcList.length){continue;}
+var _tcRan=thisObj.__ctorMxRan||(thisObj.__ctorMxRan=Object.create(null));
+for(var _tcj=0;_tcj<_tcList.length;_tcj++){
+var _tcIt=_tcList[_tcj];
+if(!_tcIt||!_tcIt.fn){continue;}
+var _tcKey=_tcTargets[_tci]+"\0"+_tcIt.mxCls+"\0"+_tcj;
+if(_tcRan[_tcKey]){continue;}
+_tcRan[_tcKey]=true;
+try{_tcIt.fn({_ctorReceiver:thisObj});}catch(eTc){logHookErrorOnce(ctx,_tcTargets[_tci]+".<init>",_tcIt.modId||"",eTc);}}}}
 function ensureMixinFieldsInited(obj,mxName){
 if(!obj||typeof obj!=="object"||!mxName||!ctx._mixinCtorInits){return;}
 var rec=ctx._mixinCtorInits[mxName];
@@ -60672,12 +65334,13 @@ if(dmHasInj&&(dmAcc&0x0002)!==0){continue;}
 var dmKey=dmName+dmDesc;
 if(_HOP.call(tgtDef.methods,dmKey)){continue;}
 if(_HOP.call(tgtDef.methods,dmName)&&dmName.indexOf("$")<0&&!dmHasInj){continue;}
-(function(mxClsRef,dKey,dName,dDesc){
+(function(mxClsRef,dKey,dName,dDesc,dTarget){
 var compiledDuck=null;
 var duckFn=function(){
 if(this&&ctx._mixinCtorInits&&mxClsRef&&mxClsRef.name&&ctx._mixinCtorInits[mxClsRef.name]){
 var _dDone=this.__mxInited;
 if(!_dDone||!_dDone[mxClsRef.name]){ensureMixinFieldsInited(this,mxClsRef.name);}}
+if(this&&typeof this==="object"&&dTarget&&ctx._targetCtorMixins&&ctx._targetCtorMixins[dTarget]){runTargetCtorMixins(this,dTarget);}
 if(!compiledDuck&&rt&&typeof rt._lookupMethodHierarchy==="function"){
 var fnd=rt._lookupMethodHierarchy(mxClsRef,dName,dDesc,false);
 if(fnd&&typeof fnd.fn==="function"){compiledDuck=fnd.fn;}}
@@ -60699,7 +65362,7 @@ if(pfx&&dName.indexOf(pfx)===0){
 var stripped=dName.slice(pfx.length);
 if(stripped){
 tgtDef.methods[stripped+dDesc]=duckFn;
-duckPatch[stripped+dDesc]=duckFn;}}}})(shadowClsObj,dmKey,dmName,dmDesc);}
+duckPatch[stripped+dDesc]=duckFn;}}}})(shadowClsObj,dmKey,dmName,dmDesc,curTarget);}
 var duckFieldPatch={};
 var duckFieldDescs={};
 var hasDuckFieldPatch=false;
@@ -61270,6 +65933,7 @@ var paramMeta=parseHandlerParamMeta(meth,hParams);
 var mxHDef=(shadowClsObj&&shadowClsObj.methodDefs)?shadowClsObj.methodDefs[mName+mDesc]:null;
 if(mxHDef&&!mxHDef.signature&&meth&&meth.signature){mxHDef.signature=meth.signature;}
 var wiredAny=false;
+var callsiteSkippedAny=false;
 for(var tIdx=0;tIdx<activeTargets.length;tIdx++){
 var canonTarget=activeTargets[tIdx];
 var modTargetCls=resolveModTargetClass(canonTarget);
@@ -61310,17 +65974,30 @@ var csHit=resolveCallsiteMixinHook(canonTarget,resolvedSpec,annKind,atSpecs[0],a
 (resolvedSpec!==rawSpec?resolveCallsiteMixinHook(canonTarget,rawSpec,annKind,atSpecs[0],activeAnn,hParams):null);
 if(csHit&&csHit.hookName===MIXIN_CALLSITE_SKIP){
 tier2SkippedCallsite=true;
+if(csHit.drawOnly){callsiteSkippedAny=true;}
 skipped.push({mixin:mixinName,target:canonTarget,method:stripMethodSpec(resolvedSpec),handler:mName,reason:"Incompatible inner call-site skipped on Tier-2 hook"});
 continue;}
 var hookOrdinal=csHit?csHit.ordinal:-1;
 var hookName=csHit?csHit.hookName:(resolveMixinHookName(canonTarget,resolvedSpec,atPos)||
 (resolvedSpec!==rawSpec?resolveMixinHookName(canonTarget,rawSpec,atPos):null));
+/*fabric-init-site-v1*/
+// Fabric starts the mod initializers inside Minecraft.<init>, at its Thread.currentThread() call. An
+// injection just before that call runs before every initializer (Core Lib gathers its registry fields
+// there) and one just after it runs once they have all finished.
+if(hookName&&canonTarget===_MC+"Minecraft"&&stripMethodSpec(resolvedSpec)==="<init>"&&
+String(atPos||"").toUpperCase()==="INVOKE"&&atSpecs[0]&&
+String(atSpecs[0].target||"").indexOf("java/lang/Thread;currentThread()")>=0){
+hookName=String(atSpecs[0].shift||"").toUpperCase().indexOf("AFTER")>=0?"lateInit":"earlyInit";}
 if(!hookName){continue;}
+var hkSndRole=hookName==="soundPlay"?soundHookRole(canonTarget,resolvedSpec):"";
+var hkArgsDesc=(csHit&&csHit.argsDesc)||"";
 tier2Matched=true;
 wiredAny=true;
 attachedAnyMember=true;
-(function(mxCls,cTarget,mxMethod,mxDesc,mxStatic,mxPrivate,hkName,hkOrdinal,aKind,shList,rcvBox,pMeta,tgtMethod,atPosVal,mxSig){
+(function(mxCls,cTarget,mxMethod,mxDesc,mxStatic,mxPrivate,hkName,hkOrdinal,aKind,shList,rcvBox,pMeta,tgtMethod,atPosVal,mxSig,sndRole,callArgsDesc){
 var plan=compileMixinParamPlan(mxDesc,hkName,aKind,pMeta,mxSig,cTarget);
+plan.sndRole=sndRole||"";
+plan.argsDesc=callArgsDesc||"";
 var isRetMod=(aKind==="ModifyReturnValue"||aKind==="ModifyExpressionValue"||aKind==="ModifyArg"||aKind==="ModifyVariable"||aKind==="ModifyConstant"||aKind==="Overwrite"||aKind==="Redirect"||aKind==="WrapOperation"||aKind==="WrapMethod");
 var receiver=null;
 var compiledFn=null;
@@ -61370,6 +66047,8 @@ var busy=false;
 var hookFn=function(ev){
 if(hkOrdinal>=0&&ev&&typeof ev.ordinal==="number"&&ev.ordinal!==hkOrdinal){
 return undefined;}
+if(plan.sndRole&&!soundRoleMatches(ctx,plan.sndRole,ev)){return undefined;}
+if((hkName==="earlyInit"||hkName==="lateInit")&&((cTarget===_MS+"Main")!==(ctx._envSide==="SERVER"))){return undefined;}
 if(hkName==="key"&&(aKind==="WrapOperation"||aKind==="Redirect"||aKind==="WrapWithCondition")&&plan.length>0&&plan.codes[0]===MP_SCR){
 if(!(ctx._activeModScreen||ctx._overlayScreenObj||(ev&&(ev.screenObj||(ev.screen&&typeof ev.screen==="object"))))){return undefined;}}
 if(hkName==="tickEnd"&&(cTarget===_MG+"Gui"||cTarget===_MG+"Hud")&&typeof ctx._syncGuiToolHighlight==="function"){
@@ -61411,24 +66090,7 @@ thisObj=ev.explosion;}
 if(!mxStatic&&thisObj&&ctx._mixinCtorInits&&ctx._mixinCtorInits[mxCls]){
 var _hDone=thisObj.__mxInited;
 if(!_hDone||!_hDone[mxCls]){ensureMixinFieldsInited(thisObj,mxCls);}}
-if(!mxStatic&&thisObj&&tgtMethod!=="<init>"&&ctx._targetCtorMixins){
-var _tcTargets=[cTarget];
-if(thisObj.__cls&&thisObj.__cls!==cTarget){_tcTargets.push(thisObj.__cls);}
-if(cTarget===_MR+"ItemInHandRenderer"&&_tcTargets.indexOf(_MR+"FirstPersonHandsAndItemsRenderer")<0){_tcTargets.push(_MR+"FirstPersonHandsAndItemsRenderer");}
-else if(cTarget===_MR+"FirstPersonHandsAndItemsRenderer"&&_tcTargets.indexOf(_MR+"ItemInHandRenderer")<0){_tcTargets.push(_MR+"ItemInHandRenderer");}
-if((thisObj.__cls===_MC+"player/LocalPlayer"||cTarget===_MC+"player/LocalPlayer")&&_tcTargets.indexOf(_MC+"player/AbstractClientPlayer")<0){_tcTargets.push(_MC+"player/AbstractClientPlayer");}
-if(cTarget===_MR+"entity/player/AvatarRenderer"&&_tcTargets.indexOf(_MR+"entity/LivingEntityRenderer")<0){_tcTargets.push(_MR+"entity/LivingEntityRenderer");}
-for(var _tci=0;_tci<_tcTargets.length;_tci++){
-var _tcList=ctx._targetCtorMixins[_tcTargets[_tci]];
-if(!_tcList||!_tcList.length){continue;}
-var _tcRan=thisObj.__ctorMxRan||(thisObj.__ctorMxRan=Object.create(null));
-for(var _tcj=0;_tcj<_tcList.length;_tcj++){
-var _tcIt=_tcList[_tcj];
-if(!_tcIt||!_tcIt.fn){continue;}
-var _tcKey=_tcTargets[_tci]+"\0"+_tcIt.mxCls+"\0"+_tcj;
-if(_tcRan[_tcKey]){continue;}
-_tcRan[_tcKey]=true;
-try{_tcIt.fn({_ctorReceiver:thisObj});}catch(eTc){logHookErrorOnce(ctx,_tcTargets[_tci]+".<init>",_tcIt.modId||"",eTc);}}}}
+if(!mxStatic&&thisObj&&tgtMethod!=="<init>"&&ctx._targetCtorMixins){runTargetCtorMixins(thisObj,cTarget);}
 var ciObj=null;
 var acquiredKind=0;
 var isNumericHook=(hkName==="fovModifier"||hkName==="gammaModifier"||hkName==="mouseTurn"||hkName==="cameraSetRoll");
@@ -61452,7 +66114,7 @@ if(cfDef0&&cfDef0.staticMethods&&typeof cfDef0.staticMethods.completedFuture==="
 if(initCir==null){
 var cirGm=cirSig?/CallbackInfoReturnable<L([^;<>]+);/.exec(cirSig):null;
 var cirInner=cirGm&&cirGm[1]?cirGm[1]:"";
-if(cirInner===_MR+"entity/state/EntityRenderState"||cirInner===_MR+"entity/state/LivingEntityRenderState"||cirInner===_MR+"entity/state/HumanoidRenderState"||cirInner===_MR+"entity/state/AvatarRenderState"||
+if(cirInner===_MR+"entity/state/EntityRenderState"||cirInner===_MR+"entity/state/LivingEntityRenderState"||cirInner===_MR+"entity/state/ArmedEntityRenderState"||cirInner===_MR+"entity/state/HumanoidRenderState"||cirInner===_MR+"entity/state/AvatarRenderState"||
 ((!cirInner||cirInner.indexOf("RenderState")>=0)&&(cTarget===_MR+"entity/EntityRenderer"||cTarget===_MR+"entity/LivingEntityRenderer"||cTarget===_MR+"entity/player/AvatarRenderer")&&(tgtMethod==="createRenderState"||tgtMethod==="getAndUpdateRenderState"))){
 initCir=resolveTypedModArg(ctx,{modArgDesc:"L"+_MR+"entity/state/EntityRenderState;",hookName:hkName},ev);}
 else if(cirInner===_JU+"Optional"){initCir=optEmptyOf(ctx);}
@@ -61605,7 +66267,7 @@ var list=ctx._playerTabOverlayCtorFns||[];
 for(var pi0=0;pi0<list.length;pi0++){
 var it=list[pi0];if(!it||!it.fn){continue;}
 try{it.fn({_ctorReceiver:ptoObj,minecraft:mcObj,gui:guiObj});}catch(ePto){logHookErrorOnce(ctx,"PlayerTabOverlay.<init>",it.modId||"",ePto);}}};}
-if(ctx._tabListSingleton&&!ctx._tabListSingleton._ptoCtorRan){ctx._ensurePlayerTabOverlayCtorMixins(ctx._tabListSingleton);}}else if(tgtMethod==="<init>"&&cTarget){
+if(ctx._tabListSingleton&&!ctx._tabListSingleton._ptoCtorRan){ctx._ensurePlayerTabOverlayCtorMixins(ctx._tabListSingleton);}}else if(tgtMethod==="<init>"&&cTarget&&hkName!=="earlyInit"&&hkName!=="lateInit"){
 if(!ctx._targetCtorMixins){ctx._targetCtorMixins=Object.create(null);}
 if(!ctx._targetCtorMixins[cTarget]){ctx._targetCtorMixins[cTarget]=[];}
 ctx._targetCtorMixins[cTarget].push({mxCls:mxCls,modId:modId,fn:hookFn});}else if((hkName==="chatSend"||hkName==="commandSend")&&(tgtMethod==="sendCommand"||tgtMethod==="sendUnattendedCommand"||tgtMethod==="method_45730"
@@ -61669,7 +66331,7 @@ var insIdx=hl.length;
 for(var hlj=0;hlj<hl.length;hlj++){
 if(hl[hlj]&&hl[hlj].fn&&hl[hlj].fn.__mxPairKey===sortKey&&(hl[hlj].fn.__mxPhase|0)>(finalHookFn.__mxPhase|0)){
 insIdx=hlj;break;}}
-hl.splice(insIdx,0,added);}}}}})(mixinName,canonTarget,mName,mDesc,isStatic,methIsPrivate,hookName,hookOrdinal,annKind,shadowEntries,mixinReceiverBox,paramMeta,stripMethodSpec(resolvedSpec),atPos,(meth&&meth.signature)?String(meth.signature):"");
+hl.splice(insIdx,0,added);}}}}})(mixinName,canonTarget,mName,mDesc,isStatic,methIsPrivate,hookName,hookOrdinal,annKind,shadowEntries,mixinReceiverBox,paramMeta,stripMethodSpec(resolvedSpec),atPos,(meth&&meth.signature)?String(meth.signature):"",hkSndRole,hkArgsDesc);
 attached.push({
 mixin:mixinName,target:canonTarget,
 method:stripMethodSpec(resolvedSpec),
@@ -61699,6 +66361,7 @@ var weaveOk=false;
 try{weaveOk=weaveBridgedMethod(canonTarget,bridgedDef,spec3,annKind,atPos,mixinName,mName,mDesc,isStatic,shadowClsObj,mxHDef,paramMeta,priority,annModIdx,annModOrd);}
 finally{ctx._weaveInvokeRecv=false;}
 if(weaveOk){
+if(canonTarget===_MS+"ReloadableServerResources"&&stripMethodSpec(spec3)==="loadResources"){ctx._rsrWovenLoad=true;}
 wiredAny=true;
 attachedAnyMember=true;
 attached.push({
@@ -61706,7 +66369,8 @@ mixin:mixinName,target:canonTarget,
 method:stripMethodSpec(spec3),
 handler:mName,annotation:"@"+annKind,hook:"bridged-weave:"+canonTarget+"."+stripMethodSpec(spec3)});}}}
 if(wiredAny&&grpName){groupAttachedCounts[grpName]=(groupAttachedCounts[grpName]|0)+1;}
-if(!wiredAny){
+// An inner call site the engine draws natively was already recorded as skipped above.
+if(!wiredAny&&!callsiteSkippedAny){
 unsupported.push({
 mixin:mixinName,target:activeTargets.join(","),
 method:targetMethodSpecs.join(","),
@@ -62705,21 +67369,25 @@ var rem=maxTotalMs-(bgPerfNow()-t0);
 if(rem<=0.05){break;}
 try{rt0.stepBackgroundThreads(rem<2.0?rem:2.0);}catch(_eBgS){break;}
 if(bgPerfNow()-t0>=maxTotalMs){break;}}}
-function stepBgThreadsForEvent(ctx0,kind){
-if(ctx0&&ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0&&(kind==="prepareTick"||kind==="frameStart")){
+/** Runs the tasks whose time has come; with ahead, the next one that runs once if none is due. Returns how many ran. */
+function runScheduledTasks(ctx0,ahead){
 var nowMs=Date.now(),tasks=ctx0._scheduledTasks,ran=0;
-for(var ti=tasks.length-1;ti>=0&&ran<16;ti--){
-var tk=tasks[ti];
-if(!tk||tk.cancelled){tasks.splice(ti,1);continue;}
-if(nowMs>=tk.nextRunMs){
-ran++;
-if(tk.periodMs>0){tk.nextRunMs=tk.fixedDelay?(nowMs+tk.periodMs):(tk.nextRunMs+tk.periodMs);if(tk.nextRunMs<nowMs){tk.nextRunMs=nowMs+tk.periodMs;}}
-else{tasks.splice(ti,1);}
-try{
-var rv=invokeJavaCallback(ctx0.rt,tk.task,["call","run"],null,[]);
-if(tk.future&&!(tk.periodMs>0)){tk.future._val=rv!==undefined?rv:null;tk.future._done=true;}}catch(eTk){
-if(tk.future){tk.future._err=eTk;tk.future._done=true;}
-logHookErrorOnce(ctx0,"ScheduledExecutor",tk.modId||"",eTk);}}}}
+if(!tasks){return 0;}
+if(ahead){
+var nextTk=null;
+for(var ni=0;ni<tasks.length;ni++){
+var ntk=tasks[ni];
+if(ntk&&!ntk.running&&!ntk.future._done&&!(ntk.periodMs>0)&&(nextTk===null||ntk.nextRunMs<nextTk.nextRunMs)){nextTk=ntk;}}
+if(nextTk!==null&&nextTk.nextRunMs>nowMs){nextTk.nextRunMs=nowMs;}}
+var due=tasks.filter(function(t){return !t.running&&!t.future._done&&nowMs>=t.nextRunMs;});
+due.sort(function(a,b){return a.nextRunMs-b.nextRunMs||a.sequence-b.sequence;});
+for(var ti=0;ti<due.length&&ran<16;ti++){
+var tk=due[ti];
+if(!tk.running&&!tk.future._done&&nowMs>=tk.nextRunMs){ran++;tk.run();}}
+for(var i=tasks.length-1;i>=0;i--){if(tasks[i].future._done){tasks.splice(i,1);}}
+return ran;}
+function stepBgThreadsForEvent(ctx0,kind){
+if(ctx0&&ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0&&(kind==="prepareTick"||kind==="frameStart")){runScheduledTasks(ctx0,false);}
 var rt0=ctx0&&ctx0.rt;
 if(!rt0||!rt0._bgThreads||rt0._bgThreads.length===0||typeof rt0.stepBackgroundThreads!=="function"){
 return;}
@@ -63193,6 +67861,9 @@ installJavaNioBuffers(ctx);
 installJavaUtil(ctx);
 installGsonAndLoggers(ctx);
 installFabricAndBrigadier(ctx);
+if(rt._engine){
+installEngineAccount(ctx);
+return ctx;}
 installMinecraftBridge(ctx);
 ctx.regAlias(_RP+"textures/TextureFormat",_RP+"GpuFormat");
 ctx.regAlias(_B3+"textures/TextureFormat",_RP+"GpuFormat");
@@ -63218,7 +67889,8 @@ if(ctx._gpuBridgeInstalled){return true;}
 ctx._gpuBridgeInstalled=true;
 var prevD=!!(rt&&rt._deferInvalidate);
 if(rt&&typeof rt==="object"){rt._deferInvalidate=true;}
-try{installMinecraftGpuAndTextureBridge(ctx);}finally{
+try{installMinecraftGpuAndTextureBridge(ctx);
+if(typeof ctx._applyFacadeFieldParity==="function"){ctx._applyFacadeFieldParity();}}finally{
 if(rt&&typeof rt==="object"){
 rt._deferInvalidate=prevD;
 if(!prevD&&typeof rt._invalidateCaches==="function"){rt._invalidateCaches();}}}
@@ -63231,12 +67903,15 @@ return!!(ctx.nativeDefs[cn]||(rt.nativeClasses&&rt.nativeClasses.has(cn)));}
 return false;});
 installMinecraftWorldBridge(ctx);
 installMixinClasses(ctx);
-installModEcosystemShims(ctx);}finally{
+installModEcosystemShims(ctx);
+if(typeof ctx._applyFacadeFieldParity==="function"){ctx._applyFacadeFieldParity();}}finally{
 if(rt&&typeof rt==="object"){
 rt._deferInvalidate=hadDefer;
 if(!hadDefer&&typeof rt._invalidateCaches==="function"){
 rt._invalidateCaches();}}}
-if(ctx._envSide!=="SERVER"){
+if(rt._engine){
+if(ctx._serverHost&&typeof VFS.attachWorkerHost==="function"){VFS.attachWorkerHost(ctx._serverHost);}
+}else if(ctx._envSide!=="SERVER"){
 InputState.attachDomListeners();
 attachLiveEventPump(ctx);}else if(ctx._serverHost&&typeof VFS.attachWorkerHost==="function"){
 VFS.attachWorkerHost(ctx._serverHost);}
@@ -63427,6 +68102,21 @@ if(meta&&typeof meta==="object"){
 ctx0._serverMeta=meta;
 if(meta.host){ctx0._serverHost=meta.host;}}
 if(typeof ctx0._flushPendingCmdRegs==="function"){ctx0._flushPendingCmdRegs("server");}
+// Data packs (and their SERVER_DATA reload listeners) load before the server reports started.
+if(typeof ctx0._runResourceReloadListeners==="function"){
+try{ctx0._runResourceReloadListeners(ctx0,"SERVER_DATA");}catch(eSdr){logHookErrorOnce(ctx0,"resourceReload","",eSdr);}}
+/*server-data-load-v1*/
+if(!ctx0._serverDataLoadedOnce&&ctx0._rsrWovenLoad){
+ctx0._serverDataLoadedOnce=true;
+try{ctx0.rt.invokeStatic(_MS+"ReloadableServerResources","loadResources","(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/core/LayeredRegistryAccess;Ljava/util/List;Lnet/minecraft/world/flag/FeatureFlagSet;Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/server/permissions/PermissionSet;Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",[null,null,null,null,null,null,null,null]);}
+catch(eSdl){logHookErrorOnce(ctx0,"serverDataLoad","",eSdl);}}
+/*server-level-put-v1*/
+// createLevels runs inside the server's level load, before it reports started.
+if(hasRegisteredHooks(ctx0,"serverLevelPut")){
+var slpLevel=resolveTargetLiveObject(ctx0,_MS+"level/ServerLevel");
+var slpLs=ctx0.nativeDefs[_ML+"Level"]&&ctx0.nativeDefs[_ML+"Level"].statics;
+var slpKey=(slpLs&&slpLs.OVERWORLD)||ctx0.makeResourceKey("minecraft:dimension","minecraft:overworld");
+fireHooks(ctx0,"serverLevelPut",{cancelled:false,levelKey:slpKey,level:slpLevel,value:slpLevel,args:[slpKey,slpLevel]});}
 if(hasRegisteredHooks(ctx0,"serverStart")){
 var ev=InputState._simpleEv;
 ev.cancelled=false;
@@ -63619,6 +68309,8 @@ activeBridgeCtx._clientTickedOnce=true;
 if(activeBridgeCtx._activeModScreen){
 invokeModScreenTick(activeBridgeCtx);}
 activeBridgeCtx._worldJoinTicks=((activeBridgeCtx._worldJoinTicks|0)+1)|0;
+if(effectHooksWanted(activeBridgeCtx)){
+try{trackEffectChanges(activeBridgeCtx);}catch(eEff){logHookErrorOnce(activeBridgeCtx,"effectTracker","",eEff);}}
 stepBgThreadsForEvent(activeBridgeCtx,"prepareTick");
 if(activeBridgeCtx._cameraEntityOverride&&typeof activeBridgeCtx._syncCameraEntityOverride==="function"){
 activeBridgeCtx._syncCameraEntityOverride(activeBridgeCtx,true);}},
@@ -64032,6 +68724,15 @@ var cev=InputState._chunkEv;
 cev.cx=x;cev.cz=z;cev.level=lvl;cev.packet=pkt;cev.chunk=null;cev.cancelled=false;
 fireHooks(ctx0,"chunkUnload",cev);
 cev.level=null;cev.packet=null;cev.chunk=null;},
+getMixinNullParams(){
+var out=[];
+var ks=Object.keys(MIXIN_NULL_PARAMS);
+for(var i=0;i<ks.length;i++){out.push({key:ks[i],count:MIXIN_NULL_PARAMS[ks[i]]});}
+return out;},
+runEarlyInitMixins(rtArg){
+return runOnceInitHooks(rtArg,"earlyInit");},
+runLateInitMixins(rtArg){
+return runOnceInitHooks(rtArg,"lateInit");},
 dispatchSoundPlay(soundId,volume,pitch,x,y,z,sourceName){
 if(!activeBridgeCtx||!hasRegisteredHooks(activeBridgeCtx,"soundPlay")){return false;}
 var ctx0=activeBridgeCtx;
@@ -64061,6 +68762,8 @@ var ev=InputState._soundEv;
 ev.sound=snd;
 ev.packet=pkt;
 ev.value=snd;
+ev.soundEvent=null;
+ev.soundEntity=null;
 ev.cancelled=false;
 fireHooks(ctx0,"soundPlay",ev);
 var cancelled=!!ev.cancelled;

@@ -424,10 +424,14 @@ console.log("=== 2. Exception Isolation & Fabric 26.3 / Ecosystem Shims ===");
     "net/minecraft/world/food/FoodProperties",
     "net/minecraft/client/gui/navigation/ScreenRectangle",
   ];
+  // Library facades (Architectury, Cloth Config, YACL, ...) install on first resolution of their
+  // package, so resolve each name the way mod bytecode would and reject soft stubs.
   const missingCls = requiredBridgeClasses.filter((cn) => {{
+    let c = null;
+    try {{ c = typeof rt._resolveClassNoInit === "function" ? rt._resolveClassNoInit(cn) : null; }} catch (_e) {{ c = null; }}
     const hasDef = !!(rt.definedClasses && rt.definedClasses.has(cn));
     const hasNat = !!(rt.nativeClasses && rt.nativeClasses.has(cn));
-    return !hasDef && !hasNat;
+    return !(c && !c.isStub && (hasDef || hasNat || c.isNative));
   }});
   check(missingCls.length === 0, "fabric263_and_ecosystem_classes_registered", missingCls.length ? "missing=" + missingCls.join(",") : `${{requiredBridgeClasses.length}}/${{requiredBridgeClasses.length}}`);
 }}

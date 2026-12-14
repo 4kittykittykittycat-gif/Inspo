@@ -291,9 +291,21 @@ public class WebMain {
 				}
 				c = c.getCause();
 			}
+			// With mods running, the page starts again without them and the Mods screen says what went wrong.
+			net.minecraft.client.web.mods.WebMods.engineHoldAndReload(String.valueOf(e));
 			return;
 		}
 		System.out.println("[26.3-web] Minecraft constructed in " + (System.currentTimeMillis() - t) + "ms; starting frame loop");
+		// The game's own loop method up to its first frame: the browser paces the frames, but what hooks into the
+		// start of that method (a mod's "client started") has to run once.
+		Minecraft.web263FrameDriven = true;
+		if (!Minecraft.web263SkipRun) {
+			try {
+				minecraft.run();
+			} catch (Throwable e) {
+				System.out.println("[26.3-web] start of the game loop failed: " + e);
+			}
+		}
 		installFullscreenSync();
 		installVisibilitySync();
 		scheduleFrame();
@@ -571,6 +583,7 @@ public class WebMain {
 			net.minecraft.client.renderer.texture.CubeMapTexture.tickDeferredWorldEvict(minecraft);
 			try {
 				net.minecraft.client.web.mods.WebMods.onFrame();
+				WebUpdater.onFrame(minecraft);
 			} catch (Throwable modErr) {
 				System.out.println("[webmods] onFrame error: " + modErr);
 			}

@@ -1020,6 +1020,36 @@ public final class ModJarInspector {
 		return hasPackRevision(zipBytes, "mcweb_dp_rev", DATA_PACK_REVISION);
 	}
 
+	/** The name of the data pack that is extracted from the mod file {@code modFile}. */
+	public static String dataPackFileNameFor(final String modFile) {
+		return "mod_" + stemForPack(modFile) + "_data.zip";
+	}
+
+	/**
+	 * A pack that holds nothing. It takes the place of a mod's extracted pack while the game gets the mod's
+	 * files from the mod itself, so that no trimmed copy lies on top of them. It carries the current revision
+	 * stamp, and {@code mcweb_engine} tells it from a real one.
+	 */
+	public static byte[] buildPlaceholderPackZip(final ModInfo info, final boolean dataPack, final int formatMajor) {
+		String label = (info != null && !info.name.isEmpty() ? info.name : "Browser Mod") + " (loaded from the mod itself)";
+		String meta = buildPackMcmetaJson(label, formatMajor, dataPack, !dataPack);
+		meta = meta.substring(0, meta.length() - 1) + ",\"mcweb_engine\":1}";
+		ByteArrayOutputStream baos = new ByteArrayOutputStream(256);
+		try (ZipOutputStream zos = new ZipOutputStream(baos)) {
+			zos.putNextEntry(new ZipEntry("pack.mcmeta"));
+			zos.write(meta.getBytes(StandardCharsets.UTF_8));
+			zos.closeEntry();
+		} catch (IOException e) {
+			return null;
+		}
+		return baos.toByteArray();
+	}
+
+	/** True for a pack made by {@link #buildPlaceholderPackZip}. */
+	public static boolean isPlaceholderPack(final byte[] zipBytes) {
+		return hasPackRevision(zipBytes, "mcweb_engine", 1);
+	}
+
 	private static boolean hasPackRevision(final byte[] zipBytes, final String key, final int minRev) {
 		if (zipBytes == null || !isZipMagic(zipBytes)) {
 			return false;

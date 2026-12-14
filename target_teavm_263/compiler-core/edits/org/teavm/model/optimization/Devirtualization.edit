@@ -1,0 +1,59 @@
+<<<<<<<
+import org.teavm.model.MethodReference;
+=======
+import org.teavm.model.MethodReference;
+import org.teavm.model.PeerMethods;
+>>>>>>>
+<<<<<<<
+    private ClassHierarchy hierarchy;
+=======
+    private ClassHierarchy hierarchy;
+    private PeerMethods peers;
+    private final Map<ValueDependencyInfo, Map<String, String[]>> receiverTypes = new HashMap<>();
+>>>>>>>
+<<<<<<<
+        this.hierarchy = hierarchy;
+    }
+=======
+        this.hierarchy = hierarchy;
+        peers = new PeerMethods(hierarchy.getClassSource());
+        hierarchy.verify();
+    }
+>>>>>>>
+<<<<<<<
+        if (implementations.size() == 1) {
+=======
+        if (implementations.size() == 1 && peers.call(invoke.getMethod()) == null) {
+>>>>>>>
+<<<<<<<
+            return map.computeIfAbsent(ref, m -> implementations(hierarchy, dependency, value.getTypes(), m));
+=======
+            return map.computeIfAbsent(ref, m -> {
+                // Fast dependency analysis can share the same set of thousands of
+                // receivers across many descriptors. Filter once per owner. Leave
+                // precise analysis, array normalization and method lookup unchanged.
+                var byOwner = receiverTypes.computeIfAbsent(value, v -> new HashMap<>());
+                var candidates = byOwner.computeIfAbsent(m.getClassName(), owner -> {
+                    var types = value.getTypes();
+                    if (types.length < 128) {
+                        return types;
+                    }
+                    var accepts = hierarchy.getSuperclassPredicate(owner);
+                    var matching = new java.util.ArrayList<String>();
+                    boolean arraySeen = false;
+                    for (String type : types) {
+                        if (type.startsWith("[")) {
+                            if (arraySeen) {
+                                continue;
+                            }
+                            arraySeen = true;
+                            matching.add(type);
+                        } else if (accepts.test(type, false)) {
+                            matching.add(type);
+                        }
+                    }
+                    return matching.toArray(new String[0]);
+                });
+                return implementations(hierarchy, dependency, candidates, m);
+            });
+>>>>>>>

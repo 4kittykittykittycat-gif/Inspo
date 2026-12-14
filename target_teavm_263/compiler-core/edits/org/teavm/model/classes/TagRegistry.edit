@@ -1,0 +1,40 @@
+<<<<<<<
+        Map<String, Range> simpleRanges = new HashMap<>();
+        int current = 0;
+=======
+        // Classes with the same parent and the same interfaces get neighboring tags, so that an interface has few
+        // ranges: most of the thousands of classes behind lambdas implement one functional interface and nothing else.
+        for (var siblings : hierarchy.values()) {
+            siblings.sort(Comparator.comparing(name -> String.join(",", classSource.get(name).getInterfaces())));
+        }
+
+        Map<String, Range> simpleRanges = new HashMap<>();
+        int current = 0;
+>>>>>>>
+<<<<<<<
+                    if (!ifaceRanges.isEmpty()) {
+                        ranges.put(className, ifaceRanges);
+                    }
+=======
+                    if (!ifaceRanges.isEmpty()) {
+                        ranges.put(className, merge(ifaceRanges));
+                    }
+>>>>>>>
+<<<<<<<
+    private String findTopmostImplementor(ClassHierarchy hierarchy, String className, String ifaceName) {
+=======
+    private static List<Range> merge(List<Range> sorted) {
+        var result = new ArrayList<Range>();
+        for (var range : sorted) {
+            var last = result.isEmpty() ? null : result.get(result.size() - 1);
+            if (last != null && range.lower <= last.upper) {
+                result.set(result.size() - 1, new Range(last.lower, Math.max(last.upper, range.upper)));
+            } else {
+                result.add(range);
+            }
+        }
+        return result;
+    }
+
+    private String findTopmostImplementor(ClassHierarchy hierarchy, String className, String ifaceName) {
+>>>>>>>

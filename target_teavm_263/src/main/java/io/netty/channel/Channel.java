@@ -23,6 +23,14 @@ public interface Channel extends AttributeMap {
 
 	boolean isActive();
 
+	default boolean isWritable() {
+		return this.isActive();
+	}
+
+	default boolean isRegistered() {
+		return this.isOpen();
+	}
+
 	ChannelFuture close();
 
 	ChannelFuture closeFuture();

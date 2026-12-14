@@ -1,12 +1,49 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.1",
+  "version": "26.3.3-beta.2",
   "minecraftVersion": "26.3",
-  "releaseDate": "2026-11-30",
+  "releaseDate": "2026-12-13",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.2",
+      "date": "2026-12-13",
+      "changes": [
+        "Fixed Java callbacks returning the wrong collection or array type",
+        "Added Mixin hooks for small methods and classes that inherit engine methods",
+        "Fixed calls to Java methods whose parameters changed in the browser port",
+        "Fixed missing null checks for immutable Guava lists and maps",
+        "Added read access to game folder paths for mod configuration",
+        "Added support for mods that reuse built-in shader sources under different names"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.1",
+      "date": "2026-12-13",
+      "changes": [
+        "Fixed mods losing access to resources when reopening JAR URLs",
+        "Fixed Java service discovery and cancellation of scheduled tasks",
+        "Fixed mixins targeting the wrong method after Java renumbered lambdas",
+        "Added missing archive support and game version metadata for Java mods",
+        "Fixed mods reading world generation data before a world loads",
+        "Removed automatic exclusions based on mod names from the Java loader"
+      ]
+    },
+    {
+      "version": "26.3.2",
+      "date": "2026-12-12",
+      "changes": [
+        "Fixed new usernames getting a forced Player prefix",
+        "Fixed mod dependencies like Fabric API and shared mixins not resolving between mods",
+        "Fixed missing mod textures, HUD sprites, loot tables and enchantment data",
+        "Added the full JOML math library so mod vector and matrix calls work",
+        "Fixed mods that read moon phase, sky color and other environment attributes",
+        "Optimized translated mod code with faster float math, array reads and number handling",
+        "Raised the mod test pass rate to 352 of 500 popular Fabric mods"
+      ]
+    },
     {
       "version": "26.3.1",
       "date": "2026-11-30",

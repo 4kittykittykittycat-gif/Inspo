@@ -1,0 +1,213 @@
+<<<<<<<
+    private final Map<String, OptionalPredicate<String>> superclassPredicateCache = new HashMap<>();
+=======
+    private final Map<String, OptionalPredicate<String>> superclassPredicateCache = new HashMap<>();
+    private final Map<String, Ancestors> ancestorsCache = new HashMap<>();
+    private final java.util.Set<String> loading = new java.util.HashSet<>();
+    private final ObjectIntMap<String> indexes = new ObjectIntHashMap<>();
+>>>>>>>
+<<<<<<<
+import com.carrotsearch.hppc.ObjectByteHashMap;
+import com.carrotsearch.hppc.ObjectByteMap;
+=======
+import com.carrotsearch.hppc.ObjectIntHashMap;
+import com.carrotsearch.hppc.ObjectIntMap;
+>>>>>>>
+<<<<<<<
+        for (var predicate : superclassPredicateCache.values()) {
+            if (predicate instanceof SuperclassPredicate cached) {
+                for (var type : affected) {
+                    cached.cache.remove(type);
+                }
+            }
+        }
+        for (var type : affected) {
+            unresolvedAncestry.remove(type);
+        }
+=======
+        for (var type : affected) {
+            ancestorsCache.remove(type);
+            unresolvedAncestry.remove(type);
+        }
+>>>>>>>
+<<<<<<<
+    class SuperclassPredicate implements OptionalPredicate<String> {
+        private final String superclass;
+        private final ObjectByteMap<String> cache = new ObjectByteHashMap<>(100, 0.5);
+=======
+    /** Everything a class extends and implements. One set per class takes far less than one answer per pair. */
+    private static class Ancestors {
+        final java.util.Set<String> names = new java.util.HashSet<>();
+        boolean complete = true;
+        boolean settled = true;
+    }
+
+    private Ancestors ancestors(String name) {
+        var result = ancestorsCache.get(name);
+        if (result != null) {
+            return result;
+        }
+        // Loading a class runs transformers, which can ask about the same class again. Its parents may still change
+        // then, so an answer is only kept when nothing it rests on is being loaded.
+        result = new Ancestors();
+        result.names.add(name);
+        result.settled = loading.add(name);
+        ClassReader cls = classSource.get(name);
+        if (result.settled) {
+            loading.remove(name);
+        }
+        if (cls == null) {
+            unresolvedAncestry.computeIfAbsent(name, key -> new java.util.HashSet<>()).add(name);
+            result.complete = false;
+        } else {
+            if (cls.getParent() != null) {
+                inherit(name, result, cls.getParent());
+            }
+            for (String itf : cls.getInterfaces()) {
+                inherit(name, result, itf);
+            }
+        }
+        if (result.settled) {
+            ancestorsCache.put(name, result);
+        }
+        return result;
+    }
+
+    private void inherit(String name, Ancestors target, String parent) {
+        var source = ancestors(parent);
+        target.names.addAll(source.names);
+        target.settled &= source.settled;
+        if (!source.complete) {
+            target.complete = false;
+            inheritUnresolvedAncestry(name, parent);
+        }
+    }
+
+    /** Works out every kept answer again: a wrong one would silently leave methods out of the program. */
+    public void verify() {
+        var holders = new HashMap<String, java.util.BitSet>();
+        var memo = new HashMap<String, java.util.Set<String>>();
+        for (var entry : indexes) {
+            for (var parent : parents(entry.key, memo)) {
+                holders.computeIfAbsent(parent, key -> new java.util.BitSet()).set(entry.value);
+            }
+        }
+        for (var entry : superclassPredicateCache.entrySet()) {
+            if (entry.getValue() instanceof SuperclassPredicate) {
+                var predicate = (SuperclassPredicate) entry.getValue();
+                var wrong = new java.util.BitSet();
+                wrong.or(holders.getOrDefault(entry.getKey(), wrong));
+                wrong.and(predicate.known);
+                wrong.xor(predicate.subclasses);
+                if (!wrong.isEmpty()) {
+                    for (var name : indexes) {
+                        if (wrong.get(name.value)) {
+                            throw new IllegalStateException("Wrong answer about " + name.key + " and " + entry.getKey());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private java.util.Set<String> parents(String name, Map<String, java.util.Set<String>> memo) {
+        var result = memo.get(name);
+        if (result == null) {
+            result = new java.util.HashSet<>();
+            result.add(name);
+            memo.put(name, result);
+            var cls = classSource.get(name);
+            if (cls != null) {
+                if (cls.getParent() != null) {
+                    result.addAll(parents(cls.getParent(), memo));
+                }
+                for (var itf : cls.getInterfaces()) {
+                    result.addAll(parents(itf, memo));
+                }
+            }
+        }
+        return result;
+    }
+
+    private int indexOf(String name) {
+        int result = indexes.getOrDefault(name, -1);
+        if (result < 0) {
+            result = indexes.size();
+            indexes.put(name, result);
+        }
+        return result;
+    }
+
+    class SuperclassPredicate implements OptionalPredicate<String> {
+        private final String superclass;
+        private final java.util.BitSet known = new java.util.BitSet();
+        private final java.util.BitSet subclasses = new java.util.BitSet();
+>>>>>>>
+<<<<<<<
+        byte test(String value) {
+            if (value.equals(superclass)) {
+                return 1;
+            }
+            byte result = cache.get(value);
+            if (result == 0) {
+                result = testCacheMiss(value);
+                cache.put(value, result);
+            }
+            return result;
+        }
+
+        byte testCacheMiss(String value) {
+            if (value.equals(superclass)) {
+                return 1;
+            }
+
+            ClassReader cls = classSource.get(value);
+            if (cls == null) {
+                unresolvedAncestry.computeIfAbsent(value, key -> new java.util.HashSet<>()).add(value);
+                return 3;
+            }
+
+            byte result = 2;
+            if (cls.getParent() != null) {
+                byte parent = test(cls.getParent());
+                if (parent == 1) {
+                    return 1;
+                }
+                if (parent == 3) {
+                    inheritUnresolvedAncestry(value, cls.getParent());
+                    result = 3;
+                }
+            }
+            for (String itf : cls.getInterfaces()) {
+                byte parent = test(itf);
+                if (parent == 1) {
+                    return 1;
+                }
+                if (parent == 3) {
+                    inheritUnresolvedAncestry(value, itf);
+                    result = 3;
+                }
+            }
+            return result;
+        }
+=======
+        byte test(String value) {
+            if (value.equals(superclass)) {
+                return 1;
+            }
+            int index = indexOf(value);
+            if (known.get(index)) {
+                return subclasses.get(index) ? (byte) 1 : 2;
+            }
+            var ancestors = ancestors(value);
+            boolean found = ancestors.names.contains(superclass);
+            if (!found && !ancestors.complete) {
+                return 3;
+            }
+            if (ancestors.settled) {
+                known.set(index);
+                subclasses.set(index, found);
+            }
+            return found ? (byte) 1 : 2;
+        }
+>>>>>>>

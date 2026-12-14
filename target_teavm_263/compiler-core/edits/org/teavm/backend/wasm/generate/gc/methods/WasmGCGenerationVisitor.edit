@@ -1,0 +1,101 @@
+<<<<<<<
+        context.classInfoProvider().getClassInfo(type);
+        var block = new WasmBlock(false);
+        block.setType(WasmType.INT32.asBlock());
+        var supertypeCall = new WasmCall(context.supertypeFunctions().getIsSupertypeFunction(type));
+        var vtRef = new WasmStructGet(
+                context.standardClasses().objectClass().getStructure(),
+                expression,
+                WasmGCClassInfoProvider.VT_FIELD_OFFSET
+        );
+        var classRef = new WasmStructGet(
+                context.standardClasses().objectClass().getVirtualTableStructure(),
+                vtRef,
+                WasmGCClassInfoProvider.CLASS_FIELD_OFFSET
+        );
+        var classClass = context.standardClasses().classClass().getType();
+        var classRefCached = exprCache.create(classRef, classClass, expression.getLocation(), block.getBody());
+        supertypeCall.getArguments().add(classRefCached.expr());
+        supertypeCall.getArguments().add(classRefCached.expr());
+        classRefCached.release();
+        block.getBody().add(supertypeCall);
+        return block;
+    }
+=======
+        return new WasmCall(context.supertypeFunctions().getIsInstanceFunction(type), expression);
+    }
+>>>>>>>
+<<<<<<<
+            result = new WasmTest(wasmValue, wasmType);
+            result.setLocation(expr.getLocation());
+        } else {
+            super.visit(expr);
+        }
+=======
+            result = new WasmTest(wasmValue, wasmType);
+            result.setLocation(expr.getLocation());
+        } else {
+            acceptForTypeCheck(expr.getExpr(), type);
+            result = generateInstanceOf(result, type);
+            result.setLocation(expr.getLocation());
+        }
+>>>>>>>
+<<<<<<<
+        if (!expr.isWeak() && context.isStrict()) {
+            result.acceptVisitor(typeInference);
+
+            var block = new WasmBlock(false);
+            block.setLocation(expr.getLocation());
+            if (canCastNatively(expr.getTarget())) {
+                block.setType(targetType.asBlock());
+                if (!canInsertCast) {
+                    return;
+                }
+                block.getBody().add(new WasmCastBranch(WasmCastCondition.SUCCESS, result, sourceType,
+                        targetType, block));
+                result = block;
+            } else {
+                block.setType(sourceType.asBlock());
+                var valueToCheck = exprCache.create(result, sourceType, expr.getLocation(), block.getBody());
+                block.getBody().add(new WasmNullConstant(sourceType));
+                var nonNullValue = new WasmNullBranch(WasmNullCondition.NULL, valueToCheck.expr(), block);
+                block.getBody().add(new WasmDrop(nonNullValue));
+                block.getBody().add(new WasmDrop(new WasmPop(sourceType)));
+
+                var supertypeCall = generateInstanceOf(valueToCheck.expr(), expr.getTarget());
+                var breakIfPassed = new WasmBranch(supertypeCall, block);
+                breakIfPassed.setResult(valueToCheck.expr());
+                block.getBody().add(new WasmDrop(breakIfPassed));
+
+                result = block;
+                if (canInsertCast) {
+                    var cast = new WasmCast(result, targetType);
+                    cast.setLocation(expr.getLocation());
+                    result = cast;
+                }
+            }
+            generateThrowCCE(expr.getLocation(), block.getBody());
+=======
+        if (!expr.isWeak() && context.isStrict()) {
+            if (canCastNatively(expr.getTarget())) {
+                result.acceptVisitor(typeInference);
+                var block = new WasmBlock(false);
+                block.setLocation(expr.getLocation());
+                block.setType(targetType.asBlock());
+                if (!canInsertCast) {
+                    return;
+                }
+                block.getBody().add(new WasmCastBranch(WasmCastCondition.SUCCESS, result, sourceType,
+                        targetType, block));
+                result = block;
+                generateThrowCCE(expr.getLocation(), block.getBody());
+            } else {
+                result = new WasmCall(context.supertypeFunctions().getCastFunction(expr.getTarget(),
+                        context.cceMethod(), context.getExceptionTag()), result);
+                result.setLocation(expr.getLocation());
+                if (targetType != context.standardClasses().objectClass().getType()) {
+                    result = new WasmCast(result, targetType);
+                    result.setLocation(expr.getLocation());
+                }
+            }
+>>>>>>>

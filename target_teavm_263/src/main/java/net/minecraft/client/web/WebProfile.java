@@ -245,7 +245,10 @@ public final class WebProfile {
 	}
 
 	public static void save(final String name, final int skin, final boolean slimArms) {
-		username = sanitize(name);
+		String typed = filterName(name);
+		if (!typed.isEmpty()) {
+			username = typed;
+		}
 		skinIndex = Math.floorMod(skin, skinCount());
 		slim = slimArms;
 		set(KEY_NAME, username);
@@ -259,7 +262,7 @@ public final class WebProfile {
 	}
 
 	public static void applySession(final String name) {
-		String session = sanitize(name);
+		String session = filterName(name);
 		if (session.isEmpty()) {
 			session = username;
 		}
@@ -334,7 +337,15 @@ public final class WebProfile {
 		}
 	}
 
-	public static String sanitize(final String raw) {
+	/**
+	 * Drops characters a Java Edition name cannot hold and caps the length. Never invents a name:
+	 * the profile text box filters through this while the player types, so an empty box must stay
+	 * empty (a fallback here put "Player" back into a cleared box, ahead of whatever was typed next).
+	 */
+	public static String filterName(final String raw) {
+		if (raw == null) {
+			return "";
+		}
 		StringBuilder out = new StringBuilder(MAX_NAME);
 		for (int i = 0; i < raw.length() && out.length() < MAX_NAME; i++) {
 			char c = raw.charAt(i);
@@ -342,7 +353,13 @@ public final class WebProfile {
 				out.append(c);
 			}
 		}
-		return out.length() == 0 ? "Player" : out.toString();
+		return out.toString();
+	}
+
+	/** {@link #filterName} with a usable fallback, for stored values that must never be empty. */
+	public static String sanitize(final String raw) {
+		String out = filterName(raw);
+		return out.isEmpty() ? "Player" : out;
 	}
 
 	private static int parseIndex(final String raw, final int fallback) {

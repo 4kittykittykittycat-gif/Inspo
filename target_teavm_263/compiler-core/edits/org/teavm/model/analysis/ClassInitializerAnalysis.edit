@@ -1,0 +1,13 @@
+<<<<<<<
+            if (methodAnalysisDepth >= METHOD_ANALYSIS_DEPTH_THRESHOLD) {
+                isStatic = false;
+            } else {
+                var initializerInfo = analyzeMethod(initializer);
+                if (isDynamicInitializer(initializerInfo, className)) {
+                    isStatic = false;
+                }
+            }
+=======
+            // What isDynamicInitializer says of every initializer once it is analyzed, without analyzing it.
+            isStatic = false;
+>>>>>>>

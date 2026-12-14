@@ -1,0 +1,447 @@
+# Rules for EngineWeaver: which engine classes mods may use, and where the checks for mods go.
+#   table X     X and its members get entries JavaScript can call
+#   skip X      not in the table after all
+#   keep X      in the table although a skip rule names it
+#   noweave X   no checks at the start of its methods (small and hot), except those named by a mixin rule
+#   nopeer X    mods cannot have their own objects of this class
+#   noproxy X   JavaScript objects cannot implement this interface
+#   jdk X       a class or interface of the JDK or another library, which stays as it is. JavaScript can call it, and its
+#               objects can implement the interfaces
+#   deny C M    this method or field has no entry
+#   only C M... nothing in this class has an entry but these methods and fields, which may be native
+#   readonly C  no setters for this class
+#   local C M   no entry either: JavaScript runs the method from its bytecode
+#   mixin C M   this method always gets its check
+#   open C M    access wideners let mods override this small private or final method
+#   start C F K mods start in C after its constructor sets the field F, or after a method calls F (Class.name), or in
+#               front of the first such call when F begins with <; K says where
+#   sites C M   the method M (name and descriptor) of C tells JavaScript when it reaches each call, field and new object:
+#               for a body that cannot run in JavaScript, so that what mixins put inside it still runs in its place
+# X is a class with its nested classes, a package ending in /, or a prefix ending in *.
+#   norow X     a class left out gets no entries at all
+# A class left out that extends one of the table still gets entries for the methods it overrides, and for what an
+# only rule names.
+
+table net/minecraft/
+table com/mojang/blaze3d/
+table com/mojang/math/
+table com/mojang/renderpearl/
+table com/mojang/brigadier/
+table com/mojang/serialization/
+table com/mojang/datafixers/
+table com/google/gson/JsonElement
+table com/google/gson/JsonObject
+table com/google/gson/JsonArray
+table com/google/gson/JsonPrimitive
+table com/google/gson/JsonNull
+table org/joml/
+table io/netty/buffer/
+table org/slf4j/
+include fastutil.txt
+
+# Where Fabric Loader starts them (EntrypointPatch). The workers run engines of their own.
+start net/minecraft/client/Minecraft <java/lang/Thread.currentThread 0
+# The client's constructor cannot run in JavaScript, and libraries of mods start themselves in the middle of it.
+sites net/minecraft/client/Minecraft <init>(Lnet/minecraft/client/main/GameConfig;)V
+start net/minecraft/client/web/WebServerMain net/minecraft/server/Bootstrap.bootStrap 1
+start net/minecraft/client/web/WebGenWorker net/minecraft/server/Bootstrap.bootStrap 2
+
+# Not part of a running game, or not mods' business.
+skip net/minecraft/client/web/
+skip net/minecraft/client/main/
+# Constructor injections read paths from the launch configuration before Minecraft
+# has finished construction. Only the folder information is shared, read-only.
+keep net/minecraft/client/main/GameConfig
+nopeer net/minecraft/client/main/GameConfig
+noweave net/minecraft/client/main/GameConfig
+only net/minecraft/client/main/GameConfig location
+readonly net/minecraft/client/main/GameConfig
+only net/minecraft/client/main/GameConfig$FolderData gameDirectory resourcePackDirectory assetDirectory assetIndex
+readonly net/minecraft/client/main/GameConfig$FolderData
+skip net/minecraft/client/data/
+skip net/minecraft/client/telemetry/
+skip net/minecraft/client/profiling/
+skip net/minecraft/client/gui/screens/reporting/
+skip net/minecraft/client/multiplayer/chat/report/
+skip net/minecraft/client/multiplayer/ProfileKeyPairManager
+skip net/minecraft/client/multiplayer/AccountProfileKeyPairManager
+skip net/minecraft/client/User
+skip net/minecraft/data/advancements/
+skip net/minecraft/data/info/
+skip net/minecraft/data/loot/
+skip net/minecraft/data/metadata/
+skip net/minecraft/data/recipes/
+skip net/minecraft/data/structures/
+skip net/minecraft/data/tags/
+skip net/minecraft/data/Main
+skip net/minecraft/data/HashCache
+skip net/minecraft/data/DataGenerator
+skip net/minecraft/data/CachedOutput
+skip net/minecraft/data/PackOutput
+skip net/minecraft/data/DataProvider
+skip net/minecraft/gametest/
+skip net/minecraft/realms/
+# Out of reach here, and some of their methods wait.
+norow net/minecraft/realms/
+norow com/mojang/realmsclient/
+skip net/minecraft/server/Main
+skip net/minecraft/server/Eula
+skip net/minecraft/server/chase/
+skip net/minecraft/server/dedicated/
+skip net/minecraft/server/gui/
+skip net/minecraft/server/jsonrpc/
+skip net/minecraft/server/rcon/
+skip net/minecraft/util/datafix/
+keep net/minecraft/util/datafix/DataFixTypes
+keep net/minecraft/util/datafix/fixes/References
+keep com/mojang/datafixers/DSL$TypeReference
+skip net/minecraft/util/filefix/
+skip net/minecraft/util/worldupdate/
+skip net/minecraft/util/eventlog/
+skip net/minecraft/util/profiling/jfr/
+skip com/mojang/renderpearl/backend/
+skip com/mojang/blaze3d/webgpu/
+skip com/mojang/datafixers/optics/
+skip com/mojang/datafixers/schemas/
+skip com/mojang/datafixers/types/
+skip com/mojang/datafixers/functions/
+skip com/mojang/datafixers/DataFixerUpper
+skip com/mojang/datafixers/DataFixerBuilder
+skip com/mojang/datafixers/RewriteResult
+skip com/mojang/datafixers/View
+skip com/mojang/datafixers/TypedOptic
+skip com/mojang/datafixers/Typed
+skip com/mojang/datafixers/TypeRewriteRule
+skip com/mojang/datafixers/DataFix
+skip com/mojang/datafixers/DSL
+skip com/mojang/datafixers/FieldFinder
+skip com/mojang/datafixers/NamedChoiceFinder
+skip com/mojang/datafixers/OpticFinder
+skip com/mojang/datafixers/TypedType
+
+# What bodies of the game use that run in JavaScript because a mod changed them.
+table com/mojang/jtracy/
+keep net/minecraft/client/telemetry/
+only net/minecraft/client/telemetry/ClientTelemetryManager getOutsideSessionSender createWorldSessionManager close
+keep net/minecraft/client/multiplayer/chat/report/ReportEnvironment
+only net/minecraft/client/multiplayer/chat/report/ReportEnvironment local
+keep net/minecraft/util/profiling/jfr/JvmProfiler
+keep net/minecraft/util/profiling/jfr/Environment
+keep net/minecraft/util/profiling/jfr/callback/
+keep net/minecraft/util/datafix/DataFixers
+keep net/minecraft/util/filefix/FileFixerUpper
+keep net/minecraft/util/filefix/FileFixException
+keep net/minecraft/util/filefix/AbortedFileFixException
+keep net/minecraft/util/filefix/FailedCleanupFileFixException
+keep net/minecraft/util/filefix/virtualfilesystem/exception/CowFSSymlinkException
+keep net/minecraft/util/worldupdate/UpgradeProgress
+keep com/mojang/renderpearl/backend/api/
+keep com/mojang/renderpearl/backend/common/
+keep com/mojang/renderpearl/backend/opengl/GlApi
+only com/mojang/renderpearl/backend/opengl/GlApi glBindBuffer glBindBufferRange glBindTexture glBufferData glBufferSubData glGenBuffers glInvalidateDrawDepth multiDrawTerrainZeroBase ready sectionTableBinding terrainBatchReady terrainMultiDrawAvailable uploadTerrainSectionRows
+keep com/mojang/renderpearl/backend/opengl/GlPipelineRecompiler
+only com/mojang/renderpearl/backend/opengl/GlPipelineRecompiler abortParallelBatch beginParallelBatch endParallelBatch submitParallelBatch
+keep com/mojang/blaze3d/webgpu/WebGpuBackend
+only com/mojang/blaze3d/webgpu/WebGpuBackend live
+keep net/minecraft/client/web/shaderpack/ShaderPacks
+only net/minecraft/client/web/shaderpack/ShaderPacks afterLevel beforeLevel beforeTranslucent beginDepthPrepass beginShadow endDepthPrepass endOpaqueTerrain endShadow endWorldPass hasShadowPass isActive isCurrentWorldProgramMultiDrawReady isLowEndGpu isSectionInShadowFrustum isShadowPass notifyShadowGeometryChanged onNoLevel shadowBackgroundCompileBudget shadowFrustumSectionBounds shadowFrustumVersion willRenderShadowThisFrame
+keep net/minecraft/client/web/shaderpack/ShaderBlockIds
+only net/minecraft/client/web/shaderpack/ShaderBlockIds active bitsFor compiling current normalBits
+only net/minecraft/client/web/shaderpack/ShaderPackScreen <init>
+keep net/minecraft/client/web/WebSimdKernels
+only net/minecraft/client/web/WebSimdKernels cullAabbsFrustumFogLinear ready releaseTransientArenas sortTranslucentQuadsOrder
+keep net/minecraft/client/web/WebOcclusionProbe
+only net/minecraft/client/web/WebOcclusionProbe budgetMicros recordSlice
+keep net/minecraft/client/web/WebChunkBuildQueue
+only net/minecraft/client/web/WebChunkBuildQueue clear
+only net/minecraft/client/web/WebOptionsList <init>
+only net/minecraft/client/web/CreditsScreen <init> authorButton button guard line
+keep net/minecraft/client/web/WebUpdater
+only net/minecraft/client/web/WebUpdater availableVersion isUpdateAvailable openPrompt triggerCheckOnce
+keep net/minecraft/client/web/WebRemoteSkins
+only net/minecraft/client/web/WebRemoteSkins get pending
+keep net/minecraft/client/web/WebInflate
+only net/minecraft/client/web/WebInflate gzip zlib
+keep net/minecraft/client/web/LanClientWall
+only net/minecraft/client/web/LanClientWall active
+keep net/minecraft/client/web/mods/WebMods
+only net/minecraft/client/web/mods/WebMods applyGammaModifier
+
+# The port's LWJGL: the window, keys and mouse, and memory.
+table org/lwjgl/sdl/
+table org/lwjgl/system/
+table org/lwjgl/PointerBuffer
+skip org/lwjgl/system/LinearMemory
+skip org/lwjgl/sdl/SDLBrowser
+skip org/lwjgl/sdl/SDLEventQueue
+noweave org/lwjgl/
+
+# These wait, which only the engine's own threads can.
+skip com/mojang/blaze3d/platform/NativeLibrariesBootstrap
+skip net/minecraft/util/Util$9
+local net/minecraft/util/Util blockUntilDone
+# Files are the mods' runtime's business: what the port refuses here runs there, down to the channel.
+local com/mojang/blaze3d/platform/NativeImage writeToFile
+
+# The account stays out of reach.
+deny net/minecraft/client/Minecraft user
+deny net/minecraft/client/Minecraft getUser
+deny net/minecraft/client/Minecraft userApiService
+deny net/minecraft/client/Minecraft profileKeyPairManager
+deny net/minecraft/client/Minecraft getProfileKeyPairManager
+deny net/minecraft/world/entity/player/Player gameProfile
+deny net/minecraft/world/entity/player/Player getGameProfile
+deny net/minecraft/client/Minecraft createUserApiService
+deny net/minecraft/client/Minecraft userProperties
+deny net/minecraft/client/Minecraft setUser
+deny net/minecraft/client/Minecraft multiplayerBan
+deny net/minecraft/client/Minecraft lambda$new$1
+deny net/minecraft/client/gui/screens/social/PlayerSocialManager service
+deny net/minecraft/client/resources/SplashManager user
+deny net/minecraft/client/resources/server/DownloadedPackSource createDownloader
+deny net/minecraft/client/resources/server/DownloadedPackSource$4 val$user
+deny net/minecraft/client/multiplayer/ClientPacketListener setKeyPair
+deny net/minecraft/network/chat/LocalChatSession <init>
+deny net/minecraft/network/chat/LocalChatSession create
+deny net/minecraft/network/chat/LocalChatSession keyPair
+deny net/minecraft/network/protocol/login/ServerboundKeyPacket getSecretKey
+deny net/minecraft/network/protocol/login/ServerboundKeyPacket isChallengeValid
+deny net/minecraft/server/Services sessionService
+deny net/minecraft/server/players/ProfileResolver$Cached$1 val$sessionService
+deny net/minecraft/util/Crypt pemRsaPrivateKeyToString
+deny net/minecraft/util/Crypt stringToPemRsaPrivateKey
+deny net/minecraft/util/Crypt sign
+deny net/minecraft/util/Crypt decryptByteToSecretKey
+deny net/minecraft/util/Signer from
+deny net/minecraft/util/Signer lambda$from$0
+skip net/minecraft/world/entity/player/ProfileKeyPair
+
+# Value types and inner loops.
+nopeer net/minecraft/core/BlockPos
+nopeer net/minecraft/core/Vec3i
+nopeer net/minecraft/core/SectionPos
+nopeer net/minecraft/world/level/ChunkPos
+nopeer net/minecraft/world/phys/Vec3
+nopeer net/minecraft/world/phys/Vec2
+nopeer net/minecraft/world/phys/AABB
+nopeer net/minecraft/world/level/block/state/StateHolder
+nopeer net/minecraft/world/level/chunk/PalettedContainer
+nopeer net/minecraft/world/level/chunk/LevelChunkSection
+nopeer net/minecraft/world/level/levelgen/synth/
+nopeer net/minecraft/world/level/levelgen/RandomSupport
+nopeer net/minecraft/util/Mth
+nopeer net/minecraft/util/ARGB
+nopeer net/minecraft/util/LightCoordsUtil
+nopeer net/minecraft/util/SimpleBitStorage
+nopeer net/minecraft/util/ZeroBitStorage
+nopeer net/minecraft/util/CrudeIncrementalIntIdentityHashBiMap
+nopeer net/minecraft/nbt/
+nopeer org/joml/
+nopeer it/unimi/dsi/fastutil/
+nopeer com/google/gson/
+nopeer com/mojang/blaze3d/vertex/
+nopeer io/netty/buffer/Abstract*
+nopeer io/netty/buffer/Unpooled*
+nopeer io/netty/buffer/Pool*
+noweave net/minecraft/core/BlockPos
+noweave net/minecraft/core/Vec3i
+noweave net/minecraft/core/SectionPos
+noweave net/minecraft/core/Direction
+noweave net/minecraft/core/Cursor3D
+noweave net/minecraft/world/level/ChunkPos
+noweave net/minecraft/world/phys/Vec3
+noweave net/minecraft/world/phys/Vec2
+noweave net/minecraft/world/phys/AABB
+noweave net/minecraft/util/Mth
+noweave net/minecraft/util/ARGB
+noweave net/minecraft/util/LightCoordsUtil
+noweave net/minecraft/util/SimpleBitStorage
+noweave net/minecraft/util/ZeroBitStorage
+noweave net/minecraft/util/CrudeIncrementalIntIdentityHashBiMap
+noweave net/minecraft/nbt/
+noweave net/minecraft/world/level/block/state/StateHolder
+noweave net/minecraft/world/level/chunk/PalettedContainer
+noweave net/minecraft/world/level/chunk/LevelChunkSection
+noweave net/minecraft/world/level/chunk/DataLayer
+noweave net/minecraft/world/level/chunk/HashMapPalette
+noweave net/minecraft/world/level/chunk/LinearPalette
+noweave net/minecraft/world/level/chunk/SingleValuePalette
+noweave net/minecraft/world/level/chunk/GlobalPalette
+noweave net/minecraft/world/level/levelgen/synth/
+noweave net/minecraft/world/level/levelgen/DensityFunctions
+noweave net/minecraft/world/level/levelgen/NoiseChunk
+noweave net/minecraft/world/level/levelgen/RandomSupport
+noweave net/minecraft/world/level/levelgen/LegacyRandomSource
+noweave net/minecraft/world/level/levelgen/XoroshiroRandomSource
+noweave net/minecraft/world/level/levelgen/Xoroshiro128PlusPlus
+noweave net/minecraft/world/level/levelgen/SingleThreadedRandomSource
+noweave net/minecraft/world/level/lighting/
+noweave com/mojang/blaze3d/vertex/
+noweave com/mojang/math/
+noweave com/mojang/serialization/
+noweave com/mojang/datafixers/
+noweave com/mojang/brigadier/
+noweave com/google/gson/
+noweave org/joml/
+noweave io/netty/buffer/
+noweave it/unimi/dsi/fastutil/
+
+noproxy it/unimi/dsi/fastutil/ints/IntSpliterator
+noproxy it/unimi/dsi/fastutil/longs/LongSpliterator
+noproxy it/unimi/dsi/fastutil/doubles/DoubleSpliterator
+
+jdk java/lang/Runnable
+jdk java/lang/Iterable
+jdk java/lang/Comparable
+jdk java/lang/CharSequence
+jdk java/lang/AutoCloseable
+# What the game writes with while a mod's code runs in the middle of it: bodies changed by a mixin run in JavaScript
+# and hold the engine's own writers, streams and builders.
+jdk java/lang/Appendable
+jdk java/lang/StringBuilder
+jdk java/io/Closeable
+jdk java/io/Flushable
+jdk java/io/Writer
+jdk java/io/PrintWriter
+jdk java/io/BufferedWriter
+jdk java/io/StringWriter
+jdk java/io/OutputStream
+jdk java/io/PrintStream
+jdk com/google/common/base/Splitter
+jdk com/google/common/base/Joiner
+jdk java/nio/channels/Channel
+jdk java/nio/channels/WritableByteChannel
+jdk java/nio/file/PathMatcher
+jdk java/util/Collection
+jdk java/util/SequencedCollection
+jdk java/util/SequencedMap
+jdk java/util/SequencedSet
+jdk java/util/List
+jdk java/util/Set
+jdk java/util/SortedSet
+jdk java/util/NavigableSet
+jdk java/util/Map
+jdk java/util/SortedMap
+jdk java/util/NavigableMap
+jdk java/util/Map$Entry
+jdk java/util/Queue
+jdk java/util/Deque
+jdk java/util/Iterator
+jdk java/util/ListIterator
+jdk java/util/PrimitiveIterator
+jdk java/util/PrimitiveIterator$OfInt
+jdk java/util/PrimitiveIterator$OfLong
+jdk java/util/PrimitiveIterator$OfDouble
+jdk java/util/Comparator
+jdk java/util/concurrent/Callable
+jdk java/util/concurrent/Executor
+jdk java/util/concurrent/ExecutorService
+jdk java/util/concurrent/Future
+jdk java/util/concurrent/BlockingQueue
+deny java/util/concurrent/BlockingQueue put
+deny java/util/concurrent/BlockingQueue take
+deny java/util/concurrent/BlockingQueue poll
+deny java/util/concurrent/BlockingQueue offer
+jdk java/util/concurrent/ConcurrentMap
+jdk java/util/concurrent/locks/Lock
+jdk java/util/concurrent/locks/ReadWriteLock
+jdk java/util/concurrent/atomic/AtomicBoolean
+jdk java/util/concurrent/atomic/AtomicInteger
+jdk java/util/concurrent/atomic/AtomicIntegerArray
+jdk java/util/concurrent/atomic/AtomicLong
+jdk java/util/concurrent/atomic/AtomicLongArray
+jdk java/util/concurrent/atomic/AtomicReference
+jdk java/util/concurrent/atomic/AtomicReferenceArray
+jdk java/util/concurrent/locks/ReentrantLock
+jdk java/util/concurrent/locks/ReentrantReadWriteLock
+jdk java/util/concurrent/ConcurrentHashMap
+jdk java/util/concurrent/ConcurrentLinkedQueue
+jdk java/util/concurrent/CopyOnWriteArrayList
+jdk java/util/concurrent/CountDownLatch
+jdk java/util/concurrent/LinkedBlockingQueue
+jdk java/util/concurrent/Semaphore
+jdk java/lang/ThreadLocal
+jdk java/lang/ref/Reference
+jdk java/lang/ref/SoftReference
+jdk java/lang/ref/WeakReference
+jdk java/text/DecimalFormat
+jdk java/util/ArrayDeque
+jdk java/util/ArrayList
+jdk java/util/EnumMap
+jdk java/util/HashMap
+jdk java/util/HashSet
+jdk java/util/IdentityHashMap
+jdk java/util/LinkedHashMap
+jdk java/util/LinkedHashSet
+jdk java/util/LinkedList
+jdk java/util/PriorityQueue
+jdk java/util/Properties
+jdk java/util/Random
+jdk java/util/TreeMap
+jdk java/util/TreeSet
+jdk java/util/WeakHashMap
+jdk com/google/common/base/Stopwatch
+jdk com/google/common/base/Ticker
+jdk com/google/common/cache/Cache
+jdk com/google/common/cache/LoadingCache
+jdk com/google/common/collect/BiMap
+jdk com/google/common/collect/ImmutableList$Builder
+jdk com/google/common/collect/ImmutableMap$Builder
+jdk com/google/common/collect/ImmutableMultimap$Builder
+jdk com/google/common/collect/ImmutableSet$Builder
+jdk com/google/common/collect/Interner
+jdk com/google/common/collect/ListMultimap
+jdk com/google/common/collect/Multimap
+jdk com/google/common/collect/Multiset
+jdk com/google/common/collect/Multiset$Entry
+jdk com/google/common/collect/PeekingIterator
+jdk com/google/common/collect/SetMultimap
+jdk com/google/common/collect/SortedSetMultimap
+jdk com/google/common/collect/Table
+jdk com/google/common/collect/Table$Cell
+jdk com/google/common/hash/HashFunction
+jdk com/google/common/hash/Hasher
+jdk org/apache/commons/lang3/function/TriConsumer
+jdk org/apache/commons/lang3/function/TriFunction
+jdk org/apache/commons/lang3/math/Fraction
+jdk org/apache/commons/lang3/mutable/Mutable
+jdk org/apache/commons/lang3/mutable/MutableBoolean
+jdk org/apache/commons/lang3/mutable/MutableDouble
+jdk org/apache/commons/lang3/mutable/MutableFloat
+jdk org/apache/commons/lang3/mutable/MutableInt
+jdk org/apache/commons/lang3/mutable/MutableLong
+jdk org/apache/commons/lang3/mutable/MutableObject
+# The port's own netty. Its transports (bootstrap/, channel/local/, relay/, websocket/, worker/) stay out: mods get no
+# connections of their own.
+table io/netty/channel/Channel
+table io/netty/channel/ChannelConfig
+table io/netty/channel/ChannelDuplexHandler
+table io/netty/channel/ChannelException
+table io/netty/channel/ChannelFuture
+table io/netty/channel/ChannelFutureListener
+table io/netty/channel/ChannelHandler
+table io/netty/channel/ChannelHandlerContext
+table io/netty/channel/ChannelInboundHandler
+table io/netty/channel/ChannelInboundHandlerAdapter
+table io/netty/channel/ChannelInitializer
+table io/netty/channel/ChannelOption
+table io/netty/channel/ChannelOutboundHandler
+table io/netty/channel/ChannelOutboundHandlerAdapter
+table io/netty/channel/ChannelPipeline
+table io/netty/channel/ChannelPromise
+table io/netty/channel/EventLoop
+table io/netty/channel/EventLoopGroup
+table io/netty/channel/SimpleChannelInboundHandler
+table io/netty/handler/codec/
+table io/netty/handler/flow/
+table io/netty/handler/timeout/
+table io/netty/util/
+skip io/netty/handler/codec/http/
+skip io/netty/util/internal/
+mixin com/mojang/brigadier/context/ContextChain runExecutable
+# The server in its worker is the port's own class. What mods hook into the start of the official server classes
+# (DedicatedServer.initServer) is run around this one.
+mixin net/minecraft/client/web/WebWorkerServer initServer
+include jdk_functions.txt
+include opened.txt
+include mixins.txt

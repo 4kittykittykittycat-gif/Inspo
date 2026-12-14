@@ -3,6 +3,7 @@
 package org.lwjgl.sdl;
 
 import java.nio.ByteBuffer;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.system.Struct;
 
@@ -42,6 +43,34 @@ public final class SDL_DialogFileFilter extends Struct<SDL_DialogFileFilter> {
     public static Buffer calloc(int capacity) {
         if (capacity < 0) throw new IllegalArgumentException("Negative filter capacity");
         return new Buffer(MemoryUtil.memCalloc(capacity, SIZEOF), capacity);
+    }
+
+    public static Buffer malloc(int capacity) {
+        return calloc(capacity);
+    }
+
+    public static Buffer create(int capacity) {
+        return calloc(capacity);
+    }
+
+    public static Buffer calloc(int capacity, MemoryStack stack) {
+        return new Buffer(stack.calloc(Math.multiplyExact(capacity, SIZEOF)), capacity);
+    }
+
+    public static Buffer malloc(int capacity, MemoryStack stack) {
+        return calloc(capacity, stack);
+    }
+
+    public SDL_DialogFileFilter set(ByteBuffer name, ByteBuffer pattern) {
+        return name(name).pattern(pattern);
+    }
+
+    public String nameString() {
+        return MemoryUtil.memUTF8(MemoryUtil.memGetAddress(address));
+    }
+
+    public String patternString() {
+        return MemoryUtil.memUTF8(MemoryUtil.memGetAddress(address + 8));
     }
 
     public static final class Buffer implements AutoCloseable {

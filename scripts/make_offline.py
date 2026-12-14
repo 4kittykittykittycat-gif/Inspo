@@ -127,6 +127,14 @@ def read(path):
     with open(path, "rb") as handle:
         return handle.read()
 
+def mc_class_pack_bytes():
+    """The staged class pack (site/mc-classes.zip.gz), unzipped so the archive's stream compressor
+    packs the class files itself (3.9 MB against 6 MB as gzip)."""
+    path = os.path.join(SRC, "mc-classes.zip.gz")
+    if not os.path.isfile(path):
+        return None
+    return gzip.decompress(read(path))
+
 def text(path):
     return read(path).decode("utf-8")
 
@@ -2939,7 +2947,46 @@ window.__minecraftBootMain = async function (__ctx) {
 			}
 			var packedTranslator = null, packedBridge = null, packedModrinth = null;
 			var jvmModSources = { translator: "", bridge: "" };
+			// The class pack (scripts/mc_class_pack.py) for the mod translator: raw in the archive, gzipped in
+			// the background like the lazy script slots until mods load. The page's translator gets the zip;
+			// a worker's gets a blob URL (it inflates gzip itself).
+			var mcClassSlot = makeLazyJsSlot(rest.mc_classes, hasSavedJavaMods);
+			var mcClassUrl = "";
+			function provideMcClassPack() {
+				if (window.__minecraftMcClassPack || !mcClassSlot) { return Promise.resolve(); }
+				if (mcClassSlot.raw) {
+					window.__minecraftMcClassPack = mcClassSlot.raw;
+					return Promise.resolve();
+				}
+				if (!mcClassSlot.gz) { return Promise.resolve(); }
+				var gz = mcClassSlot.gz;
+				try {
+					var ds = new DecompressionStream("gzip");
+					var w = ds.writable.getWriter();
+					w.write(gz).catch(function () {});
+					w.close().catch(function () {});
+					return new Response(ds.readable).arrayBuffer().then(function (ab) {
+						if (!window.__minecraftMcClassPack) { window.__minecraftMcClassPack = new Uint8Array(ab); }
+					}, function () {
+						if (!window.__minecraftMcClassPack) { window.__minecraftMcClassPack = gz; }
+					});
+				} catch (e) {
+					window.__minecraftMcClassPack = gz;
+					return Promise.resolve();
+				}
+			}
+			function mcClassPackPrefix() {
+				if (!mcClassSlot) { return ""; }
+				if (!mcClassUrl) {
+					var src = mcClassSlot.gz || mcClassSlot.raw || window.__minecraftMcClassPack;
+					if (src) {
+						try { mcClassUrl = URL.createObjectURL(new Blob([src], { type: "application/octet-stream" })); } catch (e) { mcClassUrl = ""; }
+					}
+				}
+				return mcClassUrl ? "self.__minecraftMcClassPackUrl=" + JSON.stringify(mcClassUrl) + ";" : "";
+			}
 			if (hasSavedJavaMods) {
+				provideMcClassPack();
 				if (rest.js_translator && rest.js_translator.length) {
 					jvmModSources.translator = td.decode(rest.js_translator);
 					(0, eval)(jvmModSources.translator);
@@ -2961,14 +3008,16 @@ window.__minecraftBootMain = async function (__ctx) {
 				if (!jvmModSources.bridge && packedBridge && packedBridge.raw) {
 					jvmModSources.bridge = td.decode(packedBridge.raw);
 				}
-				return { translator: jvmModSources.translator, bridge: jvmModSources.bridge };
+				return { translator: jvmModSources.translator ? mcClassPackPrefix() + jvmModSources.translator : "", bridge: jvmModSources.bridge };
 			};
 			var jvmModsLazyPromise = null;
 			window.__minecraftEnsureJvmMods = function () {
 				if (window.EaglerJvmTranslator && window.EaglerJvmBridge) { return Promise.resolve(true); }
 				if (!jvmModsLazyPromise) {
-					jvmModsLazyPromise = evalLazyJsSlot(packedTranslator, function (s) {
-						jvmModSources.translator = s;
+					jvmModsLazyPromise = provideMcClassPack().then(function () {
+						return evalLazyJsSlot(packedTranslator, function (s) {
+							jvmModSources.translator = s;
+						});
 					}).then(function () {
 						return evalLazyJsSlot(packedBridge, function (s) {
 							jvmModSources.bridge = s;
@@ -4121,6 +4170,9 @@ def build_archive(sounds_mode, xz_preset, xz_extreme, zig, shaderpacks_dir=None,
             rest_entries["sfx_idx"] = sfx_idx
         if pack_spans:
             rest_entries["shaderpacks"] = packs
+        mc_pack = mc_class_pack_bytes()
+        if mc_pack:
+            rest_entries["mc_classes"] = mc_pack
 
         loader_wasm = b""
         if need_loader_wasm:
@@ -4585,6 +4637,10 @@ def build_archive(sounds_mode, xz_preset, xz_extreme, zig, shaderpacks_dir=None,
     if pack_spans:
         rest_entries["shaderpacks"] = packs
         print("[%s] shader packs: %d, %.1f MB" % (sounds_mode, len(pack_spans), len(packs) / 1e6), flush=True)
+    mc_pack = mc_class_pack_bytes()
+    if mc_pack:
+        rest_entries["mc_classes"] = mc_pack
+        print("[%s] class pack: %.1f MB" % (sounds_mode, len(mc_pack) / 1e6), flush=True)
 
     ppmd_items.append(("js_all", js_all_raw, 20, 64))
     ppmd_items.append(("index_bin", a_cache["index_bin"], 32, 16))

@@ -342,6 +342,10 @@ public final class SDLVideo {
 		return SDLBrowser.windowFromId(id);
 	}
 
+	public static int SDL_GetWindowProperties(long window) {
+		return 0;
+	}
+
 	public static long SDL_GetWindowFlags(long window) {
 		return SDLBrowser.windowFlags(window);
 	}

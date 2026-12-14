@@ -83,6 +83,12 @@ public abstract class StructBuffer<T extends Struct<T>, SELF extends StructBuffe
 		return self();
 	}
 
+	public SELF clear() {
+		position = 0;
+		limit = capacity;
+		return self();
+	}
+
 	public SELF flip() {
 		limit = position;
 		position = 0;

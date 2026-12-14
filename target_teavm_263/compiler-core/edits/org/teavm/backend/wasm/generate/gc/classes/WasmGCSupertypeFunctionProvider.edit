@@ -1,0 +1,17 @@
+<<<<<<<
+import org.teavm.backend.wasm.model.WasmFunction;
+=======
+import org.teavm.backend.wasm.model.WasmFunction;
+import org.teavm.backend.wasm.model.WasmTag;
+>>>>>>>
+<<<<<<<
+    WasmFunction getIsSupertypeFunction(ValueType type);
+=======
+    WasmFunction getIsSupertypeFunction(ValueType type);
+
+    /** A function that tells whether an object, which may be null, is an instance of the type. */
+    WasmFunction getIsInstanceFunction(ValueType type);
+
+    /** A function that returns the object it gets if that is null or an instance of the type, and throws if not. */
+    WasmFunction getCastFunction(ValueType type, WasmFunction exception, WasmTag tag);
+>>>>>>>

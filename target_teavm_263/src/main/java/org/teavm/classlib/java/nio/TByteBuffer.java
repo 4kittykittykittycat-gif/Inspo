@@ -1,6 +1,6 @@
 /*
  *  Copyright 2015 Alexey Andreev.
- *  Modified for the browser port to add ByteBuffer.slice(int, int).
+ *  Modified for the browser port to add ByteBuffer.slice(int, int) and to count the hash from the end.
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -288,12 +288,12 @@ public abstract class TByteBuffer extends TBuffer implements TComparable<TByteBu
         if (hasArray()) {
             byte[] a = array();
             int off = arrayOffset();
-            for (int i = pos; i < limit; ++i) {
+            for (int i = limit - 1; i >= pos; --i) {
                 hashCode = 31 * hashCode + a[off + i];
             }
             return hashCode;
         }
-        for (int i = pos; i < limit; ++i) {
+        for (int i = limit - 1; i >= pos; --i) {
             hashCode = 31 * hashCode + get(i);
         }
         return hashCode;

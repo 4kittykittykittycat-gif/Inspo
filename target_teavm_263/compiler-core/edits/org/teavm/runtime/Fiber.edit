@@ -1,0 +1,25 @@
+<<<<<<<
+    private static Fiber current;
+=======
+    private static Fiber current;
+    private static final Fiber NONE = new Fiber(null, true);
+>>>>>>>
+<<<<<<<
+    public static Fiber current() {
+        return current;
+    }
+=======
+    public static Fiber current() {
+        return current != null ? current : NONE;
+    }
+>>>>>>>
+<<<<<<<
+        Thread javaThread = Thread.currentThread();
+        PendingCall pendingCall = new PendingCall(call, lastPendingCall);
+=======
+        if (fiber == NONE) {
+            throw new IllegalStateException("cannot wait in a call from JavaScript");
+        }
+        Thread javaThread = Thread.currentThread();
+        PendingCall pendingCall = new PendingCall(call, lastPendingCall);
+>>>>>>>

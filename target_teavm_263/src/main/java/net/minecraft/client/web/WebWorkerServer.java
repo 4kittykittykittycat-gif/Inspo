@@ -319,9 +319,64 @@ public final class WebWorkerServer extends MinecraftServer {
 	@org.teavm.jso.JSBody(params = {"cb"}, script = "self.setTimeout(function() { cb(); }, 0);")
 	private static native void yieldOnce(YieldCallback cb);
 
+	private static java.util.Set<String> enginePackNames;
+
+	/**
+	 * True for the data pack the page extracted from a mod that this worker's mod loader runs together with a
+	 * mod that hands every mod's data to the game (the resource loader of Fabric API; for the pack of shared
+	 * tags, its convention tags). The real files are loaded then, as on an install of Fabric, and the extracted
+	 * copy, which is trimmed for mods that do not run, would lie on top of them. {@code ?modpacks=0} keeps it.
+	 */
+	private static boolean engineServesPack(final String packName) {
+		if (WebWorkerTransport.queryInt("modpacks", 1) == 0) {
+			return false;
+		}
+		if (enginePackNames == null) {
+			java.util.Set<String> names = new java.util.HashSet<>();
+			String raw = jsEngineRunsWithPacks();
+			if (raw != null && !raw.isEmpty()) {
+				for (String file : raw.split("\n")) {
+					if (file.equals("?tags")) {
+						names.add(net.minecraft.client.web.mods.WebModConventionalTags.PACK_FILE_NAME);
+					} else if (!file.isEmpty()) {
+						names.add(net.minecraft.client.web.mods.ModJarInspector.dataPackFileNameFor(file));
+					}
+				}
+			}
+			enginePackNames = names;
+		}
+		return enginePackNames.contains(packName);
+	}
+
+	// The files of the mods that run here, when a mod is among them that loads their data: one name a line, and
+	// "?tags" (no file can be called that) when the convention tags of Fabric API are there too.
+	@org.teavm.jso.JSBody(script = "var s = typeof self !== 'undefined' ? self.__minecraftEngineSite : null;"
+		+ "if (!s || s.mode !== 'engine' || s.packs !== true || !s.runs) { return ''; }"
+		+ "var out = [];"
+		+ "for (var k in s.runs) { if (Object.prototype.hasOwnProperty.call(s.runs, k) && s.runs[k] === true) { out.push(k); } }"
+		+ "if (s.tags === true) { out.push('?tags'); }"
+		+ "return out.join('\\n');")
+	private static native String jsEngineRunsWithPacks();
+
+	private static int dataPackMajor() {
+		try {
+			net.minecraft.server.packs.metadata.pack.PackFormat format =
+				net.minecraft.SharedConstants.getCurrentVersion().packVersion(net.minecraft.server.packs.PackType.SERVER_DATA);
+			return format != null ? format.major() : 121;
+		} catch (Throwable e) {
+			return 121;
+		}
+	}
+
 	private static PendingOpen prepareOpen(final WebLifecycleMsg.OpenSpec spec) throws Exception {
 		if (current != null || pendingOpen != null) {
 			throw new IllegalStateException("a world is already open in this worker");
+		}
+		if (spec.create && WebSaves.readFile(WebSaves.SAVES + "/" + spec.levelId + "/level.dat") != null) {
+			// The page picks the folder from its copy of the list of worlds. A new world never starts inside a saved one.
+			WebServerMain.pushWorldList();
+			throw new IllegalStateException("A world is already saved in the folder \"" + spec.levelId
+				+ "\". Nothing was changed: please create the world again");
 		}
 		LevelStorageSource levelSource = LevelStorageSource.createDefault(Path.of(WebSaves.SAVES));
 		LevelStorageSource.LevelStorageAccess access = levelSource.createAccess(spec.levelId);
@@ -330,10 +385,22 @@ public final class WebWorkerServer extends MinecraftServer {
 				String dir = access.getLevelPath(net.minecraft.world.level.storage.LevelResource.DATAPACK_DIR)
 					.toAbsolutePath().normalize().toString();
 				WebSaves.mkdirs(dir);
+				int left = 0;
 				for (int i = 0; i < spec.packNames.size(); i++) {
-					WebSaves.writeFile(dir + "/" + spec.packNames.get(i), spec.packData.get(i));
+					String name = spec.packNames.get(i);
+					byte[] data = spec.packData.get(i);
+					if (engineServesPack(name)) {
+						// The mod loader hands this mod's own data to the world here: the copy the page extracted stays out.
+						byte[] none = net.minecraft.client.web.mods.ModJarInspector.buildPlaceholderPackZip(null, true, dataPackMajor());
+						if (none != null) {
+							data = none;
+							left++;
+						}
+					}
+					WebSaves.writeFile(dir + "/" + name, data);
 				}
-				System.out.println("[26.3-server] stored " + spec.packNames.size() + " data pack(s) in " + dir);
+				System.out.println("[26.3-server] stored " + spec.packNames.size() + " data pack(s) in " + dir
+					+ (left > 0 ? ", " + left + " left empty for mods that bring their own data" : ""));
 				spec.packData.clear();
 				spec.packNames.clear();
 			} catch (Exception e) {
@@ -4167,7 +4234,10 @@ public final class WebWorkerServer extends MinecraftServer {
 		+ "  if (self.__minecraftBase && !self.__minecraftServerRuntimeSource && /^https?:/i.test(String(self.__minecraftBase))) {"
 		+ "    var tUrl = new URL('minecraft-web-jvm-translator.js', self.__minecraftBase).href;"
 		+ "    var bUrl = new URL('minecraft-web-jvm-bridge.js', self.__minecraftBase).href;"
-		+ "    importScripts(tUrl, bUrl);"
+		+ "    for (var tryNo = 1; ; tryNo++) {"
+		+ "      try { if (!self.EaglerJvmTranslator) { importScripts(tUrl); } importScripts(bUrl); break; }"
+		+ "      catch (eImp) { if (tryNo >= 3) { throw eImp; } }"
+		+ "    }"
 		+ "  }"
 		+ "  return !!(self.EaglerJvmTranslator && self.EaglerJvmBridge);"
 		+ "} catch (e) { try { console.warn('[26.3-server] ensureServerModRuntimeJs failed:', e); } catch (e2) {} return false; }")

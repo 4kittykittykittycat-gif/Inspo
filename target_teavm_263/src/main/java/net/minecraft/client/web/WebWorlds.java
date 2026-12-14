@@ -48,6 +48,8 @@ public final class WebWorlds {
 		SelectWorldScreen.editWorldModsOverride = WebWorlds::openExistingWorldMods;
 		EditWorldScreen.openWorldFolderOverride = WebWorlds::exportWorld;
 		EditWorldScreen.openWorldFolderTitleOverride = Component.literal("Download World (.zip)");
+		// The worlds live with the worker: until it has listed them, "no worlds" is not known, and no new one is started.
+		WorldSelectionList.worldListPendingHook = () -> WebWorkerNet.savesOwnedByWorker() && !WebSavesIpc.listKnown();
 		installWorldModHooks();
 	}
 

@@ -1,0 +1,42 @@
+<<<<<<<
+        types.clear();
+        for (var type : sorting.sorted) {
+            types.add(type);
+        }
+    }
+=======
+        // Equal types are the same type unless they stand in one group, so the distinct ones form a group. The types
+        // of functions that return such a function come after it.
+        var before = new ArrayList<WasmCompositeType>();
+        var distinct = new ArrayList<WasmCompositeType>();
+        var after = new ArrayList<WasmCompositeType>();
+        var late = new boolean[types.size()];
+        for (var i = 0; i < sorting.sorted.size();) {
+            var first = sorting.sorted.get(i);
+            var group = sorting.sorted.subList(i, i + Math.max(1, first.recursiveTypeCount));
+            i += group.size();
+            var isDistinct = first instanceof WasmFunctionType && ((WasmFunctionType) first).isDistinct();
+            var isLate = isDistinct;
+            for (var type : group) {
+                for (var outgoing : typeGraph.outgoingEdges(type.index)) {
+                    isLate |= late[outgoing];
+                }
+            }
+            if (isLate) {
+                for (var type : group) {
+                    late[type.index] = true;
+                }
+            }
+            (isDistinct ? distinct : isLate ? after : before).addAll(group);
+        }
+        if (!distinct.isEmpty()) {
+            distinct.get(0).recursiveTypeCount = distinct.size();
+        }
+        types.clear();
+        for (var part : List.of(before, distinct, after)) {
+            for (var type : part) {
+                types.add(type);
+            }
+        }
+    }
+>>>>>>>

@@ -2,6 +2,7 @@
 
 package org.lwjgl.system;
 
+import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
@@ -19,6 +20,11 @@ public final class LinearMemory {
 	}
 
 	public static long base(ByteBuffer b) {
+		throw new UnsupportedOperationException("LinearMemory is only linked by TeaVM");
+	}
+
+	/** Address of element 0, whatever the position, or -1 if the elements are in an array. */
+	public static long base(Buffer b) {
 		throw new UnsupportedOperationException("LinearMemory is only linked by TeaVM");
 	}
 

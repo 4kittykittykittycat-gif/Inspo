@@ -4508,7 +4508,113 @@
 			["octolib", ["octo-lib"]],
 			["spell_engine", ["spell-engine"]],
 			["spell_power", ["spell-power"]],
-			["tiny_config", ["tiny-config"]]
+			["tiny_config", ["tiny-config"]],
+			// Mod ids whose 26.3 Modrinth project has a different slug, read from the published jars.
+			["accurateblockplacement", ["accurate-block-placement-reborn"]],
+			["aci", ["advanced-core-info"]],
+			["ali", ["advanced-loot-info"]],
+			["animatica", ["animaticarefabricated"]],
+			["bcc", ["better-compatibility-checker"]],
+			["beautify", ["beautify-refabricated"]],
+			["beekeeperhut", ["friends-and-foes-beekeeper-hut-fabric"]],
+			["betterf1", ["better-f1-reborn"]],
+			["bettergrass", ["bettergrassify"]],
+			["bhmenu", ["bisect-mod"]],
+			["blur", ["blur-plus"]],
+			["boatiview", ["boat-item-view"]],
+			["c2me", ["c2me-fabric"]],
+			["computercraft", ["cc-tweaked"]],
+			["cpm", ["custom-player-models"]],
+			["ctov", ["ct-overhaul-village"]],
+			["customskinloader-bootstrap", ["customskinloader"]],
+			["cwb", ["cubes-without-borders"]],
+			["detailabreconst", ["detail-armor-bar-reconstructed"]],
+			["dsurround", ["dynamicsurroundingsfabric"]],
+			["enchdesc", ["enchantment-descriptions"]],
+			["entity_sound_features", ["esf"]],
+			["essential-container", ["essential"]],
+			["euphoria_patcher", ["euphoria-patches"]],
+			["farmersdelight", ["farmers-delight-refabricated"]],
+			["female_gender_mod", ["female-gender"]],
+			["firstperson", ["first-person-model"]],
+			["graveyard", ["the-graveyard-fabric"]],
+			["highlighter", ["item-highlighter"]],
+			["ias", ["in-game-account-switcher"]],
+			["imblocker", ["imblocker-original"]],
+			["inventoryhud", ["inventoryhudplus"]],
+			["inventorysorter", ["inventory-sorting"]],
+			["jecharacters", ["justenoughcharacters"]],
+			["jeresources", ["just-enough-resources-jer"]],
+			["justenoughprofessions", ["just-enough-professions-jep"]],
+			["lambdynlights", ["lambdynamiclights"]],
+			["letmedespawn", ["lmd"]],
+			["lostcities", ["the-lost-cities"]],
+			["macos_input_fixes_helper", ["macos-input-fixes"]],
+			["marlowcrystal", ["marlow-crystal-optimizer"]],
+			["mca", ["minecraft-comes-alive-reborn"]],
+			["mcwbridges", ["macaws-bridges"]],
+			["mcwdoors", ["macaws-doors"]],
+			["mcwfences", ["macaws-fences-and-walls"]],
+			["mcwfurnitures", ["macaws-furniture"]],
+			["mcwholidays", ["macaws-holidays"]],
+			["mcwlights", ["macaws-lights-and-lamps"]],
+			["mcwpaintings", ["macaws-paintings"]],
+			["mcwpaths", ["macaws-paths-and-pavings"]],
+			["mcwroofs", ["macaws-roofs"]],
+			["mcwstairs", ["macaws-stairs"]],
+			["mcwtrpdoors", ["macaws-trapdoors"]],
+			["mcwwindows", ["macaws-windows"]],
+			["mes", ["mes-moogs-end-structures"]],
+			["mns", ["mns-moogs-nether-structures"]],
+			["modernfix", ["modernfix-mvus"]],
+			["moogs_structures", ["moogs-structure-lib"]],
+			["mr_ati_structuresvanillaedition", ["ati-structures-vanilla-edition"]],
+			["mr_dungeons_andtaverns", ["dungeons-and-taverns"]],
+			["mr_dungeons_andtavernsancientcityoverhaul", ["dungeons-and-taverns-ancient-city-overhaul"]],
+			["mr_tidal_towns", ["tidal-towns"]],
+			["mr_trek", ["trek"]],
+			["mr_true_ending", ["true-ending"]],
+			["mr_vanilla_refresh", ["vanilla-refresh"]],
+			["mss", ["mss-moogs-soaring-structures"]],
+			["mvs", ["moogs-voyager-structures"]],
+			["nerb", ["notenoughrecipebook"]],
+			["nethermap", ["better-nether-map"]],
+			["noreportbutton", ["nrb"]],
+			["paladins", ["paladins-and-priests"]],
+			["particular", ["particular-reforged"]],
+			["puffish_attributes", ["attributes"]],
+			["puffish_skills", ["skills"]],
+			["punchy", ["punchy-fpa"]],
+			["quilted_fabric_api", ["qsl"]],
+			["remove_sdl_intro", ["remove-terralith-intro-message"]],
+			["repurposed_structures", ["repurposed-structures-fabric"]],
+			["roughlyenoughprofessions", ["roughly-enough-professions-rep"]],
+			["sdrp", ["srdp"]],
+			["seasonhud", ["seasonhud-fabric"]],
+			["shatterlib", ["shatterbyte-lib"]],
+			["shieldfixes", ["complete-shield-fixes"]],
+			["shieldstatus", ["shield-statuses"]],
+			["shouldersurfing", ["shoulder-surfing-reloaded"]],
+			["simplerpc", ["simple-discord-rpc"]],
+			["sit", ["bl4cks-sit"]],
+			["skinlayers3d", ["3dskinlayers"]],
+			["skyblocker", ["skyblocker-liap"]],
+			["sounds", ["sound"]],
+			["sspb", ["sodium-shadowy-path-blocks"]],
+			["t_and_t", ["towns-and-towers"]],
+			["totemtweaks", ["cpvp"]],
+			["villagernames", ["villager-names-serilum"]],
+			["villagertradingplus", ["villagerstradingplus"]],
+			["vmp", ["vmp-fabric"]],
+			["voicechat", ["simple-voice-chat"]],
+			["wands", ["building-wands"]],
+			["watching", ["from-the-fog"]],
+			["waterdripsound", ["dripsounds"]],
+			["weaponmaster_ydm", ["weaponmaster"]],
+			["wover", ["worldweaver"]],
+			["xaerominimap", ["xaeros-minimap"]],
+			["xaeroworldmap", ["xaeros-world-map"]],
+			["yuushya", ["yuushya-townscape"]]
 		];
 		var map = Object.create(null);
 		for (var i = 0; i < entries.length; i++) {
@@ -4519,6 +4625,48 @@
 		}
 		return map;
 	})();
+
+	// Mod ids join words that Modrinth slugs separate (nanitelibrary -> nanite-library). Only a known
+	// suffix or prefix word is split off, so the guess stays one lookup.
+	var MOD_ID_SUFFIX_WORDS = ["library", "lib", "api", "core", "config", "utils", "util", "utilities", "tweaks",
+		"compat", "addons", "addon", "mods", "mod", "plus", "extras", "expansion", "common", "client", "delight",
+		"structures", "overhaul", "reborn", "additions", "framework", "engine", "fixes", "fix", "patches", "menu",
+		"hud", "tooltips", "recipes", "biomes", "dungeons", "villagers", "armor", "weapons", "tools", "blocks",
+		"items", "worlds", "lights", "chat", "zoom", "stats", "particles", "sounds", "animations"];
+	var MOD_ID_PREFIX_WORDS = ["better", "more", "simple", "just", "easy", "immersive", "extra", "enhanced",
+		"advanced", "super", "smart", "custom", "ultimate", "dynamic", "auto", "fabric", "cubes", "dungeons"];
+	function splitModIdWords(modId) {
+		var s = String(modId || "").toLowerCase();
+		if (!s || /[^a-z0-9]/.test(s)) { return null; }
+		for (var i = 0; i < MOD_ID_SUFFIX_WORDS.length; i++) {
+			var w = MOD_ID_SUFFIX_WORDS[i];
+			if (s.length > w.length + 2 && s.slice(-w.length) === w) { return s.slice(0, -w.length) + " " + w; }
+		}
+		for (var j = 0; j < MOD_ID_PREFIX_WORDS.length; j++) {
+			var p = MOD_ID_PREFIX_WORDS[j];
+			if (s.length > p.length + 2 && s.indexOf(p) === 0) { return p + " " + s.slice(p.length); }
+		}
+		return null;
+	}
+
+	function isCuratedModSlug(modId, slug) {
+		var id = cleanModId(modId);
+		if (!id || !slug) { return false; }
+		if (isFabricApiSubmodule(id)) { return slug === "fabric-api"; }
+		var curated = MOD_ID_TO_MODRINTH_SLUGS[id] || MOD_ID_TO_MODRINTH_SLUGS[flatModToken(id)];
+		return !!(curated && curated.indexOf(slug) >= 0);
+	}
+
+	// The parent's fabric.mod.json range for a dependency known only by its Modrinth project.
+	function lookupRawDependRange(rawDepends, meta) {
+		if (!rawDepends || !meta) { return undefined; }
+		var keys = Object.keys(rawDepends);
+		var slugFlat = flatModToken(meta.slug);
+		for (var i = 0; i < keys.length; i++) {
+			if (flatModToken(keys[i]) === slugFlat || isCuratedModSlug(keys[i], meta.slug)) { return rawDepends[keys[i]]; }
+		}
+		return undefined;
+	}
 
 	function getCandidateModrinthSlugs(modId) {
 		var id = cleanModId(modId);
@@ -4555,6 +4703,8 @@
 		pushUnique(id);
 		pushUnique(id.replace(/_/g, "-"));
 		pushUnique(id.replace(/-/g, "_"));
+		var split = splitModIdWords(id);
+		if (split) { pushUnique(split.replace(" ", "-")); }
 		return out;
 	}
 
@@ -5397,8 +5547,121 @@
 		return -1; // Incompatible loader (e.g. forge/neoforge-only when targeting fabric)
 	}
 
-	function pickMatchingDepVersion(versions, parentMcVersions, preferredLoader) {
+	// Fabric Loader's version semantics (SemanticVersion and VersionPredicate), so a dependency file can
+	// be chosen to satisfy the parent's fabric.mod.json range. Versions that do not parse are unknown.
+	function parseFabricVersion(raw) {
+		var s = String(raw == null ? "" : raw).trim();
+		if (!s) { return null; }
+		var plus = s.indexOf("+");
+		if (plus >= 0) { s = s.slice(0, plus); }
+		var dash = s.indexOf("-");
+		var core = dash >= 0 ? s.slice(0, dash) : s;
+		var pre = dash >= 0 ? s.slice(dash + 1) : null;
+		// Modrinth version numbers append the loader or game version after a dash (1.1.8-fabric-mc26.3,
+		// 26.3-3.6.31): that is a label, not a pre-release.
+		if (pre !== null && /(?:^|[^a-z])(?:fabric|quilt|forge|neoforge|mc|minecraft)|\d+\.\d+/i.test(pre)) { pre = null; }
+		var comps = core.split(".");
+		var nums = [];
+		var wild = false;
+		for (var i = 0; i < comps.length; i++) {
+			var c = comps[i];
+			if (c === "x" || c === "X" || c === "*") { nums.push(0); wild = true; break; }
+			if (!/^\d+$/.test(c)) { return null; }
+			nums.push(parseInt(c, 10));
+		}
+		if (!nums.length) { return null; }
+		return { nums: nums, wildAt: wild ? nums.length - 1 : -1, pre: (pre === null || pre === "") ? null : pre.split(".") };
+	}
+
+	function compareFabricVersions(a, b) {
+		var n = Math.max(a.nums.length, b.nums.length);
+		for (var i = 0; i < n; i++) {
+			var x = i < a.nums.length ? a.nums[i] : 0;
+			var y = i < b.nums.length ? b.nums[i] : 0;
+			if (x !== y) { return x < y ? -1 : 1; }
+		}
+		if (a.pre === null || b.pre === null) {
+			if (a.pre === null && b.pre === null) { return 0; }
+			return a.pre === null ? 1 : -1;
+		}
+		var m = Math.max(a.pre.length, b.pre.length);
+		for (var j = 0; j < m; j++) {
+			if (j >= a.pre.length) { return -1; }
+			if (j >= b.pre.length) { return 1; }
+			var p = a.pre[j], q = b.pre[j];
+			var pn = /^\d+$/.test(p), qn = /^\d+$/.test(q);
+			if (pn && qn) {
+				var d = parseInt(p, 10) - parseInt(q, 10);
+				if (d !== 0) { return d < 0 ? -1 : 1; }
+			} else if (pn !== qn) {
+				return pn ? -1 : 1;
+			} else if (p !== q) {
+				return p < q ? -1 : 1;
+			}
+		}
+		return 0;
+	}
+
+	function fabricVersionTermMatches(op, target, ver) {
+		if (target.wildAt >= 0) {
+			// 1.2.x: the components before the wildcard must be equal.
+			for (var w = 0; w < target.wildAt; w++) {
+				if ((ver.nums[w] || 0) !== target.nums[w]) { return false; }
+			}
+			return op === "=" || op === ">=" || op === "~" || op === "^";
+		}
+		var c = compareFabricVersions(ver, target);
+		if (op === ">=") { return c >= 0; }
+		if (op === ">") { return c > 0; }
+		if (op === "<=") { return c <= 0; }
+		if (op === "<") { return c < 0; }
+		if (op === "~" || op === "^") {
+			if (c < 0) { return false; }
+			// ~1.2.3 keeps major and minor, ^1.2.3 keeps the major version.
+			var keep = (op === "^" || target.nums.length < 2) ? 1 : 2;
+			for (var k = 0; k < keep; k++) {
+				if ((ver.nums[k] || 0) !== (target.nums[k] || 0)) { return false; }
+			}
+			return true;
+		}
+		return c === 0;
+	}
+
+	// true, false, or null when the range or the version cannot be read.
+	function fabricVersionMatches(range, versionStr) {
+		if (range === undefined || range === null) { return null; }
+		if (Array.isArray(range)) {
+			if (!range.length) { return null; }
+			var unknown = false;
+			for (var i = 0; i < range.length; i++) {
+				var r = fabricVersionMatches(range[i], versionStr);
+				if (r === true) { return true; }
+				if (r === null) { unknown = true; }
+			}
+			return unknown ? null : false;
+		}
+		var s = String(range).trim();
+		if (!s || s === "*") { return true; }
+		var ver = parseFabricVersion(versionStr);
+		if (!ver) { return null; }
+		var terms = s.split(/\s+/);
+		for (var t = 0; t < terms.length; t++) {
+			var m = /^(>=|<=|>|<|=|~|\^)?(.+)$/.exec(terms[t]);
+			if (!m) { return null; }
+			var target = parseFabricVersion(m[2]);
+			if (!target) { return null; }
+			if (!fabricVersionTermMatches(m[1] || "=", target, ver)) { return false; }
+		}
+		return true;
+	}
+
+	// A dependency file built for an older Minecraft line (no 26.x version at all) cannot load against
+	// 26.3 classes: with strictMc it is never picked. range is the parent's fabric.mod.json version range;
+	// files inside it come first.
+	function pickMatchingDepVersion(versions, parentMcVersions, preferredLoader, pickOpts) {
 		if (!versions || !versions.length) { return null; }
+		var strictMc = !!(pickOpts && pickOpts.strictMc);
+		var wantRange = pickOpts ? pickOpts.range : undefined;
 		var parentSet = Object.create(null);
 		var parentHas263 = false;
 		if (Array.isArray(parentMcVersions)) {
@@ -5440,6 +5703,18 @@
 			}
 			return false;
 		}
+		// A file whose version number names another 26.x game version ("5.4.4+26.4" tagged 26.3 on
+		// Modrinth) is built against that game's API; one that names 26.3, or no game version, wins.
+		function namedGameRank(v) {
+			var re = /(?:^|[^0-9.])(26\.\d+(?:\.\d+)*)(?![0-9])/g;
+			var s = String(v.versionNumber || "");
+			var m, named = false;
+			while ((m = re.exec(s))) {
+				if (is263FamilyVersion(m[1])) { return 0; }
+				named = true;
+			}
+			return named ? 1 : 0;
+		}
 		function channelRank(v) {
 			var t = String(v.versionType || "release").toLowerCase();
 			if (t === "release") { return 0; }
@@ -5469,8 +5744,14 @@
 				else if (has26x(v)) { mcRank = 3; }
 				else { mcRank = 4; }
 			}
-			// Prefer exact loader (fabric over quilt), then MC version match, then release > beta > alpha, then newest index
-			var score = (lRank * 100000) + (mcRank * 10000) + (channelRank(v) * 1000) + vi;
+			// The game always runs 26.3: sharing an old version with a multi-version parent does not help.
+			if (strictMc && !has26x(v)) { continue; }
+			var rangeHit = fabricVersionMatches(wantRange, v.versionNumber);
+			// A file whose version cannot be read is not ranked below an older one that can.
+			var rangeRank = rangeHit === false ? 1 : 0;
+			// Prefer exact loader (fabric over quilt), then the parent's version range, then MC version match,
+			// then release > beta > alpha, then newest index
+			var score = (lRank * 1000000) + (rangeRank * 100000) + (mcRank * 10000) + (namedGameRank(v) * 5000) + (channelRank(v) * 1000) + vi;
 			if (score < bestScore) {
 				bestScore = score;
 				best = v;
@@ -5568,6 +5849,14 @@
 			});
 		}
 
+		function versionSupports26x(v) {
+			if (!v || !Array.isArray(v.gameVersions)) { return false; }
+			for (var k = 0; k < v.gameVersions.length; k++) {
+				if (is26xVersion(v.gameVersions[k])) { return true; }
+			}
+			return false;
+		}
+
 		function fetchCompatibleVersions(pid, loader) {
 			var cKey = pid + "|" + (loader || "");
 			if (versionsCache[cKey]) { return Promise.resolve(versionsCache[cKey]); }
@@ -5608,33 +5897,38 @@
 			return loaderCompatibilityRank(meta.loaders, loader) >= 0;
 		}
 
-		function resolveModIdToProject(depModId) {
+		// Ordered Modrinth projects that may publish a mod id: curated ids and slug guesses first (each must
+		// exist), then search hits whose slug or title is the id, the id plus lib/api, or starts with it.
+		function resolveModIdCandidates(depModId, viaSearch) {
 			var id = cleanModId(depModId);
-			if (!id) { return Promise.resolve(null); }
+			if (!id) { return Promise.resolve([]); }
 			var flat = flatModToken(id);
-			if (Object.prototype.hasOwnProperty.call(modIdProjectCache, flat)) {
-				return Promise.resolve(modIdProjectCache[flat]);
+			var cacheKey = viaSearch ? flat + "|search" : flat;
+			if (Object.prototype.hasOwnProperty.call(modIdProjectCache, cacheKey)) {
+				return Promise.resolve(modIdProjectCache[cacheKey]);
 			}
-
-			var candidates = getCandidateModrinthSlugs(id);
-
+			var out = [];
+			var seen = Object.create(null);
+			if (viaSearch && modIdProjectCache[flat]) {
+				for (var di = 0; di < modIdProjectCache[flat].length; di++) { seen[modIdProjectCache[flat][di].id] = true; }
+			}
+			function addMeta(meta) {
+				if (!meta || !meta.id || seen[meta.id]) { return; }
+				if (meta.projectType !== "mod" || !isLoaderCompatibleProject(meta, preferredLoader)) { return; }
+				seen[meta.id] = true;
+				out.push(meta);
+			}
+			var slugCands = getCandidateModrinthSlugs(id);
 			function tryDirect(idx) {
-				if (idx >= candidates.length || idx >= 4) {
-					return trySearchFallback();
-				}
-				var slugCand = candidates[idx];
-				return fetchProjectMeta(slugCand).then(function (meta) {
-					if (meta && meta.projectType === "mod" && isLoaderCompatibleProject(meta, preferredLoader)) {
-						modIdProjectCache[flat] = meta;
-						return meta;
-					}
+				if (idx >= slugCands.length || idx >= 8) { return Promise.resolve(); }
+				return fetchProjectMeta(slugCands[idx]).then(function (meta) {
+					addMeta(meta);
 					return tryDirect(idx + 1);
-				});
+				}, function () { return tryDirect(idx + 1); });
 			}
-
-			function trySearchFallback() {
+			function searchOnce(query) {
 				return search({
-					query: id.replace(/_/g, " "),
+					query: query,
 					projectType: "mod",
 					mcVersion: "any",
 					sort: "relevance",
@@ -5642,8 +5936,7 @@
 					limit: 8
 				}).then(function (res) {
 					var hits = (res && Array.isArray(res.hits)) ? res.hits : [];
-					var bestHit = null;
-					var bestScore = 0;
+					var scored = [];
 					for (var hi = 0; hi < hits.length; hi++) {
 						var h = hits[hi];
 						if (!h || h.projectType !== "mod") { continue; }
@@ -5661,30 +5954,86 @@
 							score = 65;
 						}
 						if (score > 0 && h.supports263) { score += 5; }
-						if (score > bestScore) {
-							bestScore = score;
-							bestHit = h;
-						}
+						if (score >= 65) { scored.push({ h: h, score: score, idx: hi }); }
 					}
-					if (!bestHit || bestScore < 65) {
-						modIdProjectCache[flat] = null;
-						return null;
+					scored.sort(function (x, y) { return (y.score - x.score) || (x.idx - y.idx); });
+					var chain = Promise.resolve();
+					for (var si = 0; si < scored.length && si < 4; si++) {
+						(function (hit) {
+							chain = chain.then(function () {
+								if (seen[hit.id]) { return; }
+								return fetchProjectMeta(hit.id).then(addMeta, function () {});
+							});
+						})(scored[si].h);
 					}
-					return fetchProjectMeta(bestHit.id).then(function (meta) {
-						if (meta && meta.projectType === "mod" && isLoaderCompatibleProject(meta, preferredLoader)) {
-							modIdProjectCache[flat] = meta;
-							return meta;
-						}
-						modIdProjectCache[flat] = null;
-						return null;
-					});
-				}, function () {
-					modIdProjectCache[flat] = null;
-					return null;
-				});
+					return chain;
+				}, function () {});
 			}
+			var queries = [id.replace(/[_-]+/g, " ")];
+			var spaced = splitModIdWords(id);
+			if (spaced && queries.indexOf(spaced) < 0) { queries.push(spaced); }
+			var work;
+			if (!viaSearch) {
+				work = tryDirect(0);
+			} else {
+				work = Promise.resolve();
+				for (var qi = 0; qi < queries.length; qi++) {
+					(function (q) { work = work.then(function () { return searchOnce(q); }); })(queries[qi]);
+				}
+			}
+			return work.then(function () {
+				modIdProjectCache[cacheKey] = out;
+				return out;
+			});
+		}
 
-			return tryDirect(0);
+		function resolveModIdToProject(depModId) {
+			return resolveModIdCandidates(depModId, false).then(function (list) {
+				if (list && list.length) { return list[0]; }
+				return resolveModIdCandidates(depModId, true).then(function (found) { return (found && found.length) ? found[0] : null; });
+			});
+		}
+
+		function metaProvidesModId(mm, depModId) {
+			if (!mm) { return false; }
+			var want = String(depModId || "");
+			var wantFlat = flatModToken(want);
+			var ids = [mm.modId].concat(mm.provides || [], mm.embeddedIds || [], mm.allProvidedIds || []);
+			for (var i = 0; i < ids.length; i++) {
+				if (!ids[i]) { continue; }
+				if (ids[i] === want || flatModToken(ids[i]) === wantFlat) { return true; }
+			}
+			return false;
+		}
+
+		// Downloads and reads a candidate file without adding it to the plan.
+		function inspectVersionFile(meta, ver) {
+			if (!ver || !ver.fileUrl) { return Promise.resolve(null); }
+			emitProg("Checking " + (meta.title || meta.slug || ver.filename) + "...", 0, 1, 0, ver.fileSize || 0);
+			return downloadFileInternal(ver.fileUrl, function (loaded, total) {
+				emitProg("Checking " + (meta.title || meta.slug || ver.filename) + "...", 0, 1, loaded, total || ver.fileSize || 0);
+			}, ver.sha1 || "", ver.sha512 || "", true).then(function (u8) {
+				return inspectJarMetadata(u8, ver.filename);
+			}, function () { return null; });
+		}
+
+		function applyInspectedMeta(node, meta) {
+			node.modMeta = meta;
+			if (meta && meta.ok) {
+				if (node.projectId) {
+					if (meta.modId) { visitedModIds[flatModToken(meta.modId)] = node.projectId; }
+					for (var pi = 0; pi < meta.provides.length; pi++) {
+						var pf = flatModToken(meta.provides[pi]);
+						if (pf && !visitedModIds[pf]) { visitedModIds[pf] = node.projectId; }
+					}
+				}
+				if (node.isDependency && meta.modId && installedReg.has(meta.modId)) {
+					node.skipAlreadyInstalled = true;
+					pushUniqStr(skippedDeps, node.title || meta.name || meta.modId);
+				} else if (node.isDependency) {
+					depSatisfiedReg.addMeta(meta);
+				}
+			}
 		}
 
 		function downloadAndInspectNode(node) {
@@ -5698,22 +6047,7 @@
 			}, node.version.sha1 || "", node.version.sha512 || "", true).then(function (u8) {
 				node.cachedBytes = true;
 				var meta = inspectJarMetadata(u8, node.version.filename);
-				node.modMeta = meta;
-				if (meta && meta.ok) {
-					if (node.projectId) {
-						if (meta.modId) { visitedModIds[flatModToken(meta.modId)] = node.projectId; }
-						for (var pi = 0; pi < meta.provides.length; pi++) {
-							var pf = flatModToken(meta.provides[pi]);
-							if (pf && !visitedModIds[pf]) { visitedModIds[pf] = node.projectId; }
-						}
-					}
-					if (node.isDependency && meta.modId && installedReg.has(meta.modId)) {
-						node.skipAlreadyInstalled = true;
-						pushUniqStr(skippedDeps, node.title || meta.name || meta.modId);
-					} else if (node.isDependency) {
-						depSatisfiedReg.addMeta(meta);
-					}
-				}
+				applyInspectedMeta(node, meta);
 				return meta;
 			}, function (err) {
 				if (node.isDependency) {
@@ -5887,7 +6221,9 @@
 					if (exactVer) {
 						var evLoaderOk = (meta.projectType !== "mod" || !preferredLoader)
 							|| loaderCompatibilityRank(exactVer.loaders, preferredLoader) >= 0;
-						if (evLoaderOk) {
+						// A pin to a file for an older Minecraft line falls back to the project's 26.x files.
+						var evMcOk = meta.projectType !== "mod" || versionSupports26x(exactVer);
+						if (evLoaderOk && evMcOk) {
 							chosenExact = exactVer;
 						}
 					}
@@ -5898,9 +6234,11 @@
 							var parentGvs = (parentNode.version && Array.isArray(parentNode.version.gameVersions) && parentNode.version.gameVersions.length)
 								? parentNode.version.gameVersions
 								: defaultMcVersions;
-							var picked = pickMatchingDepVersion(vlist, parentGvs, (meta.projectType === "mod" && preferredLoader) ? preferredLoader : "");
+							var apiRange = (parentNode.modMeta && parentNode.modMeta.rawDepends) ? lookupRawDependRange(parentNode.modMeta.rawDepends, meta) : undefined;
+							var picked = pickMatchingDepVersion(vlist, parentGvs, (meta.projectType === "mod" && preferredLoader) ? preferredLoader : "",
+								{ strictMc: meta.projectType === "mod", range: apiRange });
 							if (!picked) {
-								pushUniqStr(warnings, "No compatible " + (preferredLoader || "file") + " version found for dependency " + (meta.title || pid));
+								pushUniqStr(warnings, "No compatible " + (preferredLoader || "file") + " version for Minecraft 26.3 found for dependency " + (meta.title || pid));
 								return null;
 							}
 							if (isInstalledCheck(meta.id, meta.slug, picked.filename, "")) {
@@ -5998,18 +6336,27 @@
 
 			visitedModIds[lookupFlat] = "pending";
 			emitProg("Resolving missing library '" + lookupKey + "'...", 0, 1, 0, 0);
+			var wantRange = (parentNode.modMeta && parentNode.modMeta.rawDepends) ? parentNode.modMeta.rawDepends[depModId] : undefined;
+			var parentGvs = (parentNode.version && Array.isArray(parentNode.version.gameVersions) && parentNode.version.gameVersions.length)
+				? parentNode.version.gameVersions
+				: defaultMcVersions;
+			var rejected = [];
 
-			return resolveModIdToProject(lookupKey).then(function (meta) {
-				if (!meta || !meta.id) {
-					visitedModIds[lookupFlat] = "missed";
-					pushUniqStr(missingUnresolved, depModId);
+			function giveUp() {
+				visitedModIds[lookupFlat] = "missed";
+				pushUniqStr(missingUnresolved, depModId);
+				if (rejected.length) {
+					pushUniqStr(warnings, "Missing dependency '" + depModId + "' (required by " + parentNode.title + "): no Modrinth project for Minecraft 26.3 provides it (checked " + rejected.join(", ") + ")");
+				} else {
 					pushUniqStr(warnings, "Missing dependency '" + depModId + "' (required by " + parentNode.title + ") not found on Modrinth");
-					return null;
 				}
+				return null;
+			}
+
+			function acceptCandidate(meta, picked, inspectedMeta) {
 				var pid = meta.id;
 				visitedModIds[lookupFlat] = pid;
-
-				if (isInstalledCheck(pid, meta.slug, "", lookupKey)) {
+				if (isInstalledCheck(pid, meta.slug, picked.filename, lookupKey)) {
 					pushUniqStr(skippedDeps, meta.title || meta.slug || pid);
 					return null;
 				}
@@ -6019,57 +6366,92 @@
 					}
 					return null;
 				}
+				visitedPids[pid] = true;
+				depSatisfiedReg.add(pid);
+				depSatisfiedReg.add(meta.slug);
+				depSatisfiedReg.add(lookupKey);
+				if (picked.filename) { depSatisfiedReg.add(picked.filename); }
 
-				return fetchCompatibleVersions(pid, preferredLoader).then(function (vlist) {
-					var parentGvs = (parentNode.version && Array.isArray(parentNode.version.gameVersions) && parentNode.version.gameVersions.length)
-						? parentNode.version.gameVersions
-						: defaultMcVersions;
-					var picked = pickMatchingDepVersion(vlist, parentGvs, preferredLoader);
-					if (!picked) {
-						pushUniqStr(missingUnresolved, depModId);
-						pushUniqStr(warnings, "No compatible Fabric version for '" + (meta.title || depModId) + "'");
-						return null;
-					}
-					if (isInstalledCheck(pid, meta.slug, picked.filename, lookupKey)) {
-						pushUniqStr(skippedDeps, meta.title || meta.slug || pid);
-						return null;
-					}
-					if (nodeByPid[pid] || visitedPids[pid]) {
+				var childNode = {
+					key: pid,
+					projectId: pid,
+					slug: meta.slug || pid,
+					title: meta.title || meta.slug || picked.filename,
+					projectType: meta.projectType || "mod",
+					clientSide: meta.clientSide || "",
+					serverSide: meta.serverSide || "",
+					version: picked,
+					isDependency: true,
+					source: "fabric-mod-json",
+					depth: depth,
+					apiDepPids: [],
+					embeddedApiPids: Object.create(null),
+					modMeta: null,
+					cachedBytes: false,
+					inspected: false
+				};
+				if (inspectedMeta) {
+					childNode.inspected = true;
+					childNode.cachedBytes = true;
+					applyInspectedMeta(childNode, inspectedMeta);
+				}
+				nodeByPid[pid] = childNode;
+				depNodeList.push(childNode);
+				if (parentNode.apiDepPids.indexOf(pid) < 0) {
+					parentNode.apiDepPids.push(pid);
+				}
+				return childNode;
+			}
+
+			// Candidates come from curated ids, slug guesses and search. A file is only accepted once its own
+			// fabric.mod.json / quilt.mod.json shows it provides the mod id: a search hit whose name merely
+			// starts with the id (an add-on) is a different mod and would pull its own wrong dependencies.
+			function tryCandidate(cands, ci, onExhausted) {
+				if (ci >= cands.length) { return onExhausted ? onExhausted() : giveUp(); }
+				var meta = cands[ci];
+				var pid = meta.id;
+				if (isInstalledCheck(pid, meta.slug, "", lookupKey)) {
+					visitedModIds[lookupFlat] = pid;
+					pushUniqStr(skippedDeps, meta.title || meta.slug || pid);
+					return null;
+				}
+				if (nodeByPid[pid] || visitedPids[pid]) {
+					var known = nodeByPid[pid];
+					if (!known || !known.modMeta || !known.modMeta.ok || metaProvidesModId(known.modMeta, depModId)) {
+						visitedModIds[lookupFlat] = pid;
 						if (parentNode.apiDepPids.indexOf(pid) < 0) {
 							parentNode.apiDepPids.push(pid);
 						}
 						return null;
 					}
-					visitedPids[pid] = true;
-					depSatisfiedReg.add(pid);
-					depSatisfiedReg.add(meta.slug);
-					depSatisfiedReg.add(lookupKey);
-					if (picked.filename) { depSatisfiedReg.add(picked.filename); }
-
-					var childNode = {
-						key: pid,
-						projectId: pid,
-						slug: meta.slug || pid,
-						title: meta.title || meta.slug || picked.filename,
-						projectType: meta.projectType || "mod",
-						clientSide: meta.clientSide || "",
-						serverSide: meta.serverSide || "",
-						version: picked,
-						isDependency: true,
-						source: "fabric-mod-json",
-						depth: depth,
-						apiDepPids: [],
-						embeddedApiPids: Object.create(null),
-						modMeta: null,
-						cachedBytes: false,
-						inspected: false
-					};
-					nodeByPid[pid] = childNode;
-					depNodeList.push(childNode);
-					if (parentNode.apiDepPids.indexOf(pid) < 0) {
-						parentNode.apiDepPids.push(pid);
+					rejected.push(meta.slug || pid);
+					return tryCandidate(cands, ci + 1, onExhausted);
+				}
+				return fetchCompatibleVersions(pid, preferredLoader).then(function (vlist) {
+					var picked = pickMatchingDepVersion(vlist, parentGvs, preferredLoader, { strictMc: meta.projectType === "mod", range: wantRange });
+					if (!picked) {
+						rejected.push((meta.slug || pid) + " (no 26.x file)");
+						return tryCandidate(cands, ci + 1, onExhausted);
 					}
-					return childNode;
+					var trusted = lookupKey === "fabric-api" || isCuratedModSlug(lookupKey, meta.slug);
+					if (!inspectJars || trusted || meta.projectType !== "mod") {
+						return acceptCandidate(meta, picked, null);
+					}
+					return inspectVersionFile(meta, picked).then(function (mm) {
+						if (mm && mm.ok && !metaProvidesModId(mm, depModId)) {
+							rejected.push((meta.slug || pid) + " (is " + (mm.modId || "another mod") + ")");
+							return tryCandidate(cands, ci + 1, onExhausted);
+						}
+						return acceptCandidate(meta, picked, mm && mm.ok ? mm : null);
+					});
+				});
+			}
+
+			return resolveModIdCandidates(lookupKey, false).then(function (direct) {
+				return tryCandidate(direct || [], 0, function () {
+					return resolveModIdCandidates(lookupKey, true).then(function (found) {
+						return tryCandidate(found || [], 0, giveUp);
+					});
 				});
 			}).then(function (childNode) {
 				if (!childNode) { return; }

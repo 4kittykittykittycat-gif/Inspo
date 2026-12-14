@@ -32,6 +32,36 @@ public final class TWeb263LinearMemory {
 		return -1L;
 	}
 
+	private static long at(Address address) {
+		return address.toInt() & 0xFFFFFFFFL;
+	}
+
+	public static long base(java.nio.Buffer buffer) {
+		Object o = buffer;
+		if (o instanceof TByteBufferNative) {
+			return at(((TByteBufferNative) o).address);
+		}
+		if (o instanceof TIntBufferNative) {
+			return at(((TIntBufferNative) o).address);
+		}
+		if (o instanceof TFloatBufferNative) {
+			return at(((TFloatBufferNative) o).address);
+		}
+		if (o instanceof TLongBufferNative) {
+			return at(((TLongBufferNative) o).address);
+		}
+		if (o instanceof TShortBufferNative) {
+			return at(((TShortBufferNative) o).address);
+		}
+		if (o instanceof TDoubleBufferNative) {
+			return at(((TDoubleBufferNative) o).address);
+		}
+		if (o instanceof TCharBufferNative) {
+			return at(((TCharBufferNative) o).address);
+		}
+		return -1L;
+	}
+
 	public static long address(java.nio.IntBuffer buffer) {
 		Object o = buffer;
 		if (o instanceof TIntBufferNative) {

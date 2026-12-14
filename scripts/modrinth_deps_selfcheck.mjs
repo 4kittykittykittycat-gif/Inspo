@@ -1,0 +1,276 @@
+#!/usr/bin/env node
+// Dependency resolution checks for the Mods screen installer (resolveInstallPlan in
+// target_teavm_263/wasm-gc/minecraft-web-modrinth.js), against a mock Modrinth API.
+//
+// Each case is a dependency mistake a real 26.3 install plan made: a fabric.mod.json mod id
+// matched by name prefix to an unrelated add-on, a Modrinth dependency pinned to a 1.20.1 file,
+// a Quilt-only requirement with no 26.x build, a version range the newest file does not meet,
+// and a mod id whose Modrinth slug splits the words ("nanitelibrary" -> nanite-library).
+//
+//   node scripts/modrinth_deps_selfcheck.mjs
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import zlib from "node:zlib";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const MODRINTH_JS = process.env.MODRINTH_JS || path.join(REPO, "target_teavm_263", "wasm-gc", "minecraft-web-modrinth.js");
+
+let passed = 0;
+let failed = 0;
+function check(cond, name, detail) {
+	if (cond) { passed++; console.log("  [PASS] " + name); }
+	else { failed++; console.error("  [FAIL] " + name + (detail ? ": " + detail : "")); }
+}
+
+function crc32(buf) {
+	let crc = 0xffffffff;
+	for (let i = 0; i < buf.length; i++) {
+		crc ^= buf[i];
+		for (let b = 0; b < 8; b++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+	}
+	return (crc ^ 0xffffffff) >>> 0;
+}
+function buildZip(entries) {
+	const local = [];
+	const central = [];
+	let off = 0;
+	for (const e of entries) {
+		const name = Buffer.from(e.name, "utf8");
+		const raw = Buffer.from(e.data, "utf8");
+		const comp = zlib.deflateRawSync(raw);
+		const crc = crc32(raw);
+		const lh = Buffer.alloc(30);
+		lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8);
+		lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(raw.length, 22);
+		lh.writeUInt16LE(name.length, 26);
+		local.push(lh, name, comp);
+		const ch = Buffer.alloc(46);
+		ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(8, 10);
+		ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(raw.length, 24);
+		ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(off, 42);
+		central.push(ch, name);
+		off += 30 + name.length + comp.length;
+	}
+	const cd = Buffer.concat(central);
+	const eocd = Buffer.alloc(22);
+	eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(entries.length, 8); eocd.writeUInt16LE(entries.length, 10);
+	eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(off, 16);
+	return Buffer.concat([...local, cd, eocd]);
+}
+
+// ---- mock Modrinth ---------------------------------------------------------------------------
+const projects = new Map(); // id -> project
+const bySlug = new Map();
+const versions = new Map(); // version id -> version
+const files = new Map(); // url -> bytes
+const searchHits = new Map(); // query -> [project ids]
+let seq = 0;
+
+function project(slug, opts) {
+	const id = "P" + String(++seq).padStart(7, "0");
+	const p = { id, slug, title: opts.title || slug, project_type: "mod", loaders: opts.loaders || ["fabric"], game_versions: [], client_side: "optional", server_side: "optional", downloads: opts.downloads || 50000, versions: [] };
+	projects.set(id, p);
+	bySlug.set(slug, p);
+	return p;
+}
+// fmj: fabric.mod.json object; deps: Modrinth dependencies
+function version(p, number, gameVersions, fmj, deps, loaders) {
+	const id = "V" + String(++seq).padStart(7, "0");
+	const filename = p.slug + "-" + number + ".jar";
+	const url = "https://cdn.modrinth.com/data/" + p.id + "/versions/" + id + "/" + filename;
+	const bytes = buildZip([{ name: "fabric.mod.json", data: JSON.stringify(Object.assign({ schemaVersion: 1, version: number }, fmj)) }]);
+	files.set(url, bytes);
+	const v = {
+		id, project_id: p.id, name: number, version_number: number, version_type: "release",
+		date_published: new Date(Date.UTC(2026, 0, 1) + seq * 60000).toISOString(),
+		game_versions: gameVersions, loaders: loaders || p.loaders,
+		files: [{ url, filename, primary: true, size: bytes.length, hashes: { sha1: crypto.createHash("sha1").update(bytes).digest("hex"), sha512: crypto.createHash("sha512").update(bytes).digest("hex") } }],
+		dependencies: deps || [],
+	};
+	versions.set(id, v);
+	p.versions.push(id); // listing order = insertion order (Modrinth lists newest first)
+	for (const g of gameVersions) if (!p.game_versions.includes(g)) p.game_versions.push(g);
+	return v;
+}
+const json = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: { "content-type": "application/json" } });
+function mockFetch(url) {
+	const u = new URL(url);
+	if (files.has(url)) return new Response(files.get(url), { status: 200, headers: { "content-type": "application/java-archive" } });
+	if (u.hostname !== "api.modrinth.com") return json({ error: "host" }, 404);
+	const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent); // v2, project, x, version
+	if (parts[1] === "search") {
+		const q = (u.searchParams.get("query") || "").toLowerCase();
+		const ids = searchHits.get(q) || [];
+		return json({ hits: ids.map((pid) => { const p = projects.get(pid); return { project_id: p.id, slug: p.slug, title: p.title, project_type: "mod", downloads: p.downloads, versions: p.game_versions, categories: p.loaders, display_categories: [], client_side: "optional", server_side: "optional", latest_version: p.versions[0] }; }), offset: 0, limit: ids.length, total_hits: ids.length });
+	}
+	if (parts[1] === "projects") {
+		const ids = JSON.parse(u.searchParams.get("ids") || "[]");
+		return json(ids.map((x) => projects.get(x) || bySlug.get(x)).filter(Boolean));
+	}
+	if (parts[1] === "version" && parts[2]) {
+		const v = versions.get(parts[2]);
+		return v ? json(v) : json({ error: "not_found" }, 404);
+	}
+	if (parts[1] === "project" && parts[2]) {
+		const p = projects.get(parts[2]) || bySlug.get(parts[2]);
+		if (!p) return json({ error: "not_found" }, 404);
+		if (parts[3] === "version") {
+			const loaders = JSON.parse(u.searchParams.get("loaders") || "null");
+			const list = p.versions.map((id) => versions.get(id)).filter((v) => !loaders || v.loaders.some((l) => loaders.includes(l)));
+			return json(list);
+		}
+		return json(p);
+	}
+	return json({ error: "route" }, 404);
+}
+
+function loadApi() {
+	const store = new Map([["minecraft_web:modrinth.route", "direct"]]);
+	const ctx = {
+		console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
+		setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask,
+		AbortController, TextEncoder, TextDecoder, URL, URLSearchParams, Headers, Response, Blob,
+		crypto: globalThis.crypto, fetch: async (url) => mockFetch(String(url)),
+		Promise, Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array,
+		DataView, ArrayBuffer, BigInt, Map, Set, WeakMap, Symbol, JSON, Math, Date, Error, TypeError, RangeError,
+		RegExp, Number, String, Boolean, Array, Object, Reflect, parseInt, parseFloat, isNaN, isFinite,
+		encodeURIComponent, decodeURIComponent, escape, unescape,
+		atob: (s) => Buffer.from(s, "base64").toString("binary"), btoa: (s) => Buffer.from(s, "binary").toString("base64"),
+		navigator: { userAgent: "Mozilla/5.0", hardwareConcurrency: 8, deviceMemory: 8 },
+		localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+	};
+	ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(fs.readFileSync(MODRINTH_JS, "utf8"), ctx, { filename: "minecraft-web-modrinth.js" });
+	ctx.MinecraftWebModrinth.setRouteMode("direct");
+	return ctx.MinecraftWebModrinth;
+}
+
+async function plan(api, p) {
+	const res = await api.resolveInstallPlan({ projectId: p.id, slug: p.slug, title: p.title, projectType: "mod", clientSide: "optional", serverSide: "optional", loader: "fabric", mcVersions: ["26.3"], inspectJars: true, installed: [] });
+	const items = (res.items || []).map((it) => ({ slug: it.slug, version: it.versionNumber, modId: it.modId }));
+	return { items, warnings: res.warnings || [], missing: res.missingUnresolved || [], text: items.map((i) => i.slug + "@" + i.version).join(", ") + (res.warnings && res.warnings.length ? " | WARN " + res.warnings.join(" ; ") : "") };
+}
+const has = (r, slug, ver) => r.items.some((i) => i.slug === slug && (!ver || i.version === ver));
+
+// ---- fixtures ---------------------------------------------------------------------------------
+const FAPI = project("fabric-api", {});
+version(FAPI, "0.169.0+26.3", ["26.3"], { id: "fabric-api" });
+
+// A: Chef's Delight depends on farmersdelight; a search for the bare id only finds an add-on whose
+// Modrinth page requires the 1.20.1 Farmer's Delight. The add-on must be rejected after its jar says
+// it is mr_farmersdelight_notreepunchingpot, and the real 26.3 Farmer's Delight installed.
+const FDR = project("farmers-delight-refabricated", { title: "Farmer's Delight Refabricated" });
+const NTP = project("no-tree-punching", {});
+const ntpOld = version(NTP, "7.1.0", ["1.20", "1.20.1"], { id: "notreepunching" });
+version(FDR, "26.3-3.6.31", ["26.3"], { id: "farmersdelight", depends: { minecraft: "~26.3", "fabric-api": "*" } });
+const fdrOld = version(FDR, "1.20.1-2.5.8", ["1.20.1"], { id: "farmersdelight", depends: { minecraft: "1.20.1" } });
+const POT = project("farmersdelight-notreepunching-pot", { downloads: 150000 });
+version(POT, "1.0-fabric+mod", ["1.20", "1.20.1"], { id: "mr_farmersdelight_notreepunchingpot" },
+	[{ project_id: FDR.id, version_id: fdrOld.id, dependency_type: "required" }, { project_id: NTP.id, version_id: ntpOld.id, dependency_type: "required" }]);
+const FDF = project("farmers-delight-fabric", { downloads: 6000000 });
+version(FDF, "1.4.3", ["1.20", "1.20.1"], { id: "farmersdelight", depends: { minecraft: "~1.20" } });
+searchHits.set("farmersdelight", [POT.id]);
+// Modrinth search does not match the joined id, only the words: "farmers delight".
+searchHits.set("farmers delight", [FDF.id, FDR.id]);
+const CHEFS = project("chefs-delight", {});
+version(CHEFS, "1.0.61-fa-26.3", ["26.3"], { id: "chefsdelight", depends: { minecraft: "~26.3", "fabric-api": "*", farmersdelight: ">=26.3-3.6.30+refabricated" } });
+
+// A2: the same shape with no real project behind the id: nothing must be installed for it.
+const ADDON = project("zoolib-addon-pack", { downloads: 90000 });
+version(ADDON, "2.0", ["26.3"], { id: "zoolib_addon_pack" });
+searchHits.set("zoolib", [ADDON.id]);
+const ZOO = project("zoo-mod", {});
+version(ZOO, "1.0", ["26.3"], { id: "zoomod", depends: { zoolib: "*" } });
+
+// B: a Modrinth dependency pinned to the 1.20.1 file of a library that has a 26.3 build.
+const LIB = project("pinned-lib", {});
+version(LIB, "3.0.0+26.3", ["26.3"], { id: "pinnedlib" });
+const libOld = version(LIB, "2.0.0+1.20.1", ["1.20.1"], { id: "pinnedlib" });
+const PIN = project("pin-user", {});
+version(PIN, "1.0", ["26.3"], { id: "pinuser", depends: { pinnedlib: "*" } }, [{ project_id: LIB.id, version_id: libOld.id, dependency_type: "required" }]);
+
+// C: Modrinth lists a Quilt library as required, it has no 26.x build, and the jar does not need it.
+const QSL = project("qsl", { loaders: ["fabric", "quilt"] });
+version(QSL, "7.7.0+0.92.2-1.20.1", ["1.20.1"], { id: "quilted_fabric_api" }, [], ["fabric", "quilt"]);
+const SPAWN = project("spawn-anim", { loaders: ["fabric", "quilt"] });
+// The root lists every Minecraft line it supports, so sharing 1.20.1 with it must not be enough.
+version(SPAWN, "1.11.7", ["1.17", "1.20.1", "26.3", "26.4"], { id: "spawnanimations" }, [{ project_id: QSL.id, version_id: null, dependency_type: "required" }], ["fabric", "quilt"]);
+
+// D: the newest 26.3 file of a dependency is an old branch the parent's version range excludes.
+const BAZ = project("baz", {});
+version(BAZ, "1.9.4", ["26.3"], { id: "baz" });
+version(BAZ, "2.1.0", ["26.3"], { id: "baz" });
+const BAR = project("bar", {});
+version(BAR, "1.0", ["26.3"], { id: "bar", depends: { baz: ">=2.0.0" } });
+
+// E: the Modrinth slug splits the words of the mod id, and search for the joined id finds nothing.
+const NAN = project("nanite-library", { title: "Nanite Library" });
+version(NAN, "26.3.0.1", ["26.3"], { id: "nanitelibrary" });
+const HAM = project("just-hammers", {});
+version(HAM, "26.3.0.1", ["26.3"], { id: "justhammers", depends: { nanitelibrary: "*", "fabric-api": "*" } }, [{ project_id: FAPI.id, version_id: null, dependency_type: "required" }]);
+
+// G: the newest file is built for 26.4 (its version names it) but Modrinth tags it 26.3; it uses
+// 26.4-only fields, so the release named for 26.3 is the one that loads.
+const SBT = project("shulker-tip", {});
+version(SBT, "5.4.4+26.4-fabric", ["26.3"], { id: "shulkertip" });
+version(SBT, "5.4.3+26.3-fabric", ["26.3"], { id: "shulkertip" });
+// G2: a mod whose own version starts with the game version keeps its newest file.
+const OWNV = project("own-version", {});
+version(OWNV, "26.3.0.7", ["26.3"], { id: "ownversion" });
+version(OWNV, "26.3.0.6", ["26.3"], { id: "ownversion" });
+
+// ---- run ----------------------------------------------------------------------------------------
+const api = loadApi();
+
+const a = await plan(api, CHEFS);
+check(has(a, "farmers-delight-refabricated", "26.3-3.6.31"), "A: mod id resolves to the 26.3 Farmer's Delight", a.text);
+check(!has(a, "farmersdelight-notreepunching-pot"), "A: add-on matched by name prefix is not installed", a.text);
+check(!a.items.some((i) => /1\.20/.test(i.version)), "A: no 1.20.x jar in the plan", a.text);
+
+const a2 = await plan(api, ZOO);
+check(!has(a2, "zoolib-addon-pack"), "A2: add-on whose jar is a different mod is not installed", a2.text);
+check(a2.missing.includes("zoolib") || a2.warnings.some((w) => /zoolib/.test(w)), "A2: unresolved mod id is reported", a2.text);
+
+const b = await plan(api, PIN);
+check(has(b, "pinned-lib", "3.0.0+26.3"), "B: pinned 1.20.1 dependency is replaced by its 26.3 build", b.text);
+
+const c = await plan(api, SPAWN);
+check(!has(c, "qsl"), "C: required library without a 26.x build is not installed", c.text);
+check(c.warnings.some((w) => /qsl/i.test(w)), "C: skipped library is reported", c.text);
+
+const d = await plan(api, BAR);
+check(has(d, "baz", "2.1.0"), "D: dependency version satisfies the fabric.mod.json range", d.text);
+
+const e = await plan(api, HAM);
+check(has(e, "nanite-library", "26.3.0.1"), "E: mod id finds the hyphenated Modrinth slug", e.text);
+
+const g = await plan(api, SBT);
+check(has(g, "shulker-tip", "5.4.3+26.3-fabric"), "G: release named for another game version loses to the 26.3 one", g.text);
+const g2 = await plan(api, OWNV);
+check(has(g2, "own-version", "26.3.0.7"), "G2: version numbers that start with the game version keep the newest file", g2.text);
+
+// F: Fabric version predicates, checked directly against the resolver's matcher.
+{
+	const src = fs.readFileSync(MODRINTH_JS, "utf8");
+	const from = src.indexOf("function parseFabricVersion");
+	const to = src.indexOf("function pickMatchingDepVersion");
+	const pctx = vm.createContext({});
+	vm.runInContext(src.slice(from, to), pctx);
+	const cases = [
+		[">=1.1.0", "1.1.8-fabric-mc26.3", true], [">=1.1.8", "1.1.8-fabric-mc26.3", true],
+		[">=26.3-3.6.30+refabricated", "26.3-3.6.31+refabricated", true], [">=26.3-3.6.30+refabricated", "1.20.1-2.5.8", false],
+		[">=2.0.0", "1.9.4", false], ["~1.2.3", "1.2.9", true], ["~1.2.3", "1.3.0", false], ["^1.2.3", "1.9.0", true],
+		["^1.2.3", "2.0.0", false], ["1.2.x", "1.2.7", true], ["1.2.x", "1.3.0", false], [["<1.0", ">=2.0"], "2.5", true],
+		[">=1.0 <2.0", "2.0", false], [">=1.0.0-beta.2", "1.0.0-beta.10", true], [">=1.0.0", "1.0.0-beta.1", false],
+		["*", "anything", true], [">=1.0", "1.1.8a", null],
+	];
+	const bad = cases.filter(([r, v, want]) => pctx.fabricVersionMatches(r, v) !== want).map(([r, v, want]) => JSON.stringify(r) + " vs " + v + " expected " + want);
+	check(!bad.length, "F: Fabric version predicates match like Fabric Loader (" + cases.length + " cases)", bad.join("; "));
+}
+
+console.log("\nMODRINTH_DEPS: " + passed + " passed, " + failed + " failed");
+process.exit(failed ? 1 : 0);

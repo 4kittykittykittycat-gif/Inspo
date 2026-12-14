@@ -5,8 +5,12 @@ package org.lwjgl.system;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.CharBuffer;
+import java.nio.DoubleBuffer;
+import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
+import java.nio.ShortBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -715,7 +719,9 @@ public final class MemoryUtil {
 	}
 
 	public static void memFree(CustomBuffer buffer) {
-		if (buffer instanceof NativeResource resource) {
+		if (buffer instanceof PointerBuffer pointers) {
+			free(pointers.address0());
+		} else if (buffer instanceof NativeResource resource) {
 			resource.free();
 		}
 	}
@@ -732,14 +738,7 @@ public final class MemoryUtil {
 			return;
 		}
 		if (LINEAR) {
-			long a = -1L;
-			if (buffer instanceof ByteBuffer) {
-				a = LinearMemory.base((ByteBuffer) buffer);
-			} else if (buffer instanceof IntBuffer) {
-				a = LinearMemory.address((IntBuffer) buffer) - (long) buffer.position() * 4L;
-			} else if (buffer instanceof LongBuffer) {
-				a = LinearMemory.address((LongBuffer) buffer) - (long) buffer.position() * 8L;
-			}
+			long a = LinearMemory.base(buffer);
 			if (a >= 0) {
 				free(a);
 				return;
@@ -870,5 +869,1020 @@ public final class MemoryUtil {
 
 	public static MemoryAllocator getAllocator(boolean forceMalloc) {
 		return ALLOCATOR;
+	}
+
+	// What follows the game does not use. Mods do.
+
+	private static long addressOf(Buffer buffer, int elementSize) {
+		if (LINEAR) {
+			long base = LinearMemory.base(buffer);
+			if (base >= 0) {
+				return base + (long) buffer.position() * elementSize;
+			}
+		}
+		return addressOfTyped(buffer, elementSize);
+	}
+
+	public static long memAddress(Buffer buffer) {
+		return buffer instanceof ByteBuffer ? memAddress((ByteBuffer) buffer)
+				: addressOf(buffer, buffer instanceof ShortBuffer || buffer instanceof CharBuffer ? 2
+						: buffer instanceof LongBuffer || buffer instanceof DoubleBuffer ? 8 : 4);
+	}
+
+	public static long memAddress0(Buffer buffer) {
+		return memAddress(buffer) - (long) buffer.position() * (buffer instanceof ByteBuffer ? 1
+				: buffer instanceof ShortBuffer || buffer instanceof CharBuffer ? 2
+				: buffer instanceof LongBuffer || buffer instanceof DoubleBuffer ? 8 : 4);
+	}
+
+	public static long memAddress0(ByteBuffer buffer) {
+		return memAddress(buffer, 0);
+	}
+
+	public static long memAddressSafe(ByteBuffer buffer) {
+		return buffer == null ? NULL : memAddress(buffer);
+	}
+
+	public static long memAddressSafe(Pointer pointer) {
+		return pointer == null ? NULL : pointer.address();
+	}
+
+	public static ByteBuffer memByteBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memByteBuffer(address, capacity);
+	}
+
+	public static ByteBuffer memCalloc(int size) {
+		return memCalloc(size, 1);
+	}
+
+	public static ByteBuffer memAlignedAlloc(int alignment, int size) {
+		return memByteBuffer(nmemAlignedAlloc(alignment, size), size);
+	}
+
+	public static void memAlignedFree(ByteBuffer buffer) {
+		if (buffer != null) {
+			nmemAlignedFree(memAddress0(buffer));
+		}
+	}
+
+	public static long nmemAllocChecked(long size) {
+		return nmemAlloc(size);
+	}
+
+	public static long nmemCallocChecked(long num, long size) {
+		return nmemCalloc(num, size);
+	}
+
+	public static long nmemReallocChecked(long address, long size) {
+		return nmemRealloc(address, size);
+	}
+
+	public static long nmemAlignedAllocChecked(long alignment, long size) {
+		return nmemAlignedAlloc(alignment, size);
+	}
+
+	public static PointerBuffer memAllocPointer(int capacity) {
+		return memPointerBuffer(nmemAlloc((long) capacity * 8), capacity);
+	}
+
+	public static PointerBuffer memCallocPointer(int capacity) {
+		return memPointerBuffer(nmemCalloc(capacity, 8), capacity);
+	}
+
+	public static PointerBuffer memRealloc(PointerBuffer buffer, int size) {
+		return memPointerBuffer(nmemRealloc(buffer == null ? NULL : buffer.address0(), (long) size * 8), size);
+	}
+
+	public static PointerBuffer memPointerBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memPointerBuffer(address, capacity);
+	}
+
+	public static ByteBuffer memDuplicate(ByteBuffer buffer) {
+		return buffer.duplicate().order(buffer.order());
+	}
+
+	public static ByteBuffer memSlice(ByteBuffer buffer) {
+		return buffer.slice().order(buffer.order());
+	}
+
+	public static long memAddress(CharBuffer buffer) {
+		return addressOf(buffer, 2);
+	}
+
+	public static CharBuffer memCharBuffer(long address, int capacity) {
+		CharBuffer view = memByteBuffer(address, capacity * 2).asCharBuffer();
+		if (!linear(address)) {
+			trackTyped(address, view, 2);
+		}
+		return view;
+	}
+
+	public static ByteBuffer memByteBuffer(CharBuffer buffer) {
+		return memByteBuffer(memAddress(buffer), buffer.remaining() * 2);
+	}
+
+	public static CharBuffer memAllocChar(int capacity) {
+		return memCharBuffer(nmemAlloc((long) capacity * 2), capacity);
+	}
+
+	public static void memFree(CharBuffer buffer) {
+		memFree((Buffer) buffer);
+	}
+
+	public static long memAddress(CharBuffer buffer, int position) {
+		return memAddress(buffer) + (long) (position - buffer.position()) * 2;
+	}
+
+	public static long memAddress0(CharBuffer buffer) {
+		return memAddress(buffer, 0);
+	}
+
+	public static long memAddressSafe(CharBuffer buffer) {
+		return buffer == null ? NULL : memAddress(buffer);
+	}
+
+	public static CharBuffer memCharBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memCharBuffer(address, capacity);
+	}
+
+	public static CharBuffer memCallocChar(int capacity) {
+		return memCharBuffer(nmemCalloc(capacity, 2), capacity);
+	}
+
+	public static CharBuffer memRealloc(CharBuffer buffer, int size) {
+		return memCharBuffer(nmemRealloc(buffer == null ? NULL : memAddress0(buffer), (long) size * 2), size);
+	}
+
+	public static CharBuffer memDuplicate(CharBuffer buffer) {
+		return buffer.duplicate();
+	}
+
+	public static CharBuffer memSlice(CharBuffer buffer) {
+		return buffer.slice();
+	}
+
+	public static CharBuffer memSlice(CharBuffer buffer, int offset, int capacity) {
+		if (offset < 0 || capacity < 0 || offset > buffer.remaining() - capacity) {
+			throw new IllegalArgumentException();
+		}
+		CharBuffer view = buffer.duplicate();
+		((Buffer) view).limit(buffer.position() + offset + capacity);
+		((Buffer) view).position(buffer.position() + offset);
+		return view.slice();
+	}
+
+	public static void memSet(CharBuffer buffer, int value) {
+		memSet(memAddress(buffer), value, (long) buffer.remaining() * 2);
+	}
+
+	public static void memCopy(CharBuffer src, CharBuffer dst) {
+		if (src.remaining() > dst.remaining()) {
+			throw new java.nio.BufferOverflowException();
+		}
+		memCopy(memAddress(src), memAddress(dst), (long) src.remaining() * 2);
+	}
+
+	public static long memAddress(ShortBuffer buffer) {
+		return addressOf(buffer, 2);
+	}
+
+	public static ShortBuffer memShortBuffer(long address, int capacity) {
+		ShortBuffer view = memByteBuffer(address, capacity * 2).asShortBuffer();
+		if (!linear(address)) {
+			trackTyped(address, view, 2);
+		}
+		return view;
+	}
+
+	public static ByteBuffer memByteBuffer(ShortBuffer buffer) {
+		return memByteBuffer(memAddress(buffer), buffer.remaining() * 2);
+	}
+
+	public static ShortBuffer memAllocShort(int capacity) {
+		return memShortBuffer(nmemAlloc((long) capacity * 2), capacity);
+	}
+
+	public static void memFree(ShortBuffer buffer) {
+		memFree((Buffer) buffer);
+	}
+
+	public static long memAddress(ShortBuffer buffer, int position) {
+		return memAddress(buffer) + (long) (position - buffer.position()) * 2;
+	}
+
+	public static long memAddress0(ShortBuffer buffer) {
+		return memAddress(buffer, 0);
+	}
+
+	public static long memAddressSafe(ShortBuffer buffer) {
+		return buffer == null ? NULL : memAddress(buffer);
+	}
+
+	public static ShortBuffer memShortBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memShortBuffer(address, capacity);
+	}
+
+	public static ShortBuffer memCallocShort(int capacity) {
+		return memShortBuffer(nmemCalloc(capacity, 2), capacity);
+	}
+
+	public static ShortBuffer memRealloc(ShortBuffer buffer, int size) {
+		return memShortBuffer(nmemRealloc(buffer == null ? NULL : memAddress0(buffer), (long) size * 2), size);
+	}
+
+	public static ShortBuffer memDuplicate(ShortBuffer buffer) {
+		return buffer.duplicate();
+	}
+
+	public static ShortBuffer memSlice(ShortBuffer buffer) {
+		return buffer.slice();
+	}
+
+	public static ShortBuffer memSlice(ShortBuffer buffer, int offset, int capacity) {
+		if (offset < 0 || capacity < 0 || offset > buffer.remaining() - capacity) {
+			throw new IllegalArgumentException();
+		}
+		ShortBuffer view = buffer.duplicate();
+		((Buffer) view).limit(buffer.position() + offset + capacity);
+		((Buffer) view).position(buffer.position() + offset);
+		return view.slice();
+	}
+
+	public static void memSet(ShortBuffer buffer, int value) {
+		memSet(memAddress(buffer), value, (long) buffer.remaining() * 2);
+	}
+
+	public static void memCopy(ShortBuffer src, ShortBuffer dst) {
+		if (src.remaining() > dst.remaining()) {
+			throw new java.nio.BufferOverflowException();
+		}
+		memCopy(memAddress(src), memAddress(dst), (long) src.remaining() * 2);
+	}
+
+	public static long memAddress(IntBuffer buffer, int position) {
+		return memAddress(buffer) + (long) (position - buffer.position()) * 4;
+	}
+
+	public static long memAddress0(IntBuffer buffer) {
+		return memAddress(buffer, 0);
+	}
+
+	public static long memAddressSafe(IntBuffer buffer) {
+		return buffer == null ? NULL : memAddress(buffer);
+	}
+
+	public static IntBuffer memIntBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memIntBuffer(address, capacity);
+	}
+
+	public static IntBuffer memCallocInt(int capacity) {
+		return memIntBuffer(nmemCalloc(capacity, 4), capacity);
+	}
+
+	public static IntBuffer memRealloc(IntBuffer buffer, int size) {
+		return memIntBuffer(nmemRealloc(buffer == null ? NULL : memAddress0(buffer), (long) size * 4), size);
+	}
+
+	public static IntBuffer memDuplicate(IntBuffer buffer) {
+		return buffer.duplicate();
+	}
+
+	public static IntBuffer memSlice(IntBuffer buffer) {
+		return buffer.slice();
+	}
+
+	public static IntBuffer memSlice(IntBuffer buffer, int offset, int capacity) {
+		if (offset < 0 || capacity < 0 || offset > buffer.remaining() - capacity) {
+			throw new IllegalArgumentException();
+		}
+		IntBuffer view = buffer.duplicate();
+		((Buffer) view).limit(buffer.position() + offset + capacity);
+		((Buffer) view).position(buffer.position() + offset);
+		return view.slice();
+	}
+
+	public static void memSet(IntBuffer buffer, int value) {
+		memSet(memAddress(buffer), value, (long) buffer.remaining() * 4);
+	}
+
+	public static void memCopy(IntBuffer src, IntBuffer dst) {
+		if (src.remaining() > dst.remaining()) {
+			throw new java.nio.BufferOverflowException();
+		}
+		memCopy(memAddress(src), memAddress(dst), (long) src.remaining() * 4);
+	}
+
+	public static ByteBuffer memByteBuffer(LongBuffer buffer) {
+		return memByteBuffer(memAddress(buffer), buffer.remaining() * 8);
+	}
+
+	public static LongBuffer memAllocLong(int capacity) {
+		return memLongBuffer(nmemAlloc((long) capacity * 8), capacity);
+	}
+
+	public static void memFree(LongBuffer buffer) {
+		memFree((Buffer) buffer);
+	}
+
+	public static long memAddress(LongBuffer buffer, int position) {
+		return memAddress(buffer) + (long) (position - buffer.position()) * 8;
+	}
+
+	public static long memAddress0(LongBuffer buffer) {
+		return memAddress(buffer, 0);
+	}
+
+	public static long memAddressSafe(LongBuffer buffer) {
+		return buffer == null ? NULL : memAddress(buffer);
+	}
+
+	public static LongBuffer memLongBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memLongBuffer(address, capacity);
+	}
+
+	public static LongBuffer memCallocLong(int capacity) {
+		return memLongBuffer(nmemCalloc(capacity, 8), capacity);
+	}
+
+	public static LongBuffer memRealloc(LongBuffer buffer, int size) {
+		return memLongBuffer(nmemRealloc(buffer == null ? NULL : memAddress0(buffer), (long) size * 8), size);
+	}
+
+	public static LongBuffer memDuplicate(LongBuffer buffer) {
+		return buffer.duplicate();
+	}
+
+	public static LongBuffer memSlice(LongBuffer buffer) {
+		return buffer.slice();
+	}
+
+	public static LongBuffer memSlice(LongBuffer buffer, int offset, int capacity) {
+		if (offset < 0 || capacity < 0 || offset > buffer.remaining() - capacity) {
+			throw new IllegalArgumentException();
+		}
+		LongBuffer view = buffer.duplicate();
+		((Buffer) view).limit(buffer.position() + offset + capacity);
+		((Buffer) view).position(buffer.position() + offset);
+		return view.slice();
+	}
+
+	public static void memSet(LongBuffer buffer, int value) {
+		memSet(memAddress(buffer), value, (long) buffer.remaining() * 8);
+	}
+
+	public static void memCopy(LongBuffer src, LongBuffer dst) {
+		if (src.remaining() > dst.remaining()) {
+			throw new java.nio.BufferOverflowException();
+		}
+		memCopy(memAddress(src), memAddress(dst), (long) src.remaining() * 8);
+	}
+
+	public static long memAddress(FloatBuffer buffer) {
+		return addressOf(buffer, 4);
+	}
+
+	public static FloatBuffer memFloatBuffer(long address, int capacity) {
+		FloatBuffer view = memByteBuffer(address, capacity * 4).asFloatBuffer();
+		if (!linear(address)) {
+			trackTyped(address, view, 4);
+		}
+		return view;
+	}
+
+	public static ByteBuffer memByteBuffer(FloatBuffer buffer) {
+		return memByteBuffer(memAddress(buffer), buffer.remaining() * 4);
+	}
+
+	public static FloatBuffer memAllocFloat(int capacity) {
+		return memFloatBuffer(nmemAlloc((long) capacity * 4), capacity);
+	}
+
+	public static void memFree(FloatBuffer buffer) {
+		memFree((Buffer) buffer);
+	}
+
+	public static long memAddress(FloatBuffer buffer, int position) {
+		return memAddress(buffer) + (long) (position - buffer.position()) * 4;
+	}
+
+	public static long memAddress0(FloatBuffer buffer) {
+		return memAddress(buffer, 0);
+	}
+
+	public static long memAddressSafe(FloatBuffer buffer) {
+		return buffer == null ? NULL : memAddress(buffer);
+	}
+
+	public static FloatBuffer memFloatBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memFloatBuffer(address, capacity);
+	}
+
+	public static FloatBuffer memCallocFloat(int capacity) {
+		return memFloatBuffer(nmemCalloc(capacity, 4), capacity);
+	}
+
+	public static FloatBuffer memRealloc(FloatBuffer buffer, int size) {
+		return memFloatBuffer(nmemRealloc(buffer == null ? NULL : memAddress0(buffer), (long) size * 4), size);
+	}
+
+	public static FloatBuffer memDuplicate(FloatBuffer buffer) {
+		return buffer.duplicate();
+	}
+
+	public static FloatBuffer memSlice(FloatBuffer buffer) {
+		return buffer.slice();
+	}
+
+	public static FloatBuffer memSlice(FloatBuffer buffer, int offset, int capacity) {
+		if (offset < 0 || capacity < 0 || offset > buffer.remaining() - capacity) {
+			throw new IllegalArgumentException();
+		}
+		FloatBuffer view = buffer.duplicate();
+		((Buffer) view).limit(buffer.position() + offset + capacity);
+		((Buffer) view).position(buffer.position() + offset);
+		return view.slice();
+	}
+
+	public static void memSet(FloatBuffer buffer, int value) {
+		memSet(memAddress(buffer), value, (long) buffer.remaining() * 4);
+	}
+
+	public static void memCopy(FloatBuffer src, FloatBuffer dst) {
+		if (src.remaining() > dst.remaining()) {
+			throw new java.nio.BufferOverflowException();
+		}
+		memCopy(memAddress(src), memAddress(dst), (long) src.remaining() * 4);
+	}
+
+	public static long memAddress(DoubleBuffer buffer) {
+		return addressOf(buffer, 8);
+	}
+
+	public static DoubleBuffer memDoubleBuffer(long address, int capacity) {
+		DoubleBuffer view = memByteBuffer(address, capacity * 8).asDoubleBuffer();
+		if (!linear(address)) {
+			trackTyped(address, view, 8);
+		}
+		return view;
+	}
+
+	public static ByteBuffer memByteBuffer(DoubleBuffer buffer) {
+		return memByteBuffer(memAddress(buffer), buffer.remaining() * 8);
+	}
+
+	public static DoubleBuffer memAllocDouble(int capacity) {
+		return memDoubleBuffer(nmemAlloc((long) capacity * 8), capacity);
+	}
+
+	public static void memFree(DoubleBuffer buffer) {
+		memFree((Buffer) buffer);
+	}
+
+	public static long memAddress(DoubleBuffer buffer, int position) {
+		return memAddress(buffer) + (long) (position - buffer.position()) * 8;
+	}
+
+	public static long memAddress0(DoubleBuffer buffer) {
+		return memAddress(buffer, 0);
+	}
+
+	public static long memAddressSafe(DoubleBuffer buffer) {
+		return buffer == null ? NULL : memAddress(buffer);
+	}
+
+	public static DoubleBuffer memDoubleBufferSafe(long address, int capacity) {
+		return address == NULL ? null : memDoubleBuffer(address, capacity);
+	}
+
+	public static DoubleBuffer memCallocDouble(int capacity) {
+		return memDoubleBuffer(nmemCalloc(capacity, 8), capacity);
+	}
+
+	public static DoubleBuffer memRealloc(DoubleBuffer buffer, int size) {
+		return memDoubleBuffer(nmemRealloc(buffer == null ? NULL : memAddress0(buffer), (long) size * 8), size);
+	}
+
+	public static DoubleBuffer memDuplicate(DoubleBuffer buffer) {
+		return buffer.duplicate();
+	}
+
+	public static DoubleBuffer memSlice(DoubleBuffer buffer) {
+		return buffer.slice();
+	}
+
+	public static DoubleBuffer memSlice(DoubleBuffer buffer, int offset, int capacity) {
+		if (offset < 0 || capacity < 0 || offset > buffer.remaining() - capacity) {
+			throw new IllegalArgumentException();
+		}
+		DoubleBuffer view = buffer.duplicate();
+		((Buffer) view).limit(buffer.position() + offset + capacity);
+		((Buffer) view).position(buffer.position() + offset);
+		return view.slice();
+	}
+
+	public static void memSet(DoubleBuffer buffer, int value) {
+		memSet(memAddress(buffer), value, (long) buffer.remaining() * 8);
+	}
+
+	public static void memCopy(DoubleBuffer src, DoubleBuffer dst) {
+		if (src.remaining() > dst.remaining()) {
+			throw new java.nio.BufferOverflowException();
+		}
+		memCopy(memAddress(src), memAddress(dst), (long) src.remaining() * 8);
+	}
+
+	public static void memCopy(byte[] src, long dst) {
+		memByteBuffer(dst, src.length).put(src);
+	}
+
+	public static void memCopy(byte[] src, long dst, int offset, int size) {
+		memByteBuffer(dst, size).put(src, offset, size);
+	}
+
+	public static void memCopy(long src, byte[] dst) {
+		memByteBuffer(src, dst.length).get(dst);
+	}
+
+	public static void memCopy(long src, byte[] dst, int offset, int size) {
+		memByteBuffer(src, size).get(dst, offset, size);
+	}
+
+	public static void memCopy(char[] src, long dst) {
+		memCharBuffer(dst, src.length).put(src);
+	}
+
+	public static void memCopy(char[] src, long dst, int offset, int size) {
+		memCharBuffer(dst, size).put(src, offset, size);
+	}
+
+	public static void memCopy(long src, char[] dst) {
+		memCharBuffer(src, dst.length).get(dst);
+	}
+
+	public static void memCopy(long src, char[] dst, int offset, int size) {
+		memCharBuffer(src, size).get(dst, offset, size);
+	}
+
+	public static void memCopy(short[] src, long dst) {
+		memShortBuffer(dst, src.length).put(src);
+	}
+
+	public static void memCopy(short[] src, long dst, int offset, int size) {
+		memShortBuffer(dst, size).put(src, offset, size);
+	}
+
+	public static void memCopy(long src, short[] dst) {
+		memShortBuffer(src, dst.length).get(dst);
+	}
+
+	public static void memCopy(long src, short[] dst, int offset, int size) {
+		memShortBuffer(src, size).get(dst, offset, size);
+	}
+
+	public static void memCopy(int[] src, long dst) {
+		memIntBuffer(dst, src.length).put(src);
+	}
+
+	public static void memCopy(int[] src, long dst, int offset, int size) {
+		memIntBuffer(dst, size).put(src, offset, size);
+	}
+
+	public static void memCopy(long src, int[] dst) {
+		memIntBuffer(src, dst.length).get(dst);
+	}
+
+	public static void memCopy(long src, int[] dst, int offset, int size) {
+		memIntBuffer(src, size).get(dst, offset, size);
+	}
+
+	public static void memCopy(long[] src, long dst) {
+		memLongBuffer(dst, src.length).put(src);
+	}
+
+	public static void memCopy(long[] src, long dst, int offset, int size) {
+		memLongBuffer(dst, size).put(src, offset, size);
+	}
+
+	public static void memCopy(long src, long[] dst) {
+		memLongBuffer(src, dst.length).get(dst);
+	}
+
+	public static void memCopy(long src, long[] dst, int offset, int size) {
+		memLongBuffer(src, size).get(dst, offset, size);
+	}
+
+	public static void memCopy(float[] src, long dst) {
+		memFloatBuffer(dst, src.length).put(src);
+	}
+
+	public static void memCopy(float[] src, long dst, int offset, int size) {
+		memFloatBuffer(dst, size).put(src, offset, size);
+	}
+
+	public static void memCopy(long src, float[] dst) {
+		memFloatBuffer(src, dst.length).get(dst);
+	}
+
+	public static void memCopy(long src, float[] dst, int offset, int size) {
+		memFloatBuffer(src, size).get(dst, offset, size);
+	}
+
+	public static void memCopy(double[] src, long dst) {
+		memDoubleBuffer(dst, src.length).put(src);
+	}
+
+	public static void memCopy(double[] src, long dst, int offset, int size) {
+		memDoubleBuffer(dst, size).put(src, offset, size);
+	}
+
+	public static void memCopy(long src, double[] dst) {
+		memDoubleBuffer(src, dst.length).get(dst);
+	}
+
+	public static void memCopy(long src, double[] dst, int offset, int size) {
+		memDoubleBuffer(src, size).get(dst, offset, size);
+	}
+
+	public static boolean memGetBoolean(long address) {
+		return memGetByte(address) != 0;
+	}
+
+	public static void memPutBoolean(long address, boolean value) {
+		memPutByte(address, (byte) (value ? 1 : 0));
+	}
+
+	public static char memGetChar(long address) {
+		return (char) memGetShort(address);
+	}
+
+	public static void memPutChar(long address, char value) {
+		memPutShort(address, (short) value);
+	}
+
+	public static double memGetDouble(long address) {
+		return Double.longBitsToDouble(memGetLong(address));
+	}
+
+	public static void memPutDouble(long address, double value) {
+		memPutLong(address, Double.doubleToRawLongBits(value));
+	}
+
+	public static long memGetCLong(long address) {
+		return memGetLong(address);
+	}
+
+	public static void memPutCLong(long address, long value) {
+		memPutLong(address, value);
+	}
+
+	public static void memPutAddress(long address, long value) {
+		memPutLong(address, value);
+	}
+
+	public static char memGetCharUnaligned(long address) {
+		return memGetChar(address);
+	}
+
+	public static void memPutCharUnaligned(long address, char value) {
+		memPutChar(address, value);
+	}
+
+	public static short memGetShortUnaligned(long address) {
+		return memGetShort(address);
+	}
+
+	public static void memPutShortUnaligned(long address, short value) {
+		memPutShort(address, value);
+	}
+
+	public static int memGetIntUnaligned(long address) {
+		return memGetInt(address);
+	}
+
+	public static void memPutIntUnaligned(long address, int value) {
+		memPutInt(address, value);
+	}
+
+	public static long memGetLongUnaligned(long address) {
+		return memGetLong(address);
+	}
+
+	public static void memPutLongUnaligned(long address, long value) {
+		memPutLong(address, value);
+	}
+
+	public static float memGetFloatUnaligned(long address) {
+		return memGetFloat(address);
+	}
+
+	public static void memPutFloatUnaligned(long address, float value) {
+		memPutFloat(address, value);
+	}
+
+	public static double memGetDoubleUnaligned(long address) {
+		return memGetDouble(address);
+	}
+
+	public static void memPutDoubleUnaligned(long address, double value) {
+		memPutDouble(address, value);
+	}
+
+	public static long memGetAddressUnaligned(long address) {
+		return memGetAddress(address);
+	}
+
+	public static void memPutAddressUnaligned(long address, long value) {
+		memPutAddress(address, value);
+	}
+
+	private static int put(byte[] bytes, int zeros, ByteBuffer target, int offset) {
+		for (int i = 0; i < bytes.length + zeros; i++) {
+			target.put(offset + i, i < bytes.length ? bytes[i] : 0);
+		}
+		return bytes.length + zeros;
+	}
+
+	private static ByteBuffer buffer(byte[] bytes, int zeros) {
+		ByteBuffer result = memAlloc(bytes.length + zeros);
+		put(bytes, zeros, result, 0);
+		return result;
+	}
+
+	private static byte[] bytes(long address, int length) {
+		byte[] result = new byte[length];
+		for (int i = 0; i < length; i++) {
+			result[i] = memGetByte(address + i);
+		}
+		return result;
+	}
+
+	private static byte[] bytes(ByteBuffer buffer, int length, int offset) {
+		byte[] result = new byte[length];
+		for (int i = 0; i < length; i++) {
+			result[i] = buffer.get(offset + i);
+		}
+		return result;
+	}
+
+	private static byte[] ascii(CharSequence text) {
+		byte[] result = new byte[text.length()];
+		for (int i = 0; i < result.length; i++) {
+			result[i] = (byte) text.charAt(i);
+		}
+		return result;
+	}
+
+	private static byte[] utf8(CharSequence text) {
+		ByteBuffer encoded = memUTF8(text, false);
+		byte[] result = new byte[encoded.remaining()];
+		encoded.get(result);
+		memFree(encoded);
+		return result;
+	}
+
+	private static byte[] utf16(CharSequence text) {
+		byte[] result = new byte[text.length() * 2];
+		for (int i = 0; i < text.length(); i++) {
+			result[2 * i] = (byte) text.charAt(i);
+			result[2 * i + 1] = (byte) (text.charAt(i) >> 8);
+		}
+		return result;
+	}
+
+	private static String fromAscii(byte[] bytes) {
+		char[] result = new char[bytes.length];
+		for (int i = 0; i < result.length; i++) {
+			result[i] = (char) (bytes[i] & 0xFF);
+		}
+		return new String(result);
+	}
+
+	private static String fromUtf8(byte[] bytes) {
+		return new String(bytes, StandardCharsets.UTF_8);
+	}
+
+	private static String fromUtf16(byte[] bytes) {
+		char[] result = new char[bytes.length / 2];
+		for (int i = 0; i < result.length; i++) {
+			result[i] = (char) (bytes[2 * i] & 0xFF | bytes[2 * i + 1] << 8);
+		}
+		return new String(result);
+	}
+
+	private static int lengthNT1(long address) {
+		int length = 0;
+		while (memGetByte(address + length) != 0) {
+			length++;
+		}
+		return length;
+	}
+
+	private static int lengthNT2(long address) {
+		int length = 0;
+		while (memGetShort(address + length) != 0) {
+			length += 2;
+		}
+		return length;
+	}
+
+	public static int memLengthNT1(ByteBuffer buffer) {
+		int length = 0;
+		while (length < buffer.remaining() && buffer.get(buffer.position() + length) != 0) {
+			length++;
+		}
+		return length;
+	}
+
+	public static int memLengthNT2(ByteBuffer buffer) {
+		int length = 0;
+		while (length + 1 < buffer.remaining()
+				&& (buffer.get(buffer.position() + length) | buffer.get(buffer.position() + length + 1)) != 0) {
+			length += 2;
+		}
+		return length;
+	}
+
+	public static ByteBuffer memByteBufferNT1(long address) {
+		return memByteBuffer(address, lengthNT1(address));
+	}
+
+	public static ByteBuffer memByteBufferNT1Safe(long address) {
+		return address == NULL ? null : memByteBufferNT1(address);
+	}
+
+	public static ByteBuffer memByteBufferNT2(long address) {
+		return memByteBuffer(address, lengthNT2(address));
+	}
+
+	public static ByteBuffer memByteBufferNT2Safe(long address) {
+		return address == NULL ? null : memByteBufferNT2(address);
+	}
+
+	public static int memLengthASCII(CharSequence text, boolean nullTerminated) {
+		return text.length() + (nullTerminated ? 1 : 0);
+	}
+
+	public static int memLengthUTF8(CharSequence text, boolean nullTerminated) {
+		return utf8(text).length + (nullTerminated ? 1 : 0);
+	}
+
+	public static int memLengthUTF16(CharSequence text, boolean nullTerminated) {
+		return (text.length() + (nullTerminated ? 1 : 0)) * 2;
+	}
+
+	public static ByteBuffer memASCII(CharSequence text) {
+		return memASCII(text, true);
+	}
+
+	public static ByteBuffer memASCII(CharSequence text, boolean nullTerminated) {
+		return buffer(ascii(text), nullTerminated ? 1 : 0);
+	}
+
+	public static String memASCII(long address) {
+		return memASCII(address, lengthNT1(address));
+	}
+
+	public static ByteBuffer memASCIISafe(CharSequence text) {
+		return text == null ? null : memASCII(text, true);
+	}
+
+	public static ByteBuffer memASCIISafe(CharSequence text, boolean nullTerminated) {
+		return text == null ? null : memASCII(text, nullTerminated);
+	}
+
+	public static int memASCII(CharSequence text, boolean nullTerminated, ByteBuffer target) {
+		return put(ascii(text), nullTerminated ? 1 : 0, target, target.position());
+	}
+
+	public static int memASCII(CharSequence text, boolean nullTerminated, ByteBuffer target, int offset) {
+		return put(ascii(text), nullTerminated ? 1 : 0, target, offset);
+	}
+
+	public static String memASCII(long address, int length) {
+		return fromAscii(bytes(address, length));
+	}
+
+	public static String memASCII(ByteBuffer buffer) {
+		return fromAscii(bytes(buffer, buffer.remaining(), buffer.position()));
+	}
+
+	public static String memASCII(ByteBuffer buffer, int length) {
+		return fromAscii(bytes(buffer, length, buffer.position()));
+	}
+
+	public static String memASCII(ByteBuffer buffer, int length, int offset) {
+		return fromAscii(bytes(buffer, length, offset));
+	}
+
+	public static String memASCIISafe(long address) {
+		return address == NULL ? null : memASCII(address);
+	}
+
+	public static String memASCIISafe(long address, int length) {
+		return address == NULL ? null : memASCII(address, length);
+	}
+
+	public static String memASCIISafe(ByteBuffer buffer) {
+		return buffer == null ? null : memASCII(buffer);
+	}
+
+	public static ByteBuffer memUTF8Safe(CharSequence text) {
+		return text == null ? null : memUTF8(text, true);
+	}
+
+	public static ByteBuffer memUTF8Safe(CharSequence text, boolean nullTerminated) {
+		return text == null ? null : memUTF8(text, nullTerminated);
+	}
+
+	public static int memUTF8(CharSequence text, boolean nullTerminated, ByteBuffer target) {
+		return put(utf8(text), nullTerminated ? 1 : 0, target, target.position());
+	}
+
+	public static int memUTF8(CharSequence text, boolean nullTerminated, ByteBuffer target, int offset) {
+		return put(utf8(text), nullTerminated ? 1 : 0, target, offset);
+	}
+
+	public static String memUTF8(long address, int length) {
+		return fromUtf8(bytes(address, length));
+	}
+
+	public static String memUTF8(ByteBuffer buffer) {
+		return fromUtf8(bytes(buffer, buffer.remaining(), buffer.position()));
+	}
+
+	public static String memUTF8(ByteBuffer buffer, int length) {
+		return fromUtf8(bytes(buffer, length, buffer.position()));
+	}
+
+	public static String memUTF8(ByteBuffer buffer, int length, int offset) {
+		return fromUtf8(bytes(buffer, length, offset));
+	}
+
+	public static String memUTF8Safe(long address) {
+		return address == NULL ? null : memUTF8(address);
+	}
+
+	public static String memUTF8Safe(long address, int length) {
+		return address == NULL ? null : memUTF8(address, length);
+	}
+
+	public static String memUTF8Safe(ByteBuffer buffer) {
+		return buffer == null ? null : memUTF8(buffer);
+	}
+
+	public static ByteBuffer memUTF16(CharSequence text) {
+		return memUTF16(text, true);
+	}
+
+	public static ByteBuffer memUTF16(CharSequence text, boolean nullTerminated) {
+		return buffer(utf16(text), nullTerminated ? 2 : 0);
+	}
+
+	public static String memUTF16(long address) {
+		return memUTF16(address, lengthNT2(address) / 2);
+	}
+
+	public static ByteBuffer memUTF16Safe(CharSequence text) {
+		return text == null ? null : memUTF16(text, true);
+	}
+
+	public static ByteBuffer memUTF16Safe(CharSequence text, boolean nullTerminated) {
+		return text == null ? null : memUTF16(text, nullTerminated);
+	}
+
+	public static int memUTF16(CharSequence text, boolean nullTerminated, ByteBuffer target) {
+		return put(utf16(text), nullTerminated ? 2 : 0, target, target.position());
+	}
+
+	public static int memUTF16(CharSequence text, boolean nullTerminated, ByteBuffer target, int offset) {
+		return put(utf16(text), nullTerminated ? 2 : 0, target, offset);
+	}
+
+	public static String memUTF16(long address, int length) {
+		return fromUtf16(bytes(address, length * 2));
+	}
+
+	public static String memUTF16(ByteBuffer buffer) {
+		return fromUtf16(bytes(buffer, buffer.remaining(), buffer.position()));
+	}
+
+	public static String memUTF16(ByteBuffer buffer, int length) {
+		return fromUtf16(bytes(buffer, length * 2, buffer.position()));
+	}
+
+	public static String memUTF16(ByteBuffer buffer, int length, int offset) {
+		return fromUtf16(bytes(buffer, length * 2, offset));
+	}
+
+	public static String memUTF16Safe(long address) {
+		return address == NULL ? null : memUTF16(address);
+	}
+
+	public static String memUTF16Safe(long address, int length) {
+		return address == NULL ? null : memUTF16(address, length);
+	}
+
+	public static String memUTF16Safe(ByteBuffer buffer) {
+		return buffer == null ? null : memUTF16(buffer);
 	}
 }

@@ -9,5 +9,9 @@ public interface ChannelInboundHandler extends ChannelHandler {
 
 	void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception;
 
+	default void userEventTriggered(ChannelHandlerContext ctx, Object event) throws Exception {
+		ctx.fireUserEventTriggered(event);
+	}
+
 	void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception;
 }

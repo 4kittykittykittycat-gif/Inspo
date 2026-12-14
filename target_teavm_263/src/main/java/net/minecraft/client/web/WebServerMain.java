@@ -74,10 +74,11 @@ public final class WebServerMain {
 		MinecraftServer.worldScreenshotsSupported = false;
 
 		WebSaves.prefetchRestore();
+		// Mod initializers can read vanilla data during bootstrap.
+		WebPackResources.preload();
 		long t = System.currentTimeMillis();
 		Bootstrap.bootStrap();
 		System.out.println("[26.3-server] registries bootstrapped in " + (System.currentTimeMillis() - t) + "ms");
-		WebPackResources.preload();
 		WebSimdKernels.install();
 		WebWorkerServer.installBenchHooks();
 

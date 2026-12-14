@@ -1,0 +1,43 @@
+<<<<<<<
+import org.teavm.backend.wasm.model.expression.WasmCallReference;
+=======
+import org.teavm.backend.wasm.model.expression.WasmCall;
+import org.teavm.backend.wasm.model.expression.WasmCallReference;
+>>>>>>>
+<<<<<<<
+            List<WasmExpression> arguments) {
+        var vtable = virtualTables.lookup(method.getClassName());
+=======
+            List<WasmExpression> arguments) {
+        if (virtualTables.isInterfaceMethod(method)) {
+            return generateInterfaceCall(method, suspending, instance, arguments);
+        }
+        method = virtualTables.classMethod(method);
+        var vtable = virtualTables.lookup(method.getClassName());
+>>>>>>>
+<<<<<<<
+        invoke.getArguments().add(instanceRef);
+        invoke.getArguments().addAll(arguments);
+        return invoke;
+    }
+=======
+        invoke.getArguments().add(instanceRef);
+        invoke.getArguments().addAll(arguments);
+        return invoke;
+    }
+
+    private WasmExpression generateInterfaceCall(MethodReference method, boolean suspending, WasmLocal instance,
+            List<WasmExpression> arguments) {
+        var dispatch = classInfoProvider.interfaceDispatch();
+        var finder = dispatch.finder(method);
+        if (finder == null) {
+            return new WasmUnreachable();
+        }
+        var invoke = new WasmCallReference(new WasmCall(finder, new WasmGetLocal(instance)),
+                dispatch.functionType(method.getDescriptor()));
+        invoke.setSuspensionPoint(suspending);
+        invoke.getArguments().add(new WasmGetLocal(instance));
+        invoke.getArguments().addAll(arguments);
+        return invoke;
+    }
+>>>>>>>

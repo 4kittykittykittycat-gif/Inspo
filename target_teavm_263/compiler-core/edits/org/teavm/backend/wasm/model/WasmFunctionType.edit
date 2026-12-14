@@ -1,0 +1,20 @@
+<<<<<<<
+    private boolean isFinal = true;
+=======
+    private boolean isFinal = true;
+    private boolean distinct;
+>>>>>>>
+<<<<<<<
+    public WasmBlockType.Function asBlock() {
+=======
+    /** Whether a cast must tell this type from others with the same parameters and result. */
+    public boolean isDistinct() {
+        return distinct;
+    }
+
+    public void setDistinct(boolean distinct) {
+        this.distinct = distinct;
+    }
+
+    public WasmBlockType.Function asBlock() {
+>>>>>>>

@@ -89,6 +89,12 @@ PAGE_FILES = ("index.html", "minecraft-web.css", "minecraft-web-auth-vault.js",
               "minecraft-web-jvm-translator.js", "minecraft-web-jvm-bridge.js",
               "minecraft-web-modrinth.js", "minecraft-web-wgsl.js", "minecraft-web-updater.js")
 ENGINE_FILES = ("classes263.wasm", "classes263.wasm-runtime.js")
+# The engine that runs Java mods with the game (--mod-engine): its module, and what the page loads with it.
+MOD_ENGINE_WASM = "classes263m.wasm"
+MOD_ENGINE_PARTS = (("table", "engine-table.json"), ("classes", "engine-classes.zip"), ("mixins", "mixin-classes.zip"))
+MOD_ENGINE_FABRIC = "fabric-api.jar"
+MOD_ENGINE_PIN = REPO / "scripts" / "mod_engine" / "fabric_api.json"
+ENGINE_PARTS_MARK = "/*ENGINE_PARTS*/null/*ENGINE_PARTS_END*/"
 WGSL_TRANSLATOR_WASM = "minecraft_web_wgsl.wasm"
 
 ENGINE_DEBUG_FILES = ("classes263.wasm-deobfuscator.wasm", "classes263.wasm.teadbg")
@@ -891,6 +897,81 @@ def _minify_css_bytes(data):
     except Exception:
         return data
 
+def stage_class_pack(args, out, work):
+    """mc-classes.zip.gz: the vanilla and library classes the mod translator loads when a mod touches
+    a class the bridge has no facade for, or a member a facade lacks (scripts/mc_class_pack.py).
+    Gzipped here because static hosts do not compress zips; the page inflates it with
+    DecompressionStream and a worker's translator inflates it itself."""
+    sys.path.insert(0, str(HERE))
+    import mc_class_pack
+    from serve_minecraft_web import gzip_best
+    meta_path = args.version_json or args.jar.with_suffix(".json")
+    lib_jars = mc_class_pack.library_jars(str(meta_path), str(args.libraries)) if meta_path.is_file() else []
+    names = mc_class_pack.pack_names(with_libs=bool(lib_jars))
+    stored = Path(work) / "mc-classes.zip"
+    count, size = mc_class_pack.build(str(args.jar), str(stored), names, lib_jars=lib_jars)
+    packed = gzip_best(stored.read_bytes())
+    (out / "mc-classes.zip.gz").write_bytes(packed)
+    print("class pack: %d classes from the client jar and %d library jar(s), %s (%s gzipped)" % (
+        count, len(lib_jars), megabytes(size), megabytes(len(packed))))
+
+
+def stage_mod_engine(args, out):
+    """The engine that runs Java mods together with the game, when --mod-engine names its folder: the
+    module goes next to the plain one, and engine/ gets the table of what mods may call, the classes
+    mods are run against and the Mixin library, gzipped here because static hosts do not compress
+    them (the page unpacks them itself), plus the Fabric API the page adds for mods that ask for it
+    without bringing it. Returns the addresses for index.html, or None on a site without it."""
+    folder = getattr(args, "mod_engine", None)
+    if not folder:
+        return None
+    for name in (MOD_ENGINE_WASM,) + tuple(n for _, n in MOD_ENGINE_PARTS):
+        if not (folder / name).is_file():
+            raise StageError("--mod-engine: %s is missing in %s" % (name, folder))
+    sys.path.insert(0, str(HERE))
+    from serve_minecraft_web import gzip_best
+    use_cache = not getattr(args, "no_cache", False)
+    wasm = (folder / MOD_ENGINE_WASM).read_bytes()
+    if wasm[:4] != b"\0asm":
+        raise StageError("%s is not a WebAssembly module (is a link running?)" % MOD_ENGINE_WASM)
+    # A new class or mixin pack can accompany unchanged WebAssembly. Include
+    # both hashes in each pack address so browsers won't reuse a stale pack.
+    tag = sha256(wasm)[:12]
+    (out / "wasm-gc").mkdir(exist_ok=True)
+    (out / "wasm-gc" / MOD_ENGINE_WASM).write_bytes(wasm)
+    engine = out / "engine"
+    engine.mkdir(exist_ok=True)
+    parts = {"wasm": "wasm-gc/%s?v=%s" % (MOD_ENGINE_WASM, tag), "runtime": "wasm-gc/" + ENGINE_FILES[1],
+             "simd": "minecraft-web-simd-kernels.js", "translator": "minecraft-web-jvm-translator.js",
+             "bridge": "minecraft-web-jvm-bridge.js"}
+    sizes = []
+    for key, name in MOD_ENGINE_PARTS:
+        data = (folder / name).read_bytes()
+        digest = sha256(data)
+        cpath = (STAGE_CACHE / ("modengine-%s.gz" % digest[:24])) if use_cache else None
+        if cpath is not None and cpath.is_file():
+            packed = cpath.read_bytes()
+        else:
+            packed = gzip_best(data)
+            if cpath is not None:
+                cache_write_bytes(cpath, packed)
+        (engine / (name + ".gz")).write_bytes(packed)
+        parts[key] = "engine/%s.gz?v=%s-%s" % (name, tag, digest[:12])
+        sizes.append("%s %s (%s gzipped)" % (name, megabytes(len(data)), megabytes(len(packed))))
+    fabric = folder / MOD_ENGINE_FABRIC
+    if fabric.is_file():
+        data = fabric.read_bytes()
+        if MOD_ENGINE_PIN.is_file():
+            pin = json.loads(MOD_ENGINE_PIN.read_text(encoding="utf-8"))
+            if hashlib.sha512(data).hexdigest() != pin.get("sha512"):
+                raise StageError("%s is not the Fabric API that %s names" % (fabric, MOD_ENGINE_PIN.name))
+        (engine / MOD_ENGINE_FABRIC).write_bytes(data)
+        parts["fabric"] = "engine/%s?v=%s" % (MOD_ENGINE_FABRIC, sha256(data)[:12])
+        sizes.append("%s %s" % (MOD_ENGINE_FABRIC, megabytes(len(data))))
+    print("mod engine: %s %s; %s" % (MOD_ENGINE_WASM, megabytes(len(wasm)), "; ".join(sizes)))
+    return parts
+
+
 def stage_page(args, jar, out, work):
     sources = [(TEMPLATES / name, name) for name in PAGE_FILES]
     sources.append((HERE / "minecraft_blobstore.js", "minecraft_blobstore.js"))
@@ -973,6 +1054,10 @@ def stage_page(args, jar, out, work):
         except Exception as err:
             raise StageError("webcraft-version.json is invalid JSON: %s" % err)
     html = (out / "index.html").read_text(encoding="utf-8")
+    if html.count(ENGINE_PARTS_MARK) != 1:
+        raise StageError("index.html has no place for the mod engine's addresses (%s)" % ENGINE_PARTS_MARK)
+    engine_parts = getattr(args, "engine_parts", None)
+    html = html.replace(ENGINE_PARTS_MARK, compact_json(engine_parts).decode("utf-8") if engine_parts else "null")
     experiments = getattr(args, "experiments", ()) or ()
     exp_content = ",".join(experiments)
     if 'name="webcraft-experiments"' in html:
@@ -1399,14 +1484,18 @@ def build(args, out, work):
         loose_bytes += lazy_inline_bytes + exp_audio_bytes
         if gone:
             raise StageError("objects disappeared from the launcher store while staging: %s" % some(gone))
+        args.engine_parts = stage_mod_engine(args, out)
         relay_count, relay_source = stage_page(args, jar, out, work)
+        if not args.engine_parts:
+            # With the mod engine its own class pack takes this one's place.
+            stage_class_pack(args, out, work)
         if not args.no_precompress:
             # .br/.gz/.zst siblings of the engine and the page files, sent with Content-Encoding by
             # serve_minecraft_web.py. The uncompressed 57 MB engine is too big for Chrome's HTTP cache,
             # so without them every visit downloads it again and V8's compiled-code cache never applies
             # (measured: warm boot to the title screen 8.9-9.5 s uncompressed, 7.4-7.9 s with .br).
             cached_wasms = []
-            for wasm_rel, prefix in ((ENGINE_FILES[0], "wasm"), ("minecraft_web_wgsl.wasm", "wgsl-wasm")):
+            for wasm_rel, prefix in ((ENGINE_FILES[0], "wasm"), (MOD_ENGINE_WASM, "wasm-mods"), ("minecraft_web_wgsl.wasm", "wgsl-wasm")):
                 wasm_out = out / "wasm-gc" / wasm_rel
                 if not wasm_out.is_file():
                     continue
@@ -1469,6 +1558,10 @@ def main():
     parser.add_argument("--assets", type=Path, required=True, help="launcher asset store (indexes/ and objects/)")
     parser.add_argument("--engine", type=Path, required=True,
                         help="folder with the split classes263.wasm and classes263.wasm-runtime.js")
+    parser.add_argument("--mod-engine", type=Path, default=None,
+                        help="folder with the engine that runs Java mods (classes263m.wasm, engine-table.json,"
+                             " engine-classes.zip, mixin-classes.zip and, to add it for mods that lack it,"
+                             " fabric-api.jar); without it mods run in the older translator")
     parser.add_argument("--out", type=Path, required=True, help="output folder; must not exist yet")
     parser.add_argument("--version-json", type=Path, help="launcher version JSON (default: next to the jar)")
     parser.add_argument("--libraries", type=Path, help="launcher libraries folder (default: next to the asset store)")
@@ -1528,7 +1621,7 @@ def main():
     except ValueError as err:
         parser.error(str(err))
     args.naga = find_naga(args.naga)
-    for name in ("jar", "assets", "engine", "out", "version_json", "libraries", "shader_bake",
+    for name in ("jar", "assets", "engine", "mod_engine", "out", "version_json", "libraries", "shader_bake",
                  "wgsl_translator_wasm", "relays"):
         if getattr(args, name):
             setattr(args, name, getattr(args, name).resolve())

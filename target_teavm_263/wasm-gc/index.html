@@ -213,8 +213,25 @@
 				});
 				return window.__minecraftEarlyWebGpu;
 			};
+			// The engine that runs Java mods together with the game, and what it needs (addresses of this site's own
+			// files); null on a site staged without it. Mods then start with the game, at page load only.
+			window.__minecraftEngineParts = /*ENGINE_PARTS*/null/*ENGINE_PARTS_END*/;
+			var engineModsWanted = false, engineModsLikely = false;
+			try {
+				var engineNoMods = /[?&]nomods=1(?:[&]|$)/.test(location.search || "");
+				engineModsWanted = !!window.__minecraftEngineParts && (engineNoMods
+					|| window.localStorage.getItem("minecraft.webmods.hasJavaMods") === "1"
+					|| !!window.sessionStorage.getItem("minecraft.webmods.session"));
+				engineModsLikely = engineModsWanted && !engineNoMods && window.localStorage.getItem("minecraft.webmods.engineLast") === "1";
+			} catch (e) {}
+			window.__minecraftEngineWanted = engineModsWanted;
 			if (location.protocol !== "file:") {
-				if (typeof WebAssembly === "object" && typeof WebAssembly.compileStreaming === "function"
+				if (engineModsLikely && typeof WebAssembly === "object" && typeof WebAssembly.compileStreaming === "function") {
+					// The last start ran mods: fetch and compile their engine while the rest loads.
+					window.__minecraftEarlyEngineWasm = WebAssembly.compileStreaming(
+						fetch(window.__minecraftEngineParts.wasm), { builtins: ["js-string"] }
+					).then(function (m) { return m; }, function () { return null; });
+				} else if (typeof WebAssembly === "object" && typeof WebAssembly.compileStreaming === "function"
 					&& !/[?&]deobf=1(?:[&]|$)/.test(location.search || "")
 					&& !/[?&]wsc=1(?:[&]|$)/.test(location.search || "")) {
 					var earlyQueryProf = (/[?&]modprofile=([^&]*)/.exec(location.search || "") || [])[1];
@@ -228,7 +245,7 @@
 						window.__minecraftEarlyWasmPromise = WebAssembly.compileStreaming(
 							fetch("wasm-gc/classes263.wasm"), { builtins: ["js-string"] }
 						).then(function (m) {
-							window.__minecraftWebSharedModule = m;
+							if (!window.__minecraftEngineChosen) { window.__minecraftWebSharedModule = m; }
 							return m;
 						}, function () { return null; });
 					}
@@ -693,27 +710,92 @@
 					if (this.__eagAsync) { setTimeout(fire, 0); } else { fire(); }
 				};
 			}
+			function loadScript(url) {
+				return new Promise(function (resolve) {
+					var s = document.createElement("script");
+					s.src = url;
+					s.async = false;
+					s.onload = function () { resolve(true); };
+					s.onerror = function () { resolve(false); };
+					(document.head || document.documentElement).appendChild(s);
+				});
+			}
+			function retryLater(attempt) {
+				return new Promise(function (resolve) { setTimeout(resolve, attempt * 400); });
+			}
+			// One dropped request must not lose the script for the whole session: a script that fails to
+			// download is asked for twice more before it counts as missing.
 			function loadScriptsOrdered(urls) {
-				var head = document.head || document.documentElement;
-				return Promise.all(urls.map(function (url) {
-					return new Promise(function (resolve) {
-						var s = document.createElement("script");
-						s.src = url;
-						s.async = false;
-						s.onload = function () { resolve(true); };
-						s.onerror = function () { console.warn("[minecraft-web] failed to load script:", url); resolve(false); };
-						head.appendChild(s);
-					});
-				}));
+				return Promise.all(urls.map(loadScript)).then(function (ok) {
+					function retry(attempt) {
+						if (attempt > 2 || ok.every(Boolean)) {
+							urls.forEach(function (url, i) {
+								if (!ok[i]) { console.warn("[minecraft-web] failed to load script:", url); }
+							});
+							return ok;
+						}
+						return retryLater(attempt).then(function () {
+							return Promise.all(urls.map(function (url, i) { return ok[i] ? true : loadScript(url); }));
+						}).then(function (next) {
+							ok = next;
+							return retry(attempt + 1);
+						});
+					}
+					return retry(1);
+				});
+			}
+			// The scripts in the page head load once, in parser order; fetch again any that did not arrive.
+			function loadMissingCoreScripts() {
+				var missing = [];
+				if (typeof window.__minecraftInstallWebStore !== "function") { missing.push("minecraft_blobstore.js"); }
+				if (!window.TeaVM || !TeaVM.wasmGC) { missing.push("wasm-gc/classes263.wasm-runtime.js"); }
+				return missing.length ? loadScriptsOrdered(missing) : Promise.resolve([]);
 			}
 			var jvmModsPromise = null;
+			// The class pack (vanilla and library classes the mod translator loads when no facade
+			// exists) arrives with the translator, before any mod class resolves against it.
+			// The class pack ships gzipped (static hosts do not compress zips). Inflate it natively; a host
+			// that already sent it with Content-Encoding hands over the zip, and without DecompressionStream
+			// the translator inflates the gzip bytes itself.
+			function inflateGzipBytes(u8) {
+				if (!(u8.length > 2 && u8[0] === 0x1F && u8[1] === 0x8B) || typeof DecompressionStream !== "function") {
+					return Promise.resolve(u8);
+				}
+				var ds = new DecompressionStream("gzip");
+				var w = ds.writable.getWriter();
+				w.write(u8).catch(function () {});
+				w.close().catch(function () {});
+				return new Response(ds.readable).arrayBuffer().then(function (ab) {
+					return new Uint8Array(ab);
+				}, function () {
+					return u8;
+				});
+			}
+			function fetchMcClassPack(attempt) {
+				if (window.__minecraftMcClassPack || window.__minecraftEngineParts) { return Promise.resolve(true); }
+				var n = attempt || 1;
+				return fetch("mc-classes.zip.gz").then(function (r) {
+					if (!r.ok) { throw new Error("HTTP " + r.status); }
+					return r.arrayBuffer();
+				}).then(function (buf) {
+					return inflateGzipBytes(new Uint8Array(buf));
+				}).then(function (bytes) {
+					window.__minecraftMcClassPack = bytes;
+					return true;
+				}).catch(function (e) {
+					if (n < 3) { return retryLater(n).then(function () { return fetchMcClassPack(n + 1); }); }
+					console.warn("[minecraft-web] class pack unavailable:", e && e.message ? e.message : e);
+					return false;
+				});
+			}
 			window.__minecraftEnsureJvmMods = function () {
 				if (window.EaglerJvmTranslator && window.EaglerJvmBridge) { return Promise.resolve(true); }
 				if (!jvmModsPromise) {
-					jvmModsPromise = loadScriptsOrdered([
+					jvmModsPromise = Promise.all([loadScriptsOrdered([
 						"minecraft-web-jvm-translator.js",
 						"minecraft-web-jvm-bridge.js"
-					]).then(function (ok) {
+					]), fetchMcClassPack()]).then(function (res) {
+						var ok = res[0];
 						var loaded = !!(ok && ok[0] && ok[1] && window.EaglerJvmTranslator && window.EaglerJvmBridge);
 						if (!loaded) { jvmModsPromise = null; }
 						return loaded;
@@ -738,6 +820,7 @@
 
 			async function boot() {
 				try {
+					await loadMissingCoreScripts();
 					if (!window.TeaVM || !TeaVM.wasmGC) {
 						throw new Error("TeaVM WASM-GC runtime did not load");
 					}
@@ -1173,6 +1256,30 @@
 								: (entry.serverWasm.slice(-5) === ".wasm" ? entry.serverWasm.slice(0, -5) + ".wasm-runtime.js" : null);
 						}
 					}
+					// Java mods: when some are stored and switched on, the engine built for them is loaded and they start
+					// in it; a start that fails goes on with the plain engine.
+					var engineMods = null;
+					if (!requestedProfile && window.__minecraftEngineParts && window.__minecraftEngineWanted) {
+						try {
+							if (await window.__minecraftEnsureJvmMods() && typeof window.EaglerJvmTranslator.engineBegin === "function") {
+								engineMods = await window.EaglerJvmTranslator.engineBegin({
+									parts: window.__minecraftEngineParts,
+									off: /[?&]nomods=1(?:[&]|$)/.test(location.search || "")
+								});
+							}
+						} catch (engineErr) {
+							console.error("[26.3-wasm-gc] the mods could not be prepared; starting without them", engineErr);
+							engineMods = null;
+						}
+						if (engineMods) {
+							// From here on the module the workers share is the mod engine's, never the plain one's.
+							wasmUrl = engineMods.wasm;
+							window.__minecraftEngineChosen = true;
+							window.__minecraftEarlyWasmPromise = null;
+							window.__minecraftWebSharedModule = null;
+						}
+					}
+					var bootAlt = requestedProfile || (engineMods ? "mods" : "");
 					var loadOpts = {
 						stackDeobfuscator: { enabled: wantDeobf, infoLocation: "external" }
 					};
@@ -1180,6 +1287,19 @@
 					function fallbackToVanilla(reason) {
 						if (fallbackTriggered) { return; }
 						fallbackTriggered = true;
+						if (engineMods) {
+							engineMods = null;
+							console.error("[26.3-wasm-gc] the mods failed to start; going on without them", reason);
+							window.__minecraftWebSharedModule = null;
+							window.__minecraftEngineChosen = false;
+							var modsNotice = "The mods failed to start \u2014 starting without them...";
+							if (shell && typeof shell.bootRecovery === "function") {
+								shell.bootRecovery("mods", modsNotice);
+							} else {
+								stage(modsNotice, null);
+							}
+							return;
+						}
 						console.error("[26.3-wasm-gc] mod profile '" + requestedProfile + "' failed to boot; falling back to vanilla", reason);
 						try { window.localStorage.removeItem(MOD_PROFILE_LS_KEY); } catch (e) {}
 						window.__minecraftWebSharedModule = null;
@@ -1245,6 +1365,17 @@
 								if (mod) { window.__minecraftWebSharedModule = mod; }
 								return TeaVM.wasmGC.load(mod || url, loadOpts);
 							});
+						} else if (engineMods && url === engineMods.wasm) {
+							// Compiled here, so that the page's server worker is sure to get this very module.
+							var earlyEngineP = window.__minecraftEarlyEngineWasm
+								|| WebAssembly.compileStreaming(fetch(url), { builtins: ["js-string"] });
+							window.__minecraftEarlyEngineWasm = null;
+							startLoad = Promise.resolve(earlyEngineP).then(function (mod) {
+								return mod || WebAssembly.compileStreaming(fetch(url), { builtins: ["js-string"] });
+							}).then(function (mod) {
+								window.__minecraftWebSharedModule = mod;
+								return TeaVM.wasmGC.load(mod, loadOpts);
+							});
 						} else {
 							startLoad = TeaVM.wasmGC.load(url, loadOpts);
 						}
@@ -1260,12 +1391,12 @@
 						});
 					}
 					window.__eaglerBootedModProfile = requestedProfile || "vanilla";
-					var engine = loadEngine(wasmUrl, !!requestedProfile);
+					var engine = loadEngine(wasmUrl, !!bootAlt);
 					var before = Promise.resolve(shell.beforeMain ? shell.beforeMain() : null).catch(function () {});
 					// Only preload JVM mod runtime during boot when the player has enabled Java mods;
 					// otherwise translator/bridge & Modrinth load lazily on first use.
 					var hasSavedJavaMods = false;
-					try { hasSavedJavaMods = window.localStorage.getItem("minecraft.webmods.hasJavaMods") === "1"; } catch (e) {}
+					try { hasSavedJavaMods = !window.__minecraftEngineParts && window.localStorage.getItem("minecraft.webmods.hasJavaMods") === "1"; } catch (e) {}
 					var modScripts = hasSavedJavaMods ? window.__minecraftEnsureJvmMods() : Promise.resolve(true);
 					// Load WebGPU shader-pack GLSL->WGSL compiler lazily on first shader-pack compile
 					// (only prefetch during boot when a shader pack is already selected).
@@ -1422,6 +1553,12 @@
 					function notifyTitleReached() {
 						if (titleNotified) { return; }
 						titleNotified = true;
+						// A start with mods that came this far worked.
+						try {
+							if (window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.engineTitle === "function") {
+								window.EaglerJvmTranslator.engineTitle();
+							}
+						} catch (e) {}
 						if (typeof window.__minecraftNotifyWorkerTitle === "function") {
 							window.__minecraftNotifyWorkerTitle();
 						}
@@ -1434,8 +1571,8 @@
 							}
 						}).catch(function () {});
 					}
-					var savedAssetsIndex = requestedProfile ? window.__minecraftAssetsIndex : null;
-					var savedAssetsRaw = requestedProfile ? shardArr[1] : null;
+					var savedAssetsIndex = bootAlt ? window.__minecraftAssetsIndex : null;
+					var savedAssetsRaw = bootAlt ? shardArr[1] : null;
 					// Release local boot() closure references to decompressed shard arrays (~35-50 MB) immediately
 					// after handing them off to window.__minecraft* globals (which Java clears after ingestion).
 					joined = null;
@@ -1520,7 +1657,7 @@
 						shell.on("reloaded", onReloadedBoot);
 					}
 					idbMaintenanceTimer = setTimeout(runPostBootIdbMaintenance, 15000);
-					if (requestedProfile && shell && typeof shell.on === "function") {
+					if (bootAlt && shell && typeof shell.on === "function") {
 						var onReadyClearSaved = function () {
 							savedAssetsIndex = null;
 							savedAssetsRaw = null;
@@ -1578,7 +1715,7 @@
 							}
 						}
 					}
-					await launchEngine(teavm, !!requestedProfile && !fallbackTriggered);
+					await launchEngine(teavm, !!bootAlt && !fallbackTriggered);
 				} catch (error) {
 					shell.bootFailed(error);
 					console.error("[26.3-wasm-gc] startup failed", error);

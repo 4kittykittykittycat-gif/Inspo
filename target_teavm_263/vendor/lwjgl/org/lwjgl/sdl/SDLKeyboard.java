@@ -70,6 +70,10 @@ public final class SDLKeyboard {
 		return SDLKeymap.keycode(scancode);
 	}
 
+	public static int nSDL_GetScancodeFromKey(int key, long modstate) {
+		return SDLKeymap.scancodeForKey(key);
+	}
+
 	public static int SDL_GetScancodeFromKey(int key, ShortBuffer modstate) {
 		if (modstate != null) {
 			modstate.put(modstate.position(), (short) 0);

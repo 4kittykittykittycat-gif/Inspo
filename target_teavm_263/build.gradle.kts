@@ -72,8 +72,15 @@ val replacedClasslibClasses = listOf(
 	"org/teavm/classlib/java/io/TRandomAccessFile",
 	"org/teavm/classlib/java/io/TFilterOutputStream",
 	"org/teavm/classlib/java/nio/TByteBuffer",
+	"org/teavm/classlib/java/nio/TByteBufferImpl",
+	"org/teavm/classlib/java/nio/TByteBufferNative",
 	"org/teavm/classlib/impl/console/JsConsolePrintStream",
 	"org/teavm/classlib/java/util/TFormatter",
+	"org/teavm/classlib/java/util/TObjects",
+	"org/teavm/classlib/java/util/TOptional",
+	"org/teavm/classlib/java/util/TOptionalDouble",
+	"org/teavm/classlib/java/util/TOptionalInt",
+	"org/teavm/classlib/java/util/TOptionalLong",
 	"org/teavm/classlib/java/util/TAbstractMap",
 	"org/teavm/classlib/java/util/TCollections",
 	"org/teavm/classlib/java/util/TArrayDeque",
@@ -466,6 +473,8 @@ val escapePath = "org/teavm/model/analysis/EscapeAnalysis"
 val inliningPath = "org/teavm/model/optimization/Inlining"
 val loopAnalyzerPath = "org/teavm/model/optimization/LoopInvariantAnalyzer"
 val heapPath = "org/teavm/runtime/heap/Heap"
+val emitterPath = "org/teavm/model/emit/ValueEmitter"
+val linkagePath = "org/teavm/diagnostics/ReflectionLinkageDiagnostics"
 val corePatchClasspath = configurations.detachedConfiguration(
 	dependencies.create("org.teavm:teavm-core:$teaVMVersion")
 )
@@ -532,6 +541,17 @@ val prepareInliningPatch = tasks.register("prepareInliningPatch") {
 		var source = ZipFile(teaVMCoreSources.singleFile).use { zip ->
 			zip.getInputStream(zip.getEntry("$inliningPath.java")).bufferedReader().readText()
 		}.replace("com.carrotsearch.hppc", "org.teavm.hppc")
+		// An interface method with one implementation can still be answered by a JavaScript object (PeerMethods).
+		for ((before, after) in listOf(
+			"import org.teavm.model.MethodReference;" to "import org.teavm.model.MethodReference;\nimport org.teavm.model.PeerMethods;",
+			"    private boolean devirtualization;" to "    private boolean devirtualization;\n    private PeerMethods peers;",
+			"DependencyInfo dependencyInfo) {\n        if (classInference == null) {" to
+				"DependencyInfo dependencyInfo) {\n        if (peers == null) {\n            peers = new PeerMethods(classes);\n        }\n        if (classInference == null) {",
+			"if (implementations.size() == 1) {" to "if (implementations.size() == 1 && peers.call(invoke.getMethod()) == null) {"
+		)) {
+			require(source.split(before).size == 2) { "TeaVM inlining changed; review the compiler patch: $before" }
+			source = source.replace(before, after)
+		}
 		val field = "private ClassInference classInference;"
 		if (source.contains("overflowImplementations")) {
 			output.get().asFile.apply { parentFile.mkdirs(); writeText(source) }
@@ -540,7 +560,7 @@ val prepareInliningPatch = tasks.register("prepareInliningPatch") {
 		require(source.split(field).size == 2) { "TeaVM inlining fields changed; review the compiler patch" }
 		source = source.replace(field, field + "\n    private Map<MethodReference, Set<MethodReference>> overflowImplementations = new java.util.HashMap<>();")
 		val start = source.indexOf("                Set<MethodReference> implementations = new HashSet<>();")
-		val end = source.indexOf("                if (implementations.size() == 1) {", start)
+		val end = source.indexOf("                if (implementations.size() == 1 && ", start)
 		require(start >= 0 && end > start) { "TeaVM inlining resolution changed; review the compiler patch" }
 		val replacement = """|                Set<MethodReference> implementations;
 |                if (classInference.isOverflow(invoke.getInstance().getIndex())) {
@@ -573,6 +593,56 @@ val prepareLoopAnalyzerPatch = tasks.register("prepareLoopAnalyzerPatch") {
 		output.get().asFile.apply {
 			parentFile.mkdirs()
 			writeText(if (source.contains(after)) source else source.replace(before, after))
+		}
+	}
+}
+// Conversions between primitive types in generated code (a method reference that returns a byte where a double or
+// a short is wanted): the two directions were swapped, and narrowing worked on the value before it became an int.
+val prepareEmitterPatch = tasks.register("prepareEmitterPatch") {
+	inputs.files(teaVMCoreSources)
+	val output = layout.buildDirectory.file("compiler-emitter-source/$emitterPath.java")
+	outputs.file(output)
+	doLast {
+		var source = ZipFile(teaVMCoreSources.singleFile).use { zip ->
+			zip.getInputStream(zip.getEntry("$emitterPath.java")).bufferedReader().readText()
+		}
+		val toInt = "new CastIntegerInstruction(subtype, CastIntegerDirection.TO_INTEGER)"
+		val fromInt = "new CastIntegerInstruction(subtype, CastIntegerDirection.FROM_INTEGER)"
+		val replacements = listOf(
+			"value = value.castFromInteger(subtype);\n            kind = PrimitiveType.INTEGER;" to
+				"value = value.castToInteger(subtype);\n            kind = PrimitiveType.INTEGER;",
+			"value = pe.newVar(type);\n            insn.setReceiver(value.getVariable());\n            pe.addInstruction(insn);\n\n            IntegerSubtype targetSubtype = convertToIntegerSubtype(targetKind);" to
+				"IntegerSubtype targetSubtype = convertToIntegerSubtype(targetKind);\n            value = pe.newVar(targetSubtype != null ? ValueType.INTEGER : type);\n            insn.setReceiver(value.getVariable());\n            pe.addInstruction(insn);\n",
+			"value = castFromInteger(targetSubtype);" to "value = value.castFromInteger(targetSubtype);",
+			toInt to "@swap@", fromInt to toInt, "@swap@" to fromInt
+		)
+		for ((before, after) in replacements) {
+			require(source.split(before).size == 2) { "TeaVM value emitter changed; review the compiler patch: $before" }
+			source = source.replace(before, after)
+		}
+		output.get().asFile.apply {
+			parentFile.mkdirs()
+			writeText(source)
+		}
+	}
+}
+// The modded engine keeps every method, also the ones whose libraries are not in a browser. Those throw the same
+// linkage error as on a JVM when a mod calls them, and the link only lists them.
+val prepareLinkagePatch = tasks.register("prepareLinkagePatch") {
+	inputs.files(teaVMCoreSources)
+	val output = layout.buildDirectory.file("compiler-linkage-source/$linkagePath.java")
+	outputs.file(output)
+	doLast {
+		val source = ZipFile(teaVMCoreSources.singleFile).use { zip ->
+			zip.getInputStream(zip.getEntry("$linkagePath.java")).bufferedReader().readText()
+		}
+		val before = "    public void linkageError(CallLocation location, String message, Object... params) {\n"
+		val after = "    private boolean lazy;\n\n    public void setLazy(boolean lazy) {\n        this.lazy = lazy;\n    }\n\n" + before +
+			"        if (lazy) {\n            warning(location, message, params);\n            return;\n        }\n"
+		require(source.split(before).size == 2) { "TeaVM linkage diagnostics changed; review the compiler patch" }
+		output.get().asFile.apply {
+			parentFile.mkdirs()
+			writeText(source.replace(before, after))
 		}
 	}
 }
@@ -801,6 +871,16 @@ val prepareAsyncFinderPatch = tasks.register("prepareAsyncFinderPatch") {
 			|        } catch (java.io.IOException e) {
 			|            throw new RuntimeException(e);
 			|        }
+			|        // JavaScript calls these directly: a call with its frames on the stack cannot be suspended.
+			|        StringBuilder entries = new StringBuilder();
+			|        for (MethodReference m : asyncMethods) {
+			|            if (m.getClassName().startsWith("net.minecraft.client.web.engine.") && !m.getClassName().contains(".peer.")) {
+			|                entries.append("\n  ").append(m).append("  <- ").append(web263Chain(m, 8));
+			|            }
+			|        }
+			|        if (entries.length() > 0) {
+			|            throw new IllegalStateException("Entries of the engine for JavaScript that may wait:" + entries);
+			|        }
 			|    }
 			|
 			|    private String web263Chain(MethodReference m, int hops) {
@@ -858,8 +938,39 @@ val prepareAsyncFinderPatch = tasks.register("prepareAsyncFinderPatch") {
 		}
 	}
 }
+// compiler-core: interface calls through one array per class, with a way out to objects of JavaScript classes. An
+// edits/CLASS.edit file lists pieces of the compiler's source and what replaces them, src/ has the new classes.
+val compilerEdits = fileTree("compiler-core/edits") { include("**/*.edit") }
+val compilerEditRoot = file("compiler-core/edits")
+fun editedClass(edit: File) = edit.relativeTo(compilerEditRoot).invariantSeparatorsPath.removeSuffix(".edit")
+val prepareDispatchPatch = tasks.register("prepareDispatchPatch") {
+	inputs.files(teaVMCoreSources, compilerEdits)
+	val output = layout.buildDirectory.dir("compiler-dispatch-source")
+	outputs.dir(output)
+	doLast {
+		val change = Regex("(?ms)^<<<<<<<\\n(.*?)^=======\\n(.*?)^>>>>>>>\\n")
+		val target = output.get().asFile
+		target.deleteRecursively()
+		ZipFile(teaVMCoreSources.singleFile).use { zip ->
+			for (edit in compilerEdits.files) {
+				val path = editedClass(edit)
+				var source = zip.getInputStream(zip.getEntry("$path.java")).bufferedReader().readText()
+				for (match in change.findAll(edit.readText().replace("\r\n", "\n"))) {
+					val (before, after) = match.destructured
+					require(source.split(before).size == 2) { "TeaVM changed; review ${edit.name}: " + before.take(120) }
+					source = source.replace(before, after)
+				}
+				target.resolve("$path.java").apply {
+					parentFile.mkdirs()
+					writeText(source.replace("import com.carrotsearch.hppc.", "import org.teavm.hppc."))
+				}
+			}
+		}
+	}
+}
 val compileCorePatch = tasks.register<JavaCompile>("compileCorePatch") {
-	source(prepareCorePatch, prepareInferencePatch, prepareEscapePatch, prepareInliningPatch, prepareLoopAnalyzerPatch, prepareHeapPatch, prepareAsyncFinderPatch)
+	source(prepareDispatchPatch, fileTree("compiler-core/src") { include("**/*.java") })
+	source(prepareCorePatch, prepareInferencePatch, prepareEscapePatch, prepareInliningPatch, prepareLoopAnalyzerPatch, prepareEmitterPatch, prepareLinkagePatch, prepareHeapPatch, prepareAsyncFinderPatch)
 	classpath = corePatchClasspath
 	destinationDirectory.set(layout.buildDirectory.dir("compiler-core-classes"))
 	options.release.set(17)
@@ -876,7 +987,12 @@ val patchTeaVMCore = tasks.register<Zip>("patchTeaVMCore") {
 		exclude("$inliningPath.class", "$inliningPath\$*.class")
 		exclude("$loopAnalyzerPath.class")
 		exclude("$heapPath.class")
+		exclude("$emitterPath.class", "$emitterPath\$*.class")
+		exclude("$linkagePath.class", "$linkagePath\$*.class")
 		exclude("$asyncFinderPath.class", "$asyncFinderPath\$*.class")
+		for (path in compilerEdits.files.map(::editedClass)) {
+			exclude("$path.class", "$path\$*.class")
+		}
 	}
 	from(compileCorePatch.map { it.destinationDirectory })
 	from("compiler-runtime") {
@@ -1039,7 +1155,11 @@ teavm.js {
 	debugInformation = true
 }
 
-val wasmGCClientFile = "classes263.wasm"
+// The engine that runs mods: the same game with a call table for JavaScript and a check at the start of its
+// methods. scripts/mod_engine/EngineWeaver.java prepares the classes, compiler-engine exports the table.
+val isModEngine = buildFlag("web263.modEngine")
+
+val wasmGCClientFile = if (isModEngine) "classes263m.wasm" else "classes263.wasm"
 val wasmGCServerFile = "classes263_server.wasm"
 val wasmGCGenFile = "classes263_gen.wasm"
 val wasmGCTargetFile = if (isGenModule) wasmGCGenFile else if (isServerModule) wasmGCServerFile else wasmGCClientFile
@@ -1085,6 +1205,67 @@ teavm.wasmGC {
 		if (allowlist.isNotBlank()) {
 			properties.put("teavm.minimalGenericAllowlist", allowlist)
 		}
+	}
+}
+
+val engineWeaverLibs = configurations.detachedConfiguration(
+	dependencies.create("org.ow2.asm:asm-tree:9.10.1")
+)
+val compileEngineWeaver = tasks.register<JavaCompile>("compileEngineWeaver") {
+	source("../scripts/mod_engine/EngineWeaver.java")
+	classpath = engineWeaverLibs
+	destinationDirectory.set(layout.buildDirectory.dir("engine-weaver-classes"))
+	options.release.set(17)
+}
+val compileEnginePlugin = tasks.register<JavaCompile>("compileEnginePlugin") {
+	source(fileTree("compiler-engine") { include("**/*.java") })
+	classpath = files(patchTeaVMCore.map { it.archiveFile }) + configurations.detachedConfiguration(
+		dependencies.create("org.teavm:teavm-interop:$teaVMVersion"),
+		dependencies.create("org.teavm:teavm-jso:$teaVMVersion")
+	)
+	destinationDirectory.set(layout.buildDirectory.dir("engine-plugin-classes"))
+	options.release.set(17)
+}
+val weaveModEngine = tasks.register<JavaExec>("weaveModEngine") {
+	val rules = fileTree("../scripts/mod_engine") { include("*.txt") }
+	val woven = layout.buildDirectory.file("mod-engine/engine.jar")
+	val table = layout.buildDirectory.file("mod-engine/engine-table.json")
+	// First the compiled sources, then the game and the libraries whose classes mods share with it.
+	fun jars(vararg names: String) = files(provider {
+		configurations.named("runtimeClasspath").get().files.filter { file -> names.any { file.name.startsWith(it) } }
+	})
+	val shared = jars("commons-lang3-")
+	val woven0 = files(sourceSets.main.map { it.output.classesDirs }) + files(provider {
+		configurations.named("runtimeClasspath").get().files.filter { file ->
+			listOf("game263-", "datafixerupper-", "brigadier-", "fastutil-", "gson-").any { file.name.startsWith(it) }
+		}
+	})
+	dependsOn(tasks.named("classes"), ":game263:flippedJar", patchGson, patchDfu, patchGuava, patchClasslib)
+	inputs.files(rules, woven0, shared, compileEngineWeaver)
+	outputs.files(woven, table)
+	classpath(compileEngineWeaver, engineWeaverLibs)
+	mainClass.set("EngineWeaver")
+	maxHeapSize = "6g"
+	javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+	doFirst {
+		setArgs(listOf(
+			"--config", file("../scripts/mod_engine/engine.txt").absolutePath,
+			"--out", woven.get().asFile.absolutePath,
+			"--table", table.get().asFile.absolutePath,
+			"--lib", patchClasslib.get().archiveFile.get().asFile.absolutePath,
+			"--lib", patchGuava.get().archiveFile.get().asFile.absolutePath
+		) + shared.files.flatMap { listOf("--lib", it.absolutePath) } + woven0.files.map { it.absolutePath })
+	}
+}
+if (isModEngine) {
+	tasks.named<org.teavm.gradle.tasks.GenerateWasmGCTask>("generateWasmGC") {
+		val upstream = classpath.files.filterNot { file ->
+			listOf("game263-", "datafixerupper-", "brigadier-", "fastutil-", "gson-").any { file.name.startsWith(it) }
+				|| file.path.replace('\\', '/').endsWith("/build/classes/java/main")
+		}
+		dependsOn(weaveModEngine, compileEnginePlugin)
+		classpath.setFrom(layout.buildDirectory.file("mod-engine/engine.jar"), compileEnginePlugin.map { it.destinationDirectory },
+			files("compiler-engine"), upstream)
 	}
 }
 

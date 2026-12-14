@@ -1276,6 +1276,7 @@ public final class WorldModProfile {
 		List<ClientModState> states = snapshotCurrentClientStates(installed);
 		List<String> packFiles = resolveModpackFiles(profile);
 		Map<String, Boolean> delta = planClientModChanges(profile, states, packFiles);
+		keepRequiredDeps(states, delta);
 		applyClientModDeltaWithSnapshot(states, delta, "world '" + worldFolder + "'");
 
 		List<String> missing = getMissingModFiles(worldFolder);
@@ -1327,7 +1328,88 @@ public final class WorldModProfile {
 		WorldModProfile synthetic = b.build();
 		List<ClientModState> states = snapshotCurrentClientStates(WebMods.listMods());
 		Map<String, Boolean> delta = planClientModChanges(synthetic, states, allowedPackFiles);
+		keepRequiredDeps(states, delta);
 		applyClientModDeltaWithSnapshot(states, delta, "session override");
+	}
+
+	/**
+	 * A library that a mod staying switched on needs is kept on too, though the world does not list it, and
+	 * switched on when it was off: without it the mod that needs it would not start.
+	 */
+	private static void keepRequiredDeps(final List<ClientModState> states, final Map<String, Boolean> delta) {
+		if (delta == null || delta.isEmpty() || states == null) {
+			return;
+		}
+		Map<String, ClientModState> byFile = new HashMap<>();
+		List<String> on = new ArrayList<>();
+		for (ClientModState st : states) {
+			if (st == null || st.filename.isEmpty()) {
+				continue;
+			}
+			byFile.put(st.filename, st);
+			Boolean named = delta.get(st.filename);
+			if (named != null ? named.booleanValue() : st.enabled) {
+				on.add(st.filename);
+			}
+		}
+		for (String file : on) {
+			// transitive already
+			for (String dep : WebMods.getInstalledRequiredDepKeys(file)) {
+				ClientModState st = byFile.get(dep);
+				if (st == null || !st.toggleable) {
+					continue;
+				}
+				if (st.enabled) {
+					delta.remove(dep);
+				} else {
+					delta.put(dep, Boolean.TRUE);
+				}
+			}
+		}
+	}
+
+	/**
+	 * The on or off state every installed mod has while {@code worldFolder} is open, worked out without
+	 * switching anything: what {@link #applyClientModsForWorld} leaves behind.
+	 */
+	public static Map<String, Boolean> previewClientModsForWorld(final String worldFolder) {
+		Map<String, Boolean> out = new LinkedHashMap<>();
+		List<ClientModState> states = snapshotCurrentClientStates(WebMods.listMods());
+		for (ClientModState st : states) {
+			out.put(st.filename, Boolean.valueOf(st.enabled));
+		}
+		if (WebWorkerTransport.inWorker() || !isValidWorldFolder(worldFolder)) {
+			return out;
+		}
+		WorldModProfile profile = loadForWorld(worldFolder);
+		Map<String, Boolean> delta = planClientModChanges(profile, states, resolveModpackFiles(profile));
+		keepRequiredDeps(states, delta);
+		for (Map.Entry<String, Boolean> e : delta.entrySet()) {
+			if (e.getKey() == null || e.getValue() == null || !out.containsKey(e.getKey())) {
+				continue;
+			}
+			out.put(e.getKey(), e.getValue());
+			if (e.getValue().booleanValue()) {
+				for (String dep : WebMods.getInstalledRequiredDepKeys(e.getKey())) {
+					if (out.containsKey(dep)) {
+						out.put(dep, Boolean.TRUE);
+					}
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The page was started with a choice of mods of its own, for a world or a server (WebMods.engineReloadWith):
+	 * {@code stored} is what the user has switched on, to go back to when that world or server is left.
+	 */
+	public static void adoptStartOverride(final Map<String, Boolean> stored) {
+		if (WebWorkerTransport.inWorker() || clientOverrideActive || stored == null || stored.isEmpty()) {
+			return;
+		}
+		preSessionModStates = new LinkedHashMap<>(stored);
+		clientOverrideActive = true;
 	}
 
 	/**
@@ -1367,6 +1449,7 @@ public final class WorldModProfile {
 		Map<String, Boolean> saved = preSessionModStates;
 		preSessionModStates = null;
 		clientOverrideActive = false;
+		WebMods.endEngineSession();
 		if (saved == null || saved.isEmpty()) {
 			return;
 		}

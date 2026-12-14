@@ -145,9 +145,9 @@
     "insert": ""
   },
   {
-    "start": 14663,
+    "start": 14662,
     "delete": 0,
-    "insert": "      this.web263PostEffectsValidated = false;\n"
+    "insert": "\n      this.web263PostEffectsValidated = false;"
   },
   {
     "start": 14818,
@@ -167,17 +167,7 @@
   {
     "start": 16725,
     "delete": 4,
-    "insert": "boolean"
-  },
-  {
-    "start": 16747,
-    "delete": 0,
-    "insert": "\n      "
-  },
-  {
-    "start": 16858,
-    "delete": 0,
-    "insert": ", final boolean clearDepthInPass\n   "
+    "insert": "boolean web263HandClearDepth;\n   private boolean web263HandDrawn;\n\n   // The original name and arguments, so that mods can hook the first-person hand; what this port adds travels in\n   // fields: whether the pass clears the depth, and whether anything was drawn.\n   private void"
   },
   {
     "start": 17256,
@@ -252,7 +242,7 @@
   {
     "start": 18100,
     "delete": 0,
-    "insert": "this.handAndScreenSubmitNodeStorage.web263IsEmpty()) {\n                  return false;"
+    "insert": "this.handAndScreenSubmitNodeStorage.web263IsEmpty()) {\n                  return;"
   },
   {
     "start": 18116,
@@ -297,7 +287,7 @@
   {
     "start": 18508,
     "delete": 0,
-    "insert": "\n                        clearDepthInPass ? OptionalDouble.of(0.0) :"
+    "insert": "\n                        this.web263HandClearDepth ? OptionalDouble.of(0.0) :"
   },
   {
     "start": 18531,
@@ -322,7 +312,7 @@
   {
     "start": 18706,
     "delete": 0,
-    "insert": "\n                  } catch (Throwable var12) {\n                     if (renderPass != null) {\n                        try {\n                           renderPass.close();\n                        } catch (Throwable var11) {\n                           var12.addSuppressed(var11);\n                        }\n                     }\n\n                     throw var12;\n                  }\n\n                  if (renderPass != null) {\n                     renderPass.close();\n                  }\n               } catch (Throwable var13) {\n                  if (frame != null) {\n                     try {\n                        frame.close();\n                     } catch (Throwable var10) {\n                        var13.addSuppressed(var10);\n                     }\n                  }\n\n                  throw var13;\n               }\n\n               if (frame != null) {\n                  frame.close();\n               }\n\n               return true;"
+    "insert": "\n                  } catch (Throwable var12) {\n                     if (renderPass != null) {\n                        try {\n                           renderPass.close();\n                        } catch (Throwable var11) {\n                           var12.addSuppressed(var11);\n                        }\n                     }\n\n                     throw var12;\n                  }\n\n                  if (renderPass != null) {\n                     renderPass.close();\n                  }\n               } catch (Throwable var13) {\n                  if (frame != null) {\n                     try {\n                        frame.close();\n                     } catch (Throwable var10) {\n                        var13.addSuppressed(var10);\n                     }\n                  }\n\n                  throw var13;\n               }\n\n               if (frame != null) {\n                  frame.close();\n               }\n\n               this.web263HandDrawn = true;\n               return;"
   },
   {
     "start": 18720,
@@ -342,19 +332,12 @@
   {
     "start": 18814,
     "delete": 0,
-    "insert": "      return false;\n"
+    "insert": "      return;\n"
   },
   {
     "start": 20482,
     "delete": 0,
-    "insert": [
-      "         if (this.minecraft.level == null) {",
-      {
-        "copy": 36891,
-        "length": 33
-      },
-      "Extractor.flushPendingReset();\n         }\n"
-    ]
+    "insert": "         if (this.minecraft.level == null) {\n            this.minecraft.levelExtractor.flushPendingReset();\n         }\n"
   },
   {
     "start": 21153,
@@ -364,7 +347,14 @@
   {
     "start": 21532,
     "delete": 0,
-    "insert": "// scale: with a render scale below 1 the main target carries smaller attachments until the level is drawn\n      boolean sceneScaled = this.gameRenderState.shouldRenderLevel && com.mojang.blaze3d.pipeline.Web263SceneScale.begin(this.mainRenderTarget);\n      try {\n         if (!this.gameRenderState.shouldRenderLevel || !Web263RenderFlags.TBDR_FUSE) {\n            "
+    "insert": [
+      "// scale: with a render scale below 1 the main target carries smaller attachments until the level is drawn\n      boolean sceneScaled = this.gameRenderState.shouldRenderLevel && com.mojang.blaze3d.pipeline.Web263SceneScale.begin(this.mainRenderTarget);\n      try {\n         if (!",
+      {
+        "copy": 19908,
+        "length": 39
+      },
+      "|| !Web263RenderFlags.TBDR_FUSE) {\n            "
+    ]
   },
   {
     "start": 21556,
@@ -405,12 +395,7 @@
         "copy": 22611,
         "length": 63
       },
-      "\n            profiler.push(\"world\");\n            boolean sceneRendered = false;",
-      {
-        "copy": 12341,
-        "length": 34
-      },
-      "this.renderLevel();\n               ",
+      "\n            profiler.push(\"world\");\n            boolean sceneRendered = false;\n            try {\n               this.renderLevel();\n               ",
       {
         "copy": 22746,
         "length": 33
@@ -420,46 +405,12 @@
         "copy": 22789,
         "length": 49
       },
-      "\n               this.applyPostEffects();\n               sceneRendered = true",
-      {
-        "copy": 26829,
-        "length": 41
-      },
-      "if (sceneScaled) {\n                  sceneScaled = false;\n                  if (sceneRendered) {\n                     com.mojang.blaze3d.pipeline.Web263SceneScale.end(this.mainRenderTarget);\n                     this.web263UpdateGlobals",
-      {
-        "copy": 21464,
-        "length": 52
-      },
-      {
-        "copy": 25706,
-        "length": 49
-      },
-      "com.mojang.blaze3d.pipeline.Web263SceneScale.restore(this.mainRenderTarget",
-      {
-        "copy": 25783,
-        "length": 39
-      },
-      "\n               profiler.pop()",
-      {
-        "copy": 13911,
-        "length": 32
-      },
-      "{\n            ",
+      "\n               this.applyPostEffects();\n               sceneRendered = true;\n            } finally {\n               if (sceneScaled) {\n                  sceneScaled = false;\n                  if (sceneRendered) {\n                     com.mojang.blaze3d.pipeline.Web263SceneScale.end(this.mainRenderTarget);\n                     this.web263UpdateGlobals(windowRenderState.width, windowRenderState.height);\n                  } else {\n                     com.mojang.blaze3d.pipeline.Web263SceneScale.restore(this.mainRenderTarget);\n                  }\n               }\n               profiler.pop();\n            }\n         } else {\n            ",
       {
         "copy": 22922,
         "length": 49
       },
-      "\n            if (this.minecraft.level == null) {\n               net.minecraft.client.web.shaderpack.ShaderPacks.onNoLevel(",
-      {
-        "copy": 21019,
-        "length": 3
-      },
-      "               net.minecraft.client.renderer.entity.EntityRenderDispatcher.web263SkipBlobShadows = false;\n               com.mojang.blaze3d.pipeline.Web263SceneScale.release();\n",
-      {
-        "copy": 21022,
-        "length": 32
-      },
-      " finally {\n         if (sceneScaled) {\n            com.mojang.blaze3d.pipeline.Web263SceneScale.restore(this.mainRenderTarget);\n         }",
+      "\n            if (this.minecraft.level == null) {\n               net.minecraft.client.web.shaderpack.ShaderPacks.onNoLevel();\n               net.minecraft.client.renderer.entity.EntityRenderDispatcher.web263SkipBlobShadows = false;\n               com.mojang.blaze3d.pipeline.Web263SceneScale.release();\n            }\n         }\n      } finally {\n         if (sceneScaled) {\n            com.mojang.blaze3d.pipeline.Web263SceneScale.restore(this.mainRenderTarget);\n         }",
       {
         "copy": 22971,
         "length": 51
@@ -477,18 +428,14 @@
       "if (Web263RenderFlags.TBDR_FUSE) {\n         com.mojang.renderpearl.backend.opengl.GlApi.glInvalidateDrawDepth();\n      }\n      ",
       {
         "copy": 23340,
-        "length": 123
+        "length": 122
       },
-      "      if (webFrameEndHook != null) {\n         webFrameEndHook.run();\n      }\n",
+      "\n      if (webFrameEndHook != null) {\n         webFrameEndHook.run",
       {
-        "copy": 23463,
-        "length": 22
+        "copy": 24730,
+        "length": 34
       },
-      "web263UpdateGlobals",
-      {
-        "copy": 14690,
-        "length": 37
-      }
+      "web263UpdateGlobals(final int width, final int height) {"
     ]
   },
   {
@@ -550,31 +497,12 @@
     "start": 23551,
     "delete": 0,
     "insert": [
-      "      if (!",
-      {
-        "copy": 23683,
-        "length": 46
-      },
-      "if (requestedPostEffects.isEmpty() && ",
-      {
-        "copy": 30518,
-        "length": 33
-      },
+      "      if (!this.shouldResetFailedPostEffects) {\n         if (requestedPostEffects.isEmpty() && this.appliedPostEffects.isEmpty()",
       {
         "copy": 15394,
         "length": 45
       },
-      "int size = requestedPostEffects.size();\n         if (this.web263PostEffectsValidated && size == this.appliedPostEffects.size()) {\n            boolean same = true;",
-      {
-        "copy": 23895,
-        "length": 13
-      },
-      "for (int i = 0; i < size; i++) {\n               if (!this.appliedPostEffects.get(i).id().equals(requestedPostEffects.get(i))) {\n                  same = false;\n                  break",
-      {
-        "copy": 24407,
-        "length": 32
-      },
-      "\n\n            if (same) {\n               return",
+      "int size = requestedPostEffects.size();\n         if (this.web263PostEffectsValidated && size == this.appliedPostEffects.size()) {\n            boolean same = true;\n            for (int i = 0; i < size; i++) {\n               if (!this.appliedPostEffects.get(i).id().equals(requestedPostEffects.get(i))) {\n                  same = false;\n                  break;\n               }\n            }\n\n            if (same) {\n               return",
       {
         "copy": 25823,
         "length": 34
@@ -658,14 +586,14 @@
     "insert": "      net.minecraft.client.web.shaderpack.ShaderPacks.beforeLevel(this, projectionMatrix, this.gameRenderState);\n      net.minecraft.client.renderer.entity.EntityRenderDispatcher.web263SkipBlobShadows = net.minecraft.client.web.shaderpack.ShaderPacks.hasShadowPass();\n"
   },
   {
-    "start": 30749,
+    "start": 30755,
     "delete": 0,
-    "insert": "      net.minecraft.client.web.shaderpack.ShaderPacks.afterLevel(this, projectionMatrix, this.gameRenderState);\n"
+    "insert": "net.minecraft.client.web.shaderpack.ShaderPacks.afterLevel(this, projectionMatrix, this.gameRenderState);\n      "
   },
   {
-    "start": 30838,
+    "start": 30837,
     "delete": 0,
-    "insert": "      if (webWorldRenderEndHook != null) {\n         webWorldRenderEndHook.run();\n      }\n"
+    "insert": "\n      if (webWorldRenderEndHook != null) {\n         webWorldRenderEndHook.run();\n      }"
   },
   {
     "start": 31473,
@@ -706,22 +634,12 @@
   {
     "start": 31853,
     "delete": 0,
-    "insert": "}\n      boolean handClearedDepth = !fuseClear;\n      if ("
-  },
-  {
-    "start": 31917,
-    "delete": 0,
-    "insert": ", fuseClear"
-  },
-  {
-    "start": 31918,
-    "delete": 0,
-    "insert": ") {\n         handClearedDepth = true"
+    "insert": "}\n      boolean handClearedDepth = !fuseClear;\n      this.web263HandClearDepth = fuseClear;\n      this.web263HandDrawn = false;\n      "
   },
   {
     "start": 31919,
     "delete": 0,
-    "insert": "\n      }"
+    "insert": "\n      if (this.web263HandDrawn) {\n         handClearedDepth = true;\n      }"
   },
   {
     "start": 32251,
@@ -943,14 +861,7 @@
   {
     "start": 38865,
     "delete": 0,
-    "insert": [
-      "      } else",
-      {
-        "copy": 20204,
-        "length": 46
-      },
-      "clearLevel();\n"
-    ]
+    "insert": "      } else {\n         this.lightmapRenderStateExtractor.clearLevel();\n"
   },
   {
     "start": 39319,
