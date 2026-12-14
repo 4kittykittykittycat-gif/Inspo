@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At 40 completed single-target runs, local-1 had 37 world entries, 34 partial results and six failures. The two reviewed configurations covered ten more targets. The best single distribution still had **3 of 500 verified**, leaving 492 to reach the threshold. These numbers change as new evidence arrives.
+At the local-54 review the best single distribution had **4 of 500 verified**, leaving 491 to reach the threshold. The frozen local-1 sweep had 62 completed runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -266,6 +266,15 @@ Local-50 on site 18 completed all nine building recipes. Each survival output co
 On local-52, the cow, two species each from Naturalist and Promenade and their renderers all appeared. The server and client agreed on the names after applying five name tags. All five eggs and tags cost one each in survival. Four natural spawn attempts produced duplicate synced data ID 15 errors. The first pen failed the cow selector after reopening, 28 blocks away from the player. The next run will check the named animal, its UUID and the floor at each pen after its chunk is active, before and after the save.
 
 On [local-53](../scripts/mod_engine/reviews/exploration-local-53.json), the two compass menus reported Orchard at 14,88 and Village Plains at 16,400. The HUD agreed with the new server stack components in both cases. JEI showed three wheat producing bread. Three lapis placed in the backpack returned to the player's inventory after leaving and reopening the world. All 52,252 block state IDs matched. While starting the route check, the harness accepted the leftover nonempty control stack before the replacement arrived. The server and next screenshot showed the requested waystone. Keep all six cases partial until the full pack completes. The shared hand check now requires the selected slot, expected item and server confirmation before use.
+
+### Terrain with class packs on site 24
+
+[Local-54](../scripts/mod_engine/reviews/terrain-local-54.json) passed the complete run. The two data-only packs were active on the server. All required entrypoints ran for the Java archives. There were no errors, dropped hooks, skipped entities, failed meshes or inactive mods. The ledger gives four feature passes. Lithostitched remains partial until a specific modifier is exercised.
+
+* Nature's Compass found Forested Highlands at (24, 19). The stack and HUD agreed. The server independently located that biome at (26, 23), and the client and server both recognized it at a sample. They agreed on Bryce Canyon after a second long trip.
+* At (48, 65, 96), the ruin matched all 12 rotated samples of `wild_ruin_12`. The ocean village at (480, 592) had 46 pieces. An escort's 64 samples matched. The forest village at (−1840, −2656) had 124 pieces. The town center matched 13 of 15 samples. Both differences were grass changed to gravel. Its `street_forest` processor preserves underlying gravel and also randomly substitutes gravel for grass at a rate of 20%. The worker confirmed six sampled blocks for each structure.
+* Placing the jungle library separately yielded the expected upward-facing frame and compass at (26, 223, 87). The UUID, attachment, orientation and held compass matched after Save and Quit and reopening. This tests a different template from the malformed torch in local-38.
+* The previously failing remote site now accepted a mouse placement and break. The worker acknowledged active entities and a loaded player chunk at tick 7,760. The oak planks rendered at (−1078, 220, −1887). The server confirmed placement and removal.
 
 ## Translator
 
