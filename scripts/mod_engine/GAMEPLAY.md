@@ -94,6 +94,21 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build v
 
 `--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
 
+### Travel between placed blocks
+
+Pass `--route build/route.json` for a block that opens a name editor on placement and lists named destinations on use. A test case for the Exploration pack follows.
+
+```json
+{"item":"waystones:andesite_waystone","edit":"WaystoneEditScreen","select":"WaystoneSelectionScreen","save":"Save","names":["alder","birch"]}
+```
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/travel --build travel-1 --name route \
+  --slugs waystones,balm --frame-capture --item minecraft:stick --route build/route.json
+```
+
+The driver prepares floors and gives the player the blocks and experience. It places both endpoints in survival 16 blocks apart. It checks the cost, edits each name, clicks Save, and finds a uniquely labeled active button in the list. It checks the origin and destination on both sides of the connection, with no movement commands between selecting a destination and confirming arrival. The return trip must work after a save and rejoin. Inspect the list, the loaded blocks and both landings in the screenshots.
+
 ### Living entities
 
 Save a list of entity types in `build/animals.json`. The driver uses the corresponding spawn egg unless an entry specifies a different `egg` identifier. Put a vanilla animal first when testing the interaction itself. Use small groups of land animals that fit a five-block-wide pen and accept name tags.

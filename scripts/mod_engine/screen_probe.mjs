@@ -48,6 +48,34 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         return {...info, size, first:call(first, "getLevelName", "()Ljava/lang/String;"), point:center(x,y), play:button(b),
             entry:[call(first,"getX","()I"),call(first,"getContentYMiddle","()I")],scale:[innerWidth/width,innerHeight/height]};
     }
+    // Optional deep inspection for small destination lists. General menu
+    // checks only count list entries, which can number in the thousands.
+    if (mode === "destinations" || mode === "edit") {
+        const buttons = [], inputs = [];
+        const each = (parent,visit) => {
+            const items = call(parent,"children","()Ljava/util/List;");
+            const size = r.invokeInterface(items,"java/util/List","size","()I",[]);
+            if (size > 256) throw Error("Too many entries to inspect");
+            for (let i=0; i<size; i++)
+                visit(r.invokeInterface(items,"java/util/List","get","(I)Ljava/lang/Object;",[i]));
+        };
+        const inspect = b => {
+            if (!r.isInstanceOf(b,widget) || !r.getField(b,widget,"visible","Z")) return;
+            if (r.isInstanceOf(b,gui+"components/AbstractButton")) buttons.push(button(b));
+            if (mode === "edit" && r.isInstanceOf(b,gui+"components/EditBox"))
+                inputs.push({...button(b),value:String(call(b,"getValue","()Ljava/lang/String;"))});
+        };
+        each(screen,b=>{
+            inspect(b);
+            if (mode === "destinations" && r.isInstanceOf(b,gui+"components/AbstractSelectionList") &&
+                    r.getField(b,widget,"visible","Z")) {
+                each(b,row=>{
+                    if (r.isInstanceOf(row,gui+"components/events/ContainerEventHandler")) each(row,inspect);
+                });
+            }
+        });
+        return {...info,buttons,inputs,name:r._getClassName(screen).split("/").pop()};
+    }
     if (mode === "buttons" || mode === "tooltips" || mode === "controls") {
         const children = call(screen, "children", "()Ljava/util/List;");
         const size = r.invokeInterface(children, "java/util/List", "size", "()I", []);

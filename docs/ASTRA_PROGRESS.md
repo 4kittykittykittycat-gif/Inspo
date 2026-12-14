@@ -173,6 +173,8 @@ In local-39 the vanilla control cow consumed a spawn egg. The client saw the cow
 
 Observer 1.4 records whether entities are loaded and whether the player's current chunk has reached entity ticking. In local-38 on observer 1.3, chunk (0, 0) was generated at 627.7 seconds. The game located the Forested Highlands there at 666.4 seconds but only confirmed the destination loaded at 799.0 seconds. Keep checking the server after travel. The 61 Node tests passed, and the JDK 25 observer build contains the manifest and one observer class.
 
+The [route check](../scripts/mod_engine/GAMEPLAY.md#travel-between-placed-blocks) exercises named travel in both directions across a save. It reads visible buttons in the list and edits names using normal keys. Three additional tests cover list visibility, label selection and distinct arrival volumes. Local-40 logged an item grant on the worker at 582.6 seconds without a client confirmation by 598.1. The driver now waits up to the configured world timeout for the chat reply, rejects a failed test and stops on disconnect. It still requires the inventory screen to open and close.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

@@ -18,6 +18,7 @@ import {frameCapture} from "./frame_capture.mjs";
 import {checkFeatures} from "./feature_checks.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
+import {readRoute,travelRoute} from "./routes.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -44,6 +45,8 @@ const usesFile = opt("uses", "");
 const uses = usesFile ? readUses(JSON.parse(readFileSync(usesFile,"utf8"))) : [];
 const entitiesFile = opt("entities", "");
 const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
+const routeFile = opt("route","");
+const route = routeFile ? readRoute(JSON.parse(readFileSync(routeFile,"utf8"))) : undefined;
 const scenarioFile = opt("scenario", "");
 const scenario = scenarioFile ? readScenario(readFileSync(scenarioFile,"utf8")) : null;
 const menusFile = opt("menus", "");
@@ -54,7 +57,7 @@ const requestedItem = opt("item", "");
 if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
-const features = !!(play || visits.length || recipes.length || uses.length || entities.length || scenario || menus);
+const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
@@ -119,7 +122,7 @@ result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,frames:frames || undefined,uses:uses.length ? uses : undefined,
-    entities:entities.length ? entities : undefined,
+    entities:entities.length ? entities : undefined,route,
     scenario:scenario?.sha256,templates:templates?.check};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
@@ -425,7 +428,9 @@ try {
 		await sleep(350);
 		const mark = log.length;
 		await chat("/execute if items entity @s container.* " + steps.item);
-		const response = await waitLog(/Test passed|Test failed/, 15000, "inventory check", mark);
+		// During spawn the server can accept both commands while the client is
+		// still busy with the first batch of chunks. Require its actual reply.
+		const response = await waitLog(/\[CHAT\] Test (passed|failed)/, worldTimeout, "inventory check", mark);
 		steps.received = /Test passed/.test(log[response]);
 		if (!steps.received) throw Error("Server did not find " + steps.item + " in inventory");
 		await key("e", "KeyE", 69);
@@ -437,7 +442,7 @@ try {
 		await waitEv(inWorld, 12000, "return from inventory");
 		steps.returned = true;
 		if (features) {
-			const execute = async (condition, timeout = 20000) => {
+			const execute = async (condition, timeout = worldTimeout) => {
 				const mark = log.length;
 				await chat("/execute if " + condition);
 				const response = await waitLog(/\[CHAT\] Test (passed|failed)/, timeout, condition, mark);
@@ -471,13 +476,14 @@ try {
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
 			const driver = {ev,chat,ask,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
-				inWorld,worldMs:+(process.env.WORLD_MS || 240000)};
+				inWorld,worldMs:worldTimeout};
 			await checkFeatures(driver,steps,{
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={})),
+				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
 				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage))
 			});
