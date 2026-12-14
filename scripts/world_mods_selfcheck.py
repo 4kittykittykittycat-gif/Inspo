@@ -9,6 +9,7 @@ formatting directly against the real WorldModProfile.java source.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -265,6 +266,8 @@ public final class WebMods {
     public static final List<InstalledModpack> PACKS = new ArrayList<>();
     public static int persistentApplyCalls = 0;
     public static int transientApplyCalls = 0;
+    public static int sessionEnds = 0;
+    public static void endEngineSession() { sessionEnds++; }
     public static final List<String> TOASTS = new ArrayList<>();
     public static final class InstalledMod {
         public final String file;
@@ -554,8 +557,12 @@ public class WorldModProfileAdversarialTest {
             "pass2_vanilla_never_touches_personal_client_only_mods", "");
 
         // Leaving VanillaWorld restores exact global states via transient apply!
+        int sessionEndsBefore = WebMods.sessionEnds;
         WorldModProfile.clearActiveWorldProfile();
         check(!WorldModProfile.hasActiveClientModOverride(), "pass2_vanilla_exit_clears_override", "");
+        check(WebMods.sessionEnds == sessionEndsBefore + 1, "world_exit_ends_engine_session", "");
+        WorldModProfile.restoreClientModOverride();
+        check(WebMods.sessionEnds == sessionEndsBefore + 1, "world_exit_ends_session_only_once", "");
         check(WebMods.persistentApplyCalls == 0 && WebMods.transientApplyCalls == 2,
             "pass2_restore_uses_transient_apply_only",
             "persistent=" + WebMods.persistentApplyCalls + " transient=" + WebMods.transientApplyCalls);
@@ -944,6 +951,13 @@ def main() -> int:
         static_errors.append("WebWorkerLifecycle.requestOpen must pushServerSideModsForWorld BEFORE encodeOpen")
 
     worker_srv = (JAVA_WEB / "WebWorkerServer.java").read_text(encoding="utf-8")
+    start = worker_srv.find("static void startPrewarm()")
+    vanilla = worker_srv.find("ServerPacksSource.createVanillaTrustedRepository()", start)
+    if start < 0 or vanilla < 0 or not re.search(
+        r"if\s*\(\s*!jsEngineRunsWithPacks\(\)\.isEmpty\(\)\s*\)\s*\{\s*return;\s*\}",
+        worker_srv[start:vanilla],
+    ):
+        static_errors.append("WebWorkerServer must defer vanilla prewarm when running mods supply packs")
     if "!self.__minecraftEmbeddedWorker" in worker_srv:
         static_errors.append("WebWorkerServer.ensureServerModRuntimeJs still blocks online sharedModuleBootstrap with !self.__minecraftEmbeddedWorker")
     if "!self.__minecraftServerRuntimeSource && /^https?:/i.test(String(self.__minecraftBase))" not in worker_srv:

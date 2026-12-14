@@ -1243,6 +1243,13 @@ public final class WebWorkerServer extends MinecraftServer {
 		if (WebWorkerTransport.queryInt("prewarm", 1) == 0) {
 			return;
 		}
+		// The trusted vanilla repository cannot resolve tags or registry entries
+		// supplied by the running mods. Their built-in packs are added by the
+		// world repository, whose selection also fails isVanillaDefault below.
+		// Wait for that repository before binding any of those holders.
+		if (!jsEngineRunsWithPacks().isEmpty()) {
+			return;
+		}
 		if (WebPackResources.structuresPending()) {
 			if (!prewarmAwaitingStructures) {
 				prewarmAwaitingStructures = true;

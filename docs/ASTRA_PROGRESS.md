@@ -60,6 +60,21 @@ Add `--verify-evidence` on the machine holding the original local artifacts. It 
 
 On local-7 the server confirmed the three recipes. A timed right-click left hunger unchanged and the food in hand. The test now looks up, grabs the pointer and holds use until a change in item or hunger, then checks the server count. Local-11 reproduced all three server counts with the Homestead pack. A shaped recipe produced one acacia coffee table, a crate yielded nine cabbages and bread plus a Farmer’s Delight patty made a More Delight hamburger. Item use started with 30 ticks remaining. Eating restored hunger from 10 to 18 and saturation from 0 to 12.8. The server confirmed no burger remained. The cabinet round trip passed again at 785, 220, 858. The same missing-tag prewarm and six texture warnings remain on this engine. This run stays failed.
 
+### Pack-aware startup
+
+The worker's early vanilla repository resolved modded tags before their providers were present. This affected at least the Homestead and Exploration packs. When active Java mods supply built-in packs, the worker now waits for the world repository to bind tags. A modded repository would already fail the vanilla reuse check. The vanilla and no-pack paths still qualify for prewarming. Regression tests check selection with and without active packs, convention tags, and the position of the guard before the vanilla repository is created.
+
+On local-13, the rebuilt worker entered and reopened Homestead with no prewarm failure, dropped Mixins, unresolved hooks, inactive mods, worker crashes or shader errors. The acacia cabinet rendered at 784, 220, 845. Its 27-slot menu, deposit, rejoin, server counts, withdrawal and removal passed. All three recipes passed. Eating the crafted More Delight hamburger raised hunger from 13 to 20 and saturation from 0 to 12.8. AppleSkin received exhaustion and saturation updates. Its HUD gained six gold outlines and part of the seventh. Five cable and connector models and one drawer hopper still warn about a missing particle texture.
+
+The [local-13 review](../scripts/mod_engine/reviews/homestead-local-13.json) records **three verified, four partial, 493 untested** on that build. Verification covers representative features. It does not certify every recipe, crop or menu. The previous clock measurement belongs to a different build. Keep results distinct when evaluating a release.
+
+```sh
+node scripts/mod_engine/compatibility.mjs --plans build/plan-check/corpus-report.json --build local-13 \
+  --reviews scripts/mod_engine/reviews/homestead-local-13.json --out build/compatibility-13.json
+```
+
+A separate full-page reload check on local-12 found an actual loss of favorite state. The MaLiLib change reached browser storage, but the world tooltip reverted to Add to Favorites on the next startup. The mod writes an NBT file at the game directory root when clicked and reads it during initialization. Investigate persistence before crediting this mod.
+
 ### Sweep diagnostics
 
 After 17 targets on local-1, 15 entered worlds and 13 passed the single-target checks. BetterEnd and BetterNether both failed during Minecraft construction. In separate traces a wrapped constructor in the resource pack setup received a null array. WorldWeaver is a dependency of three targets including BCLib. A void site hook lacks access to the original operand stack. A shared fix is in development. Friends & Foes entered the world but never exercised the original data fixer registration on either side. The port uses a reduced initializer. A successful modern save would leave this unresolved.
@@ -76,4 +91,4 @@ After compatibility work, optimize the translator for transfer size, startup tim
 
 ## Integration
 
-Reviewed NEON through 629be24 including its loading, world generation and save work. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack prewarm guard under test in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
+Reviewed NEON through 629be24 including its loading, world generation and save work. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
