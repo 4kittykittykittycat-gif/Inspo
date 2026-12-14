@@ -65,6 +65,17 @@ java -cp "build/check-channel:$GAME_LIBS/*" org.webcraft.probe.ChannelAttributeC
 java -cp "build/check-channel:$classes:$classlib:$GAME_LIBS/*" org.webcraft.probe.ChannelAttributeCheck
 ```
 
+### Check pause menu callbacks
+
+Restored Java menu bodies can query the browser's draft state and dispatch the existing callback when the player leaves a world. Check the two method signatures, absence of field access, peer and class bytes, and the callback's behavior including when the handler throws. Use the matching engine table, class pack and port classes from the same build.
+
+```sh
+classes="$PWD/target_teavm_263/build/classes/java/main"
+cp="build/check-pause:$classes:build/client-26.3-patched.jar:$GAME_LIBS/*"
+javac --release 25 -proc:none -d build/check-pause -cp "$cp" scripts/mod_engine/probe/PauseCallbackCheck.java
+java -cp "$cp" PauseCallbackCheck build/mod-engine/engine-table.json build/mod-engine/engine-classes.zip
+```
+
 ### Check a local method in the class pack
 
 Both `local` and `local-port` in `engine.txt` keep a method out of the native call table. Use `local` to run its original bytecode. Use `local-port` for an implementation that must come from the browser build. PortPack rejects a missing browser body or an unmatched original overload for the latter. Test both the woven hook and the actual class pack after rebuilding.

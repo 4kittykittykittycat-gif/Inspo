@@ -220,7 +220,7 @@ dest="$base/build/structure-fix"
 mkdir -p "$dest/probe" "$dest/twin"
 cp_game="$MC_JAR:$GAME_LIBS/*"
 javac -proc:none --release 25 -cp "$cp_game" -d "$dest/probe" \
-  scripts/mod_engine/probe/{StructureAttachments,StructureUpgradeCheck}.java
+  scripts/mod_engine/probe/{StructureAttachments,StructureUpgradeCheck,StructureBlockNames}.java
 javac -proc:none --release 25 -cp "$cp_game" -d "$dest/twin" \
   target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java
 (
@@ -230,6 +230,9 @@ javac -proc:none --release 25 -cp "$cp_game" -d "$dest/twin" \
   java -Xmx1200m -cp "$cp_port" StructureAttachments port port.tsv "$base"/build/mod-corpus/jars/*.jar
   java -Xmx1550m -cp "probe:$cp_game" StructureAttachments vanilla vanilla.tsv "$base"/build/mod-corpus/jars/*.jar
   cmp port.tsv vanilla.tsv
+  java -Xmx1360m -cp "$cp_port" StructureBlockNames port blocks.tsv "$base"/build/mod-corpus/jars/*.jar
+  java -Xmx1550m -cp "probe:$cp_game" StructureBlockNames vanilla vanilla-blocks.tsv "$base"/build/mod-corpus/jars/*.jar
+  cmp blocks.tsv vanilla-blocks.tsv
 )
 ```
 
@@ -491,13 +494,21 @@ In the local-76 join profile, 315 of 11,690 translator samples were in field slo
 
 Site 31’s Wasm SHA-256 is `e930beb45a5eea59c3fdbfa03b4714719bdeede49fc0d69ec0220bd0f7ccb109`. The new engine archive adds DefaultAttributeMap. All 36,150 previous entries and all 4,710 Mixin entries are unchanged. The staged engine and Mixin packs are 17,777,899 and 1,781,415 bytes. Their decoded files all matched. Direct and fiber comparisons using the staged translator and WCP2 engine pack each matched 4,427 of 4,427 JDK 25 cases with strict checking. The fiber run took 8,749 steps. The composition, translator, WebGPU, SIMD, 61 world checks, 167 Node tests, table, runtime, collection, compiler API and character name checks passed.
 
-In local-78 the integrated server accepted the registry data map reply at 499.9 seconds and progressed to play. Local-73 disconnected there. The new run still needs gameplay checks.
+In local-78 the integrated server accepted the registry data map reply at 499.9 seconds and progressed to play. Local-73 disconnected there. Three recipes succeeded and the player planted Nether wart on soul sand. Both sides saw the bone meal click at 871.7–871.8 seconds. The server still counted all 16 bone meal. No farming credit.
 
 The survival crafting table in local-80 on site 30 returned the expected preview of four oak planks for an oak log. After closing the screen the server said the block was missing a block entity. In local-85 both VMs agreed on the ordered IDs of all 1,293 blocks. All three replacement blocks were present on both sides. The new [binding check](../scripts/mod_engine/GAMEPLAY.md#workstation-persistence) found three different item mappings. The client pointed the crafting table, anvil and enchanting table at the modded variants. The worker used the original blocks. The Nether Chest agreed. No credit. On the JDK and in the JS runtime, Mixin transformation of the same resource reload method emitted the context assignment before the tag notification and removal afterwards. Execution still needs tracing.
 
 On site 30 the seven animals in local-81 were named and alive when the player saved. Both capybaras moved with a measured walk cycle. On rejoin the cow, snake and hedgehog passed the name and UUID checks. The screenshot stream stalled at the hedgehog and the browser stopped responding to the repaint check. The other four rejoin checks are outstanding. No credit.
 
 The 1.6 world observer records Fabric tag and server startup callbacks. The optional server join profile uses the integrated server worker's compiled method labels, independently of the client profile. Fourteen focused tests passed, including rejection of a client-only sample as proof of a server call.
+
+### Structure upgrades and pause menu callbacks
+
+Local-66 logged ten errors about grass_path while exploring older structures. The port's structure fixer updated the names of the fields but left obsolete block IDs inside them. DataFixers now upgrades grass_path at data version 2680, grass at 3692 and chain at 4541. It checks each palette, alternative palette and jigsaw final state, leaving other namespaces and state suffixes intact. It only changes the field format when crossing 5006.
+
+The block comparison above scanned 16,432 templates in the 517 locked archives. Both class paths passed 977 focused cases. For the three names the JDK 25 game and the port produced identical reports for 1,668 records, SHA-256 `d0142b8fa67e7eb879c83dcf7fdbb2319e15ecf8ba247acbeaee2275870b679f`. They changed 1,664 records across 1,405 templates in 31 archives. The 863 attachment records still matched. These comparisons do not verify natural placement or other data fixer rules.
+
+In local-79 the survival armor value rose from zero to 21. The modded pause menu then called the original exit handler and stopped at the missing reporting callback. The static scan found PauseScreen Mixins referencing createPauseMenu in 12 primary archives and 21 dependency sets. The engine table now permits only the browser's existing draft query and callback. The [callback check](../scripts/mod_engine/README.md#check-pause-menu-callbacks) failed on the old table and passed with the new one. The excluded reporting class, constructors, services and fields remain unavailable. This does not address the button's three profile fetch errors.
 
 ## Integration
 

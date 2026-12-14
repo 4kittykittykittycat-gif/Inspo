@@ -13,7 +13,9 @@
       "changes": [
         "Reduced mod engine downloads by compressing Java class names and references",
         "Sped up Java field lookups for mods that use many related block or item types",
-        "Fixed missing channel attributes when mods exchange data with the integrated server"
+        "Fixed missing channel attributes when mods exchange data with the integrated server",
+        "Fixed missing paths, grass and iron chains in older structures",
+        "Fixed Save and Quit when mods restore the Java pause menu"
       ]
     },
     {

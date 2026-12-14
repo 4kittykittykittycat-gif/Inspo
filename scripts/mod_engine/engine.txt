@@ -129,6 +129,12 @@ only net/minecraft/client/telemetry/ClientTelemetryManager getOutsideSessionSend
 local-port net/minecraft/client/telemetry/ClientTelemetryManager createEventSender
 keep net/minecraft/client/multiplayer/chat/report/ReportEnvironment
 only net/minecraft/client/multiplayer/chat/report/ReportEnvironment local
+# Restored menu bodies delegate the decision to the existing browser callback.
+# Leave the report service, constructors, stored data and classes out of the pack.
+keep net/minecraft/client/multiplayer/chat/report/ReportingContext
+nopeer net/minecraft/client/multiplayer/chat/report/ReportingContext
+noweave net/minecraft/client/multiplayer/chat/report/ReportingContext
+only net/minecraft/client/multiplayer/chat/report/ReportingContext hasDraftReport draftReportHandled
 keep net/minecraft/util/profiling/jfr/JvmProfiler
 keep net/minecraft/util/profiling/jfr/Environment
 keep net/minecraft/util/profiling/jfr/callback/
