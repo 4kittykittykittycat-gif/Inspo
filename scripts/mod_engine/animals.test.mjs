@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {checkPen,entityProbe,lookAt,penPositions,readEntities,validateAnimal,walkSample,walkWithAnimal} from "./animals.mjs";
+import {checkPen,entityProbe,lookAt,penPositions,readEntities,validateAnimal,viewingPosition,walkSample,walkWithAnimal} from "./animals.mjs";
 
 test("distinct seven-block pens fill the spawn chunk first and stay near the player",()=>{
     for (const origin of [[9,220,72],[-1,220,-17],[0,220,0],[-24,220,39]]) {
@@ -33,6 +33,19 @@ test("turn towards an animal using game yaw and pitch",()=>{
     const [yaw,pitch]=lookAt([-2.5,220,.5],mob);
     assert.equal(yaw,90);
     assert.ok(Math.abs(pitch-45)<0.001);
+});
+
+test("a mobile animal stays within survival reach even from the far pen corner",()=>{
+    for (const center of [[21.5,221,75.5],[-31.5,221,-1.5]]) {
+        for (const dx of [-2.4,-1.99,0,1.7,2.4]) for (const dz of [-2.4,-1.2,0,1.73,2.4]) {
+            const target=[center[0]+dx,220,center[2]+dz];
+            const [x,y,z]=viewingPosition(center,target);
+            assert.ok(Math.abs(x-center[0])<=2 && Math.abs(z-center[2])<=2);
+            assert.equal(y,220);
+            assert.ok(Math.abs(Math.hypot(x-target[0],z-target[2])-2)<.001);
+            assert.ok(Math.hypot(x-target[0],1.62,z-target[2])<3);
+        }
+    }
 });
 
 const animal={id:"example:cub",uuid:"00000000-0000-4000-b000-000000000000",entity:"sample/Cub",

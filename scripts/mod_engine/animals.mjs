@@ -1,5 +1,5 @@
 import {preparePlatform} from "./menus.mjs";
-import {aim,selectInput,waitForClient} from "./workbench.mjs";
+import {aim,aligned,selectInput,waitForClient} from "./workbench.mjs";
 import {reopenWorld} from "./storage.mjs";
 import {travelLoaded} from "./visits.mjs";
 import {placementProbe} from "./travel.mjs";
@@ -78,6 +78,18 @@ export function lookAt(player,animal) {
     return [Math.atan2(-dx,dz)*degrees, -Math.atan2(dy,Math.hypot(dx,dz))*degrees];
 }
 
+// An animal at a corner can be outside survival reach from the egg
+// position. Stand two blocks away on the line through the pen centre.
+// Both the camera and the player collision box stay inside the walls.
+export function viewingPosition(center,position) {
+    const [x,y,z]=center;
+    const dx=position[0]-x,dz=position[2]-z;
+    const distance=Math.hypot(dx,dz);
+    if (!distance) return [x,y-1,z-2];
+    const scale=1-2/distance;
+    return [x+dx*scale,y-1,z+dz*scale].map(v=>Number(v.toFixed(4)));
+}
+
 // Neither ticking in place nor a teleport between samples proves movement.
 // The two samples must be from the same entity in the same client session.
 export function walkSample(before,after) {
@@ -88,7 +100,7 @@ export function walkSample(before,after) {
 
 export async function walkWithAnimal(driver,entry,inspect,index) {
     const {chord,waitEv,ask,worldMs,shot}=driver;
-    const [x,,z]=entry.player, before=entry.named;
+    const [x,,z]=entry.view || entry.player, before=entry.named;
     const motion=entry.motion={};
     await chord(["W"],async()=>{
         motion.player=await waitEv(`(p=>Math.hypot(p.x-(${x}),p.z-(${z}))>=0.25 && [p.x,p.y,p.z])
@@ -133,7 +145,7 @@ export function* penPositions([x,y,z]) {
 }
 
 export async function animalCases(driver,cases,report,waitTicking=false) {
-    const {ask,chat,count,ev,press,shot,sleep,waitEv,worldMs}=driver;
+    const {ask,chat,count,ev,press,shot,waitEv,worldMs}=driver;
     await preparePlatform(driver,report);
     const positions=penPositions(report.platform);
     const mesh=block=>waitEv(`((hit)=>hit.layers && hit)((${placementProbe})(${block.join(",")}))`,
@@ -151,19 +163,25 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         };
     };
     const aiming=async (entry,initial)=>{
-        const {player}=entry;
         for (let i=0;i<7;i++) {
             const animal=await ev(snapshot(entry));
             validateAnimal(animal,initial);
-            if (animal.targeted) return animal;
+            const player=viewingPosition(entry.center,animal.position);
             const angles=lookAt(player,animal).map(value=>value.toFixed(3));
-            await chat("/tp @s "+player.concat(angles).join(" "));
-            await sleep(650);
+            const args=player.concat(angles);
+            const view=`(${aligned})(EaglerMods.getState().player,${args.join(",")})`;
+            if (!await ev(view)) {
+                await chat("/tp @s "+args.join(" "));
+                await waitEv(view,20000,"camera facing "+entry.type);
+            }
+            entry.view=player;
+            // A hit result can still refer to the previous frame.
+            await ev("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))");
+            const hit=await ev(snapshot(entry));
+            validateAnimal(hit,initial);
+            if (hit.targeted) return hit;
         }
-        const last=await ev(snapshot(entry));
-        validateAnimal(last,initial);
-        if (!last.targeted) throw Error("Could not target "+entry.type);
-        return last;
+        throw Error("Could not target "+entry.type);
     };
     report.animals=[];
     for (const sample of cases) {
@@ -229,7 +247,7 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         validateAnimal(restored,entry.first,entry.label);
         const [x,y,z]=entry.player.map(Math.floor);
         entry.restoredMesh=await mesh([x,y-1,z+1]);
-        await aiming(entry,entry.first);
+        entry.restoredAim=await aiming(entry,entry.first);
         await shot("animal-"+(i+1)+"-restored");
     }
     if (errors.length) throw new FeatureFailure(errors.join(", "));

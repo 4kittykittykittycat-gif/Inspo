@@ -139,6 +139,33 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/travel --build t
 
 The driver prepares floors and gives the player the blocks and experience. It places both endpoints in survival 16 blocks apart. It checks the cost, edits each name, clicks Save, and finds a uniquely labeled active button in the list. It checks the origin and destination on both sides of the connection, with no movement commands between selecting a destination and confirming arrival. The return trip must work after a save and rejoin. Inspect the list, the loaded blocks and both landings in the screenshots.
 
+### Survival armor
+
+Pass a list of one to four pieces to `--armor`. Each slot can appear once. This check expects each item to add at least one displayed point of armor. Use a fresh survival character. With `"crafted":true`, the input must come from a unique successful `--recipes` result in the player's main inventory. Otherwise setup supplies one piece in a hotbar slot. No command writes to a worn slot.
+
+Save the recipe as `build/armor-recipes.json` and the four pieces as `build/armor.json`.
+
+```json
+[{"table":true,"grid":["minecraft:bone","minecraft:bone","minecraft:bone","minecraft:bone",null,"minecraft:bone"],"output":"immersive_armors:bone_helmet"}]
+```
+
+```json
+[
+  {"slot":"head","item":"immersive_armors:bone_helmet","crafted":true},
+  {"slot":"chest","item":"advancednetherite:netherite_diamond_chestplate"},
+  {"slot":"legs","item":"dragonloot:dragon_leggings"},
+  {"slot":"feet","item":"minecraft:iron_boots"}
+]
+```
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/equipment --build equipment-1 --name equipment \
+  --slugs immersive-armors,advanced-netherite,dragonloot,ukus-armor-hud,ukulib,cloth-config,fabric-api \
+  --frame-capture --registry-check --item minecraft:stick --recipes build/armor-recipes.json --armor build/armor.json
+```
+
+Mouse clicks move each item into its armor slot. The test checks the source and cursor emptied, reads the player's armor and compares it with a fresh server attribute score. All prior pieces must remain in place after every transfer and after rejoining. Review the four tooltips, inventory preview and HUD separately. Equipping an item alone gives no evidence of a special effect, repair behavior or combat mechanic.
+
 ### Living entities
 
 Save a list of entity types in `build/animals.json`. The driver uses the corresponding spawn egg unless an entry specifies a different `egg` identifier. Put a vanilla animal first when testing the interaction itself. Use small groups of land animals that fit a five-block-wide pen and accept name tags.
@@ -158,7 +185,7 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/animals --build 
 
 Commands prepare separate glass pens and give inputs to the survival player. The driver checks each pen was empty, aims at the actual floor, right-clicks, checks the cost of the egg and verifies the server spawn. It then checks the client render list, type, UUID, health, renderer and advancing ticks. Use of a name tag requires the crosshair on the same entity, a survival cost, a successful server selector and a synchronized name. Save and Quit, rejoin, then check each named animal and renderer again. Look at the screenshots and walk animation samples before reviewing movement. A renderer and a ticking entity alone cannot establish correct animation.
 
-The driver waits for the floor's render section before using an egg and before taking a restored screenshot. Add `"walk":true` to a case to walk the player towards the named animal. It must move at least one eighth of a block horizontally on the client, advance its walk animation and leave its old position on the server. Inspect the images too. A thin floor or a delayed section mesh can leave the view empty.
+The driver waits for the floor's render section before using an egg and before taking a restored screenshot. It positions the player two blocks from the animal and checks the hit after the camera turns. Add `"walk":true` to a case to walk the player towards the named animal. It must move at least one eighth of a block horizontally on the client, advance its walk animation and leave its old position on the server. Inspect the images too. A thin floor or a delayed section mesh can leave the view empty.
 
 With `--world-probe` and `--wait-ticking`, each pen must also have active entities and an acknowledged player before inspection. The driver revisits each pen both before saving and after loading. Compare the floor, the named selector and the original UUID separately. A missing animal fails the run even when the others are present.
 

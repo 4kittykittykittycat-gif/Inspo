@@ -444,6 +444,12 @@ Nature's Compass reported the orchard at (24, 83). The server confirmed a sprout
 
 The run failed when the result screenshot timed out, even though the next failure capture showed the correct result. The inventory for the JEI test appeared after its 15-second deadline. No credit. The driver now records screenshot timeouts and, after two animation frames, tries one new compositor stream. Images still require separate frame timestamps. A menu shortcut now uses the same inventory deadline as the first inventory check. Surface structure views wait for the four nearest chunk sections. The new animal checks require a visible pen section and can measure displacement and walking separately from ticking.
 
+### Animal rejoin and equipment coverage
+
+Local-74 on site 29 put a cow, snake, hedgehog, two distinct capybaras, deer and duck in seven small pens near spawn. All seven eggs and name tags cost one each. All seven animals were alive on the server with their original UUIDs just before saving. In particular the snake no longer failed during synchronized attribute setup. The first six retained their UUID and name across rejoin. The Promenade capybara moved to (19.51, 220, 77.23), over three blocks from the original aim position. The player could not target it and the run ended before checking the duck. No credit. The snake screenshot also missed the animal despite a positive client hit.
+
+The test now places the player two blocks from the current animal, waits for a matching camera angle and checks the crosshair after two more animation frames. Tests include the original miss and both signs of world coordinates. The new [armor test](../scripts/mod_engine/GAMEPLAY.md#survival-armor) checks clicked equipment transfers, the exact source of crafted items, changes to the armor attribute on both sides and persistence. Its first live run is pending.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
