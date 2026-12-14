@@ -66,6 +66,38 @@ function timed(metrics,key,work) {
     return result;
 }
 
+// Match the access widener pass on the original declarations. Include both
+// the named game classes and all classes from the selected primary archives.
+// Neither class initialization nor execution of corpus code is necessary.
+function checkAccess(rt,api,parsed,wideners,metrics) {
+    const names=new Set();
+    for (const text of wideners) {
+        for (const line of text.split(/\r?\n/)) {
+            const [,kind,owner]=line.split("#",1)[0].trim().split(/\s+/);
+            if (owner && ["class","field","method"].includes(kind)) names.add(owner);
+        }
+    }
+    const targets=[];
+    for (const name of names) {
+        const bytes=rt._resolveResourceRaw(name+".class",true);
+        if (bytes) targets.push(api.parseClass(bytes));
+    }
+    if (!targets.length) throw Error("Choose at least one mod that widens game classes");
+    const declarations=targets.concat(parsed);
+    const flags=()=>declarations.flatMap(c=>[c.accessFlags,...c.fields.map(f=>f.accessFlags),...c.methods.map(m=>m.accessFlags)]);
+    const before=flags();
+    const loaded=timed(metrics,"accessRules",()=>wideners.reduce((n,text)=>n+rt.loadAccessWidener(text),0));
+    timed(metrics,"applyAccess",()=>{
+        for (const decl of declarations) rt._applyAccessWidener(decl);
+    });
+    for (const suffix of ["Ms","CpuMs"])
+        metrics["totalAccess"+suffix]=metrics["accessRules"+suffix]+metrics["applyAccess"+suffix];
+    const after=flags();
+    const changed=after.reduce((n,x,i)=>n+Number(x!==before[i]),0);
+    assert.ok(loaded && changed,"No effective access widener rules");
+    return {files:wideners.length,loaded,gameClasses:targets.length,changed,flags:sha256(JSON.stringify(after))};
+}
+
 function runSample(path,config) {
     const {reference,dir,count,archives,roundTrips,bridge} = config;
     const source = readFileSync(path);
@@ -118,13 +150,23 @@ function runSample(path,config) {
                 }
             }
         });
-        const classes=[];
+        const classes=[],wideners=[];
         timed(metrics,"inflate",()=>{
             for(const jars of corpus) {
                 const {bytes}=jars.find(j=>j.primary);
                 workload.archiveBytes+=bytes.length;
-                for(const [name,b] of api.unzipJar(bytes))
+                const files=api.unzipJar(bytes);
+                for(const [name,b] of files)
                     if(name.endsWith(".class")) classes.push(b);
+                if (config.pack && files.has("fabric.mod.json")) {
+                    const metadata=JSON.parse(new TextDecoder().decode(files.get("fabric.mod.json")));
+                    for (const name of [metadata.accessWidener].flat()) {
+                        if (typeof name!=="string") continue;
+                        const text=files.get(name.trim().replace(/^\/+/,""));
+                        assert.ok(text,"Missing "+name);
+                        wideners.push(new TextDecoder().decode(text));
+                    }
+                }
             }
         });
         workload.classes=classes.length;
@@ -135,6 +177,13 @@ function runSample(path,config) {
             workload.methods+=c.methods.length;
         }
         measureHeap("parsed");
+        if (config.pack) {
+            const bytes=readFileSync(config.pack.path);
+            assert.equal(sha256(bytes),config.pack.sha256);
+            ctx.__minecraftMcClassPack=new Uint8Array(bytes);
+            workload.access=checkAccess(rt,api,parsed,wideners,metrics);
+            measureHeap("access");
+        }
         // Keep the parsed graph alive through the measurement above.
         assert.equal(parsed.at(-1).name.length>0,true);
     }
@@ -158,6 +207,7 @@ function summarize(samples) {
 function compare() {
     const {values:args} = parseArgs({options:{
         out:{type:"string"},translator:{type:"string"},against:{type:"string"},slugs:{type:"string"},bridge:{type:"string"},
+        pack:{type:"string"},
         rounds:{type:"string",default:"5"},count:{type:"string",default:"16384"},repeats:{type:"string",default:"96"}
     }});
     if(!args.out) throw Error("Supply --out build/translator-samples.json");
@@ -165,6 +215,8 @@ function compare() {
     const count=integer(args.count,32,1000000);
     const roundTrips=integer(args.repeats,1,1024);
     const archives=inputs(args.slugs?.split(",") || []);
+    if (args.pack && !archives.length) throw Error("--pack requires --slugs");
+    const pack=args.pack && {path:resolve(args.pack),sha256:sha256(readFileSync(args.pack))};
     // The production JDK collection layer depends on the bridge's helpers.
     const file=resolve(args.bridge || join(root,"target_teavm_263/wasm-gc/minecraft-web-jvm-bridge.js"));
     const bridge={file,sha256:sha256(readFileSync(file))};
@@ -184,7 +236,7 @@ function compare() {
         }));
         assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers"]);
         const fixture=join(dir,"inputs.json");
-        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge}));
+        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack}));
         let workload;
         for(let i=0;i<rounds;i++) {
             for(const variant of (i%2 ? [...variants].reverse() : variants)) {
@@ -199,7 +251,7 @@ function compare() {
             }
         }
         const settings={node:process.versions.node,v8:process.versions.v8,platform:process.platform,arch:process.arch,
-            jdk,rounds,count,roundTrips,probe:sha256(readFileSync(probe)),reference,workload,bridge,
+            jdk,rounds,count,roundTrips,probe:sha256(readFileSync(probe)),reference,workload,bridge,pack,
             archives:archives.map(({slug,jars})=>({slug,sha256:jars.map(j=>j.sha256)}))};
         for(const variant of variants) {
             variant.median=summarize(variant.samples);
