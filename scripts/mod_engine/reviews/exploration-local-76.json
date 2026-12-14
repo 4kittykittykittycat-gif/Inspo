@@ -1,0 +1,250 @@
+{
+  "build": "local-76",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-30/minecraft-web-jvm-translator.js": "3b6e8bbe26c1b32ec08b67bc0889a7acf11086018f1d9f34b8af3fb87987ded4",
+    "build/site-astra-30/wasm-gc/classes263m.wasm": "e2af43e7987935b4ff6b5a5427a56ec4e4dbca294f04e1e6b3f5d182f5f50051",
+    "build/pack-local-76/exploration.json": "4603cd1da644d93c422a09b61a31eeb66285229b5d803e95a964b5d8f83c79e0",
+    "build/pack-local-76/exploration.log": "70dc9d81656ae9b7d30eea3f0c17748e53f742dcaa92101a84a59a3d632f2709",
+    "build/pack-local-76/exploration-join.cpuprofile": "31e3432e81b9940823828b337c7c7e034ff214ba6facbf1637781246c2f66a9c",
+    "build/pack-local-76/exploration-join-methods.json": "706c73a38b2b5181577314aaa10d21bf7c0eea6ede36418c972b609f4edf1c84",
+    "build/pack-local-76/exploration-menu-1-hover.jpg": "8402b63d1958a04277d5d05c428dd5108880f7ab19c37e7f800ccd90a4592f0f",
+    "build/pack-local-76/exploration-menu-1-open.jpg": "2af92d204f38ca42c7b97683a98a33b8de32c8c5ffe7e60b2259f95eac4f5741",
+    "build/pack-local-76/exploration-menu-2-step-5.jpg": "a9b3b072c7772dd8a420dd6efbd2cfd7231d9df09b7b0671140463b25771bb5d",
+    "build/pack-local-76/exploration-menu-2-result.jpg": "ff9e925c89e01d281a45ec8eb74edadf9c4b5c01bd4b76162d733c08fb5b8908",
+    "build/pack-local-76/exploration-menu-3-step-5.jpg": "cc79f8740e7cf6dc19a9af9c0d05ceff80b040758f011f7266adca0709df13e4",
+    "build/pack-local-76/exploration-menu-3-result.jpg": "406d4a538e44aeb2bd3fdc05fffec558656cc3002ba7d733f0f0f3269397d5b7",
+    "build/pack-local-76/exploration-menu-4-failure.jpg": "0989602228bc4620ec731c1692278ef59dd774f5a6cebf90cb436846f9277ad5",
+    "build/pack-local-76/exploration-placed-alder.jpg": "d809d87b7f1dcf72ee32fa4e931161b73cdc4de6ed12688074c673caf50d71ae",
+    "build/pack-local-76/exploration-placed-birch.jpg": "5422984d3981c05ae0ebd9c777c4415364003fe8dfc38bc8c87f081914c50716",
+    "build/pack-local-76/exploration-choose-alder.jpg": "1864883e7f8c981e0d1f0ac9db89b035e02b538bf00c12bea898f0987fb5ec3d",
+    "build/pack-local-76/exploration-arrived-alder.jpg": "7e6fa073eca1284942880241ca34c6e247e789e6e7a60c9047220d347872daa8",
+    "build/pack-local-76/exploration-saved.jpg": "af5c996b9c2e04595c764ff06aa43a3da6a58d68b432f10ccb0932bf8b044ec4",
+    "build/pack-local-76/exploration-reopened.jpg": "a4fbf4a5be9816647e930e46ba88e8a71d3157052ccf54b697b6ab6fa9657fe1",
+    "build/pack-local-76/exploration-choose-birch.jpg": "2f9430d7940359bd8c1902c214d11fa176cde88a9cf2f4ba9271cb16003bd6c9",
+    "build/pack-local-76/exploration-arrived-birch.jpg": "4d18f180ea52bf0feca1c816802d91101a19284b3a1e0a40c4f6bee04beb26c7",
+    "build/pack-local-76/exploration-visit-1.jpg": "61f595b246e8fad4c781d9b81fd502b21e82117c5e4abc587f704b16514e7c63",
+    "build/pack-local-76/exploration-visit-2.jpg": "83b0ea17f02660f2d7ebc84dcc77c9ceb4a3939bc8e5451fccfb7a2667228838",
+    "build/pack-local-76/exploration-detail-2.jpg": "0d9bf650255a833fa5ac4a761bcc244bfc14c4b5b08b328284964b697fa105ab"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8293/?webgl&seed=8675309",
+    "build": "local-76",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.5.jar",
+      "sha256": "d52c5f3802981bdbb3a9fded255e8b97d6b7ac39738a7321432b4945a1705f03"
+    },
+    "visits": [
+      {
+        "kind": "biome",
+        "query": "biomesoplenty:orchard"
+      },
+      {
+        "kind": "structure",
+        "query": "minecraft:village_plains"
+      }
+    ],
+    "recipes": [],
+    "menus": "a60007731b72199d96aa287c9a17a6f31ec47a13dc28d7d4a00a80e99998b304",
+    "profileJoin": true,
+    "registryCheck": true,
+    "frames": true,
+    "route": {
+      "item": "waystones:andesite_waystone",
+      "edit": "WaystoneEditScreen",
+      "select": "WaystoneSelectionScreen",
+      "save": "Save",
+      "names": [
+        "alder",
+        "birch"
+      ]
+    },
+    "templates": {
+      "archives": {
+        "26.3.jar": "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+      },
+      "sha256": "1473aa6e486c1edda4389a2cfc1b4004bb43200d07fccd8758e043c14fd4215b",
+      "size": 1511
+    }
+  },
+  "targets": {
+    "jei": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "Hovering over the bread stack and pressing R opened RecipesGui. Its Crafting page showed three wheat in one row and one bread. The later backpack check timed out.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "natures-compass": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "The search list narrowed to Orchard. The item and HUD showed a result at (15, 83). The worker generated Orchard in that chunk and the player visited the biome after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "explorers-compass": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "A Village Plains search set the server item to state 2 at (16, 400). The HUD capture still said Searching. After rejoining, locate returned those coordinates and 24 of 25 samples matched the meeting point. The server confirmed six.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "travelersbackpack": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "The worker sent the menu packet. A backpack with three empty rows was visible after the 15 second deadline. Three lapis and a control shard stayed in the hotbar. No transfer or storage check completed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "waystones": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "The survival player placed and named alder and birch. The menu listed them 16 m apart. Both sides confirmed arrival at alder and, after Save and Quit and rejoining, a return to birch.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "biomes-o-plenty": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "Both custom entrypoints resolved. The worker generated Orchard at spawn. Visiting it after a reload showed flowering trees, grass and cows. The server confirmed the surface blocks.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "glitchcore": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "Join samples recorded event dispatch and the compostable handler during startup of a world containing Orchard. The pack did not finish its backpack transfer.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "glitchcore/event/EventManager.fire",
+        "glitchcore/fabric/handlers/CompostableHandler.lambda$init$1"
+      ]
+    },
+    "terrablender": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "Three overworld and two Nether regions registered. The worker initialized the stems. The loader retried the biome source using original Java bodies and the worker generated Orchard.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "mezzconfig": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "The client handled the config sync channel and applied the remote snapshot before the recipe viewer opened.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "net/mezzdev/config/server/ServerConfigClientConnection.handleSyncChunk",
+        "net/mezzdev/config/schema/ConfigSchema$ServerSynchronization.applyRemoteSnapshot"
+      ]
+    },
+    "balm": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "Sampled server configuration decoding and handling at join. Both directions of travel between named waystones worked across a reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "net/blay09/mods/balm/network/protocol/common/custom/internal/ClientboundConfigPacket.decode",
+        "net/blay09/mods/balm/network/protocol/common/custom/internal/ClientboundConfigPacket.handle"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "The client received the config file packet and the NeoForge configuration tracker accepted it. The subsequent storage test stopped before a deposit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-76/exploration.json",
+      "observation": "Registry synchronization ran and all 52,252 block states matched at join. The client handled the menu packet after a server item check. The inventory opened late so the final registry check was unavailable.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply"
+      ],
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1",
+        "fabric-menu-api-v1"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-30",
+    "files": 5146,
+    "sha256": "026dbdf1c51575d46a87bdc9585e58559901244f86b5ac83a832816d4e95ce92"
+  }
+}

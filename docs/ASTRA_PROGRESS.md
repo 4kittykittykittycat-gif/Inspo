@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-71 review the best single distribution had **13 of 500 verified**, leaving 482 to reach the threshold. The audit covered 105 distinct targets with runs and 33 with reviewed evidence, including partial cases. The frozen local-1 sweep reached 82 completed runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-76 review the best single distribution had **13 of 500 verified**, leaving 482 to reach the threshold. The audit covered 123 distinct targets with runs and 39 with reviewed evidence, including partial cases. The frozen local-1 sweep reached 97 completed runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -463,6 +463,16 @@ On local-51 and local-57 the server lost the initial three-minute race while loa
 During local-76 the client began waiting at 134.0 seconds. The worker reported the parts at 158.1 and startup of 58 modules at 259.3. Its realm was ready at 307.8 and the client processed READY at 317.6, 183.6 seconds after it began waiting. This demonstrates handoff in a real browser under load. Gameplay checks continue independently.
 
 Site 30 has a new Wasm module with SHA-256 `e2af43e7987935b4ff6b5a5427a56ec4e4dbca294f04e1e6b3f5d182f5f50051`. The table, engine archive, Mixin archive and Fabric API match site 29 byte for byte. Direct and fiber strict JDK 25 comparisons each matched all 4,427 cases with the staged files. The controller clock tests, 156 Node tests, composition, WebGPU, SIMD, world, class pack, table and runtime checks passed. Three attempts at the translator self-check exceeded the 15-second Node deadline during concurrent compilation and gameplay. It passed with the same deadline after one browser exited.
+
+### Exploration and other packs on site 30
+
+[Local-76](../scripts/mod_engine/reviews/exploration-local-76.json) exercised twelve targets. Both registries agreed on all 52,252 block states, 1,869 blocks, 2,287 items and 190 entity types at join. JEI showed a wheat row yielding bread. The survival player named two waystones 16 blocks apart, travelled to the first, saved and rejoined, then travelled back.
+
+Nature’s Compass reported Orchard at (15, 83). Generation in chunk (0, 5) and the visit after reopening agreed. Flowering trees were visible. Explorer’s Compass found a plains village at (16, 400) on the server. The earlier HUD image still read Searching. The locate command agreed and 24 of 25 meeting point samples matched. Six server tests passed. Villagers and a farm were visible, with gaps farther away.
+
+The backpack appeared after the menu check expired. The hotbar still held all three lapis and the control shard. No transfer evidence and no final registry comparison, so all twelve reviews are partial. There were no runtime errors or dropped or unresolved injections. The driver now waits for the selected item’s components to synchronize and uses the same bounded screen wait as the other custom inventories.
+
+Local-75 stopped after the player moved 0.63 blocks towards the next animal and remained out of reach. The driver now keeps walking until the animal moves and its walk cycle advances. In local-77 a block definition loader exceeded the existing execution limit during registry initialization in both realms. The watchdog is still in place. In local-79 a restored pause menu body called a method on ReportingContext missing from the engine table. The Save and Quit action failed. None of these runs count towards verification.
 
 ## Integration
 
