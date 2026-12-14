@@ -82,12 +82,27 @@
     };
   }
 
+  // Chromium IndexedDB stores Blob values >64 KiB out-of-band as raw files (~2x faster reads than inline LevelDB ArrayBuffers),
+  // while small <=64 KiB entries avoid per-file blob overhead when stored directly as ArrayBuffer.
+  var BLOB_THRESHOLD = 65536;
+
   function toStorablePayload(bytes) {
     if (bytes === undefined || bytes === null) { return bytes; }
     if (typeof Blob !== "undefined" && bytes instanceof Blob) { return bytes; }
-    if (bytes instanceof ArrayBuffer) { return bytes; }
+    var useBlob = typeof Blob !== "undefined";
+    if (bytes instanceof ArrayBuffer) {
+      return (useBlob && bytes.byteLength > BLOB_THRESHOLD) ? new Blob([bytes]) : bytes;
+    }
     if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView && ArrayBuffer.isView(bytes)) {
       var isSab = typeof SharedArrayBuffer !== "undefined" && bytes.buffer instanceof SharedArrayBuffer;
+      if (useBlob && bytes.byteLength > BLOB_THRESHOLD) {
+        if (!isSab) {
+          return new Blob([bytes]);
+        }
+        var sabCopy = new Uint8Array(bytes.byteLength);
+        sabCopy.set(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+        return new Blob([sabCopy]);
+      }
       if (!isSab && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
         return bytes.buffer;
       }

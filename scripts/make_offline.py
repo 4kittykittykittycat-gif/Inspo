@@ -2795,6 +2795,7 @@ window.__minecraftBootMain = async function (__ctx) {
 				var wantPanoBmp = !/[?&]nopanoramabitmap(?:[=&]|$)/.test(location.search);
 				assetsV2Promise = (async function () {
 					var limgData = limgReadyPromise ? await limgReadyPromise : null;
+					limgReadyPromise = null;
 					var limgExP = v2LimgWasm ? apLib.initLimg(v2LimgWasm) : Promise.resolve(null);
 					var limg5ExP = (v2Limg5Wasm && apLib.initLimg5) ? apLib.initLimg5(v2Limg5Wasm) : Promise.resolve(null);
 					var limg6ExP = (v2Limg6Wasm && apLib.initLimg6) ? apLib.initLimg6(v2Limg6Wasm) : Promise.resolve(null);
@@ -2806,6 +2807,7 @@ window.__minecraftBootMain = async function (__ctx) {
 						: Promise.resolve(null);
 					var exPair = await Promise.all([limgExP, limg5ExP, limg6ExP]);
 					var limgEx = exPair[0], limg5Ex = exPair[1], limg6Ex = exPair[2];
+					exPair = null;
 					var panoP = (limgData && limgData.panoBuf && (limgEx || limg5Ex || limg6Ex))
 						? unpackPanoLimgParallel(limgData.panoBuf, v2LimgWasm, v2Limg5Wasm, v2Limg6Wasm, wantPanoBmp, limgEx, limg5Ex, limg6Ex)
 						: Promise.resolve(null);
@@ -2825,6 +2827,7 @@ window.__minecraftBootMain = async function (__ctx) {
 					var extra = {};
 					var sideRes = await Promise.all([panoP, uhexP]);
 					var panoRes = sideRes[0], uRes = sideRes[1];
+					sideRes = null;
 					if (panoRes && panoRes.pngs) {
 						var pks0 = Object.keys(panoRes.pngs);
 						for (var pi0 = 0; pi0 < pks0.length; pi0++) { extra[pks0[pi0]] = panoRes.pngs[pks0[pi0]]; }
@@ -2839,15 +2842,16 @@ window.__minecraftBootMain = async function (__ctx) {
 			} else if (limgReadyPromise && apLib) {
 				uhexV2Promise = (async function () {
 					var limgData2 = await limgReadyPromise;
+					limgReadyPromise = null;
 					if (!limgData2 || !limgData2.uhexMcxc) { v2UhexWasm = null; jsAssetPackBytes = null; return null; }
 					var loaderMod2 = await limgData2.loaderSrc;
 					var uWasm2 = v2UhexWasm; v2UhexWasm = null;
 					var uRes2 = await unpackUhex03Parallel(limgData2.uhexMcxc, uWasm2, loaderMod2);
-					jsAssetPackBytes = null;
+					limgData2 = null; jsAssetPackBytes = null;
 					return uRes2;
 				})();
 			} else {
-				v2UhexWasm = null; jsAssetPackBytes = null;
+				limgReadyPromise = null; v2UhexWasm = null; jsAssetPackBytes = null;
 			}
 
 			if (!isAssetsV2 && rest && rest.pano_webp && rest.pano_webp.byteLength) {
@@ -3608,13 +3612,12 @@ window.__minecraftBootMain = async function (__ctx) {
 			};
 			var before = Promise.resolve(shell.beforeMain ? shell.beforeMain() : null).catch(function () {});
 			var teavm = (await Promise.all([TeaVM.wasmGC.load(module), before]))[0];
+			var rawV2Index = null;
 			if (assetsV2Promise) {
 				var v2Done = await assetsV2Promise;
 				assetsV2Promise = null;
 				assets = v2Done.assets;
-				parsedIndex = buildParsedAssetsIndex(v2Done.index);
-				window.__minecraftAssetsIndex = parsedIndex ? parsedIndex.obj : v2Done.index;
-				window.__minecraftParsedAssetsIndex = parsedIndex;
+				rawV2Index = v2Done.index;
 				if (v2Done.extra) { extraAssetParts = v2Done.extra; }
 				v2Done = null;
 			} else if (uhexV2Promise) {
@@ -3644,12 +3647,28 @@ window.__minecraftBootMain = async function (__ctx) {
 				if (exAssetKeys.length) {
 					var addBytes = 0;
 					for (var ai = 0; ai < exAssetKeys.length; ai++) { addBytes += extraAssetParts[exAssetKeys[ai]].byteLength; }
-					var mergedAssets = new Uint8Array(assets.byteLength + addBytes);
-					mergedAssets.set(assets, 0);
-					var writeOff = assets.byteLength;
-					var idxObj = parsedIndex ? parsedIndex.obj : (typeof window.__minecraftAssetsIndex === "string" ? JSON.parse(window.__minecraftAssetsIndex) : window.__minecraftAssetsIndex);
+					var baseLen = assets.byteLength;
+					var canGrowInPlace = assets.byteOffset === 0
+						&& baseLen === assets.buffer.byteLength
+						&& typeof assets.buffer.transfer === "function"
+						&& (!pendingOfflineCacheWrite || !pendingOfflineCacheWrite.rest || pendingOfflineCacheWrite.rest.buffer !== assets.buffer);
+					var mergedAssets;
+					if (canGrowInPlace) {
+						// Grow via ArrayBuffer.prototype.transfer so V8 frees/reallocs the old ~40 MB buffer synchronously.
+						mergedAssets = new Uint8Array(assets.buffer.transfer(baseLen + addBytes));
+					} else {
+						mergedAssets = new Uint8Array(baseLen + addBytes);
+						mergedAssets.set(assets, 0);
+					}
+					assets = null;
+					var writeOff = baseLen;
+					var idxObj = rawV2Index
+						? (typeof rawV2Index === "string" ? JSON.parse(rawV2Index) : rawV2Index)
+						: (parsedIndex ? parsedIndex.obj : (typeof window.__minecraftAssetsIndex === "string" ? JSON.parse(window.__minecraftAssetsIndex) : window.__minecraftAssetsIndex));
+					rawV2Index = null;
 					for (var aj = 0; aj < exAssetKeys.length; aj++) {
 						var ekName = exAssetKeys[aj], eBytes = extraAssetParts[ekName];
+						extraAssetParts[ekName] = null;
 						mergedAssets.set(eBytes, writeOff);
 						idxObj[ekName] = [writeOff, eBytes.byteLength];
 						writeOff += eBytes.byteLength;
@@ -3660,6 +3679,12 @@ window.__minecraftBootMain = async function (__ctx) {
 					window.__minecraftParsedAssetsIndex = parsedIndex;
 				}
 				extraAssetParts = null;
+			}
+			if (rawV2Index) {
+				parsedIndex = buildParsedAssetsIndex(rawV2Index);
+				window.__minecraftAssetsIndex = parsedIndex ? parsedIndex.obj : rawV2Index;
+				window.__minecraftParsedAssetsIndex = parsedIndex;
+				rawV2Index = null;
 			}
 			if (pendingOfflineCacheWrite && assets) {
 				window.__minecraftPendingAssetsCache = true;

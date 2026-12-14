@@ -970,6 +970,7 @@
 						var apLib = window.__minecraftAssetPack;
 						if (!apLib) { throw new Error("asset_pack.js did not load"); }
 						var packBuf = got[0], limgBuf = got[1], w4 = got[2], w6 = got[3];
+						got = null;
 						if (packBuf.byteLength < 24 || td.decode(packBuf.subarray(0, 8)) !== "AV2P01\0\0") {
 							throw new Error("Invalid AV2P01 pack");
 						}
@@ -990,30 +991,48 @@
 						var pngLimg = lPngL ? limgBuf.subarray(16 + lPano, 16 + lPano + lPngL) : null;
 						var exPair = await Promise.all([apLib.initLimg(w4), apLib.initLimg6(w6)]);
 						var limgEx = exPair[0], limg6Ex = exPair[1];
+						exPair = null;
 						var wantPanoBmp = !/[?&]nopanoramabitmap(?:[=&]|$)/.test(location.search);
 						var panoPromise = (panoLimg && panoLimg.byteLength)
 							? unpackPanoLimgParallel(panoLimg, w4, w6, wantPanoBmp, apLib, limgEx, limg6Ex)
 							: Promise.resolve(null);
+						w4 = w6 = null;
 						var av2Res = apLib.unpackAssetsV2({
 							indexBin: indexBin, pngp02: pngp02, pngLimg: pngLimg,
 							lang01: lang01, nonPng: nonPng, limgEx: limgEx, limg6Ex: limg6Ex
 						});
+						packBuf = limgBuf = pdv = ldv = indexBin = pngp02 = lang01 = nonPng = panoLimg = pngLimg = limgEx = limg6Ex = null;
 						var pRes = await panoPromise;
+						panoPromise = null;
 						var panoPngs = (pRes && pRes.pngs) ? pRes.pngs : null;
+						pRes = null;
 						var outAssets = av2Res.assets, outIndex = av2Res.index;
+						av2Res = null;
 						if (panoPngs) {
 							var pks = Object.keys(panoPngs), addB = 0;
 							for (var pi = 0; pi < pks.length; pi++) { addB += panoPngs[pks[pi]].byteLength; }
-							var merged = new Uint8Array(outAssets.byteLength + addB);
-							merged.set(outAssets, 0);
-							var wOff = outAssets.byteLength;
-							for (var pj = 0; pj < pks.length; pj++) {
-								var pk = pks[pj], pb = panoPngs[pk];
-								merged.set(pb, wOff);
-								outIndex[pk] = [wOff, pb.byteLength];
-								wOff += pb.byteLength;
+							if (addB > 0) {
+								var baseLen = outAssets.byteLength;
+								var merged;
+								if (outAssets.byteOffset === 0 && baseLen === outAssets.buffer.byteLength && typeof outAssets.buffer.transfer === "function") {
+									// Grow via ArrayBuffer.prototype.transfer so V8 frees/reallocs the old ~40 MB buffer synchronously.
+									merged = new Uint8Array(outAssets.buffer.transfer(baseLen + addB));
+								} else {
+									merged = new Uint8Array(baseLen + addB);
+									merged.set(outAssets, 0);
+								}
+								outAssets = null;
+								var wOff = baseLen;
+								for (var pj = 0; pj < pks.length; pj++) {
+									var pk = pks[pj], pb = panoPngs[pk];
+									panoPngs[pk] = null;
+									merged.set(pb, wOff);
+									outIndex[pk] = [wOff, pb.byteLength];
+									wOff += pb.byteLength;
+								}
+								outAssets = merged;
 							}
-							outAssets = merged;
+							panoPngs = null;
 						}
 						var parsedIdx = buildParsedAssetsIndex(outIndex);
 						var idxBytes = new TextEncoder().encode(JSON.stringify(outIndex));
