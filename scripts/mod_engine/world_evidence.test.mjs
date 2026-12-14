@@ -13,6 +13,20 @@ test("chunk status is a time series separate from generation and server assertio
         [[80,"MISSING",false,true],[160,"FULL",true,true],[240,"ENTITY_TICKING",true,false]]);
 });
 
+test("block-use events preserve direction and independent client and worker origins",()=>{
+    const event="WEBCRAFT_USE client minecraft:overworld 234 MAIN_HAND example:brick -1078 219 33 UP";
+    const client="144.5 [log] "+event;
+    const server="144.7 [info] {W} [JVM] "+event.replace("client","server");
+    const status="145.0 [log] {W} WEBCRAFT_TICKING minecraft:overworld -68 2 240 ENTITY_TICKING true false true";
+    const result=generatedWorld([client,server,status,"[CHAT] "+event,client.replace("client","server"),
+        server.replace("219","?"),client.replace("UP","null"),status.replace(/true$/,"1")]);
+    assert.equal(result.invalid.length,4);
+    assert.equal(result.ticking[0].clientLoaded,true);
+    assert.deepEqual(result.uses.map(({side})=>side),["client","server"]);
+    assert.deepEqual(result.uses[1],{side:"server",dimension:"minecraft:overworld",tick:234,
+        hand:"MAIN_HAND",item:"example:brick",at:[-1078,219,33],face:"UP"});
+});
+
 test("only valid server generation events contribute chunks and structure starts", () => {
     const prefix = "22.8 [log] {W} [INFO] minecraft - [STDOUT]: ";
     const chunk = "WEBCRAFT_CHUNK minecraft:overworld -4 5 test:woods 78 test:leaves";

@@ -1,10 +1,22 @@
-// Parse only emissions from the server worker, not chat, client logs or registry
-// listings. A valid start and placed blocks are separate kinds of evidence.
+// Generation data must come from the server worker. Block interactions are
+// recorded independently on both sides. A callback cannot prove placement.
 export function generatedWorld(lines) {
     const chunks = new Map(), starts = new Map(), piecesByStart = new Map(), links = new Map();
     const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
-    const invalid = [], ticking = [];
+    const invalid = [], ticking = [], uses = [];
     for (const line of lines) {
+        const action = line.match(/^\d+(?:\.\d+)? \[(?:log|info)\] (\{W\} )?(?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?WEBCRAFT_USE (.+)$/);
+        if (action) {
+            const fields = action[2].trim().split(/\s+/);
+            const [side,dimension,gameTime,hand,item,x,y,z,face] = fields;
+            const at = [x,y,z].map(Number), tick = Number(gameTime);
+            if (fields.length!==9 || side!==(action[1]?"server":"client") || !id.test(dimension) ||
+                    !id.test(item) || ![tick,...at].every(Number.isSafeInteger) || tick<0 ||
+                    !["MAIN_HAND","OFF_HAND"].includes(hand) ||
+                    !["UP","DOWN","NORTH","EAST","SOUTH","WEST"].includes(face)) invalid.push(line);
+            else uses.push({side,dimension,tick,hand,item,at,face});
+            continue;
+        }
         const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE|WEBCRAFT_LINKS|WEBCRAFT_TICKING) (.+)$/);
         if (!match) continue;
         const [dimension,cx,cz,key,...tail] = match[2].trim().split(/\s+/);
@@ -14,12 +26,13 @@ export function generatedWorld(lines) {
             continue;
         }
         if (match[1] === "WEBCRAFT_TICKING") {
-            const [status,entities,spectator]=tail;
+            const [status,entities,spectator,loaded]=tail;
             const tick=Number(key);
-            if (tail.length!==3 || !Number.isSafeInteger(tick) || tick<0 ||
+            if ((tail.length!==3 && tail.length!==4) || !Number.isSafeInteger(tick) || tick<0 ||
                 !["MISSING","INACCESSIBLE","FULL","BLOCK_TICKING","ENTITY_TICKING"].includes(status) ||
-                ![entities,spectator].every(v=>v==="true" || v==="false")) invalid.push(line);
-            else ticking.push({dimension,x,z,tick,status,entities:entities==="true",spectator:spectator==="true"});
+                !tail.slice(1).every(v=>v==="true" || v==="false")) invalid.push(line);
+            else ticking.push({dimension,x,z,tick,status,entities:entities==="true",spectator:spectator==="true",
+                ...(loaded===undefined?{}:{clientLoaded:loaded==="true"})});
             continue;
         }
         if (!id.test(key)) {
@@ -81,7 +94,7 @@ export function generatedWorld(lines) {
         biomes:[...new Set(generated.map(c => c.biome))].sort(),
         surfaces:[...new Set(generated.map(c => c.surface))].sort(),
         structures:[...starts.values()],
-        ticking,
+        ticking, uses,
         invalid
     };
 }

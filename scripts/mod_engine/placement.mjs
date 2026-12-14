@@ -1,8 +1,25 @@
 import {travelTarget, sampleTerrain, placementProbe} from "./travel.mjs";
 import {storageRoundTrip} from "./storage.mjs";
 import {travelLoaded} from "./visits.mjs";
+import {generatedWorld} from "./world_evidence.mjs";
 
-export async function testPlacement(driver,steps,blocks,biomes,storage) {
+export async function waitForTicking(driver,x,z,after) {
+	const {waitLog,log,worldMs,ev} = driver;
+	const dimension = await ev("EaglerMods.getState().dimension");
+	const cx = Math.floor(x/16), cz = Math.floor(z/16);
+	const end = Date.now()+worldMs;
+	while (Date.now()<end) {
+		const i = await waitLog(/\{W\} .*WEBCRAFT_TICKING /,end-Date.now(),"active destination",after);
+		after = i+1;
+		const [event] = generatedWorld([log[i]]).ticking;
+		if (event && event.dimension===dimension && event.x===cx && event.z===cz &&
+				event.status==="ENTITY_TICKING" && event.entities && !event.spectator && event.clientLoaded)
+			return event;
+	}
+	throw Error("No active destination chunk");
+}
+
+export async function testPlacement(driver,steps,blocks,biomes,storage,waitTicking=false) {
     const {ev,chat,ask,key,click,shot,waitEv,sleep,press,screen:SCREEN,phase,inWorld} = driver;
 	// Travel to a fresh chunk in this disposable world, wait for the
 	// client and server to agree on the position, then use real mouse input.
@@ -16,6 +33,7 @@ export async function testPlacement(driver,steps,blocks,biomes,storage) {
 	const travelStart = Date.now();
 	steps.destination = [x,y,z];
 	steps.loaded = await travelLoaded(driver,x,y,z,-90);
+	if (waitTicking) steps.ticking = await waitForTicking(driver,x,z,driver.log.length);
 	phase("travel", travelStart);
 	// Query generated terrain through the same public Java methods used
 	// by mods, then check a sample against the integrated server.
@@ -41,6 +59,9 @@ export async function testPlacement(driver,steps,blocks,biomes,storage) {
 	}
 	await chat(`/fill ${x-3} ${y-1} ${z-3} ${x+3} ${y-1} ${z+3} minecraft:smooth_stone`);
 	await chat(`/fill ${x-2} ${y} ${z-2} ${x+2} ${y+3} ${z+2} minecraft:air`);
+	if (!await ask("block "+[x,y-1,z+1].join(" ")+" minecraft:smooth_stone") ||
+			!await ask("block "+[x,y,z+1].join(" ")+" minecraft:air"))
+		throw Error("Server has no clear placement platform");
 	steps.block = blocks.has(steps.item) ? steps.item : "minecraft:oak_planks";
 	await chat("/item replace entity @s hotbar.0 with " + steps.block);
 	if (storage) {
@@ -67,9 +88,9 @@ export async function testPlacement(driver,steps,blocks,biomes,storage) {
 		return {yaw:p.yaw,pitch:p.pitch,slot:p.selectedHotbarSlot,item:p.mainHand};
 	})()`;
 	steps.hand = await ev(readHand);
-	await waitEv(`((hand) => hand.slot === 0 && hand.item === ${JSON.stringify(steps.block)})(${readHand})`,
-		15000, "placement item in selected slot");
-	steps.hand = await ev(readHand);
+	steps.hand = await waitEv(`((hand) => hand.slot === 0 && hand.item === ${JSON.stringify(steps.block)}
+			&& Math.abs(hand.pitch-60)<1 && hand)(${readHand})`,
+		60000, "placement item and client camera angle");
 	steps.serverHeld = await ask("items entity @s weapon.mainhand " + steps.block);
 	if (!steps.serverHeld) throw Error("Server selected item differs from the client");
 	const probe = `(${placementProbe})(${x},${y},${z+1})`;
@@ -78,14 +99,16 @@ export async function testPlacement(driver,steps,blocks,biomes,storage) {
 		const until = Date.now()+30000;
 		do {
 			steps[name] = await ev(probe);
-			if (steps[name].target?.join(",") === expected) return;
+			if (steps[name].target?.join(",") === expected && (height!==y-1 || steps[name].face==="UP")) return;
 			await sleep(500);
 		} while (Date.now() < until);
 		throw Error("Crosshair did not reach " + expected);
 	};
 	await waitForHit(y-1,"placementHit");
+	const eventStart = driver.log.length;
 	await press("right",90);
 	steps.placed = await ask(`block ${x} ${y} ${z+1} ${steps.block}`);
+	steps.placementEvents = generatedWorld(driver.log.slice(eventStart)).uses;
 	await key("9","Digit9",57);
 	if (steps.placed) {
 		const start = Date.now();

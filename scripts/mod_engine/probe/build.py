@@ -21,7 +21,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="world-probe-") as tmp:
         root = Path(tmp)
         with zipfile.ZipFile(args.fabric_api) as api:
-            for module in ("fabric-api-base", "fabric-lifecycle-events-v1"):
+            for module in ("fabric-api-base", "fabric-lifecycle-events-v1", "fabric-events-interaction-v0"):
                 [entry] = [k for k in api.namelist() if k.startswith("META-INF/jars/" + module + "-") and k.endswith(".jar")]
                 (root / (module + ".jar")).write_bytes(api.read(entry))
         cp = os.pathsep.join(map(str, [args.jar, args.libraries / "*", args.fabric_loader, root / "*"]))

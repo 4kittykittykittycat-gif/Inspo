@@ -3,11 +3,13 @@ package webcraft.test;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -20,6 +22,14 @@ public final class WorldProbe implements ModInitializer {
     public void onInitialize() {
         ServerChunkEvents.CHUNK_GENERATE.register(WorldProbe::generated);
         ServerTickEvents.END_LEVEL_TICK.register(WorldProbe::time);
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            var pos = hit.getBlockPos();
+            var item = BuiltInRegistries.ITEM.getKey(player.getItemInHand(hand).getItem());
+            System.out.println("WEBCRAFT_USE " + (level.isClientSide() ? "client" : "server") + " "
+                + level.dimension().identifier() + " " + level.getGameTime() + " " + hand.name() + " " + item
+                + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + hit.getDirection().name());
+            return InteractionResult.PASS;
+        });
     }
 
     private static void time(ServerLevel level) {
@@ -35,7 +45,8 @@ public final class WorldProbe implements ModInitializer {
         var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
         System.out.println("WEBCRAFT_TICKING " + level.dimension().identifier() + " " + pos.x() + " " + pos.z()
             + " " + tick + " " + (chunk == null ? "MISSING" : chunk.getFullStatus().name())
-            + " " + level.areEntitiesLoaded(pos.pack()) + " " + player.isSpectator());
+            + " " + level.areEntitiesLoaded(pos.pack()) + " " + player.isSpectator()
+            + " " + player.connection.hasClientLoaded());
     }
 
     private static void generated(ServerLevel level, LevelChunk chunk) {

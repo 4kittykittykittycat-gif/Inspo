@@ -94,6 +94,10 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build v
 
 `--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
 
+Observer 1.5 also records Fabric block use callbacks, then returns PASS so that normal processing continues. The `generated.uses` array separates client and server events by process, item, hand, position and face. Callbacks only describe the attempt. A server block check and a rendered view are still required. The player chunk status includes a separate client load acknowledgement.
+
+For slow travel, add `--play --wait-ticking` to a run with observer 1.5 or later. This requires a fresh server observation after arrival with the right dimension, an entity-ticking player chunk, loaded entities and an acknowledged, non-spectator player before checking placement. Bare `--play` still works without the observer. Both modes check the platform, camera angle, hotbar slot and top face of the target before clicking.
+
 ### Travel between placed blocks
 
 Pass `--route build/route.json` for a block that opens a name editor on placement and lists named destinations on use. A test case for the Exploration pack follows.

@@ -55,13 +55,15 @@ export function placementProbe(x,y,z,r = globalThis.__minecraftEngineSite.engine
     const client = r.invokeStatic(mc, "getInstance", "()L" + mc + ";", []);
     const hit = r.getField(client, mc, "hitResult", "Lnet/minecraft/world/phys/HitResult;");
     const call = (obj, method, desc, args = []) => r.invokeVirtual(obj,method,desc,args);
-    let target = null;
+    let target = null,face = null;
     if (hit && r.isInstanceOf(hit,"net/minecraft/world/phys/BlockHitResult")) {
         // A miss also has a BlockHitResult and a position.
         const type = call(hit,"getType","()Lnet/minecraft/world/phys/HitResult$Type;");
         if (String(call(type,"name","()Ljava/lang/String;")) === "BLOCK") {
             const pos = call(hit,"getBlockPos","()" + blockPos);
             target = ["getX","getY","getZ"].map(method => call(pos,method,"()I"));
+            const direction = call(hit,"getDirection","()Lnet/minecraft/core/Direction;");
+            face = String(call(direction,"name","()Ljava/lang/String;"));
         }
     }
     const renderer = r.getField(client,mc,"levelRenderer","Lnet/minecraft/client/renderer/LevelRenderer;");
@@ -70,5 +72,5 @@ export function placementProbe(x,y,z,r = globalThis.__minecraftEngineSite.engine
     const section = area && call(area,"getRenderSectionAt","(" + blockPos + ")Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;",[point]);
     const mesh = section && call(section,"getSectionMesh","()Lnet/minecraft/client/renderer/chunk/SectionMesh;");
     const layers = !!mesh && !!r.invokeInterface(mesh,"net/minecraft/client/renderer/chunk/SectionMesh","hasRenderableLayers","()Z",[]);
-    return {target, layers};
+    return {target, face, layers};
 }

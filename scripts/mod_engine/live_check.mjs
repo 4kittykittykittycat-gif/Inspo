@@ -57,6 +57,8 @@ const requestedItem = opt("item", "");
 if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
+const waitTicking = args.includes("--wait-ticking");
+if (waitTicking && (!worldProbe || !play)) throw Error("--wait-ticking needs --world-probe and --play");
 const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
@@ -122,7 +124,7 @@ result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,frames:frames || undefined,uses:uses.length ? uses : undefined,
-    entities:entities.length ? entities : undefined,route,
+    entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
     scenario:scenario?.sha256,templates:templates?.check};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
@@ -485,7 +487,7 @@ try {
 				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={})),
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
-				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage))
+				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage,waitTicking))
 			});
 		}
 		phase("interactions", t);

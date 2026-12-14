@@ -2,6 +2,25 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {travelTarget, sampleTerrain, placementProbe} from "./travel.mjs";
+import {waitForTicking} from "./placement.mjs";
+
+test("remote input waits for a fresh active player chunk on the correct side and dimension",async ()=>{
+    const prefix="10.1 [log] {W} WEBCRAFT_TICKING minecraft:overworld -68 -118 ";
+    const valid=prefix+"1200 ENTITY_TICKING true false true";
+    const log=[valid,valid.replace("overworld","the_end"),valid.replace("-68","-67"),
+        valid.replace("ENTITY_TICKING","FULL"),valid.replace("true false true","true true true"),
+        valid.replace("true false true","false false true"),valid.replace("true false true","true false false"),
+        valid.replace("1200","1400")];
+    const driver={log,ev:async()=>"minecraft:overworld",worldMs:5000,
+        waitLog:async(re,ms,label,i)=>{
+            if (!log[i]) throw Error("No emitted status");
+            assert.ok(re.test(log[i]));
+            return i;
+        }};
+    const outcome=await waitForTicking(driver,-1078,-1888,1);
+    assert.equal(outcome.tick,1400);
+    await assert.rejects(waitForTicking(driver,-1078,-1888,log.length),/No emitted status/);
+});
 
 test("travel, arrival and placement reference the same block across zero", () => {
     for (const x of [-812,-1,0,807]) for (const z of [-919,-1,0,1000]) {
@@ -47,7 +66,7 @@ test("sampling never treats an absent client chunk as a biome", () => {
 });
 
 test("a miss is not a block hit, and an empty section is not rendered", () => {
-    const hit = {getType:{name:"MISS"}, getBlockPos:{getX:-1,getY:219,getZ:18}};
+    const hit = {getType:{name:"MISS"}, getBlockPos:{getX:-1,getY:219,getZ:18},getDirection:{name:"UP"}};
     const mesh = {hasRenderableLayers:false};
     const renderer = {viewArea:{getRenderSectionAt:{getSectionMesh:mesh}}};
     const rt = {
@@ -59,9 +78,11 @@ test("a miss is not a block hit, and an empty section is not rendered", () => {
     };
     const inspect = () => runInNewContext(`(${placementProbe})(-1,219,18,rt)`,{rt});
     assert.equal(inspect().target,null);
+    assert.equal(inspect().face,null);
     assert.equal(inspect().layers,false);
     hit.getType.name = "BLOCK";
     mesh.hasRenderableLayers = true;
     assert.deepEqual([...inspect().target],[-1,219,18]);
+    assert.equal(inspect().face,"UP");
     assert.equal(inspect().layers,true);
 });
