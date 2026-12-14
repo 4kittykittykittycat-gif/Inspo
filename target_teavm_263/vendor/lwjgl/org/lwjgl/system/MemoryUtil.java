@@ -12,7 +12,6 @@ import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 import java.nio.ShortBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import org.lwjgl.PointerBuffer;
 import org.teavm.classlib.PlatformDetector;
@@ -40,6 +39,286 @@ public final class MemoryUtil {
 		}
 	}
 
+	/**
+	 * Zero-boxing open-addressed primitive {@code long -> int} hash table (linear probing, power-of-2
+	 * capacity, empty={@code 0L}, tombstone={@code -1L}, rehash/compact at load &gt; 60%).
+	 */
+	static final class LongIntMap {
+		static final long EMPTY = 0L;
+		static final long TOMBSTONE = -1L;
+
+		long[] keys;
+		int[] vals;
+		int mask;
+		int size;
+		int used;
+		int threshold;
+
+		LongIntMap(int initialCapacity) {
+			int cap = 16;
+			while (cap < initialCapacity) {
+				cap <<= 1;
+			}
+			this.keys = new long[cap];
+			this.vals = new int[cap];
+			this.mask = cap - 1;
+			this.threshold = (cap * 3) / 5;
+		}
+
+		static int hash(long key) {
+			int h = (int) (key ^ (key >>> 32));
+			h ^= (h >>> 16);
+			h *= 0x7feb352d;
+			h ^= (h >>> 15);
+			return h;
+		}
+
+		int size() {
+			return size;
+		}
+
+		void put(long key, int val) {
+			if (used >= threshold) {
+				rehash(size * 2 >= keys.length ? (keys.length << 1) : keys.length);
+			}
+			long[] ks = this.keys;
+			int m = this.mask;
+			int idx = hash(key) & m;
+			int firstTomb = -1;
+			while (true) {
+				long k = ks[idx];
+				if (k == EMPTY) {
+					int target = firstTomb >= 0 ? firstTomb : idx;
+					ks[target] = key;
+					this.vals[target] = val;
+					this.size++;
+					if (firstTomb < 0) {
+						this.used++;
+					}
+					return;
+				}
+				if (k == key) {
+					this.vals[idx] = val;
+					return;
+				}
+				if (k == TOMBSTONE && firstTomb < 0) {
+					firstTomb = idx;
+				}
+				idx = (idx + 1) & m;
+			}
+		}
+
+		int get(long key) {
+			if (size == 0) {
+				return -1;
+			}
+			long[] ks = this.keys;
+			int m = this.mask;
+			int idx = hash(key) & m;
+			while (true) {
+				long k = ks[idx];
+				if (k == EMPTY) {
+					return -1;
+				}
+				if (k == key) {
+					return this.vals[idx];
+				}
+				idx = (idx + 1) & m;
+			}
+		}
+
+		int remove(long key) {
+			if (size == 0) {
+				return -1;
+			}
+			long[] ks = this.keys;
+			int m = this.mask;
+			int idx = hash(key) & m;
+			while (true) {
+				long k = ks[idx];
+				if (k == EMPTY) {
+					return -1;
+				}
+				if (k == key) {
+					int old = this.vals[idx];
+					ks[idx] = TOMBSTONE;
+					this.size--;
+					return old;
+				}
+				idx = (idx + 1) & m;
+			}
+		}
+
+		int copyEncodedValues(long[] dst, int offset) {
+			long[] ks = this.keys;
+			int[] vs = this.vals;
+			int k = offset;
+			for (int i = 0, n = ks.length; i < n; i++) {
+				long key = ks[i];
+				if (key != EMPTY && key != TOMBSTONE) {
+					dst[k++] = (long) vs[i] << 1;
+				}
+			}
+			return k;
+		}
+
+		private void rehash(int newCap) {
+			long[] oldK = this.keys;
+			int[] oldV = this.vals;
+			long[] newK = new long[newCap];
+			int[] newV = new int[newCap];
+			int m = newCap - 1;
+			int live = 0;
+			for (int i = 0, n = oldK.length; i < n; i++) {
+				long k = oldK[i];
+				if (k != EMPTY && k != TOMBSTONE) {
+					int idx = hash(k) & m;
+					while (newK[idx] != EMPTY) {
+						idx = (idx + 1) & m;
+					}
+					newK[idx] = k;
+					newV[idx] = oldV[i];
+					live++;
+				}
+			}
+			this.keys = newK;
+			this.vals = newV;
+			this.mask = m;
+			this.size = live;
+			this.used = live;
+			this.threshold = (newCap * 3) / 5;
+		}
+	}
+
+	/**
+	 * Zero-boxing open-addressed primitive {@code long -> long} hash table for aligned allocations.
+	 */
+	static final class LongLongMap {
+		static final long EMPTY = 0L;
+		static final long TOMBSTONE = -1L;
+
+		long[] keys;
+		long[] vals;
+		int mask;
+		int size;
+		int used;
+		int threshold;
+
+		LongLongMap(int initialCapacity) {
+			int cap = 16;
+			while (cap < initialCapacity) {
+				cap <<= 1;
+			}
+			this.keys = new long[cap];
+			this.vals = new long[cap];
+			this.mask = cap - 1;
+			this.threshold = (cap * 3) / 5;
+		}
+
+		int size() {
+			return size;
+		}
+
+		void put(long key, long val) {
+			if (used >= threshold) {
+				rehash(size * 2 >= keys.length ? (keys.length << 1) : keys.length);
+			}
+			long[] ks = this.keys;
+			int m = this.mask;
+			int idx = LongIntMap.hash(key) & m;
+			int firstTomb = -1;
+			while (true) {
+				long k = ks[idx];
+				if (k == EMPTY) {
+					int target = firstTomb >= 0 ? firstTomb : idx;
+					ks[target] = key;
+					this.vals[target] = val;
+					this.size++;
+					if (firstTomb < 0) {
+						this.used++;
+					}
+					return;
+				}
+				if (k == key) {
+					this.vals[idx] = val;
+					return;
+				}
+				if (k == TOMBSTONE && firstTomb < 0) {
+					firstTomb = idx;
+				}
+				idx = (idx + 1) & m;
+			}
+		}
+
+		boolean containsKey(long key) {
+			if (size == 0) {
+				return false;
+			}
+			long[] ks = this.keys;
+			int m = this.mask;
+			int idx = LongIntMap.hash(key) & m;
+			while (true) {
+				long k = ks[idx];
+				if (k == EMPTY) {
+					return false;
+				}
+				if (k == key) {
+					return true;
+				}
+				idx = (idx + 1) & m;
+			}
+		}
+
+		long remove(long key) {
+			if (size == 0) {
+				return 0L;
+			}
+			long[] ks = this.keys;
+			int m = this.mask;
+			int idx = LongIntMap.hash(key) & m;
+			while (true) {
+				long k = ks[idx];
+				if (k == EMPTY) {
+					return 0L;
+				}
+				if (k == key) {
+					long old = this.vals[idx];
+					ks[idx] = TOMBSTONE;
+					this.size--;
+					return old;
+				}
+				idx = (idx + 1) & m;
+			}
+		}
+
+		private void rehash(int newCap) {
+			long[] oldK = this.keys;
+			long[] oldV = this.vals;
+			long[] newK = new long[newCap];
+			long[] newV = new long[newCap];
+			int m = newCap - 1;
+			int live = 0;
+			for (int i = 0, n = oldK.length; i < n; i++) {
+				long k = oldK[i];
+				if (k != EMPTY && k != TOMBSTONE) {
+					int idx = LongIntMap.hash(k) & m;
+					while (newK[idx] != EMPTY) {
+						idx = (idx + 1) & m;
+					}
+					newK[idx] = k;
+					newV[idx] = oldV[i];
+					live++;
+				}
+			}
+			this.keys = newK;
+			this.vals = newV;
+			this.mask = m;
+			this.size = live;
+			this.used = live;
+			this.threshold = (newCap * 3) / 5;
+		}
+	}
+
 	private static long nextAddress = LINEAR ? FOREIGN_BASE : 0x100000L;
 	private static final IdentityHashMap<byte[], Block> byArray = new IdentityHashMap<>();
 	private static final IdentityHashMap<Buffer, long[]> typed = new IdentityHashMap<>();
@@ -49,9 +328,9 @@ public final class MemoryUtil {
 	private static int blockCount;
 	private static Block lastResolved;
 
-	private static final HashMap<Long, Integer> linearSizes = new HashMap<>();
+	static final LongIntMap linearSizes = new LongIntMap(256);
 	private static long linearLiveBytes;
-	private static final HashMap<Long, Long> alignedBases = new HashMap<>();
+	static final LongLongMap alignedBases = new LongLongMap(16);
 
 	private MemoryUtil() {
 	}
@@ -180,14 +459,12 @@ public final class MemoryUtil {
 			Block block = blockAt[i];
 			sizes[k++] = ((long) block.size << 1) | (block.foreign ? 1L : 0L);
 		}
-		for (Integer size : linearSizes.values()) {
-			sizes[k++] = (long) size << 1;
-		}
-		java.util.Arrays.sort(sizes);
-		int take = Math.min(n, sizes.length);
+		k = linearSizes.copyEncodedValues(sizes, k);
+		java.util.Arrays.sort(sizes, 0, k);
+		int take = Math.min(n, k);
 		long[] out = new long[take];
 		for (int j = 0; j < take; j++) {
-			out[j] = sizes[sizes.length - 1 - j];
+			out[j] = sizes[k - 1 - j];
 		}
 		return out;
 	}
@@ -260,6 +537,14 @@ public final class MemoryUtil {
 		return ((ByteBuffer) ByteBuffer.wrap(block.array, offset, capacity).slice()).order(ByteOrder.LITTLE_ENDIAN);
 	}
 
+	/**
+	 * Retargets an existing writable linear-memory {@link ByteBuffer} view in-place to
+	 * {@code [address, address + capacity)} without allocating a new wrapper object.
+	 */
+	public static boolean memRetargetByteBuffer(ByteBuffer buffer, long address, int capacity) {
+		return buffer != null && linear(address) && LinearMemory.retarget(buffer, (int) address, capacity);
+	}
+
 	public static IntBuffer memIntBuffer(long address, int capacity) {
 		IntBuffer view = memByteBuffer(address, capacity * 4).asIntBuffer();
 		if (!linear(address)) {
@@ -301,14 +586,20 @@ public final class MemoryUtil {
 		if (offset < 0 || length < 0 || offset > buffer.remaining() - length) {
 			throw new IndexOutOfBoundsException("MemoryUtil: slice outside remaining buffer");
 		}
-		ByteBuffer duplicate = buffer.duplicate();
 		int base = buffer.position();
-		((Buffer) duplicate).position(base + offset);
-		((Buffer) duplicate).limit(base + offset + length);
 		if (buffer == sliceWatch) {
 			sliceLo = Math.min(sliceLo, base + offset);
 			sliceHi = Math.max(sliceHi, base + offset + length);
 		}
+		if (LINEAR && !buffer.hasArray() && !buffer.isReadOnly()) {
+			long addr = LinearMemory.address(buffer);
+			if (addr >= 0L) {
+				return LinearMemory.wrap((int) (addr + offset), length);
+			}
+		}
+		ByteBuffer duplicate = buffer.duplicate();
+		((Buffer) duplicate).position(base + offset);
+		((Buffer) duplicate).limit(base + offset + length);
 		return ((ByteBuffer) duplicate.slice()).order(ByteOrder.LITTLE_ENDIAN);
 	}
 
@@ -371,15 +662,63 @@ public final class MemoryUtil {
 
 	public static void copyOut(long src, byte[] dst, int dstOff, int length) {
 		Address a = at(src);
-		for (int i = 0; i < length; i++) {
+		int i = 0;
+		while (i + 8 <= length) {
+			long v = a.add(i).getLong();
+			int p = dstOff + i;
+			dst[p] = (byte) v;
+			dst[p + 1] = (byte) (v >>> 8);
+			dst[p + 2] = (byte) (v >>> 16);
+			dst[p + 3] = (byte) (v >>> 24);
+			dst[p + 4] = (byte) (v >>> 32);
+			dst[p + 5] = (byte) (v >>> 40);
+			dst[p + 6] = (byte) (v >>> 48);
+			dst[p + 7] = (byte) (v >>> 56);
+			i += 8;
+		}
+		if (i + 4 <= length) {
+			int v = a.add(i).getInt();
+			int p = dstOff + i;
+			dst[p] = (byte) v;
+			dst[p + 1] = (byte) (v >>> 8);
+			dst[p + 2] = (byte) (v >>> 16);
+			dst[p + 3] = (byte) (v >>> 24);
+			i += 4;
+		}
+		while (i < length) {
 			dst[dstOff + i] = a.add(i).getByte();
+			i++;
 		}
 	}
 
 	public static void copyIn(byte[] src, int srcOff, long dst, int length) {
 		Address a = at(dst);
-		for (int i = 0; i < length; i++) {
+		int i = 0;
+		while (i + 8 <= length) {
+			int p = srcOff + i;
+			long v = (src[p] & 0xFFL)
+				| ((src[p + 1] & 0xFFL) << 8)
+				| ((src[p + 2] & 0xFFL) << 16)
+				| ((src[p + 3] & 0xFFL) << 24)
+				| ((src[p + 4] & 0xFFL) << 32)
+				| ((src[p + 5] & 0xFFL) << 40)
+				| ((src[p + 6] & 0xFFL) << 48)
+				| ((src[p + 7] & 0xFFL) << 56);
+			a.add(i).putLong(v);
+			i += 8;
+		}
+		if (i + 4 <= length) {
+			int p = srcOff + i;
+			int v = (src[p] & 0xFF)
+				| ((src[p + 1] & 0xFF) << 8)
+				| ((src[p + 2] & 0xFF) << 16)
+				| ((src[p + 3] & 0xFF) << 24);
+			a.add(i).putInt(v);
+			i += 4;
+		}
+		while (i < length) {
 			a.add(i).putByte(src[srcOff + i]);
+			i++;
 		}
 	}
 
@@ -682,8 +1021,8 @@ public final class MemoryUtil {
 
 	private static void free(long address) {
 		if (linear(address)) {
-			Integer size = linearSizes.remove(address);
-			if (size != null) {
+			int size = linearSizes.remove(address);
+			if (size >= 0) {
 				linearLiveBytes -= size;
 				Heap.release(at(address));
 			}
@@ -797,8 +1136,8 @@ public final class MemoryUtil {
 	}
 
 	public static void nmemAlignedFree(long address) {
-		Long raw = alignedBases.remove(address);
-		if (raw != null) nmemFree(raw);
+		long raw = alignedBases.remove(address);
+		if (raw != NULL) nmemFree(raw);
 	}
 
 	public static long nmemRealloc(long ptr, long size) {
@@ -842,8 +1181,8 @@ public final class MemoryUtil {
 				return nmemAlloc(size);
 			}
 			if (linear(ptr)) {
-				Integer old = linearSizes.get(ptr);
-				if (old == null) {
+				int old = linearSizes.get(ptr);
+				if (old < 0) {
 					throw new IllegalStateException("MemoryUtil shim: realloc of 0x" + Long.toHexString(ptr) + ", which is not a live allocation");
 				}
 				long fresh = nmemAlloc(size);
@@ -1392,18 +1731,40 @@ public final class MemoryUtil {
 	}
 
 	public static void memCopy(byte[] src, long dst) {
+		if (linear(dst)) {
+			copyIn(src, 0, dst, src.length);
+			return;
+		}
 		memByteBuffer(dst, src.length).put(src);
 	}
 
 	public static void memCopy(byte[] src, long dst, int offset, int size) {
+		if (linear(dst)) {
+			if (offset < 0 || size < 0 || offset > src.length - size) {
+				throw new IndexOutOfBoundsException();
+			}
+			copyIn(src, offset, dst, size);
+			return;
+		}
 		memByteBuffer(dst, size).put(src, offset, size);
 	}
 
 	public static void memCopy(long src, byte[] dst) {
+		if (linear(src)) {
+			copyOut(src, dst, 0, dst.length);
+			return;
+		}
 		memByteBuffer(src, dst.length).get(dst);
 	}
 
 	public static void memCopy(long src, byte[] dst, int offset, int size) {
+		if (linear(src)) {
+			if (offset < 0 || size < 0 || offset > dst.length - size) {
+				throw new IndexOutOfBoundsException();
+			}
+			copyOut(src, dst, offset, size);
+			return;
+		}
 		memByteBuffer(src, size).get(dst, offset, size);
 	}
 
