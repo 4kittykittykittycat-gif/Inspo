@@ -14,7 +14,8 @@
         "Fixed modded items and block states changing between the inventory and the world",
         "Reduced startup memory by deferring Java method signature parsing",
         "Reduced class loading time for mods that change access to game methods",
-        "Reduced mod engine downloads by sharing repeated Java class data"
+        "Reduced mod engine downloads by sharing repeated Java class data",
+        "Fixed the order Java initializes parent classes when loading modded animals"
       ]
     },
     {

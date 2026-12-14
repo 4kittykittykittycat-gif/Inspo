@@ -1925,6 +1925,24 @@ public final class EngineWeaver {
         }
     }
 
+    // A translated subclass may initialize before any compiled constructor
+    // or field access. Invoke the same one-time initializer used by Wasm.
+    // TeaVM supplies this method on java.lang.Class. Referencing TClass
+    // directly from application code would miss the classlib intrinsics.
+    void classInitializer() throws IOException {
+        String name = PKG + "ClassInitExports";
+        ClassWriter cw = start(name, OBJ);
+        generate(cw, Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "x_initializeClass", "(" + LJSO + ")V", mv -> {
+            mv.visitVarInsn(Opcodes.ALOAD, 0);
+            mv.visitMethodInsn(Opcodes.INVOKESTATIC, REF, "in", "(" + LJSO + ")" + LOBJ, false);
+            mv.visitTypeInsn(Opcodes.CHECKCAST, CLASS);
+            mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, CLASS, "initialize", "()V", false);
+            mv.visitInsn(Opcodes.RETURN);
+        });
+        tableNames.add(name);
+        write(name, cw);
+    }
+
     // Table description for JavaScript.
 
     final Map<String, Integer> strings = new LinkedHashMap<>();
@@ -2089,6 +2107,7 @@ public final class EngineWeaver {
         tables();
         allocations();
         literals();
+        classInitializer();
         fallbacks();
         imports();
         made();

@@ -375,7 +375,15 @@ Component polls now share a single world deadline. Losing the reply to any serve
 
 Local-63 reached the network terminal and picked up seven amethyst shards. It could not deposit them. The crosshair hit the top of the floor and placed the terminal flat. Its backing neighbor was stone. The driver now holds Shift, checks the side of the connector under the crosshair and right-clicks it. An unexpected face fails before placement.
 
-Local-64 also reached the village. The start, one of 25 nearby terrain samples and six path blocks were confirmed. All 24 samples of the meeting point were still in an unavailable client chunk when the driver moved on. The template reader now checks pending pieces together under a single deadline. It still requires three distinct positions, two block types and independent server confirmations. All 27 focused tests passed. Neither run earns credit.
+Local-64 also reached the village. The start, one of 25 nearby terrain samples and six path blocks were confirmed. All 25 samples of the meeting point were still in an unavailable client chunk when the driver moved on. The template reader now checks pending pieces together under a single deadline. It still requires three distinct positions, two block types and independent server confirmations. All 27 focused tests passed. Neither run earns credit.
+
+### Initialization across the JavaScript and Wasm boundary
+
+The local-55 registration trace showed a translated subclass allocating synchronized fields before its compiled parents had run. Site 26 exposes the compiler's one-time Class initializer through a generated `x_initializeClass` export. The translator initializes compiled ancestors before running a translated child, including parents with no static field to read. It traverses default-bearing superinterfaces in declaration order, keeps passive class lookup passive and remembers failed initialization. Older Wasm builds still use an active field read when available.
+
+Six initialization tests cover parent order, shared interface ancestors, a parent with no fields, failure propagation and the older engine path. The bytecode check and the export inspection passed. Wasm SHA-256 is `5aeca204bf0598a0f2fcbb7109341aebd40fc212ae19f876a9c0f4b306e13433`. All 131 Node tests and the full validation set passed on this staged combination. With the legacy class pack, direct and fiber JDK comparisons still had the single character name deviation.
+
+In local-57 the worker finished installing 43 modules in 143.2 seconds after starting the mod loader. It was still registering content when the page stopped it 180 seconds after worker creation. Four browser profiles and local validation shared four CPU cores. No entity result can be inferred from this run. The next test will run with less contention.
 
 ## Integration
 

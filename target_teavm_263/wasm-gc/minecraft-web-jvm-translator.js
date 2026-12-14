@@ -12481,7 +12481,7 @@ throw _mEx(_JL+"SecurityException","Access blocked for protected auth class: "+d
 if(!rt._classExists(internal)){
 throw _mEx(_JL+"ClassNotFoundException",dot);}
 if(init){
-rt.loadClass(internal);
+rt._ensureInitialized(rt._resolveClassNoInit(internal));
 }else{
 rt._resolveClassNoInit(internal);}
 return _gco(internal);}
@@ -27078,7 +27078,7 @@ if(isAuthHardHiddenClassName(internal,rt)){
 reportAuthBlock("reflect",internal,"Reflection.initialize");
 throw _mEx(_JL+"SecurityException","Access blocked for protected auth class: "+internal.replace(/\//g,"."));}
 const clsObj=rt._resolveClassNoInit(internal);
-if(clsObj&&(clsObj.initState===0||clsObj.initState===3)){
+if(clsObj&&(clsObj.initState===0||clsObj.initState===3||clsObj._eng!==undefined)){
 rt._ensureInitialized(clsObj);}}};
 const _refNewProxy=function(ifaceType,handler){
 if(!handler)throw _mEx(_NPE,"handler");
@@ -50948,7 +50948,11 @@ isAuthProtectedMember(cn,memberName){return isAuthProtectedMemberName(cn,memberN
 isAuthProtectedUrl(urlOrHost){return isAuthProtectedUrl(urlOrHost);},
 scrubAuthText(text){return scrubAuthText(text);},
 _ensureInitialized(cls){
-if(!cls||cls.initState===2||cls.initState===1){
+if(!cls||cls.initState===1)return;
+if(cls.initState===2){
+// An adopted class leaves its initializer with Wasm. It still has to
+// run before a translated subclass can register any static state.
+if(cls._eng!==undefined)this._engine.initialize(cls);
 return;}
 if(cls.initState===3){
 const ncdf=this.makeException(_JL+"NoClassDefFoundError","Could not initialize class "+String(cls.name||"").replace(/\//g,"."));
@@ -50957,30 +50961,31 @@ throw ncdf;}
 cls.initState=1;
 const savedSd=_CH.sd;
 try{
-if(cls.superName){
+if(!cls.isInterface&&cls.superName){
 const sup=this._resolveClassNoInit(cls.superName);
-if(sup&&sup!==cls){
-this._ensureInitialized(sup);}}
+if(sup&&sup!==cls)this._ensureInitialized(sup);}
 if(!cls.isInterface&&cls.interfaces&&cls.interfaces.length>0){
-const iQueue=cls.interfaces.slice();
-const iSeen=new Set();
-for(let qi=0;qi<iQueue.length;qi++){
-const iName=iQueue[qi];
-if(!iName||iSeen.has(iName))continue;
-iSeen.add(iName);
-const icls=this._resolveClassNoInit(iName);
-if(!icls)continue;
-if(icls.interfaces&&icls.interfaces.length>0){
-for(let k=0;k<icls.interfaces.length;k++)iQueue.push(icls.interfaces[k]);}
-if(icls.isInterface&&(icls.initState===0||icls.initState===3)&&icls.methodDefs){
-const mks=_OK(icls.methodDefs);
-let hasDef=false;
-for(let m=0;m<mks.length;m++){
-const md=icls.methodDefs[mks[m]];
+// JVMS 5.5 enumerates default-bearing superinterfaces depth first, in
+// declaration order, ancestors before descendants. A direct use of an
+// interface does not initialize any of its superinterfaces.
+const pending=cls.interfaces.slice().reverse(),seen=new Set();
+while(pending.length){
+const next=pending.pop();
+if(typeof next==="string"){
+if(seen.has(next))continue;
+seen.add(next);
+const it=this._resolveClassNoInit(next);
+if(!it||!it.isInterface)continue;
+pending.push(it);
+const parents=it.interfaces;
+if(parents)for(let i=parents.length-1;i>=0;i--)pending.push(parents[i]);
+continue;}
+if((next.initState===2&&next._eng===undefined)||!next.methodDefs)continue;
+for(const key of _OK(next.methodDefs)){
+const md=next.methodDefs[key];
 if(md&&md.name!=="<clinit>"&&(md.accessFlags&(ACC_ABSTRACT|ACC_STATIC|ACC_PRIVATE))===0){
-hasDef=true;
-break;}}
-if(hasDef)this._ensureInitialized(icls);}}}
+this._ensureInitialized(next);
+break;}}}}
 const clinitDef=cls.methodDefs&&cls.methodDefs["<clinit>()V"];
 if(clinitDef){
 let fn=cls.methods["<clinit>()V"];
@@ -74055,17 +74060,29 @@ mixins.held.push(key);
 log("kept here: "+key+", with "+n+" methods that read it");}
 /** Whether a value is JavaScript's own: not an object the engine made. */
 const isOurs=function(v){return v!=null&&typeof v==="object"&&(v.__e===undefined||v.__ev!==undefined);};
-/** Has the engine run the initializer of a class, by reading one of its static fields. */
+/** Force active use without invoking the initializer body a second time.
+    A class with no initializer of its own may still have a parent with one. */
 function makeReady(c){
-if(c._engReady===true)return;
+if(c._engReady===true||E===null||isJdk(c._eng))return;
 c._engReady=true;
+try{
+if(!c.isInterface&&c.superName&&classNo.has(c.superName)){
+rt._ensureInitialized(rt._resolveClassNoInit(c.superName));}
+if(typeof E.x_initializeClass==="function"){
+E.x_initializeClass(classRefOrNull(c.name));
+return;}
+// Older engines only expose active use through static fields.
 const ci=c._eng,F=CL[ci][6];
 for(let i=0;i<F.length;i+=4){
 if((F[i+2]&ACC_STATIC)===0)continue;
 const g=getterOf(fBase[ci]+(i>>2),engineKind(ST[F[i+1]]));
 if(g===null)continue;
-try{g.f(g.lo,null);}catch(x){throw fromThrow(x);}
-return;}}
+g.f(g.lo,null);
+return;}
+}catch(x){
+c.initState=3;
+c.initError=fromThrow(x);
+throw c.initError;}}
 /** Before a watched method runs: the classes it reads such fields of get ready, which is when a field is kept here
     and its readers change hands. Whoever did not change hands runs in the engine as before. */
 function ready(id){
@@ -75149,6 +75166,7 @@ if(opts.onLack)opts.onLack(n+from);
 else if(typeof console!=="undefined"&&console.warn)console.warn("[mods] The engine has no "+n+" for mods"+from);}
 return{
 lacking,lacks,
+initialize:makeReady,
 options:opts,classBytes,officialBytes,portOf,mixins,hasFile,generated,
 isTable,owns,resolve,compile,given,allocFor,sampleIs,arraySet,arrayPut,redirect,restoreCallers,replace,relayout,answer,drain,imports,
 /** The engine's own body of a method, to call as (rt, [self,] ...arguments), or null if it has none for calls from here. */

@@ -101,6 +101,23 @@ public final class WeaverCheck implements Opcodes {
         System.out.println("Nested, wide and restricted construction checks passed");
         if (args.length == 1) {
             try (ZipFile jar = new ZipFile(args[0])) {
+                ClassNode init = new ClassNode();
+                new ClassReader(jar.getInputStream(jar.getEntry(EngineWeaver.PKG + "ClassInitExports.class")))
+                    .accept(init, ClassReader.SKIP_FRAMES);
+                boolean initializes = false;
+                for (MethodNode m : init.methods) if (m.name.equals("x_initializeClass")) {
+                    verify(init.name, m);
+                    require(m.desc.equals("(" + EngineWeaver.LJSO + ")V"), "unexpected initialization signature");
+                    for (AbstractInsnNode insn : m.instructions) {
+                        if (insn instanceof MethodInsnNode call && call.name.equals("initialize")) {
+                            require(!initializes && call.owner.equals("java/lang/Class") &&
+                                call.getOpcode() == INVOKEVIRTUAL && call.desc.equals("()V"), "wrong initializer");
+                            initializes = true;
+                        }
+                    }
+                }
+                require(initializes, "missing class initialization export");
+                System.out.println("Engine class initialization data flow passed");
                 ClassNode client = new ClassNode();
                 new ClassReader(jar.getInputStream(jar.getEntry("net/minecraft/client/Minecraft.class")))
                     .accept(client, ClassReader.SKIP_FRAMES);
