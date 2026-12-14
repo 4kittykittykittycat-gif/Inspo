@@ -1,0 +1,331 @@
+{
+  "build": "local-155",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-155/gear.json": "74abb9d309784257174530a8890abd9082c1495221a1f7a1fe3f21dcdc0238d5",
+    "build/pack-local-155/gear.log": "2618805bd474e34e41ba6c488f22220c2b653e1ca5ceee05bad37707ad9c8cfe",
+    "build/pack-local-155/gear-interactions.cpuprofile": "bdb060dfdf5b78a625c94fe22544a384578b6d5a80e4e4d54b0d9652cf945013",
+    "build/pack-local-155/gear-interactions-methods.json": "d3f5c5100704e80b7bb5d3d9d6239281f65e3ace923515171725db6063425f73",
+    "build/pack-local-155/gear-recipe-1.jpg": "a373fe2de2afd5ba50ed7b24fe4458d07552880245dd4555ac9cd9725bdda9ca",
+    "build/pack-local-155/gear-crafted-1.jpg": "ef93e44ef31ab572c422b5881b4d4a4858026ca1359a20fd68ed07bced93e740",
+    "build/pack-local-155/gear-recipe-2.jpg": "bfc34973eca859a1ae3eb76f54d11806400558ec03055ad299f06e1ad55e3e5d",
+    "build/pack-local-155/gear-crafted-2.jpg": "dfa21f5ecb6eefc99ee78219b1c84dadf2af9b0ab57d126a8932d9adb3d845d9",
+    "build/pack-local-155/gear-recipe-3.jpg": "9e23e76691926f3f36ab6be64a5807afbd9a97952ad74a1a91cb36e31f1a3bcf",
+    "build/pack-local-155/gear-crafted-3.jpg": "1ee2d1621300568e08ffa90a3962f689b825c6e1464989cbdb97ea086d8b2ec5",
+    "build/pack-local-155/gear-recipe-4.jpg": "004547e5db37736a3ad334a2b9fb393502b3b5d6dbfbab6a4f4d7cadf1c6567e",
+    "build/pack-local-155/gear-crafted-4.jpg": "8a5e69830cd8242df9afd0c54f6a7b98efbc41cd0677ac5dad432b82effeb545",
+    "build/pack-local-155/gear-armor-before.jpg": "b256dd1acd22a593e3abda75e5eb976dce26095150e04f9ea1609654422ad747",
+    "build/pack-local-155/gear-armor-head.jpg": "5b3350b3195d65e9b668eb96b98c0718e7fe245048553369ff6e161e2d240d7b",
+    "build/pack-local-155/gear-armor-chest.jpg": "df01c70761f3f517eb2bde0bc62fba16c9b6a5b6e51875bec1f6a5b09e164f88",
+    "build/pack-local-155/gear-armor-legs.jpg": "389aeb8070745e1219d9d7cd03ba033ff5af6c300cc6e9374f210fccd5b9d363",
+    "build/pack-local-155/gear-armor-feet.jpg": "4002cd72e605ea4ef387bf2f7abaaf277c03d179dc096a026cde6a4e665ef05d",
+    "build/pack-local-155/gear-armor-restored.jpg": "4b9f29e796859b4ec1a6057e5458fde55708004d00c718a3871c37b2c15a5e19",
+    "build/pack-local-155/gear-armor-hud.jpg": "70b5f607e2c27555dc14129f499b0efed7f0c71e93c7971e91e996d081f09ec1",
+    "build/pack-local-155/gear-crop-1-planted.jpg": "10513939fb4f24c76d16b5c83038c3d3fc487835e78a8102016504142e56548d",
+    "build/pack-local-155/gear-crop-1-ripe.jpg": "14495677f36b2482e423391d0dd2b22923733f731b3d402f85418030fdc3ed7e",
+    "build/pack-local-155/gear-crop-1-replanted.jpg": "dc761c0dafbda9027676ac304b626dd0faa3ed8383d5c878847e52aa56a9f98f",
+    "build/pack-local-155/gear-crop-1-collected.jpg": "bf96ce77ee5b865980b0f8f0cf5dd0b9f9797e9492856adcf4ae0d8ac6a6272f",
+    "build/pack-local-155/gear-crop-2-planted.jpg": "66ba305689ecd3c7763951410ac948b5b746ccddcd46347204ecc7d7c27c6a76",
+    "build/pack-local-155/gear-crop-2-ripe.jpg": "ac33e136ae65586f075deb4a483761b66db581b68c66994e1f094b54bb3beeb9",
+    "build/pack-local-155/gear-crop-2-reopened.jpg": "c17aa394367980ceada4653e1b8805edcf7f161f10fb6f156263dbfea109a35d",
+    "build/pack-local-155/gear-crop-2-replanted.jpg": "05152b8f3cceffd3fd2ee807cd090f48a5af2740af732a2c7563e7dff12086d2",
+    "build/pack-local-155/gear-crop-2-collected.jpg": "365ba21522b90f93afa5a487d943100492ae231eb78c37a65eda3eb0552123af"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-155",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "ubesdelight:leaf_feast"
+        ],
+        "output": "ubesdelight:leaf_feast_cooked_rice_half",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          "ubesdelight:ube",
+          "minecraft:wheat",
+          "minecraft:wheat"
+        ],
+        "output": "ubesdelight:cookie_ube",
+        "count": 8,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          null,
+          "minecraft:bone"
+        ],
+        "output": "immersive_armors:bone_helmet",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      }
+    ],
+    "profileInteractions": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "canvas": true,
+    "crops": [
+      {
+        "soil": "minecraft:soul_sand",
+        "seed": "minecraft:nether_wart",
+        "block": "minecraft:nether_wart",
+        "produce": "minecraft:nether_wart",
+        "mature": 3,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": false
+      },
+      {
+        "soil": "minecraft:farmland",
+        "seed": "ubesdelight:garlic",
+        "block": "ubesdelight:garlic_crop",
+        "produce": "ubesdelight:garlic",
+        "mature": 7,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": true
+      }
+    ],
+    "armor": [
+      {
+        "slot": "head",
+        "item": "immersive_armors:bone_helmet",
+        "crafted": true
+      },
+      {
+        "slot": "chest",
+        "item": "advancednetherite:netherite_diamond_chestplate",
+        "crafted": false
+      },
+      {
+        "slot": "legs",
+        "item": "dragonloot:dragon_leggings",
+        "crafted": false
+      },
+      {
+        "slot": "feet",
+        "item": "minecraft:iron_boots",
+        "crafted": false
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The survival crafting grid converted a cabbage crate to nine cabbage. The player took all nine and also used cooked rice from this mod in a second mod's meal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ubes-delight": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The player made a cooked rice half leaf feast and eight ube cookies. Garlic grew from age zero to seven on farmland. After a second save the flowering crop was still at seven. Harvesting gave three garlic and left age zero.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "With random ticks off, empty-hand use replanted mature nether wart and garlic at age zero. The player collected one wart and three garlic. The harvest completion method ran during these interactions.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.completeHarvest"
+      ]
+    },
+    "universal-bone-meal": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The survival player grew nether wart from age zero to three with random ticks off. Four uses took the bone meal stack from 16 to 12, one item per action. The client accepted the growth particle packet and the server confirmed maturity before harvest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/universalbonemeal/common/handler/UseBoneMealHandler.onUseBoneMeal",
+        "fuzs/universalbonemeal/common/network/ClientboundGrowthParticlesMessage$1.accept"
+      ]
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The library dispatched cancellable interaction events and the harvest listener ran in the same profile. The player's empty-hand inputs replanted both ripe crops and produced collectible drops.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ]
+    },
+    "immersive-armors": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The player crafted a bone helmet from five bones, took it and equipped that exact output from slot 18. Armor increased from zero to one, the helmet appeared on the avatar and remained equipped on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "immersive_armors/client/OverlayRenderer.renderOverlay"
+      ]
+    },
+    "advanced-netherite": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The chest slot tooltip identified the Netherite-Diamond Chestplate and its nine armor points. Equipping it raised the server armor value from one to ten. It remained visible and equipped after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/autovw/advancednetherite/common/item/AdvancedArmorItem.appendHoverText"
+      ]
+    },
+    "dragonloot": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "Dragon Scale Leggings went into the leg slot and raised the server armor value from ten to nineteen. The leggings rendered on the inventory avatar and survived reopening with a total of 21 after iron boots.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The event factory and network payload handler ran during farming. The client tested the fertilizer target and processed the custom growth particle packet while the server applied growth and charged for every use.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory.invokeFast",
+        "fuzs/puzzleslib/fabric/impl/core/context/PayloadTypesContextFabricImpl.lambda$register$0",
+        "fuzs/universalbonemeal/common/network/ClientboundGrowthParticlesMessage$1.accept"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "During the reloads the client loaded configuration, looked up values and built config entries for the port's settings. The dependent fertilizer and armor systems ran with those settings across the survival session.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/config/ForgeConfigApiPortConfig.loadFrom",
+        "fuzs/forgeconfigapiport/fabric/impl/config/ForgeConfigApiPortConfig.getConfigValue",
+        "fuzs/forgeconfigapiport/fabric/impl/config/ModConfigValues.buildConfigEntry"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The client applied the registry sync packet, recalculated state IDs and entered play again after disconnects. All 40,775 state IDs agreed across the crafting, armor and farming tests.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/registry/sync/trackers/StateIdTracker.recalcStateMap",
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ]
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-155/gear.json",
+      "observation": "The client loaded its classes and ran the declared entrypoint. This pack did not open and change a configuration screen.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}
