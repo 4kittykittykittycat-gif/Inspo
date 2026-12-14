@@ -73726,6 +73726,20 @@ if(n<=18)fn.__direct=direct;
 else fn.__arrayDirect=fn;
 fn.__engine=true;
 return fn;}
+// A translated component can have no concrete array class in the engine.
+// Preserve Java's component type, partial stores, reuse and null terminator.
+function collectionArray(r,to,values){
+if(to==null)throw r.makeException(_NPE,null);
+const n=values.length,d=to.length<n?r._newObjectArray(typeOfArray(to),n):to;
+for(let i=0;i<n;i++)_CH.aastore(r,d,i,values[i]);
+if(d.length>n)_CH.aastore(r,d,n,null);
+return d;}
+function collectionStub(fn){
+return compiledFn(function(r,self,to){
+if(to==null||typeOfArray(to)===_OBJ||!r.isInstanceOf(self,_COL))return fn(r,self,to);
+// Ask the same implementation for its elements using a type the engine
+// can represent. Check each store against the caller's actual array here.
+return collectionArray(r,to,fn(r,self,r._newObjectArray(_OBJ,0)));});}
 const stubOf=new Map();
 function stub(id){
 let s=stubOf.get(id);
@@ -73734,6 +73748,9 @@ const m=methodOf(id);
 if((m.bits&1)===0)return null;
 const post=m.name==="<init>"&&classDef(m.ci)._engThrow?fillError:null;
 s=makeStub(entry(mShape[id],mSlot[id]),mSlot[id]&255,m.params,m.ret,(m.access&ACC_STATIC)!==0,m.access,post);
+if(m.name==="toArray"&&m.desc==="([Ljava/lang/Object;)[Ljava/lang/Object;"&&(m.access&ACC_STATIC)===0){
+s=collectionStub(s.__direct);
+s.__engine=true;}
 s.__engineId=id;
 stubOf.set(id,s);}
 return s;}
@@ -74754,15 +74771,12 @@ const a=items(o),t=r._newObjectArray(_OBJ,a.length);
 for(let i=0;i<a.length;i++)t[i]=a[i];
 return t;});
 m["toArray([Ljava/lang/Object;)[Ljava/lang/Object;"]=compiledFn(function(r,o,to){
-const a=items(o);
-let t=to;
-if(to.length<a.length)t=r._newObjectArray(typeOfArray(to),a.length);
-else if(to.length>a.length)t[a.length]=null;
-for(let i=0;i<a.length;i++)t[i]=a[i];
-return t;});
+if(to==null)throw r.makeException(_NPE,null);
+return collectionArray(r,to,items(o));});
 m["toArray(Ljava/util/function/IntFunction;)[Ljava/lang/Object;"]=compiledFn(function(r,o,f){
-const a=items(o),t=r.invokeInterface(f,_JUF+"IntFunction","apply","(I)Ljava/lang/Object;",[0]);
-return m["toArray([Ljava/lang/Object;)[Ljava/lang/Object;"].__direct(r,o,t.length>=a.length?t:r._newObjectArray(typeOfArray(t),a.length));});
+const to=r.invokeInterface(f,_JUF+"IntFunction","apply","(I)Ljava/lang/Object;",[0]);
+if(to==null)throw r.makeException(_NPE,null);
+return collectionArray(r,to,items(o));});
 const copy=function(r,o){
 const a=items(o),l=r.newInstance(_AL,_EA);
 for(let i=0;i<a.length;i++)r.invokeVirtual(l,"add",_DOZ,[a[i]]);
@@ -76697,7 +76711,6 @@ function serverStart(rt,warn){
 const D=_MC+"server/dedicated/DedicatedServer",W=_MC+"client/web/WebWorkerServer",K="initServer()Z";
 const CIR="org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable",HD="(L"+CIR+";)V";
 const own=rt._engine.own(W,K);
-if(own===null)return 0;
 const c=rt._resolveClassNoInit(D),md=c&&c.methodDefs?c.methodDefs[K]:null,b=md&&md.code?md.code.bytes:null,at=b?insnStarts(b):null;
 if(!at||!c.cp)return 0;
 const before=[],after=[];
@@ -76708,7 +76721,13 @@ if(op!==0xB6&&op!==0xB7&&op!==0xB8)continue;
 const r=c.cp[u2At(b,at[k]+1)];
 if(!r||typeof r.name!=="string")continue;
 if(r.name==="loadLevel"||r.name===OWN_BODY+"initServer"){list=after;continue;}
-if(r.owner===D&&r.descriptor===HD&&r.name.startsWith("handler$")&&before.indexOf(r.name)<0&&after.indexOf(r.name)<0)list.push(r.name);}
+if(r.owner!==D||!r.name.startsWith("handler$"))continue;
+if(r.descriptor!==HD||own===null){
+const key=D+"."+r.name+r.descriptor;
+rt._engine.mixins.unhooked.push(key);
+warn("A mod's hook into the start of the server did not run here: "+key);
+continue;}
+if(before.indexOf(r.name)<0&&after.indexOf(r.name)<0)list.push(r.name);}
 if(before.length+after.length===0)return 0;
 const call=function(r,self,name,value){
 const cir=r.newInstance(CIR);
@@ -76716,17 +76735,22 @@ if(value===undefined)r.invokeSpecial(cir,CIR,"<init>","(Ljava/lang/String;Z)V",[
 else r.invokeSpecial(cir,CIR,"<init>","(Ljava/lang/String;ZZ)V",["initServer",1,value?1:0]);
 r.invokeSpecial(self,D,name,HD,[cir]);
 return cir;};
-const result=function(r,cir,v){try{return r.invokeVirtual(cir,"getReturnValueZ","()Z",_EA)?1:0;}catch(x){return v;}};
-rt._engine.replace(W,K,function(r,self){
+const result=function(r,cir){return r.invokeVirtual(cir,"getReturnValueZ","()Z",_EA)?1:0;};
+const startWorker=function(r,self){
 for(const n of before){
 try{
 const cir=call(r,self,n,undefined);
-if(r.invokeVirtual(cir,"isCancelled","()Z",_EA))return result(r,cir,0);
+if(r.invokeVirtual(cir,"isCancelled","()Z",_EA))return result(r,cir);
 }catch(x){warn("A mod's hook into the start of the server did not run here: "+n,x);}}
 let v=own(r,self)?1:0;
 for(const n of after){
-try{v=result(r,call(r,self,n,v),v);}catch(x){warn("A mod's hook into the start of the server did not run here: "+n,x);}}
-return v;});
+try{v=result(r,call(r,self,n,v));}catch(x){warn("A mod's hook into the start of the server did not run here: "+n,x);}}
+return v;};
+// The native loop uses the Wasm dispatch table. A translated runServer
+// resolves initServer directly, so it needs the same wrapper. own() calls
+// the engine body without dispatching into the wrapper again.
+rt._engine.replace(W,K,startWorker);
+rt._engine.answer(W,K,startWorker);
 return before.length+after.length;}
 /** Makes the runtime for an engine that is about to be loaded. */
 function engineMods(parts){

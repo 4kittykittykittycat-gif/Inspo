@@ -184,6 +184,26 @@ Observer 1.4 records whether entities are loaded and whether the player's curren
 
 The [route check](../scripts/mod_engine/GAMEPLAY.md#travel-between-placed-blocks) exercises named travel in both directions across a save. It reads visible buttons in the list and edits names using normal keys. Three additional tests cover list visibility, label selection and distinct arrival volumes. Local-40 logged an item grant on the worker at 582.6 seconds without a client confirmation by 598.1. The driver now waits up to the configured world timeout for the chat reply, rejects a failed test and stops on disconnect. It still requires the inventory screen to open and close.
 
+### Server startup and structure generation
+
+The worker had a wrapper for the native initServer call. A translated runServer looked the method up separately and missed the same callbacks. Local-31 showed populated source pools and empty shuffled templates. On diagnostic local-36 the callback ran once before loading the world and added more than 10,000 templates. Both dispatch paths now use the wrapper, call the engine body directly once and report unsupported bindings and result errors. The six new tests include order, cancellation and callback exceptions.
+
+Local-38 ran the five locked targets Terralith, Towns and Towers, Dungeons and Taverns, Nature’s Compass and Lithostitched on site 16, without tracing. The compass found Forested Highlands at (12, 15), in agreement with the server. A client biome sample and a server assertion matched. The observer recorded all four starts or chunks. Archive comparisons and server checks gave the following results.
+
+| Structure | Pieces | Populated connectors on first piece | Client matches | Server checks |
+| --- | ---: | ---: | ---: | ---: |
+| Wild ruin at (-496, -480) | 1 | 0 of 0 | 37 of 40 | 6 of 6 |
+| Ocean village at (480, 592) | 46 | 11 of 11 | 64 of 64 on an escort ship | 6 of 6 |
+| Forest village at (-1840, -2656) | 124 | 4 of 4 | 13 of 15 | 6 of 6 |
+
+The ship screenshot shows sails, planks and chests. The forest shows streets and mossy stone buildings. The forest differences were two grass blocks replaced by gravel. In the ruin, two decorated pots and a chest were absent. The archive assigns a 60% chance of removal to each of these blocks. A missing village chief pool was referenced by the original jungle center with no definition in the input packs. Nine entity skips and two invalid attachment errors were logged. The final remote interaction at (-1078, 220, -1888) failed despite agreement on player position and selected planks. The floor was visible. No credit for this run.
+
+### Collection arrays and animation loading
+
+The original single-target run for The Graveyard logged 91 GeckoLib animation failures. The Java array requested by the mod was an array of keyframe triplets. The native collection saw the engine’s generic peer class and returned an array with the wrong component. The bridge now reads the elements once and checks each assignment into a correctly typed array. Four tests cover destination reuse, null termination, nested arrays, partial stores on an array store exception and an array factory called once. A class file scan found 28 class files across 15 archives referring to both FastUtil objects and the erased array overload. These files need further checks.
+
+Local-40 loaded all 16 models and 13 animation files on site 18. The archive contains 92 named animation definitions. No bake exception was logged. The world opened and the server granted an acacia coffin, but the client inventory check timed out. Check moving rendered entities separately before awarding gameplay credit.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
