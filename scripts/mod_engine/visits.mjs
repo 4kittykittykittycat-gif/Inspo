@@ -113,6 +113,13 @@ export async function visitWorld(driver, targets, results, templates) {
         const index = await waitLog(/\[CHAT\] (?:The nearest |Could not find |There is no |Can't find |Unknown |Invalid |Expected )/,
             worldMs, "locating " + query, mark);
         visit.response = log[index];
+        // A negative server reply has no movement side effects. Keep it as
+        // a failed target and check later queries from the same position.
+        if (/\[CHAT\] Could not find /.test(visit.response)) {
+            visit.error = "No nearby " + query;
+            unresolved.push(query);
+            continue;
+        }
         const found = visit.location = locateResult(visit.response);
         if (!query.startsWith("#") && found.id !== query) throw Error("Unexpected locate result for " + query);
         const {x,z} = found;

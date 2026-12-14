@@ -327,6 +327,16 @@ The downloads shrank 28.0%. After decompression the two buffers occupy 72,373,20
 
 Direct and fiber comparisons on the WCP1 translator both matched 4,426 of 4,427 JDK checks, with the same Unicode name deviation. A separate join profile can now measure recipe registration between world creation and entering play.
 
+### Larger packs and structure samples
+
+The diagnostic wildlife run local-55 confirmed each of five tagged animals by name and UUID on the server before and after saving. The cow, both capybaras, the deer and the duck had the original Java renderers on rejoin. A teleport to each pen and an ENTITY_TICKING check avoided inspecting unloaded pens. The run failed on natural spawns with duplicate synchronized data IDs. No verification credit.
+
+Local-56 entered the 14-target building world on site 24. All 197,224 block state IDs matched. Both compositor streams and the fallback screenshot timed out at the first world view. No recipe was tested in this run.
+
+An independent template extraction across nine more locked archives found two assumptions in the test tools. A 9.3 MB uncompressed cave template exceeded 64 MiB of NBT accounting. Nineteen samples used an unqualified block name. The standalone reader now permits up to 128 MiB per decoded template and resolves palette names once with Minecraft's identifier parser. The browser runtime limits are unchanged. All 62,218 samples from 1,658 templates and 6,215,937 source blocks passed archive and schema validation. They are references for later natural generation checks.
+
+A negative locate response now records the missing destination and continues the remaining visits. The run still fails. Malformed responses and errors during movement stop the group. All 15 structure and travel tests passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

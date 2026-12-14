@@ -87,6 +87,23 @@ test("a dimension change waits for the client, a loaded chunk and the server",as
     await assert.rejects(visitWorld(driver,parseVisits("dimension=test:void"),[]),/Wrong server/);
 });
 
+test("a negative search still fails the group after collecting later visits",async()=>{
+    const results = [];
+    const driver = {log:[],worldMs:5000,waitEv:async()=>true,ev:async()=>"test:void",
+        chat:async cmd=>{
+            if (cmd.startsWith("/locate ")) driver.log.push("[CHAT] Could not find a structure of type test:no nearby");
+        },
+        waitLog:async (re,ms,why,mark)=>driver.log.findIndex((line,i)=>i>=mark && re.test(line)),
+        ask:async()=>true,shot:async()=>{}};
+    await assert.rejects(visitWorld(driver,parseVisits("structure=test:no,dimension=test:void"),results),
+        /Insufficient world evidence for test:no/);
+    assert.equal(results[0].error,"No nearby test:no");
+    assert.equal(results[0].loaded,undefined);
+    assert.equal(results[1].confirmed,true);
+    driver.chat=async()=>driver.log.push("[CHAT] Invalid structure id");
+    await assert.rejects(visitWorld(driver,parseVisits("structure=test:no"),[]),/Locate did not find/);
+});
+
 test("surface samples come from the located biome in nearby chunks of the visited dimension", () => {
     const chunk = {dimension:"test:world",biome:"test:forest",surface:"test:leaf",x:-1,z:1,height:65};
     const events = {chunks:[chunk,{...chunk,x:3},{...chunk,biome:"test:desert"},
