@@ -13,6 +13,11 @@ public final class Web263GenOffload {
       default void onBlockingWait() {
       }
 
+      default boolean failoverOne() {
+         this.onBlockingWait();
+         return false;
+      }
+
       CompletableFuture<ChunkAccess> offload(
          ChunkStatus stage,
          WorldGenContext context,
@@ -38,14 +43,15 @@ public final class Web263GenOffload {
 
    public static void enterBlocking() {
       blockingDepth++;
-      Handler h = handler;
-      if (h != null) {
-         h.onBlockingWait();
-      }
    }
 
    public static void exitBlocking() {
       blockingDepth--;
+   }
+
+   public static boolean failoverOne() {
+      Handler h = handler;
+      return h != null && h.failoverOne();
    }
 
    static CompletableFuture<ChunkAccess> tryOffload(

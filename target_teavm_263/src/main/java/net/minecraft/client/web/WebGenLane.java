@@ -55,7 +55,7 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 	private static int nextId = 1;
 
 	private final List<GenWorker> workers = new ArrayList<>();
-	private final Map<Integer, Pending> pending = new HashMap<>();
+	private final Map<Integer, Pending> pending = new LinkedHashMap<>();
 	private final Map<Integer, GenWorker> owed = new HashMap<>();
 	private final ArrayDeque<byte[]> results = new ArrayDeque<>();
 	private final Map<ResourceKey<Level>, byte[]> dimensionInits = new HashMap<>();
@@ -587,6 +587,41 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		} finally {
 			Web263GenOffload.handler = saved;
 		}
+	}
+
+	@Override
+	public boolean failoverOne() {
+		if (!results.isEmpty()) {
+			int beforeCompleted = completed;
+			byte[] msg;
+			while ((msg = results.poll()) != null) {
+				try {
+					handleResult(msg);
+				} catch (Throwable e) {
+					notice("bad worker result (" + e + "); worker threads off for this session");
+					disable();
+					return true;
+				}
+				if (completed > beforeCompleted) {
+					return true;
+				}
+			}
+			return true;
+		}
+		if (org.teavm.classlib.impl.Trampoline.hasWork()) {
+			org.teavm.classlib.impl.Trampoline.yield();
+			return true;
+		}
+		if (pending.isEmpty()) {
+			return false;
+		}
+		java.util.Iterator<Pending> it = pending.values().iterator();
+		Pending p = it.next();
+		it.remove();
+		blockedFailovers++;
+		fallbacks++;
+		runInline(p);
+		return true;
 	}
 
 	@Override
