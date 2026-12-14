@@ -30,8 +30,11 @@ public final class WebFrameProbe {
 	private static final int[] buckets = new int[BUCKET_NAMES.length];
 	private static int frames;
 	private static final int[] periodBuckets = new int[10001];
+	private static final int[] periodOverflowMsBuckets = new int[2001];
 	private static long lastCompletion;
 	private static int periods;
+	private static int longFramesGt50ms;
+	private static int longFramesGt100ms;
 
 	private static int collapses;
 	private static int worstFrameCollapses;
@@ -47,8 +50,25 @@ public final class WebFrameProbe {
 	public static void record(final long[] t, final int[] inner) {
 		long completion = t[PHASES - 1];
 		if (lastCompletion != 0 && completion > lastCompletion) {
-			long bucket = (completion - lastCompletion + 9999L) / 10000L;
-			periodBuckets[(int)Math.min(bucket, periodBuckets.length - 1)]++;
+			long deltaNs = completion - lastCompletion;
+			long periodUs = deltaNs / 1000L;
+			if (periodUs > 50_000L) {
+				longFramesGt50ms++;
+			}
+			if (periodUs > 100_000L) {
+				longFramesGt100ms++;
+			}
+			long bucket = (deltaNs + 9999L) / 10000L;
+			if (bucket < periodBuckets.length - 1) {
+				periodBuckets[(int)bucket]++;
+			} else {
+				periodBuckets[periodBuckets.length - 1]++;
+				long overMs = (deltaNs + 999_999L) / 1_000_000L - 100L;
+				if (overMs < 0L) {
+					overMs = 0L;
+				}
+				periodOverflowMsBuckets[(int)Math.min(overMs, periodOverflowMsBuckets.length - 1)]++;
+			}
 			periods++;
 		}
 		lastCompletion = completion;
@@ -138,8 +158,11 @@ public final class WebFrameProbe {
 
 	public static void reset() {
 		java.util.Arrays.fill(periodBuckets, 0);
+		java.util.Arrays.fill(periodOverflowMsBuckets, 0);
 		lastCompletion = 0;
 		periods = 0;
+		longFramesGt50ms = 0;
+		longFramesGt100ms = 0;
 		java.util.Arrays.fill(micros, 0);
 		java.util.Arrays.fill(worst, 0);
 		java.util.Arrays.fill(worstSplit, 0);
@@ -160,11 +183,16 @@ public final class WebFrameProbe {
 	}
 
 	public static String toJson() {
-		StringBuilder out = new StringBuilder(384);
+		StringBuilder out = new StringBuilder(512);
 		out.append("{\"innerProbeEnabled\":").append(net.minecraft.client.ClientPhaseProbe.enabled)
 			.append(",\"frames\":").append(frames)
 			.append(",\"periodSamples\":").append(periods)
-			.append(",\"p95PeriodMicros\":").append(p95PeriodMicros());
+			.append(",\"p50PeriodMicros\":").append(percentilePeriodMicros(0.50))
+			.append(",\"p95PeriodMicros\":").append(percentilePeriodMicros(0.95))
+			.append(",\"p99PeriodMicros\":").append(percentilePeriodMicros(0.99))
+			.append(",\"fps1PctLow\":").append(fps1PctLow())
+			.append(",\"longFramesGt50ms\":").append(longFramesGt50ms)
+			.append(",\"longFramesGt100ms\":").append(longFramesGt100ms);
 		appendGroup(out, ",\"micros\":", micros);
 		appendGroup(out, ",\"worstMicros\":", worst);
 		appendGroup(out, ",\"worstSplit\":", worstSplit);
@@ -184,14 +212,57 @@ public final class WebFrameProbe {
 		return out.append("}}").toString();
 	}
 
-	private static int p95PeriodMicros() {
-		int rank = (int)Math.ceil(periods * 0.95);
-		if (rank == 0) return -1;
+	private static int percentilePeriodMicros(final double pct) {
+		if (periods <= 0) {
+			return -1;
+		}
+		int rank = (int)Math.ceil(periods * pct);
+		if (rank <= 0) {
+			rank = 1;
+		}
 		for (int i = 0; i < periodBuckets.length - 1; i++) {
 			rank -= periodBuckets[i];
-			if (rank <= 0) return i * 10;
+			if (rank <= 0) {
+				return i * 10;
+			}
 		}
-		return -1;
+		for (int j = 0; j < periodOverflowMsBuckets.length; j++) {
+			rank -= periodOverflowMsBuckets[j];
+			if (rank <= 0) {
+				return (100 + j) * 1000;
+			}
+		}
+		return (100 + periodOverflowMsBuckets.length - 1) * 1000;
+	}
+
+	private static double fps1PctLow() {
+		if (periods <= 0) {
+			return 0.0;
+		}
+		int need = Math.max(1, periods / 100);
+		int taken = 0;
+		long sumMicros = 0L;
+		for (int j = periodOverflowMsBuckets.length - 1; j >= 0 && taken < need; j--) {
+			int c = periodOverflowMsBuckets[j];
+			if (c > 0) {
+				int take = Math.min(c, need - taken);
+				sumMicros += (long)take * (100 + j) * 1000L;
+				taken += take;
+			}
+		}
+		for (int i = periodBuckets.length - 2; i >= 0 && taken < need; i--) {
+			int c = periodBuckets[i];
+			if (c > 0) {
+				int take = Math.min(c, need - taken);
+				sumMicros += (long)take * i * 10L;
+				taken += take;
+			}
+		}
+		if (taken == 0 || sumMicros <= 0L) {
+			return 0.0;
+		}
+		double avgMicros = (double)sumMicros / (double)taken;
+		return Math.round((1_000_000.0 / avgMicros) * 100.0) / 100.0;
 	}
 
 	private static void appendNamed(final StringBuilder out, final String key, final int[] values,

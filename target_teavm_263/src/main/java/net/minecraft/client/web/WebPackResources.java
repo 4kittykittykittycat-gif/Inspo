@@ -39,6 +39,9 @@ public class WebPackResources implements PackResources {
 	private static boolean audioMerged;
 	private static boolean structuresMerged;
 	private static @Nullable Map<String, String> lazyAssets;
+	private static String @Nullable [] lazySortedKeys;
+	private static String @Nullable [] lazySortedUrls;
+	private static final String[] EMPTY_STRINGS = new String[0];
 	private static final LruByteCache<String, byte[]> LAZY_CACHE =
 		new LruByteCache<>(4L * 1024L * 1024L, bytes -> bytes.length);
 
@@ -145,12 +148,16 @@ public class WebPackResources implements PackResources {
 				}
 				out.append(paths[i]);
 			}
-			for (String lazyPath : lazyAssets().keySet()) {
-				if (lazyPath.startsWith(p) && find(lazyPath) < 0) {
-					if (out.length() > 0) {
-						out.append('\n');
+			String[] lazyKeys = lazySortedKeys();
+			if (lazyKeys.length > 0) {
+				for (int i = lowerBoundIn(lazyKeys, p); i < lazyKeys.length && lazyKeys[i].startsWith(p); i++) {
+					String lazyPath = lazyKeys[i];
+					if (find(lazyPath) < 0) {
+						if (out.length() > 0) {
+							out.append('\n');
+						}
+						out.append(lazyPath);
 					}
-					out.append(lazyPath);
 				}
 			}
 			return out.toString();
@@ -512,6 +519,7 @@ public class WebPackResources implements PackResources {
 		if (WebLang.hasLazyAssets()) {
 			map = WebLang.lazyAssets();
 			lazyAssets = map;
+			buildLazySortedIndex(map);
 			return map;
 		}
 		map = new java.util.HashMap<>();
@@ -520,18 +528,62 @@ public class WebPackResources implements PackResources {
 			LazyAssetsJs parsed = parseLazyAssets(xhr.getResponseText());
 			JSArrayReader<JSString> paths = parsed.getPaths();
 			JSArrayReader<JSString> shas = parsed.getHashes();
-			for (int i = 0; i < paths.getLength(); i++) {
+			int n = paths.getLength();
+			String[] keys = new String[n];
+			String[] urls = new String[n];
+			int out = 0;
+			for (int i = 0; i < n; i++) {
 				String sha1 = shas.get(i).stringValue();
 				if (sha1.length() >= 2) {
-					map.put(paths.get(i).stringValue(), "objects/" + sha1.substring(0, 2) + "/" + sha1);
+					String p = paths.get(i).stringValue();
+					String u = "objects/" + sha1.substring(0, 2) + "/" + sha1;
+					map.put(p, u);
+					keys[out] = p;
+					urls[out] = u;
+					out++;
 				}
 			}
+			lazySortedKeys = out == 0 ? EMPTY_STRINGS : (out == n ? keys : Arrays.copyOf(keys, out));
+			lazySortedUrls = out == 0 ? EMPTY_STRINGS : (out == n ? urls : Arrays.copyOf(urls, out));
 			if (!map.isEmpty()) {
 				System.out.println("[26.3-web] lazy_assets.json: " + map.size() + " lazy assets");
 			}
+		} else {
+			lazySortedKeys = EMPTY_STRINGS;
+			lazySortedUrls = EMPTY_STRINGS;
 		}
 		lazyAssets = map;
 		return map;
+	}
+
+	private static void buildLazySortedIndex(final Map<String, String> map) {
+		if (map.isEmpty()) {
+			lazySortedKeys = EMPTY_STRINGS;
+			lazySortedUrls = EMPTY_STRINGS;
+			return;
+		}
+		String[] keys = map.keySet().toArray(new String[0]);
+		Arrays.sort(keys);
+		String[] urls = new String[keys.length];
+		for (int i = 0; i < keys.length; i++) {
+			urls[i] = map.get(keys[i]);
+		}
+		lazySortedKeys = keys;
+		lazySortedUrls = urls;
+	}
+
+	private static String[] lazySortedKeys() {
+		String[] keys = lazySortedKeys;
+		if (keys == null) {
+			lazyAssets();
+			keys = lazySortedKeys;
+		}
+		return keys != null ? keys : EMPTY_STRINGS;
+	}
+
+	private static int lowerBoundIn(final String[] sorted, final String prefix) {
+		int at = Arrays.binarySearch(sorted, prefix);
+		return at >= 0 ? at : -at - 1;
 	}
 
 	private static @Nullable String lazyAssetUrl(String path) {
@@ -720,14 +772,17 @@ public class WebPackResources implements PackResources {
 				output.accept(id, this.supplier(i));
 			}
 		}
-		Map<String, String> lazy = lazyAssets();
-		if (!lazy.isEmpty()) {
-			for (Map.Entry<String, String> entry : lazy.entrySet()) {
-				String lazyPath = entry.getKey();
-				if (lazyPath.startsWith(prefix) && find(lazyPath) < 0) {
-					Identifier id = Identifier.tryBuild(namespace, lazyPath.substring(root.length()));
-					if (id != null) {
-						output.accept(id, lazySupplier(entry.getValue()));
+		if (type == PackType.CLIENT_RESOURCES) {
+			String[] lazyKeys = lazySortedKeys();
+			if (lazyKeys.length > 0) {
+				String[] lazyUrls = lazySortedUrls;
+				for (int i = lowerBoundIn(lazyKeys, prefix); i < lazyKeys.length && lazyKeys[i].startsWith(prefix); i++) {
+					String lazyPath = lazyKeys[i];
+					if (find(lazyPath) < 0) {
+						Identifier id = Identifier.tryBuild(namespace, lazyPath.substring(root.length()));
+						if (id != null) {
+							output.accept(id, lazySupplier(lazyUrls[i]));
+						}
 					}
 				}
 			}

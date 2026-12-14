@@ -443,11 +443,15 @@ public final class WebWorkerServer extends MinecraftServer {
 		return new PendingOpen(++openGeneration, spec, access, packRepository, stem);
 	}
 
+	private static String activeWorldId;
+	private static boolean awaitingWorldRestore;
+
 	private static void finishOpen(final PendingOpen prepared, final boolean preSpawnAttempted) {
 		GameProfile host = new GameProfile(prepared.spec.playerId, prepared.spec.playerName);
 		ServerProgressRelay listener = new ServerProgressRelay(LoggingLevelLoadListener.forSingleplayer());
 		applyLanFlags(false);
 		WebServerPump.install();
+		activeWorldId = prepared.spec.levelId;
 		try {
 			current = MinecraftServer.spin(thread -> {
 				WebWorkerServer server = new WebWorkerServer(thread, prepared.access, prepared.packRepository, prepared.stem, offlineServices(), listener, host,
@@ -458,6 +462,7 @@ public final class WebWorkerServer extends MinecraftServer {
 			});
 		} catch (RuntimeException | Error e) {
 			current = null;
+			activeWorldId = null;
 			WebGenLane.stop();
 			throw e;
 		}
@@ -517,6 +522,8 @@ public final class WebWorkerServer extends MinecraftServer {
 	public static void stop() {
 		openGeneration++;
 		awaitingOpenStructures = false;
+		awaitingWorldRestore = false;
+		activeWorldId = null;
 		PendingOpen pending = pendingOpen;
 		pendingOpen = null;
 		if (pending != null) {
@@ -539,15 +546,17 @@ public final class WebWorkerServer extends MinecraftServer {
 		net.minecraft.world.level.block.RedstoneTorchBlock.web263ClearRecentToggles();
 		net.minecraft.world.level.chunk.storage.SerializableChunkData.web263ClearBiomeLookupCache();
 		WebSimdKernels.releaseTransientArenas();
+		clearFallbackPrewarmTimer();
 		discardPrewarm();
-		startPrewarm();
 	}
 
-	static void drainLan() {
+	static boolean drainLan() {
 		JsWispHost host = lanHost;
 		if (host != null) {
 			host.drain();
+			return true;
 		}
+		return false;
 	}
 
 	private static final int LAN_COMPRESSION_ANNOUNCED = 1 << 20;
@@ -572,7 +581,7 @@ public final class WebWorkerServer extends MinecraftServer {
 		net.minecraft.server.Web263Lan.ticketSlots = Math.max(1, Math.min(4, WebWorkerTransport.queryInt("lanslots", weakHost ? 1 : 4)));
 		net.minecraft.server.Web263Lan.ticketTurnNanos = Math.max(1, Math.min(120, WebWorkerTransport.queryInt("lanturn", 15))) * 1_000_000_000L;
 		lanGenSharePercent = Math.max(5, Math.min(100, WebWorkerTransport.queryInt("langenshare", 25)));
-		playerSaveSeconds = Math.max(0, Math.min(300, WebWorkerTransport.queryInt("playersave", 10)));
+		playerSaveSeconds = Math.max(0, Math.min(300, WebWorkerTransport.queryInt("playersave", 30)));
 		int raise = WebWorkerTransport.queryInt("srvraise", 0);
 		int lower = WebWorkerTransport.queryInt("srvlower", 0);
 		if (raise > 0) {
@@ -788,6 +797,28 @@ public final class WebWorkerServer extends MinecraftServer {
 		}
 	}
 
+	private static void openWhenWorldRestored(final WebLifecycleMsg.OpenSpec spec) {
+		final String worldId = spec.levelId;
+		if (!spec.create && worldId != null && !worldId.isEmpty() && WebSaves.isWorldEvicted(worldId)) {
+			final int gen = openGeneration;
+			awaitingWorldRestore = true;
+			WebSaves.ensureWorldRestored(worldId, () -> {
+				awaitingWorldRestore = false;
+				if (gen != openGeneration) {
+					return;
+				}
+				handleOpenSpec(spec);
+				WebServerMain.wake();
+			});
+			return;
+		}
+		if (worldId != null && !worldId.isEmpty()) {
+			// Cancel any in-flight post-stop region eviction synchronously before reopening.
+			WebSaves.ensureWorldRestored(worldId, null);
+		}
+		handleOpenSpec(spec);
+	}
+
 	public static void serve(final byte[] message) {
 		switch (WebLifecycleMsg.opOf(message)) {
 			case WebLifecycleMsg.OPEN: {
@@ -805,24 +836,30 @@ public final class WebWorkerServer extends MinecraftServer {
 						if (gen != openGeneration) {
 							return;
 						}
-						handleOpenSpec(spec);
+						openWhenWorldRestored(spec);
 						WebServerMain.wake();
 					});
 					return;
 				}
-				handleOpenSpec(spec);
+				openWhenWorldRestored(spec);
 				break;
 			}
-			case WebLifecycleMsg.STOP:
+			case WebLifecycleMsg.STOP: {
+				String closedWorldId = activeWorldId;
 				try {
 					stop();
 				} catch (Throwable e) {
 					org.slf4j.LoggerFactory.getLogger("26.3-server").error("shutdown failed", e);
 				}
-				WebSaves.flush();
+				if (closedWorldId != null && !closedWorldId.isEmpty() && WebSaves.isLazyRegionRestore()) {
+					WebSaves.flushAndEvictWorldRegionFiles(closedWorldId, null);
+				} else {
+					WebSaves.flushNow();
+				}
 				WebServerMain.pushWorldList();
 				reply(WebLifecycleMsg.encodeSimple(WebLifecycleMsg.STOPPED));
 				break;
+			}
 			case WebLifecycleMsg.HOST_OPEN:
 			case WebLifecycleMsg.P2P_HOST_OPEN: {
 				WebLifecycleMsg.HostSpec spec = WebLifecycleMsg.decodeHostOpen(message);
@@ -1220,11 +1257,31 @@ public final class WebWorkerServer extends MinecraftServer {
 		"if (self.__minecraftPrewarmTimer) { self.clearTimeout(self.__minecraftPrewarmTimer); self.__minecraftPrewarmTimer = 0; }")
 	private static native void clearFallbackPrewarmTimer();
 
+	@org.teavm.jso.JSBody(script = "try {"
+		+ "var n = typeof navigator !== 'undefined' ? navigator : {};"
+		+ "var cores = (typeof self !== 'undefined' && typeof self.__minecraftPageCores === 'number') ? self.__minecraftPageCores : (n.hardwareConcurrency || 8);"
+		+ "var mem = n.deviceMemory || 8;"
+		+ "var isCrOS = /\\bCrOS\\b/.test(n.userAgent || '');"
+		+ "return cores <= 4 || mem <= 4 || isCrOS;"
+		+ "} catch (e) { return false; }")
+	private static native boolean isLowEndWorker();
+
+	private static boolean prewarmAllowed() {
+		int flag = WebWorkerTransport.queryInt("prewarm", -1);
+		if (flag == 0) {
+			return false;
+		}
+		if (flag > 0) {
+			return true;
+		}
+		return !isLowEndWorker();
+	}
+
 	static void scheduleFallbackPrewarm(final int delayMs) {
-		if (current != null || pendingOpen != null || awaitingOpenStructures || prewarm != null) {
+		if (current != null || pendingOpen != null || awaitingOpenStructures || awaitingWorldRestore || prewarm != null) {
 			return;
 		}
-		if (WebWorkerTransport.queryInt("prewarm", 1) == 0) {
+		if (!prewarmAllowed()) {
 			return;
 		}
 		setFallbackPrewarmTimer(FALLBACK_PREWARM, delayMs);
@@ -1237,10 +1294,10 @@ public final class WebWorkerServer extends MinecraftServer {
 	}
 
 	static void startPrewarm() {
-		if (current != null || pendingOpen != null || awaitingOpenStructures || prewarm != null) {
+		if (current != null || pendingOpen != null || awaitingOpenStructures || awaitingWorldRestore || prewarm != null) {
 			return;
 		}
-		if (WebWorkerTransport.queryInt("prewarm", 1) == 0) {
+		if (!prewarmAllowed()) {
 			return;
 		}
 		if (WebPackResources.structuresPending()) {
@@ -1481,7 +1538,10 @@ public final class WebWorkerServer extends MinecraftServer {
 		GameProfile host = this.getSingleplayerProfile();
 		String levelName = this.getWorldData().getLevelName();
 		this.setMotd(host != null ? host.name() + " - " + levelName : levelName);
-		this.saveEverything(false, true, true);
+		// Persist level.dat (spawn, initialized flag, host UUID) without blocking READY on a full chunk NBT flush;
+		// spawn chunks remain marked unsaved and flush asynchronously via eagerSaveDelayMs, pause, autosave, and stopServer().
+		this.storageSource.saveDataTag(this.getWorldData(), host == null ? null : host.id());
+		this.getDataStorage().scheduleSave();
 		activatePendingServerMods(this);
 		return true;
 	}
@@ -1527,7 +1587,7 @@ public final class WebWorkerServer extends MinecraftServer {
 		return requested && !published;
 	}
 
-	private static int playerSaveSeconds = 10;
+	private static int playerSaveSeconds = 30;
 	private int playerSaveTicks;
 	private int playerSaveNext;
 

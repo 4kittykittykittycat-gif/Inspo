@@ -639,6 +639,22 @@ function runSimdKernelBench(runs) {
       ex.wasm_lz4_decompress_block(lzDstPtr, lzCompLen, lzDecPtr, lzLen);
     })
   ];
+  if (typeof ex.simd_sort_centroids === "function") {
+    var centPtr = alloc(quadN * 12, 16);
+    for (var qci = 0; qci < quadN; qci++) {
+      var cb = (centPtr >> 2) + qci * 3;
+      var vb0 = (vertsPtr >> 2) + qci * 28;
+      f32[cb + 0] = 0.5 * (f32[vb0 + 0] + f32[vb0 + 14]);
+      f32[cb + 1] = 0.5 * (f32[vb0 + 1] + f32[vb0 + 15]);
+      f32[cb + 2] = 0.5 * (f32[vb0 + 2] + f32[vb0 + 16]);
+    }
+    list.push(bench("simd_sort_centroids_4k_u32", "ms", 3, 25, function () {
+      ex.simd_sort_centroids(centPtr, quadN, 1.5, 2.5, 3.5, sDistPtr, sOrdPtr, sIdxPtr, 0);
+    }));
+    list.push(bench("simd_sort_centroids_4k_u16", "ms", 3, 25, function () {
+      ex.simd_sort_centroids(centPtr, quadN, 1.5, 2.5, 3.5, sDistPtr, sOrdPtr, sIdxPtr, 1);
+    }));
+  }
   for (var x = 0; x < list.length; x++) {
     results[list[x].name] = list[x];
   }

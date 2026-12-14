@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,10 +43,16 @@ import org.teavm.jso.typedarrays.Int8Array;
 public final class WebGenLane implements Web263GenOffload.Handler {
 	private static final long IDLE_SCALE_DOWN_MILLIS = 90_000L;
 	private static final long RESPAWN_COOLDOWN_MILLIS = 1_000L;
+	private static final long DRAIN_BUDGET_NANOS = 5L * 1_000_000L;
 	// Jobs beyond this ran on the server thread; with one worker (2-core devices) 8 filled while flying
 	// and about a third of stages landed on the server thread. Queuing more keeps that thread free.
 	private static final int MAX_INFLIGHT_PER_WORKER = 24;
+	static final byte OP_RESET = 5;
+	static final byte OP_CLEAR_BIOMES = 6;
+	static final byte KIND_TERRAIN_CACHED = 3;
+	static final int BIOME_CACHE_CAP = 64;
 	private static WebGenLane instance;
+	private static int nextId = 1;
 
 	private final List<GenWorker> workers = new ArrayList<>();
 	private final Map<Integer, Pending> pending = new HashMap<>();
@@ -53,11 +60,11 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 	private final ArrayDeque<byte[]> results = new ArrayDeque<>();
 	private final Map<ResourceKey<Level>, byte[]> dimensionInits = new HashMap<>();
 	private final Set<ResourceKey<Level>> dimensionsDeclined = new HashSet<>();
-	private final int maxWorkers;
-	private final int minWarmWorkers;
+	private int maxWorkers;
+	private int minWarmWorkers;
 	private int nextWorkerIndex;
-	private int nextId = 1;
 	private boolean disabled;
+	private boolean parked;
 	private int completed;
 	private int fallbacks;
 	private int blockedFailovers;
@@ -77,19 +84,35 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		System.out.println("[26.3-server] gen lane: " + message);
 	}
 
-	public static boolean preSpawn() {
-		if (instance != null && !instance.disabled) {
-			return false;
+	public static void releaseUnusedAssetsIfDisabled() {
+		if (requestedWorkers() <= 0) {
+			WebWorkerTransport.releaseGenAssets();
 		}
+	}
+
+	public static boolean preSpawn() {
 		Web263GenOffload.debugState = () -> stats() + " deferred=" + org.teavm.classlib.impl.Trampoline.hasDeferred();
 		int dynBlocks = net.minecraft.client.web.mods.WebModDynamicRegistry.registeredBlockCount();
 		if (dynBlocks > 0) {
+			if (instance != null && !instance.disabled) {
+				instance.disable();
+			}
 			notice("dynamic mod blocks registered (" + dynBlocks + "); chunks generate on the server thread");
 			return false;
 		}
 		int n = requestedWorkers();
 		if (n <= 0) {
+			WebWorkerTransport.releaseGenAssets();
+			if (instance != null && !instance.disabled) {
+				instance.disable();
+			}
 			notice("no worker threads (genworkers=" + n + "); chunks generate on the server thread");
+			return false;
+		}
+		if (instance != null && !instance.disabled) {
+			if (instance.parked) {
+				return instance.resume(n);
+			}
 			return false;
 		}
 		WebGenLane lane = new WebGenLane(n);
@@ -110,15 +133,36 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		return true;
 	}
 
+	private boolean resume(final int targetWorkers) {
+		parked = false;
+		maxWorkers = targetWorkers;
+		minWarmWorkers = Math.max(1, Math.min(targetWorkers, defaultMinWarmWorkers()));
+		failureRespawns = 0;
+		idleSinceMillis = 0L;
+		int before = workers.size();
+		while (workers.size() < targetWorkers) {
+			if (!spawnOne()) {
+				break;
+			}
+		}
+		if (workers.isEmpty()) {
+			disable();
+			return false;
+		}
+		System.out.println("[26.3-server] gen lane: resumed with " + before + " warm + "
+			+ (workers.size() - before) + " spawned worker(s)");
+		return workers.size() > before;
+	}
+
 	public static void activate() {
 		WebGenLane lane = instance;
-		if (lane != null && !lane.disabled) {
+		if (lane != null && !lane.disabled && !lane.parked) {
 			Web263GenOffload.handler = lane;
 		}
 	}
 
 	public static void start() {
-		if (instance == null || instance.disabled) {
+		if (instance == null || instance.disabled || instance.parked) {
 			preSpawn();
 		}
 		activate();
@@ -139,15 +183,19 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 
 	public static void stop() {
 		WebGenLane lane = instance;
-		if (lane != null && !lane.disabled) {
+		if (lane != null && !lane.disabled && !lane.parked) {
 			System.out.println("[26.3-server] gen lane stopping: " + stats());
-			lane.disable();
+			if (terminateOnStop() || lane.workers.isEmpty()) {
+				lane.disable();
+			} else {
+				lane.park();
+			}
 		}
 	}
 
 	public static int inflightCount() {
 		WebGenLane lane = instance;
-		return lane == null || lane.disabled ? 0 : lane.pending.size();
+		return lane == null || lane.disabled || lane.parked ? 0 : Math.max(lane.pending.size(), lane.owed.size());
 	}
 
 	private static int requestedWorkers() {
@@ -184,11 +232,17 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		+ "return (!isCrOS && memory >= 8) ? 2 : 1;")
 	private static native int defaultMinWarmWorkers();
 
-	public static void drainResults() {
+	// On <=4 GB (and 4 GB Chromebooks reporting <8 GB), terminate gen workers on world exit to reclaim ~230 MB RAM;
+	// on >4 GB devices, keep 1 warm worker across world exit/rejoin so cached worldgen registries are preserved.
+	@JSBody(script = "var n = typeof navigator !== 'undefined' ? navigator : {};"
+		+ "var memory = n.deviceMemory || 8;"
+		+ "var isCrOS = /\\bCrOS\\b/.test(n.userAgent || '');"
+		+ "return memory <= 4 || (isCrOS && memory < 8);")
+	private static native boolean terminateOnStop();
+
+	public static boolean drainResults() {
 		WebGenLane lane = instance;
-		if (lane != null) {
-			lane.drain();
-		}
+		return lane != null && lane.drain();
 	}
 
 	public static String stats() {
@@ -196,8 +250,8 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		if (lane == null) {
 			return "off";
 		}
-		return (lane.disabled ? "DISABLED " : "") + "workers=" + lane.workers.size() + " done=" + lane.completed
-			+ " inflight=" + lane.pending.size() + " fallbacks=" + lane.fallbacks + " blocked=" + lane.blockedFailovers;
+		return (lane.disabled ? "DISABLED " : (lane.parked ? "PARKED " : "")) + "workers=" + lane.workers.size() + " done=" + lane.completed
+			+ " inflight=" + Math.max(lane.pending.size(), lane.owed.size()) + " fallbacks=" + lane.fallbacks + " blocked=" + lane.blockedFailovers;
 	}
 
 	@Override
@@ -209,7 +263,7 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		final WorldGenRegion region,
 		final ChunkAccess chunk
 	) {
-		if (disabled || (stage != ChunkStatus.BIOMES && stage != ChunkStatus.TERRAIN)) {
+		if (disabled || parked || (stage != ChunkStatus.BIOMES && stage != ChunkStatus.TERRAIN)) {
 			return null;
 		}
 		ServerLevel level = context.level();
@@ -230,29 +284,61 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 			}
 			dimensionInits.put(level.dimension(), init);
 		}
-		GenWorker worker = leastLoaded();
+		ChunkPos pos = chunk.getPos();
+		GenWorker worker = selectWorker(pos.x(), pos.z());
 		if (worker == null) {
 			maybeRespawnForBacklog();
 			return null;
 		}
 		idleSinceMillis = 0L;
+		ResourceKey<Level> dim = level.dimension();
+		if (!worker.initialized.contains(dim)) {
+			worker.initialized.add(dim);
+			worker.biomeCaches.remove(dim);
+			worker.post(init);
+		}
+		LinkedHashMap<Long, Boolean> lru = worker.biomeCache(dim);
 		int id = nextId++;
-		FriendlyByteBuf buf = WebGenCodec.buf(stage == ChunkStatus.BIOMES ? 128 : 4096);
-		buf.writeByte(WebGenCodec.JOB);
-		buf.writeInt(id);
-		buf.writeUtf(level.dimension().identifier().toString());
-		ChunkPos pos = chunk.getPos();
-		buf.writeInt(pos.x());
-		buf.writeInt(pos.z());
+		FriendlyByteBuf buf;
 		if (stage == ChunkStatus.BIOMES) {
+			buf = WebGenCodec.buf(128);
+			buf.writeByte(WebGenCodec.JOB);
+			buf.writeInt(id);
+			buf.writeUtf(dim.identifier().toString());
+			buf.writeInt(pos.x());
+			buf.writeInt(pos.z());
 			buf.writeByte(WebGenCodec.KIND_BIOMES);
+			lru.put(ChunkPos.pack(pos.x(), pos.z()), Boolean.TRUE);
 		} else {
-			buf.writeByte(WebGenCodec.KIND_TERRAIN);
+			int presentMask = 0;
+			int missCount = 0;
+			int slot = 0;
+			for (int dz = -1; dz <= 1; dz++) {
+				for (int dx = -1; dx <= 1; dx++, slot++) {
+					long key = ChunkPos.pack(pos.x() + dx, pos.z() + dz);
+					if (lru.get(key) == null) {
+						presentMask |= (1 << slot);
+						lru.put(key, Boolean.TRUE);
+						missCount++;
+					}
+				}
+			}
+			buf = WebGenCodec.buf(128 + missCount * 400);
+			buf.writeByte(WebGenCodec.JOB);
+			buf.writeInt(id);
+			buf.writeUtf(dim.identifier().toString());
+			buf.writeInt(pos.x());
+			buf.writeInt(pos.z());
+			buf.writeByte(KIND_TERRAIN_CACHED);
 			Beardifier beardifier = Beardifier.forStructuresInChunk(level.structureManager().forWorldGenRegion(region), pos);
 			WebGenCodec.writeBeardifier(buf, beardifier);
+			buf.writeShort(presentMask);
+			slot = 0;
 			for (int dz = -1; dz <= 1; dz++) {
-				for (int dx = -1; dx <= 1; dx++) {
-					WebGenCodec.writeBiomes(buf, region.getChunk(pos.x() + dx, pos.z() + dz));
+				for (int dx = -1; dx <= 1; dx++, slot++) {
+					if ((presentMask & (1 << slot)) != 0) {
+						WebGenCodec.writeBiomes(buf, region.getChunk(pos.x() + dx, pos.z() + dz));
+					}
 				}
 			}
 		}
@@ -261,17 +347,13 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		pending.put(id, p);
 		owed.put(id, worker);
 		worker.inflight++;
-		if (!worker.initialized.contains(level.dimension())) {
-			worker.initialized.add(level.dimension());
-			worker.post(init);
-		}
 		worker.post(job);
 		maybeRespawnForBacklog();
 		return p.future;
 	}
 
 	private void maybeRespawnForBacklog() {
-		if (disabled || failureRespawns >= MAX_FAILURE_RESPAWNS || workers.size() >= maxWorkers) {
+		if (disabled || parked || failureRespawns >= MAX_FAILURE_RESPAWNS || workers.size() >= maxWorkers) {
 			return;
 		}
 		if (pending.size() < workers.size() * 2) {
@@ -287,14 +369,28 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		}
 	}
 
-	private GenWorker leastLoaded() {
+	// Locality-aware worker selection keyed by 4x4 chunk region (cx>>2, cz>>2) to maximize worker biome LRU hits,
+	// falling back to the least-loaded ready worker whenever the preferred worker is >4 jobs ahead.
+	private GenWorker selectWorker(final int cx, final int cz) {
 		GenWorker best = null;
-		for (GenWorker w : workers) {
+		int count = workers.size();
+		for (int i = 0; i < count; i++) {
+			GenWorker w = workers.get(i);
 			if (w.ready && (best == null || w.inflight < best.inflight)) {
 				best = w;
 			}
 		}
-		return best != null && best.inflight < MAX_INFLIGHT_PER_WORKER ? best : null;
+		if (best == null || best.inflight >= MAX_INFLIGHT_PER_WORKER) {
+			return null;
+		}
+		if (count > 1) {
+			int regionHash = ((cx >> 2) * 73856093) ^ ((cz >> 2) * 19349663);
+			GenWorker pref = workers.get(Math.floorMod(regionHash, count));
+			if (pref.ready && pref.inflight < MAX_INFLIGHT_PER_WORKER && pref.inflight <= best.inflight + 4) {
+				return pref;
+			}
+		}
+		return best;
 	}
 
 	// The worker loads only built-in packs. A file data pack that changes world generation would make
@@ -363,7 +459,8 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		return WebGenCodec.bytes(buf);
 	}
 
-	private void drain() {
+	private boolean drain() {
+		long deadline = System.nanoTime() + DRAIN_BUDGET_NANOS;
 		byte[] msg;
 		while ((msg = results.poll()) != null) {
 			try {
@@ -373,10 +470,16 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 				disable();
 				break;
 			}
+			if (!results.isEmpty() && System.nanoTime() >= deadline) {
+				break;
+			}
+		}
+		if (disabled || parked) {
+			return !results.isEmpty();
 		}
 		long now = System.currentTimeMillis();
-		if (!disabled && workers.size() > minWarmWorkers) {
-			if (pending.isEmpty()) {
+		if (workers.size() > minWarmWorkers) {
+			if (pending.isEmpty() && owed.isEmpty()) {
 				if (idleSinceMillis == 0L) {
 					idleSinceMillis = now;
 				} else if (now - idleSinceMillis >= IDLE_SCALE_DOWN_MILLIS) {
@@ -406,6 +509,7 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 			lastReportMillis = now;
 			System.out.println("[26.3-server] gen lane: " + stats());
 		}
+		return !results.isEmpty();
 	}
 
 	private void handleResult(final byte[] msg) {
@@ -427,7 +531,7 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		int id = buf.readInt();
 		boolean ok = buf.readBoolean();
 		GenWorker owner = owed.remove(id);
-		if (owner != null) {
+		if (owner != null && owner.inflight > 0) {
 			owner.inflight--;
 		}
 		Pending p = pending.remove(id);
@@ -440,6 +544,10 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 				|| reason.startsWith("worldgen registries ")
 				|| reason.startsWith("generator ");
 			ResourceKey<Level> dim = p.context.level().dimension();
+			if (owner != null && !owner.terminated) {
+				owner.biomeCaches.remove(dim);
+				owner.postClearBiomes(dim.identifier().toString());
+			}
 			if (permanent) {
 				if (dimensionsDeclined.add(dim)) {
 					notice("worker declined " + dim.identifier() + " (" + reason + "); using the server thread");
@@ -495,11 +603,64 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 		}
 	}
 
+	private void park() {
+		if (disabled || parked) {
+			return;
+		}
+		parked = true;
+		if (Web263GenOffload.handler == this) {
+			Web263GenOffload.handler = null;
+		}
+		List<Pending> orphans = new ArrayList<>(pending.values());
+		pending.clear();
+		dimensionInits.clear();
+		dimensionsDeclined.clear();
+		idleSinceMillis = 0L;
+		GenWorker kept = null;
+		for (GenWorker w : workers) {
+			if (w.ready && (kept == null || w.inflight < kept.inflight)) {
+				kept = w;
+			}
+		}
+		if (kept == null && !workers.isEmpty()) {
+			kept = workers.get(0);
+		}
+		for (GenWorker w : workers) {
+			if (w != kept) {
+				w.terminated = true;
+				w.terminate();
+			}
+		}
+		workers.clear();
+		if (kept != null) {
+			for (Map.Entry<Integer, GenWorker> e : new ArrayList<>(owed.entrySet())) {
+				if (e.getValue() != kept) {
+					owed.remove(e.getKey());
+				}
+			}
+			kept.initialized.clear();
+			kept.biomeCaches.clear();
+			kept.postReset();
+			workers.add(kept);
+			System.out.println("[26.3-server] gen lane parked (keeping 1 warm worker with cached registries); "
+				+ orphans.size() + " stage(s) run inline");
+		} else {
+			owed.clear();
+			results.clear();
+			disabled = true;
+		}
+		for (Pending p : orphans) {
+			fallbacks++;
+			runInline(p);
+		}
+	}
+
 	private void disable() {
 		if (disabled) {
 			return;
 		}
 		disabled = true;
+		parked = false;
 		if (Web263GenOffload.handler == this) {
 			Web263GenOffload.handler = null;
 		}
@@ -545,6 +706,12 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 			fallbacks++;
 			runInline(p);
 		}
+		if (parked) {
+			if (workers.isEmpty()) {
+				disable();
+			}
+			return;
+		}
 		if (failureRespawns < MAX_FAILURE_RESPAWNS) {
 			failureRespawns++;
 			if (spawnOne()) {
@@ -571,6 +738,7 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 	private final class GenWorker {
 		final int index;
 		final Set<ResourceKey<Level>> initialized = new HashSet<>();
+		final Map<ResourceKey<Level>, LinkedHashMap<Long, Boolean>> biomeCaches = new HashMap<>();
 		JSObject handle;
 		int inflight;
 		boolean ready;
@@ -578,6 +746,20 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 
 		GenWorker(final int index) {
 			this.index = index;
+		}
+
+		LinkedHashMap<Long, Boolean> biomeCache(final ResourceKey<Level> dim) {
+			LinkedHashMap<Long, Boolean> cache = biomeCaches.get(dim);
+			if (cache == null) {
+				cache = new LinkedHashMap<Long, Boolean>(96, 0.75F, true) {
+					@Override
+					protected boolean removeEldestEntry(final Map.Entry<Long, Boolean> eldest) {
+						return size() > BIOME_CACHE_CAP;
+					}
+				};
+				biomeCaches.put(dim, cache);
+			}
+			return cache;
 		}
 
 		void spawn() {
@@ -605,6 +787,23 @@ public final class WebGenLane implements Web263GenOffload.Handler {
 
 		void post(final Int8Array bytes) {
 			postBytes(handle, bytes);
+		}
+
+		void postReset() {
+			if (handle != null) {
+				FriendlyByteBuf buf = WebGenCodec.buf(4);
+				buf.writeByte(OP_RESET);
+				post(WebGenCodec.toInt8AndRelease(buf));
+			}
+		}
+
+		void postClearBiomes(final String dimName) {
+			if (handle != null) {
+				FriendlyByteBuf buf = WebGenCodec.buf(64);
+				buf.writeByte(OP_CLEAR_BIOMES);
+				buf.writeUtf(dimName);
+				post(WebGenCodec.toInt8AndRelease(buf));
+			}
 		}
 
 		void terminate() {

@@ -176,6 +176,8 @@ public class WebMain {
 		int spikeLog = queryInt("spikelog", 0);
 		net.minecraft.client.ClientPhaseProbe.enabled = queryFlag("frameprobe") || spikeLog > 0;
 		WebChunkBuildQueue.setLowEnd(cachedLowEnd);
+		WebAudio.setLowEnd(cachedLowEnd);
+		WebOcclusionProbe.setLowEnd(cachedLowEnd);
 		WebChunkBuildQueue.setBudgetMs(queryInt("chunkbudget", 0));
 		WebMeshWorker.install(queryFlag("nomeshworker"));
 		if (!queryFlag("nosimd")) {
@@ -594,7 +596,9 @@ public class WebMain {
 			mark[3] = System.nanoTime();
 			mark[4] = System.nanoTime();
 			WebSaves.tick();
-			if ((++savesReconcileFrames & 15) == 0 && Minecraft.getInstance() != null && Minecraft.getInstance().level == null) {
+			if ((++savesReconcileFrames & 15) == 0 && minecraft != null && minecraft.level == null
+				&& minecraft.gui != null
+				&& minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen) {
 				WebSavesIpc.reconcile();
 			}
 			mark[5] = System.nanoTime();

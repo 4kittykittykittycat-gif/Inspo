@@ -142,12 +142,26 @@ public final class WebWorkerLodSampler {
 	private static final IdentityHashMap<Biome, String> biomePathCache = new IdentityHashMap<>(128);
 	private static int sampleErrorCount;
 
+	// Fixed 8192-entry 2-way open-addressed (wx>>2, wz>>2) -> short OCEAN_FLOOR_WG height cache (~80 KB, lazily allocated).
+	// Eliminates 36% redundant border evals in 5x5 and 55.6% in 3x3 while keeping O(1) bounded probe time.
+	private static final int HEIGHT_CACHE_SIZE = 8192;
+	private static final int HEIGHT_CACHE_MASK = HEIGHT_CACHE_SIZE - 1;
+	private static final long HEIGHT_CACHE_EMPTY = Long.MIN_VALUE;
+	private static long @Nullable [] heightCacheKeys;
+	private static short @Nullable [] heightCacheVals;
+
 	private WebWorkerLodSampler() {
 	}
 
 	/** Attaches the worker-side transport pipe (called from {@link WebWorkerNet#startWorker()}). */
 	static void attachServer(final WebLifecycleMsg.@Nullable Pipe out) {
 		serverPipe = out;
+	}
+
+	private static void clearHeightCache() {
+		if (heightCacheKeys != null) {
+			Arrays.fill(heightCacheKeys, HEIGHT_CACHE_EMPTY);
+		}
 	}
 
 	/** Clears all active sampling state when a singleplayer world stops or LOD disables. */
@@ -171,6 +185,8 @@ public final class WebWorkerLodSampler {
 		cachedRandomState = null;
 		cachedBiomeResolver = null;
 		biomePathCache.clear();
+		heightCacheKeys = null;
+		heightCacheVals = null;
 		sampleErrorCount = 0;
 	}
 
@@ -203,6 +219,22 @@ public final class WebWorkerLodSampler {
 		}
 		if (Math.abs(dx) >= TRACK_SIDE || Math.abs(dz) >= TRACK_SIDE) {
 			clearTrackAt(newOriginCx, newOriginCz);
+			return;
+		}
+		if ((dx & 3) == 0) {
+			final int rowBytes = TRACK_SIDE >>> 2;
+			final int dxBytes = dx >> 2;
+			if (dz >= 0) {
+				for (int newLz = 0; newLz < TRACK_SIDE; newLz++) {
+					copyOrZeroTrackRow(bits, newLz, newLz + dz, dxBytes, rowBytes);
+				}
+			} else {
+				for (int newLz = TRACK_SIDE - 1; newLz >= 0; newLz--) {
+					copyOrZeroTrackRow(bits, newLz, newLz + dz, dxBytes, rowBytes);
+				}
+			}
+			trackOriginCx = newOriginCx;
+			trackOriginCz = newOriginCz;
 			return;
 		}
 		int deltaCell = dz * TRACK_SIDE + dx;
@@ -247,6 +279,33 @@ public final class WebWorkerLodSampler {
 		}
 		trackOriginCx = newOriginCx;
 		trackOriginCz = newOriginCz;
+	}
+
+	private static void copyOrZeroTrackRow(
+		final byte[] bits,
+		final int newLz,
+		final int oldLz,
+		final int dxBytes,
+		final int rowBytes
+	) {
+		final int newRowByte = newLz * rowBytes;
+		if (oldLz < 0 || oldLz >= TRACK_SIDE) {
+			Arrays.fill(bits, newRowByte, newRowByte + rowBytes, (byte) 0);
+			return;
+		}
+		final int oldRowByte = oldLz * rowBytes;
+		if (dxBytes >= 0) {
+			final int copyBytes = rowBytes - dxBytes;
+			System.arraycopy(bits, oldRowByte + dxBytes, bits, newRowByte, copyBytes);
+			if (dxBytes > 0) {
+				Arrays.fill(bits, newRowByte + copyBytes, newRowByte + rowBytes, (byte) 0);
+			}
+		} else {
+			final int pad = -dxBytes;
+			final int copyBytes = rowBytes - pad;
+			System.arraycopy(bits, oldRowByte, bits, newRowByte + pad, copyBytes);
+			Arrays.fill(bits, newRowByte, newRowByte + pad, (byte) 0);
+		}
 	}
 
 	/**
@@ -417,6 +476,7 @@ public final class WebWorkerLodSampler {
 
 		if (sessionChanged || !trackOriginValid) {
 			clearTrackAt(camCx, camCz);
+			clearHeightCache();
 			cachedLevel = null;
 			cachedRandomState = null;
 			cachedBiomeResolver = null;
@@ -437,7 +497,9 @@ public final class WebWorkerLodSampler {
 
 		if (Math.abs(camCx - trackOriginCx) > TRACK_RECENTER_DIST
 			|| Math.abs(camCz - trackOriginCz) > TRACK_RECENTER_DIST) {
-			recenterTrackAt(camCx, camCz);
+			// Keep horizontal delta a multiple of 4 so recenterTrackAt always takes the byte-aligned System.arraycopy path.
+			int alignedCx = trackOriginCx + (((camCx - trackOriginCx) / 4) * 4);
+			recenterTrackAt(alignedCx, camCz);
 			clearOutsideRadius(camCx, camCz, lodDist + 4);
 		}
 		if (lodDist < prevLodDist) {
@@ -832,6 +894,7 @@ public final class WebWorkerLodSampler {
 		if (cachedLevel == level && cachedRandomState == rs && cachedBiomeResolver != null) {
 			return;
 		}
+		clearHeightCache();
 		cachedLevel = level;
 		cachedRandomState = rs;
 		cachedBiomeResolver = gen.getBiomeSource().createCachingResolver(rs);
@@ -853,6 +916,51 @@ public final class WebWorkerLodSampler {
 			cachedFlatRgb = resolveFlatTopRgb(level, topState, flat.settings().getBiome());
 			cachedFlatMat = WebLodMaterials.classifyBlockState(topState);
 		}
+	}
+
+	private static int sampleOceanFloorHeightCached(
+		final ServerLevel level,
+		final ChunkGenerator gen,
+		final RandomState rs,
+		final int wx,
+		final int wz
+	) {
+		long[] keys = heightCacheKeys;
+		short[] vals = heightCacheVals;
+		if (keys == null) {
+			keys = new long[HEIGHT_CACHE_SIZE];
+			Arrays.fill(keys, HEIGHT_CACHE_EMPTY);
+			vals = new short[HEIGHT_CACHE_SIZE];
+			heightCacheKeys = keys;
+			heightCacheVals = vals;
+		}
+		final int qx = wx >> 2;
+		final int qz = wz >> 2;
+		final long key = (((long) qx) << 32) | (qz & 0xFFFFFFFFL);
+		int hash = (qx * 0x9E3779B9) ^ (qz * 0x85EBCA6B);
+		hash ^= (hash >>> 16);
+		final int slot = (hash & HEIGHT_CACHE_MASK) & ~1;
+		if (keys[slot] == key) {
+			return vals[slot];
+		}
+		if (keys[slot + 1] == key) {
+			return vals[slot + 1];
+		}
+		final int h = gen.getBaseHeight(wx, wz, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
+		final short sh = (short) h;
+		if (keys[slot] == HEIGHT_CACHE_EMPTY) {
+			keys[slot] = key;
+			vals[slot] = sh;
+		} else if (keys[slot + 1] == HEIGHT_CACHE_EMPTY) {
+			keys[slot + 1] = key;
+			vals[slot + 1] = sh;
+		} else {
+			keys[slot + 1] = keys[slot];
+			vals[slot + 1] = vals[slot];
+			keys[slot] = key;
+			vals[slot] = sh;
+		}
+		return sh;
 	}
 
 	private static int resolveFlatTopRgb(
@@ -970,7 +1078,7 @@ public final class WebWorkerLodSampler {
 			final int row = gz * 5;
 			for (int gx = 0; gx < 5; gx++) {
 				final int wx = baseX + (gx << 2);
-				final int h = gen.getBaseHeight(wx, wz, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
+				final int h = sampleOceanFloorHeightCached(level, gen, rs, wx, wz);
 				if (isEnd) {
 					sCornerY25[row + gx] = (h <= minY) ? EMPTY_Y : (short) h;
 				} else {
@@ -1111,7 +1219,7 @@ public final class WebWorkerLodSampler {
 			final int row = gz * 3;
 			for (int gx = 0; gx < 3; gx++) {
 				final int wx = baseX + (gx << 3);
-				final int h = gen.getBaseHeight(wx, wz, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
+				final int h = sampleOceanFloorHeightCached(level, gen, rs, wx, wz);
 				if (isEnd) {
 					sCornerY9[row + gx] = (h <= minY) ? EMPTY_Y : (short) h;
 				} else {
@@ -1262,10 +1370,10 @@ public final class WebWorkerLodSampler {
 				if (gridN == 1 && !isEnd) {
 					// 4-quadrant lower-median sampling prevents a single narrow mountain/badlands spire
 					// at (baseX+8, baseZ+8) from lifting an entire 16x16 L4 chunk column into the sky.
-					int h0 = gen.getBaseHeight(baseX + 4, baseZ + 4, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
-					int h1 = gen.getBaseHeight(baseX + 12, baseZ + 4, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
-					int h2 = gen.getBaseHeight(baseX + 4, baseZ + 12, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
-					int h3 = gen.getBaseHeight(baseX + 12, baseZ + 12, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
+					int h0 = sampleOceanFloorHeightCached(level, gen, rs, baseX + 4, baseZ + 4);
+					int h1 = sampleOceanFloorHeightCached(level, gen, rs, baseX + 12, baseZ + 4);
+					int h2 = sampleOceanFloorHeightCached(level, gen, rs, baseX + 4, baseZ + 12);
+					int h3 = sampleOceanFloorHeightCached(level, gen, rs, baseX + 12, baseZ + 12);
 					h = lowerMedian4(h0, h1, h2, h3);
 					if (h == h0) {
 						surfSampleX = baseX + 4;
@@ -1280,6 +1388,8 @@ public final class WebWorkerLodSampler {
 						surfSampleX = baseX + 12;
 						surfSampleZ = baseZ + 12;
 					}
+				} else if (((wx | wz) & 3) == 0) {
+					h = sampleOceanFloorHeightCached(level, gen, rs, wx, wz);
 				} else {
 					h = gen.getBaseHeight(wx, wz, Heightmap.Types.OCEAN_FLOOR_WG, level, rs) - 1;
 				}
