@@ -1,7 +1,23 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {checkPen,entityProbe,lookAt,readEntities,validateAnimal} from "./animals.mjs";
+import {checkPen,entityProbe,lookAt,penPositions,readEntities,validateAnimal} from "./animals.mjs";
+
+test("distinct seven-block pens fill the spawn chunk first and stay near the player",()=>{
+    for (const origin of [[9,220,72],[-1,220,-17],[0,220,0],[-24,220,39]]) {
+        const positions=penPositions(origin), used=new Set();
+        for (let i=0;i<49;i++) {
+            const [x,y,z]=positions.next().value;
+            assert.equal(y,origin[1]);
+            if (i<4) assert.deepEqual([x>>4,z>>4],[origin[0]>>4,origin[2]>>4]);
+            assert.ok(Math.max(Math.abs(x-origin[0]),Math.abs(z-origin[2]))<=7*Math.ceil((Math.sqrt(i+1)-1)/2));
+            for (let a=x-3;a<=x+3;a++) for (let b=z-2;b<=z+4;b++) {
+                assert.ok(!used.has(a+","+b));
+                used.add(a+","+b);
+            }
+        }
+    }
+});
 
 test("spawn cases use only resource identifiers",()=>{
     assert.deepEqual(readEntities([{type:"example:cub"}]),[{type:"example:cub",egg:"example:cub_spawn_egg"}]);

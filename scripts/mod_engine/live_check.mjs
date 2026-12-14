@@ -8,6 +8,7 @@ import { basename, join, resolve } from "node:path";
 import {loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
+import {selectSuperflat,checkSuperflat} from "./superflat.mjs";
 import {readTemplates} from "./template_evidence.mjs";
 import {parseVisits, visitWorld} from "./visits.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
@@ -17,6 +18,7 @@ import {readMenus,runMenus} from "./menus.mjs";
 import {frameCapture} from "./frame_capture.mjs";
 import {checkFeatures,executeCondition} from "./feature_checks.mjs";
 import {readUses,useSequence} from "./uses.mjs";
+import {readCrops,growCrops} from "./crops.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
 import {registryKeys,compareRegistries} from "./registry_check.mjs";
@@ -42,6 +44,9 @@ const registryCheck = args.includes("--registry-check");
 const frames = args.includes("--frame-capture");
 const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
+const superflat = args.includes("--superflat");
+if (superflat && !worldProbe) throw Error("--superflat requires --world-probe for terrain checks");
+if (superflat && visits.length) throw Error("Use regular terrain for generation visits");
 const templateFile = opt("templates", "");
 const templateJar = opt("template-jar","");
 if (templateJar && !templateFile) throw Error("--template-jar requires --templates");
@@ -55,6 +60,8 @@ const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
 const usesFile = opt("uses", "");
 const uses = usesFile ? readUses(JSON.parse(readFileSync(usesFile,"utf8"))) : [];
+const cropsFile = opt("crops","");
+const crops = cropsFile ? readCrops(JSON.parse(readFileSync(cropsFile,"utf8"))) : [];
 const entitiesFile = opt("entities", "");
 const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
 const routeFile = opt("route","");
@@ -77,7 +84,7 @@ const play = storage || args.includes("--play");
 const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
-const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
+const features = !!(play || visits.length || recipes.length || uses.length || crops.length || entities.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
@@ -150,6 +157,8 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,registryCheck:registryCheck || undefined,
     frames:frames || undefined,uses:uses.length ? uses : undefined,
+    crops:crops.length ? crops : undefined,
+    superflat:superflat || undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
     scenario:scenario?.sha256,templates:templates?.check,placedTemplate:placedTemplate || undefined};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
@@ -431,6 +440,7 @@ try {
 	await sleep(500);
 	await click(512, 420); await sleep(600); // Allow Commands: ON
 	await shot("create");
+	if (superflat) await selectSuperflat({click,waitEv,shot},result.superflat={});
 	const worldMark = log.length;
 	if (profileJoin) await startProfile("join");
 	await click(275, 719);
@@ -453,6 +463,7 @@ try {
 	result.enteredWorld = true;
 	await finishProfile?.();
 	await sleep(settle);
+	if (superflat) result.superflat.terrain = checkSuperflat(log.slice(worldMark));
 	await captureLoaders();
 	if (registryCheck && !result.registryCheck) throw Error("Missing server registry inspection");
 	if (!await ev(inWorld)) throw new Error("Left world during the settling period");
@@ -532,6 +543,7 @@ try {
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
+				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),
 				faceStorage:faceBlock && (()=>faceStorage(driver,faceBlock,steps.faceStorage={})),
 				terminal:terminal && (()=>terminalStorage(driver,terminal,steps.terminal={})),
 				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={},waitTicking)),

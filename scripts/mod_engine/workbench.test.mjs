@@ -1,7 +1,20 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {selectionBoxes,aimAngles,aimAtShape,selectInput,aim,aligned} from "./workbench.mjs";
+import {selectionBoxes,aimAngles,aimAtShape,selectInput,aim,aligned,waitForClient} from "./workbench.mjs";
+
+test("waiting for generated pen floors keeps the client block assertion and a finite deadline",async()=>{
+    for (const timeout of [undefined,60000]) {
+        let checked=false;
+        await waitForClient([16,219,73],"minecraft:smooth_stone",async(expr,ms)=>{
+            assert.match(expr,/\[16,219,73\]/);
+            assert.match(expr,/===\"minecraft:smooth_stone\"$/);
+            assert.equal(ms,timeout ?? 30000);
+            checked=true;
+        },timeout);
+        assert.ok(checked);
+    }
+});
 
 const at=[6,220,73], eye=[6.5,221.62,72.5];
 const steps=[[.5,.21,.25],[.5,.72,.78]];

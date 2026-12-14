@@ -85,6 +85,17 @@ For a sequence of right clicks on a single position, save the following array an
 ]
 ```
 
+For age-based crops, save this array and pass `--crops FILE`. Each plot names its soil, one seed, the growing block, the mature age and the expected produce. Run only in a disposable profile. The driver turns off random ticks to isolate fertilizer effects. It places the soil and supplies the inputs. Survival mouse clicks must plant the crop, use one fertilizer per application, and harvest the mature crop with an empty hand. The server must confirm the age seen on the client and a gain in produce with the crop replanted. The optional reload checks the mature plant before harvest. A successful run restores the old tick rule.
+
+```json
+[
+  {"soil":"minecraft:soul_sand","seed":"minecraft:nether_wart","block":"minecraft:nether_wart","produce":"minecraft:nether_wart","mature":3},
+  {"soil":"minecraft:farmland","seed":"ubesdelight:garlic","block":"ubesdelight:garlic_crop","produce":"ubesdelight:garlic","mature":7,"reload":true}
+]
+```
+
+With Universal Bone Meal and Right Click Harvest, the first case requires both mods to work on nether wart. Include Ube’s Delight and Farmer’s Delight for the second case. Test other harvest handlers on a separate run to avoid attributing one callback to multiple mods.
+
 Build the optional read-only Fabric observer with the same client, flattened library directory, loader and Fabric API used to prepare the engine. This adds a test archive outside the corpus. Its digest is recorded in the report. It listens for new chunks, valid structure starts and overworld ticks. It never requests a chunk or changes a block.
 
 ```sh
@@ -148,6 +159,8 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/animals --build 
 Commands prepare separate glass pens and give inputs to the survival player. The driver checks each pen was empty, aims at the actual floor, right-clicks, checks the cost of the egg and verifies the server spawn. It then checks the client render list, type, UUID, health, renderer and advancing ticks. Use of a name tag requires the crosshair on the same entity, a survival cost, a successful server selector and a synchronized name. Save and Quit, rejoin, then check each named animal and renderer again. Look at the screenshots and walk animation samples before reviewing movement. A renderer and a ticking entity alone cannot establish correct animation.
 
 With `--world-probe` and `--wait-ticking`, each pen must also have active entities and an acknowledged player before inspection. The driver revisits each pen both before saving and after loading. Compare the floor, the named selector and the original UUID separately. A missing animal fails the run even when the others are present.
+
+For checks independent of natural generation, such as crafting or container transfers, add `--superflat --world-probe build/world-probe-1.5.jar`. The driver selects Superflat through the World tab, takes a screenshot and requires the server to report grass at Y -61 in three separate plains chunks. An ignored preset fails the run. Keep the default terrain for structures, biomes, dimensions and natural spawns. A flat-world review gives no evidence for those features.
 
 ### Structures and dimensions
 

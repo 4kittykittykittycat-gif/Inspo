@@ -89,10 +89,24 @@ export async function checkPen(driver,entry,waitTicking) {
     return {active,floor,named,uuid};
 }
 
+// Keep the pens close enough to remain loaded. Walk outwards in a square
+// spiral, heading towards the centre of the spawn chunk on each axis first.
+export function* penPositions([x,y,z]) {
+    const sx=(x&15)<8?7:-7, sz=(z&15)<8?7:-7;
+    let dx=sx,dz=sz;
+    yield [x,y,z];
+    for (let side=1;;side++) {
+        for (let i=0;i<side;i++) { x+=dx; yield [x,y,z]; }
+        for (let i=0;i<side;i++) { z+=dz; yield [x,y,z]; }
+        dx=-dx;
+        dz=-dz;
+    }
+}
+
 export async function animalCases(driver,cases,report,waitTicking=false) {
     const {ask,chat,count,ev,press,shot,sleep,waitEv,worldMs}=driver;
     await preparePlatform(driver,report);
-    const [base,y,z]=report.platform;
+    const positions=penPositions(report.platform);
     const snapshot=({type,center})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+")";
     const equip=async (id,components="")=>{
         await selectInput(driver,id,components);
@@ -123,7 +137,7 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
     report.animals=[];
     for (const sample of cases) {
         const index=report.animals.length+1;
-        const x=base+7*(index-1);
+        const [x,y,z]=positions.next().value;
         const {type,egg}=sample;
         const center=[x+.5,y+1,z+1.5];
         const player=[x+.5,y,z+.5];
@@ -135,7 +149,8 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         await chat(`/fill ${x-3} ${y-1} ${z-2} ${x+3} ${y+4} ${z+4} minecraft:glass hollow`);
         await chat(`/fill ${x-2} ${y-1} ${z-1} ${x+2} ${y-1} ${z+3} minecraft:smooth_stone`);
         if (!await ask("block "+block.join(" ")+" minecraft:smooth_stone",worldMs)) throw Error("Missing pen");
-        await waitForClient(block,"minecraft:smooth_stone",waitEv);
+        // Neighbouring chunks can still be arriving during construction.
+        await waitForClient(block,"minecraft:smooth_stone",waitEv,worldMs);
         if (!await ask("entity @s[gamemode=survival]")) throw Error("Expected survival");
         if (await ask("entity @e["+region+"]")) throw Error("Pen already occupied");
         const eggUsed=await equip(egg);

@@ -428,6 +428,14 @@ Hash collections now shift entries and hashes together and release the obsolete 
 
 Six alternating pairs of 4,096 inputs and 24 repeats used the same host, call table and bridge. Insertion, removal and iteration together fell from 2,088 to 526 ms median CPU time. The smaller collection workload fell from 123 to 69 ms. Dispatch rose from 18 to 24 ms and installation from 129 to 151 ms under concurrent load. These results apply to the synthetic workloads.
 
+### Farming and animal checks
+
+Local-72 named the control cow and confirmed its inventory costs. A 30-second browser evaluation expired during chunk generation at the second pen. The server had already acknowledged the floor at (16, 219, 73). The test stopped before using the snake egg. No credit.
+
+The pens now expand outwards from the player's position. The first four player positions stay in the original chunk. The client must see each server-confirmed floor within the same limit used for loading a new platform. Fifteen animal, aiming and farming checks passed. Three more tests cover an optional Superflat setting for checks independent of terrain generation. It requires both the visible preset and three server terrain samples.
+
+The new farming driver disables random ticks in a disposable world. It checks planting, fertilizer costs, crop age on both sides, empty-hand harvesting, replanting and item gain. Local-73 failed during registry negotiation before the first crop. The server could not call ChannelHandlerContext.attr and the handler received null when setting an attribute. This pack has no gameplay result yet.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

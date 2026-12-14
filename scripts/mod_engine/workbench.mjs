@@ -17,9 +17,9 @@ export async function prepareWorkbench(driver,report) {
     return {station:report.station,position:[x,y,z],test:[x,y,z+1]};
 }
 
-export async function waitForClient(at,id,waitEv) {
+export async function waitForClient(at,id,waitEv,timeout=30000) {
     await waitEv(`(${clientBlocks})([{at:${JSON.stringify(at)}}])[0]===${JSON.stringify(id)}`,
-        30000,"client block " + id);
+        timeout,"client block " + id);
 }
 
 // Selecting a slot can beat the server's replacement packet. A previous
