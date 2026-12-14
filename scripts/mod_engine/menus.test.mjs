@@ -1,7 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readMenus,itemCondition,menuPoint,preparePlatform} from "./menus.mjs";
+import {readMenus,itemCondition,menuPoint,preparePlatform,waitForItemChange,runMenus} from "./menus.mjs";
+import {ServerReplyError} from "./feature_checks.mjs";
 import {transferStack} from "./storage.mjs";
+
+test("generation may delay the first component response, within one overall deadline",async()=>{
+    let clock=0;
+    const waits=[];
+    const driver={worldMs:240000,sleep:async ms=>{clock+=ms;},ask:async (condition,ms)=>{
+        assert.equal(condition,"check");
+        waits.push(ms);
+        clock+=95000;
+        return waits.length===2;
+    }};
+    assert.equal(await waitForItemChange(driver,"check",()=>clock),true);
+    assert.deepEqual(waits,[238500,142000]);
+    driver.worldMs=97000;
+    waits.length=0;
+    assert.equal(await waitForItemChange(driver,"check",()=>clock),false);
+    assert.deepEqual(waits,[95500]);
+    driver.ask=async()=>{throw Error("no response");};
+    await assert.rejects(waitForItemChange(driver,"check",()=>clock),/no response/);
+});
+
+test("a timed out server assertion cannot spill into the next menu",async()=>{
+    const calls=[],record={};
+    const driver={worldMs:5000,ev:async s=>s.includes("Math.floor")?[0,0]:true,
+        waitEv:async()=>{},click:async()=>{},sleep:async()=>{},chat:async cmd=>calls.push(cmd),
+        ask:async condition=>{
+            if (condition.startsWith("items ")) throw new ServerReplyError("timeout");
+            return true;
+        }};
+    const spec={item:"example:finder",screen:"Search",components:{"example:state":1}};
+    await assert.rejects(runMenus(driver,{cases:[spec,spec]},record),ServerReplyError);
+    assert.equal(record.cases.length,1);
+    assert.equal(record.cases[0].error,"timeout");
+    assert.equal(calls.filter(s=>s.startsWith("/item replace")).length,1);
+});
 
 test("platform must reach both sides before moving to survival",async () => {
     const calls = [],timeouts = {};

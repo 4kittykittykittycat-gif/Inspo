@@ -188,7 +188,9 @@ Observer 1.4 also samples the first player's chunk on the server every 80 game t
 
 ### Item menus
 
-When combining checks, the order is configuration, menus, crafting, visits and placement. If a menu or visit group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, item uses, face storage, terminals, entities, routes, attachments, visits and placement. If a menu or visit group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+
+Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 
 Use `--menus FILE` with a JSON array of checks. The driver builds an empty platform in a loaded chunk, waits for the client to see the floor and checks both positions before using the selected item. A case can instead open the inventory, hover a slot with the specified item and press `inventoryKey`. Review the actual recipe and output when testing a recipe viewer. A matching screen name alone is insufficient.
 

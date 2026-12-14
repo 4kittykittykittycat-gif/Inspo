@@ -365,6 +365,14 @@ Local-61 passed with all seven targets installed on site 28. Client and server r
 
 The player unpacked nine cabbages and crafted a hamburger from bread and a beef patty. The tooltip showed four food icons and six full and one partial saturation outlines. Eating changed hunger from 13 to 20 and saturation from zero to 12.8. The log contains the corresponding AppleSkin updates. Four targets earned audited functional reviews. The coffee table was crafted but still needs a rendering check. The six particle warnings are for the same storage models missing particle slots in the locked inputs on local-13.
 
+On the same site local-62 crafted, placed and removed an acacia coffee table. The screenshot shows the tabletop, rim and supporting leg. The player then placed an oak drawer on the same platform. A right click transferred three emeralds. The emerald icon on the front and a count of three in the block entity survived rejoining. Three left clicks moved them back one at a time. The server reported 2, 1 and empty and the icon disappeared. The two reviewed targets bring this Homestead group to six on one site.
+
+### Slow searches and server acknowledgements
+
+Local-64 measured a 201.6 second search in Explorer’s Compass during generation. The driver abandoned its pending component check after 60 seconds and continued. That response appeared in a later backpack count. It invalidates the run even though the game eventually reported a successful search. The Bread recipe shortcut also timed out waiting for the server to change slots.
+
+Component polls now share a single world deadline. Losing the reply to any server assertion stops the sequence. Sixteen menu, storage, log and feature tests passed, including the case of a late command spilling into the next menu. The change affects the live harness. Runtime limits are unchanged.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

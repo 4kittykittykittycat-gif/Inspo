@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {FeatureFailure} from "./feature_checks.mjs";
+import {FeatureFailure,ServerReplyError} from "./feature_checks.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {reopenWorld,transferStack} from "./storage.mjs";
 import {travelLoaded} from "./visits.mjs";
@@ -28,6 +28,19 @@ export function itemCondition(item,components) {
         return value === null ? name : name + "=" + JSON.stringify(value);
     });
     return "items entity @s weapon.mainhand " + item + "[" + checks.join(",") + "]";
+}
+
+// A search can generate terrain synchronously on the server. Use one world
+// deadline, even for the first acknowledgement, and never overlap requests.
+export async function waitForItemChange({ask,sleep,worldMs},condition,now=Date.now) {
+    const end=now()+worldMs;
+    while (now()<end) {
+        await sleep(1500);
+        const remaining=end-now();
+        if (remaining<=0) break;
+        if (await ask(condition,remaining)) return true;
+    }
+    return false;
 }
 
 export function readMenus(text) {
@@ -171,11 +184,7 @@ async function runMenu(driver,spec,record,prefix) {
     }
     if (condition) {
         await waitEv(inWorld,15000,"return from item menu");
-        const until = Date.now()+120000;
-        do {
-            await sleep(1500);
-            record.confirmed = await ask(condition,60000);
-        } while (!record.confirmed && Date.now()<until);
+        record.confirmed = await waitForItemChange(driver,condition);
         const mark = log.length;
         await chat("/data get entity @s SelectedItem");
         const index = await waitLog(/\[CHAT\] (?:.* has the following entity data: |Found no elements|.*does not have)/,
@@ -201,6 +210,7 @@ export async function runMenus(driver,menus,results) {
         } catch (e) {
             record.ok = false;
             record.error = e.message;
+            if (e instanceof ServerReplyError) throw e;
             await shot(prefix+"failure");
         }
         // A child menu can return to the inventory. Only send Escape while a

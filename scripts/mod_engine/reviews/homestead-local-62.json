@@ -1,0 +1,84 @@
+{
+  "build": "local-62",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-28/minecraft-web-jvm-translator.js": "c874f5746e9162f2bd739c195f3a9b62b38737d9c4157c38a40777ca6aa95e5c",
+    "build/site-astra-28/wasm-gc/classes263m.wasm": "610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12",
+    "build/pack-local-62/homestead.json": "64492757028b12ad3dc8efb121c6b4d44c9bf62bd29281e8007a2c719e098606",
+    "build/pack-local-62/homestead.log": "fc9223544b00361708b84c0100f5a37476189eb75f886d34efed51b822589d9e",
+    "build/pack-local-62/homestead-recipe-1.jpg": "bfb646a01aee3a0409cf2ecd00dd6ac1fe8e684819b34d4613dc77f57b1bc21c",
+    "build/pack-local-62/homestead-crafted-1.jpg": "034612ca5a9b72d8be8c64389583860cb612e80abc3221e727dc40c292f84e70",
+    "build/pack-local-62/homestead-built-1.jpg": "1399bbe0c33e352cc802e9d62c848d36a818e02f3ed8758276ea902f4eeb2b3d",
+    "build/pack-local-62/homestead-removed-1.jpg": "81c77a4b0e2e5334ae9a15ee2ff353bdda27b138ddb498dcfa3c0640c61c5ab5",
+    "build/pack-local-62/homestead-face-empty.jpg": "226747b579e135f427d109f5f592d7cf24fac82f05e6a2a3521161c678db478e",
+    "build/pack-local-62/homestead-face-stored.jpg": "aad5c0cbd8b76836f80d79078e5bed38825f8cfda13a7a024be0c6dce6ad9994",
+    "build/pack-local-62/homestead-face-saved.jpg": "c7601ae63b03e25979e6ad09976d137de35e67ff333d29269bdefcfa18d12928",
+    "build/pack-local-62/homestead-face-world-list.jpg": "aa1c65250cabc05378b9f39c6b4365a98a9e5eb380a78da90e02d4475007ab89",
+    "build/pack-local-62/homestead-face-reopened.jpg": "9aca6a746a42b01f28d7e12ca27b9c2cf6ad03053f2d3a84db139541c6a6e7c7",
+    "build/pack-local-62/homestead-face-restored.jpg": "a5c55e932c9452db081ea64c928d32080e845957ffb497b3c0a6d96dd36702d2",
+    "build/pack-local-62/homestead-face-withdrawn.jpg": "873c559013b27749a4264e79aeb4629a53aeb44ee76208d8aae269335925eb7d"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8291/?webgl&seed=8675309",
+    "build": "local-62",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.5.jar",
+      "sha256": "d52c5f3802981bdbb3a9fded255e8b97d6b7ac39738a7321432b4945a1705f03"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:acacia_log",
+          null,
+          null,
+          "minecraft:acacia_fence"
+        ],
+        "output": "mcwfurnitures:acacia_coffee_table",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "faceBlock": "storagedrawers:oak_full_drawers_1",
+    "registryCheck": true,
+    "frames": true
+  },
+  "targets": {
+    "macaws-furniture": {
+      "evidence": "build/pack-local-62/homestead.json",
+      "observation": "The survival table produced one acacia coffee table from a log and fence. Placing it at (17, 220, 90) consumed that item. The screenshot shows a plank top, rim and supporting leg. Both client and server confirmed placement and removal and the final view shows the floor again.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "storagedrawers": {
+      "evidence": "build/pack-local-62/homestead.json",
+      "observation": "Placed an oak single drawer in survival. A front-face right click transferred three emeralds and the face began showing the emerald. The icon and server count of three survived Save and Quit. Three left clicks returned one each. The drawer and icon cleared and player count reached three. An unrelated hopper model lacks a particle slot in the original archive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-28",
+    "files": 5146,
+    "sha256": "2453d91539efdee08501c10846a1f0feab119b5d18a0cbb55f64574e33a57cd2"
+  }
+}

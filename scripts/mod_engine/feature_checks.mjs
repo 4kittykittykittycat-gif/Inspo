@@ -2,6 +2,21 @@
 // to play. An exception mid-action means state is unknown. Stop immediately.
 export class FeatureFailure extends Error {}
 
+// All /execute if commands use the same English chat responses. When a
+// response is outstanding, a later assertion cannot own the next response.
+export class ServerReplyError extends Error {}
+
+export async function executeCondition({chat,log,waitLog},condition,timeout) {
+    const mark=log.length;
+    try {
+        await chat("/execute if " + condition);
+        const index=await waitLog(/\[CHAT\] Test (passed|failed)/,timeout,condition,mark);
+        return log[index];
+    } catch (cause) {
+        throw new ServerReplyError(cause.message,{cause});
+    }
+}
+
 export async function checkFeatures(driver, steps, tests) {
     const failures = [];
     for (const [name, run] of Object.entries(tests)) {

@@ -1,6 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkFeatures,FeatureFailure} from "./feature_checks.mjs";
+import {checkFeatures,FeatureFailure,executeCondition,ServerReplyError} from "./feature_checks.mjs";
+
+test("an unanswered command stops subsequent assertions that share its reply format",async()=>{
+    const log=["[CHAT] Test passed"],commands=[];
+    const driver={log,chat:async c=>commands.push(c),waitLog:async (re,ms,condition,mark)=>{
+        assert.equal(mark,1);
+        assert.equal(ms,75000);
+        assert.equal(condition,"loaded 0 0 0");
+        assert.equal(re.test("[CHAT] Test failed"),true);
+        throw Error("command timed out");
+    }};
+    const query=()=>executeCondition(driver,"loaded 0 0 0",75000);
+    await assert.rejects(checkFeatures(driver,{}, {menus:query,next:query}),
+        e=>e instanceof ServerReplyError && e.cause.message==="command timed out");
+    assert.deepEqual(commands,["/execute if loaded 0 0 0"]);
+    driver.waitLog=async()=>log.push("[CHAT] Test failed")-1;
+    assert.equal(await query(),"[CHAT] Test failed");
+});
 
 test("completed assertions still fail the pack after independent observations",async()=>{
     const calls=[], steps={};

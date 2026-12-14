@@ -15,7 +15,7 @@ import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {frameCapture} from "./frame_capture.mjs";
-import {checkFeatures} from "./feature_checks.mjs";
+import {checkFeatures,executeCondition} from "./feature_checks.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
@@ -494,12 +494,8 @@ try {
 		await waitEv(inWorld, firstInventory, "return from inventory");
 		steps.returned = true;
 		if (features) {
-			const execute = async (condition, timeout = worldTimeout) => {
-				const mark = log.length;
-				await chat("/execute if " + condition);
-				const response = await waitLog(/\[CHAT\] Test (passed|failed)/, timeout, condition, mark);
-				return log[response];
-			};
+			const execute = (condition, timeout = worldTimeout) =>
+				executeCondition({chat,log,waitLog},condition,timeout);
 			const ask = async (condition, timeout) => (await execute(condition, timeout)).includes("Test passed");
 			const count = async condition => {
 				const line = await execute("items " + condition);
