@@ -74,6 +74,12 @@ test("template indexes are bound to the supplied archives by digest", t => {
     put(template);
     assert.equal(readTemplates(index,[input]).check.size,1);
     assert.throws(()=>readTemplates(index,[]),/archive mismatch/);
+    put({...template,fallbackAir:2});
+    assert.equal(readTemplates(index,[input]).check.fallbackAir,2);
+    for (const fallbackAir of [null,-1,0.5,6,10]) {
+        put({...template,fallbackAir});
+        assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
+    }
     put({...template,archive:"other.jar"});
     assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
     put({...template,samples:[{id:"test:block run say hi",x:1,y:2,z:3}]});

@@ -74,6 +74,33 @@ Pass a JSON array with `--pairs FILE`. For a diagonal pair, supply the two boole
 
 The driver places both blocks in survival, checks item costs, reads the client block states and asks the server for each property separately. Toggle cases require a second click to restore both blocks. Removing the near block must leave the far block disconnected. Inspect the joined and separated frames for geometry. Unrelated properties and missing fields never stand in for a false value.
 
+### Command-driven redstone
+
+Use `--signals FILE` to test a command that changes a sensor's output. The driver sets up a sensor and an adjacent lamp on the test platform. It never sets the output property or lamp state. Every step requires a fresh exact reply, a separate query, matching properties on both sides and a crosshair hit on the sensor. Adjacent steps must change the query response, output and lamp state. With `reopen`, the query and both block checks run a second time after a save and reload, without repeating the command.
+
+For example, save the following as `build/signals.json`. Use English and the default season durations.
+
+```json
+{
+    "block":"sereneseasons:season_sensor",
+    "mode":{"season":"1"},
+    "query":"season get",
+    "steps":[
+        {"set":"season set mid_winter","reply":"Set season to Mid Winter","prefix":"Current season is Mid Winter,","value":"0","lit":false},
+        {"set":"season set mid_summer","reply":"Set season to Mid Summer","prefix":"Current season is Mid Summer,","value":"6","lit":true,"reopen":true},
+        {"set":"season set mid_autumn","reply":"Set season to Mid Autumn","prefix":"Current season is Mid Autumn,","value":"0","lit":false}
+    ]
+}
+```
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/signals --build signals-1 \
+  --name seasons --slugs serene-seasons,seasonhud-fabric,snow-under-trees \
+  --signals build/signals.json --frame-capture --registry-check --item sereneseasons:season_sensor
+```
+
+Inspect the screenshots for changes in the HUD and lamp. This test alone cannot establish a change in snowfall or crop growth.
+
 ### Storage and crafting
 
 The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.
@@ -258,6 +285,8 @@ With `--world-probe` and `--wait-ticking`, each pen must also have active entiti
 For checks independent of natural generation, such as crafting or container transfers, add `--superflat --world-probe build/world-probe-1.5.jar`. The driver selects Superflat through the World tab, takes a screenshot and requires the server to report grass at Y -61 in three separate plains chunks. An ignored preset fails the run. Keep the default terrain for structures, biomes, dimensions and natural spawns. A flat-world review gives no evidence for those features.
 
 ### Structures and dimensions
+
+The template extractor counts absent palette IDs as air, following `StructureTemplate.SimplePalette.stateFor`. The index records the number as `fallbackAir` on each affected template. The driver reports the overall count and copies the individual counts into piece comparisons. These positions cannot supply a block match. If the entire palette is absent there are no usable samples, even if a state defaults to zero. With a nonempty palette the extractor requires each state to be explicit. Compile `probe/TemplateSamplesCheck.java` alongside `probe/TemplateSamples.java` on the client and library classpath to check sparse palettes.
 
 Add `--upgrade-blocks` immediately after `TemplateSamples.java` to run the 26.3 Java data fixer on a copy of the palette and connector records. It reads the template's own data version and keeps entity attachments separate. This mode includes nonempty jigsaw replacements in the sampled positions. The report marks these with `fromJigsaw` and checks matching replacements with the server first. Use the original game JAR on the Java class path for an independent reference.
 

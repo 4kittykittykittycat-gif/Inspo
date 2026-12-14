@@ -16,19 +16,22 @@ export function readTemplates(file, jars) {
             throw Error("Template archive mismatch for " + name);
     }
     const index = new Map();
+    let missing = 0;
     for (const [key,template] of Object.entries(templates)) {
-        const {archive,blocks,palettes,samples,connectors,attachments=[]} = template;
+        const {archive,blocks,palettes,samples,connectors,attachments=[],fallbackAir=0} = template;
         if (!id.test(key) || !Object.hasOwn(archives,archive) || !Number.isSafeInteger(blocks) || blocks < 0 ||
-            !Number.isSafeInteger(palettes) || palettes < 1 || !Array.isArray(samples) || samples.length > Math.min(blocks,64) ||
-            (connectors !== undefined && !(Number.isSafeInteger(connectors) && connectors >= 0 && connectors <= blocks)) ||
+            !Number.isSafeInteger(fallbackAir) || fallbackAir < 0 || fallbackAir > blocks ||
+            !Number.isSafeInteger(palettes) || palettes < 1 || !Array.isArray(samples) || samples.length > Math.min(blocks-fallbackAir,64) ||
+            (connectors !== undefined && !(Number.isSafeInteger(connectors) && connectors >= 0 && connectors <= blocks-fallbackAir)) ||
             !Array.isArray(attachments) || attachments.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point) ||
                 (s.item !== undefined && !id.test(s.item))) ||
             samples.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point) ||
                 (s.fromJigsaw !== undefined && s.fromJigsaw !== true)))
             throw Error("Invalid block samples for " + key);
+        missing += fallbackAir;
         index.set(key,template);
     }
-    return {index,check:{archives,sha256:hash(data),size:index.size}};
+    return {index,check:{archives,sha256:hash(data),size:index.size,fallbackAir:missing || undefined}};
 }
 
 // Jigsaw templates rotate about the local origin. Discard coordinates that
@@ -126,6 +129,7 @@ export async function compareTemplates(driver, start, index, comparisons) {
         const samples = samplesForPiece(start,piece,template);
         const comparison = {...piece, archive:template.archive, palettes:template.palettes,
             templateBlocks:template.blocks, samples, confirmed:[]};
+        if (template.fallbackAir) comparison.fallbackAir=template.fallbackAir;
         comparisons.push(comparison);
         if (start.connectors?.template === piece.template && template.connectors !== undefined) {
             comparison.connectors = {...start.connectors,archiveCount:template.connectors};

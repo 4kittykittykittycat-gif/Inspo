@@ -14,7 +14,7 @@ import {parseVisits, visitWorld} from "./visits.mjs";
 import {checkGeneratedBlocks,readGeneratedBlocks} from "./generated_blocks.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
-import {screenProbe,experimentalWorldButton} from "./screen_probe.mjs";
+import {screenProbe,experimentalWorldButton,hoverSlot} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {checkFeatures,executeCondition} from "./feature_checks.mjs";
@@ -31,6 +31,7 @@ import {faceStorage} from "./face_storage.mjs";
 import {readTerminal,terminalStorage} from "./terminal.mjs";
 import {checkFactories} from "./probe/factories.mjs";
 import {checkPairs,readPairs} from "./pairs.mjs";
+import {checkSignals,readSignals} from "./signals.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -74,6 +75,8 @@ const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"u
 const usesFile = opt("uses", "");
 const pairsFile = opt("pairs","");
 const pairs = pairsFile ? readPairs(JSON.parse(readFileSync(pairsFile,"utf8"))) : [];
+const signalsFile = opt("signals","");
+const signals = signalsFile ? readSignals(JSON.parse(readFileSync(signalsFile,"utf8"))) : undefined;
 const uses = usesFile ? readUses(JSON.parse(readFileSync(usesFile,"utf8"))) : [];
 const cropsFile = opt("crops","");
 const crops = cropsFile ? readCrops(JSON.parse(readFileSync(cropsFile,"utf8"))) : [];
@@ -106,7 +109,7 @@ const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || display || pairs.length || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
+    armor.length || display || pairs.length || signals || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if (profileInteractions && !interact) throw Error("--profile-interactions requires an interaction mode");
 if (profileInteractions && scenario?.worldToggle?.reload)
@@ -190,6 +193,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     armor:armor.length ? armor : undefined,
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
+    signals,
     stations:stations.length ? stations : undefined,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
@@ -402,11 +406,12 @@ try {
 		}
 	};
 	const click = async (x, y, slot) => {
-		await move(x, y);
-		if (slot===undefined) await sleep(250);
+		if (slot===undefined) {
+			await move(x, y);
+			await sleep(250);
+		}
 		else {
-			if (!Number.isInteger(slot) || slot<0) throw Error("Invalid menu slot");
-			await waitEv(`(${screenProbe})("hover")===${slot}`,20000,"hover on slot "+slot);
+			await hoverSlot({move,ev,sleep,waitEv},x,y,slot);
 		}
 		for (const type of ["mousePressed", "mouseReleased"]) {
 			await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
@@ -625,6 +630,7 @@ try {
 				armor:armor.length && (()=>equipArmor(driver,armor,steps.recipes || [],steps.armor={})),
 				display:display && (()=>checkDisplay(driver,steps.display={})),
 				pairs:pairs.length && (()=>checkPairs(driver,pairs,steps.pairs=[])),
+				signals:signals && (()=>checkSignals(driver,signals,steps.signals={})),
 				stations:stations.length && (()=>runStations(driver,stations,steps.stations={})),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),

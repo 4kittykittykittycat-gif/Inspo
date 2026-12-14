@@ -1,3 +1,22 @@
+// A menu can become visible before the browser releases the pointer. A
+// recenter can then replace the first move. Only repeat motion, never input
+// that changes inventory state. Integer menu indices include the result slot.
+export async function hoverSlot({move,ev,sleep,waitEv},x,y,index) {
+    if (!Number.isInteger(index) || index<0) throw Error("Invalid menu slot");
+    await waitEv("!document.pointerLockElement",10000,"pointer release for slot "+index);
+    const hovered=`(${screenProbe})("hover")===${index}`;
+    await move(x,y);
+    for (const delay of [180,350,700,1400]) {
+        await sleep(delay);
+        if (await ev(hovered)) return;
+        // Stay inside the slot, even when the pointer is already at center.
+        await move(x+1,y);
+        await sleep(80);
+        await move(x,y);
+    }
+    await waitEv(hovered,15000,"hover on slot "+index);
+}
+
 // Read the current screen through the Java bridge. Use the returned coordinates
 // for real mouse input. Never change slot, cursor or menu state from the probe.
 export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.runtime) {

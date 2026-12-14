@@ -645,6 +645,14 @@ Local-110 restored the backpack, then hit the loop watchdog in the search index 
 
 The new driver waits for the actual hovered slot before pressing the mouse button. It checks grid contents, sources and cursor state between moves and records the ingredients at the preview. These waits only inspect live screens. They never repeat a click or alter the contents of a menu. The equipment, menu, station, crafting, screen and wheel suites passed all 33 checks.
 
+### Command synchronization and independent template samples
+
+The frozen single-target Serene Seasons run failed when synchronizing the command tree. The class lookup saw StringRepresentableArgument for a SeasonArgument. Four locked archives used by 41 targets reference StringRepresentableArgument. This estimates reach, not confirmed failures. The new woven ArgumentTypeInfos.byClass calls H.classOf at both lookup sites following 83bf13b. The live `--signals` test will check actual command replies and client and server redstone states before and after rejoining.
+
+The independent Java reader indexed 1,171 Nether and End templates from five archives and 6,291 Overworld templates from six. The first Overworld pass stopped at an absent palette ID. The game uses air for missing IDs and an empty list for a missing palette. The reader now reports 20 out-of-range rows across 20 CTOV templates and all 373 rows in a Better Archeology room without a palette. None of those rows can contribute block evidence. The synthetic Java check and both archive digest checks passed.
+
+Local-118 made the first two recipes before losing mouse hover while opening inventory for the third. The revised driver waits for pointer release and repeats only the movement when the target slot is not highlighted. It still sends one press and release per transfer. All 54 selected tests passed including the live input, signal, template and travel helpers.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

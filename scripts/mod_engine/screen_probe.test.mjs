@@ -1,7 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {screenProbe,transferSlots,experimentalWorldButton} from "./screen_probe.mjs";
+import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot} from "./screen_probe.mjs";
+
+test("release the pointer and correct a lost move before clicking a slot",async()=>{
+    const events=[];
+    const driver={sleep:async()=>{},move:async(...p)=>events.push(p),waitEv:async e=>events.push(e),
+        ev:async e=>e.endsWith("===0") && events.length>=4};
+    await hoverSlot(driver,100,120,0);
+    assert.deepEqual(events,["!document.pointerLockElement",[100,120],[101,120],[100,120]]);
+    let waits=0;
+    await assert.rejects(hoverSlot({...driver,waitEv:async()=>{
+        if (++waits>1) throw Error("timeout");
+    }},100,120,3),/timeout/);
+    await assert.rejects(hoverSlot(driver,100,120,-1),/Invalid menu slot/);
+});
 
 test("hover reads the actual menu index, including result slot zero",()=>{
     let screen=null;

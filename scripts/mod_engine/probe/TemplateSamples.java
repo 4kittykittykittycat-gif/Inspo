@@ -35,7 +35,7 @@ public final class TemplateSamples {
 
     record Sample(String id, int x, int y, int z, Boolean fromJigsaw) { }
     record Attachment(String id, int x, int y, int z, String item) { }
-    record Template(String archive, int palettes, int blocks, int connectors, List<Sample> samples,
+    record Template(String archive, int palettes, int blocks, int connectors, Integer fallbackAir, List<Sample> samples,
                     List<Attachment> attachments) { }
     record Index(Map<String,String> archives, Map<String,Template> templates) { }
 
@@ -70,9 +70,11 @@ public final class TemplateSamples {
         return name == null ? "minecraft:jigsaw" : name.toString();
     }
 
-    private static Template read(String archive, CompoundTag nbt, boolean upgrade) {
+    static Template read(String archive, CompoundTag nbt, boolean upgrade) {
         ListTag palettes = nbt.getListOrEmpty("palettes");
-        ListTag palette = palettes.isEmpty() ? nbt.getList("palette").orElseThrow() : palettes.getList(0).orElseThrow();
+        // StructureTemplate.load reads an absent single palette as an empty
+        // list. Such a template cannot contribute any positive samples.
+        ListTag palette = palettes.isEmpty() ? nbt.getListOrEmpty("palette") : palettes.getList(0).orElseThrow();
         ListTag blocks = nbt.getList("blocks").orElseThrow();
         Map<Integer,String> replacements = new LinkedHashMap<>();
         if (upgrade) {
@@ -93,10 +95,17 @@ public final class TemplateSamples {
             names[i] = Identifier.parse(raw).toString();
         }
         Map<String,List<Sample>> types = new LinkedHashMap<>();
-        int connectors = 0;
-        for (int i = 0; i < blocks.size(); i++) {
+        // With no palette even a default state of zero resolves to air.
+        int connectors = 0, fallbackAir = names.length == 0 ? blocks.size() : 0;
+        for (int i = 0; names.length != 0 && i < blocks.size(); i++) {
             CompoundTag row = blocks.getCompound(i).orElseThrow();
             int state = row.getInt("state").orElseThrow();
+            // StructureTemplate.SimplePalette.stateFor resolves missing IDs
+            // to AIR. Report these rows, but never use air as block evidence.
+            if (state < 0 || state >= names.length) {
+                ++fallbackAir;
+                continue;
+            }
             String id = names[state];
             boolean connector = id.equals("minecraft:jigsaw");
             if (connector) {
@@ -131,7 +140,8 @@ public final class TemplateSamples {
                 local.getInt(0).orElseThrow(), local.getInt(1).orElseThrow(), local.getInt(2).orElseThrow(),
                 tag.getCompoundOrEmpty("Item").getString("id").orElse(null)));
         }
-        return new Template(archive, Math.max(1,palettes.size()), blocks.size(), connectors, picked, attachments);
+        return new Template(archive, Math.max(1,palettes.size()), blocks.size(), connectors,
+            fallbackAir == 0 ? null : fallbackAir, picked, attachments);
     }
 
     public static void main(String[] args) throws Exception {
@@ -176,6 +186,8 @@ public final class TemplateSamples {
             }
         }
         if (index.isEmpty()) throw new IllegalArgumentException("No template blocks supplied");
+        int missing = index.values().stream().mapToInt(t -> t.fallbackAir == null ? 0 : t.fallbackAir).sum();
+        if (missing != 0) System.err.println("Out-of-range palette entries resolved as air: " + missing);
         try (Writer out = Files.newBufferedWriter(Path.of(args[start]))) {
             new Gson().toJson(new Index(hashes,index),out);
         }
