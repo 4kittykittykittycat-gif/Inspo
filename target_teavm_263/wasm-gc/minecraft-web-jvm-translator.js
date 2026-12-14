@@ -2885,7 +2885,9 @@ if(!name)return"";
 const s=name.lastIndexOf("/");
 return s>=0?name.slice(0,s):"";}
 function emptyJvmMethod(){return undefined;}
-function makeCompiledDirectWrapper(rt,directFn,totalArgs){
+function receiverError(rt,owner,method){
+return rt.makeException(_NPE,"Cannot invoke "+owner+"."+method.name+method.descriptor+" on null");}
+function makeCompiledDirectWrapper(rt,directFn,totalArgs,owner,method){
 let boundFn;
 if(totalArgs===0){
 boundFn=function compiledJvmFunction0(runtimeArg){
@@ -2895,30 +2897,35 @@ catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===1){
 boundFn=function compiledJvmFunction1(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===2){
 boundFn=function compiledJvmFunction2(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0],a[1]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===3){
 boundFn=function compiledJvmFunction3(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0],a[1],a[2]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===4){
 boundFn=function compiledJvmFunction4(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0],a[1],a[2],a[3]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else{
 boundFn=function compiledJvmFunctionK(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 const ca=new Array(totalArgs+1);
 ca[0]=runtimeArg||rt;
@@ -2928,8 +2935,9 @@ catch(e){_CH.sd=savedSd;throw e;}};}
 boundFn.__direct=directFn;
 boundFn.__directArity=totalArgs;
 return boundFn;}
-function makeCompiledArrayWrapper(rt,arrayFn){
+function makeCompiledArrayWrapper(rt,arrayFn,owner,method){
 const boundFn=function compiledJvmFunctionN(runtimeArg,callArgs){
+if(owner&&(!callArgs||callArgs[0]==null))throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return arrayFn(runtimeArg||rt,callArgs);}
 catch(e){_CH.sd=savedSd;throw e;}};
@@ -3164,6 +3172,7 @@ const DIRECT_PARAM_LISTS=[
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15",
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16",
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17"];
+const entryLeader=new Set([0]);
 function compileJvmMethod(rt,cls,method){
 if(method._unsplit)return rt._engine.compileSplit(cls,method);
 const isStatic=(method.accessFlags&ACC_STATIC)!==0;
@@ -3187,14 +3196,17 @@ function u2(p){return(b[p]<<8)|b[p+1];}
 function s2(p){const v=(b[p]<<8)|b[p+1];return v>32767?v-65536:v;}
 function s4(p){return(b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3];}
 const insns=[];
-const leaders=new Set([0]);
+let leaders=entryLeader;
+function mark(pc){
+if(leaders===entryLeader)leaders=new Set([0]);
+leaders.add(pc);}
 let hasBranches=false;
 let l0Written=false;
 let maxLocalRef=Math.max(code.maxLocals||0,mDesc.paramSlots+(isStatic?0:1),1)-1;
 for(let i=0;i<exTable.length;i++){
-leaders.add(exTable[i].startPc);
-leaders.add(exTable[i].endPc);
-leaders.add(exTable[i].handlerPc);}
+mark(exTable[i].startPc);
+mark(exTable[i].endPc);
+mark(exTable[i].handlerPc);}
 let p=0;
 while(p<len){
 const pc=p;
@@ -3247,30 +3259,30 @@ case 0xA5:case 0xA6:case 0xA7:case 0xC6:case 0xC7:{
 const target=pc+s2(p);
 p+=2;
 insn.target=target;
-leaders.add(target);
+mark(target);
 hasBranches=true;
 break;}
 case 0xA8:{
 const target=pc+s2(p);
 p+=2;
 insn.target=target;
-leaders.add(target);
-leaders.add(p);
+mark(target);
+mark(p);
 hasBranches=true;
 break;}
 case 0xC8:{
 const target=pc+s4(p);
 p+=4;
 insn.target=target;
-leaders.add(target);
+mark(target);
 hasBranches=true;
 break;}
 case 0xC9:{
 const target=pc+s4(p);
 p+=4;
 insn.target=target;
-leaders.add(target);
-leaders.add(p);
+mark(target);
+mark(p);
 hasBranches=true;
 break;}
 case 0xAA:{
@@ -3282,11 +3294,11 @@ const high=s4(p);p+=4;
 const count=high-low+1;
 if(high<low||count<0||count>65536||p+count*4>len)throw new Error("Invalid tableswitch bounds at pc="+pc);
 const targets=new Int32Array(count);
-leaders.add(defTarget);
+mark(defTarget);
 for(let k=0;k<count;k++){
 const t=pc+s4(p);p+=4;
 targets[k]=t;
-leaders.add(t);}
+mark(t);}
 insn.defTarget=defTarget;
 insn.low=low;
 insn.high=high;
@@ -3300,12 +3312,12 @@ const defTarget=pc+s4(p);p+=4;
 const npairs=s4(p);p+=4;
 if(npairs<0||npairs>65536||p+npairs*8>len)throw new Error("Invalid lookupswitch npairs at pc="+pc);
 const pairs=new Array(npairs);
-leaders.add(defTarget);
+mark(defTarget);
 for(let k=0;k<npairs;k++){
 const match=s4(p);p+=4;
 const t=pc+s4(p);p+=4;
 pairs[k]=[match,t];
-leaders.add(t);}
+mark(t);}
 insn.defTarget=defTarget;
 insn.pairs=pairs;
 hasBranches=true;
@@ -3356,7 +3368,7 @@ if(!hasInlineWeaves)rewriteStringNews(insns,cp);
 const maxStack=Math.max(code.maxStack||0,4)+4;
 const maxLocals=maxLocalRef+1;
 const useScalarLocals=!hasInlineWeaves&&maxLocals<=128;
-const isStraightLine=!hasInlineWeaves&&leaders.size<=1&&!hasExTable&&!hasBranches;
+const isStraightLine=!hasInlineWeaves&&!hasExTable&&!hasBranches;
 if(isStraightLine&&useDirectArgs&&!(weavePlan&&weavePlan.wholeMethodWeaves.length>0)){
 const trivialDirect=tryMatchTrivialMethod(isStatic,mDesc,insns,cp);
 if(trivialDirect){
@@ -3423,17 +3435,22 @@ for(let i=0;i<maxLocals;i++)decls[i]="l"+i+" = 0";
 outLines.push("let "+decls.join(", ")+";");
 }else{
 outLines.push("const L = new Array("+maxLocals+").fill(0);");}}
+// Count every incoming edge during the depth walk, including repeated
+// switch targets. A handler is never eligible for single-entry folding.
+let pcToIdx,predCount;
 function computeStackDepths(){
 if(hasInlineWeaves||maxStack>SCALAR_STACK_LIMIT||insns.length===0)return null;
 const nInsns=insns.length;
-const pcToIdx=new Map();
-for(let i=0;i<nInsns;i++)pcToIdx.set(insns[i].pc,i);
+pcToIdx=new Array(len);
+for(let i=0;i<nInsns;i++)pcToIdx[insns[i].pc]=i;
+predCount=new Int32Array(nInsns);
 const depths=new Int16Array(nInsns);
 depths.fill(-1);
 const q=new Int32Array(nInsns);
 let qHead=0,qTail=0;
 function visit(idx,d){
 if(idx===undefined||idx<0||idx>=nInsns||d<0||d>SCALAR_STACK_LIMIT)return false;
+predCount[idx]++;
 const prev=depths[idx];
 if(prev===-1){
 depths[idx]=d;
@@ -3442,8 +3459,9 @@ return true;}
 return prev===d;}
 if(!visit(0,0))return null;
 for(let i=0;i<exTable.length;i++){
-const hIdx=pcToIdx.get(exTable[i].handlerPc);
-if(hIdx===undefined||!visit(hIdx,1))return null;}
+const hIdx=pcToIdx[exTable[i].handlerPc];
+if(!visit(hIdx,1))return null;
+predCount[hIdx]++;}
 while(qHead<qTail){
 const idx=q[qHead++];
 const insn=insns[idx];
@@ -3544,17 +3562,17 @@ if(outD<0||outD>SCALAR_STACK_LIMIT)return null;
 if(kind===0){
 if(idx+1<nInsns&&!visit(idx+1,outD))return null;
 }else if(kind===1){
-if(!visit(idx+1,outD)||!visit(pcToIdx.get(insn.target),outD))return null;
+if(!visit(idx+1,outD)||!visit(pcToIdx[insn.target],outD))return null;
 }else if(kind===2){
-if(!visit(pcToIdx.get(insn.target),outD))return null;
+if(!visit(pcToIdx[insn.target],outD))return null;
 }else if(kind===4){
-if(!visit(pcToIdx.get(insn.defTarget),outD))return null;
+if(!visit(pcToIdx[insn.defTarget],outD))return null;
 for(let k=0;k<insn.targets.length;k++){
-if(!visit(pcToIdx.get(insn.targets[k]),outD))return null;}
+if(!visit(pcToIdx[insn.targets[k]],outD))return null;}
 }else if(kind===5){
-if(!visit(pcToIdx.get(insn.defTarget),outD))return null;
+if(!visit(pcToIdx[insn.defTarget],outD))return null;
 for(let k=0;k<insn.pairs.length;k++){
-if(!visit(pcToIdx.get(insn.pairs[k][1]),outD))return null;}}}
+if(!visit(pcToIdx[insn.pairs[k][1]],outD))return null;}}}
 return depths;}
 function emitBody(scalarStackMode,depthByInsn){
 const isBranchedScalar=!!(scalarStackMode&&depthByInsn);
@@ -3628,49 +3646,14 @@ for(let t=0;t<ki.pairs.length;t++){
 if(!inTryRange(ki.pairs[t][1]))leadersFromTry.add(ki.pairs[t][1]);}}
 if(ki.op===0xA9||(ki.op===0xC4&&ki.subOp===0xA9)){
 anyJsrRetFromTry=true;}}}
-let pcToIdx=null;
-let predCount=null;
-let exBoundaryPcs=null;
-let suppressedLeaders=null;
-if(isBranchedScalar){
-pcToIdx=new Map();
-for(let k=0;k<insns.length;k++)pcToIdx.set(insns[k].pc,k);
-predCount=new Int32Array(insns.length);
-if(insns.length>0)predCount[0]=1;
-exBoundaryPcs=new Set();
+const exBoundaryPcs=isBranchedScalar&&hasExTable?new Set():null;
+if(exBoundaryPcs){
 for(let e=0;e<exTable.length;e++){
 exBoundaryPcs.add(exTable[e].startPc);
 exBoundaryPcs.add(exTable[e].endPc);
-exBoundaryPcs.add(exTable[e].handlerPc);
-const hi=pcToIdx.get(exTable[e].handlerPc);
-if(hi!==undefined)predCount[hi]+=2;}
-for(let k=0;k<insns.length;k++){
-if(depthByInsn[k]<0)continue;
-const ki=insns[k];
-const kop=ki.op;
-if((kop>=0x99&&kop<=0xA6)||kop===0xC6||kop===0xC7){
-if(k+1<insns.length)predCount[k+1]++;
-const ti=pcToIdx.get(ki.target);
-if(ti!==undefined)predCount[ti]++;
-}else if(kop===0xA7||kop===0xC8){
-const ti=pcToIdx.get(ki.target);
-if(ti!==undefined)predCount[ti]++;
-}else if(kop===0xAA){
-const di=pcToIdx.get(ki.defTarget);
-if(di!==undefined)predCount[di]++;
-for(let t=0;t<ki.targets.length;t++){
-const ti=pcToIdx.get(ki.targets[t]);
-if(ti!==undefined)predCount[ti]++;}
-}else if(kop===0xAB){
-const di=pcToIdx.get(ki.defTarget);
-if(di!==undefined)predCount[di]++;
-for(let t=0;t<ki.pairs.length;t++){
-const ti=pcToIdx.get(ki.pairs[t][1]);
-if(ti!==undefined)predCount[ti]++;}
-}else if((kop>=0xAC&&kop<=0xB1)||kop===0xBF){
-}else{
-if(k+1<insns.length)predCount[k+1]++;}}
-suppressedLeaders=new Set();}
+exBoundaryPcs.add(exTable[e].handlerPc);}}
+const suppressedLeaders=isBranchedScalar?new Set():null;
+function atBoundary(pc){return hasExTable&&exBoundaryPcs.has(pc);}
 function emitCancelCheck(){
 const rc=fieldDescCode(mDesc.ret);
 const rvExpr=rc?("H.coerceRet(_mCtx.returnValue, "+rc+")"):"undefined";
@@ -3875,7 +3858,7 @@ for(let k=startIdx;k<=endIdx;k++){
 if(depthByInsn[k]<0)return false;
 const ki=insns[k];
 if((k>startIdx||!allowStartLeader)&&leaders.has(ki.pc))return false;
-if(exBoundaryPcs.has(ki.pc))return false;
+if(atBoundary(ki.pc))return false;
 if((hasExTable&&inTryRange(ki.pc))!==expectInTry)return false;
 if(isControlFlowOp(ki.op,ki))return false;}
 return true;}
@@ -5183,10 +5166,10 @@ i=backEnd;
 loopFolded=true;}}}}
 if(loopFolded)continue;}
 if(isBranchedScalar&&((op>=0x99&&op<=0xA6)||op===0xC6||op===0xC7)&&insn.target>pc){
-const ti=pcToIdx.get(insn.target);
+const ti=pcToIdx[insn.target];
 if(ti!==undefined&&ti>i+1&&ti-i<=28){
 let folded=false;
-if(ti>=i+3&&ti<=i+4&&predCount[ti]===2&&!exBoundaryPcs.has(insns[ti].pc)){
+if(ti>=i+3&&ti<=i+4&&predCount[ti]===2&&!atBoundary(insns[ti].pc)){
 const b2=ti-1;
 const insn2=insns[b2];
 const op2=insn2.op;
@@ -5194,26 +5177,26 @@ const pops2=(op2>=0x9F&&op2<=0xA6)?2:(((op2>=0x99&&op2<=0x9E)||op2===0xC6||op2==
 if(pops2>0&&(b2-(i+1))===pops2&&
 insn2.target>insn.target&&
 !leaders.has(insn2.pc)&&
-!exBoundaryPcs.has(insn2.pc)&&
+!atBoundary(insn2.pc)&&
 (hasExTable&&inTryRange(insn2.pc))===curInTry){
 let pushesOk=true;
 for(let k=i+1;k<b2;k++){
 const ki=insns[k];
-if(depthByInsn[k]<0||leaders.has(ki.pc)||exBoundaryPcs.has(ki.pc)||
+if(depthByInsn[k]<0||leaders.has(ki.pc)||atBoundary(ki.pc)||
 (hasExTable&&inTryRange(ki.pc))!==curInTry||!isPureAtomicPushOp(ki.op)){
 pushesOk=false;
 break;}}
 if(pushesOk){
-const elseIdx=pcToIdx.get(insn2.target);
+const elseIdx=pcToIdx[insn2.target];
 if(elseIdx!==undefined&&elseIdx>ti+1&&elseIdx-ti<=28&&
-predCount[elseIdx]===1&&!exBoundaryPcs.has(insns[elseIdx].pc)){
+predCount[elseIdx]===1&&!atBoundary(insns[elseIdx].pc)){
 const lastThen=insns[elseIdx-1];
 if((lastThen.op===0xA7||lastThen.op===0xC8)&&
 lastThen.target>insn2.target&&
 !leaders.has(lastThen.pc)&&
-!exBoundaryPcs.has(lastThen.pc)&&
+!atBoundary(lastThen.pc)&&
 (hasExTable&&inTryRange(lastThen.pc))===curInTry){
-const ei=pcToIdx.get(lastThen.target);
+const ei=pcToIdx[lastThen.target];
 if(ei!==undefined&&ei>elseIdx&&ei-elseIdx<=28&&
 canInlineLinearRange(ti,elseIdx-2,curInTry,true)&&
 canInlineLinearRange(elseIdx,ei-1,curInTry,true)){
@@ -5230,7 +5213,7 @@ curSp=savedSp;
 for(let k=elseIdx;k<=ei-1;k++)emitOneInsn(k,curInTry);
 flushAllStack();
 _bp("}");
-if(predCount[ei]===2&&!exBoundaryPcs.has(lastThen.target)){
+if(predCount[ei]===2&&!atBoundary(lastThen.target)){
 suppressedLeaders.add(lastThen.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5241,12 +5224,12 @@ const lastThen=insns[ti-1];
 if((lastThen.op===0xA7||lastThen.op===0xC8)&&
 lastThen.target>insn.target&&
 !leaders.has(lastThen.pc)&&
-!exBoundaryPcs.has(lastThen.pc)&&
+!atBoundary(lastThen.pc)&&
 (hasExTable&&inTryRange(lastThen.pc))===curInTry){
-const ei=pcToIdx.get(lastThen.target);
+const ei=pcToIdx[lastThen.target];
 if(ei!==undefined&&ei>ti&&ei-ti<=28&&
 predCount[ti]===1&&
-!exBoundaryPcs.has(insns[ti].pc)&&
+!atBoundary(insns[ti].pc)&&
 canInlineLinearRange(i+1,ti-2,curInTry,false)&&
 canInlineLinearRange(ti,ei-1,curInTry,true)){
 const negCond=popBranchCond(op,true);
@@ -5260,7 +5243,7 @@ curSp=savedSp;
 for(let k=ti;k<=ei-1;k++)emitOneInsn(k,curInTry);
 flushAllStack();
 _bp("}");
-if(predCount[ei]===2&&!exBoundaryPcs.has(lastThen.target)){
+if(predCount[ei]===2&&!atBoundary(lastThen.target)){
 suppressedLeaders.add(lastThen.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5273,7 +5256,7 @@ _bp("if ("+negCond+") {");
 for(let k=i+1;k<=ti-1;k++)emitOneInsn(k,curInTry);
 flushAllStack();
 _bp("}");
-if(predCount[ti]===2&&!exBoundaryPcs.has(insn.target)){
+if(predCount[ti]===2&&!atBoundary(insn.target)){
 suppressedLeaders.add(insn.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5285,7 +5268,7 @@ const isRetThrow=(lastIn.op>=0xAC&&lastIn.op<=0xB1)||lastIn.op===0xBF;
 const isOtherGoto=(lastIn.op===0xA7||lastIn.op===0xC8)&&lastIn.target!==insn.target;
 if((isRetThrow||isOtherGoto)&&
 !leaders.has(lastIn.pc)&&
-!exBoundaryPcs.has(lastIn.pc)&&
+!atBoundary(lastIn.pc)&&
 (hasExTable&&inTryRange(lastIn.pc))===curInTry&&
 (ti-1===i+1||canInlineLinearRange(i+1,ti-2,curInTry,false))){
 const negCond=popBranchCond(op,true);
@@ -5296,7 +5279,7 @@ for(let k=i+1;k<=ti-1;k++)emitOneInsn(k,curInTry);
 clearVirtualStack();
 _bp("}");
 curSp=savedSp;
-if(predCount[ti]===1&&!exBoundaryPcs.has(insn.target)){
+if(predCount[ti]===1&&!atBoundary(insn.target)){
 suppressedLeaders.add(insn.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5324,91 +5307,25 @@ if(hoistCount>0){
 const cDecls=new Array(hoistCount);
 for(let ci=0;ci<hoistCount;ci++)cDecls[ci]="_c"+ci+"=C["+ci+"]";
 hoistHeader="const "+cDecls.join(",")+";\n";}
-if(scalarStackMode&&!isBranchedScalar){
-emitLocalDecls(out);
-if(peakSp>0){
-const sDecls=new Array(peakSp);
-for(let s=0;s<peakSp;s++)sDecls[s]="s"+s;
-out.push("let "+sDecls.join(",")+",t0,t1,t2;");
-}else{
-out.push("let t0,t1,t2;");}
-emitParamBindings(out);
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-if(!endedWithTerm)out.push("return undefined;");
-}else if(isForwardDag){
-emitLocalDecls(out);
-let sDeclStr="";
-if(peakSp>0){
-const sDecls=new Array(peakSp);
-for(let s=0;s<peakSp;s++)sDecls[s]="s"+s;
-sDeclStr=sDecls.join(",")+",";}
-out.push("let "+sDeclStr+((dagHasMultiBlocks||dagUsedBreak)?"pc = 0, ":"")+"t0, t1, t2;");
-emitParamBindings(out);
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-if(!dagLastWasTerm)out.push("return undefined;");
-}else if(isBranchedScalar){
-if(hasExTable)out.push("const _sd = H.sd;");
-emitLocalDecls(out);
-const hasBackwardHandler=hasExTable&&exTable.some(function(he){return he.handlerPc<he.endPc;});
-const needSteps=hasBackwardEdge||hasBackwardHandler;
-const sCount=hasExTable?Math.max(peakSp,1):peakSp;
-let sDeclStr="";
-if(sCount>0){
-const sDecls=new Array(sCount);
-for(let s=0;s<sCount;s++)sDecls[s]="s"+s;
-sDeclStr=sDecls.join(",")+",";}
-out.push("let "+sDeclStr+"pc = 0"+(needSteps?", steps = 0":"")+", t0, t1, t2;");
-if(needSteps)out.push(stepStartSrc());
-if(hasExTable){
-out.push("let epc = -1;");
-out.push("const EX = "+cSlot(exTableId)+";");}
-emitParamBindings(out);
-if(hasExTable){
-out.push("_exLoop: while (true) {");
-out.push("try {");
-out.push("while (true) {");
-out.push("switch (pc) {");
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push("default: return undefined;");
-out.push("}");
-out.push("return undefined;");
-out.push("}");
-out.push("} catch (_ex) {");
-out.push("if (_ex && _ex.__jvmStepLimit) { H.sd = _sd; throw _ex; }");
-out.push("const _jex = rt.wrapException(_ex);");
-out.push("let _handled = false;");
-out.push("for (let _ei = 0; _ei < EX.length; _ei++) {");
-out.push("const _he = EX[_ei];");
-out.push("if (epc >= _he.startPc && epc < _he.endPc && (_he.catchType === null || rt.isInstanceOf(_jex, _he.catchType))) {");
-if(hasBackwardHandler){
-out.push("if (_he.handlerPc <= epc && ++steps > _stepLim) "+stepTripSrc("_sd"));}
-out.push("s0 = _jex; epc = -1; pc = _he.handlerPc; _handled = true; break;");
-out.push("}");
-out.push("}");
-out.push("if (_handled) { H.sd = _sd; continue _exLoop; }");
-out.push("H.sd = _sd; throw _ex;");
-out.push("}");
-out.push("}");
-}else{
-out.push("while (true) {");
-out.push("switch (pc) {");
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push("default: return undefined;");
-out.push("}");
-out.push("return undefined;");
-out.push("}");}
-}else{
+// Both stack representations share the dispatch loop and exception
+// lookup. Only the stack layout and release protocol differ.
+if(usePooledStack||hasExTable)out.push("const _sd = H.sd;");
 if(usePooledStack){
-out.push("const _sd = H.sd;");
 out.push("const S = _sd < "+STACK_POOL_DEPTH+" ? H.SP[_sd] : new Array("+maxStack+");");
 out.push("if (_sd < "+STACK_POOL_DEPTH+") H.sd = _sd + 1;");
-}else{
-if(hasExTable)out.push("const _sd = H.sd;");
-out.push("const S = new Array("+maxStack+");");}
+}else if(!scalarStackMode)out.push("const S = new Array("+maxStack+");");
 emitLocalDecls(out);
-const hasBackwardHandler=hasExTable&&exTable.some(function(he){return he.handlerPc<he.endPc;});
-const needSteps=hasBackwardEdge||hasBackwardHandler;
-out.push("let sp = 0, pc = 0"+(needSteps?", steps = 0":"")+", t0, t1, t2, t3;");
+let decl="let ";
+if(scalarStackMode){
+const n=hasExTable?Math.max(peakSp,1):peakSp;
+for(let i=0;i<n;i++)decl+="s"+i+",";
+}else decl+="sp = 0, ";
+const dispatch=!scalarStackMode||isBranchedScalar&&!isForwardDag;
+const hasBackwardHandler=hasExTable&&exTable.some(he=>he.handlerPc<he.endPc);
+const needSteps=dispatch&&(hasBackwardEdge||hasBackwardHandler);
+if(dispatch||isForwardDag&&(dagHasMultiBlocks||dagUsedBreak))decl+="pc = 0, ";
+if(needSteps)decl+="steps = 0, ";
+out.push(decl+(!scalarStackMode?"t0, t1, t2, t3;":isBranchedScalar?"t0, t1, t2;":"t0,t1,t2;"));
 if(needSteps)out.push(stepStartSrc());
 if(hasExTable){
 out.push("let epc = -1;");
@@ -5416,16 +5333,14 @@ out.push("const EX = "+cSlot(exTableId)+";");}
 emitParamBindings(out);
 if(hasInlineWeaves){
 out.push("const _mCtx = { rt, self: "+(isStatic?"null":"L[0]")+", locals: L, meta: "+cSlot(mCtxMetaCid)+", shares: null, cancelled: false, returnValue: undefined };");}
-if(hasExTable){
-out.push("_exLoop: while (true) {");
-out.push("try {");
-out.push("while (true) {");
-out.push("switch (pc) {");
+if(hasExTable)out.push("_exLoop: while (true) {","try {");
+if(dispatch)out.push("while (true) {","switch (pc) {");
 for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push(usePooledStack?("default: H.clearPool(_sd, "+maxStack+"); return undefined;"):"default: return undefined;");
-out.push("}");
-out.push(usePooledStack?("H.clearPool(_sd, "+maxStack+"); return undefined;"):"return undefined;");
-out.push("}");
+if(dispatch){
+const finish=usePooledStack?"H.clearPool(_sd, "+maxStack+"); return undefined;":"return undefined;";
+out.push("default: "+finish,"}",finish,"}");
+}else if(!(isForwardDag?dagLastWasTerm:endedWithTerm))out.push("return undefined;");
+if(hasExTable){
 out.push("} catch (_ex) {");
 out.push("if (_ex && _ex.__jvmStepLimit) { H.sd = _sd; throw _ex; }");
 out.push("const _jex = rt.wrapException(_ex);");
@@ -5435,25 +5350,15 @@ out.push("const _he = EX[_ei];");
 out.push("if (epc >= _he.startPc && epc < _he.endPc && (_he.catchType === null || rt.isInstanceOf(_jex, _he.catchType))) {");
 if(hasBackwardHandler){
 out.push("if (_he.handlerPc <= epc && ++steps > _stepLim) "+stepTripSrc("_sd"));}
-out.push("sp = 0; S[sp++] = _jex; epc = -1; pc = _he.handlerPc; _handled = true; break;");
-out.push("}");
-out.push("}");
+out.push((scalarStackMode?"s0":"sp = 0; S[sp++]")+" = _jex; epc = -1; pc = _he.handlerPc; _handled = true; break;");
+out.push("}","}");
 if(usePooledStack){
 out.push("if (_handled) { if (_sd < "+STACK_POOL_DEPTH+") H.sd = _sd + 1; continue _exLoop; }");
 out.push("H.clearPool(_sd, "+maxStack+"); throw _ex;");
 }else{
 out.push("if (_handled) { H.sd = _sd; continue _exLoop; }");
 out.push("H.sd = _sd; throw _ex;");}
-out.push("}");
-out.push("}");
-}else{
-out.push("while (true) {");
-out.push("switch (pc) {");
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push(usePooledStack?("default: H.clearPool(_sd, "+maxStack+"); return undefined;"):"default: return undefined;");
-out.push("}");
-out.push(usePooledStack?("H.clearPool(_sd, "+maxStack+"); return undefined;"):"return undefined;");
-out.push("}");}}
+out.push("}","}");}
 return{C,hoistHeader,body:out.join("\n")};}
 let compiled=null;
 if(isStraightLine&&maxStack<=SCALAR_STACK_LIMIT){
@@ -5474,32 +5379,11 @@ methodName:method.name,
 sourceFile:(cls.parsed&&cls.parsed.sourceFile)||null});
 if(typeof rt._trackCompiledFnTag==="function"){
 rt._trackCompiledFnTag(fnTag,cls._ownerModId||null);}
-let boundFn;
-if(useDirectArgs){
-const directParams=DIRECT_PARAM_LISTS[totalArgs];
-const directFactory=new Function("H","C","Math","BigInt","undefined",hoistHeader+"return function "+fnTag+"("+directParams+") {\n"+body+"\n};");
-const directFn=directFactory(_CH,C,Math,BigInt,void 0);
-boundFn=makeCompiledDirectWrapper(rt,directFn,totalArgs);
-if(!isStatic){
-const rawBound=boundFn;
-const fq=cls.name+"."+method.name+method.descriptor;
-boundFn=function checkedInstanceWrapper(runtimeArg,callArgs){
-if(!callArgs||callArgs[0]==null)throw (runtimeArg||rt).makeException(_NPE,"Cannot invoke "+fq+" on null");
-return rawBound(runtimeArg,callArgs);};
-boundFn.__direct=directFn;
-boundFn.__directArity=totalArgs;}
-}else{
-const arrayFactory=new Function("H","C","Math","BigInt","undefined",hoistHeader+"return function "+fnTag+"(rt, args) {\n"+body+"\n};");
-const arrayFn=arrayFactory(_CH,C,Math,BigInt,void 0);
-boundFn=makeCompiledArrayWrapper(rt,arrayFn);
-if(!isStatic){
-const rawBound=boundFn;
-const fq=cls.name+"."+method.name+method.descriptor;
-boundFn=function checkedInstanceArrayWrapper(runtimeArg,callArgs){
-if(!callArgs||callArgs[0]==null)throw (runtimeArg||rt).makeException(_NPE,"Cannot invoke "+fq+" on null");
-return rawBound(runtimeArg,callArgs);};
-boundFn.__direct=null;
-boundFn.__arrayDirect=arrayFn;}}
+const params=useDirectArgs?DIRECT_PARAM_LISTS[totalArgs]:"rt, args";
+const factory=new Function("H","C","Math","BigInt","undefined",hoistHeader+"return function "+fnTag+"("+params+") {\n"+body+"\n};");
+const fn=factory(_CH,C,Math,BigInt,void 0);
+const owner=isStatic?null:cls.name;
+let boundFn=useDirectArgs?makeCompiledDirectWrapper(rt,fn,totalArgs,owner,method):makeCompiledArrayWrapper(rt,fn,owner,method);
 if(weavePlan&&weavePlan.wholeMethodWeaves.length>0){
 let wrapped=boundFn;
 for(let wi=0;wi<weavePlan.wholeMethodWeaves.length;wi++){
@@ -40955,7 +40839,14 @@ const nfTrackDone=function(fp,tr){if(tr!==null&&tr.hit){_iv(fp,"setBeginIndex","
 const nfSbLen=function(sb){if(sb==null)throw _mEx(_NPE,null);return _iv(sb,"length","()I",_EA)|0;};
 const nfSbApp=function(sb,s){_iv(sb,"append","(Ljava/lang/String;)Ljava/lang/StringBuffer;",[s]);return sb;};
 // ---- DecimalFormatSymbols
-const dfsSt=function(o){if(!o._nfs)o._nfs=nfSymsNew(nfDefLoc());return o._nfs;};
+const dfsSt=function(o){
+if(o.__e!==undefined&&o.__cls.startsWith(ENGINE_NS)){
+// A translated formatter can receive symbols obtained from a native formatter.
+if(!o._nfs)o._nfs=nfSymsNew(_iv(o,"getLocale","()Ljava/util/Locale;",_EA));
+const local={__cls:DFSC,_nfs:o._nfs};
+copyDecimalSymbols(rt,o,(k,d,v)=>_iv(local,k,d,[v]));}
+else if(!o._nfs)o._nfs=nfSymsNew(nfDefLoc());
+return o._nfs;};
 const dfsNew=function(l){const o=rt.newInstance(DFSC);o._nfs=nfSymsNew(l);return o;};
 const dfsCh=function(k){return function(){return dfsSt(this)[k].charCodeAt(0);};};
 const dfsSetCh=function(k,txt){return function(c){const s=dfsSt(this);s[k]=nfC(c);if(txt)s[txt]=nfC(c);};};
@@ -41072,7 +40963,16 @@ staticMethods:{
 "getAvailableLocales()[Ljava/util/Locale;"(){return _is(_JU+"Locale","getAvailableLocales","()[Ljava/util/Locale;",_EA);},
 getInstance:nfFactory(0),getNumberInstance:nfFactory(0),getIntegerInstance:nfFactory(3),getCurrencyInstance:nfFactory(1),getPercentInstance:nfFactory(2)}});
 // ---- DecimalFormat
-const dfSt=function(o){if(!o._df){o._df=nfNewState(nfSymsNew(nfDefLoc()));nfApplyPattern(o._df,nfPatterns(nfDefLoc())[0],false);}return o._df;};
+const dfSt=function(o){
+// NumberFormat's convenience overloads can run here with a Wasm receiver.
+if(o.__e!==undefined&&o.__cls.startsWith(ENGINE_NS)&&rt._engine.classNo.has(DFSC)){
+const pattern=_js(_iv(o,"toPattern","()Ljava/lang/String;",_EA));
+const syms=nfSymsCopy(dfsSt(_iv(o,"getDecimalFormatSymbols","()Ljava/text/DecimalFormatSymbols;",_EA)));
+if(o._dfPattern!==pattern||!o._df){
+o._df=nfNewState(syms);nfApplyPattern(o._df,pattern,false);o._dfPattern=pattern;}
+else{o._df.syms=syms;nfExpandAffixes(o._df);}}
+else if(!o._df){o._df=nfNewState(nfSymsNew(nfDefLoc()));nfApplyPattern(o._df,nfPatterns(nfDefLoc())[0],false);}
+return o._df;};
 const dfFmt=function(kind){return function(v,sb,fp){
 const st=dfSt(this),base=nfSbLen(sb),tr=nfTracker(fp);
 const s=kind==="D"?nfFmtDouble(st,Number(v),tr,base):kind==="J"?nfFmtBig(st,BigInt.asIntN(64,BigInt(v)),true,tr,base):nfFmtObj(st,v,tr,base);
@@ -72982,12 +72882,20 @@ const INSN_SIZE="111111111111111123233222221111111111111111111111111111222221111
 // Classes of the JDK and its neighbours whose objects the engine shares: the constructor that makes one with a given
 // state, and the method that tells the state.
 const _ATM=_JUC+"atomic/Atomic",_MUT="org/apache/commons/lang3/mutable/Mutable";
+const ENGINE_DF="java/text/DecimalFormat",ENGINE_DFS=ENGINE_DF+"Symbols";
+// DecimalFormat clones its symbols. Copy every property exposed by TeaVM in
+// either direction, including changes made after selecting the locale.
+function copyDecimalSymbols(rt,source,set){
+for(const k of ["ZeroDigit","GroupingSeparator","PerMill","Percent","DecimalSeparator","Digit","PatternSeparator","MinusSign","MonetaryDecimalSeparator","NaN","Infinity","ExponentSeparator"]){
+const d=k==="NaN"||k==="Infinity"||k==="ExponentSeparator"?_DSTR:"C";
+set("set"+k,"("+d+")V",rt.invokeVirtual(source,"get"+k,"()"+d,_EA));}}
 const ENGINE_SHARED={[_ATM+"Integer"]:["(I)V","get","()I"],[_ATM+"Long"]:["(J)V","get","()J"],[_ATM+"Boolean"]:["(Z)V","get","()Z"],
 [_ATM+"Reference"]:["(Ljava/lang/Object;)V","get",_DO],[_MUT+"Int"]:["(I)V","intValue","()I"],[_MUT+"Long"]:["(J)V","longValue","()J"],
 [_MUT+"Float"]:["(F)V","floatValue","()F"],[_MUT+"Double"]:["(D)V","doubleValue","()D"],[_MUT+"Boolean"]:["(Z)V","booleanValue","()Z"],
 [_MUT+"Object"]:["(Ljava/lang/Object;)V","getValue",_DO],[_JL+"ref/WeakReference"]:["(Ljava/lang/Object;)V","get",_DO],
 [_JL+"ref/SoftReference"]:["(Ljava/lang/Object;)V","get",_DO],[_JUC+"locks/ReentrantLock"]:["()V"],[_JUC+"locks/ReentrantReadWriteLock"]:["()V"],
-[_JUC+"CountDownLatch"]:["(I)V","getCount","()J"],[_JUC+"Semaphore"]:["(I)V","availablePermits","()I"],["java/text/DecimalFormat"]:["(Ljava/lang/String;)V","toPattern","()Ljava/lang/String;"]};
+[_JUC+"CountDownLatch"]:["(I)V","getCount","()J"],[_JUC+"Semaphore"]:["(I)V","availablePermits","()I"],
+[ENGINE_DF]:["(Ljava/lang/String;)V","toPattern","()Ljava/lang/String;"],[ENGINE_DFS]:["(Ljava/util/Locale;)V","getLocale","()Ljava/util/Locale;"]};
 /** The same for collections: made empty, then filled. */
 const ENGINE_FILLED=["ArrayList","LinkedList","ArrayDeque","HashSet","LinkedHashSet","TreeSet","PriorityQueue","HashMap","LinkedHashMap","IdentityHashMap","WeakHashMap",
 "TreeMap","Properties","concurrent/ConcurrentHashMap","concurrent/ConcurrentLinkedQueue","concurrent/CopyOnWriteArrayList","concurrent/LinkedBlockingQueue"].map(function(n){return _JU+n;});
@@ -73245,6 +73153,9 @@ const held=call(v,how[1],how[2]);
 args.push(how[0]==="(I)V"?Number(held):held);}
 const o={__cls:cn,__e:E["a_"+(n>>8)](n&255,null,null)};
 stub(id)(rt,[o,...args]);
+if(cn===ENGINE_DFS)copyDecimalSymbols(rt,v,(k,d,x)=>stub(keysOf(ci).get(k+d))(rt,[o,x]));
+else if(cn===ENGINE_DF&&classNo.has(ENGINE_DFS))
+stub(keysOf(ci).get("setDecimalFormatSymbols(Ljava/text/DecimalFormatSymbols;)V"))(rt,[o,call(v,"getDecimalFormatSymbols","()Ljava/text/DecimalFormatSymbols;")]);
 const kind=COLLECTION_KIND[E.x_class(o.__e)]||"Object",fill=ENGINE_BUILDERS[cn];
 if(fill!==undefined){
 const all=call(v,fill[0],fill[1]),add=stub(keysOf(ci).get(fill[2])),pairs=fill[2].startsWith("put(");
@@ -73261,7 +73172,7 @@ const x=rt.invokeInterface(it,_JU+"Iterator","next",_DO,_EA);
 rt.invokeInterface(f,_MAP,"put",_DOOO,[rt.invokeInterface(x,_JU+"Map$Entry","getKey",_DO,_EA),rt.invokeInterface(x,_JU+"Map$Entry","getValue",_DO,_EA)]);}
 }else for(let it=call(v,"iterator","()Ljava/util/Iterator;");rt.invokeInterface(it,_JU+"Iterator","hasNext","()Z",_EA);)
 rt.invokeInterface(f,_COL,"add",_DOZ,[rt.invokeInterface(it,_JU+"Iterator","next",_DO,_EA)]);}
-for(const k of _OK(v))if(k!=="__cls")v[k]=undefined;
+for(const k of _OK(v))if(k!=="__cls"&&(cn!==ENGINE_DFS||k!=="_nfs"))v[k]=undefined;
 v.__cls=itsClass(o.__e,kind).name;
 return keep(v,o.__e);}
 /** Classes that cross by what they are rather than by their exact name: subclasses and the JDK's hidden ones. */

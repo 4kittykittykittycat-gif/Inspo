@@ -685,6 +685,35 @@ The new `--canopy` check looks for natural snowfall on previously empty ground u
 
 In local-114 snow on a slab survived a reload. The fourth animal moved 0.342 blocks and the server confirmed the displacement. The sixth had moved only 0.150 blocks in the client animation when the driver released the forward key. The server rejected the movement selector. The driver now holds forward until the client sees at least 0.25 blocks of horizontal movement and still requires a separate positive server response. The run remains unsuccessful.
 
+### Compiler retention and number formats on site 41
+
+Site 34 froze in the fourth station screen in local-109. The deobfuscated trap came from a cast to DecimalFormatSymbols during slot rendering. A generic object initializer sent a translated DecimalFormat into the engine with only its pattern. A native constructor then received an incompatible peer in place of the symbols. Six archives used both symbols and this generic factory in the same class, reaching nine locked targets. This measures exposure only.
+
+Both overloads of Util.make now execute their original bytecode in the caller's runtime. For explicit crossings, the engine exposes DecimalFormatSymbols and copies twelve symbol properties. The [factory probe](../scripts/mod_engine/probe/check_factories.mjs) failed on site 34 and passed on site 41 in Node and Chromium. It checked object identity, one invocation per callback, native symbol values and the string `1_234,50` before and after conversion. Local-117 rendered the merged count of 128 in the fourth screen.
+
+The Java compiler now counts incoming edges during stack analysis, builds the entry set on demand and shares stack emission between paths. Moving instance null checks to the existing call wrappers avoids retaining the compiler's local state. The [wrapper tests](../scripts/mod_engine/compiled_calls.test.mjs) cover direct and array calls, null receivers and exception handling. With the six archives below, both site translators processed all 37,243 code bodies including 2,195 exception handlers. The 31,210 generated functions had identical SHA-256 `50af4abbf09c1abc4e0786e35f11cc5edc8b52e84e9066cabf9305c9fca39b58`.
+
+```sh
+node scripts/mod_engine/bench_translator.mjs --translator build/site-astra-41/minecraft-web-jvm-translator.js \
+  --against build/site-astra-34/minecraft-web-jvm-translator.js --bridge build/site-astra-41/minecraft-web-jvm-bridge.js \
+  --rounds 1 --count 1024 --repeats 2 --compile 100000 --check-codegen \
+  --slugs puzzles-lib,visual-workbench,biomes-o-plenty,waystones,jei,ubes-delight --out build/compiler-check.json
+```
+
+For timings use `--rounds 7 --compile 16384` and omit `--check-codegen`. Before adding the separate formatting change, the compiler-only comparison on Node 24.22.3 returned the following medians in alternating order. CPU time is specific to compilation. Elapsed time varied under concurrent browser load.
+
+| Measurement | Site 34 | Compiler change |
+| --- | ---: | ---: |
+| Main thread CPU, ms | 2,990 | 2,697 |
+| Process CPU, ms | 7,292 | 6,758 |
+| Elapsed, ms | 24,227 | 20,489 |
+| Retained JS heap delta, bytes | 97,634,712 | 67,181,288 |
+| Process RSS delta, bytes | 186,044,416 | 193,503,232 |
+
+The retained heap fell 31%. Process RSS rose by 7.5 MB and varied widely between runs. With both changes the minified translator fell from 3,201,736 to 3,199,856 bytes. Gzip increased from 855,964 to 856,127 bytes and Zstandard from 702,720 to 702,992 bytes.
+
+Site 41 Wasm SHA-256 is `8cd207017835b837798db066785ff552185edc99f9db680022c2e01f225c7728`. Staged direct and fiber JDK 25 parity each passed 4,432 of 4,432 checks. Patch composition, world mods, WebGPU, SIMD, standalone engine, compiler, collection and Unicode checks passed, along with 217 Node tests. Three concurrent-load runs hit a selfcheck deadline, the FOV limit or the tick limit. An unchanged rerun passed all 86 execution checks and all four performance checks. No time limit was increased.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

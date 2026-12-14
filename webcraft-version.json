@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.6",
+  "version": "26.3.3-beta.7",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-14",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.7",
+      "date": "2026-12-14",
+      "changes": [
+        "Reduced memory held by compiled Java mod methods",
+        "Kept mod-created objects intact during initialization callbacks",
+        "Preserved number formatting when mod menus pass custom separators to the game"
+      ]
+    },
     {
       "version": "26.3.3-beta.6",
       "date": "2026-12-14",

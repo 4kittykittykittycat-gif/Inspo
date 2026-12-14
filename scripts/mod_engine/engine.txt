@@ -190,6 +190,9 @@ noweave org/lwjgl/
 skip com/mojang/blaze3d/platform/NativeLibrariesBootstrap
 skip net/minecraft/util/Util$9
 local net/minecraft/util/Util blockUntilDone
+# These factories just call the supplied function. Let the caller's runtime
+# keep the object and its Java state throughout the initialization callback.
+local net/minecraft/util/Util make
 # Files are the mods' runtime's business: what the port refuses here runs there, down to the channel.
 local com/mojang/blaze3d/platform/NativeImage writeToFile
 
@@ -375,6 +378,7 @@ jdk java/lang/ref/Reference
 jdk java/lang/ref/SoftReference
 jdk java/lang/ref/WeakReference
 jdk java/text/DecimalFormat
+jdk java/text/DecimalFormatSymbols
 jdk java/util/ArrayDeque
 jdk java/util/ArrayList
 jdk java/util/EnumMap
