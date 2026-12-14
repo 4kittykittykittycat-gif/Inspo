@@ -2485,7 +2485,7 @@
         {
           "path": "target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java",
           "edits": "twins/net/minecraft/util/datafix/DataFixers.json",
-          "sha256": "69afa592953c79809a7748606ec4acd489d3f6f056e4b3cec954f0b5be7a0fa4"
+          "sha256": "2978fc7efd579f7f13bcdf558e53b7b787443671c0b917680c04eb4c892c6a6f"
         }
       ]
     },

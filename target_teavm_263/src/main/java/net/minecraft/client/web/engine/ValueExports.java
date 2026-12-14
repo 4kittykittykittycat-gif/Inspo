@@ -107,6 +107,26 @@ public final class ValueExports {
 		return ((UUID) Ref.in(uuid)).getLeastSignificantBits();
 	}
 
+	// Keep the full signed second and the normalized fractional second.
+	// ISO parsers disagree on negative fractions such as PT-0.001S.
+	public static JSObject x_time(int kind, long seconds, int nanos) {
+		return switch (kind) {
+			case EngineExports.DURATION -> Ref.out(Duration.ofSeconds(seconds, nanos));
+			case EngineExports.INSTANT -> Ref.out(Instant.ofEpochSecond(seconds, nanos));
+			default -> throw new IllegalArgumentException("Expected a Duration or Instant");
+		};
+	}
+
+	public static long x_timeSeconds(JSObject time) {
+		Object value = Ref.in(time);
+		return value instanceof Duration d ? d.getSeconds() : ((Instant) value).getEpochSecond();
+	}
+
+	public static int x_timeNanos(JSObject time) {
+		Object value = Ref.in(time);
+		return value instanceof Duration d ? d.getNano() : ((Instant) value).getNano();
+	}
+
 	// Values that are what their text says. x_text reads them.
 
 	public static JSObject x_parse(int kind, JSObject text) {
@@ -116,8 +136,6 @@ public final class ValueExports {
 			case EngineExports.FILE -> new File(s);
 			case EngineExports.URI -> URI.create(s);
 			case EngineExports.PATTERN -> Pattern.compile(s);
-			case EngineExports.DURATION -> Duration.parse(s);
-			case EngineExports.INSTANT -> Instant.parse(s);
 			case EngineExports.LOCALE -> locale(s.replace('-', '_'));
 			case EngineExports.HASH_CODE, EngineExports.LAZY_NUMBER -> LibraryExports.parse(kind, s);
 			case EngineExports.BIG_INTEGER -> new java.math.BigInteger(s);

@@ -19369,29 +19369,119 @@ methods:{
 "atZone(Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;"(z){const zn=z||defaultZoneId,off=(zn&&zn._offsetSec)|0;if(this._year!==undefined){const s=instDaysFromCivil(BigInt(this._year),BigInt(this._month),BigInt(this._day))*86400n+BigInt(this._hour*3600+this._minute*60+this._second)-BigInt(off);return{__cls:_JT+"ZonedDateTime",_date:new Date(Number(s)*1000+Math.floor((this._nano|0)/1000000)),_sec:s,_nano:this._nano|0,_offsetSec:off,_zone:zn};}const d=jsDateFromTemporal(this);return{__cls:_JT+"ZonedDateTime",_date:d,_sec:BigInt(Math.floor(d.getTime()/1000)),_zone:zn};},
 "toString()Ljava/lang/String;"(){if(this._year!==undefined)return pad4(this._year)+"-"+pad2(this._month)+"-"+pad2(this._day)+"T"+pad2(this._hour)+":"+pad2(this._minute)+((this._second||this._nano)?(":"+pad2(this._second)+_fmtNanoFrac(this._nano|0)):"");return(this._date||new Date()).toISOString().replace("Z","");}}
 },true);
-regAugment(_JT+"Duration",{
-staticFields:{ZERO:{__cls:_JT+"Duration",_millis:0n,_ms:0}},
-staticMethods:withBare({
-"ofNanos(J)Ljava/time/Duration;"(ns){const ms=_I64(ns)/1000000n;return{__cls:_JT+"Duration",_millis:ms,_ms:Number(ms)};},
-"ofMillis(J)Ljava/time/Duration;"(ms){const m=_I64(ms);return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofSeconds(J)Ljava/time/Duration;"(s){const m=_I64(s)*1000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofSeconds(JJ)Ljava/time/Duration;"(s,ns){const m=_I64(s)*1000n+_I64(ns)/1000000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofMinutes(J)Ljava/time/Duration;"(v){const m=_I64(v)*60000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofHours(J)Ljava/time/Duration;"(v){const m=_I64(v)*3600000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofDays(J)Ljava/time/Duration;"(d){const ms=_I64(d)*86400000n;return{__cls:_JT+"Duration",_millis:ms,_ms:Number(ms)};},
+// Nanosecond precision is required before and after the engine bridge is installed.
+const durToMs=function(s,n){
+let ts=s,tn=BigInt(n);
+if(ts<0n&&tn>0n){ts+=1n;tn-=_NS_PER_SEC;}
+return ts*1000n+(tn/1000000n);};
+const durMk=function(secBig,nanoBig){
+let s=BigInt(secBig),n=BigInt(nanoBig||0n);
+if(n>=_NS_PER_SEC||n<0n){
+let q=n/_NS_PER_SEC,r=n%_NS_PER_SEC;
+if(r<0n){q-=1n;r+=_NS_PER_SEC;}
+s+=q;n=r;}
+if(s<_I64_MIN||s>_I64_MAX)throw _mEx(_JL+"ArithmeticException","long overflow");
+const ms=durToMs(s,n);
+return{__cls:_JT+"Duration",_sec:s,_nano:Number(n)|0,_millis:ms,_ms:Number(ms)};};
+const durParts=function(d){
+if(d&&typeof d._sec==="bigint")return{s:d._sec,n:(d._nano|0)};
+const ms=d?(d._millis!==undefined?BigInt(d._millis):BigInt(Math.trunc(d._ms||0))):0n;
+let s=ms/1000n,r=ms%1000n;
+if(r<0n){s-=1n;r+=1000n;}
+return{s,n:Number(r*1000000n)|0};};
+const durParseRe=/^([-+]?)P(?:([-+]?[0-9]+)D)?(T(?:([-+]?[0-9]+)H)?(?:([-+]?[0-9]+)M)?(?:([-+]?[0-9]+)(?:[.,]([0-9]{0,9}))?S)?)?$/i;
+const durParse=function(cs){
+if(cs==null)throw _mEx(_NPE,"text");
+const txt=_js(cs);
+const dtpe=function(msg,idx){const ex=_mEx(_JT+"format/DateTimeParseException",msg+": '"+txt+"' at index "+(idx|0));ex._parsed=txt;ex._errIdx=idx|0;return ex;};
+const m=durParseRe.exec(txt);
+if(!m)throw dtpe("Text cannot be parsed to a Duration",0);
+const negAll=m[1]==="-";
+const dayS=m[2],tPart=m[3],hrS=m[4],minS=m[5],secS=m[6],fracS=m[7];
+if(tPart==="T"||tPart==="t")throw dtpe("Text cannot be parsed to a Duration",txt.length-1);
+if(dayS===undefined&&hrS===undefined&&minS===undefined&&secS===undefined)throw dtpe("Text cannot be parsed to a Duration",0);
+const chk64=function(v){if(v<_I64_MIN||v>_I64_MAX)throw dtpe("Text cannot be parsed to a Duration: overflow",0);return v;};
+const parseComp=function(s,unit){return chk64(chk64(BigInt(s))*unit);};
+try{
+let totalSec=0n;
+if(dayS!==undefined)totalSec=chk64(totalSec+parseComp(dayS,86400n));
+if(hrS!==undefined)totalSec=chk64(totalSec+parseComp(hrS,3600n));
+if(minS!==undefined)totalSec=chk64(totalSec+parseComp(minS,60n));
+let totalNano=0n;
+if(secS!==undefined){
+const sv=chk64(BigInt(secS));
+totalSec=chk64(totalSec+sv);
+if(fracS!==undefined&&fracS.length>0){
+const padded=fracS.padEnd(9,"0");
+const secNeg=secS.charCodeAt(0)===45;
+totalNano=BigInt(padded)*(secNeg?-1n:1n);}}
+if(negAll){totalSec=chk64(-totalSec);totalNano=-totalNano;}
+if(totalNano<0n){totalSec=chk64(totalSec-1n);totalNano+=_NS_PER_SEC;}
+else if(totalNano>=_NS_PER_SEC){totalSec=chk64(totalSec+1n);totalNano-=_NS_PER_SEC;}
+return durMk(totalSec,totalNano);
+}catch(e){
+if(e&&e.__cls===_JT+"format/DateTimeParseException")throw e;
+throw dtpe("Text cannot be parsed to a Duration",0);}};
+const durZero=durMk(0n,0n);
+const durSt=withBare({
 "between(Ljava/time/temporal/Temporal;Ljava/time/temporal/Temporal;)Ljava/time/Duration;"(a,b){
-const diff=BigInt(Math.trunc(jsDateFromTemporal(b).getTime()-jsDateFromTemporal(a).getTime()));
-return{__cls:_JT+"Duration",_millis:diff,_ms:Number(diff)};}}),
-methods:withBare({
-"toNanos()J"(){return _I64((this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))*1000000n);},
-"toMillis()J"(){return _I64(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)));},
-"toSeconds()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/1000n;},
-"toMinutes()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/60000n;},
-"toHours()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/3600000n;},
-"toDays()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/86400000n;},
-"isZero()Z"(){return Number(this._millis!==undefined?this._millis:(this._ms||0))===0?1:0;},
-"isNegative()Z"(){return Number(this._millis!==undefined?this._millis:(this._ms||0))<0?1:0;}})
-},false);
+if(a==null||b==null)throw _mEx(_NPE,"temporal");
+if(a.__cls===_JT+"Instant"&&b.__cls===a.__cls){
+const start=instParts(a),end=instParts(b);
+return durMk(end.s-start.s,BigInt(end.n-start.n));}
+return durMk(0n,BigInt(Math.trunc(jsDateFromTemporal(b).getTime()-jsDateFromTemporal(a).getTime()))*1000000n);},
+"parse(Ljava/lang/CharSequence;)Ljava/time/Duration;":durParse,
+"ofNanos(J)Ljava/time/Duration;"(ns){return durMk(0n,_I64(ns));},
+"ofMillis(J)Ljava/time/Duration;"(ms){const m=_I64(ms);return durMk(m/1000n,(m%1000n)*1000000n);},
+"ofSeconds(J)Ljava/time/Duration;"(s){return durMk(_I64(s),0n);},
+"ofSeconds(JJ)Ljava/time/Duration;"(s,ns){return durMk(_I64(s),_I64(ns));},
+"ofMinutes(J)Ljava/time/Duration;"(v){return durMk(_I64(v)*60n,0n);},
+"ofHours(J)Ljava/time/Duration;"(v){return durMk(_I64(v)*3600n,0n);},
+"ofDays(J)Ljava/time/Duration;"(d){return durMk(_I64(d)*86400n,0n);}});
+_reg(_JT+"Duration",{
+interfaces:[_JT+"temporal/TemporalAmount",_CMP,_SER],
+staticFields:{ZERO:durZero},
+staticMethods:durSt,
+methods:_OA({},durSt,withBare({
+"getSeconds()J"(){return durParts(this).s;},
+"getNano()I"(){return durParts(this).n|0;},
+"toMillis()J"(){const p=durParts(this);const m=durToMs(p.s,p.n);if(m<_I64_MIN||m>_I64_MAX)throw _mEx(_JL+"ArithmeticException","long overflow");return m;},
+"toNanos()J"(){const p=durParts(this);const ns=p.s*_NS_PER_SEC+BigInt(p.n);if(ns<_I64_MIN||ns>_I64_MAX)throw _mEx(_JL+"ArithmeticException","long overflow");return ns;},
+"toSeconds()J"(){return durParts(this).s;},
+"toMinutes()J"(){return durParts(this).s/60n;},
+"toHours()J"(){return durParts(this).s/3600n;},
+"toDays()J"(){return durParts(this).s/86400n;},
+"toSecondsPart()I"(){return Number(durParts(this).s%60n)|0;},
+"toMillisPart()I"(){return Math.trunc(durParts(this).n/1000000)|0;},
+"toNanosPart()I"(){return durParts(this).n|0;},
+"isZero()Z"(){const p=durParts(this);return(p.s===0n&&p.n===0)?1:0;},
+"isNegative()Z"(){return durParts(this).s<0n?1:0;},
+"isPositive()Z"(){const p=durParts(this);return(p.s>0n||(p.s===0n&&p.n>0))?1:0;},
+"negated()Ljava/time/Duration;"(){const p=durParts(this);return durMk(-p.s,-BigInt(p.n));},
+"abs()Ljava/time/Duration;"(){const p=durParts(this);return p.s<0n?durMk(-p.s,-BigInt(p.n)):this;},
+"plus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=durParts(this),b=durParts(o);return durMk(a.s+b.s,BigInt(a.n+b.n));},
+"minus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=durParts(this),b=durParts(o);return durMk(a.s-b.s,BigInt(a.n-b.n));},
+"plusSeconds(J)Ljava/time/Duration;"(v){const p=durParts(this);return durMk(p.s+_I64(v),BigInt(p.n));},
+"plusMillis(J)Ljava/time/Duration;"(v){const p=durParts(this),m=_I64(v);return durMk(p.s+m/1000n,BigInt(p.n)+(m%1000n)*1000000n);},
+"plusNanos(J)Ljava/time/Duration;"(v){const p=durParts(this);return durMk(p.s,BigInt(p.n)+_I64(v));},
+"multipliedBy(J)Ljava/time/Duration;"(m){const k=_I64(m);if(k===0n)return durZero;if(k===1n)return this;const p=durParts(this);return durMk(p.s*k,BigInt(p.n)*k);},
+"dividedBy(J)Ljava/time/Duration;"(d){const k=_I64(d);if(k===0n)throw _mEx(_JL+"ArithmeticException","Cannot divide by zero");if(k===1n)return this;const p=durParts(this);const tot=p.s*_NS_PER_SEC+BigInt(p.n);return durMk(0n,tot/k);},
+"compareTo(Ljava/time/Duration;)I"(o){if(!o)throw _mEx(_NPE,"otherDuration");const a=durParts(this),b=durParts(o);return a.s!==b.s?(a.s<b.s?-1:1):a.n-b.n;},
+"compareTo(Ljava/lang/Object;)I"(o){return _iv(this,"compareTo","(Ljava/time/Duration;)I",[o]);},
+"equals(Ljava/lang/Object;)Z"(o){if(o===this)return 1;if(!o||o.__cls!==_JT+"Duration")return 0;const a=durParts(this),b=durParts(o);return(a.s===b.s&&a.n===b.n)?1:0;},
+"hashCode()I"(){const p=durParts(this),u=BigInt.asUintN(64,p.s);return((Number((u^(u>>32n))&0xFFFFFFFFn)|0)+Math.imul(51,p.n))|0;},
+"toString()Ljava/lang/String;"(){
+const p=durParts(this);if(p.s===0n&&p.n===0)return"PT0S";
+let effSec=p.s,effNano=p.n;
+if(effSec<0n&&effNano>0){effSec+=1n;effNano=1000000000-effNano;}
+const neg=p.s<0n;const hrs=effSec/3600n,mins=(effSec%3600n)/60n,secs=effSec%60n;
+let out="PT";
+if(hrs!==0n)out+=hrs+"H";
+if(mins!==0n)out+=mins+"M";
+if(secs===0n&&effNano===0&&out.length>2)return out;
+if(secs===0n&&neg)out+="-0";else out+=secs;
+if(effNano>0)out+="."+String(effNano).padStart(9,"0").replace(/0+$/,"");
+return out+"S";}}))});
 {const _dtfMk=function(pat,kind){return{__cls:_JT+"format/DateTimeFormatter",_pattern:pat,_kind:kind};};
 const _dtfValidYmd=function(y,mo,dy){
 if(mo<1||mo>12||dy<1)return false;
@@ -42174,122 +42264,6 @@ methods:withBare({
 "flush()V"(){if(this._closed){this._err=true;return;}try{if(this._outWriter)_iv(this._outWriter,"flush","()V",_EA);else if(this._outStream)_iv(this._outStream,"flush","()V",_EA);}catch(_eF){this._err=true;}},
 "close()V"(){if(this._closed)return;this._closed=true;try{if(this._outWriter){_iv(this._outWriter,"close","()V",_EA);}else if(this._outStream){_iv(this._outStream,"flush","()V",_EA);_iv(this._outStream,"close","()V",_EA);}}catch(_eC){this._err=true;}},
 "checkError()Z"(){if(!this._closed)_iv(this,"flush","()V",_EA);return this._err?1:0;}})});
-// Round 7 systemic fixes (#135): B5-RC4 Duration.parse + nanosecond Duration, B5-RC7 LogManager + Logger, ClassLoader.getUnnamedModule, Collections.binarySearch, FileDescriptor, Int2ObjectMap.entry/ofEntries, ImmutableMultimap.builder
-const _r7DurMin=-9223372036854775808n,_r7DurMax=9223372036854775807n,_r7NanosPerSec=1000000000n;
-const _r7DurToMs=function(s,n){
-let ts=s,tn=BigInt(n);
-if(ts<0n&&tn>0n){ts+=1n;tn-=_r7NanosPerSec;}
-return ts*1000n+(tn/1000000n);};
-const _r7DurMk=function(secBig,nanoBig){
-let s=BigInt(secBig),n=BigInt(nanoBig||0n);
-if(n>=_r7NanosPerSec||n<0n){
-let q=n/_r7NanosPerSec,r=n%_r7NanosPerSec;
-if(r<0n){q-=1n;r+=_r7NanosPerSec;}
-s+=q;n=r;}
-if(s<_r7DurMin||s>_r7DurMax)throw _mEx(_JL+"ArithmeticException","long overflow");
-const ms=_r7DurToMs(s,n);
-return{__cls:_JT+"Duration",_sec:s,_nano:Number(n)|0,_millis:ms,_ms:Number(ms)};};
-const _r7DurParts=function(d){
-if(d&&typeof d._sec==="bigint")return{s:d._sec,n:(d._nano|0)};
-const ms=d?(d._millis!==undefined?BigInt(d._millis):BigInt(Math.trunc(d._ms||0))):0n;
-let s=ms/1000n,r=ms%1000n;
-if(r<0n){s-=1n;r+=1000n;}
-return{s,n:Number(r*1000000n)|0};};
-const _r7DurParseRe=/^([-+]?)P(?:([-+]?[0-9]+)D)?(T(?:([-+]?[0-9]+)H)?(?:([-+]?[0-9]+)M)?(?:([-+]?[0-9]+)(?:[.,]([0-9]{0,9}))?S)?)?$/i;
-const _r7DurParse=function(cs){
-if(cs==null)throw _mEx(_NPE,"text");
-const txt=_js(cs);
-const dtpe=function(msg,idx){const ex=_mEx(_JT+"format/DateTimeParseException",msg+": '"+txt+"' at index "+(idx|0));ex._parsed=txt;ex._errIdx=idx|0;return ex;};
-const m=_r7DurParseRe.exec(txt);
-if(!m)throw dtpe("Text cannot be parsed to a Duration",0);
-const negAll=m[1]==="-";
-const dayS=m[2],tPart=m[3],hrS=m[4],minS=m[5],secS=m[6],fracS=m[7];
-if(tPart==="T"||tPart==="t")throw dtpe("Text cannot be parsed to a Duration",txt.length-1);
-if(dayS===undefined&&hrS===undefined&&minS===undefined&&secS===undefined)throw dtpe("Text cannot be parsed to a Duration",0);
-const chk64=function(v){if(v<_r7DurMin||v>_r7DurMax)throw dtpe("Text cannot be parsed to a Duration: overflow",0);return v;};
-const parseComp=function(s,unit){return chk64(chk64(BigInt(s))*unit);};
-try{
-let totalSec=0n;
-if(dayS!==undefined)totalSec=chk64(totalSec+parseComp(dayS,86400n));
-if(hrS!==undefined)totalSec=chk64(totalSec+parseComp(hrS,3600n));
-if(minS!==undefined)totalSec=chk64(totalSec+parseComp(minS,60n));
-let totalNano=0n;
-if(secS!==undefined){
-const sv=chk64(BigInt(secS));
-totalSec=chk64(totalSec+sv);
-if(fracS!==undefined&&fracS.length>0){
-const padded=fracS.padEnd(9,"0");
-const secNeg=secS.charCodeAt(0)===45;
-totalNano=BigInt(padded)*(secNeg?-1n:1n);}}
-if(negAll){totalSec=chk64(-totalSec);totalNano=-totalNano;}
-if(totalNano<0n){totalSec=chk64(totalSec-1n);totalNano+=_r7NanosPerSec;}
-else if(totalNano>=_r7NanosPerSec){totalSec=chk64(totalSec+1n);totalNano-=_r7NanosPerSec;}
-return _r7DurMk(totalSec,totalNano);
-}catch(e){
-if(e&&e.__cls===_JT+"format/DateTimeParseException")throw e;
-throw dtpe("Text cannot be parsed to a Duration",0);}};
-const _r7DurZero=_r7DurMk(0n,0n);
-if(!rt.nativeClasses.has(_JT+"DateTimeException")){
-_reg(_JT+"DateTimeException",{superName:_JL+"RuntimeException",methods:{"<init>(Ljava/lang/String;)V"(m){_isp(this,_JL+"RuntimeException","<init>","(Ljava/lang/String;)V",[m]);},"<init>(Ljava/lang/String;Ljava/lang/Throwable;)V"(m,c){_isp(this,_JL+"RuntimeException","<init>","(Ljava/lang/String;Ljava/lang/Throwable;)V",[m,c]);}}});}
-if(!rt.nativeClasses.has(_JT+"format/DateTimeParseException")){
-_reg(_JT+"format/DateTimeParseException",{superName:_JT+"DateTimeException",methods:withBare({
-"<init>(Ljava/lang/String;Ljava/lang/CharSequence;I)V"(m,p,i){_isp(this,_JT+"DateTimeException","<init>","(Ljava/lang/String;)V",[m]);this._parsed=p==null?"":_js(p);this._errIdx=i|0;},
-"<init>(Ljava/lang/String;Ljava/lang/CharSequence;ILjava/lang/Throwable;)V"(m,p,i,c){_isp(this,_JT+"DateTimeException","<init>","(Ljava/lang/String;Ljava/lang/Throwable;)V",[m,c]);this._parsed=p==null?"":_js(p);this._errIdx=i|0;},
-"getParsedString()Ljava/lang/String;"(){return this._parsed||"";},
-"getErrorIndex()I"(){return this._errIdx|0;}})});}
-const _r7DurSt=withBare({
-"parse(Ljava/lang/CharSequence;)Ljava/time/Duration;":_r7DurParse,
-"ofNanos(J)Ljava/time/Duration;"(ns){return _r7DurMk(0n,_I64(ns));},
-"ofMillis(J)Ljava/time/Duration;"(ms){const m=_I64(ms);return _r7DurMk(m/1000n,(m%1000n)*1000000n);},
-"ofSeconds(J)Ljava/time/Duration;"(s){return _r7DurMk(_I64(s),0n);},
-"ofSeconds(JJ)Ljava/time/Duration;"(s,ns){return _r7DurMk(_I64(s),_I64(ns));},
-"ofMinutes(J)Ljava/time/Duration;"(v){return _r7DurMk(_I64(v)*60n,0n);},
-"ofHours(J)Ljava/time/Duration;"(v){return _r7DurMk(_I64(v)*3600n,0n);},
-"ofDays(J)Ljava/time/Duration;"(d){return _r7DurMk(_I64(d)*86400n,0n);}});
-_reg(_JT+"Duration",{
-interfaces:[_JT+"temporal/TemporalAmount",_CMP,_SER],
-staticFields:{ZERO:_r7DurZero},
-staticMethods:_r7DurSt,
-methods:_OA({},_r7DurSt,withBare({
-"getSeconds()J"(){return _r7DurParts(this).s;},
-"getNano()I"(){return _r7DurParts(this).n|0;},
-"toMillis()J"(){const p=_r7DurParts(this);const m=_r7DurToMs(p.s,p.n);if(m<_r7DurMin||m>_r7DurMax)throw _mEx(_JL+"ArithmeticException","long overflow");return m;},
-"toNanos()J"(){const p=_r7DurParts(this);const ns=p.s*_r7NanosPerSec+BigInt(p.n);if(ns<_r7DurMin||ns>_r7DurMax)throw _mEx(_JL+"ArithmeticException","long overflow");return ns;},
-"toSeconds()J"(){return _r7DurParts(this).s;},
-"toMinutes()J"(){return _r7DurParts(this).s/60n;},
-"toHours()J"(){return _r7DurParts(this).s/3600n;},
-"toDays()J"(){return _r7DurParts(this).s/86400n;},
-"toSecondsPart()I"(){return Number(_r7DurParts(this).s%60n)|0;},
-"toMillisPart()I"(){return Math.trunc(_r7DurParts(this).n/1000000)|0;},
-"toNanosPart()I"(){return _r7DurParts(this).n|0;},
-"isZero()Z"(){const p=_r7DurParts(this);return(p.s===0n&&p.n===0)?1:0;},
-"isNegative()Z"(){return _r7DurParts(this).s<0n?1:0;},
-"isPositive()Z"(){const p=_r7DurParts(this);return(p.s>0n||(p.s===0n&&p.n>0))?1:0;},
-"negated()Ljava/time/Duration;"(){const p=_r7DurParts(this);return _r7DurMk(-p.s,-BigInt(p.n));},
-"abs()Ljava/time/Duration;"(){const p=_r7DurParts(this);return p.s<0n?_r7DurMk(-p.s,-BigInt(p.n)):this;},
-"plus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=_r7DurParts(this),b=_r7DurParts(o);return _r7DurMk(a.s+b.s,BigInt(a.n+b.n));},
-"minus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=_r7DurParts(this),b=_r7DurParts(o);return _r7DurMk(a.s-b.s,BigInt(a.n-b.n));},
-"plusSeconds(J)Ljava/time/Duration;"(v){const p=_r7DurParts(this);return _r7DurMk(p.s+_I64(v),BigInt(p.n));},
-"plusMillis(J)Ljava/time/Duration;"(v){const p=_r7DurParts(this),m=_I64(v);return _r7DurMk(p.s+m/1000n,BigInt(p.n)+(m%1000n)*1000000n);},
-"plusNanos(J)Ljava/time/Duration;"(v){const p=_r7DurParts(this);return _r7DurMk(p.s,BigInt(p.n)+_I64(v));},
-"multipliedBy(J)Ljava/time/Duration;"(m){const k=_I64(m);if(k===0n)return _r7DurZero;if(k===1n)return this;const p=_r7DurParts(this);return _r7DurMk(p.s*k,BigInt(p.n)*k);},
-"dividedBy(J)Ljava/time/Duration;"(d){const k=_I64(d);if(k===0n)throw _mEx(_JL+"ArithmeticException","Cannot divide by zero");if(k===1n)return this;const p=_r7DurParts(this);const tot=p.s*_r7NanosPerSec+BigInt(p.n);return _r7DurMk(0n,tot/k);},
-"compareTo(Ljava/time/Duration;)I"(o){if(!o)throw _mEx(_NPE,"otherDuration");const a=_r7DurParts(this),b=_r7DurParts(o);return a.s!==b.s?(a.s<b.s?-1:1):(a.n<b.n?-1:(a.n>b.n?1:0));},
-"compareTo(Ljava/lang/Object;)I"(o){return _iv(this,"compareTo","(Ljava/time/Duration;)I",[o]);},
-"equals(Ljava/lang/Object;)Z"(o){if(o===this)return 1;if(!o||o.__cls!==_JT+"Duration")return 0;const a=_r7DurParts(this),b=_r7DurParts(o);return(a.s===b.s&&a.n===b.n)?1:0;},
-"hashCode()I"(){const p=_r7DurParts(this),u=BigInt.asUintN(64,p.s);return((Number((u^(u>>32n))&0xFFFFFFFFn)|0)+Math.imul(51,p.n))|0;},
-"toString()Ljava/lang/String;"(){
-const p=_r7DurParts(this);if(p.s===0n&&p.n===0)return"PT0S";
-let effSec=p.s,effNano=p.n;
-if(effSec<0n&&effNano>0){effSec+=1n;effNano=1000000000-effNano;}
-const neg=p.s<0n;const hrs=effSec/3600n,mins=(effSec%3600n)/60n,secs=effSec%60n;
-let out="PT";
-if(hrs!==0n)out+=hrs+"H";
-if(mins!==0n)out+=mins+"M";
-if(secs===0n&&effNano===0&&out.length>2)return out;
-if(secs===0n&&neg)out+="-0";else out+=secs;
-if(effNano>0)out+="."+String(effNano).padStart(9,"0").replace(/0+$/,"");
-return out+"S";}}))});
 // B5-RC7: java/util/logging/LogManager + Logger registry (root logger "" never null!)
 const _r7JulLoggers=new Map();
 const _r7MkJulLogger=function(name){
@@ -73214,8 +73188,10 @@ outBy["com/mojang/authlib/GameProfile"]=function(v){return keep(v,E.x_profile(re
 const textOut=function(kind){return function(v){return keep(v,E.x_parse(kind,str(call(v,"toString","()Ljava/lang/String;"))));};};
 outBy[_JI+"File"]=textOut(-35);
 outBy["java/net/URI"]=textOut(-36);
-outBy["java/time/Duration"]=textOut(-38);
-outBy["java/time/Instant"]=textOut(-39);
+const timeOut=function(kind,seconds){return function(v){
+return keep(v,E.x_time(kind,big(call(v,seconds,"()J")),call(v,"getNano","()I")));};};
+outBy["java/time/Duration"]=timeOut(-38,"getSeconds");
+outBy["java/time/Instant"]=timeOut(-39,"getEpochSecond");
 outBy[_JU+"Locale"]=textOut(-40);
 outBy[_LPN]=textOut(-43);
 outBy["java/math/BigInteger"]=textOut(-44);
@@ -73672,8 +73648,8 @@ case-34:return keep2(rt.invokeStatic(_JNF+"Path","of","(Ljava/lang/String;[Ljava
 case-35:return ofText(_JI+"File",e);
 case-36:return keep2(rt.invokeStatic("java/net/URI","create","(Ljava/lang/String;)Ljava/net/URI;",[E.x_text(e)]),e);
 case-37:return keep2(rt.invokeStatic(_JU+"regex/Pattern","compile","(Ljava/lang/String;I)Ljava/util/regex/Pattern;",[E.x_text(e),E.x_patternFlags(e)]),e);
-case-38:return keep2(rt.invokeStatic("java/time/Duration","parse","(Ljava/lang/CharSequence;)Ljava/time/Duration;",[E.x_text(e)]),e);
-case-39:return keep2(rt.invokeStatic("java/time/Instant","parse","(Ljava/lang/CharSequence;)Ljava/time/Instant;",[E.x_text(e)]),e);
+case-38:return keep2(rt.invokeStatic("java/time/Duration","ofSeconds","(JJ)Ljava/time/Duration;",[E.x_timeSeconds(e),BigInt(E.x_timeNanos(e))]),e);
+case-39:return keep2(rt.invokeStatic("java/time/Instant","ofEpochSecond","(JJ)Ljava/time/Instant;",[E.x_timeSeconds(e),BigInt(E.x_timeNanos(e))]),e);
 case-40:return keep2(rt.invokeStatic(_JU+"Locale","forLanguageTag","(Ljava/lang/String;)Ljava/util/Locale;",[String(E.x_text(e)).replace(/_/g,"-")]),e);
 case-41:return keep2(rt.invokeStatic("com/google/common/hash/HashCode","fromString","(Ljava/lang/String;)Lcom/google/common/hash/HashCode;",[E.x_text(e)]),e);
 case-43:return ofText(_LPN,e);

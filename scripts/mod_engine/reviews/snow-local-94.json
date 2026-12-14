@@ -1,0 +1,97 @@
+{
+  "build": "local-94",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-32/minecraft-web-jvm-translator.js": "a9ea482c7824430e09b19802fecd509670211afd3bb642cf7e29895e65281a5d",
+    "build/site-astra-32/wasm-gc/classes263m.wasm": "b3392030ff967720eb5d8e30e6fddb4efe06f47877f6796c7c5e796accd1d30b",
+    "build/pack-local-94/snow.json": "e298c8d9bbd508faf28be68b46e17d2dde75e58808a480b0831103a91efcc47a",
+    "build/pack-local-94/snow.log": "b80dd369adcff9bf93c39bb697e172a00154bdd7626d5303b55bf8b62c2ae6cb",
+    "build/pack-local-94/snow-join.cpuprofile": "c1d9794ef380376d8d02a2c096561141def50e2b8c8233a2f379971cb75e3bee",
+    "build/pack-local-94/snow-join-methods.json": "c7065a1f4bc21451cca4f8120664f4e6cd27a82f014afed0eeef403b26eba896",
+    "build/pack-local-94/snow-server.cpuprofile": "41a2919b0013f400befdc975736b9cc67f7acb2bcc2916b6e5f1f04585940acb",
+    "build/pack-local-94/snow-server-methods.json": "61603dc1476108b8f5649343d2b9180802b71c4118a67862e364676be40d2285",
+    "build/pack-local-94/snow-use-1-changed.jpg": "425a9db709292ca1a02d094a86216f28d9868342f54cc58a87c483e91567ef69",
+    "build/pack-local-94/snow-use-2-changed.jpg": "14be813fd4a936b5c66a11c0a8a05efe3f6526243a3a20f00de4cb0a9eae101f",
+    "build/pack-local-94/snow-pause.jpg": "61c6889fa86b633052d990cf674d88bd81ce348495fda3a53927165d7da9e1e4",
+    "build/pack-local-94/snow-world-list.jpg": "17da6155390801c16d042dd31cdfbcec8cf8aaa4de5a871c74fe3c3e5d969aca",
+    "build/pack-local-94/snow-use-2-restored.jpg": "612c0b6cd0159de7b558fe0a66c25d517b26582b08d04776f7140f70e4b12959"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8295/?webgl&seed=8675309",
+    "build": "local-94",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "uses": [
+      {
+        "item": "minecraft:oak_slab",
+        "block": "minecraft:oak_slab",
+        "pitch": 60,
+        "consume": true,
+        "reload": false,
+        "predicate": "minecraft:oak_slab[type=bottom]"
+      },
+      {
+        "item": "minecraft:snow",
+        "block": "snowrealmagic:slab",
+        "pitch": 48,
+        "consume": true,
+        "reload": true,
+        "predicate": "snowrealmagic:slab"
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "snow-real-magic": {
+      "evidence": "build/pack-local-94/snow.json",
+      "observation": "In survival, the player placed an oak bottom slab and used one snow layer on it. The client and server agreed on snowrealmagic:slab at 1,220,-1. It rendered with snow above the wood and the same block and appearance returned after save, disconnect and rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "kiwi": {
+      "evidence": "build/pack-local-94/snow.json",
+      "observation": "Both joins exchanged kiwi:set_cosmetic and kiwi:sync_cosmetic. Profiles show the server handling and sending the packets and the client receiving the response while the snow slab worked. The external contributor list could not refresh in the offline sandbox. No claim for online cosmetic support.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "snownee/kiwi/network/KPacketSender.sendToServer",
+        "snownee/kiwi/contributor/network/SSyncCosmeticPacket$Handler.handle"
+      ],
+      "serverMethods": [
+        "snownee/kiwi/contributor/network/CSetCosmeticPacket$Handler.handle",
+        "snownee/kiwi/network/KPacketSender.sendToAll"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-32",
+    "files": 5146,
+    "sha256": "8bb45cfe7b51b29f75ea62bacdcda13408b64fe1253c324fd8c4693ed6420963"
+  }
+}

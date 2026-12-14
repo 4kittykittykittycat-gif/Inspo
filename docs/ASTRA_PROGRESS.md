@@ -220,7 +220,7 @@ dest="$base/build/structure-fix"
 mkdir -p "$dest/probe" "$dest/twin"
 cp_game="$MC_JAR:$GAME_LIBS/*"
 javac -proc:none --release 25 -cp "$cp_game" -d "$dest/probe" \
-  scripts/mod_engine/probe/{StructureAttachments,StructureUpgradeCheck,StructureBlockNames}.java
+  scripts/mod_engine/probe/{StructureAttachments,StructureUpgradeCheck,StructureBlockNames,StructureContainers}.java
 javac -proc:none --release 25 -cp "$cp_game" -d "$dest/twin" \
   target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java
 (
@@ -233,6 +233,9 @@ javac -proc:none --release 25 -cp "$cp_game" -d "$dest/twin" \
   java -Xmx1360m -cp "$cp_port" StructureBlockNames port blocks.tsv "$base"/build/mod-corpus/jars/*.jar
   java -Xmx1550m -cp "probe:$cp_game" StructureBlockNames vanilla vanilla-blocks.tsv "$base"/build/mod-corpus/jars/*.jar
   cmp blocks.tsv vanilla-blocks.tsv
+  java -Xmx1900m -cp "$cp_port" StructureContainers port containers.tsv "$base"/build/mod-corpus/jars/*.jar
+  java -Xmx1900m -cp "probe:$cp_game" StructureContainers vanilla vanilla-containers.tsv "$base"/build/mod-corpus/jars/*.jar
+  cmp containers.tsv vanilla-containers.tsv
 )
 ```
 
@@ -541,6 +544,26 @@ The [local-93 farm](../scripts/mod_engine/reviews/farm-local-93.json) on site 33
 The server can continue running after a codec drops saved state. The live check and evidence audit now reject serialization warnings and field decode failures, including those in full logs from earlier runs. This caught the two missing chain stacks on site 24 and older pottery decorations on sites with newer engines. The original logs and report hashes stay unchanged.
 
 Local-84 captured ten native canvas frames, including the first equipped piece. The next piece remained in the hotbar. Equipment tests now wait for the expected item on the cursor and check the source and destination separately. The client also logged blocked external profile requests. Keep those failures visible and preserve the browser's access restrictions.
+
+### Old structure inventories and decorations
+
+The data fixer now handles the change from a list of pottery items to named faces for decorated pots, including the component in a stack. The item component changed at 4996 and the block entity at 4996.1. The transfer preserves the order back, left, right, front and fills absent faces with brick. It retains unrelated fields and namespaces. Container item renames are limited to the relevant vanilla block entity schemas and version ranges.
+
+The [probe](../scripts/mod_engine/probe/StructureContainers.java) matched the original game on 59 checks and all 3,056 sampled fields from locked structure templates. The two TSV files had SHA-256 `9d001a4e558e0c489d1f34a6b8d56c6994861eb0b07a11cf91a182e73fb9e75d`. Across 16 archives, 2,907 decorations changed. Seven chest stacks in ATI Structures needed short grass and two crafter stacks in Dungeons and Taverns needed iron chain. The vanilla probe logs a schema warning for its deliberately unknown `pack:crafter` control. A clean live retest is still required.
+
+### Equipment and snow on site 32
+
+[Local-94](../scripts/mod_engine/reviews/snow-local-94.json) consumed an oak slab and a snow layer in survival. The server confirmed the resulting block at (1, 220, −1) and the snow rendered above the wood on both visits. The Kiwi library sent and received cosmetic packets during both joins. Both remote sources for its contributor list were unreachable under the browser restrictions. Retain partial credit for Kiwi.
+
+[Local-96](../scripts/mod_engine/reviews/armor-local-96.json) verified equipment with three content mods plus Cloth Config and Fabric API. Moving the crafted bone helmet, Netherite-Diamond Chestplate, Dragon Scale Leggings and iron boots through the inventory raised the armor score from zero to 1, 10, 19 and 21. The server reconfirmed all four slots after rejoining, both sides measured 21, and the preview showed all four pieces. The run does not cover the separate HUD and online profile mods in local-84.
+
+### Passing time values between JavaScript and the engine
+
+Opening an anvil in local-92 disconnected the player. An isolated run on the site 32 Wasm with diagnostic logging in local-95 showed the game receiving `PT-0.001S` before the exception. This is Java's valid representation of minus one millisecond. The translator and `ValueExports.java` now pass the signed seconds and normalized nanoseconds directly in both directions for Duration and Instant. Rebuild and stage the matching pair together.
+
+The standalone runtime also used a second, millisecond-only implementation of Duration. Both paths now share the nanosecond implementation. The [engine conversion tests](../scripts/mod_engine/engine_time.test.mjs) cover identity, negative fractions and the largest supported values. Five more JDK comparisons test formatting, ordering, normalization and elapsed time. Among primary archives, 50 reference both Minecraft and Duration from one class, and 36 reference Minecraft and Instant. Counting dependencies raises these to 88 and 414. References indicate potential exposure only.
+
+Before linking the new exports, the working translator matched all 4,432 JDK 25 checks in both direct and fiber modes with the site 32 WCP2 pack. Repeat with the new engine before accepting a gameplay fix.
 
 ## Integration
 

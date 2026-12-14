@@ -14,9 +14,10 @@
         "Reduced mod engine downloads by compressing Java class names and references",
         "Sped up Java field lookups for mods that use many related block or item types",
         "Fixed missing channel attributes when mods exchange data with the integrated server",
-        "Fixed missing paths, grass and iron chains in older structures",
+        "Restored old structure paths, grass, iron chains, container items and pot decorations",
         "Fixed Save and Quit when mods restore the Java pause menu",
-        "Restored server startup callbacks that let mods register block interactions"
+        "Restored server startup callbacks that let mods register block interactions",
+        "Preserved fractional times when mods open screens or exchange values with the game"
       ]
     },
     {
