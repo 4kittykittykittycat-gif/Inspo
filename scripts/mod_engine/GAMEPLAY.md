@@ -149,6 +149,8 @@ The driver prepares floors and gives the player the blocks and experience. It pl
 
 ### Workstation persistence
 
+An empty menu must have no carried stack and no occupied station slots, both before filling it and after withdrawal. With `"repair":true`, the preview must show strictly less damage than the input. The damage must survive the reload, and the server must report that same value on the item taken into inventory.
+
 For up to four workstations, pass `--stations build/stations.json` with the blocks, expected screen classes, input slots and optional output. Set `item` if the inventory stack places a different `block`. The test checks the cost against the item and requires the specific placed block in both VMs. The screen index includes result slots. Use survival items that are absent at the start. These cases use one save and reload for all four stations.
 
 Use `--registry-check` with the stations to record the block each item points to in both VMs. A mod can change the field or override the getter without adding or renumbering any registry entries. The client and server must agree on both readings and the set of related names. The 1.6 observer logs `WEBCRAFT_TAGS` with the Fabric event side and whether the registry argument is present, and `WEBCRAFT_SERVER` for startup events.

@@ -54,12 +54,24 @@ test("one storage slot can hold more than one input stack, with no ghost slots",
     assert.equal(stationInWorld('{id:"example:box",Items:[{id:"example:crystal_ore"}]}',inputs),false);
 });
 
+test("an empty repair menu has neither inputs nor a preview before and after use",()=>{
+    const [{inputs,result:preview}]=readStations([bench]);
+    const slots=[player,...[0,1,2].map(index=>({index,player:false,stack:null}))];
+    const read=menu=>contents(menu,inputs,preview,true);
+    assert.equal(read({slots}).length,0);
+    assert.equal(contents({slots},inputs,preview),null);
+    for (const slot of [station(0,tool.item,1,98),station(1,item,1),station(2,tool.item,1,0)]) {
+        assert.equal(read({slots:[player,slot]}),null);
+        assert.equal(read({slots,carried:slot.stack}),null);
+    }
+});
+
 test("a repair preview must reduce the original damage and consume no input early",()=>{
     const [{inputs,result:preview}]=readStations([bench]);
     const read=(original,current)=>contents({slots:[player,station(0,tool.item,1,original),
         station(1,item,1),station(2,tool.item,1,current)]},inputs,preview);
     assert.equal(read(98,2)[2].damage,2);
-    for (const damage of [98,100,-1,NaN]) assert.equal(read(98,damage),null);
+    for (const damage of [98,100,-1,NaN,0.5,null,"0"]) assert.equal(read(98,damage),null);
     assert.equal(read(90,0),null);
 });
 

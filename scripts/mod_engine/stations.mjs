@@ -39,6 +39,9 @@ export function readStations(list) {
 // result and player inventory can all start at container slot zero.
 export function stationContents(menu,inputs,output,withdrawn=false) {
     if (!menu || menu.carried) return null;
+    const occupied=menu.slots.filter(s=>!s.player && s.stack);
+    // Before loading and after taking the result there is no repair preview.
+    if (withdrawn) return occupied.length ? null : [];
     const target=new Map();
     for (const {index,item,count,damage} of inputs) {
         const old=target.get(index);
@@ -47,12 +50,11 @@ export function stationContents(menu,inputs,output,withdrawn=false) {
     if (output) {
         const {index,item,count,repair}=output;
         const actual=menu.slots.find(s=>!s.player && s.index===index)?.stack;
-        if (repair && !(actual?.damage>=0 && actual.damage<inputs.find(s=>s.item===item && s.damage).damage))
+        if (repair && !(Number.isInteger(actual?.damage) && actual.damage>=0 &&
+                actual.damage<inputs.find(s=>s.item===item && s.damage).damage))
             return null;
         target.set(index,{id:item,count,damage:actual?.damage});
     }
-    const occupied=menu.slots.filter(s=>!s.player && s.stack);
-    if (withdrawn) return occupied.length ? null : [];
     if (occupied.length!==target.size) return null;
     for (const [index,expected] of target) {
         const current=occupied.find(s=>s.index===index)?.stack;
@@ -186,9 +188,11 @@ export async function runStations(driver,cases,report) {
         await close();
         s.received=[];
         for (const {slot,stack} of destinations) {
-            const amount=await count("entity @s inventory."+(slot-9)+" "+stack.item);
+            const damage=stack.repair?s.restored.find(entry=>entry.index===stack.index).damage:undefined;
+            const component=stack.repair?"[minecraft:damage="+damage+"]":"";
+            const amount=await count("entity @s inventory."+(slot-9)+" "+stack.item+component);
             if (amount!==stack.count) throw Error("Wrong server result for "+stack.item);
-            s.received.push({item:stack.item,amount,slot});
+            s.received.push({item:stack.item,amount,slot,damage});
         }
         s.empty=await blockData(driver,s.at);
         if (s.inputs.some(input=>stationInWorld(s.empty,[input]))) throw Error("Station retained an input");
