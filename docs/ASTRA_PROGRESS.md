@@ -406,6 +406,16 @@ Six alternating pairs used Node 24.22.3, JDK 25, both host scripts, the same eng
 
 The unrelated timings were variable with browsers and compilation running. In the two profiled Exploration runs (local-58 and local-64), JEI startup went from 4.522 to 2.275 minutes. Recipe registration went from 3.458 to 1.479 minutes. Of the sampled stacks inside JEI, 23,042 of 39,127 included the member hierarchy check before the change and 5,876 of 19,262 after it. These measurements do not establish frame rate or a whole-game speedup.
 
+### Finishing blocks and network storage on site 28
+
+[Local-65](../scripts/mod_engine/reviews/finishers-local-65.json) matched all 138,368 block states, 3,195 items, 2,792 blocks and 161 entity types before and after play. The survival crafting table returned six stone walls, one apple crate, two ranch trapdoors, three stable doors and four oak windows. Each placement cost one item. The screenshots show a stone post, red apples in a wooden crate, crossed oak slats, a barred stable door and a transparent framed window. The door and trapdoor both opened and closed with matching server properties. Creative removal returned each position to air.
+
+Two unrelated warnings came from the locked Windows archive. The item model for `window_bar` refers to a texture absent from the archive. Its gothic iron bar model defines a numbered texture and no particle slot. No mismatch, dropped injection or unresolved Mixin was reported.
+
+[Local-71](../scripts/mod_engine/reviews/homestead-local-71.json) fixed the mounting error from local-63. The terminal faced the player, backed by the connector. Only the connector touched the chest. In survival the player put seven amethyst shards into the terminal. The server counted all seven in the chest and none in the player inventory before and after rejoining. The first cell showed seven shards. Moving them to the player left the chest empty. All 49,624 block state IDs agreed. The six particle warnings match the locked inputs from local-61.
+
+These three Homestead runs and the finishing blocks give site 28 twelve reviewed targets. Site 24 has thirteen. Keep the two totals separate.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -1,0 +1,65 @@
+{
+  "build": "local-71",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-28/minecraft-web-jvm-translator.js": "c874f5746e9162f2bd739c195f3a9b62b38737d9c4157c38a40777ca6aa95e5c",
+    "build/site-astra-28/wasm-gc/classes263m.wasm": "610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12",
+    "build/pack-local-71/homestead.json": "021fb66adfb944e40c597765088b34c37b219ddb9773a193d2645b8910ab87c2",
+    "build/pack-local-71/homestead.log": "734948e8a3b72e281402fb7433766f08347c81aa13fc6f5f0171c25f94ad240a",
+    "build/pack-local-71/homestead-terminal-deposit-network.jpg": "3f1cdb7d6a3a0df05af4e938ea635edbbbb5210794cc52128d151907e0d463d7",
+    "build/pack-local-71/homestead-terminal-deposit-open.jpg": "b0d157caf98ce7f00037ece8c5a70e798376792d69d37b5192586fa8f7d045c6",
+    "build/pack-local-71/homestead-terminal-deposit-transferred.jpg": "4ab2dec49f8df30d996fc9548d864f5dc2d6794ab402b6523ce000ced23fc8a8",
+    "build/pack-local-71/homestead-terminal-pause.jpg": "59959a303b1770909ce232189b46ba761332f6736f9bc9d0fda0ff267d8fbe59",
+    "build/pack-local-71/homestead-terminal-saved.jpg": "4b99c6bf5e8ab0f4fc84713069605200f7f38673c1bb5a6daaf34526c666d026",
+    "build/pack-local-71/homestead-terminal-world-list.jpg": "af8ef5c0a25680f18d3e7be2a236924164a722927eebe29b4675b10eaf25c142",
+    "build/pack-local-71/homestead-terminal-reopened.jpg": "1006b705ae98bae0d56db03979fbf92182b7d9f8ff5917f41623bba12dfd56c7",
+    "build/pack-local-71/homestead-terminal-withdraw-network.jpg": "09d6620df8e3d78615e11e6bd21827e409a52e724364b2677243b714df7fd88d",
+    "build/pack-local-71/homestead-terminal-withdraw-open.jpg": "5f98abcaa9c028feb5a1fd44b5910eec901ee2c10a3972a7e1b1e9dc2f872162",
+    "build/pack-local-71/homestead-terminal-withdraw-transferred.jpg": "f47041b9b166e9b67dc7235903d462372e73c5074cb970b18fc892b1060de9e7"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8291/?webgl&seed=8675309",
+    "build": "local-71",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.5.jar",
+      "sha256": "d52c5f3802981bdbb3a9fded255e8b97d6b7ac39738a7321432b4945a1705f03"
+    },
+    "visits": [],
+    "recipes": [],
+    "terminal": {
+      "block": "toms_storage:storage_terminal",
+      "connector": "toms_storage:inventory_connector",
+      "screen": "StorageTerminalScreen",
+      "cell": [
+        16,
+        26
+      ]
+    },
+    "registryCheck": true,
+    "frames": true
+  },
+  "targets": {
+    "toms-storage": {
+      "evidence": "build/pack-local-71/homestead.json",
+      "observation": "Placed a terminal against a connector touching a chest. In survival seven amethyst shards moved through the menu, persisted in the chest after a rejoin, rendered in the grid and moved back. Server chest and player counts were 0/7, 7/0, 7/0 and 0/7. Separate cable models lack particle slots in the archive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-28",
+    "files": 5146,
+    "sha256": "2453d91539efdee08501c10846a1f0feab119b5d18a0cbb55f64574e33a57cd2"
+  }
+}
