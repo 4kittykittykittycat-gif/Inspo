@@ -1,0 +1,213 @@
+{
+  "build": "local-147",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-147/forest.json": "4d97c0cb1a9ecbebf05a578ce62baa1783d6989ba0dfda24d5e424441869bb46",
+    "build/pack-local-147/forest.log": "096b868f6113ce5690402a0ad233bd202272fd1a86c0d4b7a6f87c85e25dc2fe",
+    "build/pack-local-138/realms.log": "e065d2f28503d9267c621371f210a416b0cf7c7010d7d22b54a4eacfcf28dda5",
+    "build/pack-local-138/realms-experimental.jpg": "056e02ec27e48bdfc904c85be644d71f86069e99b76b240b0adaecd2d9fd094e",
+    "build/pack-local-147/forest-join.cpuprofile": "59d29f8738f2f3e655f35a023dc9d30b007ce1419effcd91aa50e87ac22fb8fb",
+    "build/pack-local-147/forest-join-methods.json": "c8d11a28c4aaa7210aa3a176bfcbbfaf6717b44bf64a6beb5e268e4087a31a1a",
+    "build/pack-local-147/forest-server.cpuprofile": "adc08c9e24255cfec0eba98e8f3ea15be4a11ea88d54f89c5d5a7cfb0a0000bd",
+    "build/pack-local-147/forest-server-methods.json": "45942d8a3f2936567b5df361b3a3f667c042d5f9ab23e32d9f75ebf8aacce689",
+    "build/pack-local-147/forest-landscape.jpg": "24c92ca4eb043b85eb91b312f2987eb5ffa48d1e1bc5b4e2a3b13fddecb8e2f1",
+    "build/pack-local-147/forest-landscape-1.jpg": "212a807fd6c626455fdcdb24b58abfbe4ad70cbb8e1841f750925e752ecde53d",
+    "build/pack-local-147/forest-landscape-2.jpg": "bbad950b186d56ecd76f815daba2b2ebd8af2f77096bd1e5b6b508381afac0fb",
+    "build/pack-local-147/forest-visit-1.jpg": "b771acbf7f0ff7e8acc48a5be33eb4690430a1ead27d4650fedc2288087a9340",
+    "build/pack-local-147/forest-detail-1.jpg": "076735f0debed4dc195a72b335687315d3cecbfeb98133ab64a5665c148a7ea5",
+    "build/pack-local-147/forest-world.jpg": "f2b98ed97260dd1f20de4aad4cf7ea5392b23011646d61588f221eb34e4e5ece"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-147",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [
+      {
+        "kind": "structure",
+        "query": "minecraft:village_plains"
+      }
+    ],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "landscape": {
+      "chunk": [
+        0,
+        5
+      ],
+      "radius": 2,
+      "biome": "minecraft:cherry_grove",
+      "blocks": [
+        "minecraft:cherry_leaves",
+        "minecraft:bamboo"
+      ],
+      "spread": {
+        "minecraft:villages": [
+          68,
+          16
+        ],
+        "minecraft:igloos": [
+          64,
+          16
+        ]
+      }
+    },
+    "scenario": "4e2e00cbeda9278d8c6f251babd53ab02a5bfd962d8121ad82e0fedcbb10c148",
+    "templates": {
+      "archives": {
+        "26.3.jar": "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+      },
+      "sha256": "1473aa6e486c1edda4389a2cfc1b4004bb43200d07fccd8758e043c14fd4215b",
+      "size": 1511
+    }
+  },
+  "targets": {
+    "biome-replacer": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "The config replaced forest with cherry grove. The same seed and site in local-138 had forest at chunk (0,5). The server ran the replacement, generated cherry grove there and confirmed the client's biome sample at (8,80,88).",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "net/werdei/biome_replacer/BiomeReplacer.doReplacement",
+        "net/werdei/biome_replacer/replacer/VanillaReplacer.doReplacement"
+      ]
+    },
+    "geophilic": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "In the active data pack's modified cherry grove, the 256-column scan found 108 columns with cherry leaves and two with bamboo. The client and server confirmed bamboo at (1,72,85) and cherry leaves at (0,72,92). The biome declares geophilic:cherry_grove/bamboo. The screenshots show pink canopy and flowers, with a gap at a neighboring section edge. The bamboo check uses the block ID and position.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "sparsestructures": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "The server applied spread factors. Random spread spacing and separation were 68 and 16 chunks for villages and 64 and 16 for igloos. A newly located plains village had 162 pieces near (1424,66,-1600). The client matched 51 samples of the rotated meeting point and the server confirmed six. The view shows the matching striped canopies.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "io/github/maxencedc/sparsestructures/SparseStructuresConfig.getSpreadFactor"
+      ]
+    },
+    "betterdays": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "With both speeds set to two, the client clock advanced from 1453 to 1671 over 109 ticks. The server clock advanced from 1359 to 1519 over 80 ticks. The server ran the mod's time service during the terrain test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "betterdays/time/TimeService.tick",
+        "betterdays/time/TimeService.getTimeSpeed"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "The server built the registry map, the client's network addon reached play and all 35,723 state IDs agreed before and after the village trip. The two biome and placement changes were visible on both sides.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ]
+    },
+    "yeetus-experimentus": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "The world opened without the experimental confirmation seen with Incendium and Nullscape in local-138. This Mixin archive has no entrypoints. The report registered three classes but observed no owned definitions and does not trace the transformation to its source.",
+      "stages": {
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "remove-terralith-intro-message": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "The classless pack was active alongside the two dimension packs. Neither a control toast nor the overriding function was demonstrated.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "incendium": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "The data pack was active and the world opened. The player did not visit the Nether in this run.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "nullscape": {
+      "evidence": "build/pack-local-147/forest.json",
+      "observation": "The data pack was active and the world opened. No End chunks were sampled in this run.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}
