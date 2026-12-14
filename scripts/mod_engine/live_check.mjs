@@ -11,6 +11,7 @@ import {generatedWorld} from "./world_evidence.mjs";
 import {selectSuperflat,checkSuperflat} from "./superflat.mjs";
 import {readTemplates} from "./template_evidence.mjs";
 import {parseVisits, visitWorld} from "./visits.mjs";
+import {checkGeneratedBlocks,readGeneratedBlocks} from "./generated_blocks.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton} from "./screen_probe.mjs";
@@ -56,6 +57,8 @@ const templateFile = opt("templates", "");
 const templateJar = opt("template-jar","");
 if (templateJar && !templateFile) throw Error("--template-jar requires --templates");
 const placedTemplate = opt("place-template","");
+const generatedFile = opt("generated-blocks","");
+const generatedBlocks = generatedFile ? readGeneratedBlocks(JSON.parse(readFileSync(generatedFile,"utf8"))) : [];
 const dismiss = opt("dismiss-screen", "");
 const experimentalWorld = args.includes("--experimental-world");
 if (dismiss && !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(dismiss)) throw Error("Use a simple GUI class name");
@@ -81,6 +84,7 @@ const menusFile = opt("menus", "");
 const menus = menusFile ? readMenus(readFileSync(menusFile,"utf8")) : null;
 if (scenario?.clockRate !== undefined && !worldProbe) throw Error("clockRate requires --world-probe");
 if (visits.length && !worldProbe) throw Error("--visit requires --world-probe for generation evidence");
+if (generatedBlocks.length && (!worldProbe || superflat)) throw Error("--generated-blocks needs normal terrain and --world-probe");
 const requestedItem = opt("item", "");
 const faceBlock = opt("face-storage","");
 const terminalFile = opt("terminal","");
@@ -93,7 +97,7 @@ const play = storage || args.includes("--play");
 const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
-const features = !!(play || visits.length || recipes.length || uses.length || crops.length || entities.length ||
+const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
     armor.length || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
@@ -172,6 +176,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     crops:crops.length ? crops : undefined,
     armor:armor.length ? armor : undefined,
     stations:stations.length ? stations : undefined,
+    generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
     scenario:scenario?.sha256,templates:templates?.check,placedTemplate:placedTemplate || undefined};
@@ -606,6 +611,7 @@ try {
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				attachments:placedTemplate && (()=>placeTemplate(driver,placedTemplate,templates.index.get(placedTemplate),steps.attachments={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
+				generatedBlocks:generatedBlocks.length && (()=>checkGeneratedBlocks(driver,generatedBlocks,steps.generatedBlocks=[])),
 				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage,waitTicking))
 			});
 		}

@@ -7,16 +7,18 @@ export function readRecipes(data) {
     if (!Array.isArray(data) || !data.length) throw Error("Expected a list of crafting tests");
     const safe = s => typeof s === "string" && /^[a-z0-9_]+$/.test(s);
     return data.map(recipe => {
-        const {grid,output,count=1,eat=false,table=false,place=false,toggle} = recipe;
+        const {grid,output,count=1,eat=false,table=false,place=false,toggle,pair} = recipe;
         if (!id(output) || !Number.isInteger(count) || count <= 0 || count > 99 || typeof eat !== "boolean" ||
             typeof table !== "boolean" || typeof place !== "boolean" || (place && (!table || eat)) ||
-            Object.keys(recipe).some(k=>!["grid","output","count","eat","table","place","toggle"].includes(k)) ||
+            Object.keys(recipe).some(k=>!["grid","output","count","eat","table","place","toggle","pair"].includes(k)) ||
             !Array.isArray(grid) || grid.length < 1 || grid.length > (table ? 9 : 4) || !grid.some(id) ||
             !grid.every(i => i === null || id(i) && i !== output)) throw Error("Invalid crafting test for " + output);
         if (toggle !== undefined && (!place || !toggle || !safe(toggle.property) || !safe(toggle.before) ||
             !safe(toggle.after) || toggle.before===toggle.after || Object.keys(toggle).length!==3))
             throw Error("Invalid block toggle for " + output);
-        return {grid,output,count,eat,...(table ? {table,place,toggle} : {})};
+        if (pair !== undefined && (pair !== true || !place || count<2 || toggle))
+            throw Error("Invalid block pair for "+output);
+        return {grid,output,count,eat,...(table ? {table,place,toggle} : {}),...(pair ? {pair} : {})};
     });
 }
 

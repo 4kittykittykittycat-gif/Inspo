@@ -145,6 +145,30 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
     await waitEv(`(${placementProbe})(${test.join(",")}).layers`,45000,"rendered block section");
     await sleep(1800);
     await shot("built-" + sequence);
+    if (report.pair) {
+        // Compare the shared edge and the same face after removing its
+        // neighbor. Keep the viewpoint fixed for the two captures.
+        const next = report.neighbor = {at:[x+1,y,z],view:[x+.75,y,z-2]};
+        const check = id => ask("block "+next.at.join(" ")+" "+id);
+        if (!await check("minecraft:air")) throw Error("Occupied neighbor position");
+        await key(keyName,"Digit"+keyName,keyName.charCodeAt(0));
+        await waitEv(`EaglerMods.getState().player.mainHand === ${JSON.stringify(output)}`,15000,"holding second block");
+        if (!await ask("items entity @s weapon.mainhand "+output)) throw Error("Missing second block");
+        next.floor = await aim(driver,[x+1,y,z-1],0,60,[x+1,y-1,z]);
+        await press("right",90);
+        if (!await check(output) || !await is(output)) throw Error("Server did not confirm the pair");
+        await waitForClient(next.at,output,waitEv);
+        next.remaining = await total();
+        if (next.remaining !== report.afterUse-1) throw Error("Pair did not consume second "+output);
+        await key("9","Digit9",57);
+        next.hit = await aim(driver,next.view,0,29,next.at);
+        await waitEv(`(${placementProbe})(${next.at.join(",")}).layers`,45000,"rendered neighbor section");
+        await key("F1","F1",112);
+        try {
+            await sleep(1800);
+            await shot("pair-"+sequence);
+        } finally { await key("F1","F1",112); }
+    }
     if (toggle) {
         const state = v=>output + "[" + toggle.property + "=" + v + "]";
         report.initialState = await is(state(toggle.before));
@@ -163,6 +187,21 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
     await chat("/gamemode creative");
     try {
         if (!await ask("entity @s[gamemode=creative]")) throw Error("Failed to switch to creative");
+        if (report.pair) {
+            const next=report.neighbor;
+            next.removalHit=await aim(driver,next.view,0,29,next.at);
+            await press("left",150);
+            next.removed=await ask("block "+next.at.join(" ")+" minecraft:air");
+            if (!next.removed || !await is(output)) throw Error("Unexpected result removing neighbor");
+            await waitForClient(next.at,"minecraft:air",waitEv);
+            await waitForClient(test,output,waitEv);
+            await key("F1","F1",112);
+            try {
+                await sleep(1800);
+                await shot("single-"+sequence);
+            } finally { await key("F1","F1",112); }
+            await aim(driver,position,0,48,test);
+        }
         report.removalHit = await aimAtShape(driver,position,test);
         await press("left",150);
         report.removed = await is("minecraft:air");

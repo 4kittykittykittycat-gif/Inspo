@@ -59,6 +59,8 @@ For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredi
 
 For a 3×3 grid set `table` to true. The driver builds a station, opens it with a right click and moves the ingredients from the main inventory. Set `place` to true to place one crafted block in survival, check both copies of the block and its cost, and break it in creative. For a stateful block, add `"toggle":{"property":"open","before":"false","after":"true"}` to require two right clicks with the expected server transitions. A conflicting preview fails the run. With an empty cursor the driver closes the menu, verifies the count stayed unchanged and continues testing the remaining recipes.
 
+Use `"pair":true` on a placement recipe yielding two or more full blocks to check connections. The player places two neighbors from the crafted stack and breaks one. Compare the `pair` and `single` captures at the same camera position. Check the visible shared edge and the restored border before claiming connected texture support.
+
 To target a placed block the driver reads its outline at the test position. It aims at the center of a solid part and checks the actual crosshair hit before sending mouse input. It reads the shape again after a toggle or game mode change. A ray through a gap between steps or through an open doorway cannot authorize the next click.
 
 Read standard shaped and shapeless recipes directly from the locked archives with `probe/recipe_cases.py`. Specify the slug, recipe ID and one of `craft`, `place`, `open` or `eat`. Each case checks the primary JAR digest. Use a manual grid and a known valid ingredient for a tag or alternative. Select a control item for the initial inventory check.
@@ -259,11 +261,32 @@ See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
 
 Observer 1.4 also samples the first player's chunk on the server every 80 game ticks. The report's `generated.ticking` array separates chunk availability, full status, entity loading and spectator mode. A chunk generation event can precede entity ticking. The driver still requires a successful server `execute if loaded` for travel.
 
+### Generated block entities
+
+Add `--generated-blocks build/generated-blocks.json` to a normal world run with `--world-probe`. Use fixed coordinates for the chosen seed and exact pack. For example, the terrain and overworld runs use separate files containing one of the following checks each.
+
+```json
+[
+  {"at":[137,-1,151],"block":"minecraft:crafter","slots":[
+    {"slot":0,"item":"minecraft:iron_chain","count":2},
+    {"slot":2,"item":"minecraft:iron_chain","count":2}
+  ]},
+  {"at":[11,66,-14],"block":"minecraft:decorated_pot","fields":{
+    "sherds.back.id":"minecraft:mourner_pottery_sherd",
+    "sherds.left.id":"minecraft:sheaf_pottery_sherd",
+    "sherds.right.id":"minecraft:prize_pottery_sherd",
+    "sherds.front.id":"minecraft:shelter_pottery_sherd"
+  }}
+]
+```
+
+The player travels in spectator mode after the visits. The driver waits for the real client chunk and checks the block on both sides. It records the server block data, checks each requested field with a nested block predicate and counts each stack through its own slot. These checks leave the existing world contents intact.
+
 ### Item menus
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, item uses, face storage, terminals, entities, routes, attachments, visits and placement. If a menu or visit group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, armor, stations, item uses, crops, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

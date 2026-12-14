@@ -599,6 +599,12 @@ The compiler now chooses between the complete transformed bytecode and the split
 
 The [local-102 district run](../scripts/mod_engine/reviews/district-local-102.json) matched all 60,155 block state IDs in both checks. Five recipes were crafted and their blocks placed and broken. The client and server each had an uncalled `DataFixers.addFixers` Mixin. The port's lightweight data fixer never enters the full schema builder. All five results remain partial.
 
+### Adjacent blocks and saved fields
+
+[Local-104](../scripts/mod_engine/reviews/glass-local-104.json) used an isolated diagnostic copy of site 32 with the Mixin and entrypoint changes. Two adjacent crafted blocks rendered with a single glass border. Removing one restored the side border on the survivor in the same camera view. The four crafted items became three then two after the two survival placements. There were zero model errors, but the integrated server left one injected handler out. The audit keeps the run partial.
+
+For the structure retests, the new generated block checks read the server data and require exact slot counts and nested fields on blocks found at their original coordinates. The old logging checks still apply even if the observed blocks pass.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

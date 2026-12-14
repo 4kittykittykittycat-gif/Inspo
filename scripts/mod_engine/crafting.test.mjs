@@ -106,3 +106,31 @@ test("crafted placement requires server consumption, changed state, and removal 
     let removed=0;
     await assert.rejects(simulate(2,s=>s.endsWith("minecraft:air") && ++removed===2),/did not remove/);
 });
+
+test("pair captures require two placements from the crafted stack and one surviving neighbor",async()=>{
+    const input={grid:["test:glass"],output:"test:pane",count:2,table:true,place:true,pair:true};
+    for (const bad of [{count:1},{pair:1},{place:false},{toggle:{property:"open",before:"false",after:"true"}}])
+        assert.throws(()=>readRecipes([{...input,...bad}]),/pair/);
+    const station={position:[1,220,-1],test:[1,220,0]};
+    const simulate=async (second=0,missing=false)=>{
+        const report={...readRecipes([input])[0],outputSlot:5,after:2};
+        const actions=[],shots=[],commands=[],counts=[1,second];
+        const driver={
+            chat:async cmd=>commands.push(cmd),key:async()=>{},sleep:async()=>{},shot:async s=>shots.push(s),
+            ev:async expression=>expression.includes("selectionBoxes") ?
+                {eye:[1.5,221.62,-.5],centers:[[.5,.5,.5]]} : true,
+            press:async key=>actions.push(key),waitEv:async()=>true,
+            ask:async test=>!(missing && actions.length===3 && test==="block 1 220 0 test:pane")
+        };
+        await useCraftedBlock(driver,station,report,3,async()=>counts.shift());
+        assert.deepEqual(actions,["right","right","left","left"]);
+        assert.deepEqual(shots,["built-3","pair-3","single-3","removed-3"]);
+        assert.deepEqual(report.neighbor.at,[2,220,0]);
+        assert.equal(report.neighbor.removed,true);
+        assert.equal(report.removed,true);
+        assert.ok(commands.every(s=>/^\/(tp|gamemode) /.test(s)));
+    };
+    await simulate();
+    await assert.rejects(simulate(1),/consume second/);
+    await assert.rejects(simulate(0,true),/removing neighbor/);
+});
