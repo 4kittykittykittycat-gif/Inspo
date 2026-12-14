@@ -74,13 +74,17 @@ export function clearView(samples,columns) {
     return options.sort((a,b)=>b.gap-a.gap || b.at[1]-a.at[1])[0];
 }
 
-async function closeView(driver,visit,label) {
+async function pieceView(driver,visit) {
     const matches = visit.comparisons.flatMap(c=>c.confirmed);
     if (!matches.length) return;
     const above = matches.flatMap(({at:[x,y,z]})=>
         Array.from({length:8},(_,i)=>({at:[x,y+i+1,z]})));
     const blocks = await driver.ev(`(${clientBlocks})(${JSON.stringify(above)})`);
-    const view = clearView(matches,matches.map((_,i)=>blocks.slice(i*8,i*8+8)));
+    return clearView(matches,matches.map((_,i)=>blocks.slice(i*8,i*8+8)));
+}
+
+async function closeView(driver,visit,label) {
+    const view = visit.interior || await pieceView(driver,visit);
     if (!view) return;
     visit.closeView = view;
     await travelLoaded(driver,...view.feet,90);
@@ -91,6 +95,49 @@ async function closeView(driver,visit,label) {
     if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
     await driver.sleep(2200);
     await driver.shot(label);
+}
+
+// WORLD_SURFACE in a dimension with a ceiling can be solid bedrock. The
+// observation must happen inside the terrain, within sight of a real floor.
+function ceilingInfo(r=globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc="net/minecraft/client/Minecraft";
+    const client=r.invokeStatic(mc,"getInstance","()L"+mc+";",[]);
+    const level=r.getField(client,mc,"level","Lnet/minecraft/client/multiplayer/ClientLevel;");
+    const type=r.invokeVirtual(level,"dimensionType","()Lnet/minecraft/world/level/dimension/DimensionType;",[]);
+    return r.invokeVirtual(type,"hasCeiling","()Z",[]) ? {min:r.invokeVirtual(level,"getMinY","()I",[])} : null;
+}
+
+export function floorViews(x,min,z,column) {
+    const options=[];
+    let gap=0;
+    for (let i=column.length-1;i>=0;i--) {
+        const id=column[i];
+        if (id==="minecraft:air" || id==="minecraft:cave_air") { ++gap; continue; }
+        if (id && id!=="minecraft:void_air" && gap>=5)
+            options.push({id,at:[x,min+i,z],feet:[x,min+i+Math.min(8,gap-2),z],gap});
+        gap=0;
+    }
+    return options.sort((a,b)=>b.gap-a.gap);
+}
+
+async function interiorBiome(driver,visit,min) {
+    const {x,z,id}=visit.location;
+    const count=visit.center.height-min;
+    if (count<6 || count>4096) return;
+    for (const [cx,cz] of [[x,z],[x+7,z],[x,z-7],[x-7,z],[x,z+7]]) {
+        const samples=Array.from({length:count},(_,i)=>({at:[cx,min+i,cz]}));
+        const column=await driver.ev(`(${clientBlocks})(${JSON.stringify(samples)})`);
+        for (const view of floorViews(cx,min,cz,column)) {
+            const y=view.feet[1];
+            const terrain=await driver.ev(`(${sampleTerrain})(${cx},${cz},0,undefined,${y})`);
+            if (terrain.observed[0]?.[0]!==id) continue;
+            view.terrain=terrain;
+            view.biome=await driver.ask("biome "+view.feet.join(" ")+" "+id);
+            view.block=await driver.ask("block "+view.at.join(" ")+" "+view.id);
+            if (!view.biome || !view.block) throw Error("Interior biome or floor differs on server");
+            return view;
+        }
+    }
 }
 
 // Get a real, visible section from the sampled biome. Ground cover can change
@@ -187,14 +234,32 @@ export async function visitWorld(driver, targets, results, templates) {
             if (match) focus = match;
             else unresolved.push(query);
         }
+        const ceiling=await ev(`(${ceilingInfo})()`);
+        const voidCenter=/^minecraft:(?:air|void_air|cave_air)$/.test(center.surface);
+        if (ceiling) {
+            visit.ceiling=ceiling;
+            visit.interior=kind==="biome" ? await interiorBiome(driver,visit,ceiling.min) :
+                visit.comparisons && await pieceView(driver,visit);
+            if (visit.interior) focus=visit.interior.at;
+            else unresolved.push("no visible interior at "+query);
+        }
+        if (voidCenter && focus[1]===center.height) {
+            // A biome search can find empty sky at the edge of an island.
+            // Keep the failed observation and continue other searches.
+            visit.error="No observed surface at "+query;
+            unresolved.push(query);
+            await shot("void-"+results.length);
+            continue;
+        }
         visit.renderAt = focus;
         const height = Math.max(center.height,focus[1]);
-        visit.view = await travelLoaded(driver,focus[0],height+16,focus[2]-9,60);
+        visit.view = visit.interior ? await travelLoaded(driver,...visit.interior.feet,68) :
+            await travelLoaded(driver,focus[0],height+16,focus[2]-9,60);
         const surfaceView = kind==="structure" && dimension==="minecraft:overworld" && focus[1]>=center.height-16;
         const renderEnd = Date.now()+Math.min(worldMs,surfaceView?120000:40000);
         do {
             if (surfaceView) visit.surroundings = viewPoints(generatedWorld(log),focus,dimension);
-            const neighbors = surfaceView ? visit.surroundings.filter(s=>s.at) :
+            const neighbors = visit.interior ? [] : surfaceView ? visit.surroundings.filter(s=>s.at) :
                 (visit.ground || []).filter(s=>s.id===s.observed);
             const checks = [focus,...neighbors.map(s=>s.at)];
             const [render,...sections] = await ev(`(${JSON.stringify(checks)}).map(p=>(${placementProbe})(...p))`);
@@ -216,7 +281,10 @@ export async function visitWorld(driver, targets, results, templates) {
                 piece.overlaps=sampleOverlaps(structure,structures,piece.samples);
         }
         await key("F1","F1",112);
-        visit.surface = await ask(`block ${center.x*16+8} ${center.height} ${center.z*16+8} ${center.surface}`);
+        // The heightmap sentinel for an empty column lies outside the world.
+        // There must already be actual ground or template evidence nearby.
+        visit.surfaceAt = voidCenter ? [center.x*16+8,found.y ?? 80,center.z*16+8] : surfaceBlock(center);
+        visit.surface = await ask("block "+visit.surfaceAt.join(" ")+" "+center.surface);
         if (!visit.surface) throw Error("Generated surface block differs at " + query);
     }
     if (unresolved.length) throw new FeatureFailure("Insufficient world evidence for " + unresolved.join(", "));

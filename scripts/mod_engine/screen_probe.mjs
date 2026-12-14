@@ -34,7 +34,20 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     if (!screen) return null;
     if (mode === "hover") {
         if (!r.isInstanceOf(screen,playerMenu)) return null;
-        const hovered=r.getField(screen,playerMenu,"hoveredSlot","L"+slotType+";");
+        let hovered=r.getField(screen,playerMenu,"hoveredSlot","L"+slotType+";");
+        // A container can restore its previous hoveredSlot when it finishes
+        // rendering. Ask the click handler's own hit test at the live game
+        // pointer in that case. Never substitute the requested coordinates.
+        if (!hovered) {
+            const mouse=r.getField(client,mc,"mouseHandler","Lnet/minecraft/client/MouseHandler;");
+            if (!mouse) return null;
+            const type="Lcom/mojang/blaze3d/platform/Window;";
+            const window=call(client,"getWindow","()"+type);
+            const scaled=axis=>call(mouse,"getScaled"+axis+"Pos","("+type+")D",[window]);
+            const point=[scaled("X"),scaled("Y")];
+            if (!point.every(Number.isFinite)) return null;
+            hovered=r.invokeSpecial(screen,playerMenu,"getHoveredSlot","(DD)L"+slotType+";",point);
+        }
         return hovered ? r.getField(hovered,slotType,"index","I") : null;
     }
     const width = r.getField(screen, base, "width", "I");
@@ -100,7 +113,7 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         });
         return {...info,buttons,inputs,name:r._getClassName(screen).split("/").pop()};
     }
-    if (mode === "buttons" || mode === "tooltips" || mode === "controls") {
+    if (mode === "buttons" || mode === "tooltips" || mode === "controls" || mode === "widgets") {
         const children = call(screen, "children", "()Ljava/util/List;");
         const size = r.invokeInterface(children, "java/util/List", "size", "()I", []);
         const buttons = [], tooltips = [], lists = [];
@@ -121,13 +134,13 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
                 } else if (mode !== "controls" || r.isInstanceOf(b,gui+"components/AbstractButton")) {
                     // An input's accessible name can match a button label.
                     const item = button(b);
-                    if (item) buttons.push(item);
+                    if (item) buttons.push(mode==="widgets" ? {...item,name:r._getClassName(b).split("/").pop()} : item);
                 }
             }
         }
         return {...info, buttons, tooltips,...(mode === "controls" ? {lists} : {})};
     }
-    if (mode !== "slots" && mode !== "station") throw Error("Unknown screen probe " + mode);
+    if (mode !== "slots" && mode !== "station" && mode !== "offers") throw Error("Unknown screen probe " + mode);
     if (!r.isInstanceOf(screen, playerMenu)) throw Error("Not a container screen");
     const player = r.getField(client, mc, "player", "Lnet/minecraft/client/player/LocalPlayer;");
     const inventory = call(player, "getInventory", "()Lnet/minecraft/world/entity/player/Inventory;");
@@ -145,6 +158,20 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
             stack.max=call(s,"getMaxStackSize","()I");
         }
         return stack;
+    }
+    if (mode==="offers") {
+        if (!r.isInstanceOf(menu,"net/minecraft/world/inventory/MerchantMenu")) throw Error("Not a merchant menu");
+        const offers=call(menu,"getOffers","()Lnet/minecraft/world/item/trading/MerchantOffers;");
+        const n=call(offers,"size","()I");
+        if (!n) return null;
+        const rows=[];
+        for (let i=0;i<n;i++) {
+            const offer=call(offers,"get","(I)Ljava/lang/Object;",[i]);
+            const item=name=>stack(call(offer,name,"()"+stackType));
+            rows.push({cost:item("getCostA"),extra:item("getCostB"),result:item("getResult"),
+                uses:call(offer,"getUses","()I"),xp:call(offer,"getXp","()I")});
+        }
+        return {...info,rows,xp:call(menu,"getTraderXp","()I")};
     }
     const entries = [];
     for (let i = 0; i < size; ++i) {

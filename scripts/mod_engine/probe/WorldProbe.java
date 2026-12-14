@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 
 /** Optional test mod. Observe completed chunks without loading neighbors or changing the world. */
@@ -25,9 +27,24 @@ public final class WorldProbe implements ModInitializer {
         CommonLifecycleEvents.TAGS_LOADED.register((registries, client) ->
             System.out.println("WEBCRAFT_TAGS " + (client ? "client" : "server") + " " + (registries != null)));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> System.out.println("WEBCRAFT_SERVER starting"));
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> System.out.println("WEBCRAFT_SERVER started"));
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            System.out.println("WEBCRAFT_SERVER started");
+            var sets = server.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
+            for (var set : sets) {
+                if (set.placement() instanceof RandomSpreadStructurePlacement spread) {
+                    System.out.println("WEBCRAFT_SPREAD " + sets.getKey(set) + " "
+                        + spread.spacing() + " " + spread.separation());
+                }
+            }
+        });
         ServerChunkEvents.CHUNK_GENERATE.register(WorldProbe::generated);
         ServerTickEvents.END_LEVEL_TICK.register(WorldProbe::time);
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            System.out.println("WEBCRAFT_INTERACT " + (level.isClientSide() ? "client" : "server") + " "
+                + level.dimension().identifier() + " " + level.getGameTime() + " " + hand.name() + " "
+                + BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()) + " " + entity.getStringUUID());
+            return InteractionResult.PASS;
+        });
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             var pos = hit.getBlockPos();
             var item = BuiltInRegistries.ITEM.getKey(player.getItemInHand(hand).getItem());

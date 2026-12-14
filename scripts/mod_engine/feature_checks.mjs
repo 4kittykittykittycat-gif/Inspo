@@ -10,7 +10,9 @@ export async function executeCondition({chat,log,waitLog},condition,timeout) {
     const mark=log.length;
     try {
         await chat("/execute if " + condition);
-        const index=await waitLog(/\[CHAT\] Test (passed|failed)/,timeout,condition,mark);
+        const index=await waitLog(/\[CHAT\] (?:Test (?:passed|failed)|That position is out of this world!|That position is not loaded)/,
+            timeout,condition,mark);
+        if (!/\[CHAT\] Test (?:passed|failed)/.test(log[index])) throw Error(condition+" — "+log[index]);
         return log[index];
     } catch (cause) {
         throw new ServerReplyError(cause.message,{cause});

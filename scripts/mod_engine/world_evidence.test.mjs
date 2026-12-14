@@ -54,7 +54,39 @@ test("locate retains signed coordinates and resolves a tag to the found key", ()
     assert.throws(() => locateResult("[CHAT] Could not find a structure of type test:town nearby"));
 });
 
-import {parseVisits, nearbyStart, travelLoaded, surfaceBlock, surfacePoints, visitWorld, clearView, viewPoints} from "./visits.mjs";
+import {parseVisits, nearbyStart, travelLoaded, surfaceBlock, surfacePoints, visitWorld, clearView, viewPoints, floorViews} from "./visits.mjs";
+
+test("a ceiling view needs a real floor and consecutive air including headroom",()=>{
+    const open=Array(5).fill("minecraft:cave_air");
+    const rock="test:rock";
+    const column=[rock,...open,rock,"minecraft:air",...open,...open,"minecraft:bedrock"];
+    assert.deepEqual(floorViews(-5,-12,26,column),[
+        {id:rock,at:[-5,-6,26],feet:[-5,2,26],gap:11},
+        {id:rock,at:[-5,-12,26],feet:[-5,-9,26],gap:5}
+    ]);
+    assert.deepEqual(floorViews(2,0,4,[rock,...open.slice(1),null,...open]),[]);
+    assert.deepEqual(floorViews(2,0,4,["minecraft:void_air",...open]),[]);
+});
+
+test("an empty biome column is a failed observation, not a request below the build limit",async()=>{
+    const results=[],checks=[];
+    const driver={log:["0.1 [log] {W} WEBCRAFT_CHUNK test:void 0 0 test:edge -1 minecraft:air"],
+        worldMs:5000,waitEv:async()=>true,ev:async expr=>{
+            if (expr.includes("function sampleTerrain")) return {samples:1,pending:0,observed:[["test:edge",[8,80,8]]]};
+            if (expr.includes("function ceilingInfo")) return null;
+            return "test:void";
+        },
+        chat:async cmd=>{
+            if (cmd.startsWith("/locate ")) driver.log.push("[CHAT] The nearest test:edge is at [8, 80, 8]");
+        },
+        waitLog:async (re,ms,why,mark)=>driver.log.findIndex((line,i)=>i>=mark && re.test(line)),
+        ask:async cmd=>{checks.push(cmd);return true;},shot:async()=>{}};
+    await assert.rejects(visitWorld(driver,parseVisits("biome=test:edge,dimension=test:void"),results),
+        /Insufficient world evidence/);
+    assert.match(results[0].error,/No observed surface/);
+    assert.equal(results[1].confirmed,true);
+    assert.ok(!checks.some(q=>q.includes(" -1 ")));
+});
 
 test("a surface view checks adjacent sections across zero, biome and chunk boundaries",()=>{
     const events={chunks:[

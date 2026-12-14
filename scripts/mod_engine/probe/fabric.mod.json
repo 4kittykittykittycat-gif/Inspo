@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "webcraft_world_probe",
-  "version": "1.6.0",
+  "version": "1.8.0",
   "name": "Webcraft World Probe",
-  "description": "Records tag and server events, generated chunks, player chunk status, block use events, structures and clocks for local gameplay tests.",
+  "description": "Records tag and server events, generated chunks, player chunk status, block and entity interactions, structure settings, pieces and clocks for local gameplay tests.",
   "environment": "*",
   "entrypoints": { "main": ["webcraft.test.WorldProbe"] },
   "depends": { "fabric-lifecycle-events-v1": "*", "fabric-events-interaction-v0": "*", "minecraft": "26.3" }

@@ -24,12 +24,15 @@ import {readEntities,animalCases} from "./animals.mjs";
 import {readArmor,equipArmor} from "./armor.mjs";
 import {checkDisplay} from "./display.mjs";
 import {readStations,runStations} from "./stations.mjs";
+import {readMarket,checkMarket} from "./market.mjs";
+import {readLandscape,checkLandscape} from "./landscape.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
 import {registryKeys,compareRegistries} from "./registry_check.mjs";
 import {placeTemplate} from "./attachments.mjs";
 import {faceStorage} from "./face_storage.mjs";
 import {readTerminal,terminalStorage} from "./terminal.mjs";
 import {checkFactories} from "./probe/factories.mjs";
+import {checkMigrations,readMigrations} from "./probe/migrations.mjs";
 import {checkPairs,readPairs} from "./pairs.mjs";
 import {checkSignals,readSignals} from "./signals.mjs";
 import {checkCanopy} from "./canopy.mjs";
@@ -51,9 +54,13 @@ const profileStartup = args.includes("--profile-startup");
 const profileJoin = args.includes("--profile-join");
 const profileInteractions = args.includes("--profile-interactions");
 const profileServer = args.includes("--profile-server");
+const profileServerPlay = args.includes("--profile-server-play");
 const eventListeners = args.includes("--event-listeners");
 const registryCheck = args.includes("--registry-check");
 const factories = args.includes("--check-factories");
+const migrationsFile = opt("migrations", "");
+if (args.includes("--migrations") && !migrationsFile) throw Error("--migrations requires a case file");
+const migrations = migrationsFile ? readMigrations(JSON.parse(readFileSync(migrationsFile,"utf8"))) : undefined;
 const frames = args.includes("--frame-capture");
 const readCanvas = args.includes("--canvas-capture");
 const worldProbe = opt("world-probe", "");
@@ -92,6 +99,13 @@ const display = args.includes("--display");
 const armor = armorFile ? readArmor(JSON.parse(readFileSync(armorFile,"utf8"))) : [];
 const stationsFile = opt("stations","");
 const stations = stationsFile ? readStations(JSON.parse(readFileSync(stationsFile,"utf8"))) : [];
+const marketFile = opt("market","");
+if (args.includes("--market") && !marketFile) throw Error("--market requires a case file");
+const market = marketFile ? readMarket(JSON.parse(readFileSync(marketFile,"utf8"))) : undefined;
+const landscapeFile = opt("landscape","");
+if (args.includes("--landscape") && (!landscapeFile || !worldProbe || superflat))
+    throw Error("--landscape needs a case file, --world-probe and regular terrain");
+const landscape = landscapeFile ? readLandscape(JSON.parse(readFileSync(landscapeFile,"utf8"))) : undefined;
 const routeFile = opt("route","");
 const route = routeFile ? readRoute(JSON.parse(readFileSync(routeFile,"utf8"))) : undefined;
 const scenarioFile = opt("scenario", "");
@@ -114,10 +128,11 @@ const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
+    armor.length || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
+    migrations || market || landscape || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
-if (profileInteractions && !interact) throw Error("--profile-interactions requires an interaction mode");
-if (profileInteractions && scenario?.worldToggle?.reload)
+if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
+if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
     throw Error("Interaction profiles need one page lifetime for method labels");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
@@ -190,7 +205,8 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileInteractions:profileInteractions || undefined,
-    factories:factories || undefined,
+    profileServerPlay:profileServerPlay || undefined,
+    factories:factories || undefined,migrations,
     profileServer:profileServer || undefined,registryCheck:registryCheck || undefined,
     eventListeners:eventListeners || undefined,
     frames:frames || undefined,canvas:readCanvas || undefined,uses:uses.length ? uses : undefined,
@@ -199,7 +215,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
     signals,handling,canopy:canopy || undefined,
-    stations:stations.length ? stations : undefined,
+    stations:stations.length ? stations : undefined,market,landscape,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
@@ -554,11 +570,13 @@ try {
 	if (registryCheck && !result.registryCheck) throw Error("Missing server registry inspection");
 	if (!await ev(inWorld)) throw new Error("Left world during the settling period");
 	if (factories) result.factories = await ev("("+checkFactories+")()");
+	if (migrations) result.migrations = await ev("("+checkMigrations+")("+JSON.stringify(migrations)+")",120000);
 	await shot("world");
 
 	// 5. what the game registered for the mods' namespaces
 	if (interact) {
 		if (profileInteractions) await startProfile("interactions");
+		if (profileServerPlay) await startProfile("serverPlay",await serverForProfile());
 		t = Date.now();
 		const steps = result.interactions = {};
 		const registry = kind => ev(`String(EaglerMods.getRegistryIds(${JSON.stringify(kind)}) || "").split(",").filter(
@@ -636,6 +654,7 @@ try {
 				signals:signals && (()=>checkSignals(driver,signals,steps.signals={})),
 				handling:handling && (()=>handlingCases(driver,handling,steps.handling=[])),
 				stations:stations.length && (()=>runStations(driver,stations,steps.stations={})),
+				market:market && (()=>checkMarket(driver,market,steps.market={})),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				canopy:canopy && (()=>checkCanopy(driver,steps.canopy={})),
 				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),
@@ -644,13 +663,14 @@ try {
 				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={},waitTicking)),
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				attachments:placedTemplate && (()=>placeTemplate(driver,placedTemplate,templates.index.get(placedTemplate),steps.attachments={})),
+				landscape:landscape && (()=>checkLandscape(driver,landscape,steps.landscape={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
 				generatedBlocks:generatedBlocks.length && (()=>checkGeneratedBlocks(driver,generatedBlocks,steps.generatedBlocks=[])),
 				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage,waitTicking))
 			});
 		}
 		phase("interactions", t);
-		if (profileInteractions) await finishProfiling();
+		if (profileInteractions || profileServerPlay) await finishProfiling();
 	}
 	result.state = JSON.parse(await ev("(() => { const s = EaglerMods.getState(); return JSON.stringify({ fps: s.fps, screen: s.screenName, user: s.username, dim: s.dimension, gm: s.player && s.player.gameMode }); })()"));
 	// fps over a few seconds, in world with no screen open

@@ -17,6 +17,12 @@ test("an unanswered command stops subsequent assertions that share its reply for
     assert.deepEqual(commands,["/execute if loaded 0 0 0"]);
     driver.waitLog=async()=>log.push("[CHAT] Test failed")-1;
     assert.equal(await query(),"[CHAT] Test failed");
+    driver.waitLog=async re=>{
+        const line="[CHAT] That position is out of this world!";
+        assert.ok(re.test(line));
+        return log.push(line)-1;
+    };
+    await assert.rejects(query(),e=>e instanceof ServerReplyError && /out of this world/.test(e.message));
 });
 
 test("completed assertions still fail the pack after independent observations",async()=>{

@@ -16,6 +16,35 @@ test("release the pointer and correct a lost move before clicking a slot",async(
     await assert.rejects(hoverSlot(driver,100,120,-1),/Invalid menu slot/);
 });
 
+test("a screen that clears hover uses its native click hit test at the current pointer",()=>{
+    const screen={},mouseHandler={},window={};
+    const client={gui:{},mouseHandler};
+    let hit={index:31};
+    const r={
+        invokeStatic:()=>client,
+        getField:(o,_,name)=>o[name],
+        isInstanceOf:o=>o===screen,
+        invokeVirtual:(o,name,d,args)=>{
+            if (name==="screen") return screen;
+            if (name==="getWindow") return window;
+            assert.equal(o,mouseHandler);
+            assert.equal(args[0],window);
+            return name==="getScaledXPos"?145.5:202.25;
+        },
+        invokeSpecial:(o,cls,name,d,args)=>{
+            assert.equal(o,screen);
+            assert.match(cls,/AbstractContainerScreen$/);
+            assert.equal(name,"getHoveredSlot");
+            assert.deepEqual([...args],[145.5,202.25]);
+            return hit;
+        }
+    };
+    const hover=runInNewContext("("+screenProbe+")");
+    assert.equal(hover("hover",r),31);
+    hit=null;
+    assert.equal(hover("hover",r),null);
+});
+
 test("hover reads the actual menu index, including result slot zero",()=>{
     let screen=null;
     const r={

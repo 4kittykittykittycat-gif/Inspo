@@ -742,6 +742,16 @@ The [local-134 Homestead review](../scripts/mod_engine/reviews/homestead-local-1
 
 These runs added thirteen distinct verified targets to the same distribution. Rechecking the campaign now reads each review once, hashes each served tree once per invocation and checks each manifest against that snapshot. Each run still has its own loader, profile and log evidence. The reports from the two implementations matched byte for byte across all 500 rows before the separate full audit with the live sweep.
 
+## Additional feature checks and current failures
+
+The live driver can now record trade menus, server interactions after joining, data migrations on fresh inputs and landscape settings with column checks. World Probe 1.7 records both sides of entity interactions. Version 1.8 also records the spacing and separation of random spread structure sets. The probes never modify the world or invoke mod callbacks directly.
+
+* Local-139 recorded a right-click on the same villager UUID on both sides. The Oceanographer was employed at the player's placed table. Server samples included trade creation and pricing, but the saved Offers compound was empty. A native test reproduced the split between a successful inherited list add and a size of zero in the game.
+* Local-141 opened the merchant, refreshed the offers and saw them in a separately placed trading block. It stopped before payment. The screen restored the pre-render hover field even while showing the emerald tooltip. When that field is empty, the driver now asks the game for the slot hit by its current scaled pointer before sending a click.
+* Local-123 found a fortified village with 92 pieces, confirmed template blocks and recorded an interior view. Searching for outposts next disconnected the client with StackOverflowError. The error came through a native future callback. Local-122 stopped at a new world's experimental prompt. Local-138 reached three Nether structures and the End. A search found the requested biome over empty space, and the server rejected a check below its build limit. The driver now records that failure and can continue to the remaining searches. In enclosed dimensions it looks for a visible floor below the roof.
+
+No gameplay credit was added from these runs.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -1,0 +1,208 @@
+import {entityProbe,validateAnimal} from "./animals.mjs";
+import {preparePlatform} from "./menus.mjs";
+import {screenProbe} from "./screen_probe.mjs";
+import {stationMove,withdrawStation} from "./stations.mjs";
+import {reopenWorld} from "./storage.mjs";
+import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
+
+const id=s=>typeof s==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s);
+const name=s=>typeof s==="string" && /^[A-Za-z_$][\w$]*$/.test(s);
+const stack=s=>s && id(s.id) && Number.isInteger(s.count) && s.count>0 && s.count<=64 &&
+    Object.keys(s).length===2;
+const same=(a,b)=>a?.id===b?.id && a?.count===b?.count;
+
+export function readMarket({job,profession,offers,post,refresh,...rest}) {
+    if (!id(job) || !id(profession) || profession==="minecraft:none" || Object.keys(rest).length ||
+        !Array.isArray(offers) || !offers.length || !offers.every(row=>row &&
+            stack(row.cost) && stack(row.result) && row.cost.id!==row.result.id &&
+            Number.isInteger(row.xp) && row.xp>0 && row.xp<10 && Object.keys(row).length===3))
+        throw Error("Invalid profession or novice offer");
+    if (post!==undefined && (!post || !id(post.block) || !name(post.screen) ||
+            post.block===job || Object.keys(post).length!==2)) throw Error("Invalid trading station");
+    if (refresh!==undefined && !name(refresh)) throw Error("Invalid refresh button");
+    return {job,profession,offers,post,refresh};
+}
+
+export function tradeMatches(actual,expected,uses=0) {
+    return !!actual && actual.uses===uses && actual.xp===expected.xp &&
+        !actual.extra && same(actual.cost,expected.cost) && same(actual.result,expected.result);
+}
+
+export function noviceOffers(menu,cases) {
+    if (!menu?.rows?.length || menu.xp!==0 ||
+        !menu.rows.every(row=>cases.some(c=>tradeMatches(row,c)))) throw Error("Unexpected novice trades");
+    return menu.rows;
+}
+
+// Reading the screen never chooses an offer. Moving exactly one payment
+// from a player slot allows the normal merchant menu to select the trade.
+export function tradePreview(menu,row) {
+    if (!menu || menu.carried) return null;
+    const slots=menu.slots.filter(s=>!s.player);
+    const payment=slots.find(s=>s.index===0),extra=slots.find(s=>s.index===1);
+    const out=slots.find(s=>s.index===2);
+    if (!payment || !extra || !out || extra.stack || !payment.stack || !out.stack ||
+        payment.stack.id!==row.cost.id || payment.stack.count!==row.cost.count ||
+        out.stack.id!==row.result.id || out.stack.count!==row.result.count) return null;
+    return {index:out.index,...out.stack};
+}
+
+export function entityInteractions(lines,uuid) {
+    const events=[];
+    for (const line of lines) {
+        const m=line.match(/WEBCRAFT_INTERACT (client|server) (\S+) (\d+) MAIN_HAND minecraft:villager (\S+)$/);
+        if (m && m[4]===uuid && (m[1]==="server")===line.includes("{W}"))
+            events.push({side:m[1],dimension:m[2],tick:Number(m[3]),uuid:m[4]});
+    }
+    return events;
+}
+
+export async function checkMarket(driver,spec,report) {
+    const {chat,ask,count,ev,inWorld,key,press,click,screen,shot,sleep,waitEv,worldMs}=driver;
+    const read=mode=>"("+screenProbe+")("+JSON.stringify(mode)+")";
+    const slots=read("station");
+    const villager="minecraft:villager";
+    const close=async()=>{
+        await key("Escape","Escape",27);
+        await waitEv(inWorld,30000,"closing trade screen");
+    };
+    const emptyHand=async()=>{
+        await key("9","Digit9",57);
+        await waitEv("EaglerMods.getState().player.selectedHotbarSlot===8",20000,"selecting empty hand");
+        if (await ask("items entity @s weapon.mainhand *")) throw Error("Occupied trading hand");
+    };
+    const open=async(name,mob)=>{
+        const mark=driver.log.length;
+        const interaction={name};
+        (report.uses??=[]).push(interaction);
+        await press("right",110);
+        try {
+            await waitEv("!!"+screen,30000,"opening market");
+        } catch (error) {
+            if (mob && await ev(inWorld)) {
+                // Serializing a villager only writes Offers when the list
+                // already exists. Never call getOffers on the server here.
+                interaction.saved=await ask("data entity "+mob.uuid+" Offers");
+                if (interaction.saved) {
+                    await chat("/data get entity "+mob.uuid+" Offers");
+                    const at=await driver.waitLog(/\[CHAT\].*has the following entity data:/,30000,
+                        "server trade data",mark);
+                    interaction.data=driver.log[at];
+                }
+            }
+            throw error;
+        } finally {
+            if (mob) interaction.events=entityInteractions(driver.log.slice(mark),mob.uuid);
+        }
+        const info=await ev(read("summary"));
+        if (info?.name!==name) throw Error("Expected "+name+", got "+info?.name);
+        await waitEv("!document.pointerLockElement",15000,"pointer release for trade");
+        const menu=await waitEv(read("offers"),30000,"merchant offers");
+        return {...menu,name};
+    };
+    await preparePlatform(driver,report);
+    const [x,y,z]=report.platform;
+    const at=[x,y,z+1],center=[x+.5,y,z+2.5];
+    const view="("+entityProbe+")("+JSON.stringify(villager)+","+JSON.stringify(center)+")";
+    const region="type="+villager+",x="+center[0]+",y="+y+",z="+center[2]+",distance=..0.8";
+    const profession=(id,xp)=>"entity @e["+region+",nbt={VillagerData:{profession:"+JSON.stringify(id)+
+        ",level:1}"+(xp===undefined?"":",Xp:"+xp)+"}]";
+    // Confine one villager within reach of the job block. The top of
+    // the stall stops jumping while leaving a gap at the player's eyes.
+    await chat("/time set 2500");
+    await chat(`/fill ${x-1} ${y} ${z+2} ${x+1} ${y+2} ${z+3} minecraft:glass`);
+    await chat(`/fill ${x} ${y} ${z+2} ${x} ${y+1} ${z+2} minecraft:air`);
+    await chat(`/fill ${x} ${y+1} ${z+1} ${x} ${y+2} ${z+1} minecraft:glass`);
+    if (await ask("entity @e["+region+"]")) throw Error("Occupied stall");
+    await chat("/summon "+villager+" "+center.join(" ")+
+        ' {VillagerData:{type:"minecraft:plains",profession:"minecraft:none",level:1},PersistenceRequired:1b}');
+    if (!await ask(profession("minecraft:none"))) throw Error("Missing unemployed villager");
+    report.first=await waitEv(view,30000,"villager in render list");
+    validateAnimal(report.first);
+    const place=async(block,pos,yaw)=>{
+        await selectInput(driver,block);
+        const hit=await aim(driver,report.platform,yaw,60,[pos[0],y-1,pos[2]]);
+        if (hit.face!=="UP") throw Error("Missed market floor");
+        await press("right",110);
+        if (!await ask("block "+pos.join(" ")+" "+block) || await ask("items entity @s weapon.mainhand *"))
+            throw Error("Failed survival placement "+block);
+        await waitForClient(pos,block,waitEv);
+        return {block,pos,hit};
+    };
+    report.job=await place(spec.job,at,0);
+    await chat(`/setblock ${x} ${y+1} ${z+1} minecraft:air`);
+    for (let i=0;!await ask(profession(spec.profession));i++) {
+        if (i>=45) throw Error("No villager acquired "+spec.profession);
+        await sleep(500);
+    }
+    const direct=async()=>{
+        await emptyHand();
+        await chat(`/tp @s ${x+.5} ${y} ${z+.5} 0 4`);
+        if (!await ask(`entity @s[x=${x+.5},y=${y},z=${z+.5},distance=..0.25]`))
+            throw Error("Trading position not confirmed");
+        const mob=await waitEv("((v)=>v?.targeted&&v)("+view+")",20000,"targeting the villager");
+        validateAnimal(mob,report.first);
+        return {...await open("MerchantScreen",mob),mob};
+    };
+    report.direct=await direct();
+    let trades=noviceOffers(report.direct,spec.offers);
+    await shot("market-direct");
+    if (spec.refresh) {
+        const button=await waitEv("((v)=>v?.buttons.find(b=>b.active&&b.name==="+
+            JSON.stringify(spec.refresh)+"))("+read("widgets")+")",15000,"refresh button");
+        report.refresh={button,attempts:[]};
+        // A random reroll can legitimately return the same offers.
+        for (let n=0;n<4;n++) {
+            await click(...button.point);
+            await sleep(2000);
+            const updated=await ev(read("offers"));
+            report.refresh.attempts.push(updated);
+            const next=noviceOffers(updated,spec.offers);
+            if (JSON.stringify(trades)!==JSON.stringify(next)) {
+                trades=next;
+                break;
+            }
+        }
+        if (JSON.stringify(trades)===JSON.stringify(report.direct.rows)) throw Error("Trade list never changed");
+        await shot("market-refreshed");
+    }
+    await close();
+    const selected=report.selected=trades[0],{cost,result}=selected;
+    const total=item=>count("entity @s container.* "+item.id);
+    if (await total(cost) || await total(result) || await ask("items entity @s hotbar.1 *"))
+        throw Error("Trade needs unused inventory items and an empty payment slot");
+    await chat("/item replace entity @s hotbar.1 with "+cost.id+" "+cost.count);
+    if (await total(cost)!==cost.count) throw Error("Wrong payment count");
+    if (spec.post) {
+        const pos=[x+1,y,z];
+        report.post=await place(spec.post.block,pos,-90);
+        await emptyHand();
+        report.post.target=await aimAtShape(driver,report.platform,pos);
+        report.opened=await open(spec.post.screen);
+    } else report.opened=await direct();
+    if (!report.opened.rows.some(row=>tradeMatches(row,selected))) throw Error("Trade missing on reopening");
+    await shot("market-open");
+    const move=stationMove(await ev(slots),{item:cost.id,count:cost.count,index:0},1);
+    await click(...move.from.point,move.from.index);
+    await waitEv("((s)=>s?.id==="+JSON.stringify(cost.id)+"&&s.count==="+cost.count+
+        ")(("+slots+").carried)",20000,"merchant payment pickup");
+    await click(...move.to.point,move.to.index);
+    const output=report.preview=await waitEv("("+tradePreview+")("+slots+","+JSON.stringify(selected)+")",
+        30000,"trade preview");
+    await shot("market-preview");
+    await withdrawStation(driver,slots,output,report.transfers=[]);
+    await shot("market-taken");
+    await close();
+    report.remainingPayment=await total(cost);
+    report.received=await total(result);
+    if (report.remainingPayment!==0 || report.received!==result.count || !await ask(profession(spec.profession,selected.xp)))
+        throw Error("Server trade quantities or experience disagree");
+    await reopenWorld(driver,report);
+    if (await total(cost) || await total(result)!==result.count || !await ask("entity "+report.first.uuid) ||
+            !await ask(profession(spec.profession,selected.xp))) throw Error("Server lost the trade on reload");
+    report.restored=await direct();
+    if (!report.restored.rows.some(row=>tradeMatches(row,selected,1)) || report.restored.xp!==selected.xp)
+        throw Error("Trade usage or villager experience changed after rejoining");
+    await shot("market-restored");
+    await close();
+}

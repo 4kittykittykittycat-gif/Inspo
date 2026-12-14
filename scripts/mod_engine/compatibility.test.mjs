@@ -166,6 +166,15 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     claim.interactionMethods = ["example/Helper.apply"];
     assert.throws(audit,/Method absent/);
     delete claim.interactionMethods;
+    claim.serverPlayMethods = ["example/Player.trade"];
+    assert.throws(audit,/Missing serverPlay profile/);
+    attach(path,{...play,check:{...play.check,profileServerPlay:true},serverPlayProfile:{samples:1,translatedMethods:1}});
+    attach("build/pack-serverPlay.cpuprofile",profile);
+    attach("build/pack-serverPlay-methods.json",{jvm__1:"example/Player.trade"});
+    assert.equal(audit().summary.verified,1);
+    claim.serverPlayMethods = ["example/Hud.render"];
+    assert.throws(audit,/Method absent/);
+    delete claim.serverPlayMethods;
     attach(path,profiled);
     claim.methods.push("example/Helper.reset");
     assert.throws(audit,/Method absent/);

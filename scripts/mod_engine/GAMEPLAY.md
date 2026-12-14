@@ -31,6 +31,16 @@ node scripts/mod_engine/check_corpus.mjs --live --interact --gameplay-first --jo
 
 ## Feature checks
 
+Use `--migrations FILE` after installing a mod with saved-data upgrades. The driver tests the installed client fixer after world entry. Each row supplies an input ID, an exact expected ID and source and target data versions. Include a control before the version boundary. The item path uses a fresh NBT stack. The structure path uses a single-state palette through the native updater. Neither edits the world. Keep the actual in-world feature checks for each mod.
+
+```json
+[
+  {"kind":"item","input":"minecraft:chain","from":4539,"to":4540,"expected":"minecraft:chain"},
+  {"kind":"structure","input":"minecraft:chain","from":4540,"to":4541,"expected":"minecraft:iron_chain"},
+  {"kind":"entity","entity":"minecraft:falling_block","field":"BlockState","input":"minecraft:lava","from":5005,"to":5006,"expected":"minecraft:lava"}
+]
+```
+
 For Fabric event diagnostics add `--event-listeners`. The live report stores `bootListeners` when the server worker is ready and `joinListeners` after entry. Both snapshots include the client and server. Compare the classes that registered listeners and the order of the active callback objects. A missing `sameOrder` means the dispatch target could not be inspected, as with a custom invoker. The snapshots read initialized Fabric API classes without calling listeners or loading classes. They cannot establish invocation or functional compatibility.
 
 Use `--frame-capture` if the Chromium screenshot command stalls while the game remains responsive. It takes the second distinct frame from a short compositor stream. After a 45 second timeout it opens a new stream once. The capture fails if no fresh frame arrives. It leaves WebGL and canvas settings alone.
@@ -46,6 +56,43 @@ Use `--profile-join` to include client work like ingredient and recipe registrat
 Use `--profile-server` for the integrated server during that same interval. It can run alongside the client profile. The driver locates the live server VM, samples it and looks up the method labels in that worker. Profiles and labels from different VMs are independent. For a review with a `serverMethods` list, include both the `-server.cpuprofile` and `-server-methods.json` digests. The auditor rejects a method seen only on the client. The samples can establish that a library ran during a feature test. The feature still needs separate gameplay evidence.
 
 Use `--profile-interactions` to sample the client from the first inventory check through the last requested interaction. Record `interactionMethods` with digests of `-interactions.cpuprofile` and `-interactions-methods.json`. An attributed method must occur on a sampled stack in that interval. This option requires interactions in one page lifetime because reloading resets the method labels.
+
+Add `--profile-server-play` to capture the server during interactions. A review can require `serverPlayMethods` with the corresponding `-serverPlay.cpuprofile` and `-serverPlay-methods.json` digests. Keep the profiles from each VM and interval together. An entry sample cannot prove the trade code ran later. A profile that fails to finish is unavailable for attribution.
+
+### Villager jobs and commerce
+
+Pass `--market FILE` with a job site block, expected profession and the complete novice pool. Each expected row includes the exact single payment, output and villager XP. Use a fresh world with a free trading platform. The case may also name a trade refresh button and a second trading block and its screen. Substitute the actual registered IDs, widget and menu names in this example.
+
+```json
+{
+  "job":"example:table",
+  "profession":"example:merchant",
+  "offers":[
+    {"cost":{"id":"minecraft:emerald","count":3},"result":{"id":"example:snack","count":1},"xp":2},
+    {"cost":{"id":"minecraft:kelp","count":8},"result":{"id":"minecraft:emerald","count":2},"xp":1}
+  ],
+  "refresh":"RerollButton",
+  "post":{"block":"example:counter","screen":"CounterScreen"}
+}
+```
+
+The driver places the job block in survival, checks an unemployed villager acquired the profession and opens the normal trade screen. When configured, it must see a changed offer list within four refreshes and trade through the second block. It transfers payment with mouse clicks and verifies server inventory changes and villager XP. After rejoining it checks the original UUID, profession, trade use and XP. World Probe 1.7 and later record main-hand interaction events on each side. An empty offer list fails even when both sides saw the interaction.
+
+### Landscape checks
+
+Pass `--landscape FILE --world-probe build/world-probe.jar` to check a known overworld location. Use regular terrain. The measured center is block (8, 80, 8) relative to the chunk's horizontal origin. For a biome replacement, also run the same seed without the rule and preserve the control's chunk events.
+
+```json
+{
+  "chunk":[0,5], "radius":2, "biome":"minecraft:cherry_grove",
+  "blocks":["minecraft:cherry_leaves","minecraft:bamboo"],
+  "spread":{"minecraft:villages":[68,16],"minecraft:igloos":[64,16]}
+}
+```
+
+World Probe 1.8 reports the actual random spread spacing and separation in the server registry. The optional `spread` map sets expectations for these pairs. The client reads only loaded columns within the given radius in chunks. Each requested block must be at the visible surface in the specified biome, with independent block and biome checks on the server. Inspect the close views. Combine with `--visit` and a template index to check actual generation under the changed settings.
+
+In dimensions with a ceiling the harness looks for a view below the roof. Empty columns at the edge of an island supply no terrain evidence. When the search finds only empty columns it records a failure and continues the remaining visits.
 
 ### HUD and tooltip checks
 
