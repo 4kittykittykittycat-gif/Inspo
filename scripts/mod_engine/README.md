@@ -56,6 +56,15 @@ node --stack-size=6000 scripts/mod_engine/probe/check_inherited_lists.mjs --site
 
 The probe builds a pair of offers in a fresh engine and mixes calls through the game class and the List interface. It verifies the native copy, entry order and identity, indexed insertion, removal and clearing. A successful Java return value alone cannot establish native mutation.
 
+### Check long completion chains
+
+```sh
+node scripts/mod_engine/probe/check_futures.mjs
+node scripts/mod_engine/probe/check_future_chain.mjs --site build/site
+```
+
+With JDK 25 on PATH the first command compares the port's class library with Java across 896 combinations of completion, cancellation, callback and executor outcomes. It also exercises 50,000 dependent stages with a 256 KiB thread stack. The second command loads the staged server in Node and sends success and failure through 4,096 dependent stages crossing the Wasm and JavaScript future adapters. Run it with Node's default stack so a deep recursive chain fails visibly.
+
 ### Check translated interface defaults
 
 ```sh

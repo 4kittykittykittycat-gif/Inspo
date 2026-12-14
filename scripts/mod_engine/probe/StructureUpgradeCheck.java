@@ -37,9 +37,61 @@ public final class StructureUpgradeCheck {
         if (!actual.equals(tag)) throw new AssertionError("Unexpected change "+tag+" -> "+actual);
     }
 
+    private static CompoundTag withState(String id,String field) {
+        var tag = new CompoundTag();
+        tag.putString("id",id);
+        var state = new CompoundTag();
+        state.putString("Name","minecraft:stone");
+        var properties = new CompoundTag();
+        properties.putString("test","retain");
+        state.put("Properties",properties);
+        tag.put(field,state);
+        return tag;
+    }
+
+    private static void states(int target) {
+        for (String group : List.of("BlockState falling_block", "inBlockState arrow spectral_arrow trident",
+                "carriedBlockState enderman", "block_state tnt block_display",
+                "DisplayState minecart chest_minecart furnace_minecart hopper_minecart spawner_minecart tnt_minecart command_block_minecart")) {
+            String[] keys = group.split(" ");
+            String field = keys[0];
+            for (int i=1; i<keys.length; i++) {
+                var input = withState("minecraft:"+keys[i],field);
+                var fixed = update(input.copy(),5005,5006);
+                var state = fixed.getCompoundOrEmpty(field);
+                if (!state.getStringOr("id","").equals("minecraft:stone") ||
+                        !state.getCompoundOrEmpty("properties").getStringOr("test","").equals("retain") ||
+                        state.contains("Name") || state.contains("Properties")) throw new AssertionError("Bad state "+fixed);
+                unchanged(fixed,5005,5006);
+                unchanged(input,5006,target);
+                unchanged(input,5004,5005);
+                unchanged(withState("example:"+keys[i],field),5005,target);
+                unchanged(withState("minecraft:armor_stand",field),5005,target);
+                unchanged(withState("minecraft:"+keys[i],"custom_data"),5005,target);
+            }
+        }
+        var carrier = withState("minecraft:minecart","BlockState");
+        var riders = new ListTag();
+        riders.add(withState("falling_block","BlockState"));
+        carrier.put("Passengers",riders);
+        var result = update(carrier.copy(),4100,target);
+        var rider = result.getListOrEmpty("Passengers").getCompoundOrEmpty(0);
+        if (!result.getCompoundOrEmpty("BlockState").contains("Name") ||
+                !rider.getCompoundOrEmpty("BlockState").contains("id")) throw new AssertionError("Bad passenger "+result);
+        var early = withState("minecraft:tnt","block_state");
+        if (!update(early,3682,target).getCompoundOrEmpty("block_state").getStringOr("id","").equals("minecraft:tnt"))
+            throw new AssertionError("Missing default state");
+        unchanged(withState("minecraft:block_display","block_state"),3324,target);
+        unchanged(withState("minecraft:trident","inBlockState"),1469,target);
+        var malformed = withState("minecraft:falling_block","BlockState");
+        malformed.putInt("BlockState",42);
+        unchanged(malformed,5005,target);
+    }
+
     public static void main(String[] args) {
         SharedConstants.tryDetectVersion();
         int target = SharedConstants.getCurrentVersion().dataVersion().version();
+        states(target);
         for (String id : List.of("minecraft:item_frame","minecraft:glow_item_frame","minecraft:painting","minecraft:leash_knot","painting")) {
             for (int from : new int[]{3105,4313}) {
                 CompoundTag result = update(entry(id),from,target);
@@ -59,6 +111,6 @@ public final class StructureUpgradeCheck {
         unchanged(entry("minecraft:item_frame"),4314,target);
         unchanged(entry("minecraft:item_frame"),3105,4313);
         unchanged(new CompoundTag(),3105,target);
-        System.out.println("Structure attachment versions, signed coordinates and malformed record checks passed");
+        System.out.println("Structure attachment, entity state, version and malformed record checks passed");
     }
 }

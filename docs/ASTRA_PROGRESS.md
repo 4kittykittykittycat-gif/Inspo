@@ -822,6 +822,16 @@ Site 45 used the site 42 engine with the new JS. Its version notes still include
 
 The campaign auditor now hashes a site's engine files once in a single synchronous audit. It parses CPU samples from the same bytes it checked. A single iterative walk accumulates sample counts up the call tree and counts a recursive method once per sample. Across 15 actual profiles from runs 147, 152, 155, 158 and 159, the old and new readers found identical sets of executed methods. Main-thread CPU for counting 420,264 samples fell from 3,455 to 779 ms, excluding JSON parsing. The local-163 audit rechecked the full evidence, including the nine distinct targets verified on site 45.
 
+## Java callbacks and legacy entity states
+
+The local-123 disconnect reached StackOverflowError through the game's completion adapter, whenComplete and combined futures. The class library now drains deeply nested completions on a separate synchronous queue. This preserves depth-first callback order and permits a callback to join its dependents. Executor rejection completes the dependent exceptionally without stranding unrelated work. Of 517 archives, 123 referenced CompletableFuture and 45 referenced whenComplete. This describes reachability, not a failure count.
+
+The JDK 25 comparison matched all 896 cases and completed 50,000 stages with a 256 KiB thread stack. The previous engine overflowed the default Node stack at 198 of 4,096 stages in the engine-to-JVM probe. Site 44 completed all 4,096 for both successful and rejected chains. The affected village pack still requires a complete live retest.
+
+Local-138 also lost four lava block states. The compact DataFixers path now upgrades typed block states in entities and passengers, including their properties. Scanning 16,432 structure templates found five matching legacy entries in two archives. The port and the JDK game fixer agreed on all five. One was an arrow state, the others falling blocks. This does not cover old attachment coordinates. In local-157 the player crafted and placed a birch beehive and restored three named animals. The natural hut matched its templates, but the game logged three invalid item frame positions. The pack failed.
+
+Site 44 has digest `d88917a1b393c4edc7936fb9af9e59d5490430d7696eb9caac15b4291aa330ef` and engine Wasm SHA-256 `64b74fd186139b897d5d26d82073a5603d8b9838cfcbf726717cb6b294d65fe6`. Direct and fiber parity each passed all 4,435 checks. The engine table, both class packs, collectors, interface dispatch, native list writes, Unicode and migrations passed. The patch, world mod, WebGPU, SIMD, translator, runtime and 259 Node tests passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
