@@ -55,6 +55,8 @@ test("walk checks require displacement, animation progress and a server observat
     const before={...animal,position:[-2,220,-1]};
     const moved={...before,position:[-2,220,-.5],ticks:51,walk:2};
     assert.equal(walkSample(before,moved),true);
+    assert.equal(walkSample(before,{...moved,position:[-2,220,-.849853515625]}),false);
+    assert.equal(walkSample(before,{...moved,position:[-2,220,-.75]}),true);
     for (const difference of [{ticks:42},{walk:1},{walk:Infinity},{uuid:"other"},{position:[-2,221,-1]}])
         assert.equal(walkSample(before,{...moved,...difference}),false);
     const entry={named:before,type:before.id,player:[-2.5,220,-2.5],label:"Visitor1"};

@@ -681,6 +681,10 @@ Local-124 entered the seasons pack on site 34. The earlier command argument disc
 
 The new `--canopy` check looks for natural snowfall on previously empty ground under persistent leaves. It compares the entire vertical column with the server, including snowy grass, three air blocks and the leaves. This is independent of the manual item interaction.
 
+### Verifying animal movement on site 34
+
+In local-114 snow on a slab survived a reload. The fourth animal moved 0.342 blocks and the server confirmed the displacement. The sixth had moved only 0.150 blocks in the client animation when the driver released the forward key. The server rejected the movement selector. The driver now holds forward until the client sees at least 0.25 blocks of horizontal movement and still requires a separate positive server response. The run remains unsuccessful.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

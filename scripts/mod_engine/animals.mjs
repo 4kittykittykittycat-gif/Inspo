@@ -92,10 +92,12 @@ export function viewingPosition(center,position) {
 
 // Neither ticking in place nor a teleport between samples proves movement.
 // The two samples must be from the same entity in the same client session.
+// Allow for interpolation by requiring twice the server distance before
+// releasing the forward key. The server still has to observe the move.
 export function walkSample(before,after) {
     return !!after && before.uuid===after.uuid && after.ticks>before.ticks &&
         Number.isFinite(after.walk) && after.walk>before.walk &&
-        Math.hypot(after.position[0]-before.position[0],after.position[2]-before.position[2])>=0.125;
+        Math.hypot(after.position[0]-before.position[0],after.position[2]-before.position[2])>=0.25;
 }
 
 export async function walkWithAnimal(driver,entry,inspect,index) {
