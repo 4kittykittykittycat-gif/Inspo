@@ -55,21 +55,32 @@ export function clockDelta(points) {
     return {first:points[0],last,rate:(last[1]-day)/(last[0]-tick)};
 }
 
-async function measureClock(driver,target,results) {
+export async function measureClock(driver,target,results) {
     const {ev,log,sleep} = driver;
     const start = log.length;
-    const end = Date.now()+90000;
-    const client = [];
+    const end = Date.now()+180000;
+    const client = results.samples = [];
+    let first = 0;
     let server;
     results.expected = target;
     do {
-        client.push(await ev("(({gameTime,dayTime}) => [gameTime,dayTime])(EaglerMods.getState())"));
+        const current = await ev("(({gameTime,dayTime,inWorld}) => inWorld && [gameTime,dayTime])(EaglerMods.getState())");
+        if (!current || !current.every(Number.isSafeInteger)) throw Error("Lost world clock");
+        // A server packet can correct the predicted client tick backwards
+        // during chunk generation. Record it and start the measurement over.
+        // Never join two windows or retry a measured rate mismatch.
+        if (client.length && current[0] < client.at(-1)[0]) {
+            if (current[0] <= 0) throw Error("Client clock reset");
+            first = client.length;
+            (results.corrections ||= []).push(first);
+        }
+        client.push(current);
         server = serverTimes(log.slice(start));
-        if (client.at(-1)[0]-client[0][0] >= 100 && server.length > 2 &&
+        if (client.at(-1)[0]-client[first][0] >= 100 && server.length > 2 &&
             server.at(-1)[0] - server[0][0] >= 80) break;
         await sleep(600);
     } while (Date.now() < end);
-    results.client = clockDelta(client);
+    results.client = clockDelta(client.slice(first));
     results.server = clockDelta(server);
     for (const side of ["client","server"]) {
         const {first,last,rate} = results[side];

@@ -13,6 +13,8 @@ import {parseVisits, visitWorld} from "./visits.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton} from "./screen_probe.mjs";
+import {readMenus,runMenus} from "./menus.mjs";
+import {frameCapture} from "./frame_capture.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -24,6 +26,8 @@ const slugs = String(opt("slugs", "")).split(",").map((s) => s.trim()).filter(Bo
 const scratch = resolve(opt("scratch", outDir));
 const settle = Number(opt("settle", "12")) * 1000;
 const storage = args.includes("--storage");
+const profileStartup = args.includes("--profile-startup");
+const frames = args.includes("--frame-capture");
 const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
 const templateFile = opt("templates", "");
@@ -35,13 +39,15 @@ const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
 const scenarioFile = opt("scenario", "");
 const scenario = scenarioFile ? readScenario(readFileSync(scenarioFile,"utf8")) : null;
+const menusFile = opt("menus", "");
+const menus = menusFile ? readMenus(readFileSync(menusFile,"utf8")) : null;
 if (scenario?.clockRate !== undefined && !worldProbe) throw Error("clockRate requires --world-probe");
 if (visits.length && !worldProbe) throw Error("--visit requires --world-probe for generation evidence");
 const requestedItem = opt("item", "");
 if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
-const interact = play || visits.length > 0 || recipes.length > 0 || !!scenario || args.includes("--interact");
+const interact = play || visits.length > 0 || recipes.length > 0 || !!scenario || !!menus || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
 const chromePath = opt("chrome", process.env.CHROME_PATH || (process.platform === "win32"
@@ -55,19 +61,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const corpus = slugs.every(s => s.endsWith(".jar")) ? { targets: {} }
 	: JSON.parse(readFileSync(join(repo, "build/mod-corpus/corpus.json"), "utf8"));
 const bySlug = new Map(Object.values(corpus.targets).filter((t) => t && t.items && t.items.length).map((t) => [t.slug, t]));
-const jars = []; const seenJar = new Set();
+const jars = []; const archives = new Map();
+function includeJar(path,sha256) {
+    const name = basename(path);
+    const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
+    if (sha256 && digest !== sha256) throw Error("Archive hash mismatch for " + name);
+    if (archives.has(name)) {
+        if (archives.get(name) !== digest) throw Error("Different archives share the filename " + name);
+        return;
+    }
+    archives.set(name,digest);
+    jars.push(resolve(path));
+}
 const jarDir = join(scratch, "named-jars", runName); mkdirSync(jarDir, { recursive: true });
 for (const s of slugs) {
-	if (s.endsWith(".jar")) { if (!existsSync(s)) { console.error("missing jar " + s); process.exit(2); } if (!seenJar.has(s)) { seenJar.add(s); jars.push(resolve(s)); } continue; }
+	if (s.endsWith(".jar")) { includeJar(s); continue; }
 	const t = bySlug.get(s);
 	if (!t) { console.error("no corpus entry: " + s); process.exit(2); }
 	for (const it of t.items) {
 		const src = join(repo, "build/mod-corpus/jars", it.sha1 + ".jar");
 		if (!existsSync(src)) { console.error("missing jar " + src); process.exit(2); }
 		if (!it.filename || /[\\/]/.test(it.filename)) throw new Error("Unexpected jar name");
-        const p = join(jarDir, it.filename);
-		copyFileSync(src, p);
-		if (!seenJar.has(it.filename)) { seenJar.add(it.filename); jars.push(p); }
+		if (archives.has(it.filename)) {
+			if (archives.get(it.filename) !== it.sha256) throw Error("Conflicting archive " + it.filename);
+			continue;
+		}
+		const path = join(jarDir, it.filename);
+		copyFileSync(src, path);
+		includeJar(path,it.sha256);
 	}
 }
 
@@ -86,14 +107,17 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugg
 	"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--window-size=1024,900",
 	...(process.env.CHROME_FLAGS || "").split(" ").filter(Boolean), "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: "ignore" });
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
+result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
-    dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,
+    dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
+    profileStartup:profileStartup || undefined,frames:frames || undefined,
     scenario:scenario?.sha256,templates:templates?.check};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
 let closeBrowser;
 let captureFailure;
+let finishProfile;
 let launchError;
 chrome.once("error", err => { launchError = err; });
 try {
@@ -106,8 +130,10 @@ try {
 	const ws = new WebSocket(version.webSocketDebuggerUrl);
 	await new Promise((ok, no) => { ws.addEventListener("open", ok); ws.addEventListener("error", no); });
 	let next = 1; const pending = new Map(); const workers = new Map();
+	let capture;
 	ws.addEventListener("message", (ev) => {
 		const m = JSON.parse(ev.data);
+		if (m.method === "Page.screencastFrame") { capture?.frame(m.params); return; }
 		if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); if (m.error) { p.reject(new Error(m.error.message)); } else { p.resolve(m.result); } return; }
 		if (m.method === "Target.attachedToTarget" && m.params.targetInfo.type === "worker") {
 			// dedicated workers hold the integrated server: its log is where data pack and mod errors land
@@ -164,7 +190,11 @@ try {
 		if (r.exceptionDetails) { throw new Error("eval: " + (r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text)); }
 		return r.result.value;
 	};
-	const shot = async (name) => { const r = await send("Page.captureScreenshot", { format: "jpeg", quality: 80 }); writeFileSync(join(outDir, `${runName}-${name}.jpg`), Buffer.from(r.data, "base64")); };
+	if (frames) capture = frameCapture(send);
+	const shot = async name => {
+		const r = capture ? await capture.capture() : await send("Page.captureScreenshot",{format:"jpeg",quality:80});
+		writeFileSync(join(outDir,`${runName}-${name}.jpg`),Buffer.from(r.data,"base64"));
+	};
 	captureFailure = () => shot("failure");
 	const captureLoaders = async () => {
 		result.clientLoader = await ev("(" + loaderEvidence + ")(EaglerJvmTranslator.getSharedRuntime())");
@@ -190,7 +220,7 @@ try {
 		for (;;) {
 			while (from < log.length) {
 				const line = log[from++];
-				if (/worker did not reach READY|the mods (?:failed to|could not) start|Minecraft construction failed/i.test(line))
+				if (/worker did not reach READY|the mods (?:failed to|could not) start|Minecraft construction failed|\[error\].*net\.minecraft\.ReportedException: Registry Loading/i.test(line))
 					throw new Error(line.slice(0, 400));
 				if (re.test(line)) return from - 1;
 			}
@@ -203,7 +233,7 @@ try {
 		for (;;) {
 			while (from < log.length) {
 				const line = log[from++];
-				if (/worker server failed|world open failed|Client disconnected with reason|screen=DisconnectedScreen/.test(line))
+				if (/worker server failed|world open failed|Client disconnected with reason|screen=DisconnectedScreen|\[error\].*net\.minecraft\.ReportedException: Registry Loading/.test(line))
 					throw new Error(line.slice(0, 400));
 			}
 			let v;
@@ -236,6 +266,17 @@ try {
 			await sleep(75);
 		}
 	};
+	const typeText = async text => {
+		for (const key of text) {
+			const letter = key.toUpperCase();
+			const code = key === " " ? "Space" : (/[0-9]/.test(key) ? "Digit" : "Key") + letter;
+			const event = {key,code,windowsVirtualKeyCode:letter.charCodeAt(0)};
+			await send("Input.dispatchKeyEvent",{...event,type:"keyDown",text:key});
+			await sleep(60);
+			await send("Input.dispatchKeyEvent",{...event,type:"keyUp"});
+			await sleep(60);
+		}
+	};
 	const click = async (x, y) => {
 		await move(x, y);
 		await sleep(250);
@@ -266,6 +307,25 @@ try {
 	}
 	// What the game itself notes once Java mods are switched on: the real page starts the mod engine on it.
 	await ev(`localStorage.setItem("minecraft.webmods.hasJavaMods", "1")`);
+	if (profileStartup) {
+		await send("Profiler.enable");
+		await send("Profiler.setSamplingInterval",{interval:2000});
+		await send("Profiler.start");
+		finishProfile = async () => {
+			finishProfile = null;
+			const {profile} = await send("Profiler.stop");
+			await send("Profiler.disable");
+			const base = join(outDir, runName + "-startup");
+			writeFileSync(base + ".cpuprofile", JSON.stringify(profile));
+			// Keep the original V8 names in the profile. A separate table lets
+			// tools distinguish real Java methods from JS helpers and Wasm.
+			const ids = [...new Set(profile.nodes.map(n=>n.callFrame.functionName).filter(n=>/^jvm__\d+$/.test(n)))];
+			const names = await ev(`Object.fromEntries(${JSON.stringify(ids)}.map(tag=>
+				[tag,globalThis.EaglerJvmTranslator?.compiledMethodName?.(tag)]))`);
+			writeFileSync(base + "-methods.json",JSON.stringify(names));
+			result.profile = {samples:profile.samples.length,translatedMethods:Object.keys(names).length};
+		};
+	}
     t = Date.now();
     await send("Page.navigate", { url });
 	const titleMs = Number(process.env.TITLE_MS || 240000);
@@ -273,6 +333,7 @@ try {
 		// The port can report a modded GUI as Screen. Check its actual Java
 		// type before sending Escape. Never blindly accept a startup dialog.
 		await waitLog(/ screen=\S+Screen overlay=- | screen=Screen overlay=- /,titleMs,"startup screen");
+		await finishProfile?.();
 		const current = `(() => {
 			const r = globalThis.__minecraftEngineSite?.engine?.runtime;
 			if (!r) return null;
@@ -290,6 +351,7 @@ try {
 	}
 	await waitLog(/ screen=TitleScreen overlay=- /, titleMs, "title screen");
 	phase("boot", t);
+	await finishProfile?.();
 	// With mods the server's worker is ready a while after the title screen.
 	await waitLog(/worker READY/, Number(process.env.TITLE_MS || 240000), "the server worker");
 	phase("serverReady", t);
@@ -361,7 +423,7 @@ try {
 		await key("Escape", "Escape", 27);
 		await waitEv(inWorld, 12000, "return from inventory");
 		steps.returned = true;
-		if (play || visits.length || recipes.length || scenario) {
+		if (play || visits.length || recipes.length || scenario || menus) {
 			const execute = async (condition, timeout = 20000) => {
 				const mark = log.length;
 				await chat("/execute if " + condition);
@@ -395,9 +457,10 @@ try {
 				await waitLog(/ screen=TitleScreen overlay=- /,timeout,"reloaded title screen",mark);
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
-			const driver = {ev,chat,ask,count,key,chord,click,move,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
+			const driver = {ev,chat,ask,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:+(process.env.WORLD_MS || 240000)};
 			if (scenario) await runScenario(driver,scenario,steps.scenario={});
+			if (menus) await runMenus(driver,menus,steps.menus={});
 			if (recipes.length) await craftRecipes(driver,recipes,steps.recipes=[]);
 			if (visits.length) await visitWorld(driver,visits,steps.visits=[],templates?.index);
 			if (play) await testPlacement(driver,steps,blocks,biomes,storage);
@@ -491,6 +554,7 @@ try {
 	code = result.ok ? 0 : 1;
 } catch (e) {
 	result.error = String(e && e.message || e);
+	try { await finishProfile?.(); } catch (err) { result.profileError = String(err); }
 	if (captureFailure && !/Timeout in |Chrome connection closed/.test(result.error)) {
 		try { await captureFailure(); } catch (err) { result.captureError = String(err); }
 	}

@@ -47,17 +47,38 @@ export async function reopenWorld(driver, evidence) {
     await shot("reopened");
 }
 
+// Click on both ends of the transfer. The source, cursor and destination must
+// all agree before the caller can check authority on the integrated server.
+export async function transferStack(driver, item, quantity, withdraw, prefix="") {
+    const {ev, click, sleep, shot, key, waitEv, inWorld} = driver;
+    const read = () => ev(`(${screenProbe})("slots")`);
+    const before = await read();
+    const {from,to} = transferSlots(before,item,withdraw);
+    if (from.stack.count !== quantity) throw Error("Unexpected stack size before transfer");
+    await click(...from.point);
+    await sleep(300);
+    const cursor = await read();
+    if (cursor?.carried?.id !== item || cursor.carried.count !== quantity)
+        throw Error("Cursor did not pick up " + item);
+    await click(...to.point);
+    await sleep(600);
+    const after = await read();
+    const source = after.slots.find(s => s.index === from.index);
+    const dest = after.slots.find(s => s.index === to.index);
+    if (!source || source.stack || after.carried || dest?.stack?.id !== item || dest.stack.count !== quantity)
+        throw Error("Transfer did not update both slots and clear cursor");
+    await shot(prefix + (withdraw ? "withdrawn" : "deposited"));
+    await key("Escape","Escape",27);
+    await waitEv(inWorld,15000,"closing container");
+    return {title:before.title, from:from.index, to:to.index};
+}
+
 export async function storageRoundTrip(driver, position, block, evidence) {
-    const {ev, ask, count, click, shot, key, waitEv, sleep, press, screen, inWorld} = driver;
+    const {ask, count, shot, waitEv, sleep, press, screen} = driver;
     const at = position.join(" ");
     const inv = "entity @s container.*";
     const box = "block " + at + " container.*";
     const {item, quantity, control} = evidence;
-    const read = () => ev(`(${screenProbe})("slots")`);
-    const close = async () => {
-        await key("Escape","Escape",27);
-        await waitEv(inWorld,15000,"closing container");
-    };
     async function assertCounts(stored) {
         const checks = [[box,item,stored], [inv,item,quantity-stored], [inv,control,1]];
         const result = [];
@@ -69,24 +90,8 @@ export async function storageRoundTrip(driver, position, block, evidence) {
         return {stored:result[0], carried:result[1], control:result[2]};
     }
     async function transfer(withdraw) {
-        const before = await read();
-        const {from,to} = transferSlots(before,item,withdraw);
-        if (from.stack.count !== quantity) throw Error("Unexpected stack size before transfer");
-        await click(...from.point);
-        await sleep(300);
-        const cursor = await read();
-        if (cursor?.carried?.id !== item || cursor.carried.count !== quantity)
-            throw Error("Cursor did not pick up " + item);
-        await click(...to.point);
-        await sleep(600);
-        const after = await read();
-        const source = after.slots.find(s => s.index === from.index);
-        const dest = after.slots.find(s => s.index === to.index);
-        if (!source || source.stack || after.carried || dest?.stack?.id !== item || dest.stack.count !== quantity)
-            throw Error("Transfer did not update both slots and clear cursor");
-        await shot(withdraw ? "withdrawn" : "deposited");
-        await close();
-        return {title:before.title, from:from.index, to:to.index, server:await assertCounts(withdraw ? 0 : quantity)};
+        const result = await transferStack(driver,item,quantity,withdraw);
+        return {...result, server:await assertCounts(withdraw ? 0 : quantity)};
     }
     evidence.deposit = await transfer(false);
     await reopenWorld(driver,evidence);

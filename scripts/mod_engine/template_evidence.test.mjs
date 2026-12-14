@@ -71,4 +71,7 @@ test("client observations need independent server checks at distinct locations",
     assert.equal(await compareTemplates(driver,{...record,templates:[]},index,[]),null);
     assert.equal(await compareTemplates({...driver,ev:async()=>["test:rock","test:rock","test:air"]},record,index,[]),null);
     await assert.rejects(compareTemplates({...driver,ask:async()=>false},record,index,[]),/disagrees/);
+    const connectors = {template:"test:wall",total:1,resolved:1,populated:1};
+    const different = new Map([["test:wall",{...template,connectors:2,palettes:1}]]);
+    await assert.rejects(compareTemplates(driver,{...record,connectors},different,[]),/connector count/);
 });

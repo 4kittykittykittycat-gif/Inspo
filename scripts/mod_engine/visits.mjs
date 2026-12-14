@@ -41,6 +41,38 @@ export function surfacePoints(events,location,dimension) {
     return points.map(c=>({id:c.surface,at:[c.x*16+8,c.height,c.z*16+8]}));
 }
 
+// An aerial view can be completely obscured by leaves or a cave ceiling.
+// Look for an open vertical line down to an independently confirmed block.
+export function clearView(samples,columns) {
+    const options = [];
+    for (const [i,{at:[x,y,z],id}] of samples.entries()) {
+        const column = columns[i];
+        let gap = 0;
+        while (gap < column.length && /^minecraft:(?:air|cave_air|void_air)$/.test(column[gap])) ++gap;
+        if (gap >= 4) options.push({id,at:[x,y,z],feet:[x,y+gap-1,z],gap});
+    }
+    return options.sort((a,b)=>b.gap-a.gap || b.at[1]-a.at[1])[0];
+}
+
+async function closeView(driver,visit,label) {
+    const matches = visit.comparisons.flatMap(c=>c.confirmed);
+    if (!matches.length) return;
+    const above = matches.flatMap(({at:[x,y,z]})=>
+        Array.from({length:8},(_,i)=>({at:[x,y+i+1,z]})));
+    const blocks = await driver.ev(`(${clientBlocks})(${JSON.stringify(above)})`);
+    const view = clearView(matches,matches.map((_,i)=>blocks.slice(i*8,i*8+8)));
+    if (!view) return;
+    visit.closeView = view;
+    await travelLoaded(driver,...view.feet,90);
+    const target = travelTarget(...view.feet);
+    await driver.waitEv(`((p,x,y,z)=>Math.hypot(p.x-x,p.y-y,p.z-z)<0.3 && p.pitch>88)
+        (EaglerMods.getState().player,${view.feet[0]+0.5},${view.feet[1]},${view.feet[2]+0.5})`,
+        30000,"close view of " + view.id);
+    if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
+    await driver.sleep(2200);
+    await driver.shot(label);
+}
+
 // Get a real, visible section from the sampled biome. Ground cover can change
 // after generation, so retain the original samples as well as current states.
 async function checkSurfaces(driver, samples, visit) {
@@ -135,6 +167,7 @@ export async function visitWorld(driver, targets, results, templates) {
         await key("F1","F1",112);
         await sleep(800);
         await shot("visit-" + results.length);
+        if (visit.comparisons) await closeView(driver,visit,"detail-" + results.length);
         await key("F1","F1",112);
         visit.surface = await ask(`block ${center.x*16+8} ${center.height} ${center.z*16+8} ${center.surface}`);
         if (!visit.surface) throw Error("Generated surface block differs at " + query);

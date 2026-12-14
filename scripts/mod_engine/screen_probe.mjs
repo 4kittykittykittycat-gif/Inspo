@@ -29,6 +29,7 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         return {label:message ? label(message) : "",
             active:!!r.getField(b, widget, "active", "Z"), point:center(x,y)};
     }
+    if (mode === "summary") return {...info,name:r._getClassName(screen).split("/").pop()};
     if (mode === "pause") {
         const b = r.getField(screen, gui + "screens/PauseScreen", "disconnectButton", "L" + gui + "components/Button;");
         return {...info, disconnect:button(b)};

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readScenario,serverTimes,clockDelta,runScenario} from "./scenario.mjs";
+import {readScenario,serverTimes,clockDelta,measureClock,runScenario} from "./scenario.mjs";
 
 test("scenarios use safe config names and require testable observations", () => {
     const read = spec => readScenario(JSON.stringify(spec));
@@ -27,6 +27,26 @@ test("clock requires live server tick events and a continuous span", () => {
     assert.deepEqual(clockDelta(serverTimes(lines)),{first:[80,90],last:[160,250],rate:2});
     assert.throws(()=>clockDelta([[20,40],[30,60]]));
     assert.throws(()=>clockDelta([[80,90],[0,0],[180,190]]));
+});
+
+test("clock keeps corrections and requires a new continuous window after a prediction rolls back",async()=>{
+    const sample = async (ticks,record) => {
+        const log = [];
+        let time = 0;
+        return measureClock({log,sleep:async()=>{},ev:async()=>{
+            time += 40;
+            log.push("{W} WEBCRAFT_TIME " + time + " " + time*2);
+            return ticks.shift();
+        }},2,record);
+    };
+    const result = {};
+    await sample([[21,42],[60,120],[50,100],[125,250],[150,300]],result);
+    assert.deepEqual(result.corrections,[2]);
+    assert.deepEqual(result.client,{first:[50,100],last:[150,300],rate:2});
+    assert.equal(result.samples.length,5);
+    await assert.rejects(sample([[15,30],[0,0]],{}),/reset/);
+    await assert.rejects(sample([[15,30],false],{}),/Lost world/);
+    await assert.rejects(sample([[15,30],[65,80],[115,130],[215,430]],{}),/rate 1 differs/);
 });
 
 test("a later hotkey pass cannot hide the first wrong menu", async () => {

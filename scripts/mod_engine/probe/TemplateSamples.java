@@ -26,7 +26,7 @@ public final class TemplateSamples {
         "minecraft:structure_void","minecraft:structure_block","minecraft:jigsaw");
 
     record Sample(String id, int x, int y, int z) { }
-    record Template(String archive, int palettes, int blocks, List<Sample> samples) { }
+    record Template(String archive, int palettes, int blocks, int connectors, List<Sample> samples) { }
     record Index(Map<String,String> archives, Map<String,Template> templates) { }
 
     private static Template read(String archive, CompoundTag nbt) {
@@ -34,11 +34,13 @@ public final class TemplateSamples {
         ListTag palette = palettes.isEmpty() ? nbt.getList("palette").orElseThrow() : palettes.getList(0).orElseThrow();
         ListTag blocks = nbt.getList("blocks").orElseThrow();
         Map<String,List<Sample>> types = new LinkedHashMap<>();
+        int connectors = 0;
         for (int i = 0; i < blocks.size(); i++) {
             CompoundTag row = blocks.getCompound(i).orElseThrow();
             int state = row.getInt("state").orElseThrow();
             CompoundTag entry = palette.getCompound(state).orElseThrow();
             String id = entry.getString("id").or(() -> entry.getString("Name")).orElseThrow();
+            if (id.equals("minecraft:jigsaw")) ++connectors;
             if (EMPTY.contains(id)) continue;
             ListTag pos = row.getList("pos").orElseThrow();
             types.computeIfAbsent(id, ignored -> new ArrayList<>()).add(new Sample(id,
@@ -52,7 +54,7 @@ public final class TemplateSamples {
                 if (round < n && picked.size() < 64) picked.add(values.get((round*2+1)*values.size()/(2*n)));
             }
         }
-        return new Template(archive, Math.max(1,palettes.size()), blocks.size(), picked);
+        return new Template(archive, Math.max(1,palettes.size()), blocks.size(), connectors, picked);
     }
 
     public static void main(String[] args) throws Exception {

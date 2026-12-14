@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -63,6 +64,24 @@ public final class WorldProbe implements ModInitializer {
                     }
                     System.out.println("WEBCRAFT_PIECE " + where + " " + key + " " + location
                         + " " + pool.getRotation().name() + " " + origin.getX() + " " + origin.getY() + " " + origin.getZ());
+                    if (count == 0) {
+                        // Use an independent RNG. Consuming the world's random
+                        // stream here would change the generation being tested.
+                        var links = element.getShuffledJigsawBlocks(level.getStructureTemplateManager(),
+                            origin, pool.getRotation(), RandomSource.create(1L));
+                        var registry = level.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
+                        int resolved = 0;
+                        int populated = 0;
+                        for (var link : links) {
+                            var target = registry.getValue(link.pool());
+                            if (target != null) {
+                                ++resolved;
+                                if (target.size() > 0) ++populated;
+                            }
+                        }
+                        System.out.println("WEBCRAFT_LINKS " + where + " " + key + " " + location + " "
+                            + links.size() + " " + resolved + " " + populated);
+                    }
                     if (++count == 12) break;
                 }
             }

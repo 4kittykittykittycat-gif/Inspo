@@ -29,7 +29,25 @@ test("locate retains signed coordinates and resolves a tag to the found key", ()
     assert.throws(() => locateResult("[CHAT] Could not find a structure of type test:town nearby"));
 });
 
-import {parseVisits, nearbyStart, travelLoaded, surfacePoints, visitWorld} from "./visits.mjs";
+import {parseVisits, nearbyStart, travelLoaded, surfacePoints, visitWorld, clearView} from "./visits.mjs";
+
+test("views require a clear column above a matched template block",()=>{
+    const samples = [{id:"test:rock",at:[8,20,-2]},{id:"test:brick",at:[4,-24,-1]}];
+    const air = Array(6).fill("minecraft:air");
+    assert.deepEqual(clearView(samples,[[null,...air],air]),{id:"test:brick",at:[4,-24,-1],feet:[4,-19,-1],gap:6});
+    assert.equal(clearView(samples,[["minecraft:oak_leaves",...air],air.slice(0,3)]),undefined);
+});
+
+test("connector counts must refer to a real piece and be internally consistent",()=>{
+    const root = "1.0 [log] {W} WEBCRAFT_";
+    const where = " test:world -1 2 test:fort ";
+    const base = [root+"START"+where+"1 -16 12 32 0 23 47",root+"PIECE"+where+"test:keep NONE -16 12 32"];
+    const generate = tail=>generatedWorld([...base,root+"LINKS"+where+tail]);
+    assert.deepEqual(generate("test:keep 5 4 2").structures[0].connectors,
+        {template:"test:keep",total:5,resolved:4,populated:2});
+    for (const s of ["test:other 1 1 1","test:keep 1 2 2","test:keep 3 1 2","test:keep 1 1 -1","test:keep 1 1"])
+        assert.equal(generate(s).invalid.length,1);
+});
 
 test("a dimension change waits for the client, a loaded chunk and the server",async () => {
     const checks = [], results = [];

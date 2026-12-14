@@ -1,0 +1,205 @@
+import {createHash} from "node:crypto";
+import {screenProbe} from "./screen_probe.mjs";
+import {reopenWorld,transferStack} from "./storage.mjs";
+import {travelLoaded} from "./visits.mjs";
+import {travelTarget} from "./travel.mjs";
+import {clientBlocks} from "./template_evidence.mjs";
+
+const id = s => typeof s === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s);
+const object = o => o && typeof o === "object" && !Array.isArray(o);
+const payload = "minecraft:lapis_lazuli", control = "minecraft:amethyst_shard";
+const validStep = step => {
+    if (!object(step) || Object.keys(step).length !== 1) return false;
+    if ("text" in step) return typeof step.text === "string" && /^[a-z0-9 ]{1,64}$/.test(step.text);
+    if ("button" in step) return typeof step.button === "string" && step.button.trim().length > 0;
+    return Array.isArray(step.click) && step.click.length === 2 &&
+        step.click.every(n=>Number.isInteger(n) && n >= 0);
+};
+
+export function itemCondition(item,components) {
+    if (!id(item) || !object(components) || !Object.keys(components).length)
+        throw Error("Expected an item and component checks");
+    const checks = Object.entries(components).map(([name,value]) => {
+        if (!id(name) || !(value === null || id(value) || Number.isSafeInteger(value) || typeof value === "boolean"))
+            throw Error("Invalid item component");
+        return value === null ? name : name + "=" + JSON.stringify(value);
+    });
+    return "items entity @s weapon.mainhand " + item + "[" + checks.join(",") + "]";
+}
+
+export function readMenus(text) {
+    const cases = JSON.parse(text);
+    if (!Array.isArray(cases) || !cases.length) throw Error("Expected menu cases");
+    for (const c of cases) {
+        if (!object(c) || !id(c.item) || typeof c.screen !== "string" || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(c.screen)
+            || Object.keys(c).some(k=>!["item","screen","actions","components","inventoryKey","storage"].includes(k))
+            || ("actions" in c && !(Array.isArray(c.actions) && c.actions.every(validStep)))
+            || ("storage" in c && (c.storage !== true || c.actions || c.components || c.inventoryKey || [payload,control].includes(c.item)))
+            || ("inventoryKey" in c && !(typeof c.inventoryKey === "string" && /^[A-Z]$/.test(c.inventoryKey))))
+            throw Error("Invalid menu case");
+        if ("components" in c) itemCondition(c.item,c.components);
+    }
+    return {cases,sha256:createHash("sha256").update(text).digest("hex")};
+}
+
+export function menuPoint(screen,action,viewport) {
+    if (action.button) {
+        const matches = screen.buttons.filter(b=>b.active && b.label === action.button);
+        if (matches.length !== 1) throw Error("Expected one active button named " + action.button);
+        return matches[0].point;
+    }
+    const [x,y] = action.click;
+    if (!(x >= 0 && x < screen.width && y >= 0 && y < screen.height))
+        throw Error("Menu action is outside the screen");
+    return [Math.round(x*viewport[0]/screen.width),Math.round(y*viewport[1]/screen.height)];
+}
+
+export async function preparePlatform(driver,results) {
+    const {ev,chat,ask,click,sleep,waitEv} = driver;
+    const [x,z] = await ev("(({x,z})=>[Math.floor(x),Math.floor(z)])(EaglerMods.getState().player)");
+    await chat("/gamemode creative");
+    const y = 220;
+    const target = travelTarget(x,y,z);
+    // This is the player's current chunk. Build the floor and wait for the
+    // client to see it before moving up. Creative players can still fall.
+    await chat(`/fill ${x-3} ${y-1} ${z-3} ${x+3} ${y-1} ${z+3} minecraft:smooth_stone`);
+    await chat(`/fill ${x-2} ${y} ${z-2} ${x+2} ${y+3} ${z+2} minecraft:air`);
+    if (!await ask(`block ${x} ${y-1} ${z} minecraft:smooth_stone`)) throw Error("Missing menu platform");
+    await waitEv(`(${clientBlocks})([{at:[${x},${y-1},${z}]}])[0]==="minecraft:smooth_stone"`,
+        30000,"menu platform block on client");
+    results.platform = await travelLoaded(driver,x,y,z,-90);
+    const standing = `((p,x,y,z)=>Math.hypot(p.x-x,p.y-y,p.z-z)<0.2 && p.pitch < -88)
+        (EaglerMods.getState().player,${x+.5},${y},${z+.5})`;
+    await waitEv(standing,15000,"arrival on menu platform");
+    if (!await ask(target.atBlock)) throw Error("Server did not reach menu platform");
+    await chat("/gamemode survival");
+    await sleep(1000);
+    if (!await ev(standing) || !await ask(target.atBlock)) throw Error("Left platform before menu test");
+    await click(512,384);
+}
+
+// A successful command only sets up the test. The GUI must open from actual
+// input, then the server must acknowledge any expected item changes.
+async function openItem(driver,spec,record,prefix,restore=false) {
+    const {ev,ask,key,press,move,shot,chord,screen,waitEv,sleep} = driver;
+    const read = mode=>ev(`(${screenProbe})(${JSON.stringify(mode)})`);
+    await key("1","Digit1",49);
+    await waitEv(`EaglerMods.getState().player.mainHand === ${JSON.stringify(spec.item)}`,15000,"held " + spec.item);
+    if (!await ask("items entity @s weapon.mainhand " + spec.item)) throw Error("Server held item mismatch");
+    if (spec.inventoryKey) {
+        await key("e","KeyE",69);
+        await waitEv(`/Inventory/.test(${screen} || "")`,15000,"opening inventory for menu");
+        const inventory = await read("slots");
+        const slot = inventory.slots.find(s=>s.player && s.stack?.id === spec.item);
+        if (!slot) throw Error("Missing hovered item");
+        record.hover = slot;
+        await move(...slot.point);
+        await sleep(900);
+        await shot(prefix+"hover");
+        await chord([spec.inventoryKey]);
+    } else {
+        await press("right",100);
+    }
+    await waitEv(`!!${screen}`,15000,"opening " + spec.screen);
+    await sleep(950);
+    const summary = await read("summary");
+    record[restore ? "restoredMenu" : "menu"] = summary;
+    await shot(prefix+(restore ? "reopened" : "open"));
+    if (summary?.name !== spec.screen) throw Error("Expected " + spec.screen + ", got " + summary?.name);
+}
+
+async function portableStorage(driver,spec,record,prefix) {
+    const {count,chat} = driver;
+    async function check(expected) {
+        const carried = await count("entity @s container.* " + payload);
+        const retained = await count("entity @s container.* " + control);
+        const bags = await count("entity @s container.* " + spec.item);
+        if (carried !== expected || retained !== 1 || bags !== 1)
+            throw Error(`Server counts differ, carried ${carried}, control ${retained}, containers ${bags}`);
+        return {carried,control:retained,containers:bags};
+    }
+    // Keep a distinct control stack in another slot. Nothing is written or
+    // granted after the initial counts until withdrawal has been verified.
+    await chat("/item replace entity @s hotbar.7 with " + payload + " 3");
+    await chat("/item replace entity @s hotbar.6 with " + control);
+    record.initial = await check(3);
+    await openItem(driver,spec,record,prefix);
+    record.deposit = await transferStack(driver,payload,3,false,prefix);
+    record.afterDeposit = await check(0);
+    await reopenWorld(driver,record);
+    record.afterReload = await check(0);
+    await openItem(driver,spec,record,prefix,true);
+    record.withdraw = await transferStack(driver,payload,3,true,prefix);
+    record.final = await check(3);
+}
+
+async function runMenu(driver,spec,record,prefix) {
+    const {ask,ev,chat,waitEv,click,typeText,sleep,screen,shot,inWorld,log,waitLog} = driver;
+    await chat("/item replace entity @s hotbar.0 with " + spec.item);
+    if (spec.storage) return portableStorage(driver,spec,record,prefix);
+    const condition = spec.components && itemCondition(spec.item,spec.components);
+    if (condition && await ask(condition)) throw Error("Item already satisfied component checks before use");
+    await openItem(driver,spec,record,prefix);
+    const viewport = await ev("[innerWidth,innerHeight]");
+    record.actions = [];
+    for (const action of spec.actions || []) {
+        const summary = await ev(`(${screenProbe})("summary")`);
+        if (summary?.name !== spec.screen) throw Error("GUI changed before " + JSON.stringify(action));
+        const step = {...action};
+        record.actions.push(step);
+        if (action.text) {
+            await typeText(action.text);
+        } else {
+            const view = action.button ? await ev(`(${screenProbe})("buttons")`) : summary;
+            if (view.buttons) step.buttons = view.buttons;
+            step.point = menuPoint(view,action,viewport);
+            await click(...step.point);
+        }
+        await sleep(650);
+        await shot(prefix + "step-" + record.actions.length);
+    }
+    if (condition) {
+        await waitEv(inWorld,15000,"return from item menu");
+        const until = Date.now()+120000;
+        do {
+            await sleep(1500);
+            record.confirmed = await ask(condition,60000);
+        } while (!record.confirmed && Date.now()<until);
+        const mark = log.length;
+        await chat("/data get entity @s SelectedItem");
+        const index = await waitLog(/\[CHAT\] (?:.* has the following entity data: |Found no elements|.*does not have)/,
+            20000,"selected stack data",mark);
+        record.itemData = log[index];
+        await sleep(5000);
+        await shot(prefix+"result");
+        if (!record.confirmed) throw Error("Missing expected item changes on the server");
+    } else if (!await ev(screen)) throw Error("Unexpectedly closed " + spec.screen);
+}
+
+export async function runMenus(driver,menus,results) {
+    const {ev,shot,sleep,inWorld,screen,key,waitEv} = driver;
+    await preparePlatform(driver,results);
+    results.cases = [];
+    for (const spec of menus.cases) {
+        const record = {item:spec.item,screen:spec.screen};
+        results.cases.push(record);
+        const prefix = "menu-" + results.cases.length + "-";
+        try {
+            await runMenu(driver,spec,record,prefix);
+            record.ok = true;
+        } catch (e) {
+            record.ok = false;
+            record.error = e.message;
+            await shot(prefix+"failure");
+        }
+        // A child menu can return to the inventory. Only send Escape while a
+        // screen is present and the player is still in the disposable world.
+        for (let i=0; i<3 && await ev(`EaglerMods.getState().inWorld && !!${screen}`); ++i) {
+            await key("Escape","Escape",27);
+            await sleep(800);
+        }
+        await waitEv(inWorld,15000,"return from " + spec.screen);
+    }
+    const failed = results.cases.filter(c=>!c.ok);
+    if (failed.length) throw Error(failed.map(c=>c.item + " " + c.error).join(", "));
+}

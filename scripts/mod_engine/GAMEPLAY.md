@@ -31,6 +31,12 @@ node scripts/mod_engine/check_corpus.mjs --live --interact --gameplay-first --jo
 
 ## Feature checks
 
+Use `--frame-capture` if the Chromium screenshot command stalls while the game remains responsive. It takes the second distinct frame from a short compositor stream. After a 45 second timeout it opens a new stream once. The capture fails if no fresh frame arrives. It leaves WebGL and canvas settings alone.
+
+Each new live run records archive SHA-256 digests. A copied corpus file must match the local corpus manifest. An ambiguous filename with conflicting content stops the check before the browser starts. The optional observer digest is separate.
+
+For a slow client initializer, add `--profile-startup`. The driver records a V8 CPU profile at 2 ms sampling intervals from navigation until the first requested screen. Use the adjacent `-methods.json` file to resolve sampled `jvm__` names to Java methods. These are client samples. Server work runs in a separate worker. Record separate build labels for profiled and unprofiled checks, and keep both files under `build/`.
+
 The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.
 
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.
@@ -73,13 +79,32 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/structures --bui
 
 The driver verifies the SHA-256 of each archive that supplied samples. It transforms coordinates with the placement recorded by the server, then checks the exact blocks on the client and server. Up to six matches per piece get server checks. The comparison needs at least three distinct positions and two block types on one piece. Markers and air do not qualify. Treat water, generic terrain, multiple palettes, processors and missing templates with care when reviewing the report and screenshots. A successful comparison alone grants no gameplay credit.
 
+Observer 1.3 also counts jigsaw connectors and resolved, populated destination pools on the first named piece. Its independent random source keeps the world's random sequence intact. On single-palette templates the count must match the archive. A piece with no roads, houses or other expected attachments still needs investigation. If there is a clear column above a confirmed block, the driver takes a second screenshot from below any canopy or cave ceiling.
+
 To change dimensions before a search use `--visit 'dimension=minecraft:the_nether,biome=minecraft:nether_wastes'`. The player travels in spectator mode. The driver waits for the client to switch and for the integrated server to confirm the dimension and loaded chunk.
 
 See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
 
+### Item menus
+
+Use `--menus FILE` with a JSON array of checks. The driver builds an empty platform in a loaded chunk, waits for the client to see the floor and checks both positions before using the selected item. A case can instead open the inventory, hover a slot with the specified item and press `inventoryKey`. Review the actual recipe and output when testing a recipe viewer. A matching screen name alone is insufficient.
+
+```json
+[
+  {"item":"naturescompass:naturescompass","screen":"NaturesCompassScreen",
+   "actions":[{"click":[190,20]},{"text":"orchard"},{"click":[200,62]},{"button":"Search"}],
+   "components":{"naturescompass:compass_state":2,"naturescompass:biome_id":"biomesoplenty:orchard",
+                 "naturescompass:found_x":null,"naturescompass:found_z":null}},
+  {"item":"minecraft:bread","inventoryKey":"R","screen":"RecipesGui"},
+  {"item":"travelersbackpack:standard","screen":"BackpackScreen","storage":true}
+]
+```
+
+Coordinates are in GUI units. Each action rechecks the Java screen class. Named buttons must be visible, active and unique. The server must reject the component predicate before use and satisfy it afterwards. A null value means the key must be present. Compare returned coordinates against actual generation. The storage case deposits three lapis, leaves the world, rejoins and withdraws them. Both transfers must update cursor and slot contents. Server checks track the items, the container and an independent control stack. The test grants no replacement stacks after deposit.
+
 ### Configuration and clocks
 
-With `--scenario FILE`, the harness writes supplied test settings into the disposable profile before boot. Letter chords are actual key presses. Use a screen's simple class name for the expected result. The world-list offset is in GUI units relative to the left and vertical middle of the entry. A clock check needs the observer and compares both clocks over at least 80 ticks, allowing two ticks of rounding. A later success cannot erase a failed step.
+With `--scenario FILE`, the harness writes supplied test settings into the disposable profile before boot. Letter chords are actual key presses. Use a screen's simple class name for the expected result. The world-list offset is in GUI units relative to the left and vertical middle of the entry. A clock check needs the observer and compares both clocks over at least 80 ticks, allowing two ticks of rounding. The driver retains the raw client readings. A backward adjustment to the predicted client tick starts a new sample window. A world exit, reset to zero, server rollback or measured rate mismatch fails the check. A later success cannot erase a failed step.
 
 ```sh
 cat >build/config-scenario.json <<'EOF'

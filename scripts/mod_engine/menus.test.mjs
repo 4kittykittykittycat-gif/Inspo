@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readMenus,itemCondition,menuPoint,preparePlatform} from "./menus.mjs";
+import {transferStack} from "./storage.mjs";
+
+test("platform must reach both sides before moving to survival",async () => {
+    const calls = [];
+    const driver = {ev:async expr=>expr.includes("Math.floor") ? [-1,4] : true,
+        chat:async cmd=>calls.push(cmd),ask:async cmd=>{calls.push(cmd);return true;},
+        waitEv:async (expr,ms,description)=>calls.push(description),worldMs:5000,
+        click:async()=>{},sleep:async()=>{}};
+    const report = {};
+    await preparePlatform(driver,report);
+    assert.deepEqual(report.platform,[-1,220,4]);
+    assert.ok(calls.indexOf("menu platform block on client") < calls.findIndex(s=>s.startsWith("/tp")));
+    assert.ok(calls.some(s=>s.startsWith("entity @s[")));
+    assert.ok(calls.findIndex(s=>s.startsWith("entity @s[")) < calls.indexOf("/gamemode survival"));
+    calls.length=0;
+    await assert.rejects(preparePlatform({...driver,ask:async cmd=>!cmd.startsWith("entity")},{}),/Server/);
+    assert.ok(!calls.includes("/gamemode survival"));
+});
+
+test("menu inputs are data, bounded coordinates and single actions",()=>{
+    const item = "test:device";
+    const c = {item,screen:"ExampleScreen"};
+    const one = spec=>readMenus(JSON.stringify([{...c,...spec}]));
+    const valid = one({actions:[{text:"abc 12"},{click:[0,0]},{button:"Use"}]});
+    assert.notEqual(valid.sha256,one({storage:true}).sha256);
+    assert.throws(()=>readMenus("[]"));
+    for (const bad of [{item:"id with spaces"},{screen:""},{screen:"[A-Z]"},
+        {inventoryKey:"Control"},{storage:false},{storage:true,actions:[]},
+        {storage:true,item:"minecraft:lapis_lazuli"},{unexpected:true},{actions:[{text:"\n"}]},
+        {actions:[{text:"a",click:[0,0]}]}, {actions:[{click:[-1,5]}]}, {components:{}}])
+        assert.throws(()=>one(bad));
+    const button = {label:"Pick",active:true,point:[24,36]};
+    const screen = {width:320,height:240,buttons:[button]};
+    assert.deepEqual(menuPoint(screen,{click:[3,7]},[960,720]),[9,21]);
+    assert.deepEqual(menuPoint(screen,{button:"Pick"}),[24,36]);
+    assert.throws(()=>menuPoint(screen,{click:[320,1]},[960,720]));
+    screen.buttons.push(button);
+    assert.throws(()=>menuPoint(screen,{button:"Pick"}));
+    assert.throws(()=>menuPoint(screen,{button:"Another"}));
+});
+
+test("component proofs require exact keys, values and the item in the selected slot",()=>{
+    assert.equal(itemCondition("test:tool",{"test:id":"test:key","test:phase":2,"test:pos":null}),
+        'items entity @s weapon.mainhand test:tool[test:id="test:key",test:phase=2,test:pos]');
+    for (const value of ["a]", "a:b,c:d","[minecraft:test]",{},[],2.3])
+        assert.throws(()=>itemCondition("test:tool",{"test:key":value}));
+    assert.throws(()=>itemCondition("test:tool",{"name]":false}));
+});
+
+test("a pickup and deposit must update cursor and both slots",async()=>{
+    const stack = {id:"test:token", count:3};
+    const view = (from,carried,to)=>({title:"Pocket",carried,slots:[
+        {index:5,player:true,point:[30,60],stack:from},
+        {index:8,player:false,point:[120,140],stack:to}
+    ]});
+    const before = view(stack,null,null), mid = view(null,stack,null), after = view(null,null,stack);
+    const clicks = [];
+    const driver = views=>({ev:async()=>views.shift(), click:async(...point)=>clicks.push(point),
+        sleep:async()=>{},shot:async()=>{},key:async()=>{},waitEv:async()=>true});
+    assert.deepEqual(await transferStack(driver([before,mid,after]),stack.id,3,false),{title:"Pocket",from:5,to:8});
+    assert.deepEqual(clicks,[[30,60],[120,140]]);
+    await assert.rejects(transferStack(driver([before,before]),stack.id,3,false),/Cursor/);
+    for (const wrong of [before,mid,view(stack,null,stack),view(null,stack,stack),view(null,null,{...stack,count:2})])
+        await assert.rejects(transferStack(driver([before,mid,wrong]),stack.id,3,false),/Transfer/);
+});

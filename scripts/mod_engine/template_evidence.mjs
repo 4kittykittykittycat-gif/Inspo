@@ -17,9 +17,10 @@ export function readTemplates(file, jars) {
     }
     const index = new Map();
     for (const [key,template] of Object.entries(templates)) {
-        const {archive,blocks,palettes,samples} = template;
+        const {archive,blocks,palettes,samples,connectors} = template;
         if (!id.test(key) || !Object.hasOwn(archives,archive) || !Number.isSafeInteger(blocks) || blocks < 0 ||
             !Number.isSafeInteger(palettes) || palettes < 1 || !Array.isArray(samples) || samples.length > Math.min(blocks,64) ||
+            (connectors !== undefined && !(Number.isSafeInteger(connectors) && connectors >= 0 && connectors <= blocks)) ||
             samples.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point)))
             throw Error("Invalid block samples for " + key);
         index.set(key,template);
@@ -94,6 +95,11 @@ export async function compareTemplates(driver, start, index, comparisons) {
         const comparison = {...piece, archive:template.archive, palettes:template.palettes,
             templateBlocks:template.blocks, samples, confirmed:[]};
         comparisons.push(comparison);
+        if (start.connectors?.template === piece.template && template.connectors !== undefined) {
+            comparison.connectors = {...start.connectors,archiveCount:template.connectors};
+            if (template.palettes === 1 && template.connectors !== start.connectors.total)
+                throw Error("Jigsaw connector count differs for " + piece.template);
+        }
         if (!samples.length) continue;
         const deadline = Date.now() + 15000;
         do {

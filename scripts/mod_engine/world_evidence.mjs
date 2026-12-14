@@ -1,11 +1,11 @@
 // Parse only emissions from the server worker, not chat, client logs or registry
 // listings. A valid start and placed blocks are separate kinds of evidence.
 export function generatedWorld(lines) {
-    const chunks = new Map(), starts = new Map(), piecesByStart = new Map();
+    const chunks = new Map(), starts = new Map(), piecesByStart = new Map(), links = new Map();
     const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
     const invalid = [];
     for (const line of lines) {
-        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE) (.+)$/);
+        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE|WEBCRAFT_LINKS) (.+)$/);
         if (!match) continue;
         const [dimension,cx,cz,key,...tail] = match[2].trim().split(/\s+/);
         const x = Number(cx), z = Number(cz);
@@ -21,6 +21,15 @@ export function generatedWorld(lines) {
                 continue;
             }
             chunks.set(position, {dimension, x, z, biome:key, height:Number(height), surface});
+        } else if (match[1] === "WEBCRAFT_LINKS") {
+            const [template,...counts] = tail;
+            const [total,resolved,populated] = counts.map(Number);
+            if (!id.test(template) || counts.length !== 3 || ![total,resolved,populated].every(Number.isSafeInteger) ||
+                populated < 0 || populated > resolved || resolved > total) {
+                invalid.push(line);
+                continue;
+            }
+            links.set(position + " " + key,{template,total,resolved,populated});
         } else if (match[1] === "WEBCRAFT_PIECE") {
             const [template,rotation,...coords] = tail;
             const origin = coords.map(Number);
@@ -47,6 +56,11 @@ export function generatedWorld(lines) {
         const start = starts.get(key);
         if (!start || pieces.size > start.pieces) invalid.push("Unmatched pieces for " + key);
         else start.templates = [...pieces.values()];
+    }
+    for (const [key,link] of links) {
+        const start = starts.get(key);
+        if (start?.templates?.[0]?.template !== link.template) invalid.push("Unmatched connectors for " + key);
+        else start.connectors = link;
     }
     const generated = [...chunks.values()];
     return {

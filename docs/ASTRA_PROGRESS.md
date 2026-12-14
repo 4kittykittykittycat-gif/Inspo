@@ -112,6 +112,14 @@ The storage bridge now persists a narrow set of game-root files used for mod set
 
 Local-25 on site 8 retained the star across a full page reload. A screenshot and the Java tooltip both show Remove from Favorites on the saved world. The 32-byte NBT file in memory, IndexedDB and the newly initialized file system had the same SHA-256 digest. The action bar setting also saved as false. The clock check failed to obtain a continuous sample, so the run earns no pack credit. Repeat all three checks together. The isolated file, restore deadline, patch, translator, world-mod, WebGPU, SIMD and runtime checks passed.
 
+### Menu and generation diagnostics
+
+Local-24 reached the world but the compositor stopped supplying fresh frames. The failure capture succeeded after opening a new stream. The optional capture mode now retries a stalled stream once and still requires two ordered frame timestamps. On local-25 the saved world reopened and MaLiLib's disk value was unchanged, but the final screen check timed out. The clock probe now records every sample and requires a continuous span after a backwards client tick correction. It does not retry a wrong measured rate.
+
+The menu driver now checks pointer and keyboard actions, item components on the server and portable storage transfers across a rejoin. It verifies the floor on both sides before moving the player. Local-22 fell before the floor arrived. Observer 1.3 records the first template's jigsaw connector count and the number of resolved and populated target pools. In a separate JDK 25 reference run, vanilla data fixing preserved all four street connectors on the forest meeting point and all eleven ship connectors on the ocean base. Compare those counts against generation before assigning a cause to the single-piece starts.
+
+Local-20 and the profiled local-21 still lost registry entries when loading BetterEnd and BetterNether together. In both runs BlockDefinitionLoader.run exceeded 12 seconds by the first rate sample at 5,122 back-edges. Keep the watchdog in place. The new startup profile option records the raw V8 samples and a separate Java method map to investigate that cost.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
