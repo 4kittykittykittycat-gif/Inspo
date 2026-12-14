@@ -1,5 +1,5 @@
 // Isolate variants in fresh processes, alternate their order and keep raw
-// readings. Java supplies the reference outputs. Corpus code is parsed only.
+// readings. Java supplies the reference outputs. Corpus code is never run.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -124,6 +124,54 @@ function checkAccess(rt,api,parsed,wideners,metrics) {
     return {files:wideners.length,loaded,gameClasses:targets.length,changed,flags:sha256(JSON.stringify(after))};
 }
 
+// Sample evenly across the primary archives. A declaration view lets us
+// compile without defining duplicate classes from unrelated mod loaders or
+// running static initializers. Keep every function live for the heap sample.
+function compileSample(rt,parsed,limit,metrics,measureHeap,checkContext) {
+    const methods=[];
+    for(const c of parsed) {
+        const cls={name:c.name,parsed:c,cp:c.cp,bootstrapMethods:c.bootstrapMethods || [],
+            isInterface:(c.accessFlags&0x200)!==0,isNative:false};
+        for(const m of c.methods) if (m.code) methods.push({cls,m});
+    }
+    const n=Math.min(methods.length,limit);
+    assert.ok(n,"Expected methods with bytecode");
+    const cases=Array.from({length:n},(_,i)=>methods[Math.floor(i*methods.length/n)]);
+    const digest=createHash("sha256");
+    let bytes=0,handlers=0;
+    for(const {cls,m} of cases) {
+        digest.update(JSON.stringify([cls.name,m.name,m.descriptor])).update(m.code.bytes);
+        bytes+=m.code.bytes.length;
+        handlers+=m.code.exceptionTable?.length || 0;
+    }
+    const result={available:methods.length,sampled:n,bytes,handlers,sha256:digest.digest("hex")};
+    const compile=()=>cases.map(({cls,m})=>rt.compileMethod(cls,m));
+    if (checkContext) {
+        // This untimed mode compares closure parameters and hoisted constants
+        // as well as the code inside direct and array-argument wrappers.
+        const hash=createHash("sha256");
+        let factories=0;
+        checkContext.Function=new Proxy(vm.runInContext("Function",checkContext),{
+            construct(target,args) {
+                hash.update(JSON.stringify(args));
+                ++factories;
+                return Reflect.construct(target,args);
+            }
+        });
+        try { assert.ok(compile().every(fn=>typeof fn==="function")); }
+        finally { delete checkContext.Function; }
+        assert.ok(factories,"No JavaScript factories emitted");
+        return {...result,factories,generated:hash.digest("hex")};
+    }
+    measureHeap("beforeCompile");
+    const functions=timed(metrics,"compile",compile);
+    measureHeap("compiled");
+    assert.ok(functions.every(fn=>typeof fn==="function"));
+    for (const key of ["heapUsed","arrayBuffers","external","rss"])
+        metrics["compile_"+key]=metrics["compiled_"+key]-metrics["beforeCompile_"+key];
+    return result;
+}
+
 function runSample(path,config,host) {
     const {reference,dir,count,archives,roundTrips,bridge} = config;
     const source = readFileSync(path);
@@ -224,6 +272,8 @@ function runSample(path,config,host) {
             workload.access=checkAccess(rt,api,parsed,wideners,metrics);
             measureHeap("access");
         }
+        if (config.compile)
+            workload.compile=compileSample(rt,parsed,config.compile,metrics,measureHeap,config.checkCodegen && ctx);
         // Keep the parsed graph alive through the measurement above.
         assert.equal(parsed.at(-1).name.length>0,true);
     }
@@ -252,13 +302,18 @@ function compare() {
     const {values:args} = parseArgs({options:{
         out:{type:"string"},translator:{type:"string"},against:{type:"string"},slugs:{type:"string"},bridge:{type:"string"},
         pack:{type:"string"},table:{type:"string"},host:{type:"string"},"against-host":{type:"string"},
-        rounds:{type:"string",default:"5"},count:{type:"string",default:"16384"},repeats:{type:"string",default:"96"}
+        rounds:{type:"string",default:"5"},count:{type:"string",default:"16384"},repeats:{type:"string",default:"96"},
+        compile:{type:"string",default:"0"},"check-codegen":{type:"boolean",default:false}
     }});
     if(!args.out) throw Error("Supply --out build/translator-samples.json");
     const rounds=integer(args.rounds,1,50);
     const count=integer(args.count,32,1000000);
     const roundTrips=integer(args.repeats,1,1024);
     const archives=inputs(args.slugs?.split(",") || []);
+    const compile=integer(args.compile,0,100000);
+    const checkCodegen=args["check-codegen"];
+    if (checkCodegen && !(compile && args.against)) throw Error("--check-codegen requires --compile and --against");
+    if (compile && !archives.length) throw Error("--compile requires --slugs");
     if (args.pack && !archives.length) throw Error("--pack requires --slugs");
     const pack=args.pack && {path:resolve(args.pack),sha256:sha256(readFileSync(args.pack))};
     const table=args.table && {path:resolve(args.table),sha256:sha256(readFileSync(args.table))};
@@ -286,7 +341,7 @@ function compare() {
         }));
         assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers","atomics","fields","formatting"]);
         const fixture=join(dir,"inputs.json");
-        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack,table}));
+        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack,table,compile,checkCodegen}));
         let workload;
         for(let i=0;i<rounds;i++) {
             for(const variant of (i%2 ? [...variants].reverse() : variants)) {
@@ -302,7 +357,7 @@ function compare() {
             }
         }
         const settings={node:process.versions.node,v8:process.versions.v8,platform:process.platform,arch:process.arch,
-            jdk,rounds,count,roundTrips,probe:sha256(readFileSync(probe)),reference,workload,bridge,pack,table,
+            jdk,rounds,count,roundTrips,compile,checkCodegen,probe:sha256(readFileSync(probe)),reference,workload,bridge,pack,table,
             archives:archives.map(({slug,jars})=>({slug,sha256:jars.map(j=>j.sha256)}))};
         for(const variant of variants) {
             variant.median=summarize(variant.samples);

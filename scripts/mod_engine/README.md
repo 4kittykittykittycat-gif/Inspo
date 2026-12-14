@@ -113,6 +113,10 @@ The browser check uses a fresh temporary profile, installs the requested JARs in
 
 ## Compare translator builds
 
+With a locked `--slugs` list, add `--compile 8192` to compile an evenly spaced sample of methods with bytecode. The sample records the input digest, method count, bytes and exception handlers. It does not initialize the classes or execute the generated functions. The `compileCpuMs` and `compileMs` metrics cover compilation only. The `compile_heapUsed` delta includes live wrappers and their captured state.
+
+For a refactor that should leave code generation identical, add `--check-codegen --rounds 1` with `--against` and `--compile`. This replaces compilation timing with a comparison of the JavaScript factory counts and SHA-256 digests across builds. It includes function parameters and hoisted constant references. An input limit above the number of available methods selects them all. This comparison complements the live checks and JDK differential suite.
+
 The field workload reads and writes an inherited field through eight concrete types that also hide it. The checksum includes both the base and hidden values. Run `node --test scripts/mod_engine/field_slots.test.mjs` for duplicate descriptors, Mixin targets, alias changes and cache limits.
 
 The formatting workload combines member names and JVM descriptors with `String.format`. It also exercises argument reuse, padding, numbers, escapes and newlines. Run `node --test scripts/mod_engine/translator_text.test.mjs` for malformed formats, live array changes during conversion, sink ordering and batched name mappings.
