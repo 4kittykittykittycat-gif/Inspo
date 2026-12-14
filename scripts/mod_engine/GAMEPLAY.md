@@ -74,6 +74,25 @@ Pass a JSON array with `--pairs FILE`. For a diagonal pair, supply the two boole
 
 The driver places both blocks in survival, checks item costs, reads the client block states and asks the server for each property separately. Toggle cases require a second click to restore both blocks. Removing the near block must leave the far block disconnected. Inspect the joined and separated frames for geometry. Unrelated properties and missing fields never stand in for a false value.
 
+### Sitting and moving containers
+
+Pass `--handling FILE` with a JSON array. Each case supplies a block and either the expected vehicle ID or a unique item stack to move. For example, with Sit, Carry On and Ecologics, save this as `build/relocate.json`.
+
+```json
+[
+    {"block":"ecologics:azalea_slab","vehicle":"sit:entity_sit"},
+    {"block":"minecraft:barrel","item":"minecraft:amethyst_shard","count":7}
+]
+```
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/objects --build objects-1 \
+  --name objects --slugs bl4cks-sit,carry-on,ecologics --item minecraft:stick \
+  --handling build/relocate.json --frame-capture --registry-check
+```
+
+In survival the player targets the top face with empty hands. A seat check requires the expected client vehicle at the seat, its UUID on the server, a third-person view and removal of the vehicle after dismount. For a container, the driver supplies only the starting block and stack. It uses Shift and right click for pickup, then places the object on the opposite side. It checks for an empty source, exact item counts in the destination and absence of duplicate items on the player. It repeats these checks after a save and rejoin. Review the pictures to verify the carried object and sitting pose.
+
 ### Command-driven redstone
 
 Use `--signals FILE` to test a command that changes a sensor's output. The driver sets up a sensor and an adjacent lamp on the test platform. It never sets the output property or lamp state. Every step requires a fresh exact reply, a separate query, matching properties on both sides and a crosshair hit on the sensor. Adjacent steps must change the query response, output and lamp state. With `reopen`, the query and both block checks run a second time after a save and reload, without repeating the command.
@@ -350,7 +369,7 @@ The player travels in spectator mode after the visits. The driver waits for the 
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, armor, stations, item uses, crops, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, armor, display, pairs, signals, handling, stations, item uses, crops, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 
