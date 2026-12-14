@@ -156,8 +156,12 @@ final class WebGpuTextureView extends BaseGpuTextureView {
 final class WebGpuBuffer extends BaseGpuBuffer {
 	private static final Runnable NOOP = () -> {};
 	private static final int MAP_SCRATCH_MAX = 262_144;
+	private static final int DIRTY_MAX_RANGES = 4;
+	private static final int DIRTY_MERGE_GAP = 1024;
 	private static long mapScratchPtr;
 	private static int mapScratchCap;
+	private static ByteBuffer mapScratchView;
+	private static int mapScratchViewLen;
 	private static boolean mapScratchInUse;
 
 	static void releaseMapScratch() {
@@ -165,6 +169,8 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 			org.lwjgl.system.MemoryUtil.nmemFree(mapScratchPtr);
 			mapScratchPtr = 0L;
 			mapScratchCap = 0;
+			mapScratchView = null;
+			mapScratchViewLen = 0;
 		}
 	}
 
@@ -176,9 +182,23 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 			int cap = Math.max(4096, Math.min(MAP_SCRATCH_MAX, (len + 4095) & ~4095));
 			mapScratchPtr = org.lwjgl.system.MemoryUtil.nmemAlloc(cap);
 			mapScratchCap = cap;
+			mapScratchView = null;
+			mapScratchViewLen = 0;
 		}
 		mapScratchInUse = true;
 		return mapScratchPtr;
+	}
+
+	private static ByteBuffer acquireMapScratchView(long scratch, int len) {
+		ByteBuffer v = mapScratchView;
+		if (v != null && mapScratchViewLen == len && scratch == mapScratchPtr) {
+			v.clear().order(java.nio.ByteOrder.LITTLE_ENDIAN);
+			return v;
+		}
+		v = org.lwjgl.system.MemoryUtil.memByteBuffer(scratch, len);
+		mapScratchView = v;
+		mapScratchViewLen = len;
+		return v;
 	}
 
 	private static final class ScratchUnmap implements Runnable {
@@ -234,7 +254,7 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 				holdsCachedView = false;
 				cachedMapInUse = false;
 			}
-			if (!closed) {
+			if (!closed && mode != 0) {
 				if (mode == 1) {
 					WebGpuDevice.finishMapWrite(WebGpuBuffer.this, start, end, stage);
 				} else if (mode == 2) {
@@ -256,6 +276,8 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 	long cpu;
 	int dirtyLo = Integer.MAX_VALUE;
 	int dirtyHi;
+	int dirtyCount;
+	private int @Nullable [] dirtyRanges;
 	boolean dirtyQueued;
 	int lastReadFrame = -1;
 	int stagedFrame = -1;
@@ -286,26 +308,182 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 	}
 
 	boolean isDirty() {
-		return dirtyLo < dirtyHi;
+		return dirtyCount > 0 || dirtyLo < dirtyHi;
+	}
+
+	void clearDirty() {
+		dirtyLo = Integer.MAX_VALUE;
+		dirtyHi = 0;
+		dirtyCount = 0;
+	}
+
+	private static final int[] DIRTY_MERGE_SCRATCH = new int[(DIRTY_MAX_RANGES + 1) * 2];
+
+	void markDirtyRange(int start, int end) {
+		if (end <= start) {
+			return;
+		}
+		if (dirtyCount == 0) {
+			dirtyLo = start;
+			dirtyHi = end;
+			dirtyCount = 1;
+			return;
+		}
+		if (dirtyCount == 1) {
+			if (start <= dirtyHi + DIRTY_MERGE_GAP && end >= dirtyLo - DIRTY_MERGE_GAP) {
+				if (start < dirtyLo) {
+					dirtyLo = start;
+				}
+				if (end > dirtyHi) {
+					dirtyHi = end;
+				}
+				return;
+			}
+			int[] r = dirtyRanges;
+			if (r == null) {
+				r = new int[DIRTY_MAX_RANGES * 2];
+				dirtyRanges = r;
+			}
+			if (start < dirtyLo) {
+				r[0] = start;
+				r[1] = end;
+				r[2] = dirtyLo;
+				r[3] = dirtyHi;
+				dirtyLo = start;
+			} else {
+				r[0] = dirtyLo;
+				r[1] = dirtyHi;
+				r[2] = start;
+				r[3] = end;
+				dirtyHi = end;
+			}
+			dirtyCount = 2;
+			return;
+		}
+		int[] r = dirtyRanges;
+		int[] tmp = DIRTY_MERGE_SCRATCH;
+		int count = dirtyCount;
+		int lo = start;
+		int hi = end;
+		int out = 0;
+		boolean inserted = false;
+		for (int i = 0; i < count; i++) {
+			int rLo = r[i << 1];
+			int rHi = r[(i << 1) + 1];
+			if (rHi + DIRTY_MERGE_GAP < lo) {
+				tmp[out << 1] = rLo;
+				tmp[(out << 1) + 1] = rHi;
+				out++;
+			} else if (hi + DIRTY_MERGE_GAP < rLo) {
+				if (!inserted) {
+					tmp[out << 1] = lo;
+					tmp[(out << 1) + 1] = hi;
+					out++;
+					inserted = true;
+				}
+				tmp[out << 1] = rLo;
+				tmp[(out << 1) + 1] = rHi;
+				out++;
+			} else {
+				if (rLo < lo) {
+					lo = rLo;
+				}
+				if (rHi > hi) {
+					hi = rHi;
+				}
+			}
+		}
+		if (!inserted) {
+			tmp[out << 1] = lo;
+			tmp[(out << 1) + 1] = hi;
+			out++;
+		}
+		while (out > DIRTY_MAX_RANGES) {
+			int bestIdx = 0;
+			int bestGap = tmp[2] - tmp[1];
+			for (int i = 1; i < out - 1; i++) {
+				int g = tmp[(i + 1) << 1] - tmp[(i << 1) + 1];
+				if (g < bestGap) {
+					bestGap = g;
+					bestIdx = i;
+				}
+			}
+			tmp[(bestIdx << 1) + 1] = tmp[((bestIdx + 1) << 1) + 1];
+			for (int i = bestIdx + 1; i < out - 1; i++) {
+				tmp[i << 1] = tmp[(i + 1) << 1];
+				tmp[(i << 1) + 1] = tmp[((i + 1) << 1) + 1];
+			}
+			out--;
+		}
+		if (out == 1) {
+			dirtyLo = tmp[0];
+			dirtyHi = tmp[1];
+			dirtyCount = 1;
+			return;
+		}
+		System.arraycopy(tmp, 0, r, 0, out << 1);
+		dirtyCount = out;
+		dirtyLo = tmp[0];
+		dirtyHi = tmp[((out - 1) << 1) + 1];
 	}
 
 	boolean overlapsDirty(int start, int end) {
-		return dirtyLo < dirtyHi && start < dirtyHi && end > dirtyLo;
+		int count = dirtyCount;
+		if (count <= 0) {
+			return dirtyLo < dirtyHi && start < dirtyHi && end > dirtyLo;
+		}
+		if (start >= dirtyHi || end <= dirtyLo) {
+			return false;
+		}
+		if (count == 1) {
+			return true;
+		}
+		int[] r = dirtyRanges;
+		for (int i = 0; i < count; i++) {
+			int rLo = r[i << 1];
+			int rHi = r[(i << 1) + 1];
+			if (start < rHi && end > rLo) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void flushDirtyNow() {
+		int count = dirtyCount;
 		int lo = dirtyLo;
 		int hi = dirtyHi;
 		dirtyLo = Integer.MAX_VALUE;
 		dirtyHi = 0;
-		if (lo >= hi || handle == null) {
+		dirtyCount = 0;
+		if (handle == null) {
 			return;
 		}
-		int len = hi - lo;
-		if (cpu != 0) {
-			WebGpuNatives.writeBufferMem(handle, lo, (int) (cpu + lo), len);
-		} else if (shadow != null) {
-			WebGpuNatives.writeBuffer(handle, lo, WebGpuDevice.toJs(shadow, lo, len));
+		if (count <= 1) {
+			if (lo >= hi) {
+				return;
+			}
+			int len = hi - lo;
+			if (cpu != 0) {
+				WebGpuNatives.writeBufferMem(handle, lo, (int) (cpu + lo), len);
+			} else if (shadow != null) {
+				WebGpuNatives.writeBuffer(handle, lo, WebGpuDevice.toJs(shadow, lo, len));
+			}
+			return;
+		}
+		int[] r = dirtyRanges;
+		for (int i = 0; i < count; i++) {
+			int rLo = r[i << 1];
+			int rHi = r[(i << 1) + 1];
+			int len = rHi - rLo;
+			if (len <= 0) {
+				continue;
+			}
+			if (cpu != 0) {
+				WebGpuNatives.writeBufferMem(handle, rLo, (int) (cpu + rLo), len);
+			} else if (shadow != null) {
+				WebGpuNatives.writeBuffer(handle, rLo, WebGpuDevice.toJs(shadow, rLo, len));
+			}
 		}
 	}
 
@@ -390,8 +568,10 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 	@Override
 	public void close() {
 		if (!closed) {
-			if (dirtyLo < dirtyHi && handle != null) {
+			if (isDirty() && handle != null) {
 				flushDirtyNow();
+			} else {
+				clearDirty();
 			}
 			closed = true;
 			cachedMapSlice = null;
@@ -455,6 +635,11 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 		}
 		if (cpu != 0) {
 			if (handle == null) {
+				boolean canCacheView = !cachedMapInUse;
+				MapUnmap u = canCacheView ? tryAcquireUnmap(0, 0, 0, false, true) : null;
+				if (u != null) {
+					return new GpuBufferSlice.MappedView(cachedSlice(offset, length), acquireCachedCpuView(off, len), u);
+				}
 				return new GpuBufferSlice.MappedView(cachedSlice(offset, length), cpuView(off, len), NOOP);
 			}
 			if (coalesceWrites) {
@@ -491,7 +676,7 @@ final class WebGpuBuffer extends BaseGpuBuffer {
 				SHARED_SCRATCH_UNMAP.reset(this, off, len, scratch);
 				return new GpuBufferSlice.MappedView(
 					cachedSlice(offset, length),
-					org.lwjgl.system.MemoryUtil.memByteBuffer(scratch, len),
+					acquireMapScratchView(scratch, len),
 					SHARED_SCRATCH_UNMAP
 				);
 			}

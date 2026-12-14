@@ -1170,7 +1170,10 @@ public final class WebLodEngine {
 				return;
 			}
 			if (existing.proceduralGridN == 5) {
-				boolean needsUpgrade = (existing.isCompactMip1() && !useCompactMip1)
+				boolean needsUpgrade = existing.isCompactL4()
+					|| existing.isCompactMip3()
+					|| existing.isCompactMip2()
+					|| (existing.isCompactMip1() && !useCompactMip1)
 					|| (existing.isCompactMip1() && includeMat && existing.mip1SolidMat == null);
 				if (!needsUpgrade) {
 					ensureOwnerRegionIfMissing(cx, cz);
@@ -1248,9 +1251,11 @@ public final class WebLodEngine {
 				ensureOwnerRegionIfMissing(cx, cz);
 				return;
 			}
-			// Allow upgrading compact Mip 2 -> compact Mip 1 -> full 3x3 (or adding Atlas mats) if player walked closer
+			// Allow upgrading compact Mip 3/2 -> compact Mip 1 -> full 3x3 (or adding Atlas mats) if player walked closer
 			if (existing.proceduralGridN == 3) {
-				boolean needsUpgrade = (existing.isCompactMip2() && !useCompactMip2)
+				boolean needsUpgrade = existing.isCompactL4()
+					|| existing.isCompactMip3()
+					|| (existing.isCompactMip2() && !useCompactMip2)
 					|| (existing.isCompactMip1() && !useCompactMip2 && !useCompactMip1)
 					|| (existing.isCompactMip1() && useCompactMip1 && includeMat && existing.mip1SolidMat == null);
 				if (!needsUpgrade) {
@@ -1666,6 +1671,9 @@ public final class WebLodEngine {
 			}
 			macroRegionMeshes.clear();
 		}
+		if (mesher != null) {
+			mesher.closeArena();
+		}
 		if (dormantRegionKeys != null) {
 			dormantRegionKeys.clear();
 		}
@@ -1741,6 +1749,9 @@ public final class WebLodEngine {
 					it.next().close();
 				}
 				macroRegionMeshes.clear();
+			}
+			if (mesher != null) {
+				mesher.closeArena();
 			}
 			if (dormantRegionKeys != null) {
 				dormantRegionKeys.clear();
@@ -3029,8 +3040,44 @@ public final class WebLodEngine {
 			int cz = cz0 + dz;
 			for (int dx = 0; dx < WebLodMesher.MACRO_REGION_CHUNKS; dx++) {
 				WebLodChunkData d = chunkCache.get(ChunkPos.pack(cx0 + dx, cz));
-				if (d != null && d.isProcedural) {
-					d.compactToL4IfProcedural();
+				if (d != null && d.hasAnyData) {
+					d.evictLowerMips(4);
+				}
+			}
+		}
+	}
+
+	static int evictMipTierForDistance(final int distChunks, final boolean lowEnd) {
+		// 4+ chunk safety margin past mip exit hysteresis so adjacent nearer regions' 1-cell border
+		// halos never trigger re-materialization thrashing.
+		if (lowEnd) {
+			if (distChunks >= 60) return 4;
+			if (distChunks >= 46) return 3;
+			if (distChunks >= 32) return 2;
+			if (distChunks >= 17) return 1;
+			if (distChunks <= 5) return 0;
+			return -1;
+		}
+		if (distChunks >= 74) return 4;
+		if (distChunks >= 56) return 3;
+		if (distChunks >= 40) return 2;
+		if (distChunks >= 24) return 1;
+		if (distChunks <= 10) return 0;
+		return -1;
+	}
+
+	private static void evictRegionChunkLowerMips(final WebLodMesher.LodRegionMesh reg, final int keepMinMip) {
+		if (keepMinMip < 0 || chunkCache == null || chunkCache.isEmpty()) {
+			return;
+		}
+		final int cx0 = reg.regionX << WebLodMesher.REGION_SHIFT;
+		final int cz0 = reg.regionZ << WebLodMesher.REGION_SHIFT;
+		for (int dz = 0; dz < WebLodMesher.REGION_CHUNKS; dz++) {
+			int cz = cz0 + dz;
+			for (int dx = 0; dx < WebLodMesher.REGION_CHUNKS; dx++) {
+				WebLodChunkData d = chunkCache.get(ChunkPos.pack(cx0 + dx, cz));
+				if (d != null && d.hasAnyData) {
+					d.evictLowerMips(keepMinMip);
 				}
 			}
 		}
@@ -3405,6 +3452,11 @@ public final class WebLodEngine {
 			if (wantMip != reg.builtMipLevel || wantMask != reg.builtVanillaMask || wantWaterMask != reg.builtWaterMask
 				|| wantAtlas != reg.builtTexturedAtlas || atlasVersionStale || shaderStale) {
 				setRegionDirty(reg);
+			} else if (!reg.dirty) {
+				int keepMip = evictMipTierForDistance(distChunks, lowEnd);
+				if (keepMip >= 0 && (keepMip == 0 || keepMip <= wantMip)) {
+					evictRegionChunkLowerMips(reg, keepMip);
+				}
 			}
 		}
 	}
@@ -3645,8 +3697,13 @@ public final class WebLodEngine {
 					storage.markRegionEvicted(evCx, evCz);
 				}
 				removed++;
-			} else if (d.isProcedural && dist > PROCEDURAL_COMPACT_DIST_CHUNKS) {
-				d.compactToL4IfProcedural();
+			} else {
+				int keepMip = evictMipTierForDistance(dist, lowEnd);
+				if (keepMip > 0) {
+					d.evictLowerMips(keepMip);
+				} else if (d.isProcedural && dist > PROCEDURAL_COMPACT_DIST_CHUNKS) {
+					d.compactToL4IfProcedural();
+				}
 			}
 		}
 		// Second pass: prefer evicting procedural placeholders inside evictRadius (cheap to resample, zero disk I/O)

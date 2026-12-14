@@ -466,6 +466,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		String vertexSource;
 		String fragmentSource;
 		final List<int[]> samplers = new ArrayList<>(); // {unit, kind, index_or_loc, glType}
+		int[][] samplerArray = EMPTY_SAMPLERS;
 		final List<FboEntry> fboCache = new ArrayList<>(4);
 		int fboGen = -1;
 		com.mojang.renderpearl.backend.opengl.GlRenderPipeline lastVanillaPipeline;
@@ -778,6 +779,28 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 	private int width = -1;
 	private int height = -1;
 	private int resizeGen;
+	private static final int[][] EMPTY_SAMPLERS = new int[0][];
+	private static int glStateShadowEpoch;
+	private int shadowEpoch = -1;
+	private final int[] shadowTexByUnit = new int[32];
+	private final int[] shadowSampByUnit = new int[32];
+	private int shadowActiveUnit = -1;
+	private boolean terrainConstAttribsValid;
+
+	private void invalidateGlShadow() {
+		this.shadowEpoch = glStateShadowEpoch;
+		Arrays.fill(this.shadowTexByUnit, -1);
+		Arrays.fill(this.shadowSampByUnit, -1);
+		this.shadowActiveUnit = -1;
+		this.terrainConstAttribsValid = false;
+	}
+
+	private void syncGlShadow() {
+		if (this.shadowEpoch != glStateShadowEpoch) {
+			this.invalidateGlShadow();
+		}
+	}
+
 	private final boolean[] flipped = new boolean[ShaderPack.MAX_COLOR_TARGETS];
 	private final int[] scratchColors = new int[8];
 	private final int[] scratchInvalidate = new int[8];
@@ -2793,6 +2816,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 	}
 
 	static void bindUnit0(final int tex) {
+		glStateShadowEpoch++;
 		activeUnit(0);
 		forceBind(tex);
 	}
@@ -2800,6 +2824,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 	// Invalidate GlStateManager's cache so recycled GL IDs never hit stale entries
 	private static void deleteTexture(final int tex) {
 		if (tex != 0) {
+			glStateShadowEpoch++;
 			GlApi.glDeleteTextures(tex);
 			GlStateManager._invalidateDeletedTexture(tex);
 		}
@@ -3384,6 +3409,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		if (unit > 16) {
 			this.log.add(name + ": uses " + unit + " samplers; WebGL2 guarantees 16");
 		}
+		pass.samplerArray = pass.samplers.isEmpty() ? EMPTY_SAMPLERS : pass.samplers.toArray(new int[0][]);
 		return pass;
 	}
 
@@ -4141,6 +4167,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		GlApi.glVertexAttrib4f(2, 1.0F, 1.0F, 1.0F, 1.0F);
 		GlApi.glVertexAttrib4f(3, 0.0F, 0.0F, 1.0F, 0.0F);
 		GlApi.glVertexAttrib4f(4, 240.0F, 240.0F, 0.0F, 1.0F);
+		this.invalidateGlShadow();
 
 		if (mid) {
 			// Deferred already ran before translucents: update depthtex0 with translucents (keeping opaque depth in depthTexOpaque when used)
@@ -4346,6 +4373,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			return;
 		}
 		try {
+			this.invalidateGlShadow();
 			this.disableAllBlend();
 			GlStateManager._disableCull();
 			GlStateManager._disableScissorTest();
@@ -4661,31 +4689,49 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 	}
 
 	private void useWorldProgram(final Pass pass, final boolean keepVanillaSampler) {
+		this.syncGlShadow();
+		// Vanilla draws may change activeTexture among units 0..2 between pipeline binds
+		this.shadowActiveUnit = -1;
 		GlStateManager._glUseProgram(pass.program);
 		if (pass.unboundColorLoc >= 0) {
 			GlApi.glVertexAttrib4f(pass.unboundColorLoc, 1.0F, 1.0F, 1.0F, 1.0F);
+			if (pass.unboundColorLoc >= 4 && pass.unboundColorLoc <= 7) {
+				this.terrainConstAttribsValid = false;
+			}
 		}
 		if (pass.unboundNormalLoc >= 0) {
 			GlApi.glVertexAttrib4f(pass.unboundNormalLoc, 0.0F, 1.0F, 0.0F, 0.0F);
+			if (pass.unboundNormalLoc >= 4 && pass.unboundNormalLoc <= 7) {
+				this.terrainConstAttribsValid = false;
+			}
 		}
-		if (!keepVanillaSampler) {
+		if (!keepVanillaSampler && !this.terrainConstAttribsValid) {
 			// Constant attributes the terrain BLOCK format lacks: up normal, block id 0, midTexCoord, tangent
 			GlApi.glVertexAttrib4f(4, 0.0F, 1.0F, 0.0F, 0.0F);
 			GlApi.glVertexAttrib4f(5, 0.0F, 0.0F, 0.0F, 1.0F);
 			GlApi.glVertexAttrib4f(6, 0.0F, 0.0F, 0.0F, 1.0F);
 			GlApi.glVertexAttrib4f(7, 1.0F, 0.0F, 0.0F, 1.0F);
+			this.terrainConstAttribsValid = true;
 		}
-		for (int i = 0, n = pass.samplers.size(); i < n; i++) {
-			int[] smp = pass.samplers.get(i);
+		boolean switchedUnit = false;
+		int[][] smps = pass.samplerArray;
+		for (int i = 0, n = smps.length; i < n; i++) {
+			int[] smp = smps[i];
 			if (smp[1] == K_ATLAS) {
 				if (keepVanillaSampler || (this.lodDrawActive && this.lodGrainSampler)) {
 					if (this.lodDrawActive && this.lodGrainSampler && smp[0] >= 0) {
 						GlApi.glBindSampler(smp[0], 0);
+						if (smp[0] < 32) {
+							this.shadowSampByUnit[smp[0]] = 0;
+						}
 					}
 					ShaderPacks.atlasSampler = 0;
 				} else if (smp[0] >= 0) {
 					touchedUnits |= 1L << smp[0];
 					GlApi.glBindSampler(smp[0], this.samplerAtlas);
+					if (smp[0] < 32) {
+						this.shadowSampByUnit[smp[0]] = this.samplerAtlas;
+					}
 					ShaderPacks.atlasUnit = smp[0];
 					ShaderPacks.atlasSampler = this.samplerAtlas;
 				}
@@ -4694,7 +4740,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			if (smp[1] == K_LIGHTMAP) {
 				if (smp[0] == pass.fallbackLightUnit && pass.fallbackLightUnit >= 0) {
 					// Emissive pipeline with no Sampler2: bind fullbright white texture
-					this.bindWorldUnit(smp[0], this.whiteTex, this.samplerNearest, false);
+					switchedUnit |= this.bindWorldUnit(smp[0], this.whiteTex, this.samplerNearest, false);
 				}
 				continue;
 			}
@@ -4735,10 +4781,13 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 					samplerObj = this.samplerLinear;
 					break;
 			}
-			this.bindWorldUnit(smp[0], tex, samplerObj, needMips);
+			switchedUnit |= this.bindWorldUnit(smp[0], tex, samplerObj, needMips);
 		}
-		GlStateManager._activeTexture(TEXTURE0);
-		GlApi.glActiveTexture(TEXTURE0);
+		if (switchedUnit) {
+			GlStateManager._activeTexture(TEXTURE0);
+			GlApi.glActiveTexture(TEXTURE0);
+			this.shadowActiveUnit = 0;
+		}
 		int fid = this.worldUniforms.frameId();
 		if (pass.lastUniformFrame != fid) {
 			pass.lastUniformFrame = fid;
@@ -4748,19 +4797,43 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		}
 	}
 
-	private void bindWorldUnit(final int unit, final int tex, final int samplerObj, final boolean generateMips) {
+	private boolean bindWorldUnit(final int unit, final int tex, final int samplerObj, final boolean generateMips) {
 		if (unit < 0) {
-			return;
+			return false;
 		}
-		activeUnit(unit);
-		GlApi.glBindTexture(TEXTURE_2D, tex);
-		if (unit < 12) {
-			GlStateManager._bindTexture(tex);
+		boolean canShadow = unit >= 3 && unit < 32;
+		boolean texDiff = !canShadow || this.shadowTexByUnit[unit] != tex;
+		boolean sampDiff = !canShadow || this.shadowSampByUnit[unit] != samplerObj;
+		if (!texDiff && !sampDiff && !generateMips) {
+			return false;
 		}
-		if (generateMips) {
-			GlApi.glGenerateMipmap(TEXTURE_2D);
+		boolean switched = false;
+		if (texDiff || generateMips) {
+			if (this.shadowActiveUnit != unit) {
+				activeUnit(unit);
+				this.shadowActiveUnit = unit;
+			}
+			switched = unit != 0;
+			if (texDiff) {
+				GlApi.glBindTexture(TEXTURE_2D, tex);
+				if (unit < 12) {
+					GlStateManager._bindTexture(tex);
+				}
+				if (unit < 32) {
+					this.shadowTexByUnit[unit] = tex;
+				}
+			}
+			if (generateMips) {
+				GlApi.glGenerateMipmap(TEXTURE_2D);
+			}
 		}
-		GlApi.glBindSampler(unit, samplerObj);
+		if (sampDiff) {
+			GlApi.glBindSampler(unit, samplerObj);
+			if (unit < 32) {
+				this.shadowSampByUnit[unit] = samplerObj;
+			}
+		}
+		return switched;
 	}
 
 	public boolean beforeTranslucent() {
@@ -4784,6 +4857,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			boolean ours = this.isOurWorldFbo(bound);
 			int ret = ours ? this.savedFbo : bound;
 			try {
+				this.invalidateGlShadow();
 				this.disableAllBlend();
 				GlStateManager._disableCull();
 				GlStateManager._disableScissorTest();
@@ -4825,6 +4899,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		int w = this.worldWidth;
 		int h = this.worldHeight;
 		try {
+			this.invalidateGlShadow();
 			this.disableAllBlend();
 			GlStateManager._disableCull();
 			GlStateManager._disableScissorTest();
@@ -5426,10 +5501,12 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 	}
 
 	private void draw(final Pass p, final int mainColor, final int mainDepth, final ShaderUniforms uniforms, final int vw, final int vh) {
+		this.syncGlShadow();
 		GlStateManager._viewport(0, 0, vw, vh);
 		GlStateManager._glUseProgram(p.program);
-		for (int i = 0, n = p.samplers.size(); i < n; i++) {
-			int[] s = p.samplers.get(i);
+		int[][] smps = p.samplerArray;
+		for (int i = 0, n = smps.length; i < n; i++) {
+			int[] s = smps[i];
 			int unit = s[0];
 			int tex;
 			int samplerObj = this.samplerLinear;
@@ -5494,14 +5571,30 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 					tex = this.blackTex;
 					break;
 			}
-			activeUnit(unit);
-			if (s[1] != K_NONE) {
-				forceBind(tex);
+			boolean inRange = unit >= 0 && unit < 32;
+			boolean texDiff = s[1] != K_NONE && (!inRange || this.shadowTexByUnit[unit] != tex);
+			boolean sampDiff = !inRange || this.shadowSampByUnit[unit] != samplerObj;
+			if (texDiff || mips) {
+				if (this.shadowActiveUnit != unit) {
+					activeUnit(unit);
+					this.shadowActiveUnit = unit;
+				}
+				if (texDiff) {
+					forceBind(tex);
+					if (inRange) {
+						this.shadowTexByUnit[unit] = tex;
+					}
+				}
+				if (mips) {
+					GlApi.glGenerateMipmap(TEXTURE_2D);
+				}
 			}
-			if (mips) {
-				GlApi.glGenerateMipmap(TEXTURE_2D);
+			if (sampDiff) {
+				GlApi.glBindSampler(unit, samplerObj);
+				if (inRange) {
+					this.shadowSampByUnit[unit] = samplerObj;
+				}
 			}
-			GlApi.glBindSampler(unit, samplerObj);
 		}
 		int fid = uniforms.frameId();
 		if (p.lastUniformFrame != fid) {
@@ -5515,6 +5608,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 
 	// Resyncs only vanilla texture units (< 12) tracked by GlStateManager; pack-only units 12..31 are left alone
 	public static void resyncGlState() {
+		glStateShadowEpoch++;
 		GlApi.invalidateDrawStateShadow();
 		GlStateManager._glBindVertexArray(0);
 		long touched = touchedUnits;

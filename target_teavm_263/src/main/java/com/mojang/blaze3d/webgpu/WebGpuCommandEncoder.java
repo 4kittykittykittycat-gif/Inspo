@@ -142,12 +142,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 	}
 
 	void markDirty(WebGpuBuffer buf, int start, int end) {
-		if (start < buf.dirtyLo) {
-			buf.dirtyLo = start;
-		}
-		if (end > buf.dirtyHi) {
-			buf.dirtyHi = end;
-		}
+		buf.markDirtyRange(start, end);
 		if (!buf.dirtyQueued) {
 			buf.dirtyQueued = true;
 			dirtyBuffers.add(buf);
@@ -165,8 +160,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 			if (!b.isClosed() && b.isDirty()) {
 				b.flushDirtyNow();
 			} else {
-				b.dirtyLo = Integer.MAX_VALUE;
-				b.dirtyHi = 0;
+				b.clearDirty();
 			}
 		}
 		dirtyBuffers.clear();
@@ -269,7 +263,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 		WebGpuBuffer blk = transientMemory.allocScratch(len, 4);
 		int dstOff = transientMemory.lastOffset;
 		if (blk.cpu != 0) {
-			MemoryUtil.copyIn(bytes, off, blk.cpu + dstOff, len);
+			WebGpuDevice.copyBytesInFast(bytes, off, blk.cpu + dstOff, len);
 		} else {
 			System.arraycopy(bytes, off, blk.shadow, dstOff, len);
 		}
@@ -296,7 +290,7 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 			if (src.cpu != 0) {
 				MemoryUtil.memCopy(src.cpu + off, dst.cpu + dstOff, len);
 			} else {
-				MemoryUtil.copyIn(src.shadow, off, dst.cpu + dstOff, len);
+				WebGpuDevice.copyBytesInFast(src.shadow, off, dst.cpu + dstOff, len);
 			}
 			if (padded > len) {
 				MemoryUtil.memSet(dst.cpu + dstOff + len, 0, padded - len);
@@ -654,12 +648,20 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 			}
 			if (dst.cpu != 0) {
 				long dstBase = dst.cpu + dstOff;
-				for (int row = 0; row < h; row++) {
-					MemoryUtil.copyIn(arr, arrOff + row * rowBytes, dstBase + (long) row * paddedRow, rowBytes);
+				if (rowBytes == paddedRow) {
+					WebGpuDevice.copyBytesInFast(arr, arrOff, dstBase, totalBytes);
+				} else {
+					for (int row = 0; row < h; row++) {
+						WebGpuDevice.copyBytesInFast(arr, arrOff + row * rowBytes, dstBase + (long) row * paddedRow, rowBytes);
+					}
 				}
 			} else {
-				for (int row = 0; row < h; row++) {
-					System.arraycopy(arr, arrOff + row * rowBytes, dst.shadow, dstOff + row * paddedRow, rowBytes);
+				if (rowBytes == paddedRow) {
+					System.arraycopy(arr, arrOff, dst.shadow, dstOff, totalBytes);
+				} else {
+					for (int row = 0; row < h; row++) {
+						System.arraycopy(arr, arrOff + row * rowBytes, dst.shadow, dstOff + row * paddedRow, rowBytes);
+					}
 				}
 			}
 		}
@@ -697,12 +699,20 @@ final class WebGpuCommandEncoder implements CommandEncoderBackend {
 			int srcBase = base + (sourceY * sourceWidth + sourceX) * bpp;
 			if (dst.cpu != 0) {
 				long dstBase = dst.cpu + dstOff;
-				for (int row = 0; row < copyHeight; row++) {
-					MemoryUtil.copyIn(src.shadow, srcBase + row * srcStride, dstBase + (long) row * paddedRow, rowBytes);
+				if (sourceX == 0 && srcStride == paddedRow && srcStride == rowBytes) {
+					WebGpuDevice.copyBytesInFast(src.shadow, srcBase, dstBase, totalBytes);
+				} else {
+					for (int row = 0; row < copyHeight; row++) {
+						WebGpuDevice.copyBytesInFast(src.shadow, srcBase + row * srcStride, dstBase + (long) row * paddedRow, rowBytes);
+					}
 				}
 			} else {
-				for (int row = 0; row < copyHeight; row++) {
-					System.arraycopy(src.shadow, srcBase + row * srcStride, dst.shadow, dstOff + row * paddedRow, rowBytes);
+				if (sourceX == 0 && srcStride == paddedRow && srcStride == rowBytes) {
+					System.arraycopy(src.shadow, srcBase, dst.shadow, dstOff, totalBytes);
+				} else {
+					for (int row = 0; row < copyHeight; row++) {
+						System.arraycopy(src.shadow, srcBase + row * srcStride, dst.shadow, dstOff + row * paddedRow, rowBytes);
+					}
 				}
 			}
 		}
@@ -924,28 +934,67 @@ final class WebGpuTransientMemory implements TransientMemory {
 	private int lastSlot;
 	private int lastBlockIndex;
 
-	private final class MappedClose implements Runnable {
-		private final WebGpuBuffer block;
-		private final int offset;
-		private final int len;
-		private final int slotIndex;
-		private final int blockIndex;
+	private static final int MAPPED_CLOSE_POOL_SIZE = 4;
+	private final MappedClose[] closePool = new MappedClose[MAPPED_CLOSE_POOL_SIZE];
 
-		MappedClose(WebGpuBuffer block, int offset, int len, int slotIndex, int blockIndex) {
+	private final class MappedClose implements Runnable {
+		private WebGpuBuffer block;
+		private int offset;
+		private int len;
+		private int slotIndex;
+		private int blockIndex;
+		private boolean inUse;
+
+		MappedClose(WebGpuBuffer block, int offset, int len, int slotIndex, int blockIndex, boolean pooled) {
 			this.block = block;
 			this.offset = offset;
 			this.len = len;
 			this.slotIndex = slotIndex;
 			this.blockIndex = blockIndex;
+			this.inUse = pooled;
+		}
+
+		void reset(WebGpuBuffer block, int offset, int len, int slotIndex, int blockIndex) {
+			this.block = block;
+			this.offset = offset;
+			this.len = len;
+			this.slotIndex = slotIndex;
+			this.blockIndex = blockIndex;
+			this.inUse = true;
 		}
 
 		@Override
 		public void run() {
-			Slot s = slots[slotIndex];
-			if (blockIndex < s.blocks.size() && s.blocks.get(blockIndex) == block && offset < s.flushedOffsets[blockIndex]) {
-				flushRange(block, offset, align(len, 4));
+			WebGpuBuffer blk = this.block;
+			int off = this.offset;
+			int l = this.len;
+			int sIdx = this.slotIndex;
+			int bIdx = this.blockIndex;
+			this.block = null;
+			this.inUse = false;
+			if (blk != null) {
+				Slot s = slots[sIdx];
+				if (bIdx < s.blocks.size() && s.blocks.get(bIdx) == blk && off < s.flushedOffsets[bIdx]) {
+					flushRange(blk, off, align(l, 4));
+				}
 			}
 		}
+	}
+
+	private MappedClose acquireMappedClose(WebGpuBuffer block, int offset, int len, int slotIndex, int blockIndex) {
+		for (int i = 0; i < MAPPED_CLOSE_POOL_SIZE; i++) {
+			MappedClose c = closePool[i];
+			if (c == null) {
+				c = new MappedClose(block, offset, len, slotIndex, blockIndex, true);
+				closePool[i] = c;
+				return c;
+			}
+			if (!c.inUse) {
+				c.reset(block, offset, len, slotIndex, blockIndex);
+				return c;
+			}
+		}
+		return new MappedClose(block, offset, len, slotIndex, blockIndex, false);
 	}
 
 	WebGpuTransientMemory(WebGpuDevice device) {
@@ -1101,7 +1150,7 @@ final class WebGpuTransientMemory implements TransientMemory {
 		if (b.hasArray()) {
 			int arrOff = b.arrayOffset() + b.position();
 			if (blk.cpu != 0) {
-				MemoryUtil.copyIn(b.array(), arrOff, blk.cpu + dstOff, n);
+				WebGpuDevice.copyBytesInFast(b.array(), arrOff, blk.cpu + dstOff, n);
 			} else {
 				System.arraycopy(b.array(), arrOff, blk.shadow, dstOff, n);
 			}
@@ -1123,7 +1172,7 @@ final class WebGpuTransientMemory implements TransientMemory {
 		int blockIdx = lastBlockIndex;
 		int len = (int) size;
 		ByteBuffer view = cpuView(blk, off, len);
-		return new GpuBufferSlice.MappedView(new GpuBufferSlice(blk, off, size), view, new MappedClose(blk, off, len, slotIdx, blockIdx));
+		return new GpuBufferSlice.MappedView(new GpuBufferSlice(blk, off, size), view, acquireMappedClose(blk, off, len, slotIdx, blockIdx));
 	}
 
 	@Override
