@@ -308,6 +308,44 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/workstations --b
 
 The test supplies experience and the input stacks. It places every station in survival, opens each with an empty hand and clicks to move the inputs. Closed menus must leave the items in the block entity. The server's block data and player inventory are checked before and after rejoining. The reopened menu must show the same input stacks, counts and damage. A repair preview must reduce damage. The player takes the result where specified and withdraws the original stacks elsewhere. This requires an empty menu, no retained input in the server's block data and exact counts in separate inventory slots. Check the screenshots for the visible items above each station and any missing textures.
 
+### Workstations with visitors
+
+Use an `activity` in place of a fixed output when a visitor processes a stored payment. The driver saves and restores the station before adding any visitors. A breeding test starts with three items, requires two adults and one baby with distinct UUIDs, and withdraws exactly one remaining item. An exchange starts with one item, which must disappear. Only a distinct output slot with a single allowed payout qualifies. Both tests compare the menu, server inventory and block data before the player retrieves the result.
+
+For the feeding and bartering cases, read the reward bounds from the matching local game archive before play. The book entry produces an enchanted book.
+
+```sh
+python3 - <<'PY'
+import json, os, zipfile
+with zipfile.ZipFile(os.environ["MC_JAR"]) as jar:
+    pool = json.loads(jar.read("data/minecraft/loot_table/gameplay/piglin_bartering.json"))["pools"][0]
+rewards = {}
+for entry in pool["entries"]:
+    name = entry["name"]
+    if name == "minecraft:book":
+        name = "minecraft:enchanted_book"
+    size = entry.get("modifier", {}).get("count", 1)
+    if isinstance(size, int):
+        size = {"min": size, "max": size}
+    reward = dict(id=name, min=size["min"], max=size["max"])
+    assert name not in rewards or rewards[name] == reward
+    rewards[name] = reward
+cases = [
+    dict(block="animal_feeding_trough:feeding_trough", screen="FeedingTroughScreen",
+         inputs=[dict(index=0, item="minecraft:wheat", count=3)],
+         activity=dict(kind="breed", entity="minecraft:cow")),
+    dict(block="barteringstation:bartering_station", screen="BarteringStationScreen",
+         inputs=[dict(index=0, item="minecraft:gold_ingot")],
+         activity=dict(kind="exchange", entity="minecraft:piglin", rewards=list(rewards.values())))
+]
+with open("build/visitors.json", "w") as out:
+    json.dump(cases, out, indent=2)
+PY
+node scripts/mod_engine/live_check.mjs --url "$url" --name industry --out build/industry --build industry-1 \
+  --slugs animal_feeding_trough,bartering-station,puzzles-lib,forge-config-api-port,fabric-api \
+  --frame-capture --registry-check --superflat --item minecraft:stick --stations build/visitors.json
+```
+
 ### Survival armor
 
 Pass a list of one to four pieces to `--armor`. Each slot can appear once. This check expects each item to add at least one displayed point of armor. Use a fresh survival character. With `"crafted":true`, the input must come from a unique successful `--recipes` result in the player's main inventory. Otherwise setup supplies one piece in a hotbar slot. No command writes to a worn slot.

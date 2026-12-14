@@ -2,6 +2,7 @@ import {blockData} from "./face_storage.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {reopenWorld} from "./storage.mjs";
+import {activityOutput,confirmPayout,readActivity,runActivity} from "./station_activity.mjs";
 import {placementProbe} from "./travel.mjs";
 import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
 
@@ -9,7 +10,7 @@ const id=s=>typeof s==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s);
 const slot=s=>Number.isInteger(s) && s>=0 && s<256;
 export function readStations(list) {
     if (!Array.isArray(list) || !list.length || list.length>4) throw Error("Expected 1 to 4 stations");
-    return list.map(({block,item:source=block,screen,inputs,result,...rest})=>{
+    return list.map(({block,item:source=block,screen,inputs,result,activity,...rest})=>{
         if (!id(block) || !id(source) || typeof screen!=="string" || !/^[\w$]+$/.test(screen) ||
                 !Array.isArray(inputs) || !inputs.length || inputs.length>5 || Object.keys(rest).length)
             throw Error("Invalid station");
@@ -26,6 +27,10 @@ export function readStations(list) {
         });
         const station={block,screen,inputs:stacks};
         if (source!==block) station.item=source;
+        if (activity!==undefined) {
+            if (result!==undefined || !activity) throw Error("A station activity needs its own result");
+            station.activity=readActivity(activity,stacks);
+        }
         if (result===undefined) return station;
         const {index,item,count=1,repair=false,...extra}=result;
         if (!slot(index) || seen.has(index) || !id(item) || !Number.isInteger(count) || count<1 ||
@@ -225,7 +230,17 @@ export async function runStations(driver,cases,report) {
         s.restored=await contents(s);
         if (JSON.stringify(s.loaded)!==JSON.stringify(s.restored)) throw Error("Changed contents in "+s.block);
         await shot(prefix+"-restored");
-        const output=s.result?s.restored.filter(stack=>stack.index===s.result.index):s.restored;
+        let output=s.result?s.restored.filter(stack=>stack.index===s.result.index):s.restored;
+        if (s.activity) {
+            await close();
+            await runActivity(driver,report.platform,s,prefix);
+            s.processed=await open(s);
+            const expected=JSON.stringify({activity:s.activity,inputs:s.inputs});
+            output=s.payout=await waitEv("("+activityOutput+")("+slots+","+expected+")",
+                30000,"station output after "+s.activity.kind);
+            await confirmPayout(driver,s,output);
+            await shot(prefix+"-payout");
+        }
         if (!output.length) throw Error("No restored output in "+s.block);
         s.transfers=[];
         for (const stack of output) await withdrawStation(driver,slots,stack,s.transfers);
@@ -244,5 +259,7 @@ export async function runStations(driver,cases,report) {
         }
         s.empty=await blockData(driver,s.at);
         if (s.inputs.some(input=>stationInWorld(s.empty,[input]))) throw Error("Station retained an input");
+        if (s.activity && await count("block "+s.at.join(" ")+" container.* *")!==0)
+            throw Error("Station retained part of the payout");
     }
 }

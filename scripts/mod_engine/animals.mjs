@@ -19,7 +19,7 @@ export function readEntities(data) {
 
 // This observation runs in Chromium. Use the live render list and registry,
 // without spawning, ticking or moving any entity in the runtime.
-export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime) {
+export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false) {
     const mc="net/minecraft/client/Minecraft", entity="net/minecraft/world/entity/";
     const render="net/minecraft/client/renderer/entity/";
     const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
@@ -48,12 +48,14 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
             call(hit,"getEntity","()L"+entity+"Entity;");
         const uuid=String(call(mob,"getStringUUID","()Ljava/lang/String;"));
         found.push({id,uuid,position:pos,height:call(mob,"getBbHeight","()F"),
+            ...(group ? {baby:!!call(mob,"isBaby","()Z")} : {}),
             ticks:r.getField(mob,entity+"Entity","tickCount","I"),walk:call(walk,"position","()F"),
             health:call(mob,"getHealth","()F"),invisible:!!call(mob,"isInvisible","()Z"),
             alive:!!call(mob,"isAlive","()Z"),name,entity:r._getClassName(mob),
             renderer:renderer && r._getClassName(renderer),
             targeted:!!target && uuid===String(call(target,"getStringUUID","()Ljava/lang/String;"))});
     }
+    if (group) return found;
     if (found.length>1) throw Error("Ambiguous spawn in pen for "+id);
     return found[0] || null;
 }
