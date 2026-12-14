@@ -110,19 +110,22 @@ function auditReview(reports,review,row,manifest) {
         }
     }
     const file = input.versions.map(v=>files[v]).find(f=>f.projectId === row.project);
-    if (review.methods) {
-        const {methods} = review;
-        const prefix = review.evidence.replace(/\.json$/,"") + "-join";
+    for (const [side,methods,enabled,info] of [
+        ["join",review.methods,run.check.profileJoin,run.joinProfile],
+        ["server",review.serverMethods,run.check.profileServer,run.serverProfile]
+    ]) {
+        if (methods===undefined) continue;
+        const prefix = review.evidence.replace(/\.json$/,"") + "-"+side;
         const path = prefix + ".cpuprofile";
         const names = reports.get(prefix + "-methods.json");
-        if (!run.archives || !run.check.profileJoin || !run.joinProfile || !Object.hasOwn(manifest,path) ||
+        if (!run.archives || !enabled || !info || !Object.hasOwn(manifest,path) ||
                 !names || !Array.isArray(methods) || !methods.length || new Set(methods).size !== methods.length ||
                 methods.some(m=>typeof m!=="string" || !m.trim()))
-            throw Error("Missing join profile evidence for " + slug);
+            throw Error("Missing "+side+" profile evidence for " + slug);
         if (!profiles.has(path)) {
             const profile = read(path);
-            if (profile.samples.length !== run.joinProfile.samples ||
-                    Object.keys(names).length !== run.joinProfile.translatedMethods)
+            if (profile.samples.length !== info.samples ||
+                    Object.keys(names).length !== info.translatedMethods)
                 throw Error("Profile metadata changed for " + slug);
             profiles.set(path,sampledMethods(profile,names));
         }
@@ -176,7 +179,7 @@ if (args.reviews) {
         }
         if (reports) auditReview(reports,review,row,reviews.files);
         row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports,
-            modules:review.modules,methods:review.methods};
+            modules:review.modules,methods:review.methods,serverMethods:review.serverMethods};
         const values = stages.map(k => row[k]);
         if (row.plan === "failed" || row.smoke === "failed" || values.includes("failed")) row.status = "failed";
         else if (values.includes("blocked")) row.status = "blocked";

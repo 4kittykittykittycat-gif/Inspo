@@ -139,6 +139,18 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     assert.throws(audit,/Missing join profile/);
     attach("build/pack-join-methods.json",{jvm__1:"example/Helper.apply",jvm__2:"example/Helper.reset"});
     assert.equal(audit().summary.verified,1);
+    claim.serverMethods = ["example/Loader.reload"];
+    assert.throws(audit,/Missing server profile/);
+    const both = {...profiled,check:{...profiled.check,profileServer:true},serverProfile:{samples:1,translatedMethods:1}};
+    attach(path,both);
+    assert.throws(audit,/Missing server profile/);
+    attach("build/pack-server.cpuprofile",profile);
+    attach("build/pack-server-methods.json",{jvm__1:"example/Loader.reload"});
+    assert.equal(audit().summary.verified,1);
+    claim.serverMethods = ["example/Helper.apply"];
+    assert.throws(audit,/Method absent/);
+    delete claim.serverMethods;
+    attach(path,profiled);
     claim.methods.push("example/Helper.reset");
     assert.throws(audit,/Method absent/);
     attach(raw,{...profile,samples:[1,1]});

@@ -31,7 +31,31 @@ test("registry probe reads numeric order in a game context and checks the revers
     const report=compareRegistries(keys,read());
     assert.equal(report.matched,true);
     assert.equal(report.registries.ITEM.clientHash,report.registries.ITEM.serverHash);
+    const inspect=()=>runInNewContext("("+registryKeys+")(r,['example:moss'])",{r});
+    const changed=[...keys.BLOCK,"other:example/moss"];
+    const original=r.getStatic;
+    r.getStatic=(owner,key,desc)=>key==="BLOCK"?changed:original(owner,key,desc);
+    r.isInstanceOf=(v,type)=>v==="example:moss" && type==="net/minecraft/world/item/BlockItem";
+    r.getField=(v,type,name,desc)=>{
+        assert.equal(name,"block");
+        assert.equal(desc,"Lnet/minecraft/world/level/block/Block;");
+        return v;
+    };
     const invoke=r.invokeVirtual;
+    r.invokeVirtual=(obj,key,...rest)=>key==="getBlock"?changed[2]:invoke(obj,key,...rest);
+    const client=inspect();
+    assert.deepEqual(JSON.parse(JSON.stringify(client.bindings)),[{item:"example:moss",field:"example:moss",
+        getter:"other:example/moss",related:changed.slice(1)}]);
+    assert.ok(compareRegistries(client,inspect()).matched);
+    r.getField=()=>changed[2];
+    const comparison=compareRegistries(client,inspect());
+    assert.equal(comparison.matched,false);
+    assert.equal(comparison.registries.BLOCK.mismatches,0);
+    assert.equal(comparison.bindings.server[0].field,changed[2]);
+    r.getField=()=>"missing:block";
+    assert.throws(inspect,/Unregistered block/);
+    r.isInstanceOf=()=>false;
+    assert.throws(inspect,/Expected BlockItem/);
     r.invokeVirtual=(obj,key,...rest)=>key==="getId"?1:invoke(obj,key,...rest);
     assert.throws(read,/No reversible ITEM/);
 });

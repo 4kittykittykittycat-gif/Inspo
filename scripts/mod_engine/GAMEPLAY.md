@@ -39,6 +39,8 @@ For a slow client initializer, add `--profile-startup`. The driver records a V8 
 
 Use `--profile-join` to include client work like ingredient and recipe registration that happens after the title screen. This captures a separate `-join.cpuprofile` from the Create World click until the player appears in the world or the check fails. You can enable both profiles on the same run.
 
+Use `--profile-server` for the integrated server during that same interval. It can run alongside the client profile. The driver locates the live server VM, samples it and looks up the method labels in that worker. Profiles and labels from different VMs are independent. For a review with a `serverMethods` list, include both the `-server.cpuprofile` and `-server-methods.json` digests. The auditor rejects a method seen only on the client. The samples can establish that a library ran during a feature test. The feature still needs separate gameplay evidence.
+
 The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.
 
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.
@@ -142,6 +144,8 @@ The driver prepares floors and gives the player the blocks and experience. It pl
 ### Workstation persistence
 
 For up to four workstations, pass `--stations build/stations.json` with the blocks, expected screen classes, input slots and optional output. The screen index includes result slots. Use survival items that are absent at the start. These cases use one save and reload for all four stations.
+
+Use `--registry-check` with the stations to record the block each item points to in both VMs. A mod can change the field or override the getter without adding or renumbering any registry entries. The client and server must agree on both readings and the set of related names. The 1.6 observer logs `WEBCRAFT_TAGS` with the Fabric event side and whether the registry argument is present, and `WEBCRAFT_SERVER` for startup events.
 
 ```json
 [

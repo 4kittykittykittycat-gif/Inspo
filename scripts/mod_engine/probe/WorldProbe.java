@@ -1,7 +1,9 @@
 package webcraft.test;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
@@ -20,6 +22,10 @@ import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 public final class WorldProbe implements ModInitializer {
     @Override
     public void onInitialize() {
+        CommonLifecycleEvents.TAGS_LOADED.register((registries, client) ->
+            System.out.println("WEBCRAFT_TAGS " + (client ? "client" : "server") + " " + (registries != null)));
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> System.out.println("WEBCRAFT_SERVER starting"));
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> System.out.println("WEBCRAFT_SERVER started"));
         ServerChunkEvents.CHUNK_GENERATE.register(WorldProbe::generated);
         ServerTickEvents.END_LEVEL_TICK.register(WorldProbe::time);
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {

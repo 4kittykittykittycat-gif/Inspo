@@ -487,6 +487,18 @@ WCP2 keeps the class archive lazy and shares path and constant prefixes. It sepa
 
 In the local-76 join profile, 315 of 11,690 translator samples were in field slot resolution. The cache now looks up owner and field directly, with separate keys for descriptor and receiver. It keeps the 16,384 entry limit and invalidation on field layout changes. The translated Java probe hides an inherited field in eight classes. With 4,096 inputs and 12 passes the median of four paired CPU measurements fell from 6.321 to 4.375 ms. The JDK and both sites returned −302761009. This change alone added 374 bytes to the gzipped translator. The timings do not predict a frame rate.
 
+### Site 31 and workstation diagnosis
+
+Site 31’s Wasm SHA-256 is `e930beb45a5eea59c3fdbfa03b4714719bdeede49fc0d69ec0220bd0f7ccb109`. The new engine archive adds DefaultAttributeMap. All 36,150 previous entries and all 4,710 Mixin entries are unchanged. The staged engine and Mixin packs are 17,777,899 and 1,781,415 bytes. Their decoded files all matched. Direct and fiber comparisons using the staged translator and WCP2 engine pack each matched 4,427 of 4,427 JDK 25 cases with strict checking. The fiber run took 8,749 steps. The composition, translator, WebGPU, SIMD, 61 world checks, 167 Node tests, table, runtime, collection, compiler API and character name checks passed.
+
+In local-78 the integrated server accepted the registry data map reply at 499.9 seconds and progressed to play. Local-73 disconnected there. The new run still needs gameplay checks.
+
+The survival crafting table in local-80 on site 30 returned the expected preview of four oak planks for an oak log. After closing the screen the server said the block was missing a block entity. In local-85 both VMs agreed on the ordered IDs of all 1,293 blocks. All three replacement blocks were present on both sides. The new [binding check](../scripts/mod_engine/GAMEPLAY.md#workstation-persistence) found three different item mappings. The client pointed the crafting table, anvil and enchanting table at the modded variants. The worker used the original blocks. The Nether Chest agreed. No credit. On the JDK and in the JS runtime, Mixin transformation of the same resource reload method emitted the context assignment before the tag notification and removal afterwards. Execution still needs tracing.
+
+On site 30 the seven animals in local-81 were named and alive when the player saved. Both capybaras moved with a measured walk cycle. On rejoin the cow, snake and hedgehog passed the name and UUID checks. The screenshot stream stalled at the hedgehog and the browser stopped responding to the repaint check. The other four rejoin checks are outstanding. No credit.
+
+The 1.6 world observer records Fabric tag and server startup callbacks. The optional server join profile uses the integrated server worker's compiled method labels, independently of the client profile. Fourteen focused tests passed, including rejection of a client-only sample as proof of a server call.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

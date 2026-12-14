@@ -42,6 +42,7 @@ const wheel = args.includes("--wheel");
 if (wheel && !storage) throw Error("--wheel requires --storage");
 const profileStartup = args.includes("--profile-startup");
 const profileJoin = args.includes("--profile-join");
+const profileServer = args.includes("--profile-server");
 const registryCheck = args.includes("--registry-check");
 const frames = args.includes("--frame-capture");
 const worldProbe = opt("world-probe", "");
@@ -162,7 +163,8 @@ result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     wheel:wheel || undefined,faceBlock:faceBlock || undefined,terminal,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
-    profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,registryCheck:registryCheck || undefined,
+    profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
+    profileServer:profileServer || undefined,registryCheck:registryCheck || undefined,
     frames:frames || undefined,uses:uses.length ? uses : undefined,
     crops:crops.length ? crops : undefined,
     armor:armor.length ? armor : undefined,
@@ -175,7 +177,11 @@ const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".l
 let code = 1;
 let closeBrowser;
 let captureFailure;
-let finishProfile;
+const finishProfiles = [];
+async function finishProfiling() {
+	const active=finishProfiles.splice(0);
+	await Promise.all(active.map(finish=>finish()));
+}
 let launchError;
 chrome.once("error", err => { launchError = err; });
 try {
@@ -263,7 +269,8 @@ try {
 	};
 	captureFailure = () => shot("failure");
 	const captureRegistry = async session => {
-		const expression = "("+registryKeys+")(globalThis.__minecraftEngineSite.engine.runtime)";
+		const items = stations.map(s=>s.item ?? s.block);
+		const expression = "("+registryKeys+")(globalThis.__minecraftEngineSite.engine.runtime,"+JSON.stringify(items)+")";
 		const client = await ev(expression);
 		const server = await raw("Runtime.evaluate",{returnByValue:true,expression},session);
 		if (server.exceptionDetails) throw Error("Server registry inspection failed: "+
@@ -391,25 +398,44 @@ try {
 	}
 	// What the game itself notes once Java mods are switched on: the real page starts the mod engine on it.
 	await ev(`localStorage.setItem("minecraft.webmods.hasJavaMods", "1")`);
-	async function startProfile(label) {
-		await send("Profiler.enable");
-		await send("Profiler.setSamplingInterval",{interval:2000});
-		await send("Profiler.start");
-		finishProfile = async () => {
-			finishProfile = null;
-			const {profile} = await send("Profiler.stop");
-			await send("Profiler.disable");
+	async function startProfile(label,session=sessionId) {
+		const request=(method,params)=>raw(method,params,session);
+		await request("Profiler.enable");
+		await request("Profiler.setSamplingInterval",{interval:2000});
+		await request("Profiler.start");
+		finishProfiles.push(async () => {
+			const {profile} = await request("Profiler.stop");
+			await request("Profiler.disable");
 			const base = join(outDir, runName + "-" + label);
 			writeFileSync(base + ".cpuprofile", JSON.stringify(profile));
 			// Keep the original V8 names in the profile. A separate table lets
 			// tools distinguish real Java methods from JS helpers and Wasm.
 			const ids = [...new Set(profile.nodes.map(n=>n.callFrame.functionName).filter(n=>/^jvm__\d+$/.test(n)))];
-			const names = await ev(`Object.fromEntries(${JSON.stringify(ids)}.map(tag=>
-				[tag,globalThis.EaglerJvmTranslator?.compiledMethodName?.(tag)]))`);
+			// Method labels are local to the VM that compiled them. Look them up
+			// in the profiled session, including on the integrated server.
+			const lookup=await request("Runtime.evaluate",{returnByValue:true,
+				expression:`Object.fromEntries(${JSON.stringify(ids)}.map(tag=>
+					[tag,globalThis.EaglerJvmTranslator?.compiledMethodName?.(tag)]))`});
+			if (lookup.exceptionDetails) throw Error("Profile label lookup failed "+lookup.exceptionDetails.text);
+			const names=lookup.result.value;
 			writeFileSync(base + "-methods.json",JSON.stringify(names));
-			result[label==="startup"?"profile":"joinProfile"] = {
+			result[label==="startup"?"profile":label+"Profile"] = {
 				samples:profile.samples.length,translatedMethods:Object.keys(names).length};
-		};
+		});
+	}
+	async function serverForProfile() {
+		for (const session of [...workers.keys()].reverse()) {
+			try {
+				const value=await raw("Runtime.evaluate",{returnByValue:true,
+					expression:"globalThis.__minecraftEngineSite?.side === 'server' && !!globalThis.__minecraftEngineSite.engine?.runtime"},session);
+				if (value.exceptionDetails) throw Error("Server lookup failed "+value.exceptionDetails.text);
+				if (value.result.value===true) return session;
+			} catch (e) {
+				if (!workers.has(session) || /Session with given id not found/.test(e.message)) continue;
+				throw e;
+			}
+		}
+		throw Error("No live integrated server for profiling");
 	}
 	if (profileStartup) await startProfile("startup");
     t = Date.now();
@@ -419,7 +445,7 @@ try {
 		// The port can report a modded GUI as Screen. Check its actual Java
 		// type before sending Escape. Never blindly accept a startup dialog.
 		await waitLog(/ screen=\S+Screen overlay=- | screen=Screen overlay=- /,titleMs,"startup screen");
-		await finishProfile?.();
+		await finishProfiling();
 		const current = `(() => {
 			const r = globalThis.__minecraftEngineSite?.engine?.runtime;
 			if (!r) return null;
@@ -437,7 +463,7 @@ try {
 	}
 	await waitLog(/ screen=TitleScreen overlay=- /, titleMs, "title screen");
 	phase("boot", t);
-	await finishProfile?.();
+	await finishProfiling();
 	// With mods the server's worker is ready a while after the title screen.
 	await waitLog(/worker READY/, Number(process.env.TITLE_MS || 240000), "the server worker");
 	phase("serverReady", t);
@@ -456,6 +482,7 @@ try {
 	if (superflat) await selectSuperflat({click,waitEv,shot},result.superflat={});
 	const worldMark = log.length;
 	if (profileJoin) await startProfile("join");
+	if (profileServer) await startProfile("server",await serverForProfile());
 	await click(275, 719);
 	const inWorld = `(() => { const s = EaglerMods.getState(); return !!(s && s.inWorld && s.player && !(s.screenName || s.screen)); })()`;
 	const worldTimeout = +(process.env.WORLD_MS || 240000);
@@ -474,7 +501,7 @@ try {
 	await waitEv(inWorld, worldTimeout, "in-world", worldMark);
 	phase("enterWorld", t);
 	result.enteredWorld = true;
-	await finishProfile?.();
+	await finishProfiling();
 	await sleep(settle);
 	if (superflat) result.superflat.terrain = checkSuperflat(log.slice(worldMark));
 	await captureLoaders();
@@ -661,7 +688,7 @@ try {
 	code = result.ok ? 0 : 1;
 } catch (e) {
 	result.error = String(e && e.message || e);
-	try { await finishProfile?.(); } catch (err) { result.profileError = String(err); }
+	try { await finishProfiling(); } catch (err) { result.profileError = String(err); }
 	if (captureFailure && !/Timeout in |Chrome connection closed/.test(result.error)) {
 		try { await captureFailure(); } catch (err) { result.captureError = String(err); }
 	}
