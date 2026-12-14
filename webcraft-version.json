@@ -17,7 +17,8 @@
         "Restored old structure paths, grass, iron chains, container items and pot decorations",
         "Fixed Save and Quit when mods restore the Java pause menu",
         "Restored server startup callbacks that let mods register block interactions",
-        "Preserved fractional times when mods open screens or exchange values with the game"
+        "Preserved fractional times when mods open screens or exchange values with the game",
+        "Sped up formatting and Java method lookups during mod loading"
       ]
     },
     {

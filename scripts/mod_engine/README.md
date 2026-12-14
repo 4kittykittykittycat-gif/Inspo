@@ -115,6 +115,8 @@ The browser check uses a fresh temporary profile, installs the requested JARs in
 
 The field workload reads and writes an inherited field through eight concrete types that also hide it. The checksum includes both the base and hidden values. Run `node --test scripts/mod_engine/field_slots.test.mjs` for duplicate descriptors, Mixin targets, alias changes and cache limits.
 
+The formatting workload combines member names and JVM descriptors with `String.format`. It also exercises argument reuse, padding, numbers, escapes and newlines. Run `node --test scripts/mod_engine/translator_text.test.mjs` for malformed formats, live array changes during conversion, sink ordering and batched name mappings.
+
 Stage both sites with the same settings and keep the old site intact. With JDK 25 and Node 22 or newer, run
 
 ```sh
@@ -138,6 +140,6 @@ The optional host scripts run inside the isolated fixture with no browser storag
 
 For an access widener workload, add `--pack build/mod-engine/engine-classes.zip` and select mods that widen game classes. The runner reads the Fabric metadata from each primary archive, loads its declared rules and times one pass over the parsed declarations from those archives and the referenced game classes. It requires effective changes and compares a digest of every resulting class, field and method access flag for each sample. The game class pack digest is part of the reported inputs.
 
-Use `--table build/mod-engine/engine-table.json` for client runtime installation with the full call table. The runner measures JSON decoding separately. Startup heap includes the decoded table. The same Java workloads must pass with and without the table. No WebAssembly game or world is started in these measurements.
+Use `--table build/mod-engine/engine-table.json` for client runtime installation with the full call table. The runner measures JSON decoding separately. Startup heap includes the decoded table. After the Java workloads it checks every method descriptor against independently expanded names, invalidating member caches every 2,500 methods, then repeats eight passes over distinct descriptors. The same Java workloads must pass with and without the table. No WebAssembly game or world is started in these measurements.
 
 Run `node scripts/mod_engine/check_table.mjs --engine build/mod-engine` on the matching engine before accepting a translator change. It independently decodes the method descriptors and checks every method and field slot against the exported WebAssembly call tables. Use `--translator path/to/unminified.js` to check a different source. The check uses Node's WebAssembly GC and JS string support.

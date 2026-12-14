@@ -5,6 +5,7 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.IntUnaryOperator;
 
 /** Deterministic, side-effect-free test workloads. The runner compares every
@@ -172,6 +173,25 @@ public final class TranslatorProbe {
         return 31 * hash + ((Eighth)values[7]).remaining;
     }
 
+    public static int formatting(int n) {
+        // Class transforms repeatedly format member signatures and messages.
+        String[] members = {"<init>", "read", "put", "size", "compute", "café", "移動", "write"};
+        String[] types = {"()V", "(I)I", "(Ljava/lang/String;)V", "()J"};
+        int hash = 1;
+        for (int i = 0; i < n; i++) {
+            String member = members[i & 7];
+            String type = types[(i >> 3) & 3];
+            String value = switch (i & 15) {
+                case 0 -> String.format(Locale.ROOT, "%2$s %1$04d %<x %% %n", i, member);
+                case 3 -> String.format(Locale.ROOT, "%-8s %s", member, type);
+                case 5 -> String.format(Locale.ROOT, "Converting %s", member);
+                default -> String.format(Locale.ROOT, "%s%s", member, type);
+            };
+            hash = 31 * hash + value.hashCode();
+        }
+        return hash;
+    }
+
     public static void main(String[] arguments) {
         int n = Integer.parseInt(arguments[0]);
         System.out.println("dispatch " + dispatch(n));
@@ -182,5 +202,6 @@ public final class TranslatorProbe {
         System.out.println("buffers " + buffers(n));
         System.out.println("atomics " + atomics(n));
         System.out.println("fields " + fields(n));
+        System.out.println("formatting " + formatting(n));
     }
 }

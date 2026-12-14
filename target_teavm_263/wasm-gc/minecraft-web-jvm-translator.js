@@ -40154,7 +40154,7 @@ if(db<0||db+cnt>dst.length)throw _mEx(_JL+"ArrayIndexOutOfBoundsException","dstB
 for(let i=0;i<cnt;i++)dst[db+i]=s.charCodeAt(sb+i);};
 _sbM.getChars=_sbM["getChars(II[CI)V"];
 _reg(_sbN,{methods:_sbM});}
-const _r6StrFmt=function(fmt,args,loc){if(fmt==null)throw _mEx(_NPE,"format");return formatJavaPrintf(rt,_js(fmt),args?Array.from(args):[],loc);};
+const _r6StrFmt=function(fmt,args,loc){if(fmt==null)throw _mEx(_NPE,"format");return formatJavaPrintf(rt,typeof fmt==="string"?fmt:_js(fmt),args||_EA,loc);};
 const _r6StrFmtLoc=function(_loc,fmt,args){return _r6StrFmt(fmt,args,_loc);};
 _reg(_STR,{
 staticMethods:{
@@ -48701,6 +48701,26 @@ installSupertypes(rt);
 rt._deferInvalidate=prevDefer;
 if(!prevDefer)rt._invalidateCaches();}}
 function formatJavaPrintf(rt,fmt,args,loc,sink){
+const text=String(fmt);
+let at=text.indexOf("%");
+if(at<0){
+if(!sink)return text;
+if(text.length)sink.fixed(text,0,text.length);
+return"";}
+// Mixin builds signatures this way. Only string arguments can be read
+// twice without invoking Java code or changing the order of exceptions.
+if(!sink&&args){
+let pos=0,i=0,result="";
+for(;;){
+const c=text.charCodeAt(at+1);
+if(c===115&&i<args.length&&typeof args[i]==="string")result+=text.slice(pos,at)+args[i++];
+else if(c===37||c===110)result+=text.slice(pos,at)+(c===37?"%":"\n");
+else break;
+pos=at+2;
+at=text.indexOf("%",pos);
+if(at<0)return result+text.slice(pos);}}
+return formatConversions(rt,text,args,loc,sink);}
+function formatConversions(rt,text,args,loc,sink){
 // java.util.Formatter semantics: HALF_UP rounding from the shortest decimal digits, 2+ digit exponents,
 // Java %g rules, %h/%H, %<s reuse, ( , + space 0 # - flags, Byte/Short two's complement for %x/%o.
 const argv=args||_EA;
@@ -48782,23 +48802,20 @@ const numOf=function(raw){
 if(raw&&typeof raw==="object"&&raw.__cls==="java/math/BigDecimal")return Number(rt.asJsString(rt.invokeVirtual(raw,"toString","()Ljava/lang/String;",_EA)));
 return Number(_unbox(raw));};
 const re=/%(\d+\$)?([-#+ 0,(<]*)(\d+)?(\.\d+)?([tT])?([a-zA-Z%])|%/g;
-const text=String(fmt);
-const unknownConv=function(s){return rt.makeException(_JU+"UnknownFormatConversionException","Conversion = '"+s+"'");};
-const VALID_CONV="bBhHsScCdoxXeEfgGaAn%";
-// Formatter.parse: the whole format is read before anything is written, so what it refuses comes first
-const parseCheck=function(){
-const r2=new RegExp(re.source,"g");
-let pm;
-while((pm=r2.exec(text))!==null){
-if(pm[6]===undefined)throw unknownConv(pm.index+1<text.length?text.charAt(pm.index+1):"%");
-if(!pm[5]&&VALID_CONV.indexOf(pm[6])<0)throw unknownConv(pm[6]);}};
+// Parse before invoking Java code. A bad suffix must reject the format even
+// when an earlier conversion would have called an object's toString().
+const plan=[];
+let spec;
+while((spec=re.exec(text))!==null){
+if(!spec[6]||(!spec[5]&&"bBhHsScCdoxXeEfgGaAn%".indexOf(spec[6])<0)){
+const bad=spec[6]||text.charAt(spec.index+1)||"%";
+throw rt.makeException(_JU+"UnknownFormatConversionException","Conversion = '"+bad+"'");}
+plan.push(spec);}
 // what pad() put around a specifier's text, and the kind of piece it is: 0 justified text, 1 the line separator,
 // 2 written by a Formattable itself
 let padN=0,padRight=false,kind=0;
-const one=function(m,posStr,flagStr,widthStr,precStr,dt,conv,at){
+const one=function(m,posStr,flagStr,widthStr,precStr,dt,conv){
 padN=0;kind=0;
-if(conv===undefined)throw unknownConv(at+1<text.length?text.charAt(at+1):"%");
-if(!dt&&VALID_CONV.indexOf(conv)<0)throw unknownConv(conv);
 const fl=flagStr||"";
 const width=widthStr?parseInt(widthStr,10):-1;
 const prec=precStr?parseInt(precStr.slice(1),10):-1;
@@ -48939,21 +48956,21 @@ break;}
 default:
 throw rt.makeException(_JU+"UnknownFormatConversionException","Conversion = '"+conv+"'");}
 return out;};
-if(!sink){
-try{return text.replace(re,one);}
-catch(e){parseCheck();throw e;}}
-parseCheck();
-let last=0,sm;
-while((sm=re.exec(text))!==null){
-const end=re.lastIndex;
-if(sm.index>last)sink.fixed(text,last,sm.index);
-const r=one(sm[0],sm[1],sm[2],sm[3],sm[4],sm[5],sm[6],sm.index);
-re.lastIndex=end;
-if(kind===1)sink.line();
-else if(kind===0){if(padN>0)sink.text(padRight?r.substring(0,r.length-padN):r.substring(padN),padN,padRight);else sink.text(r,0,false);}
-last=end;}
-if(last<text.length)sink.fixed(text,last,text.length);
-return"";}
+let last=0,result="";
+for(let i=0;i<plan.length;i++){
+const sm=plan[i],at=sm.index;
+if(at>last){
+if(sink)sink.fixed(text,last,at);
+else result+=text.slice(last,at);}
+last=at+sm[0].length;
+const r=one(sm[0],sm[1],sm[2],sm[3],sm[4],sm[5],sm[6]);
+if(!sink)result+=r;
+else if(kind===1)sink.line();
+else if(kind===0){if(padN>0)sink.text(padRight?r.substring(0,r.length-padN):r.substring(padN),padN,padRight);else sink.text(r,0,false);}}
+if(last<text.length){
+if(sink)sink.fixed(text,last,text.length);
+else result+=text.slice(last);}
+return result;}
 function _hexFloat(ax,prec){
 if(ax===0)return"0x0.0p0";
 const dv=new DataView(new ArrayBuffer(8));
@@ -49407,8 +49424,6 @@ if(fieldLayoutChanged!==false){
 fieldLayoutEpoch++;
 rt._fieldLayoutEpoch=fieldLayoutEpoch;
 fieldSlotCache.clear();fieldSlotCount=0;}
-resolvedNameCache.clear();
-canonDescCache.clear();
 memberAliasHierCache.clear();memberAliasHierCount=0;
 assignCache.clear();
 assignCacheCount=0;
@@ -50538,6 +50553,10 @@ const from=String(fromName).replace(/\./g,"/");
 const to=String(toName).replace(/\./g,"/");
 if(from&&to&&from!==to&&aliases.get(from)!==to){
 aliases.set(from,to);
+// Class and descriptor mappings only depend on class aliases. Update even
+// in a batch so a subsequent member mapping sees the new owner immediately.
+if(resolvedNameCache.size)resolvedNameCache.clear();
+if(canonDescCache.size)canonDescCache.clear();
 if(!this._deferInvalidate)invalidateCaches();}},
 registerMemberAlias(owner,fromName,toName,desc){
 const ownKey=owner==="*"?"*":String(owner).replace(/\./g,"/");
@@ -50633,6 +50652,7 @@ resolveClassName(name){
 if(!name)return"";
 const cached=resolvedNameCache.get(name);
 if(cached!==undefined)return cached;
+if(resolvedNameCache.size>=32768)resolvedNameCache.clear();
 let cur=name.indexOf(".")>=0?String(name).replace(/\./g,"/"):String(name);
 if(cur.charCodeAt(0)===91){
 let dims=0;
@@ -50719,9 +50739,17 @@ canonicalizeDescriptor(desc){
 if(!desc||desc.indexOf("L")===-1)return desc;
 const cached=canonDescCache.get(desc);
 if(cached!==undefined)return cached;
-const self=this;
-const res=desc.replace(/L([^;]+);/g,function(_m,cn){
-return"L"+self.resolveClassName(cn)+";";});
+let res="",last=0;
+for(let i=desc.indexOf("L");i>=0;){
+const end=desc.indexOf(";",++i);
+if(end<0)break;
+if(i===end){i=desc.indexOf("L",end+1);continue;}
+const name=desc.slice(i,end),owner=this.resolveClassName(name);
+if(owner!==name){
+res+=desc.slice(last,i)+owner;
+last=end;}
+i=desc.indexOf("L",end+1);}
+res=last?res+desc.slice(last):desc;
 if(canonDescCache.size<32768)canonDescCache.set(desc,res);
 return res;},
 registerNativeClass(internalName,def){

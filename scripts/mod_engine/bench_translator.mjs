@@ -66,6 +66,32 @@ function timed(metrics,key,work) {
     return result;
 }
 
+// During class definition the runtime invalidates member lookups in batches.
+// Compare the table descriptors to independently expanded class references
+// across those changes, then repeat once all references have been seen.
+function checkDescriptors(rt,table,metrics) {
+    const descriptors=[];
+    for (const row of table.classes) {
+        for (let i=1;i<row[5].length;i+=4) descriptors.push(table.strings[row[5][i]]);
+    }
+    const unique=[...new Set(descriptors)];
+    const expected=new Map(unique.map(d=>[d,d.replace(/L([^;]+);/g,(_,name)=>
+        "L"+rt.resolveClassName(name)+";")]));
+    const check=d=>{
+        if (rt.canonicalizeDescriptor(d)!==expected.get(d)) throw Error("Descriptor mismatch "+d);
+    };
+    timed(metrics,"descriptorBatches",()=>{
+        for (let i=0;i<descriptors.length;i++) {
+            if (i%2500===0) rt._invalidateCaches(false);
+            check(descriptors[i]);
+        }
+    });
+    timed(metrics,"descriptorRepeat",()=>{
+        for (let pass=0;pass<8;pass++) for (const d of unique) check(d);
+    });
+    return unique.length;
+}
+
 // Match the access widener pass on the original declarations. Include both
 // the named game classes and all classes from the selected primary archives.
 // Neither class initialization nor execution of corpus code is necessary.
@@ -201,6 +227,10 @@ function runSample(path,config,host) {
         // Keep the parsed graph alive through the measurement above.
         assert.equal(parsed.at(-1).name.length>0,true);
     }
+    if (table) {
+        workload.table.descriptors=checkDescriptors(rt,table,metrics);
+        measureHeap("afterDescriptors");
+    }
     if (rt._loopBudgetTrips?.length) throw Error("Loop watchdog interrupted the workload");
     return {sha256:sha256(source),metrics,workload};
 }
@@ -254,7 +284,7 @@ function compare() {
             assert.ok(name && Number.isInteger(Number(value)));
             return [name,Number(value)];
         }));
-        assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers","atomics","fields"]);
+        assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers","atomics","fields","formatting"]);
         const fixture=join(dir,"inputs.json");
         writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack,table}));
         let workload;

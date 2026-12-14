@@ -571,6 +571,20 @@ The standalone runtime also used a second, millisecond-only implementation of Du
 
 Before linking the new exports, the working translator matched all 4,432 JDK 25 checks in both direct and fiber modes with the site 32 WCP2 pack. Repeat with the new engine before accepting a gameplay fix.
 
+### Formatting and descriptor caches
+
+The translator now reads simple string signatures without a regex pass and validates conversion names before invoking Java code. Java objects can update later arguments in the same array. Class name and descriptor caches now survive unrelated member invalidations, both bounded at 32,768 entries. Registering a class alias invalidates them immediately, including between records in the same Tiny batch.
+
+Six alternating pairs against 63e39c4 used Node 24, JDK 25, CPU 3, count 4,096 and 16 repeats. Both variants used the same site 32 bridge, engine table and ZIP, with puzzles-lib, visual-workbench, biomes-o-plenty, waystones, jei and ubes-delight. The new workload checked all 148,106 method descriptors and 31,812 distinct signatures. Median process CPU time in milliseconds follows.
+
+| Operation | Before | After |
+| --- | ---: | ---: |
+| Formatting | 308.18 | 207.77 |
+| Descriptor batches | 125.39 | 104.32 |
+| Repeated descriptors | 216.72 | 104.76 |
+
+Median retained heap after the descriptor workload fell from 117,795,740 to 114,709,244 bytes. Source grew 965 bytes, gzip grew 357 and Zstandard grew 180. The engine link and browsers were active. Other measurements varied substantially, including JSON decoding and Java class parsing, which these changes leave untouched. These numbers support only the measured microbenchmarks.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
