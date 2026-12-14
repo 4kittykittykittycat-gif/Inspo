@@ -359,6 +359,12 @@ In local-58 the Nature's Compass reported an orchard at (16, 87). The client and
 
 The driver now checks the section of the actual sampled block or a matched piece. A separate reference option accepts an archive that supplies vanilla template samples without installing it as a mod. The local 26.3 index contains 1,511 structures. New storage checks exercise front-face item transfers and networked terminals. All 29 storage, screen, template and travel tests passed. The [gameplay instructions](../scripts/mod_engine/GAMEPLAY.md) include the inputs and required observations.
 
+### Homestead on the updated translator
+
+Local-61 passed with all seven targets installed on site 28. Client and server registry hashes matched on entry and after rejoining. The cabinet rendered at (784, 220, 847) and opened in survival. One scroll moved one lapis out of three into the cabinet and an opposite scroll after reopening moved it back. Both server queries agreed. A full deposit survived saving and rejoining. The player recovered all three, kept a control amethyst and broke the cabinet.
+
+The player unpacked nine cabbages and crafted a hamburger from bread and a beef patty. The tooltip showed four food icons and six full and one partial saturation outlines. Eating changed hunger from 13 to 20 and saturation from zero to 12.8. The log contains the corresponding AppleSkin updates. Four targets earned audited functional reviews. The coffee table was crafted but still needs a rendering check. The six particle warnings are for the same storage models missing particle slots in the locked inputs on local-13.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
