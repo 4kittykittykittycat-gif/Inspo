@@ -29,6 +29,8 @@ import {registryKeys,compareRegistries} from "./registry_check.mjs";
 import {placeTemplate} from "./attachments.mjs";
 import {faceStorage} from "./face_storage.mjs";
 import {readTerminal,terminalStorage} from "./terminal.mjs";
+import {checkFactories} from "./probe/factories.mjs";
+import {checkPairs,readPairs} from "./pairs.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -48,6 +50,7 @@ const profileInteractions = args.includes("--profile-interactions");
 const profileServer = args.includes("--profile-server");
 const eventListeners = args.includes("--event-listeners");
 const registryCheck = args.includes("--registry-check");
+const factories = args.includes("--check-factories");
 const frames = args.includes("--frame-capture");
 const readCanvas = args.includes("--canvas-capture");
 const worldProbe = opt("world-probe", "");
@@ -69,6 +72,8 @@ if (templateFile && !placedTemplate && !visits.some(v=>v.kind==="structure"))
 const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
 const usesFile = opt("uses", "");
+const pairsFile = opt("pairs","");
+const pairs = pairsFile ? readPairs(JSON.parse(readFileSync(pairsFile,"utf8"))) : [];
 const uses = usesFile ? readUses(JSON.parse(readFileSync(usesFile,"utf8"))) : [];
 const cropsFile = opt("crops","");
 const crops = cropsFile ? readCrops(JSON.parse(readFileSync(cropsFile,"utf8"))) : [];
@@ -101,7 +106,7 @@ const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || display || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
+    armor.length || display || pairs.length || stations.length || route || scenario || menus || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if (profileInteractions && !interact) throw Error("--profile-interactions requires an interaction mode");
 if (profileInteractions && scenario?.worldToggle?.reload)
@@ -177,12 +182,14 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileInteractions:profileInteractions || undefined,
+    factories:factories || undefined,
     profileServer:profileServer || undefined,registryCheck:registryCheck || undefined,
     eventListeners:eventListeners || undefined,
     frames:frames || undefined,canvas:readCanvas || undefined,uses:uses.length ? uses : undefined,
     crops:crops.length ? crops : undefined,
     armor:armor.length ? armor : undefined,
     display:display || undefined,
+    pairs:pairs.length ? pairs : undefined,
     stations:stations.length ? stations : undefined,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
@@ -534,6 +541,7 @@ try {
 	await captureLoaders();
 	if (registryCheck && !result.registryCheck) throw Error("Missing server registry inspection");
 	if (!await ev(inWorld)) throw new Error("Left world during the settling period");
+	if (factories) result.factories = await ev("("+checkFactories+")()");
 	await shot("world");
 
 	// 5. what the game registered for the mods' namespaces
@@ -612,6 +620,7 @@ try {
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				armor:armor.length && (()=>equipArmor(driver,armor,steps.recipes || [],steps.armor={})),
 				display:display && (()=>checkDisplay(driver,steps.display={})),
+				pairs:pairs.length && (()=>checkPairs(driver,pairs,steps.pairs=[])),
 				stations:stations.length && (()=>runStations(driver,stations,steps.stations={})),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),

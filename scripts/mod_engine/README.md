@@ -38,6 +38,14 @@ node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engin
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 
+### Check factory callbacks and number formatting
+
+```sh
+node scripts/mod_engine/probe/check_factories.mjs --site build/site
+```
+
+This loads the staged class pack and call table, instantiates the real Wasm GC module and invokes both generic factory overloads before game startup. The callbacks must preserve object identity, run once and leave the formatter in the calling runtime. An explicit transfer then checks all 12 decimal symbol properties supported by TeaVM, changes the source separator and checks the independent copy in the formatter. The returned symbols must format the same grouped decimal in translated Java. Pass `--translator FILE` to compare another compatible translator. For the same check in the running client add `--check-factories` to `live_check.mjs`.
+
 ### Check mod worker startup
 
 The integrated server can report two completed startup steps while the client waits. The first follows the download and decoding of the engine parts. The second follows class loading. Only the normal READY message connects the transport. An idle worker still gets 180 seconds. Replays, out-of-order messages and progress after the deadline earn no extra time.
@@ -113,7 +121,7 @@ The browser check uses a fresh temporary profile, installs the requested JARs in
 
 ## Compare translator builds
 
-With a locked `--slugs` list, add `--compile 8192` to compile an evenly spaced sample of methods with bytecode. The sample records the input digest, method count, bytes and exception handlers. It does not initialize the classes or execute the generated functions. The `compileCpuMs` and `compileMs` metrics cover compilation only. The `compile_heapUsed` delta includes live wrappers and their captured state.
+With a locked `--slugs` list, add `--compile 8192` to compile an evenly spaced sample of methods with bytecode. The sample records the input digest, method count, bytes and exception handlers. It does not initialize the classes or execute the generated functions. The `compileCpuMs` and `compileMs` metrics cover process CPU and elapsed time for compilation only. On Node versions with `process.threadCpuUsage`, `compileThreadMs` isolates CPU time on the calling thread. The `compile_heapUsed` delta includes live wrappers and their captured state.
 
 For a refactor that should leave code generation identical, add `--check-codegen --rounds 1` with `--against` and `--compile`. This replaces compilation timing with a comparison of the JavaScript factory counts and SHA-256 digests across builds. It includes function parameters and hoisted constant references. An input limit above the number of available methods selects them all. This comparison complements the live checks and JDK differential suite.
 

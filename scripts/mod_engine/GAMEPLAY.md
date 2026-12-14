@@ -61,6 +61,19 @@ node scripts/mod_engine/live_check.mjs --url 'http://127.0.0.1:8264/?webgl&seed=
 
 The driver verifies component values and counts on the server, selects each item and checks its identity on both sides. It records a control frame, a ticking Speed II effect, normal and Shift tooltips for five stacks, then confirms removal of the effect. The inventory must stay unchanged. Review the actual frames for mod-specific information such as the two item stacks in the shulker box and the durability of the damaged pickaxe. The automated checks establish the inputs and state transitions. A vanilla tooltip or a sampled method alone earns no display credit.
 
+### Neighbor interactions
+
+Pass a JSON array with `--pairs FILE`. For a diagonal pair, supply the two boolean connection properties in placement order. For a toggle, supply a single property that must change on both adjacent blocks during one click. The item and the placed registry key can differ.
+
+```json
+[
+  {"item":"minecraft:oak_door","toggle":"open"},
+  {"item":"minecraft:oak_fence","block":"diagonalfences:minecraft/oak_fence","diagonal":["north_west","south_east"]}
+]
+```
+
+The driver places both blocks in survival, checks item costs, reads the client block states and asks the server for each property separately. Toggle cases require a second click to restore both blocks. Removing the near block must leave the far block disconnected. Inspect the joined and separated frames for geometry. Unrelated properties and missing fields never stand in for a false value.
+
 ### Storage and crafting
 
 The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.

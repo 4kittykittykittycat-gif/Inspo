@@ -57,9 +57,13 @@ function snapshot() {
 }
 
 function timed(metrics,key,work) {
-    const cpu=process.cpuUsage(),start=performance.now();
+    const cpu=process.cpuUsage(),thread=process.threadCpuUsage?.(),start=performance.now();
     const result=work();
     const elapsed=performance.now()-start;
+    if (thread) {
+        const {user,system}=process.threadCpuUsage(thread);
+        metrics[key+"ThreadMs"]=(user+system)/1000;
+    }
     const {user,system}=process.cpuUsage(cpu);
     metrics[key+"Ms"]=elapsed;
     metrics[key+"CpuMs"]=(user+system)/1000;
