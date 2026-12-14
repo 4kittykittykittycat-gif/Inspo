@@ -39,6 +39,15 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     assert.equal(row.classLoading,"passed");
     assert.equal(row.clientInit,"passed");
     assert.equal(row.serverInit,"untested");
+    const loss = "[log] {W} [WARN] minecraft - Failed to create mob\n";
+    const logPath = join(dir,slug+".log");
+    writeFileSync(logPath,loss.repeat(3));
+    const legacy = run(...args).results[0];
+    assert.equal(legacy.rawSmoke,"passed");
+    assert.equal(legacy.smoke,"failed");
+    assert.deepEqual(legacy.runtimeFailures,{entityFailures:3});
+    assert.equal(legacy.status,"failed");
+    writeFileSync(logPath,"");
     save(slug+".json",{...live,clientLoader:[{...mod,archiveChecked:undefined}]});
     assert.equal(run(...args).results[0].classLoading,"untested");
     save(slug+".json",live);
@@ -67,6 +76,12 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     };
     supplied(pack);
     assert.equal(audit().summary.verified,1);
+    writeFileSync(join(dir,"build/pack.log"),loss);
+    assert.throws(audit,/Unclean run/);
+    writeFileSync(join(dir,"build/pack.log"),"");
+    supplied({...pack,hookFailures:["failed callback"]});
+    assert.throws(audit,/Unclean run/);
+    supplied(pack);
     save(path,{...pack,ok:false});
     assert.throws(audit,/Evidence changed/);
     supplied({...pack,ok:false});

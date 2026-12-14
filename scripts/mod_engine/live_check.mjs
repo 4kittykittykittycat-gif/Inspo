@@ -558,6 +558,7 @@ try {
 		.filter(m => m.errors.length || m.missing.length)
 		.map(m => ({side, id:m.id, missing:m.missing, errors:m.errors})));
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
+		!result.entityFailures.length && !result.hookFailures.length &&
 		!result.workerCrashes.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
@@ -583,6 +584,7 @@ try {
 		}
 	}
 	if (result.errors || result.workerCrashes.length || result.packFailures.length || result.dropped.length ||
+			result.entityFailures.length || result.hookFailures.length ||
 			result.unresolvedMixins.length || result.shaderFailures.length) {
 		result.ok = false;
 		code = 1;

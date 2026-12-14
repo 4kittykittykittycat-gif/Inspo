@@ -4,6 +4,7 @@ import {join} from "node:path";
 import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
 import {auditFiles} from "./evidence.mjs";
+import {logEvidence} from "./loader_evidence.mjs";
 
 const {values: args} = parseArgs({options: {
     ...Object.fromEntries(["plans","live","build","reviews","out"].map(key => [key,{type:"string"}])),
@@ -13,6 +14,19 @@ if (args["verify-evidence"] && !args.reviews) throw Error("--verify-evidence req
 if (!args.out || ((args.live || args.reviews) && !args.build))
     throw Error("Supply --out and, for live runs or reviews, --build");
 const read = path => JSON.parse(readFileSync(path, "utf8"));
+// Recheck old harness reports without rewriting their original verdict.
+// Warning samples are truncated, so use the full log whenever available.
+function runtimeFailures(run, path) {
+    const log = path.replace(/\.json$/, ".log");
+    const evidence = logEvidence(log !== path && existsSync(log)
+        ? readFileSync(log,"utf8").split("\n") : (run.warnSamples || []).map(([line]) => line));
+    const failures = {};
+    for (const key of ["entityFailures","hookFailures"]) {
+        const count = Math.max(run[key]?.length || 0, evidence[key].length);
+        if (count) failures[key] = count;
+    }
+    return Object.keys(failures).length ? failures : null;
+}
 const lock = readFileSync(new URL("corpus-26.3.lock.json", import.meta.url));
 const corpus = createHash("sha256").update(lock).digest("hex");
 const {targets, files} = JSON.parse(lock);
@@ -47,6 +61,12 @@ if (args.live) for (const row of rows.values()) {
     if (!run.finished) continue;
     row.run = path;
     row.smoke = run.ok ? "passed" : "failed";
+    const failures = runtimeFailures(run,path);
+    if (failures) {
+        row.rawSmoke = row.smoke;
+        row.smoke = "failed";
+        row.runtimeFailures = failures;
+    }
     if (run.error) row.error = run.error;
     if (run.enteredWorld) row.worldEntry = "passed";
     const target = targets[row.project];
@@ -65,7 +85,7 @@ if (args.live) for (const row of rows.values()) {
     }
     if (sides.some(m => m.archiveChecked && m.defined > 0)) row.classLoading = "passed";
     // World entry alone says nothing about which entrypoints or features ran.
-    if (row.plan !== "failed") row.status = run.ok && !stages.some(k => row[k] === "failed") ? "partial" : "failed";
+    if (row.plan !== "failed") row.status = row.smoke === "passed" && !stages.some(k => row[k] === "failed") ? "partial" : "failed";
 }
 // A review is a human decision. These checks only validate provenance and
 // reject claims which conflict with the corresponding live run.
@@ -75,7 +95,8 @@ function auditReview(reports,review,row) {
     if (!run?.finished || run.check?.build !== args.build || !run.slugs?.includes(slug))
         throw Error("No matching completed run for " + slug);
     if (row.worldEntry === "passed" && !run.enteredWorld) throw Error("No world entry for " + slug);
-    if (row.gameplay === "passed" && (!run.ok || !run.check.interact || run.errors || run.error))
+    if (row.gameplay === "passed" && (!run.ok || !run.check.interact || run.errors || run.error ||
+            runtimeFailures(run, review.evidence)))
         throw Error("Unclean run for " + slug);
     if (row.multiMod === "passed" && run.slugs.length < 2) throw Error("No pack for " + slug);
     const input = targets[row.project];

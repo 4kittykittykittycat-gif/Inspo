@@ -157,6 +157,12 @@ This pack also reached 94,579 block states. The existing worker failed at reset 
 
 The driver can now acquire a crafting table from the game, fill all nine cells from main inventory, check individual placement costs and test changes to existing blocks across a rejoin. Failed previews stop that craft and leave the pack failed, even when controls can safely proceed to the next recipe. On local-33 a static title screen exhausted both compositor streams. A direct screenshot can now provide a fresh image after both attempts close. The driver records the number of direct captures. All 54 Node tests and three Python archive tests passed.
 
+### Runtime warnings and evidence
+
+The first 45 frozen runs on local-1 had 36 recorded smoke passes. Rescanning the original logs found 38 failed mob creations in Naturalist and 16 in Promenade. Naturalist had passed the old check. Promenade already had a failure. The revised local-1 result is **0 verified, 35 partial, 10 failed, 455 untested**. The report retains both the old verdict and the count of runtime failures. A completed world open with a lost server callback or failed entity creation now fails both the live test and evidence audit. All 55 Node tests passed.
+
+Local-34 reached the world with Snow! Real Magic! and Kiwi. The server confirmed the lower oak slab and charged one item. Adding snow failed to convert the slab. The run ended before the final hook audit and save check. No feature credit.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

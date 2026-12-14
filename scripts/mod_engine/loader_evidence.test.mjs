@@ -42,6 +42,19 @@ test("a retry can only account for an earlier failed Mixin in its own realm and 
     assert.equal(logEvidence([failure,retry]).unresolvedMixins.length,0);
 });
 
+test("server warnings about missing mobs and startup callbacks survive a successful world open", () => {
+    const failures = logEvidence([
+        "158.2 [log] {W} [WARN] minecraft - Failed to create mob",
+        "158.3 [log] [WARN] minecraft - Skipping entity with id example:lost",
+        "[INFO] minecraft - [CHAT] Failed to create mob",
+        "[warning] {W} [mods] A mod's hook into the start of the server did not run here: handler$abc",
+        "[warning] {W} [mods] Hooks of mods into the start of the server are not in place",
+        "[mods] server start hooks of mods: 1"
+    ]);
+    assert.equal(failures.entityFailures.length,2);
+    assert.equal(failures.hookFailures.length,2);
+});
+
 test("recovered worlds retain prewarm failures, data pack loss and crashes", () => {
     const events = logEvidence([
         "[mods] server 2000 ms: started with 42 mod(s), 0 config file(s), mixins left out 0",
