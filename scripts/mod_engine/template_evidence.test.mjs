@@ -40,6 +40,15 @@ test("all jigsaw rotations preserve the local pivot and filter out-of-bounds sam
     assert.throws(()=>samplesForPiece(record,{...wall,rotation:"missing"},template));
 });
 
+test("a connector's final block follows the piece rotation and gets a server check",()=>{
+    const samples=samplesForPiece(record,wall,{samples:[
+        ...template.samples.slice(0,2),{...template.samples[0],y:3,fromJigsaw:true}
+    ]});
+    assert.deepEqual(samples[2],{at:[-20,64,-30],id:"test:rock",fromJigsaw:true});
+    assert.deepEqual(matchedBlocks(samples,samples.map(s=>s.id)),[samples[2],samples[0],samples[1]]);
+    assert.deepEqual(matchedBlocks(samples,["test:rock","test:rock","minecraft:air"]),samples.slice(0,2));
+});
+
 test("three common blocks cannot verify a large structure with another structure over it",()=>{
     const samples=Array.from({length:33},(_,i)=>({at:[2224+i,88,1081],id:"test:block"+(i%2)}));
     assert.equal(enoughMatches(samples,samples.slice(0,3)),false);
@@ -68,6 +77,8 @@ test("template indexes are bound to the supplied archives by digest", t => {
     put({...template,archive:"other.jar"});
     assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
     put({...template,samples:[{id:"test:block run say hi",x:1,y:2,z:3}]});
+    assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
+    put({...template,samples:[{...template.samples[0],fromJigsaw:"false"}]});
     assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
     const frame = {id:"minecraft:item_frame",x:3,y:1,z:4,item:"minecraft:clock"};
     put({...template,attachments:[frame]});

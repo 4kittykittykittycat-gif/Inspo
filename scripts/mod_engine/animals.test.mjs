@@ -58,11 +58,21 @@ test("walk checks require displacement, animation progress and a server observat
     for (const difference of [{ticks:42},{walk:1},{walk:Infinity},{uuid:"other"},{position:[-2,221,-1]}])
         assert.equal(walkSample(before,{...moved,...difference}),false);
     const entry={named:before,type:before.id,player:[-2.5,220,-2.5],label:"Visitor1"};
+    let forward=false;
     const driver={
-        chord:async(keys,action)=>{assert.deepEqual(keys,["W"]);await action();},
-        waitEv:async expr=>runInNewContext(expr,{animal:moved,
-            EaglerMods:{getState:()=>({player:{x:-2.5,y:220,z:-2}})}}),
+        chord:async(keys,action)=>{
+            assert.deepEqual(keys,["W"]);
+            forward=true;
+            try { await action(); } finally { forward=false; }
+        },
+        waitEv:async expr=>{
+            assert.equal(forward,true);
+            if (expr.includes("walkSample")) assert.equal(runInNewContext(expr,{animal:before}),false);
+            return runInNewContext(expr,{animal:moved,
+                EaglerMods:{getState:()=>({player:{x:-2.5,y:220,z:-2}})}});
+        },
         ask:async condition=>{
+            assert.equal(forward,false);
             assert.equal(condition,"entity @e[type=example:cub,name=Visitor1,x=-2,y=220,z=-1,distance=0.125..6]");
             return true;
         },

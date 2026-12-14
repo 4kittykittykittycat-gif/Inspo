@@ -214,6 +214,8 @@ For checks independent of natural generation, such as crafting or container tran
 
 ### Structures and dimensions
 
+Add `--upgrade-blocks` immediately after `TemplateSamples.java` to run the 26.3 Java data fixer on a copy of the palette and connector records. It reads the template's own data version and keeps entity attachments separate. This mode includes nonempty jigsaw replacements in the sampled positions. The report marks these with `fromJigsaw` and checks matching replacements with the server first. Use the original game JAR on the Java class path for an independent reference.
+
 The independent template reader also exports local attachment positions from older entity records. For a focused placement test use a small structure with a known frame or painting, and the same archives used to create the index. The following case uses the structure from the jungle village.
 
 ```sh
@@ -250,6 +252,8 @@ See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
 Observer 1.4 also samples the first player's chunk on the server every 80 game ticks. The report's `generated.ticking` array separates chunk availability, full status, entity loading and spectator mode. A chunk generation event can precede entity ticking. The driver still requires a successful server `execute if loaded` for travel.
 
 ### Item menus
+
+The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
 When combining checks, the order is configuration, menus, crafting, item uses, face storage, terminals, entities, routes, attachments, visits and placement. If a menu or visit group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 

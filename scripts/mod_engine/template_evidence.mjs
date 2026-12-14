@@ -23,7 +23,8 @@ export function readTemplates(file, jars) {
             (connectors !== undefined && !(Number.isSafeInteger(connectors) && connectors >= 0 && connectors <= blocks)) ||
             !Array.isArray(attachments) || attachments.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point) ||
                 (s.item !== undefined && !id.test(s.item))) ||
-            samples.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point)))
+            samples.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point) ||
+                (s.fromJigsaw !== undefined && s.fromJigsaw !== true)))
             throw Error("Invalid block samples for " + key);
         index.set(key,template);
     }
@@ -35,7 +36,7 @@ export function readTemplates(file, jars) {
 export function samplesForPiece(start, piece, template) {
     const [x0,y0,z0] = piece.origin;
     const result = [];
-    for (const {x,y,z,id} of template.samples) {
+    for (const {x,y,z,id,fromJigsaw} of template.samples) {
         let dx, dz;
         switch (piece.rotation) {
             case "NONE": dx=x; dz=z; break;
@@ -46,7 +47,7 @@ export function samplesForPiece(start, piece, template) {
         }
         const at = [x0+dx,y0+y,z0+dz];
         if (at.every((v,i)=>point(v) && v>=start.bounds[i] && v<=start.bounds[i+3]))
-            result.push({at,id});
+            result.push(fromJigsaw ? {at,id,fromJigsaw} : {at,id});
     }
     return result;
 }
@@ -78,7 +79,12 @@ export function matchedBlocks(samples, observed) {
     const seen = new Set();
     const distinct = new Set();
     const first = [], more = [];
-    for (const [i,sample] of samples.entries()) {
+    // Include a resolved connector in the limited server checks even
+    // when the same block also appears in the ordinary palette.
+    const entries = [...samples.entries()];
+    if (samples.some(s=>s.fromJigsaw))
+        entries.sort((a,b)=>Number(!!b[1].fromJigsaw)-Number(!!a[1].fromJigsaw));
+    for (const [i,sample] of entries) {
         if (sample.id !== observed[i] || seen.has(sample.at.join(","))) continue;
         seen.add(sample.at.join(","));
         if (distinct.has(sample.id)) more.push(sample);

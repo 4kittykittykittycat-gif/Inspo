@@ -30,6 +30,45 @@ export function itemCondition(item,components) {
     return "items entity @s weapon.mainhand " + item + "[" + checks.join(",") + "]";
 }
 
+// Read the selected stack from the client after the server has confirmed
+// the change. A successful /execute may arrive before the inventory packet.
+export function selectedComponents(keys, r=globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc="net/minecraft/client/Minecraft", resource="net/minecraft/resources/Identifier";
+    const client=r.invokeStatic(mc,"getInstance","()L"+mc+";",[]);
+    const player=r.getField(client,mc,"player","Lnet/minecraft/client/player/LocalPlayer;");
+    const call=(target,name,type,args=[])=>r.invokeVirtual(target,name,type,args);
+    const text=value=>typeof value==="object" ?
+        String(call(value,"toString","()Ljava/lang/String;")) : String(value);
+    if (!player) return null;
+    const stack=call(player,"getMainHandItem","()Lnet/minecraft/world/item/ItemStack;");
+    if (call(stack,"isEmpty","()Z")) return null;
+    const item=text(call(stack,"getItem","()Lnet/minecraft/world/item/Item;"));
+    const types=r.getStatic("net/minecraft/core/registries/BuiltInRegistries","DATA_COMPONENT_TYPE",
+        "Lnet/minecraft/core/Registry;");
+    const components={};
+    for (const key of keys) {
+        const id=r.invokeStatic(resource,"parse","(Ljava/lang/String;)L"+resource+";",[key]);
+        const type=call(types,"getValue","(L"+resource+";)Ljava/lang/Object;",[id]);
+        if (!type) throw Error("Unregistered client component "+key);
+        const value=call(stack,"get","(Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;",[type]);
+        if (value!=null) components[key]=text(value);
+    }
+    return {item,components};
+}
+
+export function matchingComponents(stack,item,expected) {
+    if (stack?.item!==item) return false;
+    for (const [key,value] of Object.entries(expected)) {
+        if (!Object.hasOwn(stack.components,key) || (value!==null && stack.components[key]!==String(value))) return false;
+    }
+    return stack;
+}
+
+export function screenDeadline(worldMs) {
+    return Math.min(worldMs,90000);
+}
+
+
 // A search can generate terrain synchronously on the server. Use one world
 // deadline, even for the first acknowledgement, and never overlap requests.
 export async function waitForItemChange({ask,sleep,worldMs},condition,now=Date.now) {
@@ -110,7 +149,7 @@ async function openItem(driver,spec,record,prefix,restore=false) {
         await key("e","KeyE",69);
         // Use the initial inventory deadline here too. The server can
         // still be loading chunks from the preceding compass search.
-        await waitEv(`/Inventory/.test(${screen} || "")`,Math.min(driver.worldMs,90000),"opening inventory for menu");
+        await waitEv(`/Inventory/.test(${screen} || "")`,screenDeadline(driver.worldMs),"opening inventory for menu");
         const inventory = await read("slots");
         const slot = inventory.slots.find(s=>s.player && s.stack?.id === spec.item);
         if (!slot) throw Error("Missing hovered item");
@@ -122,7 +161,9 @@ async function openItem(driver,spec,record,prefix,restore=false) {
     } else {
         await press("right",100);
     }
-    await waitEv(`!!${screen}`,15000,"opening " + spec.screen);
+    // Server-backed screens can spend longer than a local inventory on
+    // chunk generation, a network round trip and first-time class loading.
+    await waitEv(`!!${screen}`,screenDeadline(driver.worldMs),"opening " + spec.screen);
     await sleep(950);
     const summary = await read("summary");
     record[restore ? "restoredMenu" : "menu"] = summary;
@@ -192,7 +233,14 @@ async function runMenu(driver,spec,record,prefix) {
         const index = await waitLog(/\[CHAT\] (?:.* has the following entity data: |Found no elements|.*does not have)/,
             20000,"selected stack data",mark);
         record.itemData = log[index];
-        await sleep(5000);
+        if (record.confirmed) {
+            const keys = JSON.stringify(Object.keys(spec.components));
+            const selected = `(${selectedComponents})(${keys})`;
+            record.clientItem = await waitEv(
+                `(${matchingComponents})(${selected},${JSON.stringify(spec.item)},${JSON.stringify(spec.components)})`,
+                screenDeadline(driver.worldMs),"client item components after using " + spec.item);
+            await ev("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))");
+        }
         await shot(prefix+"result");
         if (!record.confirmed) throw Error("Missing expected item changes on the server");
     } else if (!await ev(screen)) throw Error("Unexpectedly closed " + spec.screen);

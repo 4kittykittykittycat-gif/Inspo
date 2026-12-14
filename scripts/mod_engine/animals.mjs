@@ -102,14 +102,15 @@ export async function walkWithAnimal(driver,entry,inspect,index) {
     const {chord,waitEv,ask,worldMs,shot}=driver;
     const [x,,z]=entry.view || entry.player, before=entry.named;
     const motion=entry.motion={};
+    // From the two-block camera position one step can stop short of
+    // contact. Hold forward until both entities have actually moved.
+    const walked=`(m=>(${walkSample})(${JSON.stringify(before)},m) && m)(${inspect})`;
     await chord(["W"],async()=>{
         motion.player=await waitEv(`(p=>Math.hypot(p.x-(${x}),p.z-(${z}))>=0.25 && [p.x,p.y,p.z])
             (EaglerMods.getState().player)`,15000,"walking into pen");
+        motion.moved=await waitEv(walked,30000,"animal movement and walk cycle");
     });
-    const moved=await waitEv(`(m=>(${walkSample})(${JSON.stringify(before)},m) && m)(${inspect})`,
-        30000,"animal movement and walk cycle");
-    validateAnimal(moved,before,entry.label);
-    motion.moved=moved;
+    validateAnimal(motion.moved,before,entry.label);
     const [a,b,c]=before.position;
     const selector=`entity @e[type=${entry.type},name=${entry.label},x=${a},y=${b},z=${c},distance=0.125..6]`;
     motion.server=await ask(selector,worldMs);

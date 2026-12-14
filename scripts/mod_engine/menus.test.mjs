@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readMenus,itemCondition,menuPoint,preparePlatform,waitForItemChange,runMenus} from "./menus.mjs";
+import {readMenus,itemCondition,menuPoint,preparePlatform,waitForItemChange,runMenus,
+    selectedComponents,matchingComponents,screenDeadline} from "./menus.mjs";
 import {ServerReplyError} from "./feature_checks.mjs";
 import {transferStack} from "./storage.mjs";
 
@@ -90,6 +91,43 @@ test("component proofs require exact keys, values and the item in the selected s
     for (const value of ["a]", "a:b,c:d","[minecraft:test]",{},[],2.3])
         assert.throws(()=>itemCondition("test:tool",{"test:key":value}));
     assert.throws(()=>itemCondition("test:tool",{"name]":false}));
+});
+
+test("item screens share a bounded inventory deadline",()=>{
+    assert.equal(screenDeadline(12000),12000);
+    assert.equal(screenDeadline(900000),90000);
+});
+
+test("selected stack proof waits for the client to hold the correct component values",()=>{
+    const item="test:tool", expected={"test:key":"test:place","test:active":true,"test:x":null,"test:state":2};
+    const values={"test:key":{text:"test:place"},"test:active":true,"test:x":0,"test:state":{text:"1"}};
+    const stack={isEmpty:false,getItem:{text:item}};
+    const player={getMainHandItem:stack};
+    const r={
+        invokeStatic:(_owner,name,_desc,args)=>name==="parse" ? args[0] : {player},
+        getField:(obj,_owner,key)=>obj[key],
+        getStatic:()=>values,
+        invokeVirtual:(obj,name,_desc,args)=>{
+            if (name==="getValue") return Object.hasOwn(obj,args[0])?args[0]:null;
+            if (name==="get") return values[args[0]];
+            if (name==="toString") return obj.text;
+            return obj[name];
+        }
+    };
+    const read=()=>selectedComponents(Object.keys(expected),r);
+    assert.equal(matchingComponents(read(),item,expected),false);
+    values["test:state"].text="2";
+    const synced=read();
+    assert.equal(matchingComponents(synced,item,expected),synced);
+    assert.equal(synced.components["test:x"],"0");
+    assert.equal(matchingComponents(synced,"test:other",expected),false);
+    values["test:x"]=null;
+    assert.equal(matchingComponents(read(),item,expected),false);
+    delete values["test:key"];
+    assert.throws(read,/Unregistered/);
+    stack.isEmpty=true;
+    assert.equal(read(),null);
+    assert.equal(matchingComponents(null,item,expected),false);
 });
 
 test("a pickup and deposit must update cursor and both slots",async()=>{
