@@ -20,14 +20,52 @@
 	var memGb = Number(nav && nav.deviceMemory) || 8;
 	var isCrOS = !!(nav && /\bCrOS\b/.test(nav.userAgent || ""));
 	var lowEnd = cores <= 4 || memGb <= 4 || isCrOS;
-	var defaultMeshWorkers = lowEnd ? 1 : Math.min(4, Math.max(1, Math.floor((cores - 2) / 2)));
-	var workerCount = Math.max(1, Math.min(12, parseInt(param("meshworkers") || String(defaultMeshWorkers), 10) || defaultMeshWorkers));
+	var DISCRETE_GPU_RE = /NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s*(RX|Pro)|Arc\s*A\d|Apple\s*M/i;
+	var INTEGRATED_GPU_RE = /Intel|UHD|HD Graphics|Iris|Radeon\(TM\) Graphics|Radeon Graphics|Vega|Mali|Adreno|Panfrost|Freedreno|Turnip|PowerVR|SwiftShader|llvmpipe/i;
+	function isIntegratedGpu() {
+		if (typeof window === "undefined") { return false; }
+		try {
+			var wgState = window.__minecraftWebGpuState;
+			if (typeof wgState === "string" && wgState.indexOf("discrete-webgl2-preferred") === 0) { return false; }
+			if (typeof window.__minecraftWebWeakGpu === "function" && window.__minecraftWebWeakGpu()) { return true; }
+			var info = window.__minecraftWebGpuAdapterInfo;
+			if (info) {
+				var desc = [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(" ");
+				if (desc) {
+					if (DISCRETE_GPU_RE.test(desc)) { return false; }
+					if (INTEGRATED_GPU_RE.test(desc)) { return true; }
+				}
+			}
+			var glName = "";
+			try { glName = sessionStorage.getItem("minecraft-web.glRenderer") || ""; } catch (e1) {}
+			if (!glName && window.__minecraftWebWeakGpuReady && typeof window.__minecraftProbeGlRenderer === "function") {
+				glName = window.__minecraftProbeGlRenderer() || "";
+			}
+			if (glName) {
+				if (DISCRETE_GPU_RE.test(glName)) { return false; }
+				if (INTEGRATED_GPU_RE.test(glName)) { return true; }
+			}
+		} catch (e2) {}
+		return false;
+	}
+	var explicitWorkersParam = param("meshworkers");
+	var explicitInflightParam = param("meshinflight");
+	function computeWorkerCount() {
+		if (explicitWorkersParam) {
+			var forced = parseInt(explicitWorkersParam, 10);
+			if (forced > 0) { return Math.max(1, Math.min(12, forced)); }
+		}
+		if (lowEnd) { return 1; }
+		var cap = (memGb <= 8 && isIntegratedGpu()) ? 2 : 4;
+		return Math.min(cap, Math.max(1, Math.floor((cores - 2) / 2)));
+	}
+	var workerCount = computeWorkerCount();
 	var defaultMaxInflight = Math.max(10, workerCount * 4);
-	var maxInflight = Math.max(1, parseInt(param("meshinflight") || String(defaultMaxInflight), 10) || defaultMaxInflight);
+	var maxInflight = Math.max(1, parseInt(explicitInflightParam || String(defaultMaxInflight), 10) || defaultMaxInflight);
 	var killAfter = parseInt(param("meshkillafter") || "0", 10) || 0;
 
 	var workers = [], resBufs = [], resLens = [], resHead = 0, jobs = new Map(), references = new Map(), names = new Map();
-	var bufPool = [], MAX_POOL = lowEnd ? Math.min(8, maxInflight) : Math.max(16, maxInflight * 2), MIN_POOL_BYTES = 4096, MAX_POOL_BYTES = lowEnd ? 131072 : 524288;
+	var bufPool = [], MAX_POOL = lowEnd ? Math.min(8, maxInflight) : Math.max(16, maxInflight * 2), MIN_POOL_BYTES = 4096, MAX_POOL_BYTES = lowEnd ? 196608 : 524288;
 	var cachedMem = null, cachedMemU8 = null, cachedMemI32 = null;
 	var kernelCaps = 0, kernelCapsHalo2 = 0, engineHalo = 20, ready = 0, dead = 0, kernelTags = false;
 	var lastTagBuf = null;
@@ -76,6 +114,25 @@
 		return new ArrayBuffer(alloc);
 	}
 
+	function acquireLargeBuf(minBytes) {
+		var bestIdx = -1, bestSize = 0;
+		for (var i = 0; i < bufPool.length; i++) {
+			var sz = bufPool[i].byteLength;
+			if (sz >= minBytes && sz > bestSize) {
+				bestSize = sz;
+				bestIdx = i;
+			}
+		}
+		if (bestIdx >= 0) {
+			var got = bufPool[bestIdx];
+			var last = bufPool.length - 1;
+			if (bestIdx !== last) { bufPool[bestIdx] = bufPool[last]; }
+			bufPool.length = last;
+			return got;
+		}
+		return null;
+	}
+
 	function pushResult(buf, len) {
 		resBufs.push(buf);
 		resLens.push(len);
@@ -87,8 +144,9 @@
 		return out;
 	}
 
-	function onResult(slot, buf, len, ret) {
+	function onResult(slot, buf, len, ret, poolUsed) {
 		if (ret) { recycleBuf(ret); }
+		if (poolUsed) { slot.outCredit = Math.max(0, slot.outCredit - 1); }
 		var h = new Int32Array(buf, 0, 16), jobId = h[1], job = jobs.get(jobId);
 		if (!job) { recycleBuf(buf); return; }
 		jobs.delete(jobId);
@@ -123,7 +181,7 @@
 	}
 
 	function start(index) {
-		var slot = { w: null, inflight: 0, ready: false, dead: false, sendNames: verify && index === 0 };
+		var slot = { w: null, inflight: 0, outCredit: 0, ready: false, dead: false, sendNames: verify && index === 0 };
 		try {
 			slot.w = new Worker(new URL("minecraft-web-mesh-worker.js", location.href));
 		} catch (e) {
@@ -137,8 +195,8 @@
 		}
 		slot.w.onmessage = function (e) {
 			var d = e.data;
-			if (d instanceof ArrayBuffer) { onResult(slot, d, d.byteLength, null); return; }
-			if (d && d.buf instanceof ArrayBuffer) { onResult(slot, d.buf, d.len | 0, d.ret || null); return; }
+			if (d instanceof ArrayBuffer) { onResult(slot, d, d.byteLength, null, false); return; }
+			if (d && d.buf instanceof ArrayBuffer) { onResult(slot, d.buf, d.len | 0, d.ret || null, !!d.poolUsed); return; }
 			if (d && d.ready) {
 				kernelCaps = d.caps | 0; kernelCapsHalo2 = d.capsHalo2 | 0; kernelTags = !!d.tags;
 				if (lastTagBuf !== null && d.tags) {
@@ -190,6 +248,7 @@
 				}
 			});
 			slot.inflight = 0;
+			slot.outCredit = 0;
 		};
 		slot.w.onerror = function (e) {
 			if (e && e.preventDefault) { e.preventDefault(); }
@@ -210,6 +269,10 @@
 			if (onBootReload) { T.off("reloaded", onBootReload); onBootReload = null; }
 			if (onBootStatus) { T.off("status", onBootStatus); onBootStatus = null; }
 		}
+		workerCount = computeWorkerCount();
+		defaultMaxInflight = Math.max(10, workerCount * 4);
+		maxInflight = Math.max(1, parseInt(explicitInflightParam || String(defaultMaxInflight), 10) || defaultMaxInflight);
+		MAX_POOL = lowEnd ? Math.min(8, maxInflight) : Math.max(16, maxInflight * 2);
 		for (var i = 0; i < workerCount; i++) { workers.push(start(i)); }
 		maybeRevokeWorkerUrl();
 	}
@@ -355,6 +418,7 @@
 					bufPool.length = 0;
 					for (i = 0; i < workers.length; i++) {
 						workers[i].inflight = 0;
+						workers[i].outCredit = 0;
 					}
 				}
 				var defBytes = cachedMemU8.slice(address, address + length).buffer;
@@ -387,7 +451,13 @@
 			var job = { slot: best, t0: performance.now(), verify: verify, epoch: epoch, bytes: verifyCopy, result: null };
 			jobs.set(jobId, job);
 			best.inflight++;
-			best.w.postMessage({ buf: bytes, len: length }, [bytes]);
+			var spareOut = (bytes.byteLength < 65536 && best.outCredit < 2) ? acquireLargeBuf(65536) : null;
+			if (spareOut !== null) {
+				best.outCredit++;
+				best.w.postMessage({ buf: bytes, len: length, out: spareOut }, [bytes, spareOut]);
+			} else {
+				best.w.postMessage({ buf: bytes, len: length }, [bytes]);
+			}
 			if (killAfter > 0 && stats.jobsPosted + 1 >= killAfter) {
 				killAfter = 0;
 				for (i = 0; i < workers.length; i++) { if (!workers[i].dead) { workers[i].w.terminate(); workers[i].fail("?meshkillafter"); } }
@@ -435,6 +505,7 @@
 			bufPool.length = 0;
 			for (var i = 0; i < workers.length; i++) {
 				workers[i].inflight = 0;
+				workers[i].outCredit = 0;
 				if (!workers[i].dead) {
 					var resetBuf = new ArrayBuffer(16);
 					var resetView = new Int32Array(resetBuf);

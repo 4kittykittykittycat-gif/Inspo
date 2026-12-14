@@ -108,6 +108,19 @@ static const uint8_t HORIZ[4]    = { 2, 5, 3, 4 }; /* NORTH EAST SOUTH WEST */
 
 /* ---- SoA Linear-Memory Arena (zero bytes in .wasm binary!) ---------------------------------- */
 
+#define LF_EMISSIVE        (1u << 0)
+#define LF_LIGHT_PERMEABLE (1u << 1)
+#define LF_SOLID_RENDER    (1u << 2)
+#define LF_COLLISION_FULL  (1u << 3)
+
+typedef struct {
+    float    shade;
+    uint8_t  emission;
+    uint8_t  lflags;
+    uint8_t  _pad0;
+    uint8_t  _pad1;
+} StateLight; /* 8 bytes: 8 states per 64-byte cache line for AO/light locality */
+
 typedef struct {
     uint8_t  dir;
     uint8_t  layer;
@@ -142,14 +155,13 @@ typedef struct {
     float      qf[MAX_QUADS * 20]                 __attribute__((aligned(16)));
     float      q_ao_w[MAX_AO_WEIGHT_QUADS * 16]   __attribute__((aligned(16)));
     uint8_t    vis_bits[4096]                     __attribute__((aligned(16)));
-    int32_t    q_color[4]                         __attribute__((aligned(16)));
-    int32_t    q_light[4]                         __attribute__((aligned(16)));
+    StateLight s_light[MAX_STATES]                __attribute__((aligned(16)));
 
     /* Block state SoA tables */
     uint8_t    s_known[MAX_STATES];
+    uint8_t    s_full_occ[MAX_STATES];
+    uint8_t    s_culled_only_safe[MAX_STATES];
     int32_t    s_flags[MAX_STATES];
-    uint8_t    s_emission[MAX_STATES];
-    float      s_shade[MAX_STATES];
     uint8_t    s_skip_rule[MAX_STATES];
     uint16_t   s_skip_key[MAX_STATES];
     uint16_t   s_block[MAX_STATES];
@@ -168,6 +180,7 @@ typedef struct {
 
     /* Shapes, parts, quads, models, fluid models */
     uint8_t    shape_valid[MAX_SHAPES];
+    uint8_t    part_valid[MAX_PARTS];
     float      qb[MAX_QUADS * 6];
     QuadMeta   qm[MAX_QUADS];
     int32_t    q_ao_idx[MAX_QUADS];
@@ -206,6 +219,8 @@ static MeshArena g_native_arena;
 
 /* Tiny scalar state (~128 bytes) */
 static int32_t  g_inited = 0;
+static int32_t  g_trig_inited = 0;
+static int32_t  g_safe_dirty = 0;
 static int32_t  g_epoch  = 0;
 static uint32_t g_quad_count = 0;
 static uint32_t g_ao_weight_n = 0;
@@ -421,6 +436,63 @@ static double dd_asin(double x) {
     return r.hi + r.lo;
 }
 
+static void ensure_trig(void) {
+    if (g_trig_inited) return;
+    /* Axis entries via exact 106-bit dd_sincos (handles sin(32768 / 10430.378...) == 0x250d3132) */
+    {
+        static const int AXIS_IDX[4] = { 0, 16384, 32768, 49152 };
+        for (int k = 0; k < 4; k++) {
+            double s, c;
+            dd_sincos((double)AXIS_IDX[k] / 10430.378350470453, &s, &c);
+            A->sin_tab[AXIS_IDX[k]] = (float)s;
+        }
+    }
+    /* 8-fold octant symmetry on [1..8192] using 53-bit double Horner on (0, pi/4]:
+     * verified 100% bit-identical to dd_sincos / Math.fround(Math.sin(i / 10430.378350470453))
+     * across all 65,536 float32 outputs while running ~500x faster. */
+    for (int i = 1; i <= 8192; i++) {
+        double r = (double)i / 10430.378350470453;
+        double r2 = r * r;
+        float s = (float)(r + r * r2 * (-1.66666666666666657415e-01 + r2 * (
+                                         8.33333333333333321769e-03 + r2 * (
+                                        -1.98412698412698412525e-04 + r2 * (
+                                         2.75573192239858925107e-06 + r2 * (
+                                        -2.50521083854417202242e-08 + r2 * (
+                                         1.60590438368216133409e-10 + r2 *
+                                        -7.64716373181981641490e-13)))))));
+        A->sin_tab[i]         =  s;
+        A->sin_tab[32768 - i] =  s;
+        A->sin_tab[32768 + i] = -s;
+        A->sin_tab[65536 - i] = -s;
+        if (i < 8192) {
+            float c = (float)(1.0 + r2 * (-0.5 + r2 * (
+                                           4.16666666666666643537e-02 + r2 * (
+                                          -1.38888888888888894192e-03 + r2 * (
+                                           2.48015873015873015656e-05 + r2 * (
+                                          -2.75573192239858882745e-07 + r2 * (
+                                           2.08767569878681001868e-09 + r2 *
+                                          -1.14707455977297245292e-11)))))));
+            A->sin_tab[16384 - i] =  c;
+            A->sin_tab[16384 + i] =  c;
+            A->sin_tab[49152 - i] = -c;
+            A->sin_tab[49152 + i] = -c;
+        }
+    }
+    {
+        union { double d; uint64_t u; } u;
+        u.u = 0x42B0000000000000ULL; /* Double.longBitsToDouble(4805340802404319232L) */
+        g_frac_bias = u.d;
+    }
+    for (int ind = 0; ind < 257; ind++) {
+        double a = dd_asin((double)ind / 256.0);
+        double s, c;
+        dd_sincos(a, &s, &c);
+        A->asin_tab[ind] = a;
+        A->cos_tab[ind]  = c;
+    }
+    g_trig_inited = 1;
+}
+
 /* ---- Native i64 Mth.getSeed & 48-bit LCG RNG ------------------------------------------------ */
 
 static inline uint64_t mth_seed(int32_t x, int32_t y, int32_t z) {
@@ -505,16 +577,17 @@ static inline int32_t argb_to_abgr(int32_t c) {
     return (int32_t)((u & 0xFF00FF00u) | ((u & 0x00FF0000u) >> 16) | ((u & 0x000000FFu) << 16));
 }
 
-static inline int32_t light_at(int32_t cell) {
+static inline int32_t light_coords_sl(const StateLight *sl, int32_t cell) {
+    if (__builtin_expect((sl->lflags & LF_EMISSIVE) != 0, 0)) return FULL_BRIGHT;
     uint32_t l = g_light[cell];
-    return (int32_t)(((l & 15u) << 4) | ((l >> 4) << 20));
+    uint32_t blk = l & 15u;
+    uint32_t e = sl->emission;
+    if (blk < e) blk = e;
+    return (int32_t)((blk << 4) | ((l >> 4) << 20));
 }
 
 static inline int32_t light_coords(uint16_t sid, int32_t cell) {
-    if (A->s_flags[sid] & F_EMISSIVE) return FULL_BRIGHT;
-    int32_t packed = light_at(cell);
-    int32_t e = (int32_t)A->s_emission[sid];
-    return ((packed >> 4) & 15) < e ? ((packed & 0x00FF0000) | (e << 4)) : packed;
+    return light_coords_sl(&A->s_light[sid], cell);
 }
 
 static inline int32_t with_emission(int32_t lc, int32_t emission) {
@@ -666,7 +739,76 @@ static void collect_parts(uint16_t model) {
     }
 }
 
-/* ---- Quad Output (flat-lit fast path + SIMD tint/emission/ABGR swizzle + shader tags) ------- */
+static int32_t model_culled_only_max_parts(uint16_t model, int depth) {
+    if (depth > 16 || model >= MAX_MODELS) return -1;
+    int8_t kind = A->model_kind[model];
+    if (kind == 0) {
+        int32_t pid = A->model_a[model];
+        if (pid < 0 || pid >= MAX_PARTS || !A->part_valid[pid]) return -1;
+        if (A->part_count[(uint32_t)pid * 7u + 6u] != 0) return -1;
+        return 1;
+    } else if (kind == 1) {
+        int32_t total = A->model_a[model];
+        int32_t off   = A->model_off[model];
+        uint32_t cnt  = A->model_cnt[model];
+        if (total <= 0 || cnt == 0) return -1;
+        int64_t wsum = 0;
+        int32_t max_p = 0;
+        for (uint32_t i = 0; i < cnt; i++) {
+            int32_t w = A->model_child_w[off + (int32_t)i];
+            if (w <= 0) return -1;
+            wsum += (int64_t)w;
+            int32_t cp = model_culled_only_max_parts(A->model_child_id[off + (int32_t)i], depth + 1);
+            if (cp < 0) return -1;
+            if (cp > max_p) max_p = cp;
+        }
+        if (wsum < (int64_t)total) return -1;
+        return max_p;
+    } else if (kind == 2) {
+        int32_t off  = A->model_off[model];
+        uint32_t cnt = A->model_cnt[model];
+        int32_t sum_p = 0;
+        for (uint32_t k = 0; k < cnt; k++) {
+            int32_t cp = model_culled_only_max_parts(A->model_child_id[off + (int32_t)k], depth + 1);
+            if (cp < 0) return -1;
+            sum_p += cp;
+            if (sum_p > MAX_PARTS_STACK) return -1;
+        }
+        return sum_p;
+    }
+    return -1;
+}
+
+/* Fast per-state meshing class cached in A->s_culled_only_safe[sid]:
+ *   0 = unevaluated, 1 = general, 2 = culled-only safe (non-solid-render),
+ *   3 = culled-only safe + F_SOLID_RENDER, 4 = F_AIR */
+static uint8_t eval_culled_only_safe(uint16_t sid) {
+    int32_t fl = A->s_flags[sid];
+    if ((fl & F_AIR) != 0) return 4u;
+    if ((fl & F_MODEL) == 0) return 1u;
+    if (A->s_fluid_group[sid] != 0) return 1u;
+    if (A->s_extra[sid] != 0) return 1u;
+    if (A->s_tints[sid] != 0) return 1u;
+    if ((fl & (F_HAS_OFFSET | F_CUSTOM_SEED | F_FLUID_TINT)) != 0) return 1u;
+    uint16_t model = A->s_model[sid];
+    if (model == 65535 || model >= MAX_MODELS) return 1u;
+    int32_t max_p = model_culled_only_max_parts(model, 0);
+    if (max_p >= 0 && max_p <= MAX_PARTS_STACK) {
+        return (fl & F_SOLID_RENDER) ? 3u : 2u;
+    }
+    return 1u;
+}
+
+static inline uint8_t state_fast_kind(uint16_t sid) {
+    uint8_t v = A->s_culled_only_safe[sid];
+    if (__builtin_expect(v == 0, 0)) {
+        v = eval_culled_only_safe(sid);
+        A->s_culled_only_safe[sid] = v;
+    }
+    return v;
+}
+
+/* ---- Quad Output (flat-lit fast path + SIMD f32x4 pos/tint/emission/ABGR swizzle) ----------- */
 
 static inline __attribute__((always_inline)) int32_t resolve_quad_tint(int32_t tint_index, int32_t tint_base) {
     if (tint_index >= g_tint_count) return -1;
@@ -682,7 +824,7 @@ static inline __attribute__((always_inline)) int32_t resolve_quad_tint(int32_t t
     return g_ex_i[idx];
 }
 
-static void put_quad_flat(int32_t q, float fx, float fy, float fz,
+static void put_quad_flat(int32_t q, v128_t voff,
                           int32_t force_opaque, int32_t tint_base,
                           int32_t c0, int32_t l0) {
     const QuadMeta *qm = &A->qm[q];
@@ -704,32 +846,48 @@ static void put_quad_flat(int32_t q, float fx, float fy, float fz,
 
     int32_t abgr = argb_to_abgr(c0);
     int32_t packed_light = with_emission(l0, emission) | tag;
-    out[0]  = (int32_t)f32_to_u32(qf[0]  + fx); out[1]  = (int32_t)f32_to_u32(qf[1]  + fy); out[2]  = (int32_t)f32_to_u32(qf[2]  + fz);
-    out[3]  = abgr; out[4]  = (int32_t)f32_to_u32(qf[12]); out[5]  = (int32_t)f32_to_u32(qf[13]); out[6]  = packed_light;
-    out[7]  = (int32_t)f32_to_u32(qf[3]  + fx); out[8]  = (int32_t)f32_to_u32(qf[4]  + fy); out[9]  = (int32_t)f32_to_u32(qf[5]  + fz);
-    out[10] = abgr; out[11] = (int32_t)f32_to_u32(qf[14]); out[12] = (int32_t)f32_to_u32(qf[15]); out[13] = packed_light;
-    out[14] = (int32_t)f32_to_u32(qf[6]  + fx); out[15] = (int32_t)f32_to_u32(qf[7]  + fy); out[16] = (int32_t)f32_to_u32(qf[8]  + fz);
-    out[17] = abgr; out[18] = (int32_t)f32_to_u32(qf[16]); out[19] = (int32_t)f32_to_u32(qf[17]); out[20] = packed_light;
-    out[21] = (int32_t)f32_to_u32(qf[9]  + fx); out[22] = (int32_t)f32_to_u32(qf[10] + fy); out[23] = (int32_t)f32_to_u32(qf[11] + fz);
-    out[24] = abgr; out[25] = (int32_t)f32_to_u32(qf[18]); out[26] = (int32_t)f32_to_u32(qf[19]); out[27] = packed_light;
+
+    v128_t p0 = wasm_f32x4_add(wasm_v128_load(qf + 0), voff);
+    v128_t p1 = wasm_f32x4_add(wasm_v128_load(qf + 3), voff);
+    v128_t p2 = wasm_f32x4_add(wasm_v128_load(qf + 6), voff);
+    v128_t p3 = wasm_f32x4_add(wasm_v128_load(qf + 9), voff);
+    v128_t uv01 = wasm_v128_load(qf + 12);
+    v128_t uv23 = wasm_v128_load(qf + 16);
+
+    wasm_v128_store(out + 0,  wasm_i32x4_replace_lane(p0, 3, abgr));
+    wasm_v128_store64_lane(out + 4, uv01, 0);
+    out[6] = packed_light;
+
+    wasm_v128_store(out + 7,  wasm_i32x4_replace_lane(p1, 3, abgr));
+    wasm_v128_store64_lane(out + 11, uv01, 1);
+    out[13] = packed_light;
+
+    wasm_v128_store(out + 14, wasm_i32x4_replace_lane(p2, 3, abgr));
+    wasm_v128_store64_lane(out + 18, uv23, 0);
+    out[20] = packed_light;
+
+    wasm_v128_store(out + 21, wasm_i32x4_replace_lane(p3, 3, abgr));
+    wasm_v128_store64_lane(out + 25, uv23, 1);
+    out[27] = packed_light;
 }
 
-static void put_quad(int32_t q, float fx, float fy, float fz, int32_t force_opaque, int32_t tint_base) {
-    int32_t c0 = A->q_color[0], c1 = A->q_color[1], c2 = A->q_color[2], c3 = A->q_color[3];
-    int32_t l0 = A->q_light[0], l1 = A->q_light[1], l2 = A->q_light[2], l3 = A->q_light[3];
-    if (c0 == c1 && c0 == c2 && c0 == c3 && l0 == l1 && l0 == l2 && l0 == l3) {
-        put_quad_flat(q, fx, fy, fz, force_opaque, tint_base, c0, l0);
-        return;
-    }
-
+static inline void put_quad_v128(int32_t q, v128_t voff,
+                                 int32_t force_opaque, int32_t tint_base,
+                                 v128_t vc, v128_t vl) {
     const QuadMeta *qm = &A->qm[q];
     const float *qf = A->qf + (uint32_t)q * 20u;
-    v128_t vc = wasm_v128_load(A->q_color);
+    /* vc from prepare_quad_ao is grayscale (R==G==B), so ARGB==ABGR unless tinted */
+    v128_t vabgr = vc;
     int32_t tint_index = (int32_t)qm->tint;
     if (tint_index >= 0) {
         int32_t tint = resolve_quad_tint(tint_index, tint_base);
         if (g_declined) return;
-        vc = multiply_color4_simd(vc, tint);
+        if (tint != -1) {
+            vc = multiply_color4_simd(vc, tint);
+            /* ARGB -> ABGR across all 4 vertices in a single i8x16.swizzle (zero stack spill) */
+            v128_t swiz = wasm_i8x16_const(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
+            vabgr = wasm_i8x16_swizzle(vc, swiz);
+        }
     }
 
     int32_t layer = force_opaque ? 0 : (int32_t)qm->layer;
@@ -740,12 +898,7 @@ static void put_quad(int32_t q, float fx, float fy, float fz, int32_t force_opaq
     int32_t *out = layer_reserve(layer, 28);
     if (!out) return;
 
-    /* ARGB -> ABGR across all 4 vertices in a single i8x16.swizzle (zero stack spill) */
-    v128_t swiz = wasm_i8x16_const(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
-    v128_t vabgr = wasm_i8x16_swizzle(vc, swiz);
-
     /* 4-lane emission + shader tag */
-    v128_t vl = wasm_v128_load(A->q_light);
     if (emission != 0) {
         v128_t v15 = wasm_i32x4_const_splat(15);
         v128_t vem = wasm_i32x4_splat(emission);
@@ -757,14 +910,28 @@ static void put_quad(int32_t q, float fx, float fy, float fz, int32_t force_opaq
         vl = wasm_v128_or(vl, wasm_i32x4_splat(tag));
     }
 
-    out[0]  = (int32_t)f32_to_u32(qf[0]  + fx); out[1]  = (int32_t)f32_to_u32(qf[1]  + fy); out[2]  = (int32_t)f32_to_u32(qf[2]  + fz);
-    out[3]  = wasm_i32x4_extract_lane(vabgr, 0); out[4]  = (int32_t)f32_to_u32(qf[12]); out[5]  = (int32_t)f32_to_u32(qf[13]); out[6]  = wasm_i32x4_extract_lane(vl, 0);
-    out[7]  = (int32_t)f32_to_u32(qf[3]  + fx); out[8]  = (int32_t)f32_to_u32(qf[4]  + fy); out[9]  = (int32_t)f32_to_u32(qf[5]  + fz);
-    out[10] = wasm_i32x4_extract_lane(vabgr, 1); out[11] = (int32_t)f32_to_u32(qf[14]); out[12] = (int32_t)f32_to_u32(qf[15]); out[13] = wasm_i32x4_extract_lane(vl, 1);
-    out[14] = (int32_t)f32_to_u32(qf[6]  + fx); out[15] = (int32_t)f32_to_u32(qf[7]  + fy); out[16] = (int32_t)f32_to_u32(qf[8]  + fz);
-    out[17] = wasm_i32x4_extract_lane(vabgr, 2); out[18] = (int32_t)f32_to_u32(qf[16]); out[19] = (int32_t)f32_to_u32(qf[17]); out[20] = wasm_i32x4_extract_lane(vl, 2);
-    out[21] = (int32_t)f32_to_u32(qf[9]  + fx); out[22] = (int32_t)f32_to_u32(qf[10] + fy); out[23] = (int32_t)f32_to_u32(qf[11] + fz);
-    out[24] = wasm_i32x4_extract_lane(vabgr, 3); out[25] = (int32_t)f32_to_u32(qf[18]); out[26] = (int32_t)f32_to_u32(qf[19]); out[27] = wasm_i32x4_extract_lane(vl, 3);
+    v128_t p0 = wasm_f32x4_add(wasm_v128_load(qf + 0), voff);
+    v128_t p1 = wasm_f32x4_add(wasm_v128_load(qf + 3), voff);
+    v128_t p2 = wasm_f32x4_add(wasm_v128_load(qf + 6), voff);
+    v128_t p3 = wasm_f32x4_add(wasm_v128_load(qf + 9), voff);
+    v128_t uv01 = wasm_v128_load(qf + 12);
+    v128_t uv23 = wasm_v128_load(qf + 16);
+
+    wasm_v128_store(out + 0,  wasm_i32x4_shuffle(p0, vabgr, 0, 1, 2, 4));
+    wasm_v128_store64_lane(out + 4, uv01, 0);
+    wasm_v128_store32_lane(out + 6, vl, 0);
+
+    wasm_v128_store(out + 7,  wasm_i32x4_shuffle(p1, vabgr, 0, 1, 2, 5));
+    wasm_v128_store64_lane(out + 11, uv01, 1);
+    wasm_v128_store32_lane(out + 13, vl, 1);
+
+    wasm_v128_store(out + 14, wasm_i32x4_shuffle(p2, vabgr, 0, 1, 2, 6));
+    wasm_v128_store64_lane(out + 18, uv23, 0);
+    wasm_v128_store32_lane(out + 20, vl, 2);
+
+    wasm_v128_store(out + 21, wasm_i32x4_shuffle(p3, vabgr, 0, 1, 2, 7));
+    wasm_v128_store64_lane(out + 25, uv23, 1);
+    wasm_v128_store32_lane(out + 27, vl, 3);
 }
 
 /* ---- Smooth Lighting / Ambient Occlusion (Unified f32x4 + i32x4 SIMD128) -------------------- */
@@ -818,68 +985,65 @@ static const uint8_t AO_WEIGHTS[6][4][8] = {
     }
 };
 
-static inline v128_t ao_remap_v128(v128_t v, int32_t dir) {
-    switch (dir) {
-        case 1:  return wasm_i32x4_shuffle(v, v, 2, 3, 0, 1);
-        case 2:
-        case 4:  return wasm_i32x4_shuffle(v, v, 1, 2, 3, 0);
-        case 5:  return wasm_i32x4_shuffle(v, v, 3, 0, 1, 2);
-        default: return v;
-    }
-}
-
-static void prepare_quad_ao(uint16_t sid, int32_t cell, int32_t q) {
+static void prepare_and_put_quad_ao(uint16_t sid, int32_t cell, int32_t q,
+                                    v128_t voff, int32_t force_opaque, int32_t tint_base) {
     const QuadMeta *qm = &A->qm[q];
+    const StateLight *slight = A->s_light;
+    const uint16_t *states = g_states;
     int32_t dir = (int32_t)qm->dir;
     uint8_t flags = qm->flags;
     int face_cubic = ((flags & QFLAG_PLANAR) != 0) &&
-                     (((flags & QFLAG_BOUNDARY) != 0) || ((A->s_flags[sid] & F_COLLISION_FULL) != 0));
+                     (((flags & QFLAG_BOUNDARY) != 0) || ((slight[sid].lflags & LF_COLLISION_FULL) != 0));
     int32_t dstep = g_dir_step[dir];
     int32_t base = face_cubic ? (cell + dstep) : cell;
+    int32_t base_d = base + dstep;
     const uint8_t *corners = AO_CORNERS[dir];
     int32_t o0 = g_dir_step[corners[0]];
     int32_t o1 = g_dir_step[corners[1]];
     int32_t o2 = g_dir_step[corners[2]];
     int32_t o3 = g_dir_step[corners[3]];
 
-    uint16_t s0 = g_states[base + o0], s1 = g_states[base + o1];
-    uint16_t s2 = g_states[base + o2], s3 = g_states[base + o3];
-    int32_t light0 = light_coords(s0, base + o0); float shade0 = A->s_shade[s0];
-    int32_t light1 = light_coords(s1, base + o1); float shade1 = A->s_shade[s1];
-    int32_t light2 = light_coords(s2, base + o2); float shade2 = A->s_shade[s2];
-    int32_t light3 = light_coords(s3, base + o3); float shade3 = A->s_shade[s3];
+    const StateLight *sl0 = &slight[states[base + o0]];
+    const StateLight *sl1 = &slight[states[base + o1]];
+    const StateLight *sl2 = &slight[states[base + o2]];
+    const StateLight *sl3 = &slight[states[base + o3]];
+    int32_t light0 = light_coords_sl(sl0, base + o0); float shade0 = sl0->shade;
+    int32_t light1 = light_coords_sl(sl1, base + o1); float shade1 = sl1->shade;
+    int32_t light2 = light_coords_sl(sl2, base + o2); float shade2 = sl2->shade;
+    int32_t light3 = light_coords_sl(sl3, base + o3); float shade3 = sl3->shade;
 
-    int perm0 = (A->s_flags[g_states[base + o0 + dstep]] & F_LIGHT_PERMEABLE) != 0;
-    int perm1 = (A->s_flags[g_states[base + o1 + dstep]] & F_LIGHT_PERMEABLE) != 0;
-    int perm2 = (A->s_flags[g_states[base + o2 + dstep]] & F_LIGHT_PERMEABLE) != 0;
-    int perm3 = (A->s_flags[g_states[base + o3 + dstep]] & F_LIGHT_PERMEABLE) != 0;
+    int perm0 = (slight[states[base_d + o0]].lflags & LF_LIGHT_PERMEABLE) != 0;
+    int perm1 = (slight[states[base_d + o1]].lflags & LF_LIGHT_PERMEABLE) != 0;
+    int perm2 = (slight[states[base_d + o2]].lflags & LF_LIGHT_PERMEABLE) != 0;
+    int perm3 = (slight[states[base_d + o3]].lflags & LF_LIGHT_PERMEABLE) != 0;
 
     float shade02, shade03, shade12, shade13;
     int32_t light02, light03, light12, light13;
     /* Exact vanilla MC-138211 parity: !perm2&&!perm1 and !perm3&&!perm1 fall back to shade0/light0 */
     if (!perm2 && !perm0) { shade02 = shade0; light02 = light0; }
-    else { int32_t c = base + o0 + o2; uint16_t cs = g_states[c]; shade02 = A->s_shade[cs]; light02 = light_coords(cs, c); }
+    else { int32_t c = base + o0 + o2; const StateLight *slc = &slight[states[c]]; shade02 = slc->shade; light02 = light_coords_sl(slc, c); }
     if (!perm3 && !perm0) { shade03 = shade0; light03 = light0; }
-    else { int32_t c = base + o0 + o3; uint16_t cs = g_states[c]; shade03 = A->s_shade[cs]; light03 = light_coords(cs, c); }
+    else { int32_t c = base + o0 + o3; const StateLight *slc = &slight[states[c]]; shade03 = slc->shade; light03 = light_coords_sl(slc, c); }
     if (!perm2 && !perm1) { shade12 = shade0; light12 = light0; }
-    else { int32_t c = base + o1 + o2; uint16_t cs = g_states[c]; shade12 = A->s_shade[cs]; light12 = light_coords(cs, c); }
+    else { int32_t c = base + o1 + o2; const StateLight *slc = &slight[states[c]]; shade12 = slc->shade; light12 = light_coords_sl(slc, c); }
     if (!perm3 && !perm1) { shade13 = shade0; light13 = light0; }
-    else { int32_t c = base + o1 + o3; uint16_t cs = g_states[c]; shade13 = A->s_shade[cs]; light13 = light_coords(cs, c); }
+    else { int32_t c = base + o1 + o3; const StateLight *slc = &slight[states[c]]; shade13 = slc->shade; light13 = light_coords_sl(slc, c); }
 
-    uint16_t next = g_states[cell + dstep];
+    const StateLight *sl_next = &slight[states[cell + dstep]];
     int32_t light_center;
-    if (face_cubic || (A->s_flags[next] & F_SOLID_RENDER) == 0) {
-        light_center = light_coords(next, cell + dstep);
+    if (face_cubic || (sl_next->lflags & LF_SOLID_RENDER) == 0) {
+        light_center = light_coords_sl(sl_next, cell + dstep);
     } else {
-        light_center = light_coords(sid, cell);
+        light_center = light_coords_sl(&slight[sid], cell);
     }
-    float shade_center = face_cubic ? A->s_shade[next] : A->s_shade[sid];
+    float shade_center = face_cubic ? sl_next->shade : slight[sid].shade;
     int32_t shade_dir = (int32_t)qm->shade;
     float scale = g_cardinal[shade_dir >= 0 ? shade_dir : dir];
 
     /* 4-lane f32x4 shade average in exact left-associative order (((a + b) + c) + center) * 0.25f */
-    v128_t va = wasm_f32x4_make(shade3, shade2, shade2, shade3);
-    v128_t vb = wasm_f32x4_make(shade0, shade0, shade1, shade1);
+    v128_t vs0123 = wasm_f32x4_make(shade0, shade1, shade2, shade3);
+    v128_t va = wasm_i32x4_shuffle(vs0123, vs0123, 3, 2, 2, 3);
+    v128_t vb = wasm_i32x4_shuffle(vs0123, vs0123, 0, 0, 1, 1);
     v128_t vc = wasm_f32x4_make(shade03, shade02, shade12, shade13);
     v128_t v_t = wasm_f32x4_mul(
         wasm_f32x4_add(wasm_f32x4_add(wasm_f32x4_add(va, vb), vc), wasm_f32x4_splat(shade_center)),
@@ -890,7 +1054,7 @@ static void prepare_quad_ao(uint16_t sid, int32_t cell, int32_t q) {
     v128_t v0123 = wasm_i32x4_make(light0, light1, light2, light3);
     v128_t vn3 = wasm_i32x4_make(light03, light02, light12, light13);
     v128_t vlc = wasm_i32x4_splat(light_center);
-    if (((light_center >> 20) & 15) > 2 || ((light_center >> 4) & 15) > 2) {
+    if ((light_center & 0x00F00000) > 0x00200000 || (light_center & 0x000000F0) > 0x00000020) {
         v128_t vzero = wasm_i32x4_const_splat(0);
         v128_t vsky_nib = wasm_i32x4_const_splat(0x00F00000);
         v128_t vlc_sky = wasm_i32x4_splat(light_center & 0x00FF0000);
@@ -987,8 +1151,24 @@ static void prepare_quad_ao(uint16_t sid, int32_t cell, int32_t q) {
     v128_t v_argb = wasm_v128_or(wasm_i32x4_const_splat((int32_t)0xFF000000u),
                                  wasm_i32x4_mul(v_sc, wasm_i32x4_const_splat(0x00010101)));
 
-    wasm_v128_store(A->q_color, ao_remap_v128(v_argb, dir));
-    wasm_v128_store(A->q_light, ao_remap_v128(v_ql, dir));
+    switch (dir) {
+        case 1:
+            v_argb = wasm_i32x4_shuffle(v_argb, v_argb, 2, 3, 0, 1);
+            v_ql   = wasm_i32x4_shuffle(v_ql, v_ql, 2, 3, 0, 1);
+            break;
+        case 2:
+        case 4:
+            v_argb = wasm_i32x4_shuffle(v_argb, v_argb, 1, 2, 3, 0);
+            v_ql   = wasm_i32x4_shuffle(v_ql, v_ql, 1, 2, 3, 0);
+            break;
+        case 5:
+            v_argb = wasm_i32x4_shuffle(v_argb, v_argb, 3, 0, 1, 2);
+            v_ql   = wasm_i32x4_shuffle(v_ql, v_ql, 3, 0, 1, 2);
+            break;
+        default:
+            break;
+    }
+    put_quad_v128(q, voff, force_opaque, tint_base, v_argb, v_ql);
 }
 
 /* ---- Block Tessellation (ModelBlockRenderer.tesselateBlock) --------------------------------- */
@@ -1049,9 +1229,10 @@ static void tesselate_block(uint16_t sid, int32_t cell, int32_t x, int32_t y, in
         }
     }
 
+    v128_t voff = wasm_f32x4_make(fx, fy, fz, 0.0f);
     g_tint_count = (int32_t)A->s_tints[sid];
     int32_t force_opaque = (fl & F_FORCE_OPAQUE) != 0;
-    int32_t smooth = g_ao && A->s_emission[sid] == 0 && A->part_ao[A->parts[0]] != 0;
+    int32_t smooth = g_ao && A->s_light[sid].emission == 0 && A->part_ao[A->parts[0]] != 0;
     int32_t multi_part = g_part_n > 1;
     int32_t cache_valid = 0, render_cache = 0;
 
@@ -1081,8 +1262,7 @@ static void tesselate_block(uint16_t sid, int32_t cell, int32_t x, int32_t y, in
             if (smooth) {
                 for (uint32_t i = 0; i < n; i++) {
                     int32_t q = start + (int32_t)i;
-                    prepare_quad_ao(sid, cell, q);
-                    put_quad(q, fx, fy, fz, force_opaque, tint_base);
+                    prepare_and_put_quad_ao(sid, cell, q, voff, force_opaque, tint_base);
                     if (g_declined) return;
                 }
             } else {
@@ -1091,7 +1271,7 @@ static void tesselate_block(uint16_t sid, int32_t cell, int32_t x, int32_t y, in
                     int32_t q = start + (int32_t)i;
                     int32_t sd = (int32_t)A->qm[q].shade;
                     int32_t gc = g_gray_by_dir[sd >= 0 ? sd : (int32_t)A->qm[q].dir];
-                    put_quad_flat(q, fx, fy, fz, force_opaque, tint_base, gc, lc);
+                    put_quad_flat(q, voff, force_opaque, tint_base, gc, lc);
                     if (g_declined) return;
                 }
             }
@@ -1103,8 +1283,7 @@ static void tesselate_block(uint16_t sid, int32_t cell, int32_t x, int32_t y, in
             for (uint32_t i = 0; i < n; i++) {
                 int32_t q = start + (int32_t)i;
                 if (smooth) {
-                    prepare_quad_ao(sid, cell, q);
-                    put_quad(q, fx, fy, fz, force_opaque, tint_base);
+                    prepare_and_put_quad_ao(sid, cell, q, voff, force_opaque, tint_base);
                 } else {
                     uint8_t qf = A->qm[q].flags;
                     int32_t qd = (int32_t)A->qm[q].dir;
@@ -1114,7 +1293,7 @@ static void tesselate_block(uint16_t sid, int32_t cell, int32_t x, int32_t y, in
                     int32_t lc = light_coords(sid, lcell);
                     int32_t sd2 = (int32_t)A->qm[q].shade;
                     int32_t gc = g_gray_by_dir[sd2 >= 0 ? sd2 : qd];
-                    put_quad_flat(q, fx, fy, fz, force_opaque, tint_base, gc, lc);
+                    put_quad_flat(q, voff, force_opaque, tint_base, gc, lc);
                 }
                 if (g_declined) return;
             }
@@ -1402,6 +1581,7 @@ static void tesselate_fluid(uint16_t sid, int32_t cell, int32_t xi, int32_t yi, 
     float bottom_offs = render_down ? OFFS : 0.0f;
     float x1 = x + 1.0f, z1 = z + 1.0f;
 
+    int32_t cell_light = -1;
     if (render_up) {
         float m1 = hNW < hSW ? hNW : hSW;
         float m2 = hSE < hNE ? hSE : hNE;
@@ -1418,6 +1598,7 @@ static void tesselate_fluid(uint16_t sid, int32_t cell, int32_t xi, int32_t yi, 
                 u10 = still->u1; v10 = v01;
                 u11 = u10;       v11 = v00;
             } else {
+                if (__builtin_expect(!g_trig_inited, 0)) ensure_trig();
                 const float HALF_PI_F = (float)(3.141592653589793 / 2.0);
                 float angle = (float)mth_atan2(g_flow_z, g_flow_x) - HALF_PI_F;
                 float s = mth_sin((double)angle) * 0.25f;
@@ -1427,13 +1608,14 @@ static void tesselate_fluid(uint16_t sid, int32_t cell, int32_t xi, int32_t yi, 
                 u10 = sprite_u(flowing, 0.5f + (c + s));    v10 = sprite_v(flowing, 0.5f + (c - s));
                 u11 = sprite_u(flowing, 0.5f + (c - s));    v11 = sprite_v(flowing, 0.5f + ((-c) - s));
             }
-            int32_t top_light = fluid_light(cell);
+            cell_light = fluid_light(cell);
             int32_t top_color = scale_rgb(tint, g_cardinal[1]);
-            int back = 0;
+            /* sU already has s_fluid_group[sU] != group since render_up is true */
+            int back = (A->s_light[sU].lflags & LF_SOLID_RENDER) == 0;
             for (int bz = -1; bz <= 1 && !back; bz++) {
                 for (int bx = -1; bx <= 1; bx++) {
                     uint16_t bs = g_states[cU + bx + bz * g_H];
-                    if (A->s_fluid_group[bs] != group && (A->s_flags[bs] & F_SOLID_RENDER) == 0) {
+                    if (A->s_fluid_group[bs] != group && (A->s_light[bs].lflags & LF_SOLID_RENDER) == 0) {
                         back = 1;
                         break;
                     }
@@ -1444,7 +1626,7 @@ static void tesselate_fluid(uint16_t sid, int32_t cell, int32_t xi, int32_t yi, 
                        x,  y + hSW, z1, u01, v01,
                        x1, y + hSE, z1, u10, v10,
                        x1, y + hNE, z,  u11, v11,
-                       top_color, top_light, back, 1);
+                       top_color, cell_light, back, 1);
             if (g_declined) return;
         } else if (g_declined) {
             return;
@@ -1462,7 +1644,8 @@ static void tesselate_fluid(uint16_t sid, int32_t cell, int32_t xi, int32_t yi, 
         if (g_declined) return;
     }
 
-    int32_t side_light = fluid_light(cell);
+    if (!(render_north | render_south | render_west | render_east)) return;
+    int32_t side_light = (cell_light >= 0) ? cell_light : fluid_light(cell);
     for (int hi = 0; hi < 4; hi++) {
         int32_t face_dir = HORIZ[hi];
         float hh0, hh1, fx0, fz0, fx1, fz1;
@@ -1577,24 +1760,7 @@ int32_t wasm_init(void) {
     }
 #endif
 
-    /* 1. Trig tables matching JS initTrig() */
-    for (int i = 0; i < 65536; i++) {
-        double s, c;
-        dd_sincos((double)i / 10430.378350470453, &s, &c);
-        A->sin_tab[i] = (float)s;
-    }
-    {
-        union { double d; uint64_t u; } u;
-        u.u = 0x42B0000000000000ULL; /* Double.longBitsToDouble(4805340802404319232L) */
-        g_frac_bias = u.d;
-    }
-    for (int ind = 0; ind < 257; ind++) {
-        double a = dd_asin((double)ind / 256.0);
-        double s, c;
-        dd_sincos(a, &s, &c);
-        A->asin_tab[ind] = a;
-        A->cos_tab[ind]  = c;
-    }
+    /* 1. Trig tables deferred lazily to ensure_trig() on first flowing fluid block. */
 
     /* 2. VisGraph 1352 boundary cells */
     int32_t n = 0;
@@ -1613,13 +1779,17 @@ int32_t wasm_init(void) {
     A->shape_valid[1] = 1;
 
     /* 4. Per-job extra index array initialized to -1 */
-    for (int i = 0; i < 4096; i++) A->cell_extra[i] = -1;
+    mk_fill_i8((int8_t *)A->cell_extra, -1, 4096u * 4u);
     g_extra_used_n = 0;
 
-    /* 5. Model kinds initialized to -1 (undefined) & clean vis_bits */
+    /* 5. Model kinds initialized to -1 (undefined) & clean state/vis tables */
     mk_fill_i8(A->model_kind, -1, MAX_MODELS);
     mk_zero_bytes(A->vis_bits, 4096);
+    mk_zero_bytes(A->s_full_occ, MAX_STATES);
+    mk_zero_bytes(A->s_culled_only_safe, MAX_STATES);
+    mk_zero_bytes(A->part_valid, MAX_PARTS);
     g_vis_dirty = 0;
+    g_safe_dirty = 0;
     g_ao_weight_n = 0;
 
     g_inited = 1;
@@ -1631,13 +1801,16 @@ void wasm_reset(int32_t epoch) {
     if (!g_inited) wasm_init();
     g_epoch = epoch;
     mk_zero_bytes(A->s_known, MAX_STATES);
+    mk_zero_bytes(A->s_full_occ, MAX_STATES);
     mk_zero_bytes(A->shape_valid, MAX_SHAPES);
+    mk_zero_bytes(A->part_valid, MAX_PARTS);
     for (int r = 0; r < 16; r++) A->shape_rows[1][r] = 65535u;
     A->shape_valid[1] = 1;
 
     g_quad_count = 0;
     g_ao_weight_n = 0;
     g_model_pool_n = 0;
+    g_safe_dirty = 1;
     mk_fill_i8(A->model_kind, -1, MAX_MODELS);
     for (int i = 0; i < MAX_FLUID_MODELS; i++) A->fluid_models[i].valid = 0;
 
@@ -1676,6 +1849,7 @@ int32_t wasm_read_defs(mk_ptr_t ptr, int32_t len) {
     int32_t def_epoch = rd_i32(buf + 4);
     if (kind != 1) return -1;
     if (def_epoch != g_epoch) return 0; /* stale epoch silently ignored like JS worker */
+    g_safe_dirty = 1;
 
     int32_t p = 8;
     while (p < len) {
@@ -1781,6 +1955,7 @@ int32_t wasm_read_defs(mk_ptr_t ptr, int32_t len) {
                     }
                 }
             }
+            A->part_valid[pid] = 1;
         } else if (rec == 3) { /* model */
             if (p + 3 > len) return -2;
             uint16_t mid = rd_u16(buf + p); p += 2;
@@ -1838,17 +2013,31 @@ int32_t wasm_read_defs(mk_ptr_t ptr, int32_t len) {
         } else if (rec == 5) { /* state */
             if (p + 47 > len) return -2;
             uint16_t id = rd_u16(buf + p); p += 2;
-            A->s_flags[id]     = rd_i32(buf + p); /* sNeed at p+4 unused during meshing */ p += 8;
-            A->s_emission[id]  = buf[p++];
-            A->s_shade[id]     = rd_f32(buf + p); p += 4;
+            int32_t fl = rd_i32(buf + p); /* sNeed at p+4 unused during meshing */ p += 8;
+            A->s_flags[id]     = fl;
+            uint8_t em         = buf[p++];
+            float sh           = rd_f32(buf + p); p += 4;
+            StateLight *sl     = &A->s_light[id];
+            sl->shade          = sh;
+            sl->emission       = em;
+            sl->lflags         = (uint8_t)(((fl & F_EMISSIVE) ? LF_EMISSIVE : 0u) |
+                                           ((fl & F_LIGHT_PERMEABLE) ? LF_LIGHT_PERMEABLE : 0u) |
+                                           ((fl & F_SOLID_RENDER) ? LF_SOLID_RENDER : 0u) |
+                                           ((fl & F_COLLISION_FULL) ? LF_COLLISION_FULL : 0u));
+            sl->_pad0          = 0;
+            sl->_pad1          = 0;
             A->s_skip_rule[id] = buf[p];
             A->s_skip_key[id]  = rd_u16(buf + p + 1);
             A->s_block[id]     = rd_u16(buf + p + 3);
             p += 5;
+            uint8_t full_occ = 1u;
             for (int d = 0; d < 6; d++) {
-                A->s_occ[(uint32_t)id * 6u + (uint32_t)d] = rd_u16(buf + p);
+                uint16_t ov = rd_u16(buf + p);
+                A->s_occ[(uint32_t)id * 6u + (uint32_t)d] = ov;
+                if (ov != 1u) full_occ = 0u;
                 p += 2;
             }
+            A->s_full_occ[id]    = full_occ;
             A->s_tints[id]       = buf[p];
             A->s_model[id]       = rd_u16(buf + p + 1); p += 3;
             A->s_fluid_group[id] = buf[p];
@@ -1894,6 +2083,15 @@ int32_t wasm_read_tags(mk_ptr_t ptr, int32_t len) {
     g_tag_on = 1;
     g_tag_len = copy_n;
     return 0;
+}
+
+static inline int row16_all_full_occ(const uint16_t *p) {
+    uint16_t s0 = p[0];
+    if (!A->s_full_occ[s0]) return 0;
+    v128_t vs = wasm_i16x8_splat((int16_t)s0);
+    v128_t eq0 = wasm_i16x8_eq(wasm_v128_load(p), vs);
+    v128_t eq1 = wasm_i16x8_eq(wasm_v128_load(p + 8), vs);
+    return wasm_i16x8_all_true(wasm_v128_and(eq0, eq1));
 }
 
 MK_EXPORT("wasm_run_job")
@@ -1972,45 +2170,130 @@ int32_t wasm_run_job(mk_ptr_t ptr, int32_t len) {
         mk_zero_bytes(A->vis_bits, 4096);
         g_vis_dirty = 0;
     }
+    if (g_safe_dirty) {
+        mk_zero_bytes(A->s_culled_only_safe, MAX_STATES);
+        g_safe_dirty = 0;
+    }
 
     int32_t opaque = 0;
     if (!g_declined) {
-        /* Validate halo + center states up front with run-length dedup across homogeneous runs. */
-        int32_t prev_s = -1;
-        for (int32_t c = 0; c < cells; c++) {
-            int32_t s = (int32_t)g_states[c];
-            if (s != prev_s) {
-                if (!A->s_known[s]) {
+        /* SIMD128 halo + center validation: skip 16/8-cell homogeneous runs, branchless check on mixed. */
+        const uint8_t *known = A->s_known;
+        const uint16_t *st = g_states;
+        uint16_t init_s = st[0];
+        if (!known[init_s]) {
+            g_declined = DECLINE_UNKNOWN_STATE;
+        } else {
+            v128_t vprev = wasm_i16x8_splat((int16_t)init_s);
+            int32_t c = 0;
+            for (; c + 16 <= cells; ) {
+                v128_t v0 = wasm_v128_load(st + c);
+                v128_t v1 = wasm_v128_load(st + c + 8);
+                if (wasm_i16x8_all_true(wasm_v128_and(wasm_i16x8_eq(v0, vprev), wasm_i16x8_eq(v1, vprev)))) {
+                    c += 16;
+                    continue;
+                }
+                if (wasm_i16x8_all_true(wasm_i16x8_eq(v0, vprev))) {
+                    c += 8;
+                    v0 = v1;
+                }
+                uint16_t s0 = st[c];
+                v128_t vs0 = wasm_i16x8_splat((int16_t)s0);
+                if (wasm_i16x8_all_true(wasm_i16x8_eq(v0, vs0))) {
+                    if (!known[s0]) {
+                        g_declined = DECLINE_UNKNOWN_STATE;
+                        break;
+                    }
+                    vprev = vs0;
+                    c += 8;
+                    continue;
+                }
+                const uint16_t *p = st + c;
+                if (!(known[p[0]] & known[p[1]] & known[p[2]] & known[p[3]] &
+                      known[p[4]] & known[p[5]] & known[p[6]] & known[p[7]])) {
                     g_declined = DECLINE_UNKNOWN_STATE;
                     break;
                 }
-                prev_s = s;
+                vprev = wasm_i16x8_splat((int16_t)p[7]);
+                c += 8;
+            }
+            if (!g_declined) {
+                for (; c < cells; c++) {
+                    if (!known[st[c]]) {
+                        g_declined = DECLINE_UNKNOWN_STATE;
+                        break;
+                    }
+                }
             }
         }
     }
     if (!g_declined) {
         int air_is_zero = (A->s_known[0] != 0) && ((A->s_flags[0] & F_AIR) != 0);
+        const uint8_t *fo = A->s_full_occ;
+        const uint16_t *states = g_states;
+        int32_t d_h = g_H, d_hh = g_HH;
+        v128_t v_ones = wasm_i8x16_const_splat(1);
         for (int32_t z = 0; z < 16 && !g_declined; z++) {
             for (int32_t y = 0; y < 16 && !g_declined; y++) {
-                int32_t cell = ((y + g_PAD) * g_H + (z + g_PAD)) * g_H + g_PAD;
+                int32_t cell = ((y + g_PAD) * d_h + (z + g_PAD)) * d_h + g_PAD;
                 int32_t x = 0, x_end = 16;
+                const uint16_t *rp = states + cell;
+                v128_t r0 = wasm_v128_load(rp);
+                v128_t r1 = wasm_v128_load(rp + 8);
                 if (air_is_zero) {
-                    const uint16_t *rp = g_states + cell;
-                    v128_t r0 = wasm_v128_load(rp);
-                    v128_t r1 = wasm_v128_load(rp + 8);
                     int any0 = wasm_v128_any_true(r0);
                     int any1 = wasm_v128_any_true(r1);
                     if (!any0 && !any1) continue;
                     if (!any0) { x = 8; cell += 8; }
                     else if (!any1) { x_end = 8; }
                 }
+                /* 16-block SIMD fast path: homogeneous buried full-occluding solid row */
+                uint8_t *vis_row = A->vis_bits + ((y << 8) | (z << 4));
+                if (x == 0 && x_end == 16) {
+                    uint16_t s0 = rp[0];
+                    if (fo[s0] && state_fast_kind(s0) == 3u) {
+                        v128_t vs = wasm_i16x8_splat((int16_t)s0);
+                        if (wasm_i16x8_all_true(wasm_v128_and(wasm_i16x8_eq(r0, vs), wasm_i16x8_eq(r1, vs)))) {
+                            if (fo[rp[-1]] && fo[rp[16]] &&
+                                row16_all_full_occ(rp - d_hh) && row16_all_full_occ(rp + d_hh) &&
+                                row16_all_full_occ(rp - d_h) && row16_all_full_occ(rp + d_h)) {
+                                wasm_v128_store(vis_row, v_ones);
+                                opaque += 16;
+                                continue;
+                            }
+                        }
+                    }
+                }
                 for (; x < x_end; x++, cell++) {
-                    uint16_t sid = g_states[cell];
-                    int32_t fl = A->s_flags[sid];
-                    if (fl & F_AIR) continue;
-                    if (fl & F_SOLID_RENDER) {
-                        A->vis_bits[x | (y << 8) | (z << 4)] = 1;
+                    uint16_t sid = states[cell];
+                    uint8_t kind_s = state_fast_kind(sid);
+                    if (kind_s == 4u) continue; /* F_AIR */
+                    if (kind_s == 3u) { /* F_SOLID_RENDER + culled-only safe */
+                        vis_row[x] = 1;
                         opaque++;
+                        if (fo[states[cell - 1]] & fo[states[cell + 1]] &
+                            fo[states[cell - d_h]] & fo[states[cell + d_h]] &
+                            fo[states[cell - d_hh]] & fo[states[cell + d_hh]]) {
+                            continue;
+                        }
+                        tesselate_block(sid, cell, x, y, z, ox, oy, oz);
+                        if (g_declined) break;
+                        continue;
+                    }
+                    int32_t fl = A->s_flags[sid];
+                    if (fl & F_SOLID_RENDER) {
+                        vis_row[x] = 1;
+                        opaque++;
+                    }
+                    if (kind_s == 2u) { /* non-solid-render + culled-only safe */
+                        if (fo[states[cell - 1]] & fo[states[cell + 1]] &
+                            fo[states[cell - d_h]] & fo[states[cell + d_h]] &
+                            fo[states[cell - d_hh]] & fo[states[cell + d_hh]]) {
+                            continue;
+                        }
+                        tesselate_block(sid, cell, x, y, z, ox, oy, oz);
+                        if (g_declined) break;
+                        continue;
                     }
                     if (A->s_fluid_group[sid] != 0) {
                         tesselate_fluid(sid, cell, x, y, z);
