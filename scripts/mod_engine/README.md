@@ -60,10 +60,13 @@ Stage both sites with the same settings and keep the old site intact. With JDK 2
 node scripts/mod_engine/bench_translator.mjs \
   --against build/old-site/minecraft-web-jvm-translator.js \
   --translator build/new-site/minecraft-web-jvm-translator.js \
+  --bridge build/new-site/minecraft-web-jvm-bridge.js \
   --slugs natures-compass,waystones,biomes-o-plenty \
   --rounds 6 --out build/translator-comparison.json
 ```
 
 The runner alternates the order of the two variants, starts a fresh Node process for each sample and checks every workload result against Java. It records wall and CPU times in milliseconds and post-GC memory deltas in bytes. The JSON includes raw samples, medians, archive checksums and translator digests. Omit both paths for a single measurement of the working tree. Omit `--slugs` to run without a corpus. The archive workloads check the lock, plan both sides and parse the primary JARs without running mod code.
 
-Use the compressed files from staging for release sizes. Node's compressor versions can produce slightly different sizes. Measure real browser loads and gameplay separately. These measurements isolate runtime installation, virtual calls, lambdas, collections, buffers and class parsing. They cannot establish a change in frame rate or mod compatibility.
+Use the same JVM bridge for every sample. The production JDK collection implementation depends on it. The runner loads the working tree bridge by default, reports its installation time separately and checks its digest. Use `--bridge` to select a staged version. The two map workloads cover updating existing keys and inserting new keys through multiple resizes. The second checks iteration order after removals. The array workload allocates varying lengths and checks both initialized and untouched values.
+
+Use the compressed files from staging for release sizes. Node's compressor versions can produce slightly different sizes. Measure real browser loads and gameplay separately. These measurements isolate runtime installation, virtual calls, lambdas, collections, arrays, buffers and class parsing. They cannot establish a change in frame rate or mod compatibility.

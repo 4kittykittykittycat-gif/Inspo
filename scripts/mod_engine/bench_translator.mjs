@@ -67,9 +67,11 @@ function timed(metrics,key,work) {
 }
 
 function runSample(path,config) {
-    const {reference,dir,count,archives,roundTrips} = config;
+    const {reference,dir,count,archives,roundTrips,bridge} = config;
     const source = readFileSync(path);
     const text = source.toString("utf8");
+    const bridgeText=readFileSync(bridge.file,"utf8");
+    assert.equal(sha256(bridgeText),bridge.sha256);
     const fixtures = readdirSync(dir).filter(k=>k.endsWith(".class")).sort()
         .map(k=>new Uint8Array(readFileSync(join(dir,k))));
     const corpus = archives.map(({jars})=>jars.map(j=>{
@@ -87,6 +89,7 @@ function runSample(path,config) {
         for(const key of Object.keys(base)) metrics[name+"_"+key]=next[key]-base[key];
     };
     timed(metrics,"install",()=>vm.runInContext(text,ctx,{filename:path}));
+    timed(metrics,"bridge",()=>vm.runInContext(bridgeText,ctx,{filename:bridge.file}));
     const api=ctx.EaglerJvmTranslator;
     const rt=timed(metrics,"runtime",()=>api.getSharedRuntime());
     measureHeap("startup");
@@ -154,7 +157,7 @@ function summarize(samples) {
 
 function compare() {
     const {values:args} = parseArgs({options:{
-        out:{type:"string"},translator:{type:"string"},against:{type:"string"},slugs:{type:"string"},
+        out:{type:"string"},translator:{type:"string"},against:{type:"string"},slugs:{type:"string"},bridge:{type:"string"},
         rounds:{type:"string",default:"5"},count:{type:"string",default:"16384"},repeats:{type:"string",default:"96"}
     }});
     if(!args.out) throw Error("Supply --out build/translator-samples.json");
@@ -162,6 +165,9 @@ function compare() {
     const count=integer(args.count,32,1000000);
     const roundTrips=integer(args.repeats,1,1024);
     const archives=inputs(args.slugs?.split(",") || []);
+    // The production JDK collection layer depends on the bridge's helpers.
+    const file=resolve(args.bridge || join(root,"target_teavm_263/wasm-gc/minecraft-web-jvm-bridge.js"));
+    const bridge={file,sha256:sha256(readFileSync(file))};
     const files = [args.against,args.translator || join(root,"target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js")]
         .filter(Boolean).map(path=>resolve(path));
     const variants = files.map(file=>({sizes:sizes(file),samples:[]}));
@@ -176,9 +182,9 @@ function compare() {
             assert.ok(name && Number.isInteger(Number(value)));
             return [name,Number(value)];
         }));
-        assert.equal(Object.keys(reference).length,4);
+        assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers"]);
         const fixture=join(dir,"inputs.json");
-        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips}));
+        writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge}));
         let workload;
         for(let i=0;i<rounds;i++) {
             for(const variant of (i%2 ? [...variants].reverse() : variants)) {
@@ -193,7 +199,7 @@ function compare() {
             }
         }
         const settings={node:process.versions.node,v8:process.versions.v8,platform:process.platform,arch:process.arch,
-            jdk,rounds,count,roundTrips,probe:sha256(readFileSync(probe)),reference,workload,
+            jdk,rounds,count,roundTrips,probe:sha256(readFileSync(probe)),reference,workload,bridge,
             archives:archives.map(({slug,jars})=>({slug,sha256:jars.map(j=>j.sha256)}))};
         for(const variant of variants) {
             variant.median=summarize(variant.samples);

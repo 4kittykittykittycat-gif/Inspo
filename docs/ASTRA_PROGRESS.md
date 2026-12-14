@@ -181,6 +181,10 @@ The [comparison runner](../scripts/mod_engine/README.md#compare-translator-build
 
 After the first round of compatibility changes the site 8 translator measured 4,304,308 bytes of source and 3,230,180 bytes after staging minification. At the same compression settings it measured 855,371 gzip, 834,479 Brotli and 701,175 Zstandard. The minified SHA-256 digest is `ff45821d8d841e42ca554434173c895e45475dde24fc3c84f06ab19c2db9dafd`.
 
+The startup profile of local-21 had 1,614 of 53,175 samples in hash bucket insertion, 1,144 in JVM method compilation and 928 in primitive array allocation. Model loading, Mixin selectors and JSON readers were major callers. The earlier four-workload benchmark covered updates to existing keys. The expanded six-workload version adds insertion, growth, removal, iteration and variable-size arrays. Load the JVM bridge for every comparison. Running only the translator left the bridge-dependent collection layer inactive, which produced a different iteration checksum. Both the working tree and staged bridge runs matched all six JDK 25 checksums.
+
+In a four-round alternating trial with 8,192 elements and 12 repetitions the median CPU time for the insertion workload changed from 565 to 535 ms with smaller segments. Individual times overlapped substantially and the other collection workload slowed down. Keep the existing thresholds. Repeat under steadier load for performance claims.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

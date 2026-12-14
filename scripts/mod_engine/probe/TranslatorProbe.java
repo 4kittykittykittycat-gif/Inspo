@@ -64,6 +64,34 @@ public final class TranslatorProbe {
         return result;
     }
 
+    public static int insertions(int n) {
+        HashMap<Integer,Integer> values = new HashMap<>();
+        // The odd multiplier permutes keys without duplicates. Check growth,
+        // removals, and the bucket order exposed by the JDK 25 iterator.
+        for (int i=0; i<n; i++) values.put(i * 0x9e3779b9, i);
+        for (int i=0; i<n; i+=5) values.remove(i * 0x9e3779b9);
+        int result = values.size();
+        for (var e : values.entrySet())
+            result = 31 * result + e.getKey() + e.getValue();
+        return result;
+    }
+
+    public static int allocations(int n) {
+        // Keep the last few arrays alive and observable across iterations.
+        int[][] ints = new int[64][];
+        byte[][] bytes = new byte[64][];
+        int result = 0;
+        for (int i=0; i<n; i++) {
+            int slot = i & 63;
+            if (i >= 64) result = 31 * result + ints[slot][0] + bytes[slot][1];
+            int[] a = ints[slot] = new int[4 + (i & 15)];
+            byte[] b = bytes[slot] = new byte[24 + (i & 63)];
+            a[0] = i ^ b[0];
+            b[1] = (byte)(i * 19 + a[2]);
+        }
+        return result + ints[(n-1) & 63][0] + bytes[(n-1) & 63][1];
+    }
+
     public static int buffers(int n) {
         ByteBuffer buffer = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN);
         int result = 0;
@@ -82,6 +110,8 @@ public final class TranslatorProbe {
         System.out.println("dispatch " + dispatch(n));
         System.out.println("callbacks " + callbacks(n));
         System.out.println("collections " + collections(n));
+        System.out.println("insertions " + insertions(n));
+        System.out.println("allocations " + allocations(n));
         System.out.println("buffers " + buffers(n));
     }
 }
