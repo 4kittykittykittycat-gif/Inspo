@@ -273,6 +273,8 @@ try {
 			}
 			let v;
 			try { v = await ev(expr,Math.max(1000,end-Date.now())); } catch (e) {
+				if (e.message === "Timeout in Runtime.evaluate")
+					throw new Error("timeout waiting for " + what + " during a browser evaluation (" + ms + " ms)", {cause:e});
 				if (!/Execution context was destroyed|Cannot find context with specified id/.test(e.message)) throw e;
 			}
 			if (v) return v;
@@ -453,13 +455,16 @@ try {
 		const response = await waitLog(/\[CHAT\] Test (passed|failed)/, worldTimeout, "inventory check", mark);
 		steps.received = /Test passed/.test(log[response]);
 		if (!steps.received) throw Error("Server did not find " + steps.item + " in inventory");
+		// Building a large recipe book and rendering the first chunks can occupy
+		// the same frame. Keep the normal CDP bound and send each key only once.
+		const firstInventory = Math.min(worldTimeout, 90000);
 		await key("e", "KeyE", 69);
-		await waitEv(`/Inventory/i.test(${SCREEN} || "")`, 12000, "inventory screen");
+		await waitEv(`/Inventory/i.test(${SCREEN} || "")`, firstInventory, "inventory screen");
 		steps.screen = await ev(SCREEN);
 		await sleep(650);
 		await shot("inventory");
 		await key("Escape", "Escape", 27);
-		await waitEv(inWorld, 12000, "return from inventory");
+		await waitEv(inWorld, firstInventory, "return from inventory");
 		steps.returned = true;
 		if (features) {
 			const execute = async (condition, timeout = worldTimeout) => {

@@ -1784,6 +1784,12 @@ const a=args[k],t=typeof a;
 ok=ks[k]===0?(a==null||t==="object"||t==="string"||t==="function"):ks[k]===2?(t==="bigint"||t==="number"):(t==="number"||t==="boolean");}
 if(ok)return rows[i];}
 return rows[0];}
+// End of one JVM type, including any array dimensions and the object terminator.
+function descriptorEnd(desc,i){
+while(desc.charCodeAt(i)===91)i++;
+if(desc.charCodeAt(i)!==76)return i+1;
+const semi=desc.indexOf(";",i);
+return semi<0?desc.length:semi+1;}
 function parseMethodDescriptor(desc){
 let cached=METHOD_DESC_CACHE.get(desc);
 if(cached)return cached;
@@ -1794,12 +1800,7 @@ const len=desc.length;
 if(i<len&&desc.charCodeAt(i)===40)i++;
 while(i<len&&desc.charCodeAt(i)!==41){
 const start=i;
-while(i<len&&desc.charCodeAt(i)===91)i++;
-if(i<len&&desc.charCodeAt(i)===76){
-const semi=desc.indexOf(";",i);
-i=semi>=0?semi+1:len;
-}else{
-i++;}
+i=descriptorEnd(desc,i);
 const p=desc.slice(start,i);
 params.push(p);
 paramSlots+=(p==="J"||p==="D")?2:1;}
@@ -48834,6 +48835,8 @@ const fieldSlotCache=new Map();
 const lazyNativeResolvers=[];
 const resolvingLazyNatives=new Set();
 const accessWideners={classes:new Set(),methods:new Set(),fields:new Set()};
+// Only walk members of named owners. Bit 1 covers fields, bit 2 methods.
+const wideMembers=new Map();
 const resolvedNameCache=new Map();
 const canonDescCache=new Map();
 const assignCache=new Map();
@@ -50620,13 +50623,14 @@ const cn=this.resolveClassName(parsedClass.name);
 const rawCn=parsedClass.name;
 if(accessWideners.classes.size>0&&(accessWideners.classes.has(cn)||accessWideners.classes.has(rawCn))){
 parsedClass.accessFlags=(parsedClass.accessFlags&~(ACC_PRIVATE|ACC_PROTECTED|ACC_FINAL))|ACC_PUBLIC;}
-if(accessWideners.fields.size>0&&parsedClass.fields){
+const kinds=wideMembers.get(cn)|(cn===rawCn?0:wideMembers.get(rawCn));
+if((kinds&1)&&parsedClass.fields){
 for(let i=0;i<parsedClass.fields.length;i++){
 const f=parsedClass.fields[i];
 const fn=this.resolveMemberAliasInHierarchy(cn,f.name,f.descriptor);
 if(accessWideners.fields.has(cn+"."+f.name)||accessWideners.fields.has(rawCn+"."+f.name)||accessWideners.fields.has(cn+"."+fn)||accessWideners.fields.has(cn+"."+f.name+":"+f.descriptor)){
 f.accessFlags=(f.accessFlags&~(ACC_PRIVATE|ACC_PROTECTED|ACC_FINAL))|ACC_PUBLIC;}}}
-if(accessWideners.methods.size>0&&parsedClass.methods){
+if((kinds&2)&&parsedClass.methods){
 for(let i=0;i<parsedClass.methods.length;i++){
 const m=parsedClass.methods[i];
 const mn=this.resolveMemberAliasInHierarchy(cn,m.name,m.descriptor);
@@ -50636,6 +50640,7 @@ m.accessFlags=(m.accessFlags&~(ACC_PRIVATE|ACC_PROTECTED|ACC_FINAL))|ACC_PUBLIC;
 loadAccessWidener(text){
 const raw=String(text||"");
 const lines=raw.split(/\r?\n/);
+const changed=new Set();
 let applied=0;
 for(let i=0;i<lines.length;i++){
 const hash=lines[i].indexOf("#");
@@ -50651,26 +50656,27 @@ if(!owner)continue;
 if(kind==="class"){
 accessWideners.classes.add(owner);
 if(parts[2]!==owner)accessWideners.classes.add(parts[2]);
-const ex=rawMapGet.call(definedClasses,owner);
-if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);
-applied++;
+
 }else if(kind==="field"&&parts[3]){
+wideMembers.set(owner,wideMembers.get(owner)|1);
 const desc=parts[4]||"";
 const rName=this.resolveMemberAliasInHierarchy(owner,parts[3],desc||undefined);
 accessWideners.fields.add(owner+"."+rName);
 accessWideners.fields.add(owner+"."+parts[3]);
 if(desc)accessWideners.fields.add(owner+"."+rName+":"+this.canonicalizeDescriptor(desc));
-const ex=rawMapGet.call(definedClasses,owner);
-if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);
-applied++;
+
 }else if(kind==="method"&&parts[3]&&parts[4]){
+wideMembers.set(owner,wideMembers.get(owner)|2);
 const rName=this.resolveMemberAliasInHierarchy(owner,parts[3],parts[4]);
 const cd=this.canonicalizeDescriptor(parts[4]);
 accessWideners.methods.add(owner+"."+rName+cd);
 accessWideners.methods.add(owner+"."+parts[3]+parts[4]);
+}else continue;
+changed.add(owner);applied++;}
+// Revisit already defined classes once per file, after collecting all the rules.
+for(const owner of changed){
 const ex=rawMapGet.call(definedClasses,owner);
-if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);
-applied++;}}
+if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);}
 if(applied>0&&!this._deferInvalidate)invalidateCaches(false);
 return applied;},
 runPhase(phaseName,opts){
@@ -72714,14 +72720,14 @@ const LIBRARY_KEPT=new Set([]);
 const ENGINE_PORT="net/minecraft/client/web/";
 const ENGINE_NS="web/engine/",_LPN="com/google/gson/internal/LazilyParsedNumber";
 const _DSTR="Ljava/lang/String;";
-function engineKind(d){
-switch(d.charCodeAt(0)){
+function engineKind(d,i=0){
+switch(d.charCodeAt(i)){
 case 90:case 66:case 67:case 83:case 73:return"I";
 case 74:return"J";
 case 70:return"F";
 case 68:return"D";
 case 86:return"V";
-default:return d===_DSTR?"S":"L";}}
+default:return d.startsWith(_DSTR,i)?"S":"L";}}
 function createEngineMode(rt,int,table,opts){
 const{nativeClasses,definedClasses,rawMapGet,classObjects}=int;
 const log=opts.log||function(){};
@@ -72756,10 +72762,12 @@ if((ms[i+3]&1)===0)continue;
 const d=ms[i+1];
 let s=shapeOfDesc[d];
 if(s<0){
-const p=parseMethodDescriptor(ST[d]);
-let k="";
-for(let j=0;j<p.params.length;j++)k+=engineKind(p.params[j]);
-s=shapeOfDesc[d]=shapeId(k+"_"+engineKind(p.ret));}
+// Installation only needs the Wasm kinds. Leave parameter lists out of
+// the descriptor cache until a caller actually asks for the method.
+const desc=ST[d];
+let k="",j=1;
+for(;j<desc.length&&desc.charCodeAt(j)!==41;j=descriptorEnd(desc,j))k+=engineKind(desc,j);
+s=shapeOfDesc[d]=shapeId(k+"_"+engineKind(desc,j+1));}
 mShape[id]=s;
 mSlot[id]=shapeUsed[s]++;}
 for(let i=0,id=fBase[c];i<fs.length;i+=4,id++){
@@ -76775,6 +76783,11 @@ onStart:function(kind){try{started();}catch(x){warn("Starting the mods failed",x
 onJsError:parts.onJsError||function(x){warn("An error in JavaScript reached the game",x);},
 onTrap:parts.onTrap||function(x){warn("The engine stopped a call",x);}};
 rt=side==="server"?getServerRuntime({}):getSharedRuntime();
+// The integrated server runs a separate JVM. Fabric API normally skips
+// registry sync for a local owner because desktop singleplayer shares IDs.
+// Request the real configuration handshake and its round-trip ID checks on
+// both sides before any initializer can read the property.
+rt.invokeStatic("java/lang/System","setProperty","(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",["fabric.registry.debug","true"]);
 return{runtime:rt,side,
 /** The engine's imports, before it is put together. */
 imports:function(i){rt._engine.install(i);},

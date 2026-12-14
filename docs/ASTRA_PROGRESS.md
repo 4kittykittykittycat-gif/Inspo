@@ -257,6 +257,10 @@ Local-46 moved 768 blocks on each horizontal axis. The observer saw chunk (48, 5
 
 Local-47 also found 2,640 of 39,091 block state IDs out of sync. On diagnostic local-48, enabling Fabric's existing registry handshake for the isolated game runtimes made all four numeric tables agree before play and after reopening the save. The player used both andesite waystones, named the destinations, travelled from (34.5, 220, 72.5) to (18.5, 220, 72.5), reopened the world and made the return trip through the menu. Repeat on the release candidate before counting the result.
 
+Local-49 entered the five-mod crafting world. The server counted the stick and the client logged InventoryScreen after a 6.7 second network stall. The browser evaluation timed out before a screenshot. The first inventory waits now use the normal 90 second protocol limit capped by the world timeout, with the action name in the timeout message. No input is retried. No credit on this run.
+
+On diagnostic local-51, the dimension pack repeatedly encountered unresolved dependencies during the first registration pass. The block loader reported at least 256 file exceptions before its retry loop exceeded the time budget after 5,122 back-edges and 42.2 seconds. Investigate resolver ordering, exception costs and repeated pass work. Both client and server failed initialization.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
@@ -274,6 +278,25 @@ The startup profile of local-21 had 1,614 of 53,175 samples in hash bucket inser
 In a four-round alternating trial with 8,192 elements and 12 repetitions the median CPU time for the insertion workload changed from 565 to 535 ms with smaller segments. Individual times overlapped substantially and the other collection workload slowed down. Keep the existing thresholds. Repeat under steadier load for performance claims.
 
 The post-fix reference translator at 83bf13b has SHA-256 `8d6acd69d2dfd7c74dc83930be40575246beb604e8dd36e6e36a0efadbb5b08e`. The source is 4,305,489 bytes. The staging minifier produced 3,230,581 bytes, or 855,520 with gzip, 834,685 with Brotli quality 4 and 701,276 with Zstandard. The minifier was run separately with the staging arguments because the stage timeout could expire under concurrent game load. A five-round experiment moving up to 20 map entries by hand gave 424 ms median insertion CPU time compared to 415 ms for the reference. Discard that experiment.
+
+### Registry synchronization and startup costs
+
+Site 23 enables Fabric API's existing single-player registry handshake through Java System.setProperty before mod initialization in each engine. Standalone translation keeps its original properties. Tests exercise both JVM bridge configurations and independent client and server state. The setting does not enable CSV output. The engine still reports missing or unremappable entries.
+
+Loading the call table formerly created full parameter arrays for 31,434 distinct method signatures. Calculate only WebAssembly argument kinds on the first walk and parse full signatures on demand. Group access widener rules by owner and recheck previously defined classes once per file. Tests cover repeated files, aliases, overloads and early and late class definitions.
+
+The source SHA-256 is `d9a761df5426316c1d307a1f238671383628282be6944291522b9a00ba520830`. Reproduce with the [comparison runner](../scripts/mod_engine/README.md#compare-translator-builds), the same unminified bridge and site 8 engine table and class pack for both sides. Use `--rounds 6 --count 8192 --repeats 24 --slugs jei,biomes-o-plenty,geckolib,architectury-api,farmers-delight-refabricated` against the 83bf13b reference. All six JDK workloads and final access flags agreed. The archives contain 5,461 primary classes, 39,285 methods, 350 access rules and 186 referenced game classes. They changed 299 flags.
+
+| Median per fresh Node process | Reference | Site 23 source |
+| --- | ---: | ---: |
+| Retained startup heap, bytes | 46,160,644 | 36,175,396 |
+| Runtime installation CPU, ms | 578.5 | 381.1 |
+| First six workload calls CPU, ms | 145.4 | 179.3 |
+| Load and apply access rules CPU, ms | 381.5 | 88.4 |
+
+These timings overlap real browser runs. The heap reduction was consistent across all six pairs. CPU times varied substantially, including the slower first calls. Repeat on a quieter system before making broader performance claims. No frame rate inference.
+
+Site 23 uses the new Wasm build with SHA-256 `610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12`. The independent call table check passed for all 148,075 methods, 56,036 fields and 3,018 exports. All 96 Node tests, patch composition, translator, WebGPU, SIMD, class pack, root file and world storage checks passed. Direct and fiber JDK 25 comparisons each matched 4,426 of 4,427 with the documented Unicode name difference.
 
 ## Integration
 
