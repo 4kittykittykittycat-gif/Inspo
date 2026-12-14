@@ -9,8 +9,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
 
 public final class Web263ServerLoad {
 	public static boolean enabled = true;
@@ -93,52 +91,90 @@ public final class Web263ServerLoad {
 		if (current == 0 && !activeLoad) {
 			return false;
 		}
-		if (!isThrottleCandidate(entity)) {
+		long gameTime = serverLevel.getGameTime();
+		int maxShift = current >= 1 ? Math.min(4, current + 2) : 2;
+		if (((entity.getId() + gameTime) & ((1L << maxShift) - 1L)) == 0L) {
+			return false;
+		}
+		int kind = classifyThrottleCandidate(entity);
+		if (kind == 0) {
 			return false;
 		}
 
 		double nearSq = NEAR_BLOCKS * NEAR_BLOCKS;
-		double minDistSq = Double.POSITIVE_INFINITY;
 		List<ServerPlayer> players = serverLevel.players();
-		for (int i = 0, n = players.size(); i < n; i++) {
-			double dSq = players.get(i).distanceToSqr(entity);
-			if (dSq < nearSq) {
+		int n = players.size();
+		double minDistSq;
+		if (n == 1) {
+			ServerPlayer p = players.get(0);
+			double dx = p.getX() - entity.getX();
+			double dy = p.getY() - entity.getY();
+			double dz = p.getZ() - entity.getZ();
+			minDistSq = dx * dx + dy * dy + dz * dz;
+			if (minDistSq < nearSq) {
 				return false;
 			}
-			if (dSq < minDistSq) {
-				minDistSq = dSq;
+		} else if (n == 0) {
+			minDistSq = Double.POSITIVE_INFINITY;
+		} else {
+			double ex = entity.getX();
+			double ey = entity.getY();
+			double ez = entity.getZ();
+			minDistSq = Double.POSITIVE_INFINITY;
+			for (int i = 0; i < n; i++) {
+				ServerPlayer p = players.get(i);
+				double dx = p.getX() - ex;
+				double dy = p.getY() - ey;
+				double dz = p.getZ() - ez;
+				double dSq = dx * dx + dy * dy + dz * dz;
+				if (dSq < nearSq) {
+					return false;
+				}
+				if (dSq < minDistSq) {
+					minDistSq = dSq;
+				}
 			}
 		}
 
-		return shouldSkipEntity(entity, minDistSq, serverLevel.getGameTime());
+		return shouldSkipClassified(entity, kind == 2, minDistSq, gameTime, current, nearSq);
 	}
 
 	public static boolean shouldSkipEntity(final Entity entity, final double distSq) {
-		if (!enabled || !isThrottleCandidate(entity)) {
+		if (!enabled) {
+			return false;
+		}
+		int kind = classifyThrottleCandidate(entity);
+		if (kind == 0) {
 			return false;
 		}
 		long gameTime = entity.level() != null ? entity.level().getGameTime() : 0L;
-		return shouldSkipEntity(entity, distSq, gameTime);
+		return shouldSkipClassified(entity, kind == 2, distSq, gameTime, level, NEAR_BLOCKS * NEAR_BLOCKS);
 	}
 
-	private static boolean isThrottleCandidate(final Entity entity) {
-		if (entity instanceof Player || entity instanceof Projectile || entity.isVehicle()) {
-			return false;
-		}
+	// Returns 0 = never throttle, 1 = untargeted non-vehicle Mob, 2 = non-vehicle ItemEntity/ExperienceOrb.
+	// Checks Mob first (~90% of ticked entities) and avoids redundant Player/Projectile/ItemEntity instanceof checks.
+	private static int classifyThrottleCandidate(final Entity entity) {
 		if (entity instanceof Mob mob) {
-			return mob.getTarget() == null;
+			return (mob.getTarget() == null && !mob.isVehicle()) ? 1 : 0;
 		}
-		return entity instanceof ItemEntity || entity instanceof ExperienceOrb;
+		if (entity instanceof ItemEntity || entity instanceof ExperienceOrb) {
+			return entity.isVehicle() ? 0 : 2;
+		}
+		return 0;
 	}
 
-	private static boolean shouldSkipEntity(final Entity entity, final double distSq, final long gameTime) {
-		double nearSq = NEAR_BLOCKS * NEAR_BLOCKS;
+	private static boolean shouldSkipClassified(
+		final Entity entity,
+		final boolean itemOrXp,
+		final double distSq,
+		final long gameTime,
+		final int current,
+		final double nearSq
+	) {
 		if (distSq < nearSq) {
 			return false;
 		}
 
-		int current = level;
-		boolean itemOrXp = entity instanceof ItemEntity || entity instanceof ExperienceOrb;
 		int shift;
 		if (current >= 1) {
 			if (distSq > VERY_FAR_BLOCKS_SQ) {

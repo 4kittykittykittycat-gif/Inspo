@@ -256,7 +256,8 @@ public class WebMain {
 				net.minecraft.client.OptionsStorage.write(optionsFile, seedFastOptions());
 			}
 			Minecraft.allowOfflineProfileKeys = true;
-			Minecraft.web263MaxTicksPerFrame = Math.max(1, Math.min(10, queryInt("maxticks", 4)));
+			int maxTicks = cachedLowEnd ? queryInt("maxticks", 2) : queryInt("maxticks", 4);
+			Minecraft.web263MaxTicksPerFrame = Math.max(1, Math.min(10, maxTicks));
 			net.minecraft.client.FramerateLimiter.externallyPaced = true;
 			minecraft = new Minecraft(gameConfig(canvas));
 			WebProfile.applySkin();
@@ -565,7 +566,10 @@ public class WebMain {
 		frameAttempts++;
 		try {
 			WebMeshWorker.beginFrame();
-			WebWorkerNet.drainMessages();
+			boolean throughput = meshThroughputMode();
+			boolean netThroughput = throughput || (minecraft != null && minecraft.gui != null
+				&& minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.GenericMessageScreen);
+			WebWorkerNet.drainMessagesForFrame(netThroughput, cachedLowEnd);
 			WebWorkerLifecycle.updateDistances(minecraft.options.getEffectiveClientRenderDistance(), minecraft.options.simulationDistance().get());
 			long[] mark = frameMarks;
 			mark[0] = System.nanoTime();
@@ -574,14 +578,17 @@ public class WebMain {
 			long offloadStart = mark[1];
 			net.minecraft.client.renderer.chunk.Web263MeshOffload.frame();
 			long offloadNanos = System.nanoTime() - offloadStart;
-			boolean throughput = meshThroughputMode();
 			long meshBudget = meshBudgetNanos(mark, throughput) - offloadNanos;
 			if (throughput) {
 				meshBudget = Math.max(4_000_000L, meshBudget);
 			}
 			WebChunkBuildQueue.drainForFrame(meshBudget, throughput);
 			mark[2] = System.nanoTime();
-			minecraft.runFrame();
+			try {
+				minecraft.runFrame();
+			} finally {
+				WebWorkerNet.onFramePacketsProcessed();
+			}
 			net.minecraft.client.renderer.texture.CubeMapTexture.tickDeferredWorldEvict(minecraft);
 			try {
 				net.minecraft.client.web.mods.WebMods.onFrame();
