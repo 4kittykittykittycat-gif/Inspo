@@ -2,6 +2,8 @@
 
 Run commands from the repository root. The engine uses local game and library files. Keep generated archives, reconstructed sources and test profiles in the ignored build directory.
 
+See the [26.3 gameplay handoff](GAMEPLAY.md) for the pinned corpus, pack commands and outstanding failures.
+
 ## Build a matching set of files
 
 Use the repository's normal 26.3 build environment with the local TeaVM fork, game sources and dependency jars. Link the mod engine with `-Pweb263.modEngine=true :target_teavm_263:generateWasmGC`. This produces `classes263m.wasm` and the matching `engine-table.json`. Wait for the link to complete before preparing the packs.

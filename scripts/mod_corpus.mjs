@@ -10,6 +10,7 @@
 // Usage:
 //   node scripts/mod_corpus.mjs [--top 500] [--offset 0] [--out build/mod-corpus] [--refresh]
 //   node scripts/mod_corpus.mjs --reresolve [--out build/mod-corpus]
+//   node scripts/mod_corpus.mjs --locked [--out build/mod-corpus]
 //
 // --reresolve keeps the corpus's target list and runs the installer again for every target (after an
 // installer change), printing each target whose jar set changed. Files the corpus already holds are read
@@ -142,6 +143,58 @@ async function searchTop(limitTotal, offset) {
 
 function sha1Of(buf) {
 	return crypto.createHash("sha1").update(buf).digest("hex");
+}
+
+// Replay the same targets, order and dependency versions on another machine.
+// Never publish a partial manifest or silently substitute a newer release.
+async function restoreLockedCorpus() {
+	if (REFRESH || RERESOLVE || process.argv.includes("--top") || process.argv.includes("--offset"))
+		throw Error("Use --locked on its own or with --out");
+	const lock = JSON.parse(fs.readFileSync(path.join(HERE, "mod_engine/corpus-26.3.lock.json"), "utf8"));
+	if (lock.mc !== MC_VERSION) throw Error("Wrong game version in lock file");
+	const targets = {};
+	for (const [id, {versions, ...target}] of Object.entries(lock.targets)) {
+		const items = versions.map(versionId => {
+			const file = lock.files[versionId];
+			if (!file || !/^[a-zA-Z0-9]+$/.test(versionId) || !/^[a-zA-Z0-9]+$/.test(file.projectId) ||
+				!/^[a-f0-9]{40}$/.test(file.sha1) || !/^[a-f0-9]{64}$/.test(file.sha256) ||
+				!/^([^/\\]+)\.jar$/.test(file.filename)) throw Error("Invalid locked file " + versionId);
+			return {...file, versionId, isDependency: id !== file.projectId};
+		});
+		targets[id] = {...target, items};
+	}
+	const existing = fs.existsSync(CORPUS_JSON) && JSON.parse(fs.readFileSync(CORPUS_JSON, "utf8"));
+	if (existing) {
+		const signature = ts => JSON.stringify(Object.entries(ts).sort(([a],[b]) => a.localeCompare(b))
+			.map(([id,t]) => [id,t.rank,t.slug,t.categories,t.items.map(it => [it.versionId,it.filename,it.sha1])]));
+		if (existing.mc !== lock.mc || signature(existing.targets) !== signature(targets))
+			throw Error("A different corpus exists. Use --out with a fresh directory.");
+	}
+	const checked = new Set();
+	for (const {items} of Object.values(targets)) for (const it of items) {
+		if (checked.has(it.versionId)) continue;
+		const dest = path.join(JAR_DIR, it.sha1 + ".jar");
+		const cached = fs.existsSync(dest);
+		let bytes;
+		if (cached) bytes = fs.readFileSync(dest);
+		else {
+			const url = `https://cdn.modrinth.com/data/${it.projectId}/versions/${it.versionId}/${encodeURIComponent(it.filename)}`;
+			const response = await politeFetch(url);
+			if (!response.ok) throw Error(`${it.filename} returned HTTP ${response.status}`);
+			bytes = Buffer.from(await response.arrayBuffer());
+		}
+		if (sha1Of(bytes) !== it.sha1 || crypto.createHash("sha256").update(bytes).digest("hex") !== it.sha256)
+			throw Error("Hash mismatch for " + it.filename);
+		if (!cached) fs.writeFileSync(dest, bytes, {flag: "wx"});
+		checked.add(it.versionId);
+	}
+	if (!existing) fs.writeFileSync(CORPUS_JSON, JSON.stringify({mc:lock.mc, targets}, null, 2) + "\n", {flag:"wx"});
+	console.log(`Locked corpus verified for ${Object.keys(targets).length} targets and ${checked.size} files`);
+}
+
+if (process.argv.includes("--locked")) {
+	await restoreLockedCorpus();
+	process.exit(0);
 }
 
 async function ensureJar(item) {
