@@ -373,8 +373,6 @@ try {
 	};
 	const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
 	const scroll = async (x,y,deltaY) => {
-		await move(x,y);
-		await sleep(500);
 		await send("Input.dispatchMouseEvent", {type:"mouseWheel",x,y,deltaX:0,deltaY});
 	};
 	const chord = async (keys, action) => {

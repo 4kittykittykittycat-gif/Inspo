@@ -200,7 +200,7 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build v
   --visit 'biome=#terralith:reference/all_with_structures,structure=#nova_structures:nova_structures_overworld,structure=#towns_and_towers:town'
 ```
 
-`--wheel` requires `--storage` and a pack that supports scrolling items between inventories. It sends one wheel step over the player’s stack, closes the menu and checks the server counts. It then scrolls the other way after reopening. Both actions must move exactly one item and leave the cursor empty before the normal deposit and reload.
+`--wheel` requires `--storage` and a pack that supports scrolling items between inventories. Before each wheel step the game must report a hover over the intended player slot. The driver sends one wheel step, closes the menu and checks the server counts. It then scrolls the other way after reopening. Both actions must move exactly one item and leave the cursor empty before the normal deposit and reload.
 
 Two more storage checks work without a standard container menu.
 

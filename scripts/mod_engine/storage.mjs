@@ -1,4 +1,4 @@
-import {screenProbe, transferSlots} from "./screen_probe.mjs";
+import {hoverSlot, screenProbe, transferSlots} from "./screen_probe.mjs";
 
 export async function openWorldList(driver) {
     const {ev,click,waitEv,sleep,screen} = driver;
@@ -95,13 +95,16 @@ export async function wheelTransfer(driver,item,quantity,withdraw) {
         throw Error("Unexpected inventory before scrolling " + item);
     // SDL and GLFW scale one 100-pixel browser wheel delta to one step.
     const deltaY = withdraw ? -100 : 100;
+    // Reopening a menu can recenter the pointer after its slots appear.
+    // Require a fresh in-game hover before issuing the single wheel step.
+    await hoverSlot(driver,...source.point,source.index);
     await wheel(...source.point,deltaY);
     const args = [item,source.index,quantity,withdraw ? 0 : 1].map(v => JSON.stringify(v));
     const after = await waitEv(`(${wheelSlots})(${read},${args})`,15000,"one item moved by wheel");
     await shot(withdraw ? "wheel-withdrawn" : "wheel-deposited");
     await key("Escape","Escape",27);
     await waitEv(inWorld,15000,"closing container after scrolling");
-    return {deltaY,...after};
+    return {deltaY,hovered:source.index,...after};
 }
 
 // Other checks may already have recovered items from a different container.

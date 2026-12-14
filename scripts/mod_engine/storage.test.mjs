@@ -51,14 +51,29 @@ test("one wheel step each way targets the player's stack and closes the screen f
     let stored = 0;
     const events = [];
     const driver = {
-        ev:()=>menu(stored), inWorld:"world",
+        ev:expr=>expr.includes('("slots")')?menu(stored):expr.endsWith("===5"), inWorld:"world",
+        move:(x,y)=>events.push([x,y]),sleep:async()=>{},
         wheel:(x,y,d)=>{ events.push([x,y,d]);stored+=d/100; },
-        waitEv:expr=>expr==="world" ? true :
+        waitEv:expr=>expr==="world" || expr==="!document.pointerLockElement" ? true :
             vm.runInNewContext(expr.replace(`(${screenProbe})("slots")`,"current"),{current:menu(stored)}),
         shot:name=>events.push(name), key:k=>events.push(k)
     };
-    assert.equal((await wheelTransfer(driver,item,3,false)).stored,1);
+    const deposit=await wheelTransfer(driver,item,3,false);
+    assert.equal(deposit.hovered,5);
+    assert.equal(deposit.stored,1);
     assert.equal((await wheelTransfer(driver,item,3,true)).stored,0);
-    assert.deepEqual(events,[[120,340,100],"wheel-deposited","Escape",[120,340,-100],"wheel-withdrawn","Escape"]);
+    assert.deepEqual(events,[[120,340],[120,340,100],"wheel-deposited","Escape",
+        [120,340],[120,340,-100],"wheel-withdrawn","Escape"]);
     await assert.rejects(wheelTransfer(driver,item,3,true),/Unexpected inventory/);
+});
+
+test("when the mouse misses the item, only pointer movements are retried",async()=>{
+    let moves=0,wheels=0;
+    await assert.rejects(wheelTransfer({
+        ev:expr=>expr.includes('("slots")')?menu(0):false,
+        sleep:async()=>{},move:()=>moves++,wheel:()=>wheels++,
+        waitEv:expr=>{if(expr!=="!document.pointerLockElement") throw Error("No hover");}
+    },item,3,false),/No hover/);
+    assert.ok(moves>1);
+    assert.equal(wheels,0);
 });
