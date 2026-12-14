@@ -39,6 +39,21 @@ export function surfaceBlock(c) {
     return [c.x*16+8,c.height,c.z*16+8];
 }
 
+// One rendered template block can be surrounded by holes. Check the
+// sections containing the four nearest chunk-centre surfaces, including
+// those across a biome boundary. Never treat an unreported chunk as air.
+export function viewPoints(events,[x,,z],dimension) {
+    const points=[];
+    for (const dx of [-8,8]) for (const dz of [-8,8]) {
+        const cx=(x+dx)>>4, cz=(z+dz)>>4;
+        const c=events.chunks.find(v=>v.dimension===dimension && v.x===cx && v.z===cz);
+        if (!c) points.push({cx,cz,pending:true});
+        else if (/^minecraft:(?:air|void_air|cave_air)$/.test(c.surface)) points.push({cx,cz,empty:true});
+        else points.push({cx,cz,at:surfaceBlock(c),id:c.surface});
+    }
+    return points;
+}
+
 export function surfacePoints(events,location,dimension) {
     const points = events.chunks.filter(c=>c.dimension === dimension && c.biome === location.id &&
         Math.abs(c.x - (location.x>>4)) <= 1 && Math.abs(c.z - (location.z>>4)) <= 1 &&
@@ -175,17 +190,21 @@ export async function visitWorld(driver, targets, results, templates) {
         visit.renderAt = focus;
         const height = Math.max(center.height,focus[1]);
         visit.view = await travelLoaded(driver,focus[0],height+16,focus[2]-9,60);
-        const renderEnd = Date.now() + 40000;
+        const surfaceView = kind==="structure" && dimension==="minecraft:overworld" && focus[1]>=center.height-16;
+        const renderEnd = Date.now()+Math.min(worldMs,surfaceView?120000:40000);
         do {
-            const neighbors = (visit.ground || []).filter(s=>s.id===s.observed);
+            if (surfaceView) visit.surroundings = viewPoints(generatedWorld(log),focus,dimension);
+            const neighbors = surfaceView ? visit.surroundings.filter(s=>s.at) :
+                (visit.ground || []).filter(s=>s.id===s.observed);
             const checks = [focus,...neighbors.map(s=>s.at)];
             const [render,...sections] = await ev(`(${JSON.stringify(checks)}).map(p=>(${placementProbe})(...p))`);
             visit.render = render;
             neighbors.forEach((s,i)=>{s.layers=sections[i].layers;});
-            if (render.layers && sections.every(s=>s.layers)) break;
+            if (render.layers && sections.every(s=>s.layers) && !visit.surroundings?.some(s=>s.pending)) break;
             await sleep(1000);
         } while (Date.now()<renderEnd);
         if (!visit.render.layers) unresolved.push("render section at " + query);
+        if (visit.surroundings?.some(s=>!s.empty && !s.layers)) unresolved.push("surrounding terrain at " + query);
         await sleep(2200);
         await key("F1","F1",112);
         await sleep(800);

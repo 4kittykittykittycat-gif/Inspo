@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {checkPen,entityProbe,lookAt,penPositions,readEntities,validateAnimal} from "./animals.mjs";
+import {checkPen,entityProbe,lookAt,penPositions,readEntities,validateAnimal,walkSample,walkWithAnimal} from "./animals.mjs";
 
 test("distinct seven-block pens fill the spawn chunk first and stay near the player",()=>{
     for (const origin of [[9,220,72],[-1,220,-17],[0,220,0],[-24,220,39]]) {
@@ -22,6 +22,8 @@ test("distinct seven-block pens fill the spawn chunk first and stay near the pla
 test("spawn cases use only resource identifiers",()=>{
     assert.deepEqual(readEntities([{type:"example:cub"}]),[{type:"example:cub",egg:"example:cub_spawn_egg"}]);
     assert.equal(readEntities([{type:"example:cub",egg:"example:nest"}])[0].egg,"example:nest");
+    assert.equal(readEntities([{type:"example:cub",walk:true}])[0].walk,true);
+    assert.throws(()=>readEntities([{type:"example:cub",walk:1}]));
     for (const data of [[], null, [null], [{type:"example:a]"}], [{type:"a:b",egg:"a:b 2"}],
         [{type:"a:b",tag:"test"}]]) assert.throws(()=>readEntities(data));
 });
@@ -35,6 +37,30 @@ test("turn towards an animal using game yaw and pitch",()=>{
 
 const animal={id:"example:cub",uuid:"00000000-0000-4000-b000-000000000000",entity:"sample/Cub",
     renderer:"sample/Fur",alive:true,health:20,invisible:false,name:"Visitor1",ticks:42,walk:1};
+
+test("walk checks require displacement, animation progress and a server observation",async()=>{
+    const before={...animal,position:[-2,220,-1]};
+    const moved={...before,position:[-2,220,-.5],ticks:51,walk:2};
+    assert.equal(walkSample(before,moved),true);
+    for (const difference of [{ticks:42},{walk:1},{walk:Infinity},{uuid:"other"},{position:[-2,221,-1]}])
+        assert.equal(walkSample(before,{...moved,...difference}),false);
+    const entry={named:before,type:before.id,player:[-2.5,220,-2.5],label:"Visitor1"};
+    const driver={
+        chord:async(keys,action)=>{assert.deepEqual(keys,["W"]);await action();},
+        waitEv:async expr=>runInNewContext(expr,{animal:moved,
+            EaglerMods:{getState:()=>({player:{x:-2.5,y:220,z:-2}})}}),
+        ask:async condition=>{
+            assert.equal(condition,"entity @e[type=example:cub,name=Visitor1,x=-2,y=220,z=-1,distance=0.125..6]");
+            return true;
+        },
+        shot:async name=>assert.equal(name,"animal-1-moved")
+    };
+    await walkWithAnimal(driver,entry,"animal",1);
+    assert.equal(entry.motion.moved,moved);
+    assert.equal(entry.motion.player[2],-2);
+    driver.ask=async()=>false;
+    await assert.rejects(walkWithAnimal(driver,entry,"animal",1),/server/);
+});
 test("animal validation rejects substitutions, missing renderers and lost names after reopening",()=>{
     validateAnimal({...animal,ticks:2},animal,"Visitor1");
     for (const change of [{uuid:""}, {uuid:animal.uuid.replace("4","9")}, {id:"example:other"},

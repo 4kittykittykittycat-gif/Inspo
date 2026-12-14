@@ -62,3 +62,32 @@ test("a static screen uses a fresh direct capture only after closing both stream
     await assert.rejects(frameCapture(async()=>{},5,0,async()=>{throw Error("direct failed");}).capture(),
         /direct failed/);
 });
+
+test("a timed out direct screenshot needs a repaint and two distinct fresh frames",async()=>{
+    const events=[];
+    let starts=0;
+    const direct=async()=>{ events.push("direct"); throw Error("Timeout in Page.captureScreenshot"); };
+    const repaint=async()=>{
+        events.push("paint");
+        await assert.rejects(capture.capture(),/already/);
+        capture.frame({data:"old",metadata:{timestamp:4},sessionId:1});
+    };
+    const capture=frameCapture(async name=>{
+        if (name!=="Page.startScreencast") return;
+        events.push("stream");
+        if (++starts===2) {
+            capture.frame({data:"first",metadata:{timestamp:5},sessionId:2});
+            capture.frame({data:"second",metadata:{timestamp:6},sessionId:2});
+        }
+    },5,0,direct,repaint);
+    assert.deepEqual(await capture.capture(),{data:"second"});
+    assert.deepEqual(events,["stream","direct","paint","stream"]);
+    await assert.rejects(capture.capture(),/Timed out waiting for a new frame/);
+});
+
+test("a closed browser or broken repaint cannot be recovered as a screenshot",async()=>{
+    const closed=async()=>{ throw Error("Chrome connection closed"); };
+    const direct=async()=>{ throw Error("Timeout in Page.captureScreenshot"); };
+    await assert.rejects(frameCapture(async()=>{},5,0,closed,()=>assert.fail()).capture(),/closed/);
+    await assert.rejects(frameCapture(async()=>{},5,0,direct,closed).capture(),/closed/);
+});

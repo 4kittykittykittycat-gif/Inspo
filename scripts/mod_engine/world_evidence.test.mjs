@@ -54,7 +54,23 @@ test("locate retains signed coordinates and resolves a tag to the found key", ()
     assert.throws(() => locateResult("[CHAT] Could not find a structure of type test:town nearby"));
 });
 
-import {parseVisits, nearbyStart, travelLoaded, surfaceBlock, surfacePoints, visitWorld, clearView} from "./visits.mjs";
+import {parseVisits, nearbyStart, travelLoaded, surfaceBlock, surfacePoints, visitWorld, clearView, viewPoints} from "./visits.mjs";
+
+test("a surface view checks adjacent sections across zero, biome and chunk boundaries",()=>{
+    const events={chunks:[
+        {dimension:"test:b",x:-1,z:0,height:64,surface:"minecraft:stone"},
+        {dimension:"test:a",x:-1,z:-1,height:80,surface:"minecraft:oak_leaves"},
+        {dimension:"test:a",x:0,z:-1,height:63,surface:"minecraft:water"},
+        {dimension:"test:a",x:0,z:0,height:-65,surface:"minecraft:void_air"}
+    ]};
+    const view=viewPoints(events,[0,80,-1],"test:a");
+    assert.deepEqual(view,[
+        {cx:-1,cz:-1,at:[-8,80,-8],id:"minecraft:oak_leaves"},
+        {cx:-1,cz:0,pending:true},
+        {cx:0,cz:-1,at:[8,63,-8],id:"minecraft:water"},
+        {cx:0,cz:0,empty:true}
+    ]);
+});
 
 test("surface rendering uses the observed column including at negative chunk coordinates",()=>{
     assert.deepEqual(surfaceBlock({x:1,z:25,height:69}),[24,69,408]);

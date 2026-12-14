@@ -243,6 +243,10 @@ try {
 	if (frames) capture = frameCapture(send,45000,1,async()=>{
 		result.directCaptures = (result.directCaptures || 0) + 1;
 		return screenshot();
+	},async()=>{
+		result.directTimeouts = (result.directTimeouts || 0) + 1;
+		log.push(`${((Date.now()-t0)/1000).toFixed(1)} [driver] Direct screenshot timed out, waiting for repaint`);
+		await ev("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))",45000);
 	});
 	const shot = async name => {
 		const r = capture ? await capture.capture() : await screenshot();

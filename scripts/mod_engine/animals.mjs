@@ -2,6 +2,7 @@ import {preparePlatform} from "./menus.mjs";
 import {aim,selectInput,waitForClient} from "./workbench.mjs";
 import {reopenWorld} from "./storage.mjs";
 import {travelLoaded} from "./visits.mjs";
+import {placementProbe} from "./travel.mjs";
 import {waitForTicking} from "./placement.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
 
@@ -9,9 +10,10 @@ export function readEntities(data) {
     const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
     if (!Array.isArray(data) || !data.length) throw Error("Expected spawn cases");
     return data.map(entry=>{
-        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>k!=="type" && k!=="egg") ||
+        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>!["type","egg","walk"].includes(k)) ||
+                (entry.walk!==undefined && typeof entry.walk!=="boolean") ||
                 (entry.egg !== undefined && !id(entry.egg))) throw Error("Invalid spawn case");
-        return {type:entry.type,egg:entry.egg ?? entry.type+"_spawn_egg"};
+        return {type:entry.type,egg:entry.egg ?? entry.type+"_spawn_egg",...(entry.walk?{walk:true}:{})};
     });
 }
 
@@ -76,6 +78,33 @@ export function lookAt(player,animal) {
     return [Math.atan2(-dx,dz)*degrees, -Math.atan2(dy,Math.hypot(dx,dz))*degrees];
 }
 
+// Neither ticking in place nor a teleport between samples proves movement.
+// The two samples must be from the same entity in the same client session.
+export function walkSample(before,after) {
+    return !!after && before.uuid===after.uuid && after.ticks>before.ticks &&
+        Number.isFinite(after.walk) && after.walk>before.walk &&
+        Math.hypot(after.position[0]-before.position[0],after.position[2]-before.position[2])>=0.125;
+}
+
+export async function walkWithAnimal(driver,entry,inspect,index) {
+    const {chord,waitEv,ask,worldMs,shot}=driver;
+    const [x,,z]=entry.player, before=entry.named;
+    const motion=entry.motion={};
+    await chord(["W"],async()=>{
+        motion.player=await waitEv(`(p=>Math.hypot(p.x-(${x}),p.z-(${z}))>=0.25 && [p.x,p.y,p.z])
+            (EaglerMods.getState().player)`,15000,"walking into pen");
+    });
+    const moved=await waitEv(`(m=>(${walkSample})(${JSON.stringify(before)},m) && m)(${inspect})`,
+        30000,"animal movement and walk cycle");
+    validateAnimal(moved,before,entry.label);
+    motion.moved=moved;
+    const [a,b,c]=before.position;
+    const selector=`entity @e[type=${entry.type},name=${entry.label},x=${a},y=${b},z=${c},distance=0.125..6]`;
+    motion.server=await ask(selector,worldMs);
+    if (!motion.server) throw Error("Missing moving animal on server");
+    await shot("animal-"+index+"-moved");
+}
+
 // A player can finish the test several chunks away from the first pen.
 // Visit each one before checking server selectors. Record the floor and
 // exact UUID separately to distinguish lost terrain from missing animals.
@@ -107,6 +136,8 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
     const {ask,chat,count,ev,press,shot,sleep,waitEv,worldMs}=driver;
     await preparePlatform(driver,report);
     const positions=penPositions(report.platform);
+    const mesh=block=>waitEv(`((hit)=>hit.layers && hit)((${placementProbe})(${block.join(",")}))`,
+        worldMs,"render section of pen floor");
     const snapshot=({type,center})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+")";
     const equip=async (id,components="")=>{
         await selectInput(driver,id,components);
@@ -154,7 +185,10 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         if (!await ask("entity @s[gamemode=survival]")) throw Error("Expected survival");
         if (await ask("entity @e["+region+"]")) throw Error("Pen already occupied");
         const eggUsed=await equip(egg);
-        entry.hit=await aim(driver,[x,y,z],0,60,block);
+        await aim(driver,[x,y,z],0,60,block);
+        entry.hit=await mesh(block);
+        if (entry.hit.face!=="UP" || entry.hit.target?.join(",")!==block.join(","))
+            throw Error("Missed rendered pen floor");
         await press("right",100);
         entry.spawn=await ask("entity @e["+region+"]",worldMs);
         if (!entry.spawn) throw Error("No server spawn for "+type);
@@ -176,6 +210,7 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         validateAnimal(entry.named,first,label);
         await aiming(entry,first);
         await shot("animal-"+index+"-named");
+        if (sample.walk) await walkWithAnimal(driver,entry,inspect,index);
     }
     const errors=[];
     for (const entry of report.animals) {
@@ -192,6 +227,8 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         }
         const restored=entry.restored=await waitEv(snapshot(entry),worldMs,"reloaded animal");
         validateAnimal(restored,entry.first,entry.label);
+        const [x,y,z]=entry.player.map(Math.floor);
+        entry.restoredMesh=await mesh([x,y-1,z+1]);
         await aiming(entry,entry.first);
         await shot("animal-"+(i+1)+"-restored");
     }

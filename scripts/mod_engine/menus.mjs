@@ -108,7 +108,9 @@ async function openItem(driver,spec,record,prefix,restore=false) {
     if (!await ask("items entity @s weapon.mainhand " + spec.item)) throw Error("Server held item mismatch");
     if (spec.inventoryKey) {
         await key("e","KeyE",69);
-        await waitEv(`/Inventory/.test(${screen} || "")`,15000,"opening inventory for menu");
+        // Use the initial inventory deadline here too. The server can
+        // still be loading chunks from the preceding compass search.
+        await waitEv(`/Inventory/.test(${screen} || "")`,Math.min(driver.worldMs,90000),"opening inventory for menu");
         const inventory = await read("slots");
         const slot = inventory.slots.find(s=>s.player && s.stack?.id === spec.item);
         if (!slot) throw Error("Missing hovered item");

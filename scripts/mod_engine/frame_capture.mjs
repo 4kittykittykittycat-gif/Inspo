@@ -1,8 +1,9 @@
 // In headless Chromium the screenshot command can stall even while frames
 // continue to arrive. Ask the compositor for a fresh frame without changing
 // WebGL options, touching the game canvas or keeping a video stream running.
-export function frameCapture(send,timeout=45000,retries=1,screenshot) {
+export function frameCapture(send,timeout=45000,retries=1,screenshot,waitForRepaint) {
     let accept = null;
+    let busy = false;
     const frame = params => {
         const handle = accept;
         if (!handle) return;
@@ -10,6 +11,15 @@ export function frameCapture(send,timeout=45000,retries=1,screenshot) {
         handle.frame(params);
     };
     async function capture() {
+        if (busy) throw Error("Frame request already running");
+        busy = true;
+        try {
+            return await captureCurrent();
+        } finally {
+            busy = false;
+        }
+    }
+    async function captureCurrent() {
         for (let i=0;;++i) {
             try {
                 return await attempt();
@@ -20,15 +30,23 @@ export function frameCapture(send,timeout=45000,retries=1,screenshot) {
                 if (i >= retries) {
                     // A static screen may not issue a second compositor
                     // update. Request a fresh image after stopping the stream.
-                    if (screenshot) return screenshot();
-                    throw err;
+                    if (!screenshot) throw err;
+                    try {
+                        return await screenshot();
+                    } catch (direct) {
+                        if (!waitForRepaint || direct.message!=="Timeout in Page.captureScreenshot") throw direct;
+                        // After a long generation stall a fresh stream can
+                        // resume before the original screenshot returns.
+                        // Prove the page is painting and get two new frames.
+                        await waitForRepaint();
+                        return attempt();
+                    }
                 }
             }
         }
     }
     const stalled = Error("Timed out waiting for a new frame");
     async function attempt() {
-        if (accept) throw Error("Frame request already running");
         let timer, previous;
         const ready = new Promise((resolve,reject)=>{
             accept = {reject,frame({data,metadata}) {

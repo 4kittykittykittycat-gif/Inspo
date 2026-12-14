@@ -436,6 +436,14 @@ The pens now expand outwards from the player's position. The first four player p
 
 The new farming driver disables random ticks in a disposable world. It checks planting, fertilizer costs, crop age on both sides, empty-hand harvesting, replanting and item gain. Local-73 failed during registry negotiation before the first crop. The server could not call ChannelHandlerContext.attr and the handler received null when setting an attribute. This pack has no gameplay result yet.
 
+### Exploration on site 29
+
+Local-68 loaded all twelve targets and logged no unresolved Mixins, entity failures or worker crashes. The player's three lapis stayed in the backpack after rejoining. Withdrawing restored all three and left a separate amethyst in place. The player travelled from Birch to Alder, saved and rejoined, and travelled back. Both arrivals passed server position checks.
+
+Nature's Compass reported the orchard at (24, 83). The server confirmed a sprout at (24, 64, 72). Explorer's Compass returned (16, 400) after 134 seconds. The visible display agreed with the data on the server. The generated village had 152 pieces. The client matched 24 of 25 meeting point samples and six server block tests passed. The image shows a well, villagers, a golem and a farm. Surrounding chunks were still missing.
+
+The run failed when the result screenshot timed out, even though the next failure capture showed the correct result. The inventory for the JEI test appeared after its 15-second deadline. No credit. The driver now records screenshot timeouts and, after two animation frames, tries one new compositor stream. Images still require separate frame timestamps. A menu shortcut now uses the same inventory deadline as the first inventory check. Surface structure views wait for the four nearest chunk sections. The new animal checks require a visible pen section and can measure displacement and walking separately from ticking.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
