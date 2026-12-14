@@ -3165,6 +3165,7 @@ const DIRECT_PARAM_LISTS=[
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16",
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17"];
 function compileJvmMethod(rt,cls,method){
+if(method._unsplit)return rt._engine.compileSplit(cls,method);
 const isStatic=(method.accessFlags&ACC_STATIC)!==0;
 if(!method.code){
 if((method.accessFlags&ACC_NATIVE)!==0){
@@ -73877,6 +73878,15 @@ function farArgs(params){
 let far=null;
 for(let i=0;i<params.length;i++)if(!crosses(params[i]))(far||(far=[])).push(i);
 return far;}
+// A split Mixin calls web$own$ directly. For an argument the engine
+// cannot represent, run the complete transformed method instead. Decide
+// before the first injection, so callbacks and return paths run once.
+function compileSplit(c,md){
+const split={...md,_unsplit:null};
+const s=compileJvmMethod(rt,c,split);
+if(!s||!s.__isCompiled)return s;
+const far=farArgs(parseMethodDescriptor(md.descriptor).params);
+return far===null?s:eitherWay(c,{...split,code:md._unsplit},s,far);}
 /** A method with such an argument: with a value of JavaScript's it runs here, from its bytecode. */
 function eitherWay(c,md,s,far){
 const off=(md.accessFlags&ACC_STATIC)!==0?0:1;
@@ -73890,6 +73900,7 @@ return local(r,a);}}
 return s(r,a);};
 const fn=function(r,a){return run(r,a||_EA);};
 fn.__isCompiled=true;
+if(s.__jvmRetCode!==undefined)fn.__jvmRetCode=s.__jvmRetCode;
 if(parseMethodDescriptor(md.descriptor).params.length+off<=18)fn.__direct=function(r,...a){return run(r,a);};
 else fn.__arrayDirect=fn;
 return fn;}
@@ -75382,7 +75393,7 @@ return{
 lacking,lacks,
 initialize:makeReady,
 options:opts,classBytes,officialBytes,portOf,mixins,hasFile,generated,
-isTable,owns,resolve,compile,given,allocFor,sampleIs,arraySet,arrayPut,redirect,restoreCallers,replace,relayout,answer,drain,imports,
+isTable,owns,resolve,compile,compileSplit,given,allocFor,sampleIs,arraySet,arrayPut,redirect,restoreCallers,replace,relayout,answer,drain,imports,
 /** The engine's own body of a method, to call as (rt, [self,] ...arguments), or null if it has none for calls from here. */
 own(name,key){
 const ci=classNo.get(name),id=ci===undefined?undefined:keysOf(ci).get(key),s=id===undefined?null:stub(id);
@@ -75877,6 +75888,9 @@ const a=sites.get(t.info.sites.hook);
 if(a===undefined)sites.set(t.info.sites.hook,[u]);
 else a.push(u);
 placed.push([t.k,u.calls]);}
+// Resolve parameter classes only when compiling, outside the transformer.
+const first=t.md.descriptor.indexOf("L");
+if(first>=0&&first<t.md.descriptor.indexOf(")"))t.md._unsplit=t.md.code;
 t.md.code=r;
 own.add(t.from);
 split++;}

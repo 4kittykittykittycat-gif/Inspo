@@ -12,7 +12,8 @@
       "date": "2026-12-14",
       "changes": [
         "Fixed missing blocks and recipes when Fabric mods register startup callbacks during launch",
-        "Restored custom language adapters for dynamically added mod callbacks"
+        "Restored custom language adapters for dynamically added mod callbacks",
+        "Fixed missing block and item models when Mixins use a Java deserializer"
       ]
     },
     {

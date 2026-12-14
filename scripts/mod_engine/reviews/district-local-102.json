@@ -1,0 +1,199 @@
+{
+  "build": "local-102",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-32/minecraft-web-jvm-translator.js": "a9ea482c7824430e09b19802fecd509670211afd3bb642cf7e29895e65281a5d",
+    "build/site-astra-32/wasm-gc/classes263m.wasm": "b3392030ff967720eb5d8e30e6fddb4efe06f47877f6796c7c5e796accd1d30b",
+    "build/pack-local-102/district.json": "937f5deba01b13a2018ed38ea860508e5109d04ca399687c6e4b8c8c3dc530bd",
+    "build/pack-local-102/district.log": "db05811a0aed6556cdd0c9adb170930b944b2b068a162c5a75dddbc7cc820523",
+    "build/pack-local-102/district-recipe-1.jpg": "19eac1cabeeb39f96a4e44401552de25438786d68e7297ce619c13722b0011dc",
+    "build/pack-local-102/district-crafted-1.jpg": "508d1c6c5c0243b5d54e6653f1b0bca174becfce9337a7a669d6a1754accf462",
+    "build/pack-local-102/district-built-1.jpg": "3accfbbc1b67a1a9a3828bb3ada414f4714ee38327c89e8404771eaa2067600f",
+    "build/pack-local-102/district-removed-1.jpg": "fbebbc04b6d556b449ab7364d3f5077061f3b0e0973d3cc11d5fe6b157f3edfa",
+    "build/pack-local-102/district-recipe-2.jpg": "42dfc2729390d21f447205196377cbe540079874af5f5ae172bbadb3d7dc56eb",
+    "build/pack-local-102/district-crafted-2.jpg": "c97b842ababd6129ddf4a6697a4444a7c5e3a2fc35f9f227aec0c055657ea75a",
+    "build/pack-local-102/district-built-2.jpg": "ddff24eb92e05618ababbf32d70b6d08fed19165f3b5b5639e3498937a4c5492",
+    "build/pack-local-102/district-removed-2.jpg": "7ffb16689fc7f518717b2904edbcc2ca1788f98f21f11cf25042cec063d7e355",
+    "build/pack-local-102/district-recipe-3.jpg": "7fa2ee0e65b2ccef9e6334dd405e174178266fb8f7074525cdd8dfced4726da5",
+    "build/pack-local-102/district-crafted-3.jpg": "62211f6e10ad8e3b7ddba7e1b86951da9035554cee28c9ad9557904162619dfc",
+    "build/pack-local-102/district-built-3.jpg": "2beccef73518ae53bb15f2a36edfb110ae88bfef30f82f5fd5b4fc442a7f594f",
+    "build/pack-local-102/district-removed-3.jpg": "2a792891c63900228b3969c5f819be642b092fbe57405dfafe875e52896c3e1e",
+    "build/pack-local-102/district-recipe-4.jpg": "7521954e3c6a192027230fa8452d1e971e5a2749305b33b0a881cc54b995d876",
+    "build/pack-local-102/district-crafted-4.jpg": "3393d40df95b591b5adc44b61e5e208d609e9704405b0f396fcfec86280e8b1f",
+    "build/pack-local-102/district-built-4.jpg": "2fcca135cbcc306e349394928ca4cb3ea06ae4e5a7b8b25f03eaa9d3b280a3a9",
+    "build/pack-local-102/district-removed-4.jpg": "2a792891c63900228b3969c5f819be642b092fbe57405dfafe875e52896c3e1e",
+    "build/pack-local-102/district-recipe-5.jpg": "a3189dcfdb451f91637ac84848d09f0c9485c7f2349006b49d6a0e3537853f25",
+    "build/pack-local-102/district-crafted-5.jpg": "dca08147d857ee35121989972e055a122942045f4042e84dacc456d0d70b3dcf",
+    "build/pack-local-102/district-built-5.jpg": "94c5112d4599ad36113582fb2d06127edb9d5a7b4a5dae781bf5e7ca33c9e7ac",
+    "build/pack-local-102/district-removed-5.jpg": "6ad6513199255a52703d8d174c5f58c630d1eca77d422a4ca9bf357a7b119e83"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8295/?webgl&seed=8675309",
+    "build": "local-102",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:flower_pot",
+          "minecraft:flower_pot"
+        ],
+        "output": "beautify:multi_flower_pot",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:ice",
+          "minecraft:ice",
+          null,
+          "minecraft:ice",
+          "minecraft:ice",
+          null
+        ],
+        "output": "ecologics:ice_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass"
+        ],
+        "output": "villagersplus:oceanographer_table",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:honeycomb",
+          "minecraft:honeycomb",
+          "minecraft:honeycomb",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks"
+        ],
+        "output": "friendsandfoes:birch_beehive",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:book",
+          null,
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:enchanting_table",
+          "minecraft:crying_obsidian"
+        ],
+        "output": "enchantinginfuser:enchanting_infuser",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true
+  },
+  "targets": {
+    "beautify-refabricated": {
+      "evidence": "build/pack-local-102/district.json",
+      "observation": "Two flower pots produced one multi flower pot. The player placed and broke a crafted block, and the server confirmed the inventory cost and removal. The pack never reached a transformed data fixer builder on either side.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "ecologics": {
+      "evidence": "build/pack-local-102/district.json",
+      "observation": "Four ice blocks produced four ice bricks. The player placed and broke a crafted block, and the server confirmed the inventory cost and removal. The pack never reached a transformed data fixer builder on either side.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "villagersplus": {
+      "evidence": "build/pack-local-102/district.json",
+      "observation": "Eight glass blocks produced the oceanographer table. The profession still needs a trade test. The player placed and broke a crafted block, and the server confirmed the inventory cost and removal. The pack never reached a transformed data fixer builder on either side.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "friends-and-foes": {
+      "evidence": "build/pack-local-102/district.json",
+      "observation": "The player crafted one birch beehive. No mob behavior was established. The player placed and broke a crafted block, and the server confirmed the inventory cost and removal. The pack never reached a transformed data fixer builder on either side.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "enchanting-infuser": {
+      "evidence": "build/pack-local-102/district.json",
+      "observation": "The player crafted an enchanting infuser. Its menu and enchanting still need tests. The player placed and broke a crafted block, and the server confirmed the inventory cost and removal. The pack never reached a transformed data fixer builder on either side.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-32",
+    "files": 5146,
+    "sha256": "8bb45cfe7b51b29f75ea62bacdcda13408b64fe1253c324fd8c4693ed6420963"
+  }
+}

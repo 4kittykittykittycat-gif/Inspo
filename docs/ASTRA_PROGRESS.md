@@ -591,6 +591,14 @@ The engine loader looked only at declarations collected during discovery. Fabric
 
 The shared loader now snapshots the current entries per phase and shares the instance for each entry and requested type across queries and invocations. The bridge adds entries through Java collection operations and rejects an absent adapter. Regression tests cover custom adapters, errors, unknown providers, order, side and duplicate definitions. A bytecode string scan including nested JARs found references to entrypoint storage in six locked archives used by 13 targets. This estimates exposure only.
 
+### Java arguments in split Mixins
+
+Local-101 reported 400 model load errors. A split method ran the injection in the translator and passed its Java deserialization context back to the engine as a generic peer. The Wasm body could not cast it. In local-103, keeping methods with those descriptors together cleared the errors and rendered the crafted glass. Local-104 tested the narrower change, which retains the fast path for native values. The worker still reported a missing server launcher hook.
+
+The compiler now chooses between the complete transformed bytecode and the split body before executing an injection. A single method can receive both native and translated values. Tests alternate between them on static and instance calls, including null and a Java object already represented by an engine peer. Four archives used by 13 locked targets referenced the two affected cuboid model deserializers. Other Gson users might also exercise this boundary.
+
+The [local-102 district run](../scripts/mod_engine/reviews/district-local-102.json) matched all 60,155 block state IDs in both checks. Five recipes were crafted and their blocks placed and broken. The client and server each had an uncalled `DataFixers.addFixers` Mixin. The port's lightweight data fixer never enters the full schema builder. All five results remain partial.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
