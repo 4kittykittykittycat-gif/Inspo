@@ -96,6 +96,16 @@ javac --release 17 -proc:none -cp "$MIXIN_LIBS/*" -d build/verify-weaver \
 java -cp "build/verify-weaver:$MIXIN_LIBS/*" WeaverCheck target_teavm_263/build/mod-engine/engine.jar
 ```
 
+### World observation and first-run prompts
+
+Local-14 reached a generated Biomes O' Plenty orchard in Exploration. The terrain sampler found modded biomes in 123 of 231 positions. Placement and removal passed after travel. Menus, searches, storage, waystones and recipes still need their own tests. Some mods expose custom entrypoints through a library. The loader report now distinguishes resolving an entrypoint instance from completing a standard initialization method.
+
+On local-16 the favorites file contained 32 bytes before a page reload. It was missing from both the database preload and the reopened file system. The button reverted to Add to Favorites. The world itself reopened. Local-15 also caught a race between an extra creation click and the Cancel button. A fresh profile now waits for the empty list to open world creation.
+
+The new observer records structure template names, pivots and rotations, with comparison samples extracted independently from the tested archives. A start or a template made entirely of markers cannot pass this check. See [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md) for the commands and evidence limits.
+
+On local-18, Escape on WorldWeaver's checked welcome screen reached the main menu. During creation I selected Yes through a separate mouse input after inspecting the experimental-world warning. Both steps are now explicit driver options. The server gave the player aeridium and reported the End advancement. A missing driver binding stopped the dimension check. The new regression requires client arrival, a loaded chunk and a server dimension match. This worker also lost persistence after 28.2 seconds on the old restore path. Keep this run separate from automated reruns.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

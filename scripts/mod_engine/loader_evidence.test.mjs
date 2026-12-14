@@ -12,6 +12,14 @@ test("loader evidence distinguishes registered classes, definitions and complete
         main:["A","B"],client:["C"],server:["D"],custom:["E"]}},ran:["main:A","client:C"],errors:[]};
     const rt = {_modLoader:{side:"client",mods:[mod]},definedClasses};
     const [client] = loaderEvidence(rt);
+    rt._modEntrypoints = new Map([["custom",[
+        {modId:"other",spec:"Ignored"},{modId:mod.id,spec:"E",_made:new Map([["ModType",{}]])}
+    ]]]);
+    assert.deepEqual(loaderEvidence(rt)[0].custom,[{key:"custom",spec:"E",resolved:true}]);
+    assert.equal(loaderEvidence(rt)[0].ran.includes("custom:E"),false);
+    rt._getModTelemetry = () => ({softStubs:new Set(["optional/Type"]),stubMethodCalls:2,topMissing:[{sig:"Example",count:2}]});
+    assert.deepEqual(loaderEvidence(rt)[0].gaps,
+        {stubMethodCalls:2,topMissing:[{sig:"Example",count:2}],referencedStubs:["optional/Type"]});
     assert.equal(client.defined,1);
     assert.equal(client.archiveChecked,true);
     assert.equal(client.registered,20);
@@ -23,6 +31,15 @@ test("loader evidence distinguishes registered classes, definitions and complete
     assert.equal(server.missing.length,0);
     assert.equal(server.expected.server,1);
     assert.equal(server.expected.client,undefined);
+});
+
+test("a retry can only account for an earlier failed Mixin in its own realm and target", () => {
+    const failure="[mod-loader] Mixin: Mixin apply for mod example failed ex.json:Foo -> example.Target: missing method";
+    const retry="[mods] Mixins into example/Target fit Mojang's bodies, not the port's, for foo()V";
+    const results = logEvidence([retry,failure,"{W} "+failure,"{W} "+retry,retry.replace("Target","Other")]);
+    assert.deepEqual(results.unresolvedMixins,[failure]);
+    assert.equal(results.mixinFailures.length,2);
+    assert.equal(logEvidence([failure,retry]).unresolvedMixins.length,0);
 });
 
 test("recovered worlds retain prewarm failures, data pack loss and crashes", () => {

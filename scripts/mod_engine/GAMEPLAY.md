@@ -58,6 +58,23 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build v
 
 `--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
 
+### Structures and dimensions
+
+The observer also reports the original template key, pivot and rotation of up to twelve single jigsaw pieces per valid start. Extract an independent sample index from the exact JARs for this pack. The named copies are in the previous run's output directory. Keep the JARs off the helper's classpath.
+
+```sh
+java -Xmx1g -cp "$MC_JAR:$GAME_LIBS/*" scripts/mod_engine/probe/TemplateSamples.java \
+  build/terrain-index.json build/visits/named-jars/terrain/*.jar
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/structures --build structures-1 --name terrain \
+  --slugs terralith,towns-and-towers,dungeons-and-taverns,natures-compass --world-probe build/world-probe.jar \
+  --templates build/terrain-index.json \
+  --visit 'biome=#terralith:reference/all_with_structures,structure=#nova_structures:nova_structures_overworld,structure=towns_and_towers:village_forest'
+```
+
+The driver verifies the SHA-256 of each archive that supplied samples. It transforms coordinates with the placement recorded by the server, then checks the exact blocks on the client and server. Up to six matches per piece get server checks. The comparison needs at least three distinct positions and two block types on one piece. Markers and air do not qualify. Treat water, generic terrain, multiple palettes, processors and missing templates with care when reviewing the report and screenshots. A successful comparison alone grants no gameplay credit.
+
+To change dimensions before a search use `--visit 'dimension=minecraft:the_nether,biome=minecraft:nether_wastes'`. The player travels in spectator mode. The driver waits for the client to switch and for the integrated server to confirm the dimension and loaded chunk.
+
 See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
 
 ### Configuration and clocks
@@ -73,6 +90,10 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/config --build c
 ```
 
 For a persistence check, add `"reload":true` to `worldToggle`. After saving, the harness reloads the page and waits for a new worker. The first world's tooltip must retain its changed value. A hotkey can also have an `edit` object. For example, `{"point":[205,126],"file":"malilib.json","path":["Generic","enableActionbarMessages","enabled"],"expected":false}` clicks the action bar setting on this version's Generic tab. The harness checks the saved value after closing the menu, then checks again and reopens the menu when testing a full page reload. Review the two screenshots to confirm the visible setting.
+
+For a world-list setting kept in a game-root NBT file, also set `"dataFile":"example.dat"` inside `worldToggle`. Only use a known test file in the disposable profile. The report records byte lengths and SHA-256 digests before and after reloading. A changed tooltip or missing file fails the scenario while still allowing checks on the reopened world's other settings.
+
+For a first-run information screen, inspect the screenshot and supply the expected simple Java class with `--dismiss-screen WelcomeScreen`. The driver presses Escape only on that screen. For a pack that marks a new test world experimental, add `--experimental-world`. This permits Yes on the English experimental settings warning during world creation in the empty profile. The driver records the prompt, checks it again after taking the screenshot and refuses other confirmation dialogs.
 
 ## Earlier local results on December 13, 2026
 

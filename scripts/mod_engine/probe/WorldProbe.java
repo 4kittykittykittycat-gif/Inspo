@@ -10,6 +10,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 
 /** Optional test mod. Observe completed chunks without loading neighbors or changing the world. */
 public final class WorldProbe implements ModInitializer {
@@ -43,6 +45,27 @@ public final class WorldProbe implements ModInitializer {
             System.out.println("WEBCRAFT_START " + where + " " + key + " " + start.getPieces().size()
                 + " " + box.minX() + " " + box.minY() + " " + box.minZ()
                 + " " + box.maxX() + " " + box.maxY() + " " + box.maxZ());
+            // Keep the transform of a few jigsaw pieces for independent
+            // comparisons to NBT in the supplied archives. Never fetch or
+            // place templates here. A list of pieces alone proves no blocks.
+            int count = 0;
+            for (var piece : start.getPieces()) {
+                if (piece instanceof PoolElementStructurePiece pool && pool.getElement() instanceof SinglePoolElement element) {
+                    var origin = pool.getPosition();
+                    String location;
+                    try {
+                        location = element.getTemplateLocation().toString();
+                    } catch (RuntimeException e) {
+                        // Inline templates have no archive key. Either.orThrow
+                        // rejects them. Keep evidence of the failed lookup.
+                        System.out.println("WEBCRAFT_PIECE " + where + " " + key + " unavailable " + e);
+                        continue;
+                    }
+                    System.out.println("WEBCRAFT_PIECE " + where + " " + key + " " + location
+                        + " " + pool.getRotation().name() + " " + origin.getX() + " " + origin.getY() + " " + origin.getZ());
+                    if (++count == 12) break;
+                }
+            }
         }
     }
 }

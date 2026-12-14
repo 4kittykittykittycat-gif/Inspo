@@ -95,6 +95,14 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     return {...info, slots:entries, carried:stack(call(menu, "getCarried", "()" + stackType))};
 }
 
+export function experimentalWorldButton(info) {
+    const yes = info?.buttons?.filter(b => b.active && b.label === "Yes");
+    if (info?.title !== "Warning! These settings are using experimental features" ||
+        yes?.length !== 1 || !info.buttons.some(b => b.active && b.label === "No"))
+        throw Error("Unrecognized experimental world prompt");
+    return yes[0].point;
+}
+
 export function transferSlots(menu, item, withdraw = false) {
     if (menu.carried) throw Error("Cursor is not empty before transfer");
     const from = menu.slots.find(s => s.player !== withdraw && s.stack?.id === item);

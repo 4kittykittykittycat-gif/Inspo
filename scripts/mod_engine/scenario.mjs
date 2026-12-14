@@ -6,6 +6,8 @@ const object = v => v && typeof v === "object" && !Array.isArray(v);
 const string = s => typeof s === "string" && s.trim() !== "";
 const configName = key => string(key) && /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:toml|json|json5|properties|cfg)$/.test(key)
     && !/vault|token|launcher_accounts/i.test(key);
+const dataName = key => string(key) && /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:dat|nbt)$/.test(key)
+    && !/vault|token|launcher_accounts/i.test(key);
 const point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
 export function readScenario(source) {
@@ -28,6 +30,7 @@ export function readScenario(source) {
         throw Error("Expected a toggle position, JSON config path and boolean result");
     if (worldToggle !== undefined && (!object(worldToggle) || !point(worldToggle.offset) ||
             worldToggle.reload !== undefined && typeof worldToggle.reload !== "boolean" ||
+            worldToggle.dataFile !== undefined && (!worldToggle.reload || !dataName(worldToggle.dataFile)) ||
             !string(worldToggle.before) || !string(worldToggle.after) || worldToggle.before === worldToggle.after))
         throw Error("Expected a world toggle with distinct tooltips and a GUI offset");
     if (!worldToggle && !hotkeys.length && clockRate === undefined) throw Error("No scenario checks requested");
@@ -76,9 +79,19 @@ async function measureClock(driver,target,results) {
     }
 }
 
-async function toggleWorld(driver,worlds,spec,result) {
+async function toggleWorld(driver,worlds,spec,result,errors) {
     const {ev,move,click,shot,sleep} = driver;
     const point = () => worlds.entry.map((v,i) => Math.round((v+spec.offset[i])*worlds.scale[i]));
+    const data = (disk=false) => ev(`(async () => {
+        const fs = EaglerJvmBridge.fs;
+        if (!fs.hasEngine()) throw Error("No engine file system");
+        const name = ${JSON.stringify(spec.dataFile)};
+        const bytes = ${disk} ? (await EaglerJvmTranslator.storedConfigs()).find(
+            f=>f.gameData===true && f.path===name)?.bytes : fs.readBytes("/"+name);
+        if (!bytes?.length) return null;
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes)));
+        return {length:bytes.length,sha256:Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")};
+    })()`);
     async function inspect(label,expected) {
         await move(8,8);
         await sleep(500);
@@ -87,7 +100,11 @@ async function toggleWorld(driver,worlds,spec,result) {
         await shot("world-" + label);
         const current = await ev("(" + screenProbe + ')("tooltips")');
         result[label] = current.tooltips;
-        if (!result[label].includes(expected)) throw Error("Missing " + label + " tooltip " + expected);
+        if (!result[label].includes(expected)) {
+            const message = "Missing " + label + " tooltip " + expected;
+            if (label === "before") throw Error(message); // Only act on an identified button.
+            errors.push(message);
+        }
     }
     result.point = point();
     await inspect("before",spec.before);
@@ -95,8 +112,24 @@ async function toggleWorld(driver,worlds,spec,result) {
     await sleep(600);
     await inspect("after",spec.after);
     if (spec.reload) {
+        if (spec.dataFile) result.savedData = await data();
+        await driver.key("Escape","Escape",27);
+        await driver.waitEv(`/TitleScreen/.test(${driver.screen} || "")`,15000,"closing world list");
+        if (result.savedData) {
+            const until = Date.now()+90000;
+            do {
+                await sleep(800);
+                result.storedData = await data(true);
+            } while (result.storedData?.sha256 !== result.savedData.sha256 && Date.now()<until);
+        } else await sleep(2000);
         await driver.reloadProfile();
         worlds = await openWorldList(driver);
+        if (worlds.first !== result.world) throw Error("Saved world changed after reload");
+        if (spec.dataFile) {
+            result.restoredData = await data();
+            if (!result.savedData || result.savedData.sha256 !== result.restoredData?.sha256)
+                errors.push("Missing or changed data file " + spec.dataFile);
+        }
         await inspect("restored",spec.after);
     }
     return worlds;
@@ -163,7 +196,7 @@ export async function runScenario(driver,spec,results) {
             await key("Escape","Escape",27);
             await waitEv(inWorld,15000,"closing " + hotkey.screen);
             if (edit) {
-                const until = Date.now()+20000;
+                const until = Date.now()+90000;
                 do {
                     await sleep(600);
                     record.saved = await readSavedToggle(driver,edit);
@@ -174,7 +207,10 @@ export async function runScenario(driver,spec,results) {
     }
     if (spec.worldToggle) {
         const world = results.world = {};
-        await reopenWorld({...driver,worldSelection:worlds=>toggleWorld(driver,worlds,spec.worldToggle,world)},world);
+        const prior = errors.length;
+        await reopenWorld({...driver,worldSelection:worlds=>toggleWorld(driver,worlds,spec.worldToggle,world,errors)},world);
+        world.ok = prior === errors.length;
+        if (!world.ok) world.errors = errors.slice(prior);
         if (spec.worldToggle.reload) for (const record of results.hotkeys) {
             if (!record.edit || !record.ok) continue;
             await attempt(record,async () => {

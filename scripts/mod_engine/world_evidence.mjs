@@ -1,11 +1,11 @@
 // Parse only emissions from the server worker, not chat, client logs or registry
 // listings. A valid start and placed blocks are separate kinds of evidence.
 export function generatedWorld(lines) {
-    const chunks = new Map(), starts = new Map();
+    const chunks = new Map(), starts = new Map(), piecesByStart = new Map();
     const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
     const invalid = [];
     for (const line of lines) {
-        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START) (.+)$/);
+        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE) (.+)$/);
         if (!match) continue;
         const [dimension,cx,cz,key,...tail] = match[2].trim().split(/\s+/);
         const x = Number(cx), z = Number(cz);
@@ -21,6 +21,18 @@ export function generatedWorld(lines) {
                 continue;
             }
             chunks.set(position, {dimension, x, z, biome:key, height:Number(height), surface});
+        } else if (match[1] === "WEBCRAFT_PIECE") {
+            const [template,rotation,...coords] = tail;
+            const origin = coords.map(Number);
+            if (tail.length !== 5 || !id.test(template) ||
+                !["NONE","CLOCKWISE_90","CLOCKWISE_180","COUNTERCLOCKWISE_90"].includes(rotation) ||
+                !origin.every(Number.isSafeInteger)) {
+                invalid.push(line);
+                continue;
+            }
+            const start = position + " " + key;
+            if (!piecesByStart.has(start)) piecesByStart.set(start,new Map());
+            piecesByStart.get(start).set(tail.join(" "),{template,rotation,origin});
         } else {
             const [pieces,...bounds] = tail.map(Number);
             if (tail.length !== 7 || ![pieces,...bounds].every(Number.isSafeInteger) || pieces <= 0 ||
@@ -30,6 +42,11 @@ export function generatedWorld(lines) {
             }
             starts.set(position + " " + key,{dimension,x,z,structure:key,pieces,bounds});
         }
+    }
+    for (const [key,pieces] of piecesByStart) {
+        const start = starts.get(key);
+        if (!start || pieces.size > start.pieces) invalid.push("Unmatched pieces for " + key);
+        else start.templates = [...pieces.values()];
     }
     const generated = [...chunks.values()];
     return {

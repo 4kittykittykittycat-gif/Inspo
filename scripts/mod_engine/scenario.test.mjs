@@ -10,6 +10,10 @@ test("scenarios use safe config names and require testable observations", () => 
     assert.notEqual(read(scenario).sha256,read({...scenario,clockRate:1}).sha256);
     for (const name of ["../config.toml","mods/m.jar","/config/a.json","token.json","launcher_accounts.json","a.txt"])
         assert.throws(()=>read({files:{[name]:"1"},clockRate:1}));
+    const toggle = dataFile => read({worldToggle:{...scenario.worldToggle,reload:true,dataFile}});
+    assert.equal(toggle("favorites.dat").worldToggle.dataFile,"favorites.dat");
+    for (const file of ["/root.dat","dir/file.dat","ms_token.dat","a.jar","launcher_accounts.dat","../a.dat"])
+        assert.throws(()=>toggle(file));
     for (const spec of [{},{clockRate:-1},{clockRate:"2"},{clockRate:1,typo:true},
         {hotkeys:[{screen:"GUI",keys:["A"],edit:{file:"../private.json",point:[1,2],path:["setting"],expected:false}}]},
         {worldToggle:{offset:[1,2],before:"a",after:"b",reload:"false"}},
@@ -35,4 +39,36 @@ test("a later hotkey pass cannot hide the first wrong menu", async () => {
     const hotkeys = ["A","B"].map(k=>({screen:"Menu",keys:[k]}));
     await assert.rejects(runScenario(driver,{hotkeys},result),/Wrong/);
     assert.deepEqual(result.hotkeys.map(r=>r.ok),[false,true]);
+});
+
+test("a lost favorite fails the scenario but independent configuration checks still run", async () => {
+    let saved = false, reloaded = false;
+    const tooltips = ["add","remove","add"];
+    const result = {}, shots = [];
+    const stub = async () => {};
+    const driver = {screen:"screen",inWorld:"world",worldMs:5000,waitEv:stub,key:stub,chord:stub,move:stub,sleep:stub,
+        shot:async name=>shots.push(name),click:async()=>{saved=true;},
+        reloadProfile:async()=>{reloaded=true;},
+        ev:async expr=>{
+            if (expr==="world") return true;
+            if (expr==="screen") return "Settings";
+            if (expr.endsWith('("buttons")')) return {width:320,height:240};
+            if (expr.endsWith('("pause")')) return {disconnect:{active:true,point:[1,2]}};
+            if (expr.endsWith('("worlds")')) return {size:1,first:"World",point:[12,12],scale:[3,3],entry:[0,0],
+                play:{point:[1,2],active:true}};
+            if (expr.endsWith('("tooltips")')) return {tooltips:[tooltips.shift()]};
+            if (expr.includes("EaglerJvmBridge.fs")) return null;
+            if (expr.includes("storedConfigs")) return !saved;
+            throw Error("Unexpected probe " + expr);
+        }};
+    const spec = {hotkeys:[{screen:"Settings",keys:["C"],
+        edit:{point:[1,2],file:"example.json",path:["enabled"],expected:false}}],
+        worldToggle:{offset:[-10,0],before:"add",after:"remove",reload:true,dataFile:"settings.dat"}};
+    await assert.rejects(runScenario(driver,spec,result),/Missing or changed data file.*Missing restored tooltip/);
+    assert.equal(reloaded,true);
+    assert.equal(result.world.ok,false);
+    assert.equal(result.world.reopened,true);
+    assert.equal(result.hotkeys[0].ok,true);
+    assert.equal(result.hotkeys[0].restored,false);
+    assert.ok(shots.includes("restored-1"));
 });

@@ -1,0 +1,117 @@
+import {createHash} from "node:crypto";
+import {basename} from "node:path";
+import {readFileSync} from "node:fs";
+
+const hash = data => createHash("sha256").update(data).digest("hex");
+const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
+const point = value => Number.isSafeInteger(value) && Math.abs(value) < 30000000;
+
+export function readTemplates(file, jars) {
+    const data = readFileSync(file);
+    const {archives,templates} = JSON.parse(data);
+    if (!templates || !archives || !Object.keys(templates).length) throw Error("Empty template index");
+    for (const [name,sha256] of Object.entries(archives)) {
+        const files = jars.filter(jar => basename(jar) === name);
+        if (files.length !== 1 || hash(readFileSync(files[0])) !== sha256)
+            throw Error("Template archive mismatch for " + name);
+    }
+    const index = new Map();
+    for (const [key,template] of Object.entries(templates)) {
+        const {archive,blocks,palettes,samples} = template;
+        if (!id.test(key) || !Object.hasOwn(archives,archive) || !Number.isSafeInteger(blocks) || blocks < 0 ||
+            !Number.isSafeInteger(palettes) || palettes < 1 || !Array.isArray(samples) || samples.length > Math.min(blocks,64) ||
+            samples.some(s => !id.test(s.id) || ![s.x,s.y,s.z].every(point)))
+            throw Error("Invalid block samples for " + key);
+        index.set(key,template);
+    }
+    return {index,check:{archives,sha256:hash(data),size:index.size}};
+}
+
+// Jigsaw templates rotate about the local origin. Discard coordinates that
+// fail the recorded bounds instead of searching for matches elsewhere.
+export function samplesForPiece(start, piece, template) {
+    const [x0,y0,z0] = piece.origin;
+    const result = [];
+    for (const {x,y,z,id} of template.samples) {
+        let dx, dz;
+        switch (piece.rotation) {
+            case "NONE": dx=x; dz=z; break;
+            case "CLOCKWISE_90": dx=-z; dz=x; break;
+            case "CLOCKWISE_180": dx=-x; dz=-z; break;
+            case "COUNTERCLOCKWISE_90": dx=z; dz=-x; break;
+            default: throw Error("Invalid structure rotation");
+        }
+        const at = [x0+dx,y0+y,z0+dz];
+        if (at.every((v,i)=>point(v) && v>=start.bounds[i] && v<=start.bounds[i+3]))
+            result.push({at,id});
+    }
+    return result;
+}
+
+// Runs in the browser. Read the actual client level only once its chunks arrived.
+export function clientBlocks(samples, r = globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc = "net/minecraft/client/Minecraft";
+    const client = r.invokeStatic(mc, "getInstance", "()L" + mc + ";", []);
+    const level = r.getField(client,mc,"level","Lnet/minecraft/client/multiplayer/ClientLevel;");
+    const cache = r.invokeVirtual(level,"getChunkSource","()Lnet/minecraft/client/multiplayer/ClientChunkCache;",[]);
+    const registry = r.getStatic("net/minecraft/core/registries/BuiltInRegistries","BLOCK","Lnet/minecraft/core/DefaultedRegistry;");
+    const chunks = new Map();
+    return samples.map(({at}) => {
+        const chunk = [at[0] >> 4, at[2] >> 4];
+        const k = chunk.join(",");
+        if (!chunks.has(k)) chunks.set(k, !!r.invokeVirtual(cache,"hasChunk","(II)Z",chunk));
+        if (!chunks.get(k)) return null;
+        const pos = r.invokeStatic("net/minecraft/core/BlockPos","containing","(DDD)Lnet/minecraft/core/BlockPos;",at);
+        const state = r.invokeVirtual(level,"getBlockState",
+            "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",[pos]);
+        const block = r.invokeVirtual(state,"getBlock","()Lnet/minecraft/world/level/block/Block;",[]);
+        const key = r.invokeInterface(registry,"net/minecraft/core/Registry","getKey",
+            "(Ljava/lang/Object;)Lnet/minecraft/resources/Identifier;",[block]);
+        return String(r.invokeVirtual(key,"toString","()Ljava/lang/String;",[]));
+    });
+}
+
+export function matchedBlocks(samples, observed) {
+    const seen = new Set();
+    const distinct = new Set();
+    const first = [], more = [];
+    for (const [i,sample] of samples.entries()) {
+        if (sample.id !== observed[i] || seen.has(sample.at.join(","))) continue;
+        seen.add(sample.at.join(","));
+        if (distinct.has(sample.id)) more.push(sample);
+        else first.push(sample);
+        distinct.add(sample.id);
+    }
+    return [...first,...more];
+}
+
+export async function compareTemplates(driver, start, index, comparisons) {
+    const {ask,ev,sleep} = driver;
+    for (const piece of start.templates || []) {
+        const template = index.get(piece.template);
+        if (!template) continue;
+        const samples = samplesForPiece(start,piece,template);
+        const comparison = {...piece, archive:template.archive, palettes:template.palettes,
+            templateBlocks:template.blocks, samples, confirmed:[]};
+        comparisons.push(comparison);
+        if (!samples.length) continue;
+        const deadline = Date.now() + 15000;
+        do {
+            comparison.observed = await ev("(" + clientBlocks + ")(" + JSON.stringify(samples) + ")");
+            if (!comparison.observed.includes(null)) break;
+            await sleep(750);
+        } while (Date.now() < deadline);
+        const matches = matchedBlocks(samples,comparison.observed);
+        comparison.clientMatches = matches.length;
+        for (const sample of matches.slice(0,6)) {
+            if (!await ask("block " + sample.at.join(" ") + " " + sample.id))
+                throw Error("Server disagrees with client block at " + sample.at.join(","));
+            comparison.confirmed.push(sample);
+        }
+        // This bounds command volume, not compatibility credit. Review block
+        // identities, processors, visual output and multi-palette cases by hand.
+        if (comparison.confirmed.length >= 3 && new Set(matches.map(m=>m.id)).size >= 2)
+            return comparison.confirmed[0].at;
+    }
+    return null;
+}

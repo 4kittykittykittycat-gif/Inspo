@@ -1,11 +1,13 @@
-import {sampleTerrain,travelTarget} from "./travel.mjs";
+import {placementProbe,sampleTerrain,travelTarget} from "./travel.mjs";
 import {generatedWorld,locateResult} from "./world_evidence.mjs";
+import {clientBlocks,compareTemplates} from "./template_evidence.mjs";
 
 export function parseVisits(value) {
     if (!value) return [];
     return value.split(",").map(spec => {
-        const parts = spec.match(/^(biome|structure)=(#?[a-z0-9_.-]+:[a-z0-9_./-]+)$/);
-        if (!parts) throw Error("Expected biome=ID or structure=#TAG, got " + spec);
+        const parts = spec.match(/^(biome|structure|dimension)=(#?[a-z0-9_.-]+:[a-z0-9_./-]+)$/);
+        if (!parts || (parts[1] === "dimension" && parts[2].startsWith("#")))
+            throw Error("Expected biome=ID, structure=#TAG or dimension=ID, got " + spec);
         return {kind:parts[1], query:parts[2]};
     });
 }
@@ -32,15 +34,48 @@ export function nearbyStart(events, location, dimension) {
           s.bounds[2] <= location.z && location.z <= s.bounds[5])));
 }
 
+export function surfacePoints(events,location,dimension) {
+    const points = events.chunks.filter(c=>c.dimension === dimension && c.biome === location.id &&
+        Math.abs(c.x - (location.x>>4)) <= 1 && Math.abs(c.z - (location.z>>4)) <= 1 &&
+        !/^minecraft:(?:air|void_air|cave_air)$/.test(c.surface));
+    return points.map(c=>({id:c.surface,at:[c.x*16+8,c.height,c.z*16+8]}));
+}
+
+// Get a real, visible section from the sampled biome. Ground cover can change
+// after generation, so retain the original samples as well as current states.
+async function checkSurfaces(driver, samples, visit) {
+    if (!samples.length) return null;
+    const states = await driver.ev(`(${clientBlocks})(${JSON.stringify(samples)})`);
+    const records = visit.ground = samples.map((s,i)=>({...s,observed:states[i]}));
+    const matching = records.filter(s=>s.id===s.observed);
+    const namespace = visit.location.id.split(":")[0];
+    const sample = matching.find(s=>s.id.startsWith(namespace+":")) || matching[0];
+    if (!sample) return null;
+    sample.confirmed = await driver.ask("block " + sample.at.join(" ") + " " + sample.id);
+    if (!sample.confirmed) throw Error("Biome surface differs on server");
+    return sample.at;
+}
+
 // Locate is a search, not proof of generation. Travel to the result, wait for
 // real chunks, then compare the client biome or a generated structure start.
-export async function visitWorld(driver, targets, results) {
-    const {chat,ask,log,waitLog,sleep,ev,shot,key,worldMs} = driver;
+export async function visitWorld(driver, targets, results, templates) {
+    const {chat,ask,log,waitLog,sleep,ev,waitEv,shot,key,worldMs} = driver;
+    const unresolved = [];
     await chat("/gamemode spectator");
     for (const {kind,query} of targets) {
         const visit = {kind,query};
         results.push(visit);
         const mark = log.length;
+        if (kind === "dimension") {
+            await chat("/execute in " + query + " run tp @s 8.5 120 8.5 0 85");
+            await waitEv("EaglerMods.getState().dimension===" + JSON.stringify(query),worldMs,"entering " + query);
+            visit.dimension = await ev("EaglerMods.getState().dimension");
+            visit.loaded = await travelLoaded(driver,8,120,8,85);
+            visit.confirmed = await ask("dimension " + query);
+            if (!visit.confirmed) throw Error("Wrong server dimension for " + query);
+            await shot("dimension-" + results.length);
+            continue;
+        }
         await chat("/locate " + kind + " " + query);
         const index = await waitLog(/\[CHAT\] (?:The nearest |Could not find |There is no |Can't find |Unknown |Invalid |Expected )/,
             worldMs, "locating " + query, mark);
@@ -48,7 +83,7 @@ export async function visitWorld(driver, targets, results) {
         const found = visit.location = locateResult(visit.response);
         if (!query.startsWith("#") && found.id !== query) throw Error("Unexpected locate result for " + query);
         const {x,z} = found;
-        visit.loaded = await travelLoaded(driver,x,180,z,85);
+        visit.loaded = await travelLoaded(driver,x,found.y ?? 100,z,85);
         const end = Date.now() + 90000;
         let center, sample, structure;
         const dimension = await ev("EaglerMods.getState().dimension");
@@ -75,10 +110,28 @@ export async function visitWorld(driver, targets, results) {
         }
         // Take an unobstructed view above the natural surface. Never place or
         // replace a block here. A start alone cannot establish visual fidelity.
-        const height = Math.max(center.height, structure?.bounds[4] ?? center.height);
-        const camera = travelTarget(x,height+28,z);
-        await chat(camera.teleport(88));
-        await sleep(3500);
+        let focus = [x,Math.max(center.height, structure?.bounds[4] ?? center.height),z];
+        if (kind === "biome")
+            focus = await checkSurfaces(driver,surfacePoints(generatedWorld(log),found,dimension),visit) || focus;
+        if (templates && structure) {
+            const match = await compareTemplates(driver,structure,templates,visit.comparisons=[]);
+            if (match) focus = match;
+            else unresolved.push(query);
+        }
+        const height = Math.max(center.height,focus[1]);
+        visit.view = await travelLoaded(driver,focus[0],height+16,focus[2]-9,60);
+        const renderEnd = Date.now() + 40000;
+        do {
+            const neighbors = (visit.ground || []).filter(s=>s.id===s.observed);
+            const checks = [focus,...neighbors.map(s=>s.at)];
+            const [render,...sections] = await ev(`(${JSON.stringify(checks)}).map(p=>(${placementProbe})(...p))`);
+            visit.render = render;
+            neighbors.forEach((s,i)=>{s.layers=sections[i].layers;});
+            if (render.layers && sections.every(s=>s.layers)) break;
+            await sleep(1000);
+        } while (Date.now()<renderEnd);
+        if (!visit.render.layers) unresolved.push("render section at " + query);
+        await sleep(2200);
         await key("F1","F1",112);
         await sleep(800);
         await shot("visit-" + results.length);
@@ -86,4 +139,5 @@ export async function visitWorld(driver, targets, results) {
         visit.surface = await ask(`block ${center.x*16+8} ${center.height} ${center.z*16+8} ${center.surface}`);
         if (!visit.surface) throw Error("Generated surface block differs at " + query);
     }
+    if (unresolved.length) throw Error("Insufficient world evidence for " + unresolved.join(", "));
 }

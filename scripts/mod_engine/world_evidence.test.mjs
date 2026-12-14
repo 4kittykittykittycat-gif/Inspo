@@ -29,7 +29,28 @@ test("locate retains signed coordinates and resolves a tag to the found key", ()
     assert.throws(() => locateResult("[CHAT] Could not find a structure of type test:town nearby"));
 });
 
-import {parseVisits, nearbyStart, travelLoaded} from "./visits.mjs";
+import {parseVisits, nearbyStart, travelLoaded, surfacePoints, visitWorld} from "./visits.mjs";
+
+test("a dimension change waits for the client, a loaded chunk and the server",async () => {
+    const checks = [], results = [];
+    const driver = {log:[],chat:async()=>{},waitEv:async expr=>checks.push(expr),
+        worldMs:5000,ev:async()=>"test:void",ask:async cmd=>{checks.push(cmd);return true;},
+        shot:async name=>checks.push(name)};
+    await visitWorld(driver,parseVisits("dimension=test:void"),results);
+    assert.match(checks[0],/dimension==="test:void"/);
+    assert.deepEqual(checks.slice(2),["loaded 8 120 8","dimension test:void","dimension-1"]);
+    assert.equal(results[0].confirmed,true);
+    driver.ask = async condition=>!condition.startsWith("dimension ");
+    await assert.rejects(visitWorld(driver,parseVisits("dimension=test:void"),[]),/Wrong server/);
+});
+
+test("surface samples come from the located biome in nearby chunks of the visited dimension", () => {
+    const chunk = {dimension:"test:world",biome:"test:forest",surface:"test:leaf",x:-1,z:1,height:65};
+    const events = {chunks:[chunk,{...chunk,x:3},{...chunk,biome:"test:desert"},
+        {...chunk,dimension:"other:world"},{...chunk,surface:"minecraft:air"}]};
+    assert.deepEqual(surfacePoints(events,{id:"test:forest",x:-3,z:0},"test:world"),
+        [{at:[-8,65,24],id:"test:leaf"}]);
+});
 test("visits require a valid query, matching chunk or bounds, and matching dimension", () => {
     assert.deepEqual(parseVisits("structure=#test:towns,biome=test:trees"),
         [{kind:"structure",query:"#test:towns"},{kind:"biome",query:"test:trees"}]);

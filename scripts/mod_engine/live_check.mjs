@@ -8,9 +8,11 @@ import { basename, join, resolve } from "node:path";
 import {loaderEvidence, logEvidence} from "./loader_evidence.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
+import {readTemplates} from "./template_evidence.mjs";
 import {parseVisits, visitWorld} from "./visits.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
+import {screenProbe,experimentalWorldButton} from "./screen_probe.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -24,6 +26,11 @@ const settle = Number(opt("settle", "12")) * 1000;
 const storage = args.includes("--storage");
 const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
+const templateFile = opt("templates", "");
+const dismiss = opt("dismiss-screen", "");
+const experimentalWorld = args.includes("--experimental-world");
+if (dismiss && !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(dismiss)) throw Error("Use a simple GUI class name");
+if (templateFile && !visits.some(v=>v.kind==="structure")) throw Error("--templates requires a structure visit");
 const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
 const scenarioFile = opt("scenario", "");
@@ -64,6 +71,7 @@ for (const s of slugs) {
 	}
 }
 
+const templates = templateFile ? readTemplates(templateFile,jars) : null;
 const log = []; const errors = []; const t0 = Date.now();
 let probe;
 if (worldProbe) {
@@ -78,7 +86,9 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugg
 	"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--window-size=1024,900",
 	...(process.env.CHROME_FLAGS || "").split(" ").filter(Boolean), "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: "ignore" });
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
-result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes, scenario:scenario?.sha256};
+result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
+    dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,
+    scenario:scenario?.sha256,templates:templates?.check};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
@@ -258,7 +268,27 @@ try {
 	await ev(`localStorage.setItem("minecraft.webmods.hasJavaMods", "1")`);
     t = Date.now();
     await send("Page.navigate", { url });
-	await waitLog(/ screen=TitleScreen overlay=- /, Number(process.env.TITLE_MS || 240000), "title screen");
+	const titleMs = Number(process.env.TITLE_MS || 240000);
+	if (dismiss) {
+		// The port can report a modded GUI as Screen. Check its actual Java
+		// type before sending Escape. Never blindly accept a startup dialog.
+		await waitLog(/ screen=\S+Screen overlay=- | screen=Screen overlay=- /,titleMs,"startup screen");
+		const current = `(() => {
+			const r = globalThis.__minecraftEngineSite?.engine?.runtime;
+			if (!r) return null;
+			const mc = "net/minecraft/client/Minecraft", gui = "net/minecraft/client/gui/Gui";
+			const client = r.invokeStatic(mc, "getInstance", "()L"+mc+";", []);
+			const view = client && r.getField(client,mc,"gui","L"+gui+";");
+			const screen = view && r.invokeVirtual(view,"screen","()Lnet/minecraft/client/gui/screens/Screen;",[]);
+			return screen && r._getClassName(screen).split("/").pop();
+		})()`;
+		result.startup = {screen:await ev(current),state:await ev(SCREEN)};
+		await shot("startup");
+		if (result.startup.screen !== dismiss || await ev(current) !== dismiss)
+			throw Error("Expected " + dismiss + " before title, found " + result.startup.screen);
+		await key("Escape","Escape",27);
+	}
+	await waitLog(/ screen=TitleScreen overlay=- /, titleMs, "title screen");
 	phase("boot", t);
 	// With mods the server's worker is ready a while after the title screen.
 	await waitLog(/worker READY/, Number(process.env.TITLE_MS || 240000), "the server worker");
@@ -268,16 +298,30 @@ try {
 	await shot("title");
 	// 4. create a world (mods are on by default for a new world)
 	t = Date.now();
-	await click(512, 366); await sleep(3000);
-	let sc = await ev(SCREEN);
-	if (/SelectWorld/i.test(sc || "")) { await click(660, 690); await sleep(3000); sc = await ev(SCREEN); }
-	await waitEv(`/CreateWorld/i.test(${SCREEN} || '')`, 60000, "Create World screen (now: " + sc + ")");
+	// A fresh profile has no saves. The world list opens creation itself
+	// when its scan completes. A second queued click can land on Cancel.
+	await click(512, 366);
+	await waitEv(`/CreateWorld/i.test(${SCREEN} || '')`, Number(process.env.TITLE_MS || 240000), "Create World screen");
+	await sleep(500);
 	await click(512, 420); await sleep(600); // Allow Commands: ON
 	await shot("create");
 	const worldMark = log.length;
 	await click(275, 719);
 	const inWorld = `(() => { const s = EaglerMods.getState(); return !!(s && s.inWorld && s.player && !(s.screenName || s.screen)); })()`;
-	await waitEv(inWorld, +(process.env.WORLD_MS || 240000), "in-world", worldMark);
+	const worldTimeout = +(process.env.WORLD_MS || 240000);
+	if (experimentalWorld) {
+		const prompt = await waitEv(`(${SCREEN} === "ConfirmScreen" && "confirm") || ${inWorld}`,
+			worldTimeout,"experimental world prompt or world",worldMark);
+		if (prompt === "confirm") {
+			const view = `(${screenProbe})("buttons")`;
+			result.experimental = await ev(view);
+			experimentalWorldButton(result.experimental);
+			await shot("experimental");
+			if (await ev(SCREEN) !== "ConfirmScreen") throw Error("World prompt changed");
+			await click(...experimentalWorldButton(await ev(view)));
+		}
+	}
+	await waitEv(inWorld, worldTimeout, "in-world", worldMark);
 	phase("enterWorld", t);
 	result.enteredWorld = true;
 	await sleep(settle);
@@ -355,7 +399,7 @@ try {
 				inWorld,worldMs:+(process.env.WORLD_MS || 240000)};
 			if (scenario) await runScenario(driver,scenario,steps.scenario={});
 			if (recipes.length) await craftRecipes(driver,recipes,steps.recipes=[]);
-			if (visits.length) await visitWorld(driver,visits,steps.visits=[]);
+			if (visits.length) await visitWorld(driver,visits,steps.visits=[],templates?.index);
 			if (play) await testPlacement(driver,steps,blocks,biomes,storage);
 		}
 		phase("interactions", t);
@@ -463,7 +507,8 @@ try {
 			code = 1;
 		}
 	}
-	if (result.errors || result.workerCrashes.length || result.packFailures.length || result.dropped.length || result.shaderFailures.length) {
+	if (result.errors || result.workerCrashes.length || result.packFailures.length || result.dropped.length ||
+			result.unresolvedMixins.length || result.shaderFailures.length) {
 		result.ok = false;
 		code = 1;
 	}

@@ -1,7 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {screenProbe,transferSlots} from "./screen_probe.mjs";
+import {screenProbe,transferSlots,experimentalWorldButton} from "./screen_probe.mjs";
+
+test("world creation only proceeds at the experimental world warning", () => {
+    const yes = {active:true,label:"Yes",point:[281,471]};
+    const no = {active:true,label:"No",point:[743,471]};
+    const info = {title:"Warning! These settings are using experimental features",buttons:[no,yes]};
+    assert.deepEqual(experimentalWorldButton(info),yes.point);
+    for (const bad of [null,{}, {...info,title:"Open link?"}, {...info,buttons:[yes]},
+        {...info,buttons:[no,{...yes,active:false}]}, {...info,buttons:[yes,no,yes]}])
+        assert.throws(()=>experimentalWorldButton(bad));
+});
 
 test("transfers use the real slot origin, ownership and current window size", () => {
     const inventory = {};

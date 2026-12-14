@@ -23,9 +23,29 @@ export function loaderEvidence(runtime) {
         const ran = mod.ran.slice();
         const missing = Object.keys(expected).filter(key =>
             ran.filter(name => name.startsWith(key + ":")).length < expected[key]);
+        // Providers may request custom keys through getEntrypoints() and
+        // dispatch the callbacks themselves. Record resolution separately
+        // from successfully invoked standard entrypoints.
+        const custom = [];
+        for (const key of Object.keys(mod.json.entrypoints || {})) {
+            if (["preLaunch","main","client","server"].includes(key)) continue;
+            for (const entry of runtime._modEntrypoints?.get(key) || []) {
+                if (entry.modId === mod.id)
+                    custom.push({key,spec:entry.spec,resolved:!!entry._made?.size});
+            }
+        }
+        const telemetry = runtime._getModTelemetry?.(mod.id);
+        const gaps = {};
+        if (telemetry) {
+            for (const key of ["hookSkips","stubMethodCalls","stubFieldReads","stubFieldWrites","stubStaticFields","nativeStubCalls"])
+                if (telemetry[key]) gaps[key] = telemetry[key];
+            for (const key of ["mcPackInitErrors","skippedJij","topMissing"])
+                if (telemetry[key]?.length) gaps[key] = telemetry[key];
+            if (telemetry.softStubs?.size) gaps.referencedStubs = [...telemetry.softStubs];
+        }
         return {id:mod.id, file:mod.file, parent:mod.parent?.id || null,
             registered:mod.classes, defined:defined.get(mod.id) || 0, archiveChecked:true, expected, ran, missing,
-            errors:mod.errors.map(String)};
+            errors:mod.errors.map(String), ...(custom.length ? {custom} : {}), ...(Object.keys(gaps).length ? {gaps} : {})};
     });
 }
 
@@ -33,7 +53,22 @@ export function loaderEvidence(runtime) {
 // removed data. Keep the original messages even when the driver stops early.
 export function logEvidence(lines) {
     const select = pattern => lines.filter(line => pattern.test(line));
+    // A failed port-body match can be followed by a successful retry on the
+    // original body. Require the same target and realm in that order. The
+    // engine's dropped/left/unhooked reports still apply after a retry.
+    const retries = new Set(), mixinFailures = [], unresolvedMixins = [];
+    for (let i=lines.length-1; i>=0; i--) {
+        const line = lines[i];
+        const realm = line.includes("{W}") ? "worker " : "client ";
+        const retry = line.match(/\[mods\] Mixins into (\S+) fit Mojang's bodies, not the port's/);
+        if (retry) retries.add(realm + retry[1].replaceAll(".","/"));
+        if (!/\[mod-loader\] Mixin: Mixin apply for mod \S+ failed /.test(line)) continue;
+        mixinFailures.push(line);
+        const target = line.match(/ -> ([a-zA-Z0-9_.$/]+):/)?.[1];
+        if (!target || !retries.has(realm + target.replaceAll(".","/"))) unresolvedMixins.push(line);
+    }
     return {
+        mixinFailures:mixinFailures.reverse(),unresolvedMixins:unresolvedMixins.reverse(),
         dropped:select(/mixins left out [1-9]|mixin .*left out:|no hook for |could not be applied/i),
         retries:select(/fit Mojang's bodies, not the port's/),
         workerCrashes:select(/\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/),

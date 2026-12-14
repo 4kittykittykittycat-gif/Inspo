@@ -1,0 +1,74 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {generatedWorld} from "./world_evidence.mjs";
+import {parseVisits} from "./visits.mjs";
+import {readTemplates,compareTemplates,matchedBlocks,samplesForPiece} from "./template_evidence.mjs";
+
+const prefix = "12.1 [log] {W} [INFO] minecraft - [STDOUT]: WEBCRAFT_";
+const coords = " test:biome -1 -2 test:ruin ";
+const start = prefix + "START" + coords + "1 -25 60 -41 -7 82 -23";
+const piece = prefix + "PIECE" + coords + "test:wall CLOCKWISE_90 -16 61 -32";
+const record = generatedWorld([start,piece]).structures[0];
+const wall = record.templates[0];
+const template = {archive:"test.jar",blocks:9,palettes:1,samples:[
+    {id:"test:rock",x:2,y:1,z:4},{id:"test:rock",x:2,y:2,z:4},
+    {id:"test:tile",x:2,y:3,z:4},{id:"test:grass",x:30,y:0,z:0}
+]};
+
+test("only attributed structure pieces with an exact valid transform are evidence", () => {
+    assert.equal(generatedWorld([piece]).invalid.length,1);
+    assert.equal(generatedWorld([piece,start,piece]).structures[0].templates.length,1);
+    assert.deepEqual(wall,{template:"test:wall",rotation:"CLOCKWISE_90",origin:[-16,61,-32]});
+    assert.equal(generatedWorld([start,piece.replace("CLOCKWISE_90","turn"),piece+" extra",
+        piece.replace("-16","NaN"),piece.replace("test:wall","none")]).invalid.length,4);
+    assert.equal(generatedWorld([start,piece.replace("{W} ","")]).structures[0].templates,undefined);
+    assert.deepEqual(parseVisits("dimension=test:world"),[{kind:"dimension",query:"test:world"}]);
+    assert.throws(()=>parseVisits("dimension=#test:world"));
+});
+
+test("all jigsaw rotations preserve the local pivot and filter out-of-bounds samples", () => {
+    for (const [rotation,at] of Object.entries({NONE:[-14,62,-28],CLOCKWISE_90:[-20,62,-30],
+            CLOCKWISE_180:[-18,62,-36],COUNTERCLOCKWISE_90:[-12,62,-34]})) {
+        const samples = samplesForPiece(record,{...wall,rotation},template);
+        assert.deepEqual(samples[0].at,at);
+        assert.equal(samples.length,3);
+    }
+    assert.throws(()=>samplesForPiece(record,{...wall,rotation:"missing"},template));
+});
+
+test("template indexes are bound to the supplied archives by digest", t => {
+    const root = mkdtempSync(join(tmpdir(),"webcraft-template-"));
+    t.after(()=>rmSync(root,{recursive:true,force:true}));
+    const input = join(root,"test.jar"), index = join(root,"index.json");
+    writeFileSync(input,"sample");
+    const archives = {"test.jar":createHash("sha256").update("sample").digest("hex")};
+    const put = value => writeFileSync(index,JSON.stringify({archives,templates:{"test:wall":value}}));
+    put(template);
+    assert.equal(readTemplates(index,[input]).check.size,1);
+    assert.throws(()=>readTemplates(index,[]),/archive mismatch/);
+    put({...template,archive:"other.jar"});
+    assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
+    put({...template,samples:[{id:"test:block run say hi",x:1,y:2,z:3}]});
+    assert.throws(()=>readTemplates(index,[input]),/Invalid block/);
+    put(template);
+    writeFileSync(input,"another");
+    assert.throws(()=>readTemplates(index,[input]),/archive mismatch/);
+});
+
+test("client observations need independent server checks at distinct locations", async () => {
+    const index = new Map([["test:wall",template]]);
+    const calls = [], output = [];
+    const driver = {ev:async()=>["test:rock","test:rock","test:tile"],ask:async cmd=>!!calls.push(cmd)};
+    assert.deepEqual(await compareTemplates(driver,record,index,output),[-20,62,-30]);
+    assert.equal(output[0].confirmed.length,3);
+    assert.equal(calls[1],"block -20 64 -30 test:tile");
+    const one = output[0].samples[0];
+    assert.equal(matchedBlocks([one,one],["test:rock","test:rock"]).length,1);
+    assert.equal(await compareTemplates(driver,{...record,templates:[]},index,[]),null);
+    assert.equal(await compareTemplates({...driver,ev:async()=>["test:rock","test:rock","test:air"]},record,index,[]),null);
+    await assert.rejects(compareTemplates({...driver,ask:async()=>false},record,index,[]),/disagrees/);
+});
