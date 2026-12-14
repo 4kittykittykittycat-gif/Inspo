@@ -1,8 +1,7 @@
 // One row per locked target. A complete reviewed run is the unit of evidence.
 // No stage can be filled in using another run's partial results.
-import {execFileSync} from "node:child_process";
-import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
-import {tmpdir} from "node:os";
+import {assessBatch} from "./compatibility.mjs";
+import {readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
@@ -59,28 +58,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }});
     if (!args.out || !args.plans || (!!args.live !== !!args.build))
         throw Error("Supply --plans and --out. For a single-target sweep also supply --live and --build.");
-    const dir = mkdtempSync(join(tmpdir(),"mod-campaign-"));
-    const file = join(dir,"report.json");
-    const measure = (...extra)=>{
-        execFileSync(process.execPath,[fileURLToPath(new URL("compatibility.mjs",import.meta.url)),
-            "--out",file,"--plans",args.plans,...extra],{stdio:["ignore","ignore","inherit"]});
-        return JSON.parse(readFileSync(file));
-    };
-    try {
-        const planning = measure();
-        const runs = [];
-        if (args.live) runs.push({source:args.live,report:measure("--live",args.live,"--build",args.build)});
-        const reviews = args.reviews || "scripts/mod_engine/reviews";
-        for (const name of readdirSync(reviews).filter(s=>s.endsWith(".json")).sort()) {
-            const source = join(reviews,name);
-            const {build,site} = JSON.parse(readFileSync(source));
-            const report = measure("--build",build,"--reviews",source,...(args["verify-evidence"]?["--verify-evidence"]:[]));
-            runs.push({source,site,report});
-        }
-        const summary = summarize(planning,runs);
-        writeFileSync(args.out,JSON.stringify(summary,null,2)+"\n");
-        console.log(summary.summary);
-    } finally {
-        rmSync(dir,{recursive:true,force:true});
+    const {plans,live,build} = args;
+    const inputs = [{plans}], runs = [];
+    if (live) {
+        inputs.push({plans,live,build});
+        runs.push({source:live});
     }
+    const reviews = args.reviews || "scripts/mod_engine/reviews";
+    for (const name of readdirSync(reviews).filter(s=>s.endsWith(".json")).sort()) {
+        const source = join(reviews,name);
+        const review = JSON.parse(readFileSync(source));
+        inputs.push({plans,build:review.build,reviews:review,"verify-evidence":args["verify-evidence"]});
+        runs.push({source,site:review.site});
+    }
+    const [planning,...reports] = assessBatch(inputs);
+    const summary = summarize(planning,runs.map((run,i)=>({...run,report:reports[i]})));
+    writeFileSync(args.out,JSON.stringify(summary,null,2)+"\n");
+    console.log(summary.summary);
 }

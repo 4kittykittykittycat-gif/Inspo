@@ -49,7 +49,7 @@ export function distribution(root) {
     return {root,files:names.length,sha256:h.digest("hex")};
 }
 
-export function auditFiles(review) {
+export function auditFiles(review,sites=new Map()) {
     const reports = new Map();
     if (!review.files || !Object.keys(review.files).length) throw Error("Missing evidence manifest");
     for (const [path,digest] of Object.entries(review.files)) {
@@ -66,7 +66,9 @@ export function auditFiles(review) {
         for (const name of ["minecraft-web-jvm-translator.js","wasm-gc/classes263m.wasm"]) {
             if (!Object.hasOwn(review.files,review.site.root+"/"+name)) throw Error("Missing staged artifact " + name);
         }
-        if (!isDeepStrictEqual(review.site,distribution(review.site.root))) throw Error("Staged distribution changed");
+        const {root} = review.site;
+        if (!sites.has(root)) sites.set(root,distribution(root));
+        if (!isDeepStrictEqual(review.site,sites.get(root))) throw Error("Staged distribution changed");
     }
     return reports;
 }

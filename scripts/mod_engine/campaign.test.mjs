@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {mkdirSync,mkdtempSync,renameSync,rmSync,symlinkSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {distribution,evidencePath} from "./evidence.mjs";
 import {summarize} from "./campaign.mjs";
+import {assessBatch} from "./compatibility.mjs";
 
 const planning = {corpus:"lock",results:["one","two","three"].map((slug,i)=>
     ({project:"project-"+i,slug,rank:i+1,plan:"passed"}))};
@@ -76,4 +78,31 @@ test("distribution includes all relative paths and bytes and rejects links",t=>{
     assert.throws(()=>distribution(a),/Non-regular/);
     assert.throws(()=>evidencePath(join(a,"linked","asset.bin")),/Symbolic/);
     assert.throws(()=>evidencePath("build/../private"),/Invalid/);
+});
+
+test("one batch checks each manifest against a common site and the next batch rehashes it",t=>{
+    mkdirSync("build",{recursive:true});
+    const root=mkdtempSync("build/test-batch-");
+    t.after(()=>rmSync(root,{recursive:true,force:true}));
+    mkdirSync(join(root,"wasm-gc"));
+    const files={};
+    for (const key of ["minecraft-web-jvm-translator.js","wasm-gc/classes263m.wasm"]) {
+        const path=join(root,key);
+        writeFileSync(path,key);
+        files[path]=createHash("sha256").update(key).digest("hex");
+    }
+    const [plan]=assessBatch([{}]);
+    const site=distribution(root);
+    const input=(build,more={})=>({build,"verify-evidence":true,
+        reviews:{build,corpus:plan.corpus,targets:{},files,site,...more}});
+    const [a,b]=assessBatch([input("first"),input("second")]);
+    assert.equal(a.build,"first");
+    assert.equal(b.build,"second");
+    assert.notEqual(a.results[0],b.results[0]);
+    const other={...site,sha256:"0".repeat(64)};
+    assert.throws(()=>assessBatch([input("first"),input("second",{site:other})]),/distribution changed/);
+    const wrong={...files,[Object.keys(files)[0]]:"0".repeat(64)};
+    assert.throws(()=>assessBatch([input("first"),input("second",{files:wrong})]),/Evidence changed/);
+    writeFileSync(join(root,"asset"),"new asset");
+    assert.throws(()=>assessBatch([input("third")]),/distribution changed/);
 });
