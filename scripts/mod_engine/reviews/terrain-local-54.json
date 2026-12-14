@@ -67,50 +67,50 @@
   "targets": {
     "terralith": {
       "evidence": "build/pack-local-54/terrain.json",
-      "observation": "The integrated server located Forested Highlands. The client and server confirmed it at a terrain sample. The observer recorded clay and leaf litter in generated chunks. The tree canopy rendered on the visit. Both sides agreed on Bryce Canyon at -1086,80,-1856 during a later trip. The player placed and broke oak planks at the remote platform.",
+      "observation": "The integrated server located Forested Highlands. The client and server confirmed it at a terrain sample. The observer recorded clay and leaf litter in generated chunks. The tree canopy rendered on the visit. Both sides agreed on Bryce Canyon at -1086,80,-1856 during a later trip. The player placed and broke oak planks at the remote platform. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
       "stages": {
         "classLoading": "passed",
         "clientInit": "passed",
         "serverInit": "passed",
         "worldEntry": "passed",
-        "gameplay": "passed",
-        "multiMod": "passed"
+        "gameplay": "partial",
+        "multiMod": "partial"
       }
     },
     "natures-compass": {
       "evidence": "build/pack-local-54/terrain.json",
-      "observation": "The real menu filtered to Forested Highlands. Search changed the server stack to state 2 with terralith:forested_highlands at 24,19. The HUD showed Found and those coordinates. The biome was independently located at 26,23 and confirmed on the visit. The result persisted on the HUD after reopening.",
+      "observation": "The real menu filtered to Forested Highlands. Search changed the server stack to state 2 with terralith:forested_highlands at 24,19. The HUD showed Found and those coordinates. The biome was independently located at 26,23 and confirmed on the visit. The result persisted on the HUD after reopening. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
       "stages": {
         "classLoading": "passed",
         "clientInit": "passed",
         "serverInit": "passed",
         "worldEntry": "passed",
-        "gameplay": "passed",
-        "multiMod": "passed"
+        "gameplay": "partial",
+        "multiMod": "partial"
       }
     },
     "towns-and-towers": {
       "evidence": "build/pack-local-54/terrain.json",
-      "observation": "The data-only server pack generated ocean and forest villages with 46 and 124 pieces. The escort ship had sails, villagers and 64 of 64 matching samples. The forest center had 13 exact matches out of 15. Both substitutions were grass to gravel, permitted by the street_forest processor. Six server block checks passed at each site. A separate jungle library frame retained UUID, compass, UP facing and attachment block after reopening.",
+      "observation": "The data-only server pack generated ocean and forest villages with 46 and 124 pieces. The escort ship had sails, villagers and 64 of 64 matching samples. The forest center had 13 exact matches out of 15. Both substitutions were grass to gravel, permitted by the street_forest processor. Six server block checks passed at each site. A separate jungle library frame retained UUID, compass, UP facing and attachment block after reopening. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
       "stages": {
         "classLoading": "inapplicable",
         "clientInit": "inapplicable",
         "serverInit": "inapplicable",
         "worldEntry": "passed",
-        "gameplay": "passed",
-        "multiMod": "passed"
+        "gameplay": "partial",
+        "multiMod": "partial"
       }
     },
     "dungeons-and-taverns": {
       "evidence": "build/pack-local-54/terrain.json",
-      "observation": "The active data pack generated wild_ruin_12 at 48,65,96 rotated 180 degrees. All 12 sampled blocks matched the independent archive coordinates, including the redstone ore pattern, with six server confirmations. No structure or entity errors were reported on this run.",
+      "observation": "The active data pack generated wild_ruin_12 at 48,65,96 rotated 180 degrees. All 12 sampled blocks matched the independent archive coordinates, including the redstone ore pattern, with six server confirmations. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
       "stages": {
         "classLoading": "inapplicable",
         "clientInit": "inapplicable",
         "serverInit": "inapplicable",
         "worldEntry": "passed",
-        "gameplay": "passed",
-        "multiMod": "passed"
+        "gameplay": "partial",
+        "multiMod": "partial"
       }
     },
     "lithostitched": {

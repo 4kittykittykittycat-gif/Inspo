@@ -51,6 +51,11 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     const snapshot = run(...args).results[0];
     assert.deepEqual(snapshot.runtimeFailures,{meshFailures:1});
     assert.equal(snapshot.smoke,"failed");
+    writeFileSync(logPath,"[log] {W} [WARN] minecraft - [minecraft] Serialization errors:\n");
+    const dataLoss = run(...args).results[0];
+    assert.deepEqual(dataLoss.runtimeFailures,{serializationFailures:1});
+    assert.equal(dataLoss.rawSmoke,"passed");
+    assert.equal(dataLoss.smoke,"failed");
     writeFileSync(logPath,"");
     save(slug+".json",{...live,clientLoader:[{...mod,archiveChecked:undefined}]});
     assert.equal(run(...args).results[0].classLoading,"untested");

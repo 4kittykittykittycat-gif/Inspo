@@ -35,6 +35,8 @@ For Fabric event diagnostics add `--event-listeners`. The live report stores `bo
 
 Use `--frame-capture` if the Chromium screenshot command stalls while the game remains responsive. It takes the second distinct frame from a short compositor stream. After a 45 second timeout it opens a new stream once. The capture fails if no fresh frame arrives. It leaves WebGL and canvas settings alone.
 
+Add `--canvas-capture` for screens drawn entirely in the game. This reads the native-size game canvas on an animation frame and lists those images in `canvasCaptures`. If the center is covered, the canvas differs from the viewport or the middle row stays blank, the normal screenshot path runs instead. Omit this flag when testing browser overlays or page controls.
+
 Each new live run records archive SHA-256 digests. A copied corpus file must match the local corpus manifest. An ambiguous filename with conflicting content stops the check before the browser starts. The optional observer digest is separate.
 
 For a slow client initializer, add `--profile-startup`. The driver records a V8 CPU profile at 2 ms sampling intervals from navigation until the first requested screen. Use the adjacent `-methods.json` file to resolve sampled `jvm__` names to Java methods. These are client samples. Server work runs in a separate worker. Record separate build labels for profiled and unprofiled checks, and keep both files under `build/`.

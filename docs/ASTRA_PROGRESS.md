@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-88 audit the best single distribution had **16 of 500 verified**, leaving 479 to reach the threshold. The audit covered 134 distinct targets with runs and 42 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 108 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-93 audit the best single distribution had **18 of 500 verified**, leaving 477 to reach the threshold. The audit covered 144 distinct targets with runs and 47 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 115 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -272,7 +272,7 @@ On [local-53](../scripts/mod_engine/reviews/exploration-local-53.json), the two 
 
 ### Terrain with class packs on site 24
 
-[Local-54](../scripts/mod_engine/reviews/terrain-local-54.json) passed the complete run. The two data-only packs were active on the server. All required entrypoints ran for the Java archives. There were no errors, dropped hooks, skipped entities, failed meshes or inactive mods. The ledger gives four feature passes. Lithostitched remains partial until a specific modifier is exercised.
+[Local-54](../scripts/mod_engine/reviews/terrain-local-54.json) completed the interactions. The two data-only packs were active on the server. All required entrypoints ran for the Java archives. A later log review found a serialization warning at 819.7 seconds. Two stacks of two chains failed to load in the crafter at (137, −1, 151). The audit now marks all four feature claims partial pending a clean run. Lithostitched also needs a test of a specific modifier.
 
 * Nature's Compass found Forested Highlands at (24, 19). The stack and HUD agreed. The server independently located that biome at (26, 23), and the client and server both recognized it at a sample. They agreed on Bryce Canyon after a second long trip.
 * At (48, 65, 96), the ruin matched all 12 rotated samples of `wild_ruin_12`. The ocean village at (480, 592) had 46 pieces. An escort's 64 samples matched. The forest village at (−1840, −2656) had 124 pieces. The town center matched 13 of 15 samples. Both differences were grass changed to gravel. Its `street_forest` processor preserves underlying gravel and also randomly substitutes gravel for grass at a rate of 20%. The worker confirmed six sampled blocks for each structure.
@@ -342,7 +342,7 @@ A negative locate response now records the missing destination and continues the
 
 Local-59 retested the nine construction targets from local-50 on site 24. The survival crafting table returned the expected outputs for all nine recipes. The server validated the exact increase in inventory, a one-item decrease on placement and removal of each placed block. The red text for a failed inventory query in two placement screenshots records the expected zero count after using the only stool or torch. Visual review confirmed the path boards, stepped roof, bridge deck and rails, horse fence post, striped candy block, concrete brickwork, stool legs, separate loft treads and torch flame. Client and server registry hashes matched before and after. No mesh failure recurred.
 
-The site fingerprint also matches local-54. Auditing both sets of raw evidence gives 13 verified targets on this distribution. The older nine partial reviews remain attached to their original site.
+The site fingerprint also matches local-54. The revised audit gives nine verified targets on this distribution. The older nine partial reviews remain attached to their original site.
 
 Local-60 entered the second building world. The first grid returned four calcite bricks. The same archive declares both bricks and polished calcite for that exact pattern. A new fixture check rejects competing literal outputs across the selected archives, including horizontal mirrors, offsets and shapeless matches. The original nine inputs regenerated identically. The replacement uses six stone for a wall. The game recipes are unchanged.
 
@@ -531,6 +531,16 @@ The translator now runs the actual inserted handlers at the server bootstrap bou
 Site 33 was an isolated translator trial using site 31's Wasm while site 32 was linking. In [local-91](../scripts/mod_engine/reviews/stations-local-91.json) the server had all three handlers. Both profiles sampled the tag callbacks and item rebinding. The client and server agreed that the original table item placed a Visual Workbench table. Closing the screen left an oak log visible on top and in the block data. After reopening the world the player crafted four planks. The server confirmed four planks in inventory and empty inputs and output in the block. All 35,725 block state IDs matched on both checks. The four credits for site 33 are separate from site 31.
 
 Site 32 adds the structure upgrades and pause screen changes above. Its Wasm SHA-256 is `b3392030ff967720eb5d8e30e6fddb4efe06f47877f6796c7c5e796accd1d30b`. The pause callback check rejected the prior table and passed with the new table and ZIP. All 176 Node tests, patch composition, translator, world mod, WebGPU and SIMD checks passed. The registry probe now also checks that the item, block and entity type registries are frozen after joining on both sides.
+
+Both site 32 engine class packs passed 41 collection checks and diagnostics for 73 packaged classes. The character name checks covered 1,114,112 code points and 294,579 reverse lookups. Direct and fiber comparisons using the staged WCP2 pack both matched all 4,427 JDK 25 results.
+
+The [local-93 farm](../scripts/mod_engine/reviews/farm-local-93.json) on site 33 adds five verified targets. The player crafted three recipes, grew Nether wart with five bone meal and garlic with three, and harvested each with an empty hand. The server confirmed both inventory changes and age resets. The garlic survived rejoin at age seven. The connection profile and two-sided configuration update also exercised JamLib. This brings site 33 to nine targets.
+
+### Detecting lost data during gameplay
+
+The server can continue running after a codec drops saved state. The live check and evidence audit now reject serialization warnings and field decode failures, including those in full logs from earlier runs. This caught the two missing chain stacks on site 24 and older pottery decorations on sites with newer engines. The original logs and report hashes stay unchanged.
+
+Local-84 captured ten native canvas frames, including the first equipped piece. The next piece remained in the hotbar. Equipment tests now wait for the expected item on the cursor and check the source and destination separately. The client also logged blocked external profile requests. Keep those failures visible and preserve the browser's access restrictions.
 
 ## Integration
 

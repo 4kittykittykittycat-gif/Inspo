@@ -15,7 +15,7 @@ import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
-import {frameCapture} from "./frame_capture.mjs";
+import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {checkFeatures,executeCondition} from "./feature_checks.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readCrops,growCrops} from "./crops.mjs";
@@ -46,6 +46,7 @@ const profileServer = args.includes("--profile-server");
 const eventListeners = args.includes("--event-listeners");
 const registryCheck = args.includes("--registry-check");
 const frames = args.includes("--frame-capture");
+const readCanvas = args.includes("--canvas-capture");
 const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
 const superflat = args.includes("--superflat");
@@ -167,7 +168,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileServer:profileServer || undefined,registryCheck:registryCheck || undefined,
     eventListeners:eventListeners || undefined,
-    frames:frames || undefined,uses:uses.length ? uses : undefined,
+    frames:frames || undefined,canvas:readCanvas || undefined,uses:uses.length ? uses : undefined,
     crops:crops.length ? crops : undefined,
     armor:armor.length ? armor : undefined,
     stations:stations.length ? stations : undefined,
@@ -266,7 +267,9 @@ try {
 		await ev("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))",45000);
 	});
 	const shot = async name => {
-		const r = capture ? await capture.capture() : await screenshot();
+		const data=readCanvas && await ev("("+canvasFrame+")()");
+		if (data) (result.canvasCaptures??=[]).push(name);
+		const r = data ? {data} : capture ? await capture.capture() : await screenshot();
 		writeFileSync(join(outDir,`${runName}-${name}.jpg`),Buffer.from(r.data,"base64"));
 	};
 	captureFailure = () => shot("failure");
@@ -691,7 +694,7 @@ try {
 	if (registryCheck && !(result.registryCheck.matched && result.finalRegistryCheck?.matched))
 		throw Error("Client and server numeric registries differ");
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
-		!result.entityFailures.length && !result.hookFailures.length &&
+		!result.entityFailures.length && !result.serializationFailures.length && !result.hookFailures.length &&
 		!result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
@@ -717,7 +720,7 @@ try {
 		}
 	}
 	if (result.errors || result.workerCrashes.length || result.meshFailures.length || result.packFailures.length || result.dropped.length ||
-			result.entityFailures.length || result.hookFailures.length ||
+			result.entityFailures.length || result.serializationFailures.length || result.hookFailures.length ||
 			result.unresolvedMixins.length || result.shaderFailures.length) {
 		result.ok = false;
 		code = 1;

@@ -107,12 +107,16 @@ test("recovered worlds retain prewarm failures, data pack loss and crashes", () 
         "[INFO] minecraft - [STDOUT]: [26.3-web] mesh worker disabled by configuration",
         "[INFO] minecraft - [STDOUT]: [26.3-web] mesh worker disabled, snapshot failed: invalid index",
         "[WARN] minecraft - Missing texture references in model example:block/cable:",
+        "[WARN] minecraft - [minecraft] Serialization errors:",
+        "[log] {W}   Failed to decode value 'old' from field 'Items' at index 0",
+        "[log] [INFO] minecraft - Serialization errors: 0",
         "[ERROR] minecraft - Shader compile error",
         "[INFO] minecraft - Lazy shader warmup complete: 3 compiled",
         "[mods] Mixins into Example fit Mojang's bodies, not the port's, for foo",
         "[mods] server 2000 ms: started with 42 mod(s), 0 config file(s), mixins left out 1"
     ]);
     assert.equal(events.packFailures.length,3);
+    assert.equal(events.serializationFailures.length,2);
     for (const k of ["workerCrashes","meshFailures","dropped","missingResources","shaderFailures","shaderWarmup","retries"])
         assert.equal(events[k].length,1,k);
 });

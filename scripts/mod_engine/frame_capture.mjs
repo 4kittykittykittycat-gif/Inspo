@@ -1,3 +1,34 @@
+// Runs in the page. Read the displayed game only, at native resolution,
+// without changing WebGL attributes. A discarded drawing buffer can be
+// blank between frames. Fall back to the compositor in that case.
+export async function canvasFrame() {
+    const game=document.getElementById("game_frame");
+    if (!game || document.visibilityState!=="visible" || game.width!==innerWidth ||
+            game.height!==innerHeight) return null;
+    const w=game.width,h=game.height;
+    const copy=document.createElement("canvas");
+    copy.width=w;
+    copy.height=h;
+    const ctx=copy.getContext("2d",{willReadFrequently:true});
+    if (!ctx) return null;
+    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    await next();
+    for (let i=0;i<3;i++) {
+        await next();
+        if (game.width!==w || game.height!==h || document.elementFromPoint(w/2,h/2)!==game)
+            return null;
+        ctx.drawImage(game,0,0);
+        const pixels=ctx.getImageData(0,Math.floor(h/2),w,1).data;
+        for (let j=4;j<pixels.length;j+=4) {
+            if (pixels[j]===pixels[0] && pixels[j+1]===pixels[1] && pixels[j+2]===pixels[2]) continue;
+            const prefix="data:image/jpeg;base64,";
+            const image=copy.toDataURL("image/jpeg",0.9);
+            return image.startsWith(prefix) ? image.slice(prefix.length) : null;
+        }
+    }
+    return null;
+}
+
 // In headless Chromium the screenshot command can stall even while frames
 // continue to arrive. Ask the compositor for a fresh frame without changing
 // WebGL options, touching the game canvas or keeping a video stream running.

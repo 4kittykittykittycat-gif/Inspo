@@ -1,0 +1,176 @@
+{
+  "build": "local-93",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-33/minecraft-web-jvm-translator.js": "3182a4154edaf502c55b21bda98ebe8f13c685d8a8c033f6c928b038e971af52",
+    "build/site-astra-33/wasm-gc/classes263m.wasm": "e930beb45a5eea59c3fdbfa03b4714719bdeede49fc0d69ec0220bd0f7ccb109",
+    "build/pack-local-93/farm.json": "154549ccb555eefc007efbf6ca9dafe485e8d5d043b97c70c61ba4fc8967acac",
+    "build/pack-local-93/farm.log": "748a88f939cd211131be4dadc5f82a81bda3449635802f7e2069a7647842ab14",
+    "build/pack-local-93/farm-join.cpuprofile": "ca7be227610339024bd334223b53ed4a3639fca2982b49160e604dfb2fe7144e",
+    "build/pack-local-93/farm-join-methods.json": "3a6af4eeaf6488f152acbdb420c6c71704c5cb3cc88f75750ff0640861102c7b",
+    "build/pack-local-93/farm-server.cpuprofile": "9327a69c76739cb0e94a2cde50da30c1bceff03ca88969a1d7c60740531a4689",
+    "build/pack-local-93/farm-server-methods.json": "86e5cd840b9b6885c7f1874299db71ea01a4022f1090d042292895765824d364",
+    "build/pack-local-93/farm-recipe-1.jpg": "e5d4018b08e3bc6df4c1a363d36943d45f64f55e766bf783b61f783f454b7c7b",
+    "build/pack-local-93/farm-crafted-1.jpg": "7ec422b6ff2b42d051211b3148b15723aeb24f1ed0bdb94c6d9ad4f6e642a34e",
+    "build/pack-local-93/farm-recipe-2.jpg": "77e4cdac17f55d9a69b27f0c1a858e87cf450b840d0847bcc61b1e273956d6bb",
+    "build/pack-local-93/farm-crafted-2.jpg": "6ccb61d95067829c9fb76d3f98d9d82aef73af0fbf1dae7846d9e42d95d66425",
+    "build/pack-local-93/farm-recipe-3.jpg": "191ee49fc79229a322dddc88fca9181254de983abfd0a858a93637e4c81818db",
+    "build/pack-local-93/farm-crafted-3.jpg": "d9a70d9db38924631c85511f9f530689618b85631e8648a36c292ef53d18e349",
+    "build/pack-local-93/farm-crop-2-planted.jpg": "f54f75833a8a59b7cb9d0958dac17c56c17919ad97f3a27d851558718c8e0961",
+    "build/pack-local-93/farm-crop-2-ripe.jpg": "cee9ed2e84e6a303817440c534a3aac4983ca9b53cbc494fbf55b570cbe63807",
+    "build/pack-local-93/farm-crop-2-saved.jpg": "18776f6d5c5d51af50d1615178954260908280635264bc04709c805f9ddc7151",
+    "build/pack-local-93/farm-crop-2-reopened.jpg": "3452cd27818ce1d8647f6e2af16f30e69b35a1c98b47bf196d1b5023e3447838",
+    "build/pack-local-93/farm-crop-2-replanted.jpg": "eee1002a544cce5e24546224fa6776fd9a953f7c2b37ff393f79cd64b8843d44",
+    "build/pack-local-93/farm-crop-2-collected.jpg": "07f9c5eda2515efc79833f567e1db200e0b6bbda79da9bd878a39a51225879c7",
+    "build/pack-local-93/farm-crop-1-planted.jpg": "dcf5014559f07a33f5ca519f57a41a2f4e7ea8dd9733d66a761394e003bf07cc",
+    "build/pack-local-93/farm-crop-1-ripe.jpg": "a608c25bb946d2309b267c89e33326089b5281bea609fbbb06443f1c7ff1b5fa",
+    "build/pack-local-93/farm-crop-1-replanted.jpg": "069d59158ce06694f736612ef4a16362b6353b88923c65be7d765382fd53a660",
+    "build/pack-local-93/farm-crop-1-collected.jpg": "2a9224db50b26136080deaae3c20b011d9e9931219cd1be848e635f0334f33d7"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8296/?webgl&seed=8675309",
+    "build": "local-93",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "ubesdelight:leaf_feast"
+        ],
+        "output": "ubesdelight:leaf_feast_cooked_rice_half",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          "ubesdelight:ube",
+          "minecraft:wheat",
+          "minecraft:wheat"
+        ],
+        "output": "ubesdelight:cookie_ube",
+        "count": 8,
+        "eat": false
+      }
+    ],
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "crops": [
+      {
+        "soil": "minecraft:soul_sand",
+        "seed": "minecraft:nether_wart",
+        "block": "minecraft:nether_wart",
+        "produce": "minecraft:nether_wart",
+        "mature": 3,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": false
+      },
+      {
+        "soil": "minecraft:farmland",
+        "seed": "ubesdelight:garlic",
+        "block": "ubesdelight:garlic_crop",
+        "produce": "ubesdelight:garlic",
+        "mature": 7,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": true
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-93/farm.json",
+      "observation": "The player unpacked a cabbage crate in the inventory grid. The preview and server inventory both showed nine cabbages. Cooked rice also worked in a recipe with a leaf from Ube’s Delight.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ubes-delight": {
+      "evidence": "build/pack-local-93/farm.json",
+      "observation": "Crafted a cooked rice half leaf feast and eight ube cookies. Planting used a garlic. With random ticks off three bone meal grew it to age seven. Flowers and age persisted through rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-93/farm.json",
+      "observation": "An empty-hand right click on each mature crop left age-zero sprouts and returned one Nether wart and one garlic. Random ticks were off. The replanted wart remained visible beside the mature garlic after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-93/farm.json",
+      "observation": "Both sides logged the harvest config update. The server profile sampled the connection event. The client received the server capabilities and the player harvested garlic after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "io/github/jamalam360/jamlib/impl/network/NetworkImpl.receive",
+        "io/github/jamalam360/jamlib/client/impl/network/ClientNetworkCapabilitiesImpl.handleServerCapabilities"
+      ],
+      "serverMethods": [
+        "net/minecraft/server/players/PlayerList.handler$zoh000$jamlib$onPlayerConnect",
+        "io/github/jamalam360/jamlib/api/events/core/Event.invoke"
+      ]
+    },
+    "universal-bone-meal": {
+      "evidence": "build/pack-local-93/farm.json",
+      "observation": "With random ticks off, both VMs recorded five bone meal clicks on Nether wart above soul sand. The server inventory fell from 16 to 11, both sides saw age three, and the mature wart could be harvested and replanted.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-33",
+    "files": 5146,
+    "sha256": "137cfe717e15e501d971fe1b0c32b166d141b9ba08d6dd283fba044a545277d0"
+  }
+}

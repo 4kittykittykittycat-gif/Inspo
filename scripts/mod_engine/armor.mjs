@@ -39,6 +39,25 @@ export function wearing(menu,pieces) {
     });
 }
 
+// Confirm both clicks separately. On a busy client multiple CDP events can
+// arrive during the same frame, or a packet can change the slot under us.
+export async function waitArmorClick(read,sleep,from,dest,pickup) {
+    const item=from.stack.id;
+    const until=Date.now()+15000;
+    do {
+        await sleep(150);
+        const {slots,carried}=await read();
+        const input=slots.find(s=>s.index===from.index);
+        const output=slots.find(s=>s.index===dest.index);
+        if (!input?.player || input.slot!==from.slot || !output?.player || output.slot!==dest.slot)
+            throw Error("Equipment slots changed");
+        for (const stack of [input.stack,output.stack,carried])
+            if (stack && (stack.id!==item || stack.count!==1)) throw Error("Unexpected stack moving "+item);
+        if (!input.stack && (pickup ? carried && !output.stack : !carried && output.stack)) return;
+    } while (Date.now()<until);
+    throw Error("Timed out "+(pickup?"picking up ":"equipping ")+item);
+}
+
 export function armorValue(r=globalThis.__minecraftEngineSite.engine.runtime) {
     const mc="net/minecraft/client/Minecraft";
     const client=r.invokeStatic(mc,"getInstance","()L"+mc+";",[]);
@@ -98,8 +117,9 @@ export async function equipArmor(driver,armor,recipes,report) {
         const entry={...piece,source};
         pieces.push(entry);
         await click(...from.point);
+        await waitArmorClick(menu,sleep,from,dest,true);
         await click(...dest.point);
-        await sleep(650);
+        await waitArmorClick(menu,sleep,from,dest,false);
         if (!wearing(await menu(),pieces)) throw Error("Inventory transfer failed for "+slot);
         await move(...dest.point);
         await sleep(550);

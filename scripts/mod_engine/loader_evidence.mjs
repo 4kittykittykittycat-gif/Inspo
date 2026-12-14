@@ -104,6 +104,9 @@ export function logEvidence(lines) {
         dropped:select(/mixins left out [1-9]|mixin .*left out:|no hook for |could not be applied/i),
         retries:select(/fit Mojang's bodies, not the port's/),
         entityFailures:select(/\[(?:WARN|ERROR)\] minecraft - (?:Failed to (?:create|load|add) (?:mob|entity)|Skipping entity)\b/i),
+        // A registry or codec error can discard a field while the server keeps running.
+        // Continuation lines sometimes appear without the initial warning in old samples.
+        serializationFailures:select(/\[(?:WARN|ERROR)\] minecraft - (?:\[minecraft\] )?Serialization errors:|Failed to decode value .* from field '/),
         hookFailures:select(/\[mods\] (?:A mod's hook into the start of the server did not run here|Hooks of mods into the start of the server are not in place|The start of the game's loops is not prepared for mods|Starting the mods failed)/),
         workerCrashes:select(/\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/),
         meshFailures:select(/\[26\.3-web\] mesh worker disabled, snapshot failed:/),

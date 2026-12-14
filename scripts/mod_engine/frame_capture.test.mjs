@@ -1,6 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {frameCapture} from "./frame_capture.mjs";
+import {runInNewContext} from "node:vm";
+import {canvasFrame,frameCapture} from "./frame_capture.mjs";
+
+test("canvas readback needs a fresh, nonblank full viewport with no overlay at the center",async()=>{
+    let frame=0,paint=3;
+    const game={width:1024,height:768};
+    const context={
+        drawImage(source,x,y) {
+            assert.equal(source,game);
+            assert.equal(x+y,0);
+            assert.ok(frame>=2);
+        },
+        getImageData:()=>({data:[0,0,0,255,0,frame>=paint?100:0,0,255]})
+    };
+    const copy={getContext:k=>k==="2d"?context:null,
+        toDataURL:()=>"data:image/jpeg;base64,frame"+frame};
+    const document={
+        getElementById:id=>id==="game_frame"?game:null,
+        createElement:t=>t==="canvas"?copy:null,
+        visibilityState:"visible",
+        elementFromPoint:()=>game
+    };
+    const capture=()=>runInNewContext("("+canvasFrame+")()",{
+        document,innerWidth:1024,innerHeight:768,requestAnimationFrame:fn=>fn(++frame)
+    });
+    assert.equal(await capture(),"frame3");
+    assert.equal(await capture(),"frame5");
+    paint=Infinity;
+    assert.equal(await capture(),null);
+    assert.equal(frame,9);
+    paint=0;
+    game.width=640;
+    assert.equal(await capture(),null);
+    game.width=1024;
+    document.elementFromPoint=()=>null;
+    assert.equal(await capture(),null);
+    assert.equal(frame,11);
+});
 
 test("capture acknowledges the stream, skips stale frames and stops immediately",async()=>{
     const events = [];
