@@ -1,27 +1,51 @@
-// Link each sampled V8 frame to its callers. Merely appearing in the
-// method table, or in the list of profiler nodes, proves no invocation.
+// Count the samples in each subtree once. When a method calls itself
+// recursively, only its outermost occurrence owns the sample. A profile
+// can contain tens of thousands of samples from a single deep stack.
 export function sampledMethods(profile,names) {
-    const nodes = new Map(), parents = new Map(), counts = new Map();
+    const nodes = new Map(), parents = new Set(), counts = new Map();
     for (const node of profile.nodes) {
         if (nodes.has(node.id)) throw Error("Duplicate profile node");
-        nodes.set(node.id,node);
+        nodes.set(node.id,{node,hits:0});
         for (const child of node.children || []) {
             if (parents.has(child)) throw Error("Ambiguous profile parent");
-            parents.set(child,node.id);
+            parents.add(child);
         }
     }
-    const seen = new Set();
-    for (let id of profile.samples) {
-        seen.clear();
-        while (id!=null) {
-            if (seen.has(id) || !nodes.has(id)) throw Error("Broken sample stack");
-            seen.add(id);
-            const tag=nodes.get(id).callFrame.functionName;
-            if (/^jvm__\d+$/.test(tag) && names[tag])
-                counts.set(names[tag],(counts.get(names[tag])||0)+1);
-            id=parents.get(id);
+    for (const id of profile.samples) {
+        const entry = nodes.get(id);
+        if (!entry) throw Error("Broken sample stack");
+        entry.hits++;
+    }
+    const stack = [], active = new Set();
+    for (const [id,entry] of nodes) if (!parents.has(id)) stack.push(entry);
+    let visited = 0;
+    while (stack.length) {
+        const entry = stack.pop();
+        if (entry.end) {
+            if (entry.parent) entry.parent.hits += entry.hits;
+            if (entry.owner) {
+                active.delete(entry.owner);
+                if (entry.hits) counts.set(entry.owner,(counts.get(entry.owner)||0)+entry.hits);
+            }
+            continue;
+        }
+        visited++;
+        const {callFrame,children} = entry.node;
+        const name = /^jvm__\d+$/.test(callFrame.functionName) && names[callFrame.functionName];
+        if (name && !active.has(name)) {
+            entry.owner = name;
+            active.add(name);
+        }
+        entry.end = true;
+        stack.push(entry);
+        for (const id of children || []) {
+            const child = nodes.get(id);
+            if (!child) throw Error("Broken sample stack");
+            child.parent = entry;
+            stack.push(child);
         }
     }
+    if (visited!==nodes.size) throw Error("Broken sample stack");
     return counts;
 }
 

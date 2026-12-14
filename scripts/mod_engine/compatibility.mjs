@@ -135,7 +135,7 @@ function assess(args,sites) {
                     methods.some(m=>typeof m!=="string" || !m.trim()))
                 throw Error("Missing "+side+" profile evidence for " + slug);
             if (!profiles.has(path)) {
-                const profile = read(path);
+                const profile = JSON.parse(reports.get(path));
                 if (profile.samples.length !== info.samples ||
                         Object.keys(names).length !== info.translatedMethods)
                     throw Error("Profile metadata changed for " + slug);

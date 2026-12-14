@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At the local-160 audit the best single distribution had **75 of 500 verified**, leaving 420 to reach the threshold. The audit covered 214 distinct targets with runs and 104 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 167 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
+At the local-163 audit the best single distribution had **75 of 500 verified**, leaving 420 to reach the threshold. The audit covered 216 distinct targets with runs and 106 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 170 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.
 
 Site 34 has digest `9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818`. On that site the district, terrain, overworld, display, configuration, builders, neighbors, seasons, exploration, homestead, wildlife, forest and gear reviews cover 95 distinct targets. Of these, 19 remain partial and one failed the pack stage. The frozen sweep includes timeouts under compilation and graphics load. For example, the Create World screen appeared in the log for Custom Villager Trades after the driver had already timed out. Count that run as failed until retested.
 
@@ -817,6 +817,10 @@ Site 45 used the site 42 engine with the new JS. Its version notes still include
 ## Paid services and inventory persistence
 
 [Local-158](../scripts/mod_engine/reviews/service-local-158.json) verified seven targets together on site 45. The player used the advanced infuser to repair 120 damage on a diamond shovel and selected Efficiency I through the search field. Experience fell from 30 levels to 28 and then 26. Reopening and withdrawing the shovel preserved the exact enchantment and zero damage. The table yielded four planks, the anvil reduced pickaxe damage from 180 to 118 and the chest returned 128 quartz in two full stacks. Both sides agreed on 35,747 block states.
+
+## Verification throughput
+
+The campaign auditor now hashes a site's engine files once in a single synchronous audit. It parses CPU samples from the same bytes it checked. A single iterative walk accumulates sample counts up the call tree and counts a recursive method once per sample. Across 15 actual profiles from runs 147, 152, 155, 158 and 159, the old and new readers found identical sets of executed methods. Main-thread CPU for counting 420,264 samples fell from 3,455 to 779 ms, excluding JSON parsing. The local-163 audit rechecked the full evidence, including the nine distinct targets verified on site 45.
 
 ## Integration
 

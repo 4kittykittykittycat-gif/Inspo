@@ -30,6 +30,22 @@ test("sample counts include translated callers of native leaves but no unsampled
     assert.throws(()=>sampledMethods({nodes:[node(1,"a",[2]),node(2,"b",[1])],samples:[2]},names));
 });
 
+test("recursive and sibling frames count a method at most once per sample",()=>{
+    const node=(id,functionName,...children)=>({id,callFrame:{functionName},children});
+    const a="jvm__1",b="jvm__2",c="jvm__3";
+    const nodes=[node(1,"(root)",2,5),node(2,a,3,4),node(3,b,6),node(4,c),
+        node(5,a),node(6,c,7),node(7,b),node(8,"native")];
+    const names={[a]:"lib/X.visit",[b]:"lib/Y.apply",[c]:"lib/X.visit"};
+    const counts=sampledMethods({nodes,samples:[2,2,3,4,5,6,7,7,7,1,8]},names);
+    assert.equal(counts.size,2);
+    assert.equal(counts.get(names[a]),9);
+    assert.equal(counts.get(names[b]),5);
+    assert.throws(()=>sampledMethods({nodes:[node(1,a,2)],samples:[]},names));
+    const depth=30000, chain=Array.from({length:depth},(_,i)=>
+        i+1===depth ? node(i,a) : node(i,a,i+1));
+    assert.equal(sampledMethods({nodes:chain,samples:[0,depth-1]},names).get(names[a]),2);
+});
+
 test("aggregates require verified ownership and all named modules to execute",()=>{
     const root={id:"bundle",file:"bundle.jar",parent:null,archiveChecked:true,registered:0,defined:0,
         expected:{},ran:[],errors:[],missing:[]};
