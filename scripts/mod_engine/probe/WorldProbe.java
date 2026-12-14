@@ -27,6 +27,15 @@ public final class WorldProbe implements ModInitializer {
         if (tick % 40 == 0 && Level.OVERWORLD.equals(level.dimension())) {
             System.out.println("WEBCRAFT_TIME " + tick + " " + level.getDefaultClockTime());
         }
+        // getChunkNow only checks the current server cache. A completed
+        // generator event can precede entity ticking by hundreds of ticks.
+        if (tick % 80 != 0 || level.players().isEmpty()) return;
+        var player = level.players().getFirst();
+        var pos = player.chunkPosition();
+        var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
+        System.out.println("WEBCRAFT_TICKING " + level.dimension().identifier() + " " + pos.x() + " " + pos.z()
+            + " " + tick + " " + (chunk == null ? "MISSING" : chunk.getFullStatus().name())
+            + " " + level.areEntitiesLoaded(pos.pack()) + " " + player.isSpectator());
     }
 
     private static void generated(ServerLevel level, LevelChunk chunk) {

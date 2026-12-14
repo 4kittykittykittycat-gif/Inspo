@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {loaderEvidence, logEvidence} from "./loader_evidence.mjs";
+import {loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
 
 test("loader evidence distinguishes registered classes, definitions and completed entrypoints", () => {
     const definedClasses = new Map([["Example",{parsed:{},_ownerModId:"one",_sourceJar:"one.jar"}],
@@ -40,6 +40,20 @@ test("a retry can only account for an earlier failed Mixin in its own realm and 
     assert.deepEqual(results.unresolvedMixins,[failure]);
     assert.equal(results.mixinFailures.length,2);
     assert.equal(logEvidence([failure,retry]).unresolvedMixins.length,0);
+});
+
+test("command and state waits stop on disconnects and retain ordinary save and reopen cycles",()=>{
+    for (const line of [
+        "[WARN] minecraft - Client disconnected with reason: Internal Exception",
+        "frame 1362 screen=DisconnectedScreen overlay=- level=false",
+        "[gone] Inspector.targetCrashed",
+        "[error] world open failed"
+    ]) assert.equal(stoppedSession(line),true);
+    for (const line of [
+        "worker saved and stopped; worker kept alive for the world list",
+        "[gone] Target.detachedFromTarget",
+        "frame 245 screen=SelectWorldScreen overlay=- level=false"
+    ]) assert.equal(stoppedSession(line),false);
 });
 
 test("server warnings about missing mobs and startup callbacks survive a successful world open", () => {

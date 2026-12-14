@@ -1,0 +1,161 @@
+import {preparePlatform} from "./menus.mjs";
+import {aim,waitForClient} from "./workbench.mjs";
+import {reopenWorld} from "./storage.mjs";
+
+export function readEntities(data) {
+    const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
+    if (!Array.isArray(data) || !data.length) throw Error("Expected spawn cases");
+    return data.map(entry=>{
+        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>k!=="type" && k!=="egg") ||
+                (entry.egg !== undefined && !id(entry.egg))) throw Error("Invalid spawn case");
+        return {type:entry.type,egg:entry.egg ?? entry.type+"_spawn_egg"};
+    });
+}
+
+// This observation runs in Chromium. Use the live render list and registry,
+// without spawning, ticking or moving any entity in the runtime.
+export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc="net/minecraft/client/Minecraft", entity="net/minecraft/world/entity/";
+    const render="net/minecraft/client/renderer/entity/";
+    const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
+    const it=(o,n,d)=>r.invokeInterface(o,"java/util/Iterator",n,d,[]);
+    const client=r.invokeStatic(mc,"getInstance","()L"+mc+";",[]);
+    const level=r.getField(client,mc,"level","Lnet/minecraft/client/multiplayer/ClientLevel;");
+    const list=call(level,"entitiesForRendering","()Ljava/lang/Iterable;");
+    const iterator=r.invokeInterface(list,"java/lang/Iterable","iterator","()Ljava/util/Iterator;",[]);
+    const found=[];
+    while (it(iterator,"hasNext","()Z")) {
+        const mob=it(iterator,"next","()Ljava/lang/Object;");
+        if (!r.isInstanceOf(mob,entity+"LivingEntity")) continue;
+        const pos=["getX","getY","getZ"].map(n=>call(mob,n,"()D"));
+        // Only the interior of the pen belongs to this observation.
+        if (!pos.every((x,i)=>Math.abs(x-center[i])<2.5)) continue;
+        const type=call(mob,"getType","()L"+entity+"EntityType;");
+        const key=r.invokeStatic(entity+"EntityType","getKey","(L"+entity+"EntityType;)Lnet/minecraft/resources/Identifier;",[type]);
+        if (String(call(key,"toString","()Ljava/lang/String;"))!==id) continue;
+        const dispatcher=call(client,"getEntityRenderDispatcher","()L"+render+"EntityRenderDispatcher;");
+        const renderer=call(dispatcher,"getRenderer","(L"+entity+"Entity;)L"+render+"EntityRenderer;",[mob]);
+        const walk=r.getField(mob,entity+"LivingEntity","walkAnimation","L"+entity+"WalkAnimationState;");
+        const text=call(mob,"getCustomName","()Lnet/minecraft/network/chat/Component;");
+        const name=text && String(r.invokeInterface(text,"net/minecraft/network/chat/Component","getString","()Ljava/lang/String;",[]));
+        const hit=r.getField(client,mc,"hitResult","Lnet/minecraft/world/phys/HitResult;");
+        const target=hit && r.isInstanceOf(hit,"net/minecraft/world/phys/EntityHitResult") &&
+            call(hit,"getEntity","()L"+entity+"Entity;");
+        const uuid=String(call(mob,"getStringUUID","()Ljava/lang/String;"));
+        found.push({id,uuid,position:pos,height:call(mob,"getBbHeight","()F"),
+            ticks:r.getField(mob,entity+"Entity","tickCount","I"),walk:call(walk,"position","()F"),
+            health:call(mob,"getHealth","()F"),invisible:!!call(mob,"isInvisible","()Z"),
+            alive:!!call(mob,"isAlive","()Z"),name,entity:r._getClassName(mob),
+            renderer:renderer && r._getClassName(renderer),
+            targeted:!!target && uuid===String(call(target,"getStringUUID","()Ljava/lang/String;"))});
+    }
+    if (found.length>1) throw Error("Ambiguous spawn in pen for "+id);
+    return found[0] || null;
+}
+
+export function validateAnimal(mob,previous,name) {
+    if (!mob?.alive || !(mob.health>0) || !mob.entity || !mob.renderer || mob.invisible ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(mob.uuid) ||
+        !Number.isFinite(mob.walk) || !Number.isInteger(mob.ticks))
+        throw Error("Missing live entity or renderer");
+    if (previous && (mob.uuid!==previous.uuid || mob.id!==previous.id ||
+            mob.entity!==previous.entity || mob.renderer!==previous.renderer))
+        throw Error("Spawned animal changed");
+    if (name && mob.name!==name) throw Error("Animal lost its name");
+}
+
+// Aim at the center of the bounding box. Confirm the actual hit result
+// after the turn since the animal can keep moving.
+export function lookAt(player,animal) {
+    const [x,y,z]=animal.position;
+    const dx=x-player[0],dy=y+animal.height/2-(player[1]+1.62),dz=z-player[2];
+    const degrees=180/Math.PI;
+    return [Math.atan2(-dx,dz)*degrees, -Math.atan2(dy,Math.hypot(dx,dz))*degrees];
+}
+
+export async function animalCases(driver,cases,report) {
+    const {ask,chat,count,ev,key,press,shot,sleep,waitEv,worldMs}=driver;
+    await preparePlatform(driver,report);
+    const [base,y,z]=report.platform;
+    const snapshot=({type,center})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+")";
+    const equip=async (id,components="")=>{
+        await chat("/item replace entity @s hotbar.6 with "+id+components);
+        await key("7","Digit7",55);
+        await waitEv("EaglerMods.getState().player.mainHand==="+JSON.stringify(id),20000,"holding "+id);
+        if (!await ask("items entity @s weapon.mainhand "+id)) throw Error("Wrong server hand");
+        const quantity=()=>count("entity @s container.* "+id);
+        const before=await quantity();
+        if (before<1) throw Error("Missing "+id);
+        return async ()=>{
+            const after=await quantity();
+            if (before-after!==1) throw Error("Wrong survival cost for "+id);
+            return {before,after};
+        };
+    };
+    const aiming=async (entry,initial)=>{
+        const {player}=entry;
+        for (let i=0;i<7;i++) {
+            const animal=await ev(snapshot(entry));
+            validateAnimal(animal,initial);
+            if (animal.targeted) return animal;
+            const angles=lookAt(player,animal).map(value=>value.toFixed(3));
+            await chat("/tp @s "+player.concat(angles).join(" "));
+            await sleep(650);
+        }
+        const last=await ev(snapshot(entry));
+        validateAnimal(last,initial);
+        if (!last.targeted) throw Error("Could not target "+entry.type);
+        return last;
+    };
+    report.animals=[];
+    for (const sample of cases) {
+        const index=report.animals.length+1;
+        const x=base+7*(index-1);
+        const {type,egg}=sample;
+        const center=[x+.5,y+1,z+1.5];
+        const player=[x+.5,y,z+.5];
+        const label="Visitor"+index;
+        const entry={type,egg,center,player,label};
+        report.animals.push(entry);
+        const region="type="+type+",x="+center[0]+",y="+center[1]+",z="+center[2]+",distance=..4";
+        const block=[x,y-1,z+1];
+        await chat(`/fill ${x-3} ${y-1} ${z-2} ${x+3} ${y+4} ${z+4} minecraft:glass hollow`);
+        await chat(`/fill ${x-2} ${y-1} ${z-1} ${x+2} ${y-1} ${z+3} minecraft:smooth_stone`);
+        if (!await ask("block "+block.join(" ")+" minecraft:smooth_stone",worldMs)) throw Error("Missing pen");
+        await waitForClient(block,"minecraft:smooth_stone",waitEv);
+        if (!await ask("entity @s[gamemode=survival]")) throw Error("Expected survival");
+        if (await ask("entity @e["+region+"]")) throw Error("Pen already occupied");
+        const eggUsed=await equip(egg);
+        entry.hit=await aim(driver,[x,y,z],0,60,block);
+        await press("right",100);
+        entry.spawn=await ask("entity @e["+region+"]",worldMs);
+        if (!entry.spawn) throw Error("No server spawn for "+type);
+        entry.eggCost=await eggUsed();
+        const inspect=snapshot(entry);
+        const first=entry.first=await waitEv(inspect,30000,"client entity "+type);
+        validateAnimal(first);
+        const next=entry.next=await waitEv(`(m=>m && m.ticks>=${first.ticks+8} && m)(${inspect})`,30000,"living entity ticks");
+        validateAnimal(next,first);
+        entry.aim=await aiming(entry,first);
+        await shot("animal-"+index);
+        const tagUsed=await equip("minecraft:name_tag","[minecraft:custom_name="+JSON.stringify(label)+"]");
+        entry.tagTarget=await aiming(entry,first);
+        await press("right",100);
+        const named=entry.namedSelector="entity @e["+region+",name="+label+"]";
+        if (!await ask(named,worldMs)) throw Error("Name tag did not apply to "+type);
+        entry.tagCost=await tagUsed();
+        entry.named=await waitEv(`(m=>m?.name===${JSON.stringify(label)} && m)(${inspect})`,30000,"synced name");
+        validateAnimal(entry.named,first,label);
+        await aiming(entry,first);
+        await shot("animal-"+index+"-named");
+    }
+    await reopenWorld(driver,report);
+    for (const [i,entry] of report.animals.entries()) {
+        if (!await ask(entry.namedSelector,worldMs)) throw Error("Missing saved "+entry.type);
+        await chat("/tp @s "+entry.player.join(" ")+" 0 15");
+        const restored=entry.restored=await waitEv(snapshot(entry),worldMs,"reloaded animal");
+        validateAnimal(restored,entry.first,entry.label);
+        await aiming(entry,entry.first);
+        await shot("animal-"+(i+1)+"-restored");
+    }
+}

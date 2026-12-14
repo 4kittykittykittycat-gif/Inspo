@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "webcraft_world_probe",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "name": "Webcraft World Probe",
-  "description": "Records generated chunks, structure starts, jigsaw transforms, connector counts and clocks for local gameplay tests.",
+  "description": "Records generated chunks, player chunk status, structure starts, jigsaw transforms, connector counts and clocks for local gameplay tests.",
   "environment": "*",
   "entrypoints": { "main": ["webcraft.test.WorldProbe"] },
   "depends": { "fabric-lifecycle-events-v1": "*", "minecraft": "26.3" }

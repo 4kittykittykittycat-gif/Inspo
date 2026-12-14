@@ -2,6 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {generatedWorld,locateResult} from "./world_evidence.mjs";
 
+test("chunk status is a time series separate from generation and server assertions",()=>{
+    const prefix="22.8 [log] {W} WEBCRAFT_TICKING minecraft:overworld 0 -3 ";
+    const output=generatedWorld([prefix+"80 MISSING false true",prefix+"160 FULL true true",
+        prefix+"240 ENTITY_TICKING true false",prefix+"300 UNKNOWN true true",prefix+"x FULL true true",
+        prefix+"320 FULL 1 true","[CHAT] WEBCRAFT_TICKING minecraft:overworld 0 -3 9 FULL true true"]);
+    assert.equal(output.chunks.length,0);
+    assert.equal(output.invalid.length,3);
+    assert.deepEqual(output.ticking.map(({tick,status,entities,spectator})=>[tick,status,entities,spectator]),
+        [[80,"MISSING",false,true],[160,"FULL",true,true],[240,"ENTITY_TICKING",true,false]]);
+});
+
 test("only valid server generation events contribute chunks and structure starts", () => {
     const prefix = "22.8 [log] {W} [INFO] minecraft - [STDOUT]: ";
     const chunk = "WEBCRAFT_CHUNK minecraft:overworld -4 5 test:woods 78 test:leaves";

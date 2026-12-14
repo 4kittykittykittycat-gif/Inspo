@@ -3,13 +3,26 @@
 export function generatedWorld(lines) {
     const chunks = new Map(), starts = new Map(), piecesByStart = new Map(), links = new Map();
     const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
-    const invalid = [];
+    const invalid = [], ticking = [];
     for (const line of lines) {
-        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE|WEBCRAFT_LINKS) (.+)$/);
+        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE|WEBCRAFT_LINKS|WEBCRAFT_TICKING) (.+)$/);
         if (!match) continue;
         const [dimension,cx,cz,key,...tail] = match[2].trim().split(/\s+/);
         const x = Number(cx), z = Number(cz);
-        if (!id.test(dimension) || !Number.isSafeInteger(x) || !Number.isSafeInteger(z) || !id.test(key)) {
+        if (!id.test(dimension) || !Number.isSafeInteger(x) || !Number.isSafeInteger(z)) {
+            invalid.push(line);
+            continue;
+        }
+        if (match[1] === "WEBCRAFT_TICKING") {
+            const [status,entities,spectator]=tail;
+            const tick=Number(key);
+            if (tail.length!==3 || !Number.isSafeInteger(tick) || tick<0 ||
+                !["MISSING","INACCESSIBLE","FULL","BLOCK_TICKING","ENTITY_TICKING"].includes(status) ||
+                ![entities,spectator].every(v=>v==="true" || v==="false")) invalid.push(line);
+            else ticking.push({dimension,x,z,tick,status,entities:entities==="true",spectator:spectator==="true"});
+            continue;
+        }
+        if (!id.test(key)) {
             invalid.push(line);
             continue;
         }
@@ -68,6 +81,7 @@ export function generatedWorld(lines) {
         biomes:[...new Set(generated.map(c => c.biome))].sort(),
         surfaces:[...new Set(generated.map(c => c.surface))].sort(),
         structures:[...starts.values()],
+        ticking,
         invalid
     };
 }

@@ -169,6 +169,10 @@ The first 45 frozen runs on local-1 had 36 recorded smoke passes. Rescanning the
 
 Local-34 reached the world with Snow! Real Magic! and Kiwi. The server confirmed the lower oak slab and charged one item. Adding snow failed to convert the slab. The run ended before the final hook audit and save check. No feature credit.
 
+In local-39 the vanilla control cow consumed a spawn egg. The client saw the cow renderer, observed ticks 20 and 28, and targeted the same UUID with a name tag. The integrated server confirmed Visitor1 and a cost of one tag. In the second pen a Naturalist capybara egg led to a disconnect with data ID 20 exceeding maximum 19. No rejoin or modded entity credit. The driver now stops command waits on disconnects as it does for client waits. Use the [living entity procedure](../scripts/mod_engine/GAMEPLAY.md#living-entities) to repeat on a new build.
+
+Observer 1.4 records whether entities are loaded and whether the player's current chunk has reached entity ticking. In local-38 on observer 1.3, chunk (0, 0) was generated at 627.7 seconds. The game located the Forested Highlands there at 666.4 seconds but only confirmed the destination loaded at 799.0 seconds. Keep checking the server after travel. The 61 Node tests passed, and the JDK 25 observer build contains the manifest and one observer class.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

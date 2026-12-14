@@ -94,6 +94,25 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/visits --build v
 
 `--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
 
+### Living entities
+
+Save a list of entity types in `build/animals.json`. The driver uses the corresponding spawn egg unless an entry specifies a different `egg` identifier. Put a vanilla animal first when testing the interaction itself. Use small groups of land animals that fit a five-block-wide pen and accept name tags.
+
+```json
+[
+  {"type":"minecraft:cow"},
+  {"type":"naturalist:capybara"},
+  {"type":"naturalist:deer"}
+]
+```
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/animals --build animals-1 --name wildlife \
+  --slugs naturalist --frame-capture --item minecraft:stick --entities build/animals.json
+```
+
+Commands prepare separate glass pens and give inputs to the survival player. The driver checks each pen was empty, aims at the actual floor, right-clicks, checks the cost of the egg and verifies the server spawn. It then checks the client render list, type, UUID, health, renderer and advancing ticks. Use of a name tag requires the crosshair on the same entity, a survival cost, a successful server selector and a synchronized name. Save and Quit, rejoin, then check each named animal and renderer again. Look at the screenshots and walk animation samples before reviewing movement. A renderer and a ticking entity alone cannot establish correct animation.
+
 ### Structures and dimensions
 
 The observer also reports the original template key, pivot and rotation of up to twelve single jigsaw pieces per valid start. Extract an independent sample index from the exact JARs for this pack. The named copies are in the previous run's output directory. Keep the JARs off the helper's classpath.
@@ -114,6 +133,8 @@ Observer 1.3 also counts jigsaw connectors and resolved, populated destination p
 To change dimensions before a search use `--visit 'dimension=minecraft:the_nether,biome=minecraft:nether_wastes'`. The player travels in spectator mode. The driver waits for the client to switch and for the integrated server to confirm the dimension and loaded chunk.
 
 See [ASTRA progress](../../docs/ASTRA_PROGRESS.md) for the new results.
+
+Observer 1.4 also samples the first player's chunk on the server every 80 game ticks. The report's `generated.ticking` array separates chunk availability, full status, entity loading and spectator mode. A chunk generation event can precede entity ticking. The driver still requires a successful server `execute if loaded` for travel.
 
 ### Item menus
 

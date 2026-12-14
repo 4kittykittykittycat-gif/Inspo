@@ -49,6 +49,12 @@ export function loaderEvidence(runtime) {
     });
 }
 
+// A command acknowledgement can never arrive after a terminal disconnect.
+// Check both server log waits and client state waits against the same events.
+export function stoppedSession(line) {
+    return /worker did not reach READY|the mods (?:failed to|could not) start|Minecraft construction failed|worker server failed|world open failed|Client disconnected with reason:|screen=DisconnectedScreen|\[error\].*net\.minecraft\.ReportedException: Registry Loading|\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/i.test(line);
+}
+
 // A later successful world open can mask an earlier failure or a recovery that
 // removed data. Keep the original messages even when the driver stops early.
 export function logEvidence(lines) {

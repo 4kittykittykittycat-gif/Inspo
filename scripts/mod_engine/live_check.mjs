@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import {loaderEvidence, logEvidence} from "./loader_evidence.mjs";
+import {loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
 import {readTemplates} from "./template_evidence.mjs";
@@ -17,6 +17,7 @@ import {readMenus,runMenus} from "./menus.mjs";
 import {frameCapture} from "./frame_capture.mjs";
 import {checkFeatures} from "./feature_checks.mjs";
 import {readUses,useSequence} from "./uses.mjs";
+import {readEntities,animalCases} from "./animals.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
@@ -41,6 +42,8 @@ const recipesFile = opt("recipes", "");
 const recipes = recipesFile ? readRecipes(JSON.parse(readFileSync(recipesFile,"utf8"))) : [];
 const usesFile = opt("uses", "");
 const uses = usesFile ? readUses(JSON.parse(readFileSync(usesFile,"utf8"))) : [];
+const entitiesFile = opt("entities", "");
+const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
 const scenarioFile = opt("scenario", "");
 const scenario = scenarioFile ? readScenario(readFileSync(scenarioFile,"utf8")) : null;
 const menusFile = opt("menus", "");
@@ -51,7 +54,8 @@ const requestedItem = opt("item", "");
 if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
-const interact = play || visits.length > 0 || recipes.length > 0 || uses.length > 0 || !!scenario || !!menus || args.includes("--interact");
+const features = !!(play || visits.length || recipes.length || uses.length || entities.length || scenario || menus);
+const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
 if (!Number.isFinite(settle) || settle < 0) throw new Error("Invalid --settle time");
 const chromePath = opt("chrome", process.env.CHROME_PATH || (process.platform === "win32"
@@ -115,6 +119,7 @@ result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,frames:frames || undefined,uses:uses.length ? uses : undefined,
+    entities:entities.length ? entities : undefined,
     scenario:scenario?.sha256,templates:templates?.check};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
@@ -228,7 +233,7 @@ try {
 		for (;;) {
 			while (from < log.length) {
 				const line = log[from++];
-				if (/worker did not reach READY|the mods (?:failed to|could not) start|Minecraft construction failed|\[error\].*net\.minecraft\.ReportedException: Registry Loading/i.test(line))
+				if (stoppedSession(line))
 					throw new Error(line.slice(0, 400));
 				if (re.test(line)) return from - 1;
 			}
@@ -241,7 +246,7 @@ try {
 		for (;;) {
 			while (from < log.length) {
 				const line = log[from++];
-				if (/worker server failed|world open failed|Client disconnected with reason|screen=DisconnectedScreen|\[error\].*net\.minecraft\.ReportedException: Registry Loading/.test(line))
+				if (stoppedSession(line))
 					throw new Error(line.slice(0, 400));
 			}
 			let v;
@@ -431,7 +436,7 @@ try {
 		await key("Escape", "Escape", 27);
 		await waitEv(inWorld, 12000, "return from inventory");
 		steps.returned = true;
-		if (play || visits.length || recipes.length || uses.length || scenario || menus) {
+		if (features) {
 			const execute = async (condition, timeout = 20000) => {
 				const mark = log.length;
 				await chat("/execute if " + condition);
@@ -472,6 +477,7 @@ try {
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
+				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
 				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage))
 			});
