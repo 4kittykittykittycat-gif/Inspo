@@ -571,7 +571,8 @@ globalThis.__minecraftXZRawDecode = async function (input, wasmInput) {
   var raw;
   if (magic === 'MCSC001\0') {
     if (rawSize !== packedSize) { throw new Error('Stored container length mismatch'); }
-    raw = input.subarray(16, 16 + rawSize);
+    var storedView = input.subarray(16, 16 + rawSize);
+    raw = (input.buffer.byteLength - rawSize > 65536) ? storedView.slice() : storedView;
   } else if (magic === 'MCGC001\0' || magic === 'MCDC001\0') {
     if (typeof DecompressionStream === 'undefined') { throw new Error('DecompressionStream unavailable'); }
     var dsFmt = magic === 'MCDC001\0' ? 'deflate-raw' : 'gzip';
@@ -608,7 +609,13 @@ globalThis.__minecraftXZRawDecode = async function (input, wasmInput) {
     new Uint8Array(exports.memory.buffer).set(input.subarray(16), pointer);
     var status = exports.decode(pointer, packedSize, pointer + packedSize, rawSize);
     if (status !== 1) { throw new Error('XZ payload is corrupt or unsupported, code ' + status); }
-    raw = new Uint8Array(exports.memory.buffer, pointer + packedSize, rawSize);
+    // Copy out of WASM linear memory so retained slices never pin the 64+ MiB XZ decoder heap/dictionary.
+    raw = new Uint8Array(exports.memory.buffer, pointer + packedSize, rawSize).slice();
+    if (typeof exports.free === 'function') {
+      try { exports.free(pointer); } catch (e) {}
+    }
+    loaded = null;
+    exports = null;
   }
   return raw;
 };
@@ -1006,13 +1013,13 @@ globalThis.__minecraftXZDecode = async function (input, wasmInput) {
   var raw = await globalThis.__minecraftXZRawDecode(input, wasmInput);
   var ents = globalThis.__minecraftArchiveUnpack(raw);
   if (ents && ents.wsc05 && !ents.wasm && globalThis.__minecraftUnpackWsc05) {
-    var wsc5Copy = ents.wsc05.slice();
+    var wsc5Copy = (raw.buffer.byteLength - ents.wsc05.byteLength <= 65536) ? ents.wsc05 : ents.wsc05.slice();
     ents = Object.create(null);
     raw = null;
     var pInst5 = await WebAssembly.instantiate(wasmInput, {});
     ents.wasm = globalThis.__minecraftUnpackWsc05(wsc5Copy, globalThis.__minecraftMakePpmd7Decoder(pInst5));
   } else if (ents && ents.wsc04 && !ents.wasm && globalThis.__minecraftUnpackWsc04) {
-    var wsc4Copy = ents.wsc04.slice();
+    var wsc4Copy = (raw.buffer.byteLength - ents.wsc04.byteLength <= 65536) ? ents.wsc04 : ents.wsc04.slice();
     ents = Object.create(null);
     raw = null;
     var pInst = await WebAssembly.instantiate(wasmInput, {});
@@ -1186,7 +1193,7 @@ globalThis.__minecraftDecodePayloadInWorker = async function (el, explicitEnc, l
     'if(!d.entry){out=bin;}' +
     'else{var raw=await globalThis.__minecraftXZRawDecode(bin,d.loader);bin=null;' +
     'var ents=globalThis.__minecraftArchiveUnpack(raw);var ent=ents[d.entry];' +
-    'if(ent){var isM=(raw.byteOffset===0&&raw.byteLength===raw.buffer.byteLength);out=isM?ent:ent.slice();}}}' +
+    'if(ent){var isM=(raw.buffer.byteLength-ent.byteLength<=65536);out=isM?ent:ent.slice();}}}' +
     'if(!out){self.postMessage({ok:true,buf:null});return;}' +
     'try{self.postMessage({ok:true,buf:out.buffer,byteOffset:out.byteOffset,byteLength:out.byteLength},[out.buffer]);}' +
     'catch(te){var cp=out.slice();self.postMessage({ok:true,buf:cp.buffer,byteOffset:0,byteLength:cp.byteLength},[cp.buffer]);}' +
@@ -1267,21 +1274,20 @@ globalThis.__minecraftParallelUnpack = function (wasmEl, restEl, loaderInput, on
         packed = null;
         return globalThis.__minecraftArchivePack(pEnts);
       }
-      var isDeflateOrGzip = packed.length >= 8 && packed[0] === 77 && packed[1] === 67 && (packed[2] === 68 || packed[2] === 71 || packed[2] === 83) && packed[3] === 67;
       raw = await globalThis.__minecraftXZRawDecode(packed, loaderMod);
       packed = null;
-      fromOwnedStream = isDeflateOrGzip;
+      fromOwnedStream = raw.byteOffset === 0 && raw.byteLength === raw.buffer.byteLength;
     }
     if (kind === 'wasm') {
       var entries = globalThis.__minecraftArchiveUnpack(raw);
       if (entries.wsc05 && globalThis.__minecraftUnpackWsc05) {
-        var w5c = entries.wsc05.slice();
+        var w5c = (raw.buffer.byteLength - entries.wsc05.byteLength <= 65536) ? entries.wsc05 : entries.wsc05.slice();
         entries = null; raw = null;
         var pInst5 = await WebAssembly.instantiate(loaderMod, {});
         return globalThis.__minecraftUnpackWsc05(w5c, globalThis.__minecraftMakePpmd7Decoder(pInst5));
       }
       if (entries.wsc04 && globalThis.__minecraftUnpackWsc04) {
-        var w4c = entries.wsc04.slice();
+        var w4c = (raw.buffer.byteLength - entries.wsc04.byteLength <= 65536) ? entries.wsc04 : entries.wsc04.slice();
         entries = null; raw = null;
         var pInst = await WebAssembly.instantiate(loaderMod, {});
         return globalThis.__minecraftUnpackWsc04(w4c, globalThis.__minecraftMakePpmd7Decoder(pInst));
@@ -1289,7 +1295,7 @@ globalThis.__minecraftParallelUnpack = function (wasmEl, restEl, loaderInput, on
       if (entries.wsc03 && globalThis.__minecraftUnpackWsc03) { return globalThis.__minecraftUnpackWsc03(entries.wsc03); }
       if (entries.wsc01) { return globalThis.__minecraftUnpackWsc01(entries.wsc01); }
       if (!entries.wasm) { throw new Error('p-wasm archive missing wasm entry'); }
-      return fromOwnedStream ? entries.wasm : entries.wasm.slice();
+      return (raw.buffer.byteLength - entries.wasm.byteLength <= 65536) ? entries.wasm : entries.wasm.slice();
     }
     return fromOwnedStream ? raw : raw.slice();
   }
@@ -1328,8 +1334,8 @@ globalThis.__minecraftParallelUnpack = function (wasmEl, restEl, loaderInput, on
       '        if (d.kind === "wasm") {',
       '          var fEnts = globalThis.__minecraftArchiveUnpack(fastRaw);',
       '          if (fEnts.wasm) { copy = fEnts.wasm; }',
-      '          else if (fEnts.wsc05 && globalThis.__minecraftUnpackWsc05) { var fw5 = fEnts.wsc05.slice(); fEnts = null; fastRaw = null; copy = globalThis.__minecraftUnpackWsc05(fw5, globalThis.__minecraftMakePpmd7Decoder(await WebAssembly.instantiate(d.loader, {}))); }',
-      '          else if (fEnts.wsc04 && globalThis.__minecraftUnpackWsc04) { var fw4 = fEnts.wsc04.slice(); fEnts = null; fastRaw = null; copy = globalThis.__minecraftUnpackWsc04(fw4, globalThis.__minecraftMakePpmd7Decoder(await WebAssembly.instantiate(d.loader, {}))); }',
+      '          else if (fEnts.wsc05 && globalThis.__minecraftUnpackWsc05) { var fw5 = (fastRaw.buffer.byteLength - fEnts.wsc05.byteLength <= 65536) ? fEnts.wsc05 : fEnts.wsc05.slice(); fEnts = null; fastRaw = null; copy = globalThis.__minecraftUnpackWsc05(fw5, globalThis.__minecraftMakePpmd7Decoder(await WebAssembly.instantiate(d.loader, {}))); }',
+      '          else if (fEnts.wsc04 && globalThis.__minecraftUnpackWsc04) { var fw4 = (fastRaw.buffer.byteLength - fEnts.wsc04.byteLength <= 65536) ? fEnts.wsc04 : fEnts.wsc04.slice(); fEnts = null; fastRaw = null; copy = globalThis.__minecraftUnpackWsc04(fw4, globalThis.__minecraftMakePpmd7Decoder(await WebAssembly.instantiate(d.loader, {}))); }',
       '          else if (fEnts.wsc03 && globalThis.__minecraftUnpackWsc03) { copy = globalThis.__minecraftUnpackWsc03(fEnts.wsc03); }',
       '          else if (fEnts.wsc01) { copy = globalThis.__minecraftUnpackWsc01(fEnts.wsc01); }',
       '          else { throw new Error("p-wasm archive missing wasm entry"); }',
@@ -1347,24 +1353,24 @@ globalThis.__minecraftParallelUnpack = function (wasmEl, restEl, loaderInput, on
       '        copy = globalThis.__minecraftArchivePack(pEnts);',
       '        owned = true;',
       '      } else {',
-      '        var isOwn = packed.length >= 8 && packed[0] === 77 && packed[1] === 67 && (packed[2] === 68 || packed[2] === 71 || packed[2] === 83) && packed[3] === 67;',
       '        var raw = await globalThis.__minecraftXZRawDecode(packed, d.loader);',
       '        packed = null;',
+      '        var isOwn = (raw.byteOffset === 0 && raw.byteLength === raw.buffer.byteLength);',
       '        if (d.kind === "wasm") {',
       '          var entries = globalThis.__minecraftArchiveUnpack(raw);',
       '          if (entries.wsc05 && globalThis.__minecraftUnpackWsc05) {',
-      '            var w5 = entries.wsc05.slice(); entries = null; raw = null;',
+      '            var w5 = (raw.buffer.byteLength - entries.wsc05.byteLength <= 65536) ? entries.wsc05 : entries.wsc05.slice(); entries = null; raw = null;',
       '            var pInst5 = await WebAssembly.instantiate(d.loader, {});',
       '            copy = globalThis.__minecraftUnpackWsc05(w5, globalThis.__minecraftMakePpmd7Decoder(pInst5));',
       '            owned = true;',
       '          } else if (entries.wsc04 && globalThis.__minecraftUnpackWsc04) {',
-      '            var w4 = entries.wsc04.slice(); entries = null; raw = null;',
+      '            var w4 = (raw.buffer.byteLength - entries.wsc04.byteLength <= 65536) ? entries.wsc04 : entries.wsc04.slice(); entries = null; raw = null;',
       '            var pInst = await WebAssembly.instantiate(d.loader, {});',
       '            copy = globalThis.__minecraftUnpackWsc04(w4, globalThis.__minecraftMakePpmd7Decoder(pInst));',
       '            owned = true;',
       '          } else if (entries.wsc03 && globalThis.__minecraftUnpackWsc03) { copy = globalThis.__minecraftUnpackWsc03(entries.wsc03); owned = true; }',
       '          else if (entries.wsc01) { copy = globalThis.__minecraftUnpackWsc01(entries.wsc01); owned = true; }',
-      '          else if (entries.wasm) { copy = isOwn ? entries.wasm : entries.wasm.slice(); owned = true; }',
+      '          else if (entries.wasm) { copy = (raw.buffer.byteLength - entries.wasm.byteLength <= 65536) ? entries.wasm : entries.wasm.slice(); owned = true; }',
       '          else { throw new Error("p-wasm archive missing wasm entry"); }',
       '        } else {',
       '          copy = isOwn ? raw : raw.slice();',
@@ -1468,9 +1474,14 @@ globalThis.__minecraftParallelUnpack = function (wasmEl, restEl, loaderInput, on
       if (onStage) { onStage('wasm', wasmBytes); }
       return wasmBytes;
     });
-    if (lowEndDevice && ppmdSpec) {
-      // On 2-4 core / <=4 GB / CrOS devices, run extreme rest (XZ) then ppmd (64 MiB PPMd7) sequentially to avoid 3x peak RAM spikes.
-      restPromise = runWorker(restSpec, 'rest').then(function (rawRest) {
+    if (lowEndDevice) {
+      // On <=4 GB / <=4 core / CrOS devices, run wasm first (so its decompressor worker exits and
+      // WebAssembly.compile starts) before unpacking rest (and optional ppmd) sequentially to avoid
+      // concurrent ~64+ MiB decompressor WASM heaps spiking cold-boot RAM.
+      restPromise = wasmPromise.then(function () {
+        return runWorker(restSpec, 'rest');
+      }).then(function (rawRest) {
+        if (!ppmdSpec) { return finishRest(rawRest, null); }
         return runWorker(ppmdSpec, 'ppmd').then(function (rawPpmd) {
           return finishRest(rawRest, rawPpmd);
         });
@@ -1512,8 +1523,9 @@ globalThis.__minecraftParallelUnpack = function (wasmEl, restEl, loaderInput, on
 };
 
 /* SITE_ONLY_START */
-globalThis.__minecraftSiteWsc04Unpack = async function (wscBytes, loaderInput) {
+globalThis.__minecraftSiteWsc04Unpack = async function (wscBytes, loaderInput, opts) {
   var packed = wscBytes instanceof Uint8Array ? wscBytes : new Uint8Array(wscBytes);
+  var preserveInput = !!(opts && opts.preserveInput);
   var loaderBytes = loaderInput instanceof WebAssembly.Module ? null : globalThis.__minecraftDecodeBase64(loaderInput);
   var loaderMod = loaderInput instanceof WebAssembly.Module
     ? loaderInput
@@ -1522,17 +1534,19 @@ globalThis.__minecraftSiteWsc04Unpack = async function (wscBytes, loaderInput) {
     var raw = await globalThis.__minecraftXZRawDecode(packed, loaderMod);
     var entries = globalThis.__minecraftArchiveUnpack(raw);
     if (entries.wsc05 && globalThis.__minecraftUnpackWsc05) {
-      var sW5 = entries.wsc05.slice(); entries = null; raw = null;
+      var sW5 = (raw.buffer.byteLength - entries.wsc05.byteLength <= 65536) ? entries.wsc05 : entries.wsc05.slice();
+      entries = null; raw = null;
       var inst5 = await WebAssembly.instantiate(loaderMod, {});
       return globalThis.__minecraftUnpackWsc05(sW5, globalThis.__minecraftMakePpmd7Decoder(inst5));
     }
     if (entries.wsc04 && globalThis.__minecraftUnpackWsc04) {
-      var sW4 = entries.wsc04.slice(); entries = null; raw = null;
+      var sW4 = (raw.buffer.byteLength - entries.wsc04.byteLength <= 65536) ? entries.wsc04 : entries.wsc04.slice();
+      entries = null; raw = null;
       var inst = await WebAssembly.instantiate(loaderMod, {});
       return globalThis.__minecraftUnpackWsc04(sW4, globalThis.__minecraftMakePpmd7Decoder(inst));
     }
     if (entries.wsc03 && globalThis.__minecraftUnpackWsc03) { return globalThis.__minecraftUnpackWsc03(entries.wsc03); }
-    if (entries.wasm) { return entries.wasm.slice(); }
+    if (entries.wasm) { return (raw.buffer.byteLength - entries.wasm.byteLength <= 65536) ? entries.wasm : entries.wasm.slice(); }
     throw new Error('Site WSC container missing wsc05/wsc04/wasm entry');
   }
   if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
@@ -1549,26 +1563,33 @@ globalThis.__minecraftSiteWsc04Unpack = async function (wscBytes, loaderInput) {
     }
   }
   parts.push(
+    'var _loader=null;' +
     'self.onmessage=async function(e){try{' +
-    'var d=e.data,p=new Uint8Array(d.buf);' +
-    'var raw=await globalThis.__minecraftXZRawDecode(p,d.loader);p=null;' +
-    'var ents=globalThis.__minecraftArchiveUnpack(raw);raw=null;' +
+    'var d=e.data;' +
+    'if(d&&d.init){_loader=d.loader;self.postMessage({ready:true});return;}' +
+    'var p=new Uint8Array(d.buf);d.buf=null;' +
+    'var loader=d.loader||_loader;' +
+    'var raw=await globalThis.__minecraftXZRawDecode(p,loader);p=null;' +
+    'var ents=globalThis.__minecraftArchiveUnpack(raw);' +
     'var out;' +
     'if(ents.wsc05&&globalThis.__minecraftUnpackWsc05){' +
-    'var sw5=ents.wsc05.slice();ents=null;' +
-    'var inst5=await WebAssembly.instantiate(d.loader,{});' +
+    'var sw5=(raw.buffer.byteLength-ents.wsc05.byteLength<=65536)?ents.wsc05:ents.wsc05.slice();ents=null;raw=null;' +
+    'var inst5=await WebAssembly.instantiate(loader,{});' +
     'out=globalThis.__minecraftUnpackWsc05(sw5,globalThis.__minecraftMakePpmd7Decoder(inst5));' +
     '}else if(ents.wsc04&&globalThis.__minecraftUnpackWsc04){' +
-    'var sw4=ents.wsc04.slice();ents=null;' +
-    'var inst=await WebAssembly.instantiate(d.loader,{});' +
+    'var sw4=(raw.buffer.byteLength-ents.wsc04.byteLength<=65536)?ents.wsc04:ents.wsc04.slice();ents=null;raw=null;' +
+    'var inst=await WebAssembly.instantiate(loader,{});' +
     'out=globalThis.__minecraftUnpackWsc04(sw4,globalThis.__minecraftMakePpmd7Decoder(inst));' +
-    '}else if(ents.wsc03&&globalThis.__minecraftUnpackWsc03){out=globalThis.__minecraftUnpackWsc03(ents.wsc03);}' +
-    'else if(ents.wasm){out=ents.wasm.slice();}' +
+    '}else if(ents.wsc03&&globalThis.__minecraftUnpackWsc03){out=globalThis.__minecraftUnpackWsc03(ents.wsc03);ents=null;raw=null;}' +
+    'else if(ents.wasm){out=(raw.buffer.byteLength-ents.wasm.byteLength<=65536)?ents.wasm:ents.wasm.slice();ents=null;raw=null;}' +
     'else{throw new Error("Site WSC container missing entry");}' +
-    'self.postMessage({ok:true,buf:out.buffer},[out.buffer]);' +
-    '}catch(err){self.postMessage({ok:false,error:String(err&&(err.stack||err.message)||err)});}};'
+    '_loader=null;' +
+    'if(out.byteOffset===0&&out.byteLength===out.buffer.byteLength){self.postMessage({ok:true,buf:out.buffer},[out.buffer]);}' +
+    'else{self.postMessage({ok:true,buf:out.buffer,byteOffset:out.byteOffset,byteLength:out.byteLength},[out.buffer]);}' +
+    '}catch(err){_loader=null;self.postMessage({ok:false,error:String(err&&(err.stack||err.message)||err)});}};'
   );
   var wUrl = null, w = null;
+  var transferred = false;
   try {
     wUrl = URL.createObjectURL(new Blob(parts, { type: 'text/javascript' }));
     w = new Worker(wUrl);
@@ -1580,20 +1601,49 @@ globalThis.__minecraftSiteWsc04Unpack = async function (wscBytes, loaderInput) {
       }
       w.onmessage = function (e) {
         if (settled) { return; }
-        settled = true; cleanup();
         var d = e.data;
-        if (d && d.ok && d.buf) { resolve(new Uint8Array(d.buf)); }
-        else { reject(new Error((d && d.error) || 'Site WSC04 worker failed')); }
+        if (d && d.ready) {
+          var isSab = typeof SharedArrayBuffer !== 'undefined' && packed && packed.buffer instanceof SharedArrayBuffer;
+          var canTransfer = !preserveInput && !isSab && packed && packed.byteOffset === 0 && packed.byteLength === packed.buffer.byteLength;
+          var sendBuf;
+          if (canTransfer) {
+            sendBuf = packed.buffer;
+            transferred = true;
+          } else {
+            sendBuf = packed.slice().buffer;
+          }
+          try {
+            w.postMessage({ buf: sendBuf }, [sendBuf]);
+            if (canTransfer) { packed = null; }
+          } catch (postErr2) {
+            settled = true; cleanup();
+            if (!canTransfer || (packed && packed.byteLength > 0)) {
+              mainThreadFallback().then(resolve, reject);
+            } else {
+              reject(postErr2);
+            }
+          }
+          return;
+        }
+        settled = true; cleanup();
+        if (d && d.ok && d.buf) {
+          resolve(d.byteLength != null ? new Uint8Array(d.buf, d.byteOffset || 0, d.byteLength) : new Uint8Array(d.buf));
+        } else {
+          reject(new Error((d && d.error) || 'Site WSC04 worker failed'));
+        }
       };
       w.onerror = function (e) {
         if (settled) { return; }
         settled = true; cleanup();
         if (e && e.preventDefault) { e.preventDefault(); }
-        mainThreadFallback().then(resolve, reject);
+        if (!transferred && packed && packed.byteLength > 0) {
+          mainThreadFallback().then(resolve, reject);
+        } else {
+          reject(new Error('Site WSC04 worker crashed'));
+        }
       };
-      var sendCopy = packed.slice();
       try {
-        w.postMessage({ buf: sendCopy.buffer, loader: loaderMod }, [sendCopy.buffer]);
+        w.postMessage({ init: true, loader: loaderMod });
       } catch (postErr) {
         settled = true; cleanup();
         mainThreadFallback().then(resolve, reject);
@@ -1602,7 +1652,8 @@ globalThis.__minecraftSiteWsc04Unpack = async function (wscBytes, loaderInput) {
   } catch (err) {
     try { if (w) { w.terminate(); } } catch (e) {}
     try { if (wUrl) { URL.revokeObjectURL(wUrl); } } catch (e) {}
-    return mainThreadFallback();
+    if (!transferred && packed && packed.byteLength > 0) { return mainThreadFallback(); }
+    throw err;
   }
 };
 /* SITE_ONLY_END */

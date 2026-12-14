@@ -456,11 +456,11 @@
 			fitCanvas();
 
 			var __useBrShards = false;
-			function get(store, key, url, decompress, allowBr) {
+			function get(store, key, url, decompress, allowBr, snapshotPut) {
 				if (allowBr && __useBrShards && decompress && /\.gz$/.test(url)) {
-					return window.__minecraftFetchThenCache(store, key, [url.slice(0, -3)], { decompress: false });
+					return window.__minecraftFetchThenCache(store, key, [url.slice(0, -3)], { decompress: false, snapshot: !!snapshotPut });
 				}
-				return window.__minecraftFetchThenCache(store, key, [url], { decompress: !!decompress });
+				return window.__minecraftFetchThenCache(store, key, [url], { decompress: !!decompress, snapshot: !!snapshotPut });
 			}
 
 			function startShaderWarm() {
@@ -1022,6 +1022,7 @@
 								indexKey: meta.indexSha256, indexBytes: idxBytes,
 								assetsKey: meta.assetsSha256, assetsBytes: outAssets
 							};
+							window.__minecraftPendingAssetsCache = true;
 						}
 						return { indexBytes: idxBytes, assetsBytes: outAssets, parsedIndex: parsedIdx };
 					}
@@ -1066,18 +1067,36 @@
 								var uEx = await apLib.initUhex3(got[1]);
 								var unpacked = await apLib.unpackUhex03(got[0], uEx);
 								got = null;
+								var uPutEntries = [];
+								var uPutKeys = [];
 								for (var i = 0; i < uKeys.length; i++) {
 									var p = uKeys[i], sha = uPaths[p], raw = unpacked[p];
 									if (sha && raw) {
 										extraShas[sha] = raw;
 										if (store) {
+											uPutEntries.push([cacheKeys[i], raw]);
+											uPutKeys.push(cacheKeys[i]);
+										}
+									}
+								}
+								if (store && uPutEntries.length) {
+									if (typeof store.putMany === "function") {
+										Promise.resolve(store.putMany(uPutEntries)).then(function () {
+											if (window.__minecraftAddCacheHints) { window.__minecraftAddCacheHints(store, uPutKeys); }
+											else if (window.__minecraftAddCacheHint) {
+												for (var uhi = 0; uhi < uPutKeys.length; uhi++) { window.__minecraftAddCacheHint(store, uPutKeys[uhi]); }
+											}
+										}).catch(function () {});
+									} else {
+										for (var upi = 0; upi < uPutEntries.length; upi++) {
 											(function (ck, bytes) {
 												Promise.resolve(store.put(ck, bytes)).then(function () {
 													if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, ck); }
 												}).catch(function () {});
-											})(cacheKeys[i], raw);
+											})(uPutEntries[upi][0], uPutEntries[upi][1]);
 										}
 									}
+									uPutEntries = null;
 								}
 							})().catch(function (err) {
 								console.warn("[26.3-web] lazy uhex03 unifont fallback to objects/", err);
@@ -1340,6 +1359,7 @@
 								throw new Error((ew.loaderJs || "wsc05_loader.js") + " did not expose __minecraftSiteWsc04Unpack");
 							}
 							var rawWasm = await window.__minecraftSiteWsc04Unpack(fetched[0], fetched[1]);
+							fetched = null;
 							var mod = await WebAssembly.compile(rawWasm, { builtins: ["js-string"] });
 							window.__minecraftWebSharedModule = mod;
 							if (store) { pendingEngineCache = { key: eKey, bytes: rawWasm }; }
@@ -1455,6 +1475,9 @@
 					} else if (siteHasWgsl && window.__minecraftEarlyWebGpuWanted && !window.__minecraftWebGpuState && window.__minecraftStartEarlyWebGpu) {
 						window.__minecraftStartEarlyWebGpu(window.__minecraftStartShaderWarm);
 					}
+					if (pendingV2Cache || (window.__minecraftHasPendingCacheWrites && window.__minecraftHasPendingCacheWrites())) {
+						window.__minecraftPendingAssetsCache = true;
+					}
 					window.__minecraftAssetsBinRaw = shardArr[1];
 					window.__minecraftWorkerAssetsRaw = shardArr[1];
 					window.__minecraftWorkerAssetsIndex = window.__minecraftAssetsIndex;
@@ -1512,13 +1535,35 @@
 										got = null;
 										window.__minecraftStructuresReady = res;
 										if (store && res && res.bin) {
+											// Snapshot res.bin synchronously before returning so zero-copy worker transfer cannot detach it before IDB writes.
 											var idxB = new TextEncoder().encode(typeof res.index === "string" ? res.index : JSON.stringify(res.index));
-											Promise.resolve(store.put(snbtIdxKey, idxB)).then(function () {
-												if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, snbtIdxKey); }
-												return store.put(snbtBinKey, res.bin);
-											}).then(function () {
-												if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, snbtBinKey); }
-											}).catch(function () {});
+											var binSnap = res.bin.slice();
+											var sEntries = [[snbtIdxKey, idxB], [snbtBinKey, binSnap]];
+											var sKeys = [snbtIdxKey, snbtBinKey];
+											idxB = null;
+											binSnap = null;
+											var sPutP;
+											if (typeof store.putMany === "function") {
+												sPutP = Promise.resolve(store.putMany(sEntries)).then(function () {
+													if (window.__minecraftAddCacheHints) { window.__minecraftAddCacheHints(store, sKeys); }
+													else if (window.__minecraftAddCacheHint) {
+														window.__minecraftAddCacheHint(store, snbtIdxKey);
+														window.__minecraftAddCacheHint(store, snbtBinKey);
+													}
+												});
+											} else {
+												var sIdxRef = sEntries[0][1], sBinRef = sEntries[1][1];
+												sPutP = Promise.resolve(store.put(snbtIdxKey, sIdxRef)).then(function () {
+													sIdxRef = null;
+													if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, snbtIdxKey); }
+													var bRef = sBinRef; sBinRef = null;
+													return store.put(snbtBinKey, bRef);
+												}).then(function () {
+													if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, snbtBinKey); }
+												});
+											}
+											sEntries = null;
+											sPutP.catch(function () {});
 										}
 										return res;
 									})().catch(function (err) {
@@ -1529,7 +1574,7 @@
 								} else {
 									structuresPromise = Promise.all([
 										get(store, meta.structuresIndexSha256, "structures_index.json.gz", true, true),
-										get(store, meta.structuresSha256, "structures.bin.gz", true, true)
+										get(store, meta.structuresSha256, "structures.bin.gz", true, true, true)
 									]).then(function (sp) {
 										var res = { index: td.decode(sp[0]), bin: sp[1] };
 										window.__minecraftStructuresReady = res;
@@ -1600,27 +1645,58 @@
 						idbMaintenanceDone = true;
 						detachBootListeners();
 						notifyTitleReached();
+						var flushPromises = [];
+						var postPutEntries = [];
+						var postPutKeys = [];
 						if (pendingV2Cache && store) {
 							var v2c = pendingV2Cache;
 							pendingV2Cache = null;
-							Promise.resolve(store.put(v2c.indexKey, v2c.indexBytes)).then(function () {
-								if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, v2c.indexKey); }
-								return store.put(v2c.assetsKey, v2c.assetsBytes);
-							}).then(function () {
-								if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, v2c.assetsKey); }
-							}).catch(function () {});
+							postPutEntries.push([v2c.indexKey, v2c.indexBytes], [v2c.assetsKey, v2c.assetsBytes]);
+							postPutKeys.push(v2c.indexKey, v2c.assetsKey);
+							v2c.indexBytes = null;
+							v2c.assetsBytes = null;
 						}
 						if (pendingEngineCache && store) {
 							var ec = pendingEngineCache;
 							pendingEngineCache = null;
-							Promise.resolve(store.put(ec.key, ec.bytes)).then(function () {
-								if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, ec.key); }
-							}).catch(function () {});
+							postPutEntries.push([ec.key, ec.bytes]);
+							postPutKeys.push(ec.key);
+							ec.bytes = null;
+						}
+						if (postPutEntries.length && store) {
+							var postPutP;
+							if (typeof store.putMany === "function") {
+								postPutP = Promise.resolve(store.putMany(postPutEntries)).then(function () {
+									if (window.__minecraftAddCacheHints) { window.__minecraftAddCacheHints(store, postPutKeys); }
+									else if (window.__minecraftAddCacheHint) {
+										for (var pki = 0; pki < postPutKeys.length; pki++) { window.__minecraftAddCacheHint(store, postPutKeys[pki]); }
+									}
+								});
+							} else {
+								postPutP = Promise.all(postPutEntries.map(function (ent) {
+									return Promise.resolve(store.put(ent[0], ent[1])).then(function () {
+										if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(store, ent[0]); }
+									});
+								}));
+							}
+							postPutEntries = null;
+							flushPromises.push(postPutP.catch(function () {}));
 						}
 						if (window.__minecraftFlushCacheWrites) {
-							window.__minecraftFlushCacheWrites();
+							var defFlushP = window.__minecraftFlushCacheWrites();
+							if (defFlushP && typeof defFlushP.then === "function") {
+								flushPromises.push(defFlushP.catch(function () {}));
+							}
 						}
-						window.__minecraftPruneStore(store, keepShards);
+						var finishCache = function () {
+							window.__minecraftPendingAssetsCache = false;
+							window.__minecraftPruneStore(store, keepShards);
+						};
+						if (flushPromises.length) {
+							Promise.all(flushPromises).then(finishCache, finishCache);
+						} else {
+							finishCache();
+						}
 						if (!structuresReleased && typeof window.__minecraftEnsureStructures === "function" && typeof window.__minecraftDeliverWorkerStructures !== "function") {
 							window.__minecraftEnsureStructures();
 						}

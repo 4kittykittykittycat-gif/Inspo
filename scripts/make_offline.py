@@ -1554,17 +1554,21 @@ BOOT_SHELL = r""""use strict";
 				offlineCache = (!skipCache && cacheKey && window.__minecraftInstallOfflineCache)
 					? window.__minecraftInstallOfflineCache() : null;
 				var wasmKey = cacheKey + ":wasm";
+				var miscKey = cacheKey + ":misc";
+				var assetsKey = cacheKey + ":assets";
+				var indexKey = cacheKey + ":index";
 				var restKey = cacheKey + ":rest";
 				structKey = cacheKey + ":structures";
 				var hasStructMeta = !!document.querySelector('meta[name="minecraft-has-structures"]');
 				var warmHit = false;
-				var mayHaveCache = true;
-				if (offlineCache && window.__minecraftHasCacheHints) {
-					mayHaveCache = window.__minecraftHasCacheHints(
-						offlineCache, hasStructMeta ? [wasmKey, restKey, structKey] : [wasmKey, restKey]
-					);
-				}
-				if (offlineCache && mayHaveCache) {
+				var splitHintKeys = hasStructMeta
+					? [wasmKey, miscKey, assetsKey, indexKey, structKey]
+					: [wasmKey, miscKey, assetsKey, indexKey];
+				var legacyHintKeys = hasStructMeta ? [wasmKey, restKey, structKey] : [wasmKey, restKey];
+				var hasHintsFn = window.__minecraftHasCacheHints;
+				var mayHaveSplit = hasHintsFn ? hasHintsFn(offlineCache, splitHintKeys) : true;
+				var mayHaveLegacy = !mayHaveSplit && (!hasHintsFn || hasHintsFn(offlineCache, legacyHintKeys));
+				if (offlineCache && mayHaveSplit) {
 					try {
 						var cachedWasmP = Promise.resolve(offlineCache.get(wasmKey)).catch(function () { return null; }).then(function (w) {
 							if (isWasmMagic(w)) {
@@ -1573,23 +1577,59 @@ BOOT_SHELL = r""""use strict";
 							}
 							return null;
 						});
-						var cachedRestP = Promise.resolve(offlineCache.get(restKey)).catch(function () { return null; }).then(function (rawRest) {
+						var cachedMiscP = Promise.resolve(offlineCache.get(miscKey)).catch(function () { return null; }).then(function (rawMisc) {
+							if (!rawMisc || !rawMisc.length) { return null; }
+							return window.__minecraftArchiveUnpack(rawMisc);
+						});
+						var cachedAssetsP = Promise.resolve(offlineCache.get(assetsKey)).catch(function () { return null; });
+						var cachedIndexP = Promise.resolve(offlineCache.get(indexKey)).catch(function () { return null; });
+						var cachedQuad = await Promise.all([cachedWasmP, cachedMiscP, cachedAssetsP, cachedIndexP]);
+						cachedWasmP = cachedMiscP = cachedAssetsP = cachedIndexP = null;
+						if (cachedQuad[0] && cachedQuad[1] && cachedQuad[2] && cachedQuad[2].length && cachedQuad[3] && cachedQuad[3].length) {
+							wasm = cachedQuad[0];
+							rest = cachedQuad[1];
+							rest.assets = cachedQuad[2];
+							var idxRaw = cachedQuad[3];
+							if (idxRaw.byteLength >= 6 && idxRaw[0] === 65 && idxRaw[1] === 73 && idxRaw[2] === 68 && idxRaw[3] === 88 && idxRaw[4] === 48 && idxRaw[5] === 49) {
+								rest.index_bin = idxRaw;
+							} else {
+								rest.index = idxRaw;
+							}
+							cachedQuad = null;
+							warmHit = true;
+						} else {
+							if (window.__minecraftRemoveCacheHint) {
+								if (!cachedQuad[0]) { window.__minecraftRemoveCacheHint(offlineCache, wasmKey); }
+								if (!cachedQuad[1]) { window.__minecraftRemoveCacheHint(offlineCache, miscKey); }
+								if (!cachedQuad[2] || !cachedQuad[2].length) { window.__minecraftRemoveCacheHint(offlineCache, assetsKey); }
+								if (!cachedQuad[3] || !cachedQuad[3].length) { window.__minecraftRemoveCacheHint(offlineCache, indexKey); }
+							}
+							cachedQuad = null;
+							if (compilePromise) { compilePromise.catch(function () {}); compilePromise = null; }
+							if (!hasHintsFn || hasHintsFn(offlineCache, legacyHintKeys)) { mayHaveLegacy = true; }
+						}
+					} catch (cacheErr) {
+						if (compilePromise) { compilePromise.catch(function () {}); }
+						warmHit = false; wasm = null; rest = null; compilePromise = null;
+					}
+				}
+				if (!warmHit && offlineCache && mayHaveLegacy) {
+					try {
+						var cachedWasmP2 = Promise.resolve(offlineCache.get(wasmKey)).catch(function () { return null; }).then(function (w) {
+							if (isWasmMagic(w)) {
+								compilePromise = WebAssembly.compile(w, { builtins: ["js-string"] });
+								return w;
+							}
+							return null;
+						});
+						var cachedRestP2 = Promise.resolve(offlineCache.get(restKey)).catch(function () { return null; }).then(function (rawRest) {
 							if (!rawRest || !rawRest.length) { return null; }
 							return window.__minecraftArchiveUnpack(rawRest);
 						});
-						var cachedPair = await Promise.all([cachedWasmP, cachedRestP]);
-						cachedWasmP = null; cachedRestP = null;
+						var cachedPair = await Promise.all([cachedWasmP2, cachedRestP2]);
+						cachedWasmP2 = null; cachedRestP2 = null;
 						if (cachedPair[0] && cachedPair[1]) {
 							rest = cachedPair[1]; wasm = cachedPair[0]; cachedPair = null; warmHit = true;
-							removeEl(wasmEl); removeEl(restEl); removeEl(ppmdEl);
-							if (rest.assets && (rest.index || rest.index_bin)) {
-								removeEl(document.getElementById("p-limg"));
-								needLoaderLater = !!(hasSfxMeta || document.getElementById("p-sfx"));
-							}
-							if (needLoaderLater) { sfxLoaderB64 = getLoaderInput(); }
-							else { window.__minecraftLoaderWasmBytes = null; removeEl(document.getElementById("p-loader")); }
-							stage("Compiling", 40);
-							console.info("[26.3-offline] warm-boot hit from IndexedDB cache");
 						} else {
 							if (window.__minecraftRemoveCacheHint) {
 								if (!cachedPair[0]) { window.__minecraftRemoveCacheHint(offlineCache, wasmKey); }
@@ -1598,10 +1638,21 @@ BOOT_SHELL = r""""use strict";
 							cachedPair = null;
 							if (compilePromise) { compilePromise.catch(function () {}); compilePromise = null; }
 						}
-					} catch (cacheErr) {
+					} catch (cacheErr2) {
 						if (compilePromise) { compilePromise.catch(function () {}); }
 						warmHit = false; wasm = null; rest = null; compilePromise = null;
 					}
+				}
+				if (warmHit) {
+					removeEl(wasmEl); removeEl(restEl); removeEl(ppmdEl);
+					if (rest.assets && (rest.index || rest.index_bin)) {
+						removeEl(document.getElementById("p-limg"));
+						needLoaderLater = !!(hasSfxMeta || document.getElementById("p-sfx"));
+					}
+					if (needLoaderLater) { sfxLoaderB64 = getLoaderInput(); }
+					else { window.__minecraftLoaderWasmBytes = null; removeEl(document.getElementById("p-loader")); }
+					stage("Compiling", 40);
+					console.info("[26.3-offline] warm-boot hit from IndexedDB cache");
 				}
 				if (!warmHit) {
 					stage("Unpacking", 10);
@@ -1628,7 +1679,8 @@ BOOT_SHELL = r""""use strict";
 						rest = restRes.rest;
 						if (offlineCache) {
 							pendingOfflineCacheWrite = {
-								cache: offlineCache, wasmKey: wasmKey, restKey: restKey,
+								cache: offlineCache, wasmKey: wasmKey, miscKey: miscKey,
+								assetsKey: assetsKey, indexKey: indexKey, restKey: restKey,
 								structKey: structKey, wasm: wasm,
 								rest: rawRestToCache || restRes.rawRest,
 								ppmd: rawPpmdToCache || restRes.rawPpmd
@@ -1655,7 +1707,8 @@ BOOT_SHELL = r""""use strict";
 						}
 						if (offlineCache && (wasm || rawRestToCache)) {
 							pendingOfflineCacheWrite = {
-								cache: offlineCache, wasmKey: wasmKey, restKey: restKey,
+								cache: offlineCache, wasmKey: wasmKey, miscKey: miscKey,
+								assetsKey: assetsKey, indexKey: indexKey, restKey: restKey,
 								structKey: structKey, wasm: wasm, rest: rawRestToCache, ppmd: rawPpmdToCache
 							};
 						}
@@ -3162,6 +3215,7 @@ window.__minecraftBootMain = async function (__ctx) {
 				window.__minecraftReleaseStructures = function () {
 					window.__minecraftStructuresReady = null;
 					lazySnbtPromise = null;
+					packedStructuresSnbt = null;
 				};
 			} else if (rest.structures && rest.structures.length && rest.structures_index && rest.structures_index.length) {
 				window.__minecraftStructuresReady = {
@@ -3479,6 +3533,73 @@ window.__minecraftBootMain = async function (__ctx) {
 			if (/[?&]splitwasm(?:[=&]|$)/.test(location.search || "")) {
 				window.__minecraftWorkerServerWasm = pendingOfflineCacheWrite ? wasm.slice() : wasm;
 			}
+			if (pendingOfflineCacheWrite && pendingOfflineCacheWrite.cache) {
+				var ewJob = pendingOfflineCacheWrite;
+				var ewStore = ewJob.cache;
+				var earlyEntries = [];
+				var earlyKeys = [];
+				var earlyWasmBytes = ewJob.wasm || wasm;
+				ewJob.wasm = null;
+				if (earlyWasmBytes && ewJob.wasmKey) {
+					earlyEntries.push([ewJob.wasmKey, earlyWasmBytes]);
+					earlyKeys.push(ewJob.wasmKey);
+				}
+				earlyWasmBytes = null;
+				if ((isAssetsV2 || hadSidecarUnpack) && ewJob.rest && ewJob.miscKey) {
+					try {
+						var eEnts = window.__minecraftArchiveUnpack(ewJob.rest);
+						if (ewJob.ppmd && window.__minecraftMergePpmdEntries) {
+							window.__minecraftMergePpmdEntries(eEnts, window.__minecraftArchiveUnpack(ewJob.ppmd));
+						}
+						delete eEnts.assets;
+						delete eEnts.index;
+						delete eEnts.index_bin;
+						delete eEnts.assets_pngp02;
+						delete eEnts.assets_nonpng;
+						delete eEnts.assets_lang01;
+						delete eEnts.limg_wasm;
+						delete eEnts.limg5_wasm;
+						delete eEnts.limg6_wasm;
+						delete eEnts.uhex_wasm;
+						if (ewJob.structKey && eEnts.structures_snbt && eEnts.structures_snbt.length) {
+							earlyEntries.push([ewJob.structKey, packArchive({ structures_snbt: eEnts.structures_snbt })]);
+							earlyKeys.push(ewJob.structKey);
+							delete eEnts.structures_snbt;
+							ewJob.hasStruct = true;
+						} else if (ewJob.structKey && eEnts.structures && eEnts.structures.length && eEnts.structures_index && eEnts.structures_index.length) {
+							earlyEntries.push([ewJob.structKey, packArchive({ structures: eEnts.structures, structures_index: eEnts.structures_index })]);
+							earlyKeys.push(ewJob.structKey);
+							delete eEnts.structures;
+							delete eEnts.structures_index;
+							ewJob.hasStruct = true;
+						}
+						earlyEntries.push([ewJob.miscKey, packArchive(eEnts)]);
+						earlyKeys.push(ewJob.miscKey);
+						eEnts = null;
+						ewJob.rest = null;
+						ewJob.ppmd = null;
+						ewJob.miscPersisted = true;
+					} catch (earlyMiscErr) {}
+				}
+				if (earlyEntries.length) {
+					var hadEarlyStruct = !!ewJob.hasStruct;
+					var ePutP = (typeof ewStore.putMany === "function")
+						? Promise.resolve(ewStore.putMany(earlyEntries))
+						: Promise.all(earlyEntries.map(function (ent) { return Promise.resolve(ewStore.put(ent[0], ent[1])); }));
+					earlyEntries = null;
+					ewJob.earlyWritePromise = ePutP.then(function () {
+						if (window.__minecraftAddCacheHints) { window.__minecraftAddCacheHints(ewStore, earlyKeys); }
+						else if (window.__minecraftAddCacheHint) {
+							for (var eki = 0; eki < earlyKeys.length; eki++) { window.__minecraftAddCacheHint(ewStore, earlyKeys[eki]); }
+						}
+						if (hadEarlyStruct) { packedStructuresSnbt = null; }
+						return true;
+					}, function () {
+						return false;
+					});
+				}
+				ewJob = null;
+			}
 			wasm = null;
 			window.__minecraftServerModuleUrl = "embedded:";
 			var compile = WebAssembly.compile;
@@ -3540,9 +3661,12 @@ window.__minecraftBootMain = async function (__ctx) {
 				}
 				extraAssetParts = null;
 			}
-			if (pendingOfflineCacheWrite && (isAssetsV2 || hadSidecarUnpack) && assets) {
-				pendingOfflineCacheWrite.unpackedAssets = assets;
-				pendingOfflineCacheWrite.unpackedIndex = window.__minecraftAssetsIndex;
+			if (pendingOfflineCacheWrite && assets) {
+				window.__minecraftPendingAssetsCache = true;
+				if (isAssetsV2 || hadSidecarUnpack) {
+					pendingOfflineCacheWrite.unpackedAssets = assets;
+					pendingOfflineCacheWrite.unpackedIndex = window.__minecraftAssetsIndex;
+				}
 			}
 			window.__minecraftAssetsBinRaw = assets;
 			window.__minecraftWorkerAssetsRaw = assets;
@@ -3583,82 +3707,118 @@ window.__minecraftBootMain = async function (__ctx) {
 				notifyOfflineTitle();
 				var job = pendingOfflineCacheWrite;
 				pendingOfflineCacheWrite = null;
-				if (!job || !job.cache) { return; }
-				var cStore = job.cache, wKey = job.wasmKey, rKey = job.restKey, sKey = job.structKey;
+				if (!job || !job.cache) {
+					window.__minecraftPendingAssetsCache = false;
+					return;
+				}
+				var cStore = job.cache, wKey = job.wasmKey, mKey = job.miscKey, aKey = job.assetsKey, iKey = job.indexKey, rKey = job.restKey, sKey = job.structKey;
 				var wRef = job.wasm, rRef = job.rest, pRef = job.ppmd;
 				var uaRef = job.unpackedAssets || null, uiRef = job.unpackedIndex || null;
+				var earlyWriteP = job.earlyWritePromise || Promise.resolve(true);
+				var miscPersisted = !!job.miscPersisted;
+				var hasStruct = !!job.hasStruct;
 				job.wasm = null; job.rest = null; job.ppmd = null;
-				job.unpackedAssets = null; job.unpackedIndex = null;
-				var keepKeys = [wKey, rKey];
-				Promise.resolve().then(function () {
-					if (!wRef) { return; }
-					var buf = wRef; wRef = null;
-					return Promise.resolve(cStore.put(wKey, buf)).then(function () {
-						if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(cStore, wKey); }
-					});
-				}).catch(function () {}).then(function () {
-					if (!rRef) { pRef = null; uaRef = null; uiRef = null; return; }
-					var rawBuf = rRef; rRef = null;
-					var ppmdBuf = pRef; pRef = null;
-					var slimBuf = rawBuf;
-					var structBuf = null;
-					if (sKey || ppmdBuf || uaRef) {
+				job.unpackedAssets = null; job.unpackedIndex = null; job.earlyWritePromise = null;
+				var clearPending = function () { window.__minecraftPendingAssetsCache = false; };
+				Promise.resolve(earlyWriteP).then(function (earlyOk) {
+					if (!earlyOk && miscPersisted) {
+						wRef = null; rRef = null; pRef = null; uaRef = null; uiRef = null;
+						clearPending();
+						return;
+					}
+					var putEntries = [];
+					var putKeys = [];
+					var keepKeys = [wKey];
+					var wroteStruct = hasStruct;
+					if (wRef) {
+						putEntries.push([wKey, wRef]);
+						putKeys.push(wKey);
+						wRef = null;
+					}
+					var useSplit = false;
+					if (miscPersisted && uaRef && uiRef && mKey && aKey && iKey) {
+						var uiBytes = new TextEncoder().encode(typeof uiRef === "string" ? uiRef : JSON.stringify(uiRef));
+						putEntries.push([aKey, uaRef], [iKey, uiBytes]);
+						putKeys.push(aKey, iKey);
+						keepKeys.push(mKey, aKey, iKey);
+						if (hasStruct && sKey) { keepKeys.push(sKey); }
+						useSplit = true;
+					} else if (rRef) {
+						var rawBuf = rRef; rRef = null;
+						var ppmdBuf = pRef; pRef = null;
 						try {
 							var ents = window.__minecraftArchiveUnpack(rawBuf);
 							if (ppmdBuf && window.__minecraftMergePpmdEntries) {
 								window.__minecraftMergePpmdEntries(ents, window.__minecraftArchiveUnpack(ppmdBuf));
 							}
+							var assetsBuf = null, indexBuf = null;
 							if (uaRef && uiRef) {
-								// Replace compressed assets_v2/p-limg sources with already-unpacked assets+index so warm boots skip LIMG06/PNGP02/UHEX03 completely!
-								ents.assets = uaRef;
-								ents.index = new TextEncoder().encode(typeof uiRef === "string" ? uiRef : JSON.stringify(uiRef));
-								delete ents.index_bin;
-								delete ents.assets_pngp02;
-								delete ents.assets_nonpng;
-								delete ents.assets_lang01;
-								delete ents.limg_wasm;
-								delete ents.limg5_wasm;
-								delete ents.limg6_wasm;
-								delete ents.uhex_wasm;
+								// Store unpacked assets+index directly under separate keys so warm boots skip LIMG06/PNGP02/UHEX03 without copying ~50 MB into packArchive.
+								assetsBuf = uaRef;
+								indexBuf = new TextEncoder().encode(typeof uiRef === "string" ? uiRef : JSON.stringify(uiRef));
+								delete ents.assets; delete ents.index; delete ents.index_bin;
+								delete ents.assets_pngp02; delete ents.assets_nonpng; delete ents.assets_lang01;
+								delete ents.limg_wasm; delete ents.limg5_wasm; delete ents.limg6_wasm; delete ents.uhex_wasm;
+							} else if (ents && ents.assets && ents.assets.length && (ents.index || ents.index_bin)) {
+								assetsBuf = ents.assets;
+								indexBuf = ents.index || ents.index_bin;
+								delete ents.assets; delete ents.index; delete ents.index_bin;
 							}
 							if (sKey && ents && ents.structures_snbt && ents.structures_snbt.length) {
-								structBuf = packArchive({ structures_snbt: ents.structures_snbt });
+								putEntries.push([sKey, packArchive({ structures_snbt: ents.structures_snbt })]);
+								putKeys.push(sKey);
+								keepKeys.push(sKey);
 								delete ents.structures_snbt;
-								slimBuf = packArchive(ents);
-								keepKeys.push(sKey);
+								wroteStruct = true;
 							} else if (sKey && ents && ents.structures && ents.structures.length && ents.structures_index && ents.structures_index.length) {
-								structBuf = packArchive({ structures: ents.structures, structures_index: ents.structures_index });
-								delete ents.structures;
-								delete ents.structures_index;
-								slimBuf = packArchive(ents);
+								putEntries.push([sKey, packArchive({ structures: ents.structures, structures_index: ents.structures_index })]);
+								putKeys.push(sKey);
 								keepKeys.push(sKey);
-							} else if (ppmdBuf || uaRef) {
-								slimBuf = packArchive(ents);
+								delete ents.structures; delete ents.structures_index;
+								wroteStruct = true;
 							}
+							if (assetsBuf && indexBuf && mKey && aKey && iKey) {
+								putEntries.push([mKey, packArchive(ents)], [aKey, assetsBuf], [iKey, indexBuf]);
+								putKeys.push(mKey, aKey, iKey);
+								keepKeys.push(mKey, aKey, iKey);
+								useSplit = true;
+							} else if (rKey) {
+								var slimBuf = (ppmdBuf || uaRef || wroteStruct) ? packArchive(ents) : rawBuf;
+								putEntries.push([rKey, slimBuf]);
+								putKeys.push(rKey);
+								keepKeys.push(rKey);
+							}
+							ents = null; assetsBuf = null; indexBuf = null;
 						} catch (e) {
-							slimBuf = (ppmdBuf || uaRef) ? null : rawBuf;
-							structBuf = null;
-						}
-					}
-					rawBuf = null; ppmdBuf = null; uaRef = null; uiRef = null;
-					var pStruct = structBuf
-						? Promise.resolve(cStore.put(sKey, structBuf)).then(function () {
-							if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(cStore, sKey); }
-							packedStructuresSnbt = null;
-						})
-						: Promise.resolve();
-					structBuf = null;
-					return pStruct.then(function () {
-						var b = slimBuf; slimBuf = null;
-						if (!b) { return; }
-						return Promise.resolve(cStore.put(rKey, b)).then(function () {
-							if (window.__minecraftAddCacheHint) { window.__minecraftAddCacheHint(cStore, rKey); }
-							if (window.__minecraftPruneStore) {
-								return window.__minecraftPruneStore(cStore, keepKeys);
+							if (!ppmdBuf && !uaRef && rKey) {
+								putEntries.push([rKey, rawBuf]);
+								putKeys.push(rKey);
+								keepKeys.push(rKey);
 							}
-						});
-					});
-				}).catch(function () {});
+						}
+						rawBuf = null; ppmdBuf = null;
+					}
+					uaRef = null; uiRef = null; rRef = null; pRef = null;
+					if (!putEntries.length) {
+						clearPending();
+						return;
+					}
+					var batchP = (typeof cStore.putMany === "function")
+						? Promise.resolve(cStore.putMany(putEntries))
+						: Promise.all(putEntries.map(function (ent) { return Promise.resolve(cStore.put(ent[0], ent[1])); }));
+					putEntries = null;
+					return batchP.then(function () {
+						clearPending();
+						if (wroteStruct) { packedStructuresSnbt = null; }
+						if (window.__minecraftAddCacheHints) { window.__minecraftAddCacheHints(cStore, putKeys); }
+						else if (window.__minecraftAddCacheHint) {
+							for (var kpi = 0; kpi < putKeys.length; kpi++) { window.__minecraftAddCacheHint(cStore, putKeys[kpi]); }
+						}
+						if ((useSplit || keepKeys.length > 1) && window.__minecraftPruneStore) {
+							return window.__minecraftPruneStore(cStore, keepKeys);
+						}
+					}, clearPending);
+				}, clearPending).catch(clearPending);
 			}
 			if (shell && typeof shell.on === "function") {
 				shell.on("title", function () {

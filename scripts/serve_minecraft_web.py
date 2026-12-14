@@ -20,6 +20,7 @@ import argparse
 import concurrent.futures
 import email.utils
 import gzip
+import hashlib
 import html
 import http.client
 import http.server
@@ -474,6 +475,165 @@ def link_meta(page, kind, ident, origin, prefix):
         html.escape(prefix, quote=True).encode(), html.escape(url, quote=True).encode())
     return page.replace(b"<head>", head, 1)
 
+
+_INDEX_CACHE_LOCK = threading.Lock()
+_INDEX_CACHE = {}
+_INDEX_MAX_VARIANTS = 32
+_BROTLI_MOD = None
+_BROTLI_PROBED = False
+_ZSTD_FN = None
+_ZSTD_PROBED = False
+
+
+def _compress_index_variant(data, encoding):
+    global _BROTLI_MOD, _BROTLI_PROBED, _ZSTD_FN, _ZSTD_PROBED
+    if len(data) < 1024:
+        return None
+    if encoding == "gzip":
+        return gzip.compress(data, 6, mtime=0)
+    if encoding == "br":
+        if not _BROTLI_PROBED:
+            try:
+                import brotli as _br_mod
+                _BROTLI_MOD = _br_mod
+            except ImportError:
+                _BROTLI_MOD = None
+            _BROTLI_PROBED = True
+        if _BROTLI_MOD is not None:
+            try:
+                return _BROTLI_MOD.compress(data, quality=6)
+            except Exception:
+                return None
+        return None
+    if encoding == "zstd":
+        if not _ZSTD_PROBED:
+            _ZSTD_FN = _zstd_packer()
+            _ZSTD_PROBED = True
+        if _ZSTD_FN is not None:
+            try:
+                return _ZSTD_FN(data)
+            except Exception:
+                return None
+        return None
+    return None
+
+
+def _apply_experiments_meta(page, experiments):
+    if not experiments:
+        return page
+    def _merge_exp(m):
+        existing = [t.strip() for t in m.group(2).decode("utf-8", "replace").split(",") if t.strip()]
+        merged = list(existing)
+        for tag in experiments:
+            if tag not in merged:
+                merged.append(tag)
+        return m.group(1) + ",".join(merged).encode("ascii") + m.group(3)
+    if b'name="webcraft-experiments"' in page:
+        return re.sub(rb'(<meta\s+name="webcraft-experiments"\s+content=")([^"]*)(")', _merge_exp, page, count=1)
+    tag_el = ('<meta name="webcraft-experiments" content="%s" />\n' % ",".join(experiments)).encode("ascii")
+    return page.replace(b"</head>", tag_el + b"</head>", 1)
+
+
+def _get_cached_index(index_path):
+    st = os.stat(index_path)
+    stat_key = (st.st_mtime_ns, st.st_size)
+    with _INDEX_CACHE_LOCK:
+        cached = _INDEX_CACHE.get(index_path)
+        if cached is not None and cached["stat_key"] == stat_key:
+            return cached
+    with open(index_path, "rb") as handle:
+        raw = handle.read()
+    siblings = {}
+    for suffix, enc in ((".br", "br"), (".zst", "zstd"), (".gz", "gzip")):
+        sib = index_path + suffix
+        try:
+            sst = os.stat(sib)
+            if stat.S_ISREG(sst.st_mode) and sst.st_mtime >= st.st_mtime and sst.st_size < len(raw):
+                with open(sib, "rb") as sh:
+                    siblings[enc] = sh.read()
+        except OSError:
+            pass
+    entry = {
+        "stat_key": stat_key,
+        "mtime_ns": st.st_mtime_ns,
+        "size": st.st_size,
+        "stamp": email.utils.formatdate(st.st_mtime, usegmt=True),
+        "raw": raw,
+        "has_card_rel": b'content="minecraft-web-card.png"' in raw,
+        "siblings": siblings,
+        "variants": {},
+    }
+    with _INDEX_CACHE_LOCK:
+        _INDEX_CACHE[index_path] = entry
+    return entry
+
+
+def _get_index_variant(entry, link, origin, experiments):
+    exps_key = tuple(experiments or ())
+    if link is not None:
+        page = link_meta(entry["raw"], link.group("kind"), link.group("id"), origin, link.group("prefix"))
+        page = _apply_experiments_meta(page, exps_key)
+        return {
+            "raw": page,
+            "etag_base": hashlib.sha256(page).hexdigest()[:16],
+            "encoded": {},
+            "unmodified": False,
+            "cacheable": False,
+        }
+    origin_key = origin if entry["has_card_rel"] else None
+    vkey = (origin_key, exps_key)
+    with _INDEX_CACHE_LOCK:
+        variant = entry["variants"].get(vkey)
+        if variant is not None:
+            return variant
+    page = entry["raw"]
+    if origin_key is not None:
+        page = page.replace(b'content="minecraft-web-card.png"', b'content="%s/minecraft-web-card.png"' % origin_key.encode())
+    page = _apply_experiments_meta(page, exps_key)
+    unmodified = (page == entry["raw"])
+    encoded = dict(entry["siblings"]) if unmodified else {}
+    etag_base = ("%x-%x" % (entry["mtime_ns"], entry["size"])) if unmodified else hashlib.sha256(page).hexdigest()[:16]
+    variant = {
+        "raw": page,
+        "etag_base": etag_base,
+        "encoded": encoded,
+        "unmodified": unmodified,
+        "cacheable": True,
+    }
+    with _INDEX_CACHE_LOCK:
+        if len(entry["variants"]) >= _INDEX_MAX_VARIANTS:
+            entry["variants"].clear()
+        entry["variants"][vkey] = variant
+    return variant
+
+
+def _select_variant_body(variant, accepted):
+    raw = variant["raw"]
+    best = None
+    with _INDEX_CACHE_LOCK:
+        for enc in ("br", "zstd", "gzip"):
+            if enc in accepted and enc in variant["encoded"]:
+                blob = variant["encoded"][enc]
+                if blob is not None and len(blob) < len(raw):
+                    if best is None or len(blob) < len(best[0]):
+                        best = (blob, enc)
+    if best is not None:
+        return best
+    for enc in ("br", "gzip", "zstd"):
+        if enc not in accepted:
+            continue
+        blob = _compress_index_variant(raw, enc)
+        if blob is not None and len(blob) < len(raw):
+            if variant["cacheable"]:
+                with _INDEX_CACHE_LOCK:
+                    variant["encoded"][enc] = blob
+            return blob, enc
+        if variant["cacheable"]:
+            with _INDEX_CACHE_LOCK:
+                variant["encoded"].setdefault(enc, None)
+    return raw, None
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     origin = None
@@ -482,6 +642,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     staged_audio_tag = None
     sfx_shas = set()
     ffmpeg_path = None
+    coop_coep = None
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=WEB, **kwargs)
@@ -497,18 +658,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return "http://" + host
 
     def end_headers(self):
+        req_parts = urllib.parse.urlsplit(getattr(self, "path", "") or "")
+        req_path = req_parts.path
         has_cc = any(
             h.lower().startswith(b"cache-control:")
             for h in getattr(self, "_headers_buffer", ())
         )
         if not has_cc:
-            req_path = urllib.parse.urlsplit(getattr(self, "path", "") or "").path
-            if req_path == "/__mod_proxy" or req_path == "/shard_meta.json":
+            status = getattr(self, "_status_code", 200)
+            qs = urllib.parse.parse_qs(req_parts.query, keep_blank_values=False) if req_parts.query else {}
+            has_version_q = bool(qs.get("v"))
+            if req_path == "/__mod_proxy" or req_path.startswith("/api/"):
                 self.send_header("Cache-Control", "no-store")
-            elif req_path.startswith("/objects/") and not self.audio_spec and getattr(self, "_status_code", 200) in (200, 304):
+            elif (
+                req_path in ("/", "/index.html", "/shard_meta.json", "/webcraft-version.json", "/wasm-profiles.json")
+                or LINK.match(req_path)
+                or (req_path.startswith("/objects/") and self.audio_spec)
+            ):
+                self.send_header("Cache-Control", "no-cache")
+            elif status in (200, 304) and (req_path.startswith("/objects/") or has_version_q):
                 self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+            elif status in (200, 304):
+                self.send_header("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
             else:
                 self.send_header("Cache-Control", "no-cache")
+        if self.coop_coep:
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", self.coop_coep)
+            corp = "cross-origin" if (req_path == "/__mod_proxy" or req_path.startswith("/api/")) else "same-origin"
+            self.send_header("Cross-Origin-Resource-Policy", corp)
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
@@ -788,41 +966,37 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def share_page(self, link, head_only=False):
         index_path = os.path.join(WEB, "index.html")
         try:
-            with open(index_path, "rb") as handle:
-                page = handle.read()
+            entry = _get_cached_index(index_path)
         except OSError:
             self.send_error(404)
             return None
-        if link:
-            origin = self.public_origin()
-            page = link_meta(page, link.group("kind"), link.group("id"), origin, link.group("prefix"))
-        else:
-            if b'content="minecraft-web-card.png"' not in page and not self.experiments:
-                if self.send_encoded("/index.html", head_only=head_only):
-                    return None
-                if self.send_static_etag("/index.html", head_only=head_only):
-                    return None
-            origin = self.public_origin()
-            page = page.replace(b'content="minecraft-web-card.png"', b'content="%s/minecraft-web-card.png"' % origin.encode())
-        if self.experiments:
-            def _merge_exp(m):
-                existing = [t.strip() for t in m.group(2).decode("utf-8", "replace").split(",") if t.strip()]
-                merged = list(existing)
-                for tag in self.experiments:
-                    if tag not in merged:
-                        merged.append(tag)
-                return m.group(1) + ",".join(merged).encode("ascii") + m.group(3)
-            if b'name="webcraft-experiments"' in page:
-                page = re.sub(rb'(<meta\s+name="webcraft-experiments"\s+content=")([^"]*)(")', _merge_exp, page, count=1)
-            else:
-                tag_el = ('<meta name="webcraft-experiments" content="%s" />\n' % ",".join(self.experiments)).encode("ascii")
-                page = page.replace(b"</head>", tag_el + b"</head>", 1)
+        origin = self.public_origin() if (link or entry["has_card_rel"]) else None
+        variant = _get_index_variant(entry, link, origin, self.experiments)
+        accepted = self._accepted_encodings()
+        body, enc = _select_variant_body(variant, accepted)
+        etag = '"%s%s"' % (variant["etag_base"], ("-" + enc) if enc else "")
+        stamp = entry["stamp"]
+        inm = self.headers.get("If-None-Match")
+        if self._if_none_match(etag) or (not inm and variant["unmodified"] and self.headers.get("If-Modified-Since") == stamp):
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Last-Modified", stamp)
+            self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            return None
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(page)))
+        if enc:
+            self.send_header("Content-Encoding", enc)
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Last-Modified", stamp)
+        self.send_header("ETag", etag)
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if not head_only:
-            self.wfile.write(page)
+            self.wfile.write(body)
 
     def send_shard_meta(self, head_only=False):
         local = self.translate_path("/shard_meta.json")
@@ -837,16 +1011,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not has_native_shard:
             return False
         try:
+            st = os.stat(local)
             with open(local, "r", encoding="utf-8") as f:
                 meta = json.load(f)
             meta["brShards"] = True
             body = (json.dumps(meta, separators=(",", ":")) + "\n").encode("utf-8")
         except Exception:
             return False
+        etag = '"%x-%x-br"' % (st.st_mtime_ns, len(body))
+        stamp = email.utils.formatdate(st.st_mtime, usegmt=True)
+        inm = self.headers.get("If-None-Match")
+        if self._if_none_match(etag) or (not inm and self.headers.get("If-Modified-Since") == stamp):
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Last-Modified", stamp)
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Vary", "Accept-Encoding")
+            self.end_headers()
+            return True
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "no-cache")
         self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Last-Modified", stamp)
+        self.send_header("ETag", etag)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if not head_only:
@@ -967,6 +1155,9 @@ def main():
                         help="opt-in experiment tags to stamp into served index.html (use --list-experiments)")
     parser.add_argument("--list-experiments", action="store_true",
                         help="print available --experiment tags and exit")
+    parser.add_argument("--coop-coep", nargs="?", const="credentialless", default=None,
+                        choices=("credentialless", "require-corp"),
+                        help="send COOP (same-origin) + COEP (default: credentialless, or require-corp) to unlock SharedArrayBuffer")
     args = parser.parse_args()
     if args.list_experiments:
         print(format_experiments_help())
@@ -996,6 +1187,7 @@ def main():
     staged_audio_spec = _exp_audio_spec(staged_exps)
     Handler.staged_audio_tag = staged_audio_spec["tag"] if staged_audio_spec else None
     Handler.origin = args.origin.rstrip("/") if args.origin else None
+    Handler.coop_coep = args.coop_coep
     Handler.audio_spec = _exp_audio_spec(Handler.experiments)
     if Handler.audio_spec:
         Handler.sfx_shas = _load_sfx_shas(WEB)
@@ -1003,6 +1195,8 @@ def main():
     exp_note = ("  [EXPERIMENTS: %s]" % ", ".join(Handler.experiments)) if Handler.experiments else ""
     if Handler.audio_spec:
         exp_note += "  [LIVE-AUDIO: %s, %d SFX]" % (Handler.audio_spec["profile"], len(Handler.sfx_shas))
+    if Handler.coop_coep:
+        exp_note += "  [COOP+COEP: %s]" % Handler.coop_coep
     print("Minecraft Web on http://%s:%d/  (share links: /play/<server>)%s" % (args.bind, args.port, exp_note))
     QuietThreadingHTTPServer((args.bind, args.port), Handler).serve_forever()
     return 0

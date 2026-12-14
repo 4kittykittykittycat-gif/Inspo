@@ -23,9 +23,11 @@
     root.__minecraftPruneStore = api.prune;
     root.__minecraftHasCacheHints = api.hasHints;
     root.__minecraftAddCacheHint = api.addHint;
+    root.__minecraftAddCacheHints = api.addHints;
     root.__minecraftRemoveCacheHint = api.removeHint;
     root.__minecraftSetCacheWritesDeferred = api.setWritesDeferred;
     root.__minecraftFlushCacheWrites = api.flushDeferredWrites;
+    root.__minecraftHasPendingCacheWrites = api.hasPendingDeferredWrites;
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
@@ -80,6 +82,22 @@
     };
   }
 
+  function toStorablePayload(bytes) {
+    if (bytes === undefined || bytes === null) { return bytes; }
+    if (typeof Blob !== "undefined" && bytes instanceof Blob) { return bytes; }
+    if (bytes instanceof ArrayBuffer) { return bytes; }
+    if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView && ArrayBuffer.isView(bytes)) {
+      var isSab = typeof SharedArrayBuffer !== "undefined" && bytes.buffer instanceof SharedArrayBuffer;
+      if (!isSab && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+        return bytes.buffer;
+      }
+      var tight = new Uint8Array(bytes.byteLength);
+      tight.set(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+      return tight.buffer;
+    }
+    return bytes;
+  }
+
   function unwrapBytes(v) {
     if (v === undefined || v === null) { return null; }
     if (typeof Blob !== "undefined" && v instanceof Blob) {
@@ -91,6 +109,16 @@
   function idbBackendMulti(idb, dbName, storeName) {
     var withDb = cachedDb(idb, dbName, storeName);
     var pendingGets = null;
+    var pendingPuts = null;
+
+    function openRwTx(db) {
+      try {
+        return db.transaction(storeName, "readwrite", { durability: "relaxed" });
+      } catch (e) {
+        return db.transaction(storeName, "readwrite");
+      }
+    }
+
     function flushGets() {
       var batch = pendingGets;
       pendingGets = null;
@@ -102,8 +130,16 @@
           (function (item) {
             var r = os.get(item.key);
             r.onsuccess = function () {
-              try { Promise.resolve(unwrapBytes(r.result)).then(item.resolve, item.reject); }
-              catch (err) { item.reject(err); }
+              try {
+                var val = unwrapBytes(r.result);
+                if (val && typeof val.then === "function") {
+                  val.then(item.resolve, item.reject);
+                } else {
+                  item.resolve(val);
+                }
+              } catch (err) {
+                item.reject(err);
+              }
             };
             r.onerror = function () { item.reject(r.error); };
           })(batch[i]);
@@ -112,6 +148,74 @@
         for (var j = 0; j < batch.length; j++) { batch[j].reject(err); }
       });
     }
+
+    function flushPuts() {
+      var batch = pendingPuts;
+      pendingPuts = null;
+      if (!batch || !batch.length) { return; }
+      withDb(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = openRwTx(db);
+          var os = tx.objectStore(storeName);
+          for (var i = 0; i < batch.length; i++) {
+            os.put(batch[i].payload, batch[i].key);
+            batch[i].payload = null;
+          }
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { reject(tx.error); };
+          tx.onabort = function () { reject(tx.error || new Error("IndexedDB transaction aborted")); };
+        });
+      }).then(function () {
+        for (var j = 0; j < batch.length; j++) { batch[j].resolve(); }
+      }, function (err) {
+        for (var k = 0; k < batch.length; k++) { batch[k].reject(err); }
+      });
+    }
+
+    function putMany(entries) {
+      if (!entries || !entries.length) { return Promise.resolve(); }
+      if (pendingPuts) { flushPuts(); }
+      var prepared = new Array(entries.length);
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        var k = Array.isArray(e) ? e[0] : e.key;
+        var b = Array.isArray(e) ? e[1] : e.bytes;
+        prepared[i] = [k, toStorablePayload(b)];
+      }
+      return withDb(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = openRwTx(db);
+          var os = tx.objectStore(storeName);
+          for (var j = 0; j < prepared.length; j++) {
+            os.put(prepared[j][1], prepared[j][0]);
+            prepared[j][1] = null;
+          }
+          prepared = null;
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { reject(tx.error); };
+          tx.onabort = function () { reject(tx.error || new Error("IndexedDB transaction aborted")); };
+        });
+      });
+    }
+
+    function delMany(keys) {
+      if (!keys || !keys.length) { return Promise.resolve(); }
+      if (pendingPuts) { flushPuts(); }
+      var list = keys.slice();
+      return withDb(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = openRwTx(db);
+          var os = tx.objectStore(storeName);
+          for (var i = 0; i < list.length; i++) {
+            os.delete(list[i]);
+          }
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { reject(tx.error); };
+          tx.onabort = function () { reject(tx.error || new Error("IndexedDB transaction aborted")); };
+        });
+      });
+    }
+
     return {
       _hintKey: dbName ? (dbName + ".shards_v1") : null,
       get: function (key) {
@@ -124,17 +228,16 @@
         });
       },
       put: function (key, bytes) {
-        var payload = (typeof Blob !== "undefined") ? new Blob([bytes]) : bytes;
-        return withDb(function (db) {
-          return new Promise(function (resolve, reject) {
-            var tx = db.transaction(storeName, "readwrite");
-            tx.objectStore(storeName).put(payload, key);
-            tx.oncomplete = function () { resolve(); };
-            tx.onerror = function () { reject(tx.error); };
-            tx.onabort = function () { reject(tx.error); };
-          });
+        var payload = toStorablePayload(bytes);
+        return new Promise(function (resolve, reject) {
+          if (!pendingPuts) {
+            pendingPuts = [];
+            Promise.resolve().then(flushPuts);
+          }
+          pendingPuts.push({ key: key, payload: payload, resolve: resolve, reject: reject });
         });
       },
+      putMany: putMany,
       keys: function () {
         return withDb(function (db) {
           var tx = db.transaction(storeName, "readonly");
@@ -144,16 +247,9 @@
         });
       },
       del: function (key) {
-        return withDb(function (db) {
-          return new Promise(function (resolve, reject) {
-            var tx = db.transaction(storeName, "readwrite");
-            tx.objectStore(storeName).delete(key);
-            tx.oncomplete = function () { resolve(); };
-            tx.onerror = function () { reject(tx.error); };
-            tx.onabort = function () { reject(tx.error); };
-          });
-        });
-      }
+        return delMany([key]);
+      },
+      delMany: delMany
     };
   }
 
@@ -188,6 +284,21 @@
     writeHints(hintKey, h);
   }
 
+  function addHints(hintKey, keys) {
+    if (!hintKey || !keys || !keys.length) { return; }
+    var h = readHints(hintKey);
+    if (h === null) { return; }
+    var changed = false;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k && h[k] !== 1) {
+        h[k] = 1;
+        changed = true;
+      }
+    }
+    if (changed) { writeHints(hintKey, h); }
+  }
+
   function removeHint(hintKey, key) {
     var h = readHints(hintKey);
     if (h === null || !Object.prototype.hasOwnProperty.call(h, key)) { return; }
@@ -209,25 +320,108 @@
   var writesDeferred = false;
   var deferredPutQueue = [];
   var deferredDraining = false;
+  var deferredDrainPromise = null;
+
+  function flushHintGroups(hintsByKey) {
+    var hks = Object.keys(hintsByKey);
+    for (var i = 0; i < hks.length; i++) {
+      addHints(hks[i], hintsByKey[hks[i]]);
+    }
+  }
 
   function drainDeferredPuts() {
-    if (deferredDraining) { return; }
+    if (deferredDraining) { return deferredDrainPromise || Promise.resolve(); }
     deferredDraining = true;
-    function next() {
+    function step() {
       if (!deferredPutQueue.length) {
         deferredDraining = false;
-        return;
+        deferredDrainPromise = null;
+        return Promise.resolve();
       }
-      var item = deferredPutQueue.shift();
-      try {
-        Promise.resolve(item.store.put(item.key, item.bytes)).then(function () {
-          if (item.hintKey) { addHint(item.hintKey, item.key); }
-        }, function () {}).then(next, next);
-      } catch (e) {
-        next();
+      var batch = deferredPutQueue;
+      deferredPutQueue = [];
+      var groups = [];
+      for (var i = 0; i < batch.length; i++) {
+        var it = batch[i];
+        var grp = null;
+        for (var g = 0; g < groups.length; g++) {
+          if (groups[g].store === it.store) { grp = groups[g]; break; }
+        }
+        if (!grp) {
+          grp = { store: it.store, items: [] };
+          groups.push(grp);
+        }
+        grp.items.push(it);
       }
+      batch = null;
+
+      var gi = 0;
+      function nextGroup() {
+        if (gi >= groups.length) {
+          return step();
+        }
+        var group = groups[gi++];
+        var items = group.items;
+        group.items = null;
+        var store = group.store;
+        var entries = new Array(items.length);
+        var hintsByKey = Object.create(null);
+        for (var j = 0; j < items.length; j++) {
+          entries[j] = [items[j].key, items[j].bytes];
+          if (items[j].hintKey) {
+            if (!hintsByKey[items[j].hintKey]) { hintsByKey[items[j].hintKey] = []; }
+            hintsByKey[items[j].hintKey].push(items[j].key);
+          }
+        }
+        var fallbackPerItem = function () {
+          var okHints = Object.create(null);
+          var idx = 0;
+          function putNext() {
+            if (!items || idx >= items.length) {
+              items = null;
+              entries = null;
+              flushHintGroups(okHints);
+              return Promise.resolve();
+            }
+            var item = items[idx++];
+            var b = item.bytes;
+            item.bytes = null;
+            try {
+              return Promise.resolve(store.put(item.key, b)).then(function () {
+                if (item.hintKey) {
+                  if (!okHints[item.hintKey]) { okHints[item.hintKey] = []; }
+                  okHints[item.hintKey].push(item.key);
+                }
+              }, function () {}).then(putNext, putNext);
+            } catch (e) {
+              return putNext();
+            }
+          }
+          return putNext();
+        };
+        if (typeof store.putMany === "function") {
+          try {
+            return Promise.resolve(store.putMany(entries)).then(function () {
+              for (var m = 0; m < items.length; m++) { items[m].bytes = null; }
+              items = null;
+              entries = null;
+              flushHintGroups(hintsByKey);
+            }, function () {
+              if (items.length > 1) { return fallbackPerItem(); }
+              items[0].bytes = null;
+              items = null;
+              entries = null;
+            }).then(nextGroup, nextGroup);
+          } catch (e) {
+            return fallbackPerItem().then(nextGroup, nextGroup);
+          }
+        }
+        return fallbackPerItem().then(nextGroup, nextGroup);
+      }
+      return nextGroup();
     }
-    next();
+    deferredDrainPromise = step();
+    return deferredDrainPromise;
   }
 
   function setWritesDeferred(flag) {
@@ -240,8 +434,13 @@
   function flushDeferredWrites() {
     writesDeferred = false;
     if (deferredPutQueue.length) {
-      drainDeferredPuts();
+      return drainDeferredPuts();
     }
+    return deferredDrainPromise || Promise.resolve();
+  }
+
+  function hasPendingDeferredWrites() {
+    return deferredPutQueue.length > 0 || deferredDraining;
   }
 
   function fetchThenCache(store, key, urls, opts) {
@@ -251,12 +450,15 @@
     function downloadAndStore() {
       return fetchFirst(urls, 0, !!opts.decompress).then(function (bytes) {
         if (store) {
+          var toStore = (opts.snapshot && bytes && typeof bytes.slice === "function") ? bytes.slice() : bytes;
           if (writesDeferred) {
-            deferredPutQueue.push({ store: store, key: key, bytes: bytes, hintKey: hintKey });
+            deferredPutQueue.push({ store: store, key: key, bytes: toStore, hintKey: hintKey });
           } else {
             var doPut = function () {
+              var payload = toStore;
+              toStore = null;
               try {
-                Promise.resolve(store.put(key, bytes)).then(function () {
+                Promise.resolve(store.put(key, payload)).then(function () {
                   if (hintKey) { addHint(hintKey, key); }
                 }, function () {});
               } catch (e) {}
@@ -308,14 +510,22 @@
   }
 
   function prune(store, keep) {
-    if (!store || !store.keys || !store.del) { return Promise.resolve(); }
+    if (!store || !store.keys || (!store.del && !store.delMany)) { return Promise.resolve(); }
     var set = {};
     for (var i = 0; i < keep.length; i++) { set[keep[i]] = true; }
     if (store._hintKey) { pruneHints(store._hintKey, set); }
     return Promise.resolve(store.keys()).then(function (ks) {
-      var dels = [];
+      var toDel = [];
       for (var j = 0; j < ks.length; j++) {
-        if (!set[ks[j]]) { dels.push(store.del(ks[j])); }
+        if (!set[ks[j]]) { toDel.push(ks[j]); }
+      }
+      if (!toDel.length) { return; }
+      if (typeof store.delMany === "function") {
+        return store.delMany(toDel);
+      }
+      var dels = [];
+      for (var k = 0; k < toDel.length; k++) {
+        dels.push(store.del(toDel[k]));
       }
       return Promise.all(dels);
     }).catch(function () {});
@@ -335,6 +545,10 @@
     if (store && store._hintKey) { addHint(store._hintKey, key); }
   }
 
+  function storeAddHints(store, keys) {
+    if (store && store._hintKey) { addHints(store._hintKey, keys); }
+  }
+
   function storeRemoveHint(store, key) {
     if (store && store._hintKey) { removeHint(store._hintKey, key); }
   }
@@ -345,8 +559,10 @@
     prune: prune,
     hasHints: storeHasHints,
     addHint: storeAddHint,
+    addHints: storeAddHints,
     removeHint: storeRemoveHint,
     setWritesDeferred: setWritesDeferred,
-    flushDeferredWrites: flushDeferredWrites
+    flushDeferredWrites: flushDeferredWrites,
+    hasPendingDeferredWrites: hasPendingDeferredWrites
   };
 });
