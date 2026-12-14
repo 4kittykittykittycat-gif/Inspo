@@ -39,3 +39,19 @@ For gameplay runs, add `--gameplay-first` to the corpus command. It keeps every 
 Use `--play` to extend the inventory check. The player travels to new terrain, waits for the server to load the chunk, prepares a platform in the temporary world and uses mouse input to place, use and break a block. When the item has no matching block ID, the placement check uses oak planks. Inspect the screenshots and `blockScreen` for container behavior. For packs registering modded biomes, compare `checkedBiome` and `biomeMatches` with the registry samples. A vanilla biome at the sampled location leaves modded biome generation unverified.
 
 The browser check uses a fresh temporary profile, installs the requested JARs in local browser storage, creates a world and checks that the player remains in it. The JSON report records active Java reports, server data packs, dropped mixins, console errors and timings. Inspect the log and screenshots for each failure. A clean start cannot establish that every recipe, input, shader, menu or interaction works.
+
+## Compare translator builds
+
+Stage both sites with the same settings and keep the old site intact. With JDK 25 and Node 22 or newer, run
+
+```sh
+node scripts/mod_engine/bench_translator.mjs \
+  --against build/old-site/minecraft-web-jvm-translator.js \
+  --translator build/new-site/minecraft-web-jvm-translator.js \
+  --slugs natures-compass,waystones,biomes-o-plenty \
+  --rounds 6 --out build/translator-comparison.json
+```
+
+The runner alternates the order of the two variants, starts a fresh Node process for each sample and checks every workload result against Java. It records wall and CPU times in milliseconds and post-GC memory deltas in bytes. The JSON includes raw samples, medians, archive checksums and translator digests. Omit both paths for a single measurement of the working tree. Omit `--slugs` to run without a corpus. The archive workloads check the lock, plan both sides and parse the primary JARs without running mod code.
+
+Use the compressed files from staging for release sizes. Node's compressor versions can produce slightly different sizes. Measure real browser loads and gameplay separately. These measurements isolate runtime installation, virtual calls, lambdas, collections, buffers and class parsing. They cannot establish a change in frame rate or mod compatibility.

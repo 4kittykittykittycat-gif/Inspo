@@ -21,7 +21,7 @@ The campaign report reads the checked-in reviews, keeps a history for each of th
 
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
-At 36 completed single-target runs, local-1 had 33 world entries, 30 partial results and six failures. The two reviewed configurations covered ten more targets. The best single distribution still had **3 of 500 verified**, leaving 492 to reach the threshold. These numbers change as new evidence arrives.
+At 40 completed single-target runs, local-1 had 37 world entries, 34 partial results and six failures. The two reviewed configurations covered ten more targets. The best single distribution still had **3 of 500 verified**, leaving 492 to reach the threshold. These numbers change as new evidence arrives.
 
 For a single build, supply `--build LABEL --live DIRECTORY` to read individual target reports. Keep build labels unique and use the same corpus, URL, test mode and inputs for a resumed run. Smoke success counts as partial. The report checks both loaders for completed pre-launch, common and side-specific entrypoints. Only class definitions traced to the owning archive count. The original local-1 run recorded definitions by caller, so its class counts are diagnostic only. Older reports lack some of these fields and leave those stages untested.
 
@@ -145,7 +145,7 @@ Previously over-budget methods now start the clock on entry and check every 64 b
 
 All 86 translator cases passed, as did patch composition, WebGPU, 13 SIMD kernels and the class-pack runtime suite. Both complete JDK comparisons matched 4,426 of 4,427 with the same documented deviation. The new staged JS and release metadata were verified over loopback. Engine Wasm, table and class pack match the initial engine byte for byte.
 
-After compatibility work, optimize the translator for transfer size, startup time, memory and execution speed. Compare identical inputs and compression settings. Recheck both Java paths and gameplay before accepting gains. The original staged translator was 3,227,554 bytes minified, 854,333 gzip, 833,058 Brotli at quality 4 and 700,261 Zstandard.
+The [comparison runner](../scripts/mod_engine/README.md#compare-translator-builds) checks four Java workloads and times installation, execution, planning, decompression and parsing. A control run used the same original minified translator twice in alternating order. All four checksums matched on every call. Both sides processed the same 747 classes and 5,687 methods. Recheck both Java paths and gameplay before accepting gains. The original staged translator was 3,227,554 bytes minified, 854,333 gzip, 833,058 Brotli at quality 4 and 700,261 Zstandard.
 
 ## Integration
 
