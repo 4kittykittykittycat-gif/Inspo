@@ -164,6 +164,8 @@ public final class Web263MeshOffload {
    private static final int EX_SEED = 2;
 
    private static final int MAX_PAD = 2;
+   // 0xffff also marks unresolved entries in a section palette.
+   private static final int MAX_WIRE_STATES = 0xffff;
    private static final int JOB_HEADER = 64;
    private static final int JOB_STATES = JOB_HEADER;
    private static final int JOB_CAPACITY = JOB_HEADER + (16 + 2 * MAX_PAD) * (16 + 2 * MAX_PAD) * (16 + 2 * MAX_PAD) * 3 + 4096 * 56;
@@ -1582,23 +1584,28 @@ public final class Web263MeshOffload {
       }
    }
 
-   private static void reset(final SectionCompiler compiler, final Bridge b) {
-      epochCompiler = compiler;
-      epoch++;
-      int states = Block.BLOCK_STATE_REGISTRY.size();
-      if (states > 65535) {
-         throw new IllegalStateException("too many block states for 16-bit snapshot ids: " + states);
-      }
-
+   private static int resetStateTables(final int registrySize) {
+      // State ids also index shader tags. Keep them unchanged. The extra slot
+      // is local to the eligibility scan. Either a center or a halo hit forces
+      // this job through the synchronous compiler before any job is posted.
+      int states = Math.min(registrySize, MAX_WIRE_STATES);
       known = new byte[states];
-      stateNeed = new int[states];
-      stateBits = new byte[states];
+      stateNeed = new int[states + 1];
+      stateNeed[states] = NEED_NEVER | NEED_NEVER_NEIGHBOUR;
+      stateBits = new byte[states + 1];
       stateExtra = new byte[states];
       stateOccludes = new byte[states];
       stateUnculled = new byte[states];
       stateTints = new BlockTintSource[states][];
       stateFluidTint = new BlockTintSource[states];
       stateTint2dMask = new byte[states];
+      return states;
+   }
+
+   private static void reset(final SectionCompiler compiler, final Bridge b) {
+      epochCompiler = compiler;
+      epoch++;
+      int states = resetStateTables(Block.BLOCK_STATE_REGISTRY.size());
       java.util.Arrays.fill(stencilColBiome, null);
       java.util.Arrays.fill(col2dBiome, null);
       java.util.Arrays.fill(tint2dSlotSource, null);
@@ -1636,6 +1643,9 @@ public final class Web263MeshOffload {
       b.note(NOTE_HELLO, PROTOCOL, 16 + 2 * MAX_PAD);
       airId = -1;
       airId = idOf(Blocks.AIR.defaultBlockState(), compiler);
+      if (airId == states) {
+         throw new IllegalStateException("air outside mesh worker state table");
+      }
    }
 
    private static void beginDefinitions() {
@@ -1658,6 +1668,9 @@ public final class Web263MeshOffload {
          s.web263Id = id;
       }
 
+      if (id >= known.length) {
+         return known.length;
+      }
       if (known[id] == 0) {
          known[id] = 1;
          define(s, id, compiler);
@@ -1683,6 +1696,10 @@ public final class Web263MeshOffload {
       BlockTintSource fluidTint = null;
       Block block = s.getBlock();
       int blockId = BuiltInRegistries.BLOCK.getId(block);
+      if (blockId > 0xffff) {
+         stateNeed[id] = NEED_NEVER | NEED_NEVER_NEIGHBOUR;
+         return;
+      }
       float shade = 1.0F;
       int sturdy = 0;
       int emission = 0;

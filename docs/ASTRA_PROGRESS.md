@@ -155,6 +155,15 @@ Local-32 loaded nine building mods on site 8, registering 2,960 blocks and 2,966
 
 This pack also reached 94,579 block states. The existing worker failed at reset and all sections went through the local compiler. Keep that finding separate from the recipe conflict. The next build tests how to preserve the wire format and worker eligibility on large registries.
 
+Site 14 now keeps direct state IDs from 0 to 65,534 and reserves 65,535 for unresolved palette entries. A state outside the wire range or a block ID wider than its field makes that section ineligible, including a wide state in the neighboring cells. No remapping, changes to worker messages or changes to shader tag indexes. JDK 25 checked seven registry sizes, two consecutive resets, the last usable ID and wide IDs up to the signed integer maximum. The linked build completed.
+
+```sh
+mkdir -p build/mesh-state-check
+CP="$PWD/build/client-26.3-patched.jar:$GAME_LIBS/*"
+javac -proc:none -d build/mesh-state-check -cp "$CP" scripts/mod_engine/probe/MeshStateCheck.java
+(cd build/mesh-state-check && java -Xmx1600m -cp ".:$CP" MeshStateCheck)
+```
+
 The driver can now acquire a crafting table from the game, fill all nine cells from main inventory, check individual placement costs and test changes to existing blocks across a rejoin. Failed previews stop that craft and leave the pack failed, even when controls can safely proceed to the next recipe. On local-33 a static title screen exhausted both compositor streams. A direct screenshot can now provide a fresh image after both attempts close. The driver records the number of direct captures. All 54 Node tests and three Python archive tests passed.
 
 ### Configuration across a page reload
@@ -198,3 +207,5 @@ Reviewed NEON through ddcf221 including its second round of server, mesh and gen
 Both branches touch WebSaves.java. Preserve NEON’s lazy restore and apply the logicalPath mapping in RestoreSession.accept after decoding the piece key. Start the opening timer and its initial progress timestamps on the first event-loop turn. Preserve NEON’s timeout for a genuine stall after progress.
 
 Reviewed NEON again through de264dd. The pipelined database requests still feed RestoreSession.accept. Preserve the new batching and the inbox pacing changes when testing with packs.
+
+Both branches modify Web263MeshOffload.java. Keep NEON’s scheduling and buffer changes. The state table limit belongs in reset, idOf and define, which still share their original logic through de264dd. The protocol and worker are unchanged.

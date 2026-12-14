@@ -16,7 +16,8 @@
         "Fixed crashes when Java mods wrap constructors that take arguments",
         "Fixed mods losing game folder NBT settings after a page reload",
         "Fixed slow mod startup triggering a false save storage timeout",
-        "Restored session hooks for privacy mods while keeping browser telemetry disabled"
+        "Restored session hooks for privacy mods while keeping browser telemetry disabled",
+        "Kept terrain mesh workers running in packs with over 65,535 block states"
       ]
     },
     {
