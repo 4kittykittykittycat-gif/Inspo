@@ -49,6 +49,36 @@ For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredi
 ]
 ```
 
+For a 3×3 grid set `table` to true. The driver builds a station, opens it with a right click and moves the ingredients from the main inventory. Set `place` to true to place one crafted block in survival, check both copies of the block and its cost, and break it in creative. For a stateful block, add `"toggle":{"property":"open","before":"false","after":"true"}` to require two right clicks with the expected server transitions. A conflicting preview fails the run. With an empty cursor the driver closes the menu, verifies the count stayed unchanged and continues testing the remaining recipes.
+
+Read standard shaped and shapeless recipes directly from the locked archives with `probe/recipe_cases.py`. Specify the slug, recipe ID and one of `craft`, `place`, `open` or `eat`. Each case checks the primary JAR digest. Use a manual grid and a known valid ingredient for a tag or alternative. Select a control item for the initial inventory check.
+
+```sh
+python3 scripts/mod_engine/probe/recipe_cases.py --out build/builders-unique.json \
+ --case macaws-paths-and-pavings mcwpaths:oak_planks_path place \
+ --case macaws-roofs mcwroofs:oak_roof place \
+ --case macaws-bridges mcwbridges:oak_log_bridge_middle place \
+ --case macaws-fences-and-walls mcwfences:oak_horse_fence place \
+ --case macaws-holidays mcwholidays:blue_candy_cane_block place \
+ --case moar-concrete moarconcrete:blue_concrete_bricks place \
+ --case macaws-furniture mcwfurnitures:oak_stool_chair place \
+ --case macaws-stairs mcwstairs:oak_loft_stairs place \
+ --case macaws-lights-and-lamps mcwlights:oak_tiki_torch place
+node scripts/mod_engine/live_check.mjs --url "$url" --out build/builders --build builders-1 --name builders \
+  --slugs macaws-paths-and-pavings,macaws-roofs,macaws-bridges,macaws-fences-and-walls,macaws-holidays,moar-concrete,macaws-furniture,macaws-stairs,macaws-lights-and-lamps \
+  --frame-capture --item minecraft:stick --recipes build/builders-unique.json
+python3 scripts/mod_engine/probe/recipe_cases_test.py
+```
+
+For a sequence of right clicks on a single position, save the following array and pass `--uses FILE`. The first click targets the floor. Subsequent clicks target the block above it. The driver equips each input, checks the server before and after use, waits for the expected client block and looks for a rendered section. Inspect the screenshots for the actual block appearance. The default cost is one item. Set `consume` to false for an item that should remain in the inventory. Set `reload` to true to repeat the block checks after Save and Quit and rejoining.
+
+```json
+[
+  {"item":"minecraft:oak_slab","block":"minecraft:oak_slab","state":{"type":"bottom"}},
+  {"item":"minecraft:snow","block":"snowrealmagic:slab","reload":true}
+]
+```
+
 Build the optional read-only Fabric observer with the same client, flattened library directory, loader and Fabric API used to prepare the engine. This adds a test archive outside the corpus. Its digest is recorded in the report. It listens for new chunks, valid structure starts and overworld ticks. It never requests a chunk or changes a block.
 
 ```sh

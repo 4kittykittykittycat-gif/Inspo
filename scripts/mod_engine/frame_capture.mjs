@@ -1,7 +1,7 @@
 // In headless Chromium the screenshot command can stall even while frames
 // continue to arrive. Ask the compositor for a fresh frame without changing
 // WebGL options, touching the game canvas or keeping a video stream running.
-export function frameCapture(send,timeout=45000,retries=1) {
+export function frameCapture(send,timeout=45000,retries=1,screenshot) {
     let accept = null;
     const frame = params => {
         const handle = accept;
@@ -16,7 +16,13 @@ export function frameCapture(send,timeout=45000,retries=1) {
             } catch (err) {
                 // A newly joined world's first stream can stall while the
                 // next stream delivers immediately. Never reuse a stale frame.
-                if (err !== stalled || i >= retries) throw err;
+                if (err !== stalled) throw err;
+                if (i >= retries) {
+                    // A static screen may not issue a second compositor
+                    // update. Request a fresh image after stopping the stream.
+                    if (screenshot) return screenshot();
+                    throw err;
+                }
             }
         }
     }

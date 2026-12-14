@@ -149,6 +149,14 @@ On the original sweep Snow! Real Magic! reached a world with Kiwi but one inject
 
 Site 9 passed the compiled method check but failed the same check on the class pack. The original `local` rule selects desktop bytecode, including the service calls. Discard that build. The new `local-port` rule selects the browser implementation while retaining the same dispatch permissions. Site 12 passed the [packaged method check](../scripts/mod_engine/README.md#check-a-local-method-in-the-class-pack), including the woven dispatch, plus the runtime and constructor checks. The table and all 28,557 woven files matched the previous link inputs byte for byte. Live verification is pending.
 
+### Building packs
+
+Local-32 loaded nine building mods on site 8, registering 2,960 blocks and 2,966 items. The survival crafting table yielded three oak paths, two roofs, four bridge sections, three horse fences and eight candy cane blocks. In each case the player took the output, placed one, checked the server count, then broke it in creative. The sixth preview showed four vanilla blue concrete stairs. The original game and Moar Concrete archives declare the same six blue concrete positions with different output namespaces. No modded stairs were crafted. The run stays failed. The remaining three cases were unreached. Repeat with the distinct brick recipe in [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md#feature-checks).
+
+This pack also reached 94,579 block states. The existing worker failed at reset and all sections went through the local compiler. Keep that finding separate from the recipe conflict. The next build tests how to preserve the wire format and worker eligibility on large registries.
+
+The driver can now acquire a crafting table from the game, fill all nine cells from main inventory, check individual placement costs and test changes to existing blocks across a rejoin. Failed previews stop that craft and leave the pack failed, even when controls can safely proceed to the next recipe. On local-33 a static title screen exhausted both compositor streams. A direct screenshot can now provide a fresh image after both attempts close. The driver records the number of direct captures. All 54 Node tests and three Python archive tests passed.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.

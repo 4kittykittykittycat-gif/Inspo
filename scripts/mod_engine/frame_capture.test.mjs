@@ -49,3 +49,16 @@ test("a retry starts a fresh stream and still requires a newer frame",async()=>{
     assert.equal(starts,2);
     assert.equal(stops,2);
 });
+
+test("a static screen uses a fresh direct capture only after closing both streams",async()=>{
+    const events = [];
+    const capture = frameCapture(async name=>events.push(name),5,1,async()=>{
+        events.push("direct");
+        return {data:"new image"};
+    });
+    assert.deepEqual(await capture.capture(),{data:"new image"});
+    assert.deepEqual(events,["Page.startScreencast","Page.stopScreencast",
+        "Page.startScreencast","Page.stopScreencast","direct"]);
+    await assert.rejects(frameCapture(async()=>{},5,0,async()=>{throw Error("direct failed");}).capture(),
+        /direct failed/);
+});

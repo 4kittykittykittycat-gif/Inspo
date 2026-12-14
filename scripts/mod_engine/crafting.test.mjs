@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readRecipes,clickPlan} from "./crafting.mjs";
+import {readRecipes,clickPlan,craftRecipes} from "./crafting.mjs";
+import {openWorkbench,useCraftedBlock} from "./workbench.mjs";
 
 test("crafting uses the actual hotbar and preserves shaped ingredient positions", () => {
     const example = {grid:["test:bean",null,"test:fruit"],output:"test:pie"};
@@ -14,4 +15,73 @@ test("crafting uses the actual hotbar and preserves shaped ingredient positions"
     assert.throws(() => clickPlan({slots},recipe.grid),/empty/);
     for (const grid of [[null],[],["test:pie"],["test:bean 20"],[...example.grid,null,null]])
         assert.throws(() => readRecipes([{...example,grid}]));
+});
+
+test("a 3x3 station uses main inventory slots for all nine ingredients",()=>{
+    const grid = Array(9).fill("test:material");
+    const request = {grid,output:"test:tile",table:true,place:true};
+    const [recipe] = readRecipes([request]);
+    const slots = Array.from({length:10},(_,index)=>({player:false,index,point:[index,0]}));
+    for (let i=0;i<9;i++) slots.push({player:true,slot:i+9,point:[i,1],stack:{id:grid[i],count:1}});
+    const moves = clickPlan({slots},recipe.grid,true);
+    assert.equal(moves.length,9);
+    assert.deepEqual(moves.at(-1),[[8,1],[9,0]]);
+    assert.throws(()=>clickPlan({slots},recipe.grid),/does not fit/);
+    slots.at(-1).stack.count=2;
+    assert.throws(()=>clickPlan({slots},recipe.grid,true),/Missing ingredient/);
+    const toggle = {property:"open",before:"false",after:"true"};
+    assert.deepEqual(readRecipes([{...request,toggle}])[0].toggle,toggle);
+    for (const extra of [{table:false},{output:"test:material"},{eat:true},{toggle:{...toggle,after:"false"}},
+        {place:false,toggle},{grid:[...grid,null]},{toggle:{...toggle,property:"open] "}}, {typo:true}])
+        assert.throws(()=>readRecipes([{...request,...extra}]),/Invalid/);
+});
+
+test("conflicting previews are never taken or credited, and later recipes still run",async t=>{
+    t.mock.timers.enable({apis:["Date"]});
+    const inputs = readRecipes(["test:slab","test:tile"].map(output=>({grid:["test:brick"],output})));
+    const observations=[], clicks=[], keys=[];
+    const snapshots=[];
+    for (const recipe of inputs) {
+        const slots = [0,1,2,3,4].map(index=>({index,point:[index,0],player:false}));
+        slots.push({index:5,player:true,slot:1,point:[5,1],stack:{id:"test:brick",count:1}},
+            {index:6,player:true,slot:9,point:[6,1]});
+        snapshots.push({slots});
+        const stack = {id:recipe.output==="test:slab" ? "other:slab" : recipe.output,count:1};
+        snapshots.push({slots:[{...slots[0],stack},...slots.slice(1)]});
+        if (stack.id===recipe.output) snapshots.push({slots:[{...slots[6],stack}]});
+    }
+    const counts = [0,0,0,1];
+    const driver = {ev:async()=>snapshots.shift(), chat:async()=>{}, ask:async()=>true,
+        count:async()=>counts.shift(),key:async k=>keys.push(k), click:async(...p)=>clicks.push(p),
+        move:async()=>{},shot:async()=>{},waitEv:async()=>true,sleep:async()=>t.mock.timers.tick(16000)};
+    await assert.rejects(craftRecipes(driver,inputs,observations),/test:slab, got 1 other:slab/);
+    assert.deepEqual(keys,["e","Escape","e","Escape"]);
+    assert.equal(clicks.filter(([x])=>x===0).length,1);
+    assert.equal(observations[0].after,0);
+    assert.equal(observations[1].after,1);
+});
+
+test("crafted placement requires server consumption, changed state, and removal without granting a block",async()=>{
+    const station = {position:[1,220,-1],test:[1,220,0],station:[1,220,-2]};
+    const simulate = async (remaining=2,reject=()=>false,screen="CraftingScreen")=>{
+        const commands=[],actions=[];
+        const driver = {
+            chat:async cmd=>commands.push(cmd),key:async()=>{},sleep:async()=>{},shot:async()=>{},
+            ev:async()=>({name:screen}),press:async key=>actions.push(key),
+            waitEv:async()=>true,ask:async test=>!reject(test)
+        };
+        const report = {output:"test:door",outputSlot:5,after:3,
+            toggle:{property:"open",before:"false",after:"true"}};
+        await openWorkbench(driver,station,report);
+        await useCraftedBlock(driver,station,report,1,async()=>remaining);
+        assert.deepEqual(actions,["right","right","right","right","left"]);
+        assert.equal(report.removed,true);
+        assert.ok(commands.every(s=>/^\/(tp|gamemode) /.test(s)));
+    };
+    await simulate();
+    await assert.rejects(simulate(3),/consume/);
+    await assert.rejects(simulate(2,s=>s.includes("[open=true]")),/toggle/);
+    await assert.rejects(simulate(2,undefined,"InventoryScreen"),/Unexpected table/);
+    let removed=0;
+    await assert.rejects(simulate(2,s=>s.endsWith("minecraft:air") && ++removed===2),/did not remove/);
 });

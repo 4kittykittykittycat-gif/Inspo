@@ -1,26 +1,40 @@
 import {screenProbe} from "./screen_probe.mjs";
+import {prepareWorkbench,openWorkbench,useCraftedBlock} from "./workbench.mjs";
+import {FeatureFailure} from "./feature_checks.mjs";
 
 export function readRecipes(data) {
     const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
     if (!Array.isArray(data) || !data.length) throw Error("Expected a list of crafting tests");
-    return data.map(({grid,output,count=1,eat=false}) => {
+    const safe = s => typeof s === "string" && /^[a-z0-9_]+$/.test(s);
+    return data.map(recipe => {
+        const {grid,output,count=1,eat=false,table=false,place=false,toggle} = recipe;
         if (!id(output) || !Number.isInteger(count) || count <= 0 || count > 99 || typeof eat !== "boolean" ||
-            !Array.isArray(grid) || grid.length < 1 || grid.length > 4 || !grid.some(id) ||
-            !grid.every(i => i === null || id(i) && i !== output)) throw Error("Invalid 2x2 crafting test for " + output);
-        return {grid,output,count,eat};
+            typeof table !== "boolean" || typeof place !== "boolean" || (place && (!table || eat)) ||
+            Object.keys(recipe).some(k=>!["grid","output","count","eat","table","place","toggle"].includes(k)) ||
+            !Array.isArray(grid) || grid.length < 1 || grid.length > (table ? 9 : 4) || !grid.some(id) ||
+            !grid.every(i => i === null || id(i) && i !== output)) throw Error("Invalid crafting test for " + output);
+        if (toggle !== undefined && (!place || !toggle || !safe(toggle.property) || !safe(toggle.before) ||
+            !safe(toggle.after) || toggle.before===toggle.after || Object.keys(toggle).length!==3))
+            throw Error("Invalid block toggle for " + output);
+        return {grid,output,count,eat,...(table ? {table,place,toggle} : {})};
     });
 }
 
-export function clickPlan(menu, grid) {
+export function clickPlan(menu, grid, table=false) {
     if (menu.carried) throw Error("Cursor already occupied");
     const empty = index => menu.slots.find(s => !s.player && s.index === index && !s.stack);
-    if (!empty(0) || ![1,2,3,4].every(empty)) throw Error("Expected an empty 2x2 player crafting menu");
+    const size = table ? 9 : 4;
+    for (let i=0;i<=size;i++) {
+        if (!empty(i)) throw Error("Expected an empty crafting grid and result");
+    }
+    if (grid.length>size) throw Error("Grid does not fit menu");
     const moves = [];
     for (const [i,ingredient] of grid.entries()) {
         if (!ingredient) continue;
-        const from = menu.slots.find(s => s.player && s.slot === i+1);
+        const slot = table ? i+9 : i+1;
+        const from = menu.slots.find(s => s.player && s.slot === slot);
         if (from?.stack?.id !== ingredient || from.stack.count !== 1)
-            throw Error("Missing ingredient " + ingredient + " from hotbar slot " + (i+1));
+            throw Error("Missing ingredient " + ingredient + " from inventory slot " + slot);
         moves.push([from.point,empty(i+1).point]);
     }
     return moves;
@@ -29,24 +43,36 @@ export function clickPlan(menu, grid) {
 export async function craftRecipes(driver,recipes,observations) {
     const {ev,chat,ask,count,key,click,move,shot,waitEv,sleep,screen,inWorld} = driver;
     const menu = () => ev(`(${screenProbe})("slots")`);
+    let station;
     for (const recipe of recipes) {
-        const {grid,output,eat} = recipe;
+        const {grid,output,eat,table,place} = recipe;
         const report = {...recipe};
         observations.push(report);
         const sequence = observations.length;
         const total = () => count("entity @s container.* " + output);
-        report.before = await total();
+        if (table) {
+            station ||= await prepareWorkbench(driver,report);
+            // Keep a free hand for opening the station and interacting with
+            // the finished block. Supply no output items in setup.
+            await chat("/item replace entity @s hotbar.8 with minecraft:air");
+            if (eat || place) await chat("/item replace entity @s hotbar.5 with minecraft:air");
+        }
         for (const [i,id] of grid.entries()) {
             if (!id) continue;
-            await chat("/item replace entity @s hotbar." + (i+1) + " with " + id);
-            if (!await ask("items entity @s hotbar." + (i+1) + " " + id))
+            const slot = table ? "inventory."+i : "hotbar."+(i+1);
+            await chat("/item replace entity @s " + slot + " with " + id);
+            if (!await ask("items entity @s " + slot + " " + id))
                 throw Error("Missing server ingredient " + id);
         }
-        await key("e","KeyE",69);
-        await waitEv(`/InventoryScreen/.test(${screen} || "")`,15000,"survival inventory");
+        report.before = await total();
+        if (table) await openWorkbench(driver,station,report);
+        else {
+            await key("e","KeyE",69);
+            await waitEv(`/InventoryScreen/.test(${screen} || "")`,15000,"survival inventory");
+        }
         await sleep(600);
         const start = await menu();
-        for (const [from,to] of clickPlan(start,grid)) {
+        for (const [from,to] of clickPlan(start,grid,table)) {
             await click(...from);
             await click(...to);
         }
@@ -64,10 +90,23 @@ export async function craftRecipes(driver,recipes,observations) {
             await sleep(500);
         }
         await shot("recipe-" + sequence);
-        if (prepared.carried || result?.stack?.id !== output || result.stack.count !== recipe.count)
-            throw Error("Wrong crafting result for " + output);
-        const dest = prepared.slots.find(s => s.player && !s.stack && (eat ? s.slot === 5 : s.slot >= 9 && s.slot < 36));
+        if (prepared.carried) throw Error("Cursor occupied after filling the grid for " + output);
+        if (result?.stack?.id !== output || result.stack.count !== recipe.count) {
+            // Two installed recipes can have the same pattern. Never claim or
+            // take the other output. Closing the empty-cursor menu returns the
+            // ingredients, leaving the next recipe an independent test.
+            report.error = "Expected " + recipe.count + " " + output + ", got " +
+                (result?.stack ? result.stack.count + " " + result.stack.id : "no result");
+            await key("Escape","Escape",27);
+            await waitEv(inWorld,15000,"return without crafting");
+            report.after = await total();
+            if (report.after !== report.before) throw Error("Unexpected inventory change for " + output);
+            continue;
+        }
+        const dest = prepared.slots.find(s => s.player && !s.stack &&
+            (eat || place ? s.slot === 5 : s.slot >= (table ? 18 : 9) && s.slot < 36));
         if (!dest) throw Error("No free destination for " + output);
+        report.outputSlot = dest.slot;
         await click(...result.point);
         await click(...dest.point);
         await sleep(500);
@@ -80,6 +119,7 @@ export async function craftRecipes(driver,recipes,observations) {
         await waitEv(inWorld,15000,"return from crafting");
         report.after = await total();
         if (report.after !== report.before + recipe.count) throw Error("Server count did not increase for " + output);
+        if (place) await useCraftedBlock(driver,station,report,sequence,total);
         if (eat) {
             await key("6","Digit6",54);
             await waitEv(`EaglerMods.getState().player.mainHand === ${JSON.stringify(output)}`,15000,"holding crafted food");
@@ -90,6 +130,8 @@ export async function craftRecipes(driver,recipes,observations) {
             await key("1","Digit1",49);
         }
     }
+    const failed = observations.filter(r=>r.error);
+    if (failed.length) throw new FeatureFailure(failed.map(r=>r.error).join(", "));
 }
 
 // Start in survival, facing away from usable blocks. The first click after
