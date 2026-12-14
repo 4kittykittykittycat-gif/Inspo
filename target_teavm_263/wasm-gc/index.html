@@ -943,17 +943,47 @@
 						}
 					}
 					async function loadAssetsV2(meta) {
+						var extraIdxKey = "av2-xidx:" + meta.indexSha256;
+						var extraBinKey = "av2-xbin:" + meta.assetsSha256;
 						if (store && (!window.__minecraftHasCacheHints || window.__minecraftHasCacheHints(store, [meta.indexSha256, meta.assetsSha256]))) {
 							try {
-								var cPair = await Promise.all([
+								var hasExtraHint = !!(window.__minecraftHasCacheHints && window.__minecraftHasCacheHints(store, [extraIdxKey, extraBinKey]));
+								var fetchExtra = !window.__minecraftHasCacheHints || hasExtraHint;
+								var cReqs = [
 									Promise.resolve(store.get(meta.indexSha256)).catch(function () { return null; }),
 									Promise.resolve(store.get(meta.assetsSha256)).catch(function () { return null; })
-								]);
+								];
+								if (fetchExtra) {
+									cReqs.push(
+										Promise.resolve(store.get(extraIdxKey)).catch(function () { return null; }),
+										Promise.resolve(store.get(extraBinKey)).catch(function () { return null; })
+									);
+								}
+								var cPair = await Promise.all(cReqs);
+								cReqs = null;
 								if (cPair[0] && cPair[0].length && cPair[1] && cPair[1].length) {
 									var pIdx = null;
 									try { pIdx = buildParsedAssetsIndex(td.decode(cPair[0])); } catch (e) { pIdx = null; }
-									if (pIdx) { try { predecodePanorama(pIdx, cPair[1]); } catch (e) {} }
-									return { indexBytes: cPair[0], assetsBytes: cPair[1], parsedIndex: pIdx };
+									var cachedExtraIdx = null, cachedExtraAssets = null;
+									if (cPair.length >= 4 && cPair[2] && cPair[2].length && cPair[3] && cPair[3].length) {
+										try { cachedExtraIdx = JSON.parse(td.decode(cPair[2])); } catch (e) { cachedExtraIdx = null; }
+										if (cachedExtraIdx) { cachedExtraAssets = cPair[3]; }
+									} else if (hasExtraHint && window.__minecraftRemoveCacheHint) {
+										if (cPair.length >= 3 && !cPair[2]) { window.__minecraftRemoveCacheHint(store, extraIdxKey); }
+										if (cPair.length >= 4 && !cPair[3]) { window.__minecraftRemoveCacheHint(store, extraBinKey); }
+									}
+									var panoOk = (pIdx && pIdx.panoramaCount >= 6) || (cachedExtraIdx && cachedExtraAssets);
+									if (panoOk || !meta.assetsV2) {
+										if (cachedExtraIdx && cachedExtraAssets) {
+											try { predecodePanorama(cachedExtraIdx, cachedExtraAssets); } catch (e) {}
+										} else if (pIdx) {
+											try { predecodePanorama(pIdx, cPair[1]); } catch (e) {}
+										}
+										return {
+											indexBytes: cPair[0], assetsBytes: cPair[1], parsedIndex: pIdx,
+											extraIndex: cachedExtraIdx, extraAssets: cachedExtraAssets
+										};
+									}
 								}
 								if (window.__minecraftRemoveCacheHint) {
 									if (!cPair[0]) { window.__minecraftRemoveCacheHint(store, meta.indexSha256); }
@@ -1008,29 +1038,23 @@
 						pRes = null;
 						var outAssets = av2Res.assets, outIndex = av2Res.index;
 						av2Res = null;
+						var extraAssets = null, extraIndex = null, extraIdxBytes = null;
 						if (panoPngs) {
 							var pks = Object.keys(panoPngs), addB = 0;
 							for (var pi = 0; pi < pks.length; pi++) { addB += panoPngs[pks[pi]].byteLength; }
 							if (addB > 0) {
-								var baseLen = outAssets.byteLength;
-								var merged;
-								if (outAssets.byteOffset === 0 && baseLen === outAssets.buffer.byteLength && typeof outAssets.buffer.transfer === "function") {
-									// Grow via ArrayBuffer.prototype.transfer so V8 frees/reallocs the old ~40 MB buffer synchronously.
-									merged = new Uint8Array(outAssets.buffer.transfer(baseLen + addB));
-								} else {
-									merged = new Uint8Array(baseLen + addB);
-									merged.set(outAssets, 0);
-								}
-								outAssets = null;
-								var wOff = baseLen;
+								// Pack panorama PNGs into a standalone side-bundle so we never reallocate or copy ~40 MB assets.bin.
+								extraAssets = new Uint8Array(addB);
+								extraIndex = {};
+								var wOff = 0;
 								for (var pj = 0; pj < pks.length; pj++) {
 									var pk = pks[pj], pb = panoPngs[pk];
 									panoPngs[pk] = null;
-									merged.set(pb, wOff);
-									outIndex[pk] = [wOff, pb.byteLength];
+									extraAssets.set(pb, wOff);
+									extraIndex[pk] = [wOff, pb.byteLength];
 									wOff += pb.byteLength;
 								}
-								outAssets = merged;
+								extraIdxBytes = new TextEncoder().encode(JSON.stringify(extraIndex));
 							}
 							panoPngs = null;
 						}
@@ -1039,11 +1063,18 @@
 						if (store) {
 							pendingV2Cache = {
 								indexKey: meta.indexSha256, indexBytes: idxBytes,
-								assetsKey: meta.assetsSha256, assetsBytes: outAssets
+								assetsKey: meta.assetsSha256, assetsBytes: outAssets,
+								extraIndexKey: extraIdxBytes ? extraIdxKey : null,
+								extraIndexBytes: extraIdxBytes,
+								extraAssetsKey: extraAssets ? extraBinKey : null,
+								extraAssetsBytes: extraAssets
 							};
 							window.__minecraftPendingAssetsCache = true;
 						}
-						return { indexBytes: idxBytes, assetsBytes: outAssets, parsedIndex: parsedIdx };
+						return {
+							indexBytes: idxBytes, assetsBytes: outAssets, parsedIndex: parsedIdx,
+							extraIndex: extraIndex, extraAssets: extraAssets
+						};
 					}
 					var unifontLoadedPromise = null;
 					var wantExtremeAssets = /[?&](?:av2|extreme)=1(?:[&]|$)/.test(location.search || "") && !/[?&]noav2=1(?:[&]|$)/.test(location.search || "");
@@ -1168,6 +1199,8 @@
 								meta: meta,
 								arr: [core.indexBytes, core.assetsBytes, arr[1], arr[2], core.parsedIndex],
 								parsedIndex: core.parsedIndex,
+								extraIndex: core.extraIndex || null,
+								extraAssets: core.extraAssets || null,
 								emptyObjects: emptyObjects
 							};
 						});
@@ -1500,8 +1533,17 @@
 					window.__minecraftAssetsBinRaw = shardArr[1];
 					window.__minecraftWorkerAssetsRaw = shardArr[1];
 					window.__minecraftWorkerAssetsIndex = window.__minecraftAssetsIndex;
+					if (shardPack.extraAssets && shardPack.extraIndex) {
+						window.__minecraftExtraAssetsRaw = shardPack.extraAssets;
+						window.__minecraftExtraAssetsIndex = shardPack.extraIndex;
+						window.__minecraftWorkerExtraAssetsRaw = shardPack.extraAssets;
+						window.__minecraftWorkerExtraAssetsIndex = shardPack.extraIndex;
+					}
 					installObjectShim(shardArr[2], shardPack.emptyObjects ? {} : JSON.parse(td.decode(shardArr[3])), extraShas);
 					var keepShards = [meta.indexSha256, meta.assetsSha256];
+					if (meta.assetsV2 && (wantExtremeAssets || !meta.assetsSha256)) {
+						keepShards.push("av2-xidx:" + meta.indexSha256, "av2-xbin:" + meta.assetsSha256);
+					}
 					if (!shardPack.emptyObjects) {
 						keepShards.push(meta.objectsSha256, meta.objectsMapSha256);
 					}
@@ -1637,6 +1679,8 @@
 					}
 					var savedAssetsIndex = bootAlt ? window.__minecraftAssetsIndex : null;
 					var savedAssetsRaw = bootAlt ? shardArr[1] : null;
+					var savedExtraAssetsIndex = bootAlt ? (shardPack.extraIndex || null) : null;
+					var savedExtraAssetsRaw = bootAlt ? (shardPack.extraAssets || null) : null;
 					// Release local boot() closure references to decompressed shard arrays (~35-50 MB) immediately
 					// after handing them off to window.__minecraft* globals (which Java clears after ingestion).
 					joined = null;
@@ -1672,8 +1716,14 @@
 							pendingV2Cache = null;
 							postPutEntries.push([v2c.indexKey, v2c.indexBytes], [v2c.assetsKey, v2c.assetsBytes]);
 							postPutKeys.push(v2c.indexKey, v2c.assetsKey);
+							if (v2c.extraIndexKey && v2c.extraIndexBytes && v2c.extraAssetsKey && v2c.extraAssetsBytes) {
+								postPutEntries.push([v2c.extraIndexKey, v2c.extraIndexBytes], [v2c.extraAssetsKey, v2c.extraAssetsBytes]);
+								postPutKeys.push(v2c.extraIndexKey, v2c.extraAssetsKey);
+							}
 							v2c.indexBytes = null;
 							v2c.assetsBytes = null;
+							v2c.extraIndexBytes = null;
+							v2c.extraAssetsBytes = null;
 						}
 						if (pendingEngineCache && store) {
 							var ec = pendingEngineCache;
@@ -1756,6 +1806,8 @@
 						var onReadyClearSaved = function () {
 							savedAssetsIndex = null;
 							savedAssetsRaw = null;
+							savedExtraAssetsIndex = null;
+							savedExtraAssetsRaw = null;
 							if (typeof shell.off === "function") { shell.off("ready", onReadyClearSaved); }
 						};
 						shell.on("ready", onReadyClearSaved);
@@ -1770,6 +1822,12 @@
 						if (savedAssetsRaw != null) {
 							window.__minecraftAssetsBinRaw = savedAssetsRaw;
 							window.__minecraftWorkerAssetsRaw = savedAssetsRaw;
+						}
+						if (savedExtraAssetsIndex != null && savedExtraAssetsRaw != null) {
+							window.__minecraftExtraAssetsIndex = savedExtraAssetsIndex;
+							window.__minecraftExtraAssetsRaw = savedExtraAssetsRaw;
+							window.__minecraftWorkerExtraAssetsIndex = savedExtraAssetsIndex;
+							window.__minecraftWorkerExtraAssetsRaw = savedExtraAssetsRaw;
 						}
 						var vanillaTeavm = await loadEngine(VANILLA_WASM, false);
 						await launchEngine(vanillaTeavm, false);

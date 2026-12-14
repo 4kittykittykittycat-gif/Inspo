@@ -30,11 +30,13 @@ public class WebPackResources implements PackResources {
 	private static final String LAZY_ASSETS_INDEX = "lazy_assets.json";
 
 	private static final int STRUCT_FLAG = 0x40000000;
+	private static final int EXTRA_FLAG = 0x20000000;
 
 	private static String[] index;
 	private static int[] offsets;
 	private static int[] lengths;
 	private static Int8Array jsBundle;
+	private static Int8Array jsExtraBundle;
 	private static Int8Array jsStructBundle;
 	private static boolean audioMerged;
 	private static boolean structuresMerged;
@@ -222,11 +224,60 @@ public class WebPackResources implements PackResources {
 			if (jsBundle == null) {
 				System.out.println("[26.3-web] assets.bin absent; falling back to one XHR per resource");
 			}
+			if (hasEmbeddedExtra()) {
+				mergeEmbeddedExtra();
+			}
 			if (hasEmbeddedStructures()) {
 				mergeEmbeddedStructures();
 			}
 		}
 		return index;
+	}
+
+	private static void mergeEmbeddedExtra() {
+		IndexJs parsed = parseEmbeddedExtraIndex();
+		jsExtraBundle = decodeEmbeddedExtraBundle();
+		if (parsed == null || jsExtraBundle == null) {
+			return;
+		}
+		int[] eOff = parsed.getOffsets().copyToJavaArray();
+		int[] eLen = parsed.getLengths().copyToJavaArray();
+		String[] ePaths = splitLines(parsed.getJoinedPaths(), eOff.length);
+		if (ePaths.length == 0) {
+			return;
+		}
+		String[] merged = new String[index.length + ePaths.length];
+		int[] o = new int[merged.length];
+		int[] l = new int[merged.length];
+		int a = 0;
+		int b = 0;
+		int out = 0;
+		while (a < index.length || b < ePaths.length) {
+			int cmp = a == index.length ? 1 : (b == ePaths.length ? -1 : index[a].compareTo(ePaths[b]));
+			if (cmp < 0) {
+				merged[out] = index[a];
+				o[out] = offsets[a];
+				l[out] = lengths[a];
+				a++;
+			} else if (cmp > 0) {
+				merged[out] = ePaths[b];
+				o[out] = eOff[b] | EXTRA_FLAG;
+				l[out] = eLen[b];
+				b++;
+			} else {
+				// Extra asset cleanly overrides base or external entry at the same path.
+				merged[out] = ePaths[b];
+				o[out] = eOff[b] | EXTRA_FLAG;
+				l[out] = eLen[b];
+				a++;
+				b++;
+			}
+			out++;
+		}
+		index = out == merged.length ? merged : Arrays.copyOf(merged, out);
+		offsets = out == o.length ? o : Arrays.copyOf(o, out);
+		lengths = out == l.length ? l : Arrays.copyOf(l, out);
+		System.out.println("[26.3-web] extra_assets: " + ePaths.length + " assets (" + jsExtraBundle.getLength() + " bytes)");
 	}
 
 	private static void mergeEmbeddedStructures() {
@@ -448,6 +499,166 @@ public class WebPackResources implements PackResources {
 		+ "return new Int8Array(r.buffer, r.byteOffset, r.byteLength);")
 	private static native Int8Array decodeEmbeddedStructuresBundle();
 
+	@JSBody(params = {}, script = "return typeof globalThis.__minecraftExtraAssetsIndex !== 'undefined'"
+		+ " && !!globalThis.__minecraftExtraAssetsIndex && !!globalThis.__minecraftExtraAssetsRaw;")
+	private static native boolean hasEmbeddedExtra();
+
+	@JSBody(params = {}, script = "var o = globalThis.__minecraftExtraAssetsIndex;"
+		+ "globalThis.__minecraftExtraAssetsIndex = undefined;"
+		+ "if (!o) { return null; }"
+		+ "if (typeof o === 'string') { o = JSON.parse(o); }"
+		+ "var k = Object.keys(o), n = k.length, off = new Int32Array(n), len = new Int32Array(n);"
+		+ "var sorted = true, cur = 0;"
+		+ "for (var i = 0; i < n; i++) {"
+		+ "  if (i > 0 && k[i - 1] > k[i]) { sorted = false; }"
+		+ "  var e = o[k[i]];"
+		+ "  if (Array.isArray(e)) { off[i] = e[0] | 0; len[i] = e[1] | 0; }"
+		+ "  else { off[i] = cur; var l = e | 0; len[i] = l; cur += l; }"
+		+ "}"
+		+ "if (!sorted) {"
+		+ "  var ord = new Array(n); for (var j = 0; j < n; j++) { ord[j] = j; }"
+		+ "  ord.sort(function (a, b) { return k[a] < k[b] ? -1 : (k[a] > k[b] ? 1 : 0); });"
+		+ "  var sk = new Array(n), so = new Int32Array(n), sl = new Int32Array(n);"
+		+ "  for (var m = 0; m < n; m++) { var p = ord[m]; sk[m] = k[p]; so[m] = off[p]; sl[m] = len[p]; }"
+		+ "  k = sk; off = so; len = sl;"
+		+ "}"
+		+ "return { joinedPaths: k.join('\\n'), offsets: off, lengths: len };")
+	private static native IndexJs parseEmbeddedExtraIndex();
+
+	@JSBody(params = {}, script = "var r = globalThis.__minecraftExtraAssetsRaw;"
+		+ "globalThis.__minecraftExtraAssetsRaw = undefined;"
+		+ "if (!r) { return null; }"
+		+ "return new Int8Array(r.buffer, r.byteOffset, r.byteLength);")
+	private static native Int8Array decodeEmbeddedExtraBundle();
+
+	private static final int COPY_STAGE_MAX_RETAIN = 262_144;
+	private static long copyStagePtr;
+	private static int copyStageCap;
+	private static boolean teavmMemReady;
+
+	@JSBody(script = "return !!(globalThis.__teavmMemory && globalThis.__teavmMemory.buffer);")
+	private static native boolean hasTeavmMemory();
+
+	private static boolean linearCopyReady() {
+		if (!org.lwjgl.system.MemoryUtil.LINEAR) {
+			return false;
+		}
+		if (teavmMemReady) {
+			return true;
+		}
+		if (hasTeavmMemory()) {
+			teavmMemReady = true;
+			return true;
+		}
+		return false;
+	}
+
+	@JSBody(params = { "src", "off", "len", "dstPtr" }, script = ""
+		+ "var o = off | 0, n = len | 0, sl = src.length | 0;"
+		+ "if (o < 0) { o = 0; }"
+		+ "if (o >= sl || n <= 0) { return 0; }"
+		+ "if (n > sl - o) { n = sl - o; }"
+		+ "var b = globalThis.__teavmMemory.buffer;"
+		+ "var dst = globalThis.__mcWprMemI8;"
+		+ "if (!dst || dst.buffer !== b) {"
+		+ "  dst = new Int8Array(b);"
+		+ "  globalThis.__mcWprMemI8 = dst;"
+		+ "}"
+		+ "var p = dstPtr >>> 0;"
+		+ "if (n <= 32) {"
+		+ "  for (var i = 0; i < n; i++) { dst[p + i] = src[o + i]; }"
+		+ "} else {"
+		+ "  dst.set(src.subarray(o, o + n), p);"
+		+ "}"
+		+ "return n;")
+	private static native int copyJsSliceToLinear(Int8Array src, int off, int len, int dstPtr);
+
+	private static void copyBytesOutFast(final long srcPtr, final byte[] dst, final int dstOff, final int len) {
+		int i = 0;
+		int limit8 = len & ~7;
+		long p = srcPtr;
+		while (i < limit8) {
+			long word = org.lwjgl.system.MemoryUtil.memGetLong(p);
+			int lo = (int) word;
+			int hi = (int) (word >>> 32);
+			int idx = dstOff + i;
+			dst[idx] = (byte) lo;
+			dst[idx + 1] = (byte) (lo >>> 8);
+			dst[idx + 2] = (byte) (lo >>> 16);
+			dst[idx + 3] = (byte) (lo >>> 24);
+			dst[idx + 4] = (byte) hi;
+			dst[idx + 5] = (byte) (hi >>> 8);
+			dst[idx + 6] = (byte) (hi >>> 16);
+			dst[idx + 7] = (byte) (hi >>> 24);
+			p += 8L;
+			i += 8;
+		}
+		if ((len - i) >= 4) {
+			int word = org.lwjgl.system.MemoryUtil.memGetInt(p);
+			int idx = dstOff + i;
+			dst[idx] = (byte) word;
+			dst[idx + 1] = (byte) (word >>> 8);
+			dst[idx + 2] = (byte) (word >>> 16);
+			dst[idx + 3] = (byte) (word >>> 24);
+			p += 4L;
+			i += 4;
+		}
+		while (i < len) {
+			dst[dstOff + i] = org.lwjgl.system.MemoryUtil.memGetByte(p);
+			p += 1L;
+			i++;
+		}
+	}
+
+	private static byte[] copySlice(final Int8Array src, final int off, final int len) {
+		if (len <= 0) {
+			return NO_BYTES;
+		}
+		if (linearCopyReady()) {
+			int need = len < COPY_STAGE_MAX_RETAIN ? len : COPY_STAGE_MAX_RETAIN;
+			if (copyStagePtr == org.lwjgl.system.MemoryUtil.NULL || copyStageCap < need) {
+				if (copyStagePtr != org.lwjgl.system.MemoryUtil.NULL) {
+					org.lwjgl.system.MemoryUtil.nmemFree(copyStagePtr);
+					copyStagePtr = org.lwjgl.system.MemoryUtil.NULL;
+					copyStageCap = 0;
+				}
+				int cap = 4096;
+				while (cap < need) {
+					cap <<= 1;
+				}
+				if (cap > COPY_STAGE_MAX_RETAIN) {
+					cap = COPY_STAGE_MAX_RETAIN;
+				}
+				long ptr = org.lwjgl.system.MemoryUtil.nmemAlloc(cap);
+				if (ptr != org.lwjgl.system.MemoryUtil.NULL) {
+					copyStagePtr = ptr;
+					copyStageCap = cap;
+				}
+			}
+			if (copyStagePtr != org.lwjgl.system.MemoryUtil.NULL && copyStageCap > 0) {
+				byte[] out = new byte[len];
+				int pos = 0;
+				while (pos < len) {
+					int chunk = len - pos;
+					if (chunk > copyStageCap) {
+						chunk = copyStageCap;
+					}
+					int copied = copyJsSliceToLinear(src, off + pos, chunk, (int) copyStagePtr);
+					if (copied <= 0) {
+						return pos == 0 ? NO_BYTES : Arrays.copyOf(out, pos);
+					}
+					copyBytesOutFast(copyStagePtr, out, pos, copied);
+					pos += copied;
+					if (copied < chunk) {
+						return Arrays.copyOf(out, pos);
+					}
+				}
+				return out;
+			}
+		}
+		return copyOut(subarray(src, off, len));
+	}
+
 	private static byte[] copyOut(Int8Array src) {
 		return src.copyToJavaArray();
 	}
@@ -619,7 +830,11 @@ public class WebPackResources implements PackResources {
 
 	private static byte @Nullable [] fetchBytes(String path) {
 		XMLHttpRequest xhr = getSync(path, true);
-		return xhr == null ? null : copyOut(responseBytes(xhr));
+		if (xhr == null) {
+			return null;
+		}
+		Int8Array arr = responseBytes(xhr);
+		return copySlice(arr, 0, arr.getLength());
 	}
 
 	private static boolean isAudioAssetPath(String path) {
@@ -671,13 +886,21 @@ public class WebPackResources implements PackResources {
 		if (off < 0) {
 			return len == 0 ? NO_BYTES : fetchBytes(url(path));
 		}
+		if (len <= 0) {
+			return NO_BYTES;
+		}
 		if ((off & STRUCT_FLAG) != 0) {
 			return jsStructBundle != null
-				? copyOut(subarray(jsStructBundle, off & ~STRUCT_FLAG, len))
+				? copySlice(jsStructBundle, off & ~STRUCT_FLAG, len)
+				: fetchBytes(url(path));
+		}
+		if ((off & EXTRA_FLAG) != 0) {
+			return jsExtraBundle != null
+				? copySlice(jsExtraBundle, off & ~EXTRA_FLAG, len)
 				: fetchBytes(url(path));
 		}
 		return jsBundle != null
-			? copyOut(subarray(jsBundle, off, len))
+			? copySlice(jsBundle, off, len)
 			: fetchBytes(url(path));
 	}
 
@@ -764,10 +987,11 @@ public class WebPackResources implements PackResources {
 			ensureAudioIndexed();
 		}
 		String root = type.getDirectory() + "/" + namespace + "/";
+		int rootLen = root.length();
 		String prefix = root + directory + "/";
 		String[] paths = index();
-		for (int i = lowerBound(prefix); i < paths.length && paths[i].startsWith(prefix); i++) {
-			Identifier id = Identifier.tryBuild(namespace, paths[i].substring(root.length()));
+		for (int i = lowerBoundIn(paths, prefix); i < paths.length && paths[i].startsWith(prefix); i++) {
+			Identifier id = Identifier.tryBuild(namespace, paths[i].substring(rootLen));
 			if (id != null) {
 				output.accept(id, this.supplier(i));
 			}
@@ -778,8 +1002,8 @@ public class WebPackResources implements PackResources {
 				String[] lazyUrls = lazySortedUrls;
 				for (int i = lowerBoundIn(lazyKeys, prefix); i < lazyKeys.length && lazyKeys[i].startsWith(prefix); i++) {
 					String lazyPath = lazyKeys[i];
-					if (find(lazyPath) < 0) {
-						Identifier id = Identifier.tryBuild(namespace, lazyPath.substring(root.length()));
+					if (Arrays.binarySearch(paths, lazyPath) < 0) {
+						Identifier id = Identifier.tryBuild(namespace, lazyPath.substring(rootLen));
 						if (id != null) {
 							output.accept(id, lazySupplier(lazyUrls[i]));
 						}
