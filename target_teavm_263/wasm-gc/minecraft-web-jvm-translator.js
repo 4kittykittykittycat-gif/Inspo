@@ -77081,7 +77081,10 @@ rt._engine.mixins.unhooked.push(key);
 warn("A mod's hook into the start of the server did not run here: "+key);
 continue;}
 if(before.indexOf(r.name)<0&&after.indexOf(r.name)<0)list.push(r.name);}
-if(before.length+after.length===0)return 0;
+// The launcher also runs after loader startup. Install this binding even
+// when the only injection needs a local created by the server factory.
+const launcher=rt._modLoader&&rt._modLoader.mixins;
+if(!own||before.length+after.length===0&&!(launcher&&launcher.targets.has(SERVER_MAIN)))return 0;
 const call=function(r,self,name,value){
 const cir=r.newInstance(CIR);
 if(value===undefined)r.invokeSpecial(cir,CIR,"<init>","(Ljava/lang/String;Z)V",["initServer",1]);
@@ -77090,6 +77093,7 @@ r.invokeSpecial(self,D,name,HD,[cir]);
 return cir;};
 const result=function(r,cir){return r.invokeVirtual(cir,"getReturnValueZ","()Z",_EA)?1:0;};
 const startWorker=function(r,self){
+if(r._workerServices)r._workerServices(self);
 for(const n of before){
 try{
 const cir=call(r,self,n,undefined);
@@ -77107,9 +77111,11 @@ rt._engine.answer(W,K,startWorker);
 return before.length+after.length;}
 // The worker's entry point starts mods after Bootstrap.bootStrap, at the
 // same boundary as the server launcher. Keep just the instructions Mixin
-// inserted between bootstrap and settings. No launcher, CLI, service or
-// file setup runs here. The injected code creates its own CallbackInfo.
+// inserted between bootstrap and settings. Separate callbacks after the
+// Services assignment run when the worker has its own offline Services.
+// No launcher, CLI, service or file setup runs here.
 const SERVER_MAIN=_MC+"server/Main",MAIN_KEY="main([Ljava/lang/String;)V";
+const SERVER_SERVICES="L"+_MC+"server/Services;";
 function workerEntry(c,edits,hooks){
 const md=c.methodDefs[MAIN_KEY];
 if(!md||!md.code||!(md.accessFlags&ACC_STATIC)||edits.length%3!==0)throw Error("Invalid server launcher");
@@ -77119,16 +77125,18 @@ let text=null;
 for(let i=0;i<edits.length;i+=3)if(edits[i]===MAIN_KEY&&edits[i+1]===MAIN_KEY)text=edits[i+2];
 if(!at||!text)throw Error("Cannot locate the server launcher injections");
 const ci="org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
-const callback="L"+ci+";)V";
-const accept=function(start,end){
+const factory="M"+_MC+"server/Services.create(Lcom/mojang/authlib/services/MinecraftServicesDiscoveryService;Ljava/io/File;)"+SERVER_SERVICES;
+const accept=function(start,end,slot){
 const vars=new Set([0]);
+if(slot>0)vars.add(slot);
+const callback="L"+ci+";"+(slot>0?SERVER_SERVICES:"")+")V";
 let calls=0;
 for(let k=start;k<end;k++){
 const p=at[k],op=b[p],l=localOf(b,p);
 if(l){
 const type=op===0xC4?b[p+1]:op;
 if(l[0]>=md.code.maxLocals||!(type===0x19||type===0x3A||(type>=0x2A&&type<=0x2D)||(type>=0x4B&&type<=0x4E)))return false;
-if(l[1]===1&&l[0]!==0)vars.add(l[0]);
+if(l[1]===1&&l[0]!==0&&l[0]!==slot)vars.add(l[0]);
 else if(l[1]!==0||!vars.has(l[0]))return false;
 continue;}
 if(op===0x01||op===0x03||op===0x04||op===0x59||op===0xB1)continue;
@@ -77146,44 +77154,62 @@ if(op!==0xB8)return false;
 const call=cp[u2At(b,p+1)];
 if(!call||call.owner!==SERVER_MAIN||!call.name.startsWith("handler$")||
 (call.descriptor!=="("+callback&&call.descriptor!=="([Ljava/lang/String;"+callback))return false;
+if(slot>0){
+const last=k>start?localOf(b,at[k-1]):null;
+if(!last||last[0]!==slot||last[1]!==0)return false;}
 const target=c.methodDefs[call.name+call.descriptor];
 if(!target||!(target.accessFlags&ACC_STATIC))return false;
 calls++;}
 return calls>0;};
 // A cancellation returns from main. Leave a zero below each callback's
 // operands so an early return reports cancellation instead of falling through.
-const out=[0x03],placed=[];
-let k=0,phase=0;
+const early=[0x03],late=[0x03],placed=[];
+let k=0,phase=0,slot=-1;
 for(const [op,n]of editRuns(text)){
 if(!Number.isSafeInteger(n)||n<=0)throw Error("Invalid server launcher edit length");
 if(op==="-"){
+slot=-1;
 hooks.left.push([key,"removed "+n+" instructions"]);
 continue;}
 const end=k+n;
 if(end>=at.length)throw Error("Invalid launcher edit range");
 if(op==="+"){
 const what=callsIn(c,b,at,[k,end]);
-if(phase!==1||!accept(k,end)){
+if((phase!==1&&slot<1)||!accept(k,end,slot)){
 hooks.left.push([key,what]);
 k=end;
+slot=-1;
 continue;}
+const out=slot>0?late:early;
+// Store the method's second argument in the original local. All copied
+// instructions retain their lengths, including short branches.
+if(slot>0&&out.length===1){
+out.push(0x2B);
+for(let p=at[k-1];p<at[k];p++)out.push(b[p]);}
 for(;k<end;k++){
 const p=at[k];
 if(b[p]===0xB1)out.push(0xAC);
 else for(let i=p;i<at[k+1];i++)out.push(b[i]);}
 placed.push([key,what]);
 }else if(op==="="){
+slot=-1;
 for(;k<end;k++){
 const ref=siteKeyAt(cp,b,at[k]);
 if(ref==="M"+_MC+"server/Bootstrap.bootStrap()V")phase=1;
 if(ref==="N"+_MC+"server/dedicated/DedicatedServerSettings"&&phase===1)phase=2;}
+if(phase===2&&n>=2&&siteKeyAt(cp,b,at[end-2])===factory){
+const p=at[end-1],store=b[p]===0xC4?b[p+1]:b[p];
+if(store===0x3A||store>=0x4B&&store<=0x4E)slot=localOf(b,p)[0];}
 }else throw Error("Invalid server launcher edits");}
 if(k!==at.length-1||phase!==2)throw Error("Missing server bootstrap or settings boundary");
 if(!placed.length)return null;
 hooks.placed.push(...placed);
+const make=function(out,name,extra){
+if(out.length===1)return null;
 out.push(0x57,0x04,0xAC);
-return{name:"web$bootstrap",descriptor:"([Ljava/lang/String;)Z",accessFlags:ACC_STATIC|0x1000,annotations:[],
-code:{bytes:new Uint8Array(out),exceptionTable:[],maxStack:md.code.maxStack+1,maxLocals:md.code.maxLocals}};}
+return{name,descriptor:"([Ljava/lang/String;"+extra+")Z",accessFlags:ACC_STATIC|0x1000,annotations:[],
+code:{bytes:new Uint8Array(out),exceptionTable:[],maxStack:md.code.maxStack+1,maxLocals:md.code.maxLocals}};};
+return{early:make(early,"web$bootstrap",""),late:make(late,"web$services",SERVER_SERVICES)};}
 function startWorkerMods(rt,mixins){
 if(!mixins||!mixins.targets.has(SERVER_MAIN))return;
 const c=rt._resolveClassNoInit(SERVER_MAIN);
@@ -77192,7 +77218,16 @@ const entry=workerEntry(c,mixins.launcher,rt._engine.mixins);
 if(!entry)return;
 rt._ensureInitialized(c);
 const args=rt._newObjectArray(_STR,0);
-if(!rt.compileMethod(c,entry)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");}
+if(entry.early&&!rt.compileMethod(c,entry.early)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");
+if(!entry.late)return;
+const run=rt.compileMethod(c,entry.late),key=SERVER_MAIN+"."+entry.late.name+entry.late.descriptor;
+const counts=rt._engine.mixins.bytecodeOnly;
+counts[key]=0;
+rt._workerServices=function(server){
+const services=rt.invokeVirtual(server,"services","()"+SERVER_SERVICES,_EA);
+if(!services)throw Error("Missing worker server services");
+if(!run(rt,[args,services]))throw Error("Server startup cancelled by a mod");
+counts[key]++;};}
 /** Makes the runtime for an engine that is about to be loaded. */
 function engineMods(parts){
 const side=String(parts.side||"client").toLowerCase()==="server"?"server":"client",jars=parts.jars||[];

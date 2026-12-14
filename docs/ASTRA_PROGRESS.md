@@ -605,6 +605,18 @@ The [local-102 district run](../scripts/mod_engine/reviews/district-local-102.js
 
 For the structure retests, the new generated block checks read the server data and require exact slot counts and nested fields on blocks found at their original coordinates. The old logging checks still apply even if the observed blocks pass.
 
+### Integrated server launcher and site 34
+
+Some injections into the desktop launcher run after it has stored the server services. The worker now recognizes that instruction boundary and passes its own services object to the transformed code before server initialization. The early bootstrap remains separate. Unsupported edits stay in the report. The service hook counts as executed only after the callback returns successfully. Neither the launcher nor any online service starts.
+
+One archive used by three locked targets contains a class referencing both the server launcher and the services type. Separately, two archives used by three targets reference `addFixers`. Nineteen archives used by 39 targets reference the data fixer class. These are bytecode string matches including nested archives. A match does not establish a failure.
+
+[Local-106](../scripts/mod_engine/reviews/district-local-106.json) on site 34 ran the service callback once. Both registry snapshots matched all 61,358 block states. All five crafting previews, item costs, placements and removals passed. The adjacent glass shared a border until the neighbor was removed. The paired flower pots rendered at different heights. Registry synchronization ran during the join. This verifies three targets. Ice bricks, the oceanographer table and the infuser were visible, but the biome, trading and enchanting features remain partial. The earlier pack including the data fixer injection remains partial as well.
+
+In local-105, opening the anvil no longer disconnected the player. The test then waited for a repair preview on an empty grid. The corrected check requires empty inputs and output before use, and compares the damage on the item returned by the server with the saved preview. No credit for that run.
+
+The staged engine passed 4,432 of 4,432 JDK checks in each of direct and fiber mode using the class pack, the full Unicode comparison, both class pack comparisons, collection checks and the call table check. The patch composition, world, Node, WebGPU, SIMD, translator and ZIP runtime checks also passed. The earlier descriptor and formatting change added 307 minified bytes, 141 gzip bytes and 97 Zstandard bytes under the same production compression settings.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -20,7 +20,7 @@ const descriptor = "(L"+callback+";)V";
 const before = "handler$before";
 const after = "handler$after";
 
-function fixture({body=true,first=descriptor,hook=()=>{},badResult=false}={}) {
+function fixture({body=true,first=descriptor,hook=()=>{},badResult=false,launcherOnly=false}={}) {
     const calls=[], warnings=[], unhooked=[];
     const cp = [null,{owner,name:before,descriptor:first},{owner,name:"loadLevel",descriptor:"()V"},
         {owner,name:after,descriptor}];
@@ -34,6 +34,7 @@ function fixture({body=true,first=descriptor,hook=()=>{},badResult=false}={}) {
     };
     const self = {};
     const rt = {
+        _modLoader:launcherOnly?{mixins:{targets:new Set(["net/minecraft/server/Main"])}}:null,
         _engine:{
             own:(cls,k)=>{
                 assert.equal(cls,worker);
@@ -49,7 +50,7 @@ function fixture({body=true,first=descriptor,hook=()=>{},badResult=false}={}) {
         },
         _resolveClassNoInit(cls) {
             assert.equal(cls,owner);
-            return {methodDefs:{[key]:{code:{bytes}}},cp};
+            return {methodDefs:{[key]:{code:{bytes:launcherOnly?Uint8Array.of(4,0xac):bytes}}},cp};
         },
         newInstance(cls) { assert.equal(cls,callback); return {}; },
         invokeSpecial(target,cls,name,desc,args) {
@@ -73,10 +74,21 @@ function fixture({body=true,first=descriptor,hook=()=>{},badResult=false}={}) {
         }
     };
     const count=context.bindStartup(rt,(message,error)=>warnings.push({message,error}));
+    if (launcherOnly) rt._workerServices=target=>{
+        assert.equal(target,self);
+        calls.push("services");
+    };
     return {calls,warnings,unhooked,count,bindings,invoke:route=>bindings[route](rt,self)};
 }
 
 for (const route of ["native","translated"]) {
+    test(route+" startup delivers a late launcher capture before the world without initServer injections",()=>{
+        const f=fixture({launcherOnly:true});
+        assert.equal(f.count,0);
+        assert.equal(f.invoke(route),1);
+        assert.deepEqual(f.calls,["services","world"]);
+        assert.deepEqual(f.warnings,[]);
+    });
     test(route+" startup dispatches around the world body exactly once",()=>{
         const f=fixture({hook:(name,cir)=>{
             if (name===after) {

@@ -70,8 +70,60 @@ function fixture({cancel=false,fail=false}={}) {
         seen.push("last");
     };
     const mixins={targets:new Set([owner]),launcher:[key,key,"=1+2=1+16=3"]};
-    return {seen,c,cp,bytes,mixins,hooks:rt._engine.mixins,run:()=>ctx.launch(rt,mixins)};
+    return {rt,seen,c,cp,bytes,mixins,hooks:rt._engine.mixins,run:()=>ctx.launch(rt,mixins)};
 }
+
+function withServices({load=25,store=0x3a,factory="create",fail=false}={}) {
+    const f=fixture(),{rt,c,cp,bytes,mixins,seen}=f;
+    const services="net/minecraft/server/Services",type="L"+services+";";
+    const desc="(L"+callback+";"+type+")V",name="handler$withLocal";
+    cp.push({tag:10,owner:services,name:factory,
+        descriptor:"(Lcom/mojang/authlib/services/MinecraftServicesDiscoveryService;Ljava/io/File;)"+type},
+        {tag:10,owner,name,descriptor:desc});
+    c.methodDefs[name+desc]={name,descriptor:desc,accessFlags:10,code:null};
+    c.methods[name+desc]=(ci,value)=>{
+        assert.equal(ci,null);
+        if (fail) throw Error("service callback failure");
+        seen.push(value);
+    };
+    c.methodDefs[key].code.bytes=Uint8Array.of(...bytes.slice(0,-1),
+        0xb8,0,11,store,25,1,0x19,load,0xb8,0,12,0xb1);
+    mixins.launcher[2]="=1+2=1+16=4+3=1";
+    rt.registerNativeClass("fixture/Server",{superName:"java/lang/Object",methods:{
+        ["services()"+type](){return this.current;}
+    }});
+    return {...f,deliver:current=>rt._workerServices({__cls:"fixture/Server",current})};
+}
+
+test("captured Services comes from each worker and remains unverified until the callback runs",()=>{
+    const f=withServices();
+    f.run();
+    assert.deepEqual(f.seen,["first","second","last"]);
+    assert.equal(f.hooks.left.length,0);
+    const counts=()=>Object.values(f.hooks.bytecodeOnly);
+    assert.deepEqual(counts(),[0]);
+    assert.throws(()=>f.deliver(null),/Missing worker/);
+    assert.deepEqual(counts(),[0]);
+    for (const world of [1,2]) {
+        const current={__cls:"net/minecraft/server/Services",world};
+        f.deliver(current);
+        assert.equal(f.seen.at(-1),current);
+        assert.deepEqual(counts(),[world]);
+    }
+});
+
+test("service captures reject unrelated factories, locals, primitive stores and failing callbacks",()=>{
+    for (const options of [{load:24},{store:0x36},{factory:"other"}]) {
+        const f=withServices(options);
+        f.run();
+        assert.equal(f.hooks.left.length,1);
+        assert.equal(f.rt._workerServices,undefined);
+    }
+    const f=withServices({fail:true});
+    f.run();
+    assert.throws(()=>f.deliver({__cls:"net/minecraft/server/Services"}),/service callback failure/);
+    assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[0]);
+});
 
 test("worker executes the injected handlers in order without executing the desktop launcher",()=>{
     const f=fixture();

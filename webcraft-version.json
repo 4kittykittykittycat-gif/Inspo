@@ -13,7 +13,8 @@
       "changes": [
         "Fixed missing blocks and recipes when Fabric mods register startup callbacks during launch",
         "Restored custom language adapters for dynamically added mod callbacks",
-        "Fixed missing block and item models when Mixins use a Java deserializer"
+        "Fixed missing block and item models when Mixins use a Java deserializer",
+        "Restored server startup callbacks that need the integrated server’s offline services"
       ]
     },
     {
