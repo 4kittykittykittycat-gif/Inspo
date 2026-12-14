@@ -33,6 +33,7 @@ const scratch = resolve(opt("scratch", outDir));
 const settle = Number(opt("settle", "12")) * 1000;
 const storage = args.includes("--storage");
 const profileStartup = args.includes("--profile-startup");
+const profileJoin = args.includes("--profile-join");
 const registryCheck = args.includes("--registry-check");
 const frames = args.includes("--frame-capture");
 const worldProbe = opt("world-probe", "");
@@ -63,7 +64,8 @@ if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
 const waitTicking = args.includes("--wait-ticking");
-if (waitTicking && (!worldProbe || !play)) throw Error("--wait-ticking needs --world-probe and --play");
+if (waitTicking && (!worldProbe || (!play && !entities.length)))
+    throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || recipes.length || uses.length || entities.length || route || scenario || menus || placedTemplate);
 const interact = features || args.includes("--interact");
 if (requestedItem && !interact) throw Error("--item requires an interaction mode");
@@ -130,7 +132,7 @@ const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false,
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
-    profileStartup:profileStartup || undefined,registryCheck:registryCheck || undefined,
+    profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,registryCheck:registryCheck || undefined,
     frames:frames || undefined,uses:uses.length ? uses : undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
     scenario:scenario?.sha256,templates:templates?.check,placedTemplate:placedTemplate || undefined};
@@ -344,7 +346,7 @@ try {
 	}
 	// What the game itself notes once Java mods are switched on: the real page starts the mod engine on it.
 	await ev(`localStorage.setItem("minecraft.webmods.hasJavaMods", "1")`);
-	if (profileStartup) {
+	async function startProfile(label) {
 		await send("Profiler.enable");
 		await send("Profiler.setSamplingInterval",{interval:2000});
 		await send("Profiler.start");
@@ -352,7 +354,7 @@ try {
 			finishProfile = null;
 			const {profile} = await send("Profiler.stop");
 			await send("Profiler.disable");
-			const base = join(outDir, runName + "-startup");
+			const base = join(outDir, runName + "-" + label);
 			writeFileSync(base + ".cpuprofile", JSON.stringify(profile));
 			// Keep the original V8 names in the profile. A separate table lets
 			// tools distinguish real Java methods from JS helpers and Wasm.
@@ -360,9 +362,11 @@ try {
 			const names = await ev(`Object.fromEntries(${JSON.stringify(ids)}.map(tag=>
 				[tag,globalThis.EaglerJvmTranslator?.compiledMethodName?.(tag)]))`);
 			writeFileSync(base + "-methods.json",JSON.stringify(names));
-			result.profile = {samples:profile.samples.length,translatedMethods:Object.keys(names).length};
+			result[label==="startup"?"profile":"joinProfile"] = {
+				samples:profile.samples.length,translatedMethods:Object.keys(names).length};
 		};
 	}
+	if (profileStartup) await startProfile("startup");
     t = Date.now();
     await send("Page.navigate", { url });
 	const titleMs = Number(process.env.TITLE_MS || 240000);
@@ -405,6 +409,7 @@ try {
 	await click(512, 420); await sleep(600); // Allow Commands: ON
 	await shot("create");
 	const worldMark = log.length;
+	if (profileJoin) await startProfile("join");
 	await click(275, 719);
 	const inWorld = `(() => { const s = EaglerMods.getState(); return !!(s && s.inWorld && s.player && !(s.screenName || s.screen)); })()`;
 	const worldTimeout = +(process.env.WORLD_MS || 240000);
@@ -423,6 +428,7 @@ try {
 	await waitEv(inWorld, worldTimeout, "in-world", worldMark);
 	phase("enterWorld", t);
 	result.enteredWorld = true;
+	await finishProfile?.();
 	await sleep(settle);
 	await captureLoaders();
 	if (registryCheck && !result.registryCheck) throw Error("Missing server registry inspection");
@@ -507,7 +513,7 @@ try {
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
-				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={})),
+				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={},waitTicking)),
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				attachments:placedTemplate && (()=>placeTemplate(driver,placedTemplate,templates.index.get(placedTemplate),steps.attachments={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),

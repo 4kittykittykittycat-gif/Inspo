@@ -263,6 +263,8 @@ On diagnostic local-51, the dimension pack repeatedly encountered unresolved dep
 
 Local-50 on site 18 completed all nine building recipes. Each survival output count matched, placing one consumed one and the server confirmed removal. The stair image shows two treads and the hit landed on the lower one. The final torch rendered with a flame. All 94,579 numeric state IDs matched before and after. Site 18 still had the older Wasm engine from before cb2048d. Its renderer disabled the mesh worker after a failed snapshot. The [review](../scripts/mod_engine/reviews/builders-local-50.json) counts nine partial results. The live check and evidence audit now reject this failure even when the output was logged at INFO level. Both paths still allow a deliberate configuration choice.
 
+On local-52, the cow, two species each from Naturalist and Promenade and their renderers all appeared. The server and client agreed on the names after applying five name tags. All five eggs and tags cost one each in survival. Four natural spawn attempts produced duplicate synced data ID 15 errors. The first pen failed the cow selector after reopening, 28 blocks away from the player. The next run will check the named animal, its UUID and the floor at each pen after its chunk is active, before and after the save.
+
 ## Translator
 
 The repeat loop watchdog failed twice under concurrent browser load. A heavy callback took 1,010 ms at reduced process priority and 502 ms at normal priority despite its 100 ms repeat budget. The clock started after 1,024 back-edges. The following 4,096-edge rate sample could consume the budget before the next check, and larger adaptive samples could skip the repeat step limit.
@@ -311,6 +313,8 @@ Staging now shares repeated class file UTF-8 constants without decoding them. A 
 | Total | 29,592,182 | 21,303,183 |
 
 The downloads shrank 28.0%. After decompression the two buffers occupy 72,373,207 bytes, down from 118,134,448. The constant indexes add 1,371,392 bytes. These figures exclude JS objects, temporary buffers and classes loaded during gameplay. Site 24's runtime checks passed on both representations, including services, nested jars, lazy Mixin reads and class path resources. All 99 Node cases, patch composition, engine table, translator, WebGPU, SIMD, world storage and file persistence checks passed.
+
+Direct and fiber comparisons on the WCP1 translator both matched 4,426 of 4,427 JDK checks, with the same Unicode name deviation. A separate join profile can now measure recipe registration between world creation and entering play.
 
 ## Integration
 

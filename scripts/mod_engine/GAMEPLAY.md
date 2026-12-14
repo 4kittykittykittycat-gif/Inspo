@@ -37,6 +37,8 @@ Each new live run records archive SHA-256 digests. A copied corpus file must mat
 
 For a slow client initializer, add `--profile-startup`. The driver records a V8 CPU profile at 2 ms sampling intervals from navigation until the first requested screen. Use the adjacent `-methods.json` file to resolve sampled `jvm__` names to Java methods. These are client samples. Server work runs in a separate worker. Record separate build labels for profiled and unprofiled checks, and keep both files under `build/`.
 
+Use `--profile-join` to include client work like ingredient and recipe registration that happens after the title screen. This captures a separate `-join.cpuprofile` from the Create World click until the player appears in the world or the check fails. You can enable both profiles on the same run.
+
 The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set `--item namespace:name` to choose the item. `--storage` adds a deposit, save and quit, reload and withdrawal to `--play`. It requires a block with an inventory visible to the server's item predicate. It checks the cursor and both slots as well as the server's counts in the block and player. A separate control item must survive. Review the screenshots for the placed block and its menu. Renderable section geometry alone cannot prove a particular model was drawn.
 
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.
@@ -135,6 +137,8 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/animals --build 
 ```
 
 Commands prepare separate glass pens and give inputs to the survival player. The driver checks each pen was empty, aims at the actual floor, right-clicks, checks the cost of the egg and verifies the server spawn. It then checks the client render list, type, UUID, health, renderer and advancing ticks. Use of a name tag requires the crosshair on the same entity, a survival cost, a successful server selector and a synchronized name. Save and Quit, rejoin, then check each named animal and renderer again. Look at the screenshots and walk animation samples before reviewing movement. A renderer and a ticking entity alone cannot establish correct animation.
+
+With `--world-probe` and `--wait-ticking`, each pen must also have active entities and an acknowledged player before inspection. The driver revisits each pen both before saving and after loading. Compare the floor, the named selector and the original UUID separately. A missing animal fails the run even when the others are present.
 
 ### Structures and dimensions
 

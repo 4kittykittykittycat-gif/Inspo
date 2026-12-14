@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {entityProbe,lookAt,readEntities,validateAnimal} from "./animals.mjs";
+import {checkPen,entityProbe,lookAt,readEntities,validateAnimal} from "./animals.mjs";
 
 test("spawn cases use only resource identifiers",()=>{
     assert.deepEqual(readEntities([{type:"example:cub"}]),[{type:"example:cub",egg:"example:cub_spawn_egg"}]);
@@ -58,4 +58,27 @@ test("the client probe distinguishes other mobs, empty pens, crosshair hits and 
     assert.equal(read().targeted,false);
     entries.push(mob);
     assert.throws(read,/Ambiguous spawn/);
+});
+
+test("pen checks wait for active chunks and retain evidence of a lost animal",async()=>{
+    const events=[];
+    const driver={
+        worldMs:5000,log:[],ev:async()=>"minecraft:overworld",
+        chat:async cmd=>events.push(cmd),waitEv:async()=>events.push("arrived"),
+        waitLog:async(re,ms,label,start)=>{
+            events.push("active");
+            return driver.log.push("1.0 [log] {W} WEBCRAFT_TICKING minecraft:overworld -1 0 320 ENTITY_TICKING true false true")-1;
+        },
+        ask:async condition=>{
+            events.push(condition);
+            return !condition.startsWith("entity ");
+        }
+    };
+    const result=await checkPen(driver,{player:[-1.5,220,5.5],first:animal,namedSelector:"entity @e[name=Visitor1]"},true);
+    assert.deepEqual(events,["/tp @s -1.5 220 5.5 0 15","arrived","loaded -2 220 5","active",
+        "block -2 219 6 minecraft:smooth_stone","entity @e[name=Visitor1]","entity "+animal.uuid]);
+    assert.equal(result.active.x,-1);
+    assert.equal(result.floor,true);
+    assert.equal(result.named,false);
+    assert.equal(result.uuid,false);
 });

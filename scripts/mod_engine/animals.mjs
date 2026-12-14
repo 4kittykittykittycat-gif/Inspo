@@ -1,6 +1,9 @@
 import {preparePlatform} from "./menus.mjs";
 import {aim,waitForClient} from "./workbench.mjs";
 import {reopenWorld} from "./storage.mjs";
+import {travelLoaded} from "./visits.mjs";
+import {waitForTicking} from "./placement.mjs";
+import {FeatureFailure} from "./feature_checks.mjs";
 
 export function readEntities(data) {
     const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
@@ -73,7 +76,20 @@ export function lookAt(player,animal) {
     return [Math.atan2(-dx,dz)*degrees, -Math.atan2(dy,Math.hypot(dx,dz))*degrees];
 }
 
-export async function animalCases(driver,cases,report) {
+// A player can finish the test several chunks away from the first pen.
+// Visit each one before checking server selectors. Record the floor and
+// exact UUID separately to distinguish lost terrain from missing animals.
+export async function checkPen(driver,entry,waitTicking) {
+    const [x,y,z]=entry.player.map(Math.floor);
+    await travelLoaded(driver,x,y,z,15);
+    const active=waitTicking ? await waitForTicking(driver,x,z,driver.log.length) : undefined;
+    const floor=await driver.ask(`block ${x} ${y-1} ${z+1} minecraft:smooth_stone`,driver.worldMs);
+    const named=await driver.ask(entry.namedSelector,driver.worldMs);
+    const uuid=await driver.ask("entity "+entry.first.uuid,driver.worldMs);
+    return {active,floor,named,uuid};
+}
+
+export async function animalCases(driver,cases,report,waitTicking=false) {
     const {ask,chat,count,ev,key,press,shot,sleep,waitEv,worldMs}=driver;
     await preparePlatform(driver,report);
     const [base,y,z]=report.platform;
@@ -149,13 +165,23 @@ export async function animalCases(driver,cases,report) {
         await aiming(entry,first);
         await shot("animal-"+index+"-named");
     }
+    const errors=[];
+    for (const entry of report.animals) {
+        const {floor,named,uuid}=entry.beforeSave=await checkPen(driver,entry,waitTicking);
+        if (!floor || !named || !uuid) errors.push("Missing before saving "+entry.type);
+    }
     await reopenWorld(driver,report);
     for (const [i,entry] of report.animals.entries()) {
-        if (!await ask(entry.namedSelector,worldMs)) throw Error("Missing saved "+entry.type);
-        await chat("/tp @s "+entry.player.join(" ")+" 0 15");
+        const {floor,named,uuid}=entry.afterSave=await checkPen(driver,entry,waitTicking);
+        if (!floor || !named || !uuid) {
+            errors.push("Missing after saving "+entry.type);
+            await shot("animal-"+(i+1)+"-missing");
+            continue;
+        }
         const restored=entry.restored=await waitEv(snapshot(entry),worldMs,"reloaded animal");
         validateAnimal(restored,entry.first,entry.label);
         await aiming(entry,entry.first);
         await shot("animal-"+(i+1)+"-restored");
     }
+    if (errors.length) throw new FeatureFailure(errors.join(", "));
 }
