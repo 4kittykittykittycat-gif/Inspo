@@ -412,6 +412,10 @@ Use `--xp-orbs` with Clumps on a fresh world. The survival player observes a gla
 
 After saving and reopening the world, the orb must retain its UUID, value and both entries. The player then moves into the chamber. The orb must disappear on both sides, the total must rise from zero to five and the client bar must show five sevenths of level zero. The report records a frame, the client observations, the server conditions and replies for each phase. Review the frames, the save sequence and the interaction profile before deciding the verdict.
 
+### Place and recover displayed equipment
+
+Use `--recipes scripts/mod_engine/cases/keepsakes.json --menus scripts/mod_engine/cases/keepsake-menus.json --entities scripts/mod_engine/cases/deer.json --world-probe <jar> --wait-ticking --superflat --item minecraft:stick` with AdventureZ, Immersive Melodies, Simple Hats, Fabric API and Cloth Config. The third recipe's `exhibit` identifies a living display entity, a wearable item and its saved list field. A survival use must consume the crafted display. The driver records the targeted entity UUID and renderer, the equipment slot, server data and inventory counts before and after the player equips it, rejoins and retrieves the item. Empty-slot serialization errors still fail the run. Inspect the screenshots for both equipment states as well as the two item screens and the named animal.
+
 ### Distinct End portal eyes
 
 Run End Remastered (`endrem`) with `--portal scripts/mod_engine/cases/portal.json --world-probe build/world-probe-1.13.jar`. This case uses a separate save because the rejected item must remain in the selected hand across a disconnect. Run with the same profile and registry evidence as other packs.

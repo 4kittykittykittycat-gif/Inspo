@@ -1,0 +1,18 @@
+[
+  {
+    "item": "adventurez:handbook",
+    "screen": "BookViewScreen",
+    "actions": [
+      {
+        "button": "Done"
+      }
+    ],
+    "components": {
+      "minecraft:written_book_content": null
+    }
+  },
+  {
+    "item": "immersive_melodies:flute",
+    "screen": "ImmersiveMelodiesScreen"
+  }
+]

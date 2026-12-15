@@ -1400,6 +1400,10 @@ A terrain run reached all four locations and timed out waiting for the generated
 
 When a server play profile is active, an interaction exception now records queue counts and the last five translated frames of up to twelve worker threads. This takes one bounded, read-only request to the same server session. An unavailable session is recorded separately from an empty queue. The report contains class names, methods, instruction positions and scheduling state. It omits arguments, locals and error messages. The original error and all acceptance checks are unchanged.
 
+## December 15 — Living display regression
+
+Local-265 Keepsakes on beta 26 completed the handbook, instrument, survival display and deer interactions. The display UUID, worn acorn cap, persistence and retrieval agreed across server and client. **No targets credited.** The server reported four serialization failures when reading or saving the empty stand. In this locked build, `HatDisplay.addAdditionalSaveData` passes slot zero to a list using `ItemStack.CODEC` even when empty. The codec rejects zero air with both count and item errors. Preserve that validation and the empty-slot tests. The stand is in the dedicated regression group. Independent handbook, instrument and animal checks still require a fresh run.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

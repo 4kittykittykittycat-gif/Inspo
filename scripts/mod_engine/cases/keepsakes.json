@@ -1,0 +1,36 @@
+[
+  {
+    "grid": [
+      "minecraft:book",
+      "minecraft:ender_eye",
+      "adventurez:orc_skin"
+    ],
+    "output": "adventurez:handbook"
+  },
+  {
+    "grid": [
+      null,
+      null,
+      "minecraft:bone",
+      null,
+      "minecraft:stick",
+      null,
+      "minecraft:stick"
+    ],
+    "output": "immersive_melodies:flute",
+    "table": true
+  },
+  {
+    "grid": [
+      "minecraft:oak_log",
+      null,
+      "minecraft:oak_slab"
+    ],
+    "output": "simplehats:hatdisplay",
+    "exhibit": {
+      "type": "simplehats:hatdisplay",
+      "item": "simplehats:acornhat",
+      "field": "HatItem"
+    }
+  }
+]

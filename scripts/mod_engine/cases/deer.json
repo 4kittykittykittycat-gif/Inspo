@@ -1,0 +1,7 @@
+[
+  {
+    "type": "adventurez:deer",
+    "egg": "adventurez:spawn_deer",
+    "walk": true
+  }
+]

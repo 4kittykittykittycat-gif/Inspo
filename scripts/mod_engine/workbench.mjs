@@ -66,7 +66,7 @@ export function aligned(p,x,y,z,yaw,pitch) {
         Math.min(turn,360-turn)<0.05;
 }
 
-async function alignCamera(driver,position,yaw,pitch) {
+export async function alignCamera(driver,position,yaw,pitch) {
     const {chat,waitEv,ev,ask} = driver;
     const [x,y,z] = position;
     const view=`(${aligned})(EaglerMods.getState().player,${x+.5},${y},${z+.5},${yaw},${pitch})`;

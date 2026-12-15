@@ -24,7 +24,7 @@ export function readEntities(data) {
 
 // This observation runs in Chromium. Use the live render list and registry,
 // without spawning, ticking or moving any entity in the runtime.
-export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false,component) {
+export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false,component,readHead=false) {
     const mc="net/minecraft/client/Minecraft", entity="net/minecraft/world/entity/";
     const render="net/minecraft/client/renderer/entity/";
     const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
@@ -67,7 +67,18 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
             variant=value ? String(r.invokeInterface(value,"net/minecraft/core/Holder","getRegisteredName",
                 "()Ljava/lang/String;",[])) : null;
         }
+        let head=null;
+        if (readHead) {
+            const slot=entity+"EquipmentSlot";
+            const stack=call(mob,"getItemBySlot","(L"+slot+";)Lnet/minecraft/world/item/ItemStack;",
+                [r.getStatic(slot,"HEAD","L"+slot+";")]);
+            if (!call(stack,"isEmpty","()Z")) {
+                const item=call(stack,"getItem","()Lnet/minecraft/world/item/Item;");
+                head={id:String(call(item,"toString","()Ljava/lang/String;")),count:call(stack,"getCount","()I")};
+            }
+        }
         found.push({id,uuid,position:pos,height:call(mob,"getBbHeight","()F"),
+            ...(readHead?{head}:{}),
             ...(component?{variant}:{}),
             ...(group ? {baby:!!call(mob,"isBaby","()Z")} : {}),
             ticks:r.getField(mob,entity+"Entity","tickCount","I"),walk:call(walk,"position","()F"),

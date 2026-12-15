@@ -1,3 +1,4 @@
+import {readExhibit,exhibitCraft} from "./exhibit.mjs";
 import {readComputer} from "./computer.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {prepareWorkbench,openWorkbench,useCraftedBlock} from "./workbench.mjs";
@@ -8,10 +9,10 @@ export function readRecipes(data) {
     if (!Array.isArray(data) || !data.length) throw Error("Expected a list of crafting tests");
     const safe = s => typeof s === "string" && /^[a-z0-9_]+$/.test(s);
     return data.map(recipe => {
-        const {grid,output,count=1,eat=false,table=false,place=false,toggle,pair,computer} = recipe;
+        const {grid,output,count=1,eat=false,table=false,place=false,toggle,pair,computer,exhibit} = recipe;
         if (!id(output) || !Number.isInteger(count) || count <= 0 || count > 99 || typeof eat !== "boolean" ||
             typeof table !== "boolean" || typeof place !== "boolean" || (place && (!table || eat)) ||
-            Object.keys(recipe).some(k=>!["grid","output","count","eat","table","place","toggle","pair","computer"].includes(k)) ||
+            Object.keys(recipe).some(k=>!["grid","output","count","eat","table","place","toggle","pair","computer","exhibit"].includes(k)) ||
             !Array.isArray(grid) || grid.length < 1 || grid.length > (table ? 9 : 4) || !grid.some(id) ||
             !grid.every(i => i === null || id(i) && i !== output)) throw Error("Invalid crafting test for " + output);
         if (toggle !== undefined && (!place || !toggle || !safe(toggle.property) || !safe(toggle.before) ||
@@ -21,7 +22,9 @@ export function readRecipes(data) {
             throw Error("Invalid block pair for "+output);
         if (computer!==undefined && (!place || toggle || pair || count!==1))
             throw Error("A terminal needs a single placed computer");
-        return {grid,output,count,eat,...(table ? {table,place,toggle} : {}),...(pair ? {pair} : {}),
+        if (exhibit!==undefined && (place || eat || count!==1 || exhibit?.item===output))
+            throw Error("A display needs one crafted item and a separate wearable");
+        return {grid,output,count,eat,...(exhibit!==undefined?{exhibit:readExhibit(exhibit)}:{}),...(table ? {table,place,toggle} : {}),...(pair ? {pair} : {}),
             ...(computer!==undefined ? {computer:readComputer(computer)} : {})};
     });
 }
@@ -173,7 +176,7 @@ export async function craftRecipes(driver,recipes,observations) {
             continue;
         }
         const dest = prepared.slots.find(s => s.player && !s.stack &&
-            (eat || place ? s.slot === 5 : s.slot >= (table ? 18 : 9) && s.slot < 36));
+            (eat || place || recipe.exhibit ? s.slot === 5 : s.slot >= (table ? 18 : 9) && s.slot < 36));
         if (!dest) throw Error("No free destination for " + output);
         report.outputSlot = dest.slot;
         await clickSlot(result);
@@ -186,6 +189,7 @@ export async function craftRecipes(driver,recipes,observations) {
         await waitEv(inWorld,15000,"return from crafting");
         report.after = await total();
         if (report.after !== report.before + recipe.count) throw Error("Server count did not increase for " + output);
+        if (recipe.exhibit) await exhibitCraft(driver,report,sequence,total);
         if (place) await useCraftedBlock(driver,station,report,sequence,total);
         if (eat) {
             await key("6","Digit6",54);

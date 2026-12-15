@@ -1,6 +1,7 @@
 // Index current observations without assigning any target a verdict.
 import {readStarter,starterEvidence} from "./starter.mjs";
 import {merchantName,tradeMatches} from "./market.mjs";
+import {exhibitEvidence,exhibitPhases} from "./exhibit.mjs";
 import {programEvidence,phases as computerPhases} from "./computer.mjs";
 import {isDeepStrictEqual as same} from "node:util";
 import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
@@ -70,6 +71,10 @@ function recipe(observe,expected,r,i,convert) {
     need(count(r.before) && count(r.after) && r.after===r.before+n,"crafted quantity");
     image("recipe-"+i);
     image("crafted-"+i);
+    if (expected.exhibit) {
+        need(exhibitEvidence(r,r.showcase),"display placement, saved equipment and retrieval");
+        for (const phase of [...exhibitPhases,"pause","saved","world-list","reopened"]) image("exhibit-"+i+"-"+phase);
+    }
     if(place) {
         need(r.placed===true && count(r.afterUse) && r.afterUse===r.after-1,"placement and cost");
         row.inventory.push(r.afterUse);
