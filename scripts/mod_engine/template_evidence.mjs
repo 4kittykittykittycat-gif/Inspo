@@ -147,7 +147,8 @@ export async function compareTemplates(driver, start, index, comparisons) {
         const all = batch.flatMap(c=>c.samples);
         const blocks = await ev("(" + clientBlocks + ")(" + JSON.stringify(all) + ")");
         if (blocks.length !== all.length) throw Error("Missing client block readings");
-        let offset = 0;
+        let offset = 0, focus = null;
+        const checked = new Set();
         for (const comparison of batch) {
             const {samples} = comparison;
             const observed = comparison.observed = blocks.slice(offset,offset+samples.length);
@@ -155,13 +156,21 @@ export async function compareTemplates(driver, start, index, comparisons) {
             const matches = matchedBlocks(samples,observed);
             comparison.clientMatches = matches.length;
             const enough = comparison.sufficient = enoughMatches(samples,matches);
+            // Keep the original focus. The same client snapshot can also
+            // prove an injected piece from another archive. Apply the same
+            // thresholds and server checks once per additional archive.
+            if (focus && (!enough || checked.has(comparison.archive))) continue;
             if (!enough && observed.includes(null) && Date.now()<deadline) {
                 pending.push(comparison);
                 continue;
             }
             await confirmBlocks(driver,comparison,matches);
-            if (enough) return comparison.confirmed[0].at;
+            if (enough) {
+                checked.add(comparison.archive);
+                focus ??= comparison.confirmed[0].at;
+            }
         }
+        if (focus) return focus;
         if (pending.length) await sleep(1000);
     }
     return null;

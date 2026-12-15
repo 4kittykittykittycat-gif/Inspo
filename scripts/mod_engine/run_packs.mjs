@@ -77,7 +77,13 @@ export function resumePack(job,key,hashes) {
             !["batch-input.json","observations.json","review-input.json","driver.log"].every(file=>saved.files?.[job.out+"/"+file]))
         throw Error("Changed batch inputs or missing results for "+job.build+". Use a fresh build label.");
     checkFiles(saved.files);
-    if (stable(read(evidencePath(job.out+"/batch-input.json")))!==stable({job,key}))
+    const plan=read(evidencePath(job.out+"/batch-input.json"));
+    // Older packets only carried the job-specific key. New packets also
+    // have a hash of the shared inputs so two *different* jobs can be
+    // compared without persisting browser flags or other environment data.
+    const {conditions}=plan;
+    if ((conditions!==undefined && !/^[a-f0-9]{64}$/.test(conditions)) ||
+            stable(plan)!==stable({job,key,conditions}))
         throw Error("Mismatched plan for "+job.build);
     const observations=read(evidencePath(job.out+"/observations.json"));
     if (!Array.isArray(observations.flags) || !isDeepStrictEqual(observations.flags,saved.flags) ||
@@ -120,7 +126,7 @@ export async function executePack(job,key,context,run=play) {
         return resumePack(job,key,hashes);
     }
     mkdirSync(job.out);
-    store(job.out+"/batch-input.json",{job,key});
+    store(job.out+"/batch-input.json",{job,key,conditions:context.conditions});
     const code=await run(job,directory);
     const {packet,observations}=makePacket(job,site,corpus,hashes);
     if (code!==0) observations.flags.push("driver");
@@ -197,7 +203,7 @@ async function main() {
                 throw Error("Batch inputs changed during play. Use a fresh build label.");
             await checkServer(url,site,hashes);
         }
-        const context={site,hashes,corpus:inputs.corpus,directory,resume,verify:job=>verify([job])};
+        const context={site,hashes,corpus:inputs.corpus,directory,resume,conditions:stable(inputs),verify:job=>verify([job])};
         const results=[], start=Date.now();
         const stop=()=>!!args["stop-file"] && existsSync(args["stop-file"]);
         const done=await schedule(packs,jobs,async job=>{

@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
@@ -34,6 +35,7 @@ public final class WorldProbe implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> System.out.println("WEBCRAFT_SERVER starting"));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             System.out.println("WEBCRAFT_SERVER started");
+            terrain(server.overworld());
             var sets = server.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
             for (var set : sets) {
                 if (set.placement() instanceof RandomSpreadStructurePlacement spread) {
@@ -79,6 +81,37 @@ public final class WorldProbe implements ModInitializer {
         });
     }
 
+    // Read the generator selected for this level, not merely a registered
+    // preset. Sampling the density functions does not request any chunks.
+    private static void terrain(ServerLevel level) {
+        var source = level.getChunkSource();
+        if (!(source.getGenerator() instanceof NoiseBasedChunkGenerator generator)) return;
+        var holder = generator.generatorSettings();
+        var settings = holder.value();
+        var noise = settings.noiseSettings();
+        var router = settings.noiseRouter();
+        var state = source.randomState();
+        System.out.println("WEBCRAFT_NOISE " + level.dimension().identifier() + " "
+                + holder.getRegisteredName() + " " + noise.minY() + " " + noise.height() + " " + settings.seaLevel()
+                + " " + level.getSeed());
+        for (int i = -1; i <= 1; i++) {
+            int x = 512 * i + 8, y = settings.seaLevel(), z = 256 * i + 8;
+            System.out.println("WEBCRAFT_DENSITY " + level.dimension().identifier() + " " + x + " " + y + " " + z
+                    + " " + state.sampleBlockValueUncached(router.continents(), x, y, z)
+                    + " " + state.sampleBlockValueUncached(router.erosion(), x, y, z)
+                    + " " + state.sampleBlockValueUncached(router.ridges(), x, y, z)
+                    + " " + state.sampleBlockValueUncached(router.depth(), x, y, z));
+        }
+        var resources = level.getServer().getResourceManager();
+        for (String file : new String[]{"noise_settings/overworld", "density_function/overworld/continents",
+                "density_function/overworld/erosion", "density_function/overworld/final_density"}) {
+            var id = Identifier.parse("minecraft:worldgen/" + file + ".json");
+            var resource = resources.getResource(id);
+            System.out.println("WEBCRAFT_SOURCE " + id + " "
+                    + (resource.isPresent() ? resource.get().sourcePackId() : "<missing>"));
+        }
+    }
+
     private static void time(ServerLevel level) {
         long tick = level.getGameTime();
         if (tick % 20 == 0 && !level.players().isEmpty()) {
@@ -121,9 +154,9 @@ public final class WorldProbe implements ModInitializer {
             System.out.println("WEBCRAFT_START " + where + " " + key + " " + start.getPieces().size()
                 + " " + box.minX() + " " + box.minY() + " " + box.minZ()
                 + " " + box.maxX() + " " + box.maxY() + " " + box.maxZ());
-            // Keep the transform of a few jigsaw pieces for independent
-            // comparisons to NBT in the supplied archives. Never fetch or
-            // place templates here. A list of pieces alone proves no blocks.
+            // Keep the first pieces and each distinct template for comparison
+            // with archive NBT. An injected piece may be late in a village.
+            // Never place templates here. A list of pieces alone proves no blocks.
             int count = 0;
             var templates = new LinkedHashMap<String,Integer>();
             for (var piece : start.getPieces()) {
@@ -138,7 +171,7 @@ public final class WorldProbe implements ModInitializer {
                         continue;
                     }
                     templates.put(location, templates.getOrDefault(location, 0) + 1);
-                    if (++count > 12) continue;
+                    if (++count > 12 && templates.get(location) > 1) continue;
                     var origin = pool.getPosition();
                     System.out.println("WEBCRAFT_PIECE " + where + " " + key + " " + location
                         + " " + pool.getRotation().name() + " " + origin.getX() + " " + origin.getY() + " " + origin.getZ());

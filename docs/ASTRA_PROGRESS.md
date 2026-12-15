@@ -1061,6 +1061,14 @@ On Node 24.22.3 with four alternating processes per variant, the JDK-checked nes
 
 Site 54 is `6ba053fd05176dab23f254c574fc4f9211eb1ff7cd207b8466ab2195a6000884` and reuses the unchanged Wasm and class packs from site 53. Both direct and fiber suites passed **4,444/4,444** against the staged translator. The runtime, table, class packs, Unicode, compiler, collections, migrations, patch composition, shader, SIMD, world mods and translator checks passed alongside 323 engine tests. No earlier gameplay totals carry forward. The only shared release file in this change is `webcraft-version.json`. Remote main still ends at `6de5024`.
 
+## Rechecking structure images and terrain differences
+
+Local-204 Terrain on site 53 failed. Both villages had clean overview and detail frames. All three structures passed six server predicates apiece. The wild ruin had 37 of 40 client matches, but its downhill edge still showed sky. Ten invalid entity warnings coincided with this visit. A nearby generated 132-piece village contained 13 copies of the sparse jungle tiki torch with the malformed entity record found in the JDK scan. The counts do not establish which records triggered the warnings. The crafter data and final placement and break succeeded. The run adds no credit.
+
+The driver now tries a centered downward view from 12 blocks above steep terrain and measures adjacent air columns for close-ups. It still requires the original target, every server condition and a clear full-resolution image. New batches save a hash of the common inputs to compare independent sessions. World Probe 1.12 records the actual seed, selected generator, densities and four resource sources. It also records late distinct templates. Each additional archive with sufficient observations in one client snapshot receives its own block checks.
+
+[The paired terrain scenario](../scripts/mod_engine/cases/relief.json) differs by exactly one archive. Its two inputs passed preflight with 3,539 indexed templates. [The comparison command](../scripts/mod_engine/GAMEPLAY.md#compare-two-generators) rejects inconsistent seeds, driver or probe changes, a different distribution, missing or duplicate readings and dirty runs. It produces no automatic verdict. All 50 targeted tests and the full 328-test suite passed. The new observer compiled with JDK 25. This test-only change has no effect on the staged distribution.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

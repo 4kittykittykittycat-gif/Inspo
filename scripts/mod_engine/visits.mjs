@@ -90,7 +90,39 @@ export function rankDetails(options,blocks) {
         const ring=blocks.slice(i*24,i*24+24);
         const air=ring.filter(id=>/^minecraft:(?:air|cave_air|void_air)$/.test(id)).length;
         return {...view,ring,air};
-    }).sort((a,b)=>b.air-a.air || b.gap-a.gap || b.at[1]-a.at[1]);
+    }).sort((a,b)=>b.air-a.air || b.gap-a.gap || Number(!!a.offset)-Number(!!b.offset) || b.at[1]-a.at[1]);
+}
+
+// Stand one cell away from a wall if that gives a wider line of sight.
+// The target stays inside the central part of the downward view, with both
+// columns clear all the way to eye height. Unknown blocks cannot qualify.
+export function detailCandidates(views) {
+    const options=[];
+    for (const view of views) {
+        options.push(view);
+        const [x,y,z]=view.feet;
+        for (const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+            const tests=Array.from({length:view.gap},(_,i)=>({at:[x+dx,view.at[1]+i+1,z+dz]}));
+            options.push({...view,feet:[x+dx,y,z+dz],offset:[dx,dz],tests});
+        }
+    }
+    return options;
+}
+
+export function selectDetails(options,blocks) {
+    const visible=[],rings=[];
+    let i=0;
+    for (const {tests=[],...view} of options) {
+        const column=blocks.slice(i,i+tests.length);
+        i+=tests.length;
+        const ring=blocks.slice(i,i+24);
+        i+=24;
+        if (!column.every(id=>/^minecraft:(?:air|cave_air|void_air)$/.test(id))) continue;
+        visible.push(view);
+        rings.push(...ring);
+    }
+    if (blocks.length!==i) throw Error("Incomplete camera clearance survey");
+    return rankDetails(visible,rings);
 }
 
 async function pieceView(driver,visit) {
@@ -102,9 +134,10 @@ async function pieceView(driver,visit) {
     if (blocks.length!==above.length) throw Error("Incomplete vertical detail survey");
     const views=matches.map((s,i)=>clearView([s],[blocks.slice(i*8,i*8+8)])).filter(Boolean);
     if (!views.length) return;
-    const ring=views.flatMap(detailRing);
+    const options=detailCandidates(views);
+    const ring=options.flatMap(view=>[...(view.tests||[]),...detailRing(view)]);
     const sides=await driver.ev(`(${clientBlocks})(${JSON.stringify(ring)})`);
-    const ranked=visit.detailOptions=rankDetails(views,sides);
+    const ranked=visit.detailOptions=selectDetails(options,sides);
     return ranked[0];
 }
 
@@ -153,8 +186,15 @@ export function surfaceCameras([x,,z],height,neighbors=[]) {
     // Even on flat ground the far corners at 60 degrees can extend past
     // the loaded radius. Use the closer view first when all four columns
     // are known. Choose from the sightline before taking the first frame.
-    if (neighbors.length===4 && neighbors.every(p=>p.at))
+    if (neighbors.length===4 && neighbors.every(p=>p.at)) {
         options.unshift([16,4,76],[16,0,90]);
+        // A drop of half a section puts the far corner of the angled view
+        // well past the sampled columns. Center on the same block from
+        // twelve above it for the first survey, before taking any frames.
+        const levels=neighbors.map(p=>p.at[1]);
+        if (Math.max(...levels,height)-Math.min(...levels)>=8)
+            options.unshift([12,0,90]);
+    }
     return options.map(([rise,back,pitch])=>{
         const y=height+rise;
         const checks=[[x,y+2,z-back],[x,y+1,z-back],[x,y,z-back]];
@@ -201,6 +241,8 @@ async function closeView(driver,visit,label,surface) {
         (EaglerMods.getState().player,${view.feet[0]+0.5},${view.feet[1]},${view.feet[2]+0.5})`,
         30000,"close view of " + view.id);
     if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
+    if (view.offset && !await driver.ask("block "+view.at.join(" ")+" "+view.id))
+        throw Error("Server detail block changed");
     await driver.sleep(2200);
     if (surface) await captureSurface(driver,label,visit.detailFrames={});
     else await driver.shot(label);

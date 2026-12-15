@@ -123,6 +123,24 @@ test("pending pieces get another reading after neighboring chunks arrive",async(
     await assert.rejects(compareTemplates({...driver,ev:async()=>[]},record,index,[]),/Missing client/);
 });
 
+test("a single snapshot checks every contributing archive and keeps the primary focus", async () => {
+    const index=new Map([["test:wall",template],["other:house",{...template,archive:"other.jar"}]]);
+    const house={...wall,template:"other:house",rotation:"NONE"};
+    const both={...record,templates:[wall,{...wall,origin:[-17,61,-32]},house,{...house,origin:[-18,61,-32]}]};
+    const output=[],commands=[],ready=["test:rock","test:rock","test:tile"];
+    const driver={ev:async()=>[...ready,...ready,...ready,null,null,null],query:recordGroup(commands)};
+    assert.deepEqual(await compareTemplates(driver,both,index,output),[-20,62,-30]);
+    assert.equal(commands.length,6);
+    assert.deepEqual(output.map(c=>c.confirmed.length),[3,0,3,0]);
+    assert.deepEqual(output.map(c=>c.clientMatches),[3,3,3,0]);
+    assert.ok(output[2].serverCheck.conditions.includes("block -14 64 -28 test:tile"));
+    let queried=0;
+    const changed=[];
+    await assert.rejects(compareTemplates({...driver,query:async()=>++queried===1?[yes,yes,yes]:[no,yes,yes],
+        ask:async()=>false,sleep:async()=>{}},both,index,changed),/disagrees/);
+    assert.equal(changed[2].mismatch.id,"test:rock");
+});
+
 test("client observations need independent server checks at distinct locations", async () => {
     const index = new Map([["test:wall",template]]);
     const calls = [], output = [];

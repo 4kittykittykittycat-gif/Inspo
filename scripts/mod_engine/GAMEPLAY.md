@@ -192,6 +192,22 @@ The driver places the job block in survival, checks an unemployed villager acqui
 
 The fixture sets the time to 13000 before payment so a daytime restock cannot clear the use count between observations. A server data predicate checks the same villager UUID, purchase, sale and single use both before saving and after rejoining. The report preserves both serialized offer lists.
 
+### Compare two generators
+
+Use the same fixed seed for both sessions. Build World Probe 1.12 as `build/world-probe-1.12.jar` using the command below. The new observer records the selected noise settings, seed from the server level, climate samples at three fixed positions and providers for four world generation resources. It runs on startup without requesting any terrain.
+
+```sh
+plan=scripts/mod_engine/cases/relief.json
+python3 scripts/mod_engine/probe/template_cases.py --plan "$plan" --jar "$MC_JAR" \
+  --libraries "$GAME_LIBS" --upgrade-blocks
+node scripts/mod_engine/run_packs.mjs --plan "$plan" --url 'http://127.0.0.1:8264/?webgl&seed=8675309' \
+  --site build/site --prefix relief-01 --jobs 1
+node scripts/mod_engine/compare_terrain.mjs --site build/site --target tectonic \
+  build/pack-relief-01-valley build/pack-relief-01-slopes > build/terrain-delta.json
+```
+
+The comparator rechecks completed evidence for the selected site. It needs clean sessions with matching driver, browser, environment, observer, scenario, archive hashes and load order, with one extra target and JAR in the second run. For this reason each new `batch-input.json` includes a digest of the shared inputs. Older bundles cannot supply this comparison. The tool compares generated chunk centers at identical overworld coordinates and lists changed biome, height and surface observations. It reports zero differences as such. A changed generator resource or a numeric difference earns no gameplay credit by itself. Review the client and server checks and images in both runs.
+
 ### Landscape checks
 
 Pass `--landscape FILE --world-probe build/world-probe.jar` to check a known overworld location. Use regular terrain. The measured center is block (8, 80, 8) relative to the chunk's horizontal origin. For a biome replacement, also run the same seed without the rule and preserve the control's chunk events.
@@ -210,7 +226,7 @@ In dimensions with a ceiling the harness looks for a view below the roof. Empty 
 
 After travel, the survey waits up to `WORLD_MS` for all 25 client samples, the server's center column and, for a structure, the matching generated start. The report records missing samples as the chunks arrive. A late response fails the survey. A surface visit checks the eye position and the first six blocks of the sightline before moving the camera. Inspect both the full view and any close view, even if all mesh checks passed. A flat region covering at least one percent of the frame can indicate a gap. The driver saves suspect frames, waits for two consecutive clear images within the capture budget and records each attempt. A clear frame alone cannot establish correct rendering.
 
-The survey records 25 nearby columns around the camera before a surface overview. When the image contains a large contiguous flat region it repeats those observations after the capture sequence. The readings distinguish a missing generated column, an empty column, a missing client chunk and an unbuilt mesh. When all four nearby samples are present, the camera tries 76 and 90 degrees at 16 blocks above the subject before using a wider or higher position. It stays fixed for the entire sequence. The 120-second limit, required clear images and block tests still apply.
+The survey records 25 nearby columns around the camera before a surface overview. When the image contains a large contiguous flat region it repeats those observations after the capture sequence. The readings distinguish a missing generated column, an empty column, a missing client chunk and an unbuilt mesh. With all four nearby samples, the camera tries 76 and 90 degrees at 16 blocks above the subject. When the surface drops eight or more blocks, it first tries a centered view from 12 blocks up to keep distant corners inside the rendered area. A close-up can move a block to either side of a wall before capture. Both columns must have full air clearance through eye height and the server must still confirm the original block. It stays fixed for the entire sequence. The 120-second limit, required clear images and block tests still apply.
 
 ### Diagnose skipped structure entities
 
@@ -574,7 +590,7 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/attachments --bu
 
 The driver uses the game's place command above the terrain. It requires the entities to be absent before placement, then present on the server, with the exact predicted attachment and contents on the client. The view faces each object. After saving and reopening, the type, position, direction, UUID and contents must agree. This checks template conversion and persistence. Natural generation still needs the separate structure visit below.
 
-The observer also reports the original template key, pivot and rotation of up to twelve single jigsaw pieces per valid start. Extract an independent sample index from the exact JARs for this pack. The named copies are in the previous run's output directory. Keep the JARs off the helper's classpath.
+The observer also reports the original template key, pivot and rotation of the first twelve single jigsaw pieces per valid start. Version 1.12 also includes the first occurrence of each later distinct template. A single client reading can support multiple archives. After the first sufficient piece, the driver records every remaining client result and applies the same server checks to one sufficient piece from each additional archive in that snapshot. Reject any server disagreement. Extract an independent sample index from the exact JARs for this pack. The named copies are in the previous run's output directory. Keep the JARs off the helper's classpath.
 
 ```sh
 java -Xmx1g -cp "$MC_JAR:$GAME_LIBS/*" scripts/mod_engine/probe/TemplateSamples.java \

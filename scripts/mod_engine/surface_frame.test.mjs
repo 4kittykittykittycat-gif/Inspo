@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface,skyRegions} from "./surface_frame.mjs";
-import {cameraReadings,detailRing,nearbyColumns,rankDetails,renderNeighborhood,surfaceCameras} from "./visits.mjs";
+import {cameraReadings,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
+    selectDetails,surfaceCameras} from "./visits.mjs";
 
 const w=256,h=128;
 
@@ -77,13 +78,36 @@ test("after a gap require two clear views and reject clear samples beyond the de
 test("surveyed slopes and flat terrain use a fixed downward view before capture",()=>{
     const slope=[111,117,102,104].map(y=>({at:[0,y,0]}));
     const views=surfaceCameras([-497,111,-486],111,slope);
-    assert.deepEqual(views[0].feet,[-497,127,-490]);
-    assert.equal(views[0].pitch,76);
-    assert.deepEqual(views.slice(2),surfaceCameras([-497,111,-486],111));
+    assert.deepEqual(views[0].feet,[-497,123,-486]);
+    assert.equal(views[0].pitch,90);
+    assert.deepEqual(views[1].feet,[-497,127,-490]);
+    assert.equal(views[1].pitch,76);
+    assert.deepEqual(views.slice(3),surfaceCameras([-497,111,-486],111));
     assert.equal(surfaceCameras([-497,111,-486],111,slope.slice(0,-1))[0].pitch,60);
     assert.equal(surfaceCameras([0,64,0],64,[62,62,62,62].map(y=>({at:[0,y,0]})))[0].pitch,76);
-    const blocked=Array(54).fill("minecraft:air").with(2,"minecraft:stone");
+    const blocked=Array(63).fill("minecraft:air").with(2,"minecraft:stone");
+    assert.equal(cameraReadings(views,blocked).find(c=>c.clear).pitch,76);
+    blocked[12]=null;
     assert.equal(cameraReadings(views,blocked).find(c=>c.clear).pitch,90);
+});
+
+test("a close-up can step sideways only when the entire second column is clear",()=>{
+    const view={at:[-280,65,343],feet:[-280,68,343],id:"minecraft:spruce_planks",gap:4};
+    const options=detailCandidates([view]);
+    assert.equal(options.length,5);
+    assert.deepEqual(options[1].tests.map(p=>p.at),[66,67,68,69].map(y=>[-281,y,343]));
+    const readings=options.flatMap(o=>Array(24+(o.tests?.length||0)).fill("minecraft:air"));
+    assert.equal(selectDetails(options,readings)[0].offset,undefined);
+    for (let index=0;index<24;index+=8) readings[index+5]="minecraft:stone_bricks";
+    const [best]=selectDetails(options,readings);
+    assert.deepEqual(best.feet,[-281,68,343]);
+    assert.deepEqual(best.at,view.at);
+    for (const id of [null,"minecraft:glass","minecraft:stone"]) {
+        const rejected=selectDetails(options,readings.with(24,id));
+        assert.equal(rejected.length,4);
+        assert.ok(!rejected.some(o=>o.feet[0]===-281));
+    }
+    assert.throws(()=>selectDetails(options,readings.slice(1)),/Incomplete/);
 });
 
 test("client cache and renderer distinguish unloaded, unknown and empty terrain",()=>{

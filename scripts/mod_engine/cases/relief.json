@@ -1,0 +1,38 @@
+{
+  "options": {
+    "item": "minecraft:stick",
+    "world-probe": "build/world-probe-1.12.jar",
+    "profile-server": true,
+    "split-server-profile": true,
+    "profile-join": true,
+    "profile-us": 5000,
+    "templates": "build/slopes-index.json",
+    "visit": "structure=#repurposed_structures:collections/villages,biome=minecraft:jagged_peaks,structure=repurposed_structures:village_birch",
+    "experimental-world": true
+  },
+  "packs": [
+    {
+      "name": "valley",
+      "slugs": [
+        "repurposed-structures-fabric",
+        "repurposed-structures-farmers-delight-compat",
+        "farmers-delight-refabricated",
+        "fabric-api",
+        "lithostitched",
+        "midnightlib"
+      ]
+    },
+    {
+      "name": "slopes",
+      "slugs": [
+        "repurposed-structures-fabric",
+        "repurposed-structures-farmers-delight-compat",
+        "farmers-delight-refabricated",
+        "fabric-api",
+        "lithostitched",
+        "midnightlib",
+        "tectonic"
+      ]
+    }
+  ]
+}

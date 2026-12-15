@@ -140,6 +140,18 @@ function setup(t) {
     return {context,job,write,report};
 }
 
+test("shared test conditions are hashed and covered by the completion marker",async t=>{
+    const {context,job,write}=setup(t);
+    context.conditions=digest("same driver, browser and site");
+    await executePack(job,"key",context,async()=>{write();return 0;});
+    const file=job.out+"/batch-input.json";
+    const plan=JSON.parse(readFileSync(file));
+    assert.equal(plan.conditions,context.conditions);
+    assert.equal(resumePack(job,"key",context.hashes).reused,true);
+    writeFileSync(file,JSON.stringify({...plan,conditions:digest("different")}));
+    assert.throws(()=>resumePack(job,"key",context.hashes),/Evidence changed/);
+});
+
 test("profile timing replays only paired, hash-checked recordings and awards no gameplay",t=>{
     const {context,job,write,report}=setup(t);
     mkdirSync(job.out);
