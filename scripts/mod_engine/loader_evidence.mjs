@@ -163,7 +163,9 @@ export function logEvidence(lines) {
         entityFailures:select(/\[(?:WARN|ERROR)\] minecraft - (?:Failed to (?:create|load|add) (?:mob|entity)|Skipping entity)\b/i),
         // A registry or codec error can discard a field while the server keeps running.
         // Continuation lines sometimes appear without the initial warning in old samples.
-        serializationFailures:select(/\[(?:WARN|ERROR)\] minecraft - (?:\[minecraft\] )?Serialization errors:|Failed to decode value .* from field '/),
+        // PlayerDataStorage logs a warning and returns normally on a failed
+        // write. The chunks can survive a reload without the player data.
+        serializationFailures:select(/\[(?:WARN|ERROR)\] (?:minecraft|26\.3-server) - (?:\[minecraft\] )?(?:Serialization errors:|[Ff]ailed to (?:load|save) (?:player data|chunk|entity|world)\b)|Failed to decode value .* from field '/),
         hookFailures:select(/\[mods\] (?:A mod's hook into the start of the server did not run here|Hooks of mods into the start of the server are not in place|The start of the game's loops is not prepared for mods|Starting the mods failed)/),
         loopFailures:select(loopFailure),
         workerCrashes:select(/\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/),

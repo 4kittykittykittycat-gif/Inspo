@@ -169,6 +169,19 @@ test("server warnings about missing mobs and startup callbacks survive a success
     assert.equal(failures.hookFailures.length,2);
 });
 
+test("player and chunk save failures cannot hide behind a successful reconnect", () => {
+    const failures=[
+        "232.7 [log] {W} [WARN] minecraft - Failed to save player data for Player1035",
+        "[WARN] minecraft - Failed to load player data for Player1035",
+        "[ERROR] 26.3-server - failed to save chunk [0, -1]"
+    ];
+    assert.deepEqual(logEvidence([...failures,
+        "[INFO] minecraft - [CHAT] Failed to save player data",
+        "[WARN] minecraft - Failed to load worldgen sound",
+        "[INFO] minecraft - Saved the game"
+    ]).serializationFailures,failures);
+});
+
 test("recovered worlds retain prewarm failures, data pack loss and crashes", () => {
     const events = logEvidence([
         "[mods] server 2000 ms: started with 42 mod(s), 0 config file(s), mixins left out 0",

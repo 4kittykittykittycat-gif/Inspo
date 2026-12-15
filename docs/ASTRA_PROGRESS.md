@@ -1209,6 +1209,12 @@ The direct and fiber comparisons can share one compilation and one fresh JVM ref
 
 Local-238 Emporium had 25 verified and two partial results. This brings site 57 to **51 distinct verified**. Keep these separate from beta 20. One trade cycle replaced kelp and diet food with seagrass and calm food. Clicking the new offer at the trading post consumed four seagrass for an emerald. The same villager returned after a shared 158.9 second reload with one XP, one used exchange and the other untouched. All four stations retained their independent inventory and service results. The complete pack took 1,620 seconds alongside other runs, including 19 separate survival crafts and block tests. The two Macaw's Windows texture problems are unchanged. This pack exercised Ecologics ice bricks only. Pasture separately exercised its live animals.
 
+## Checking player saves on reload
+
+The beta 19 Relics pack placed eleven distinct End Remastered eyes and rejected a duplicate. Its frame data survived reload. The player came back at spawn with a replacement starter kit and without the spare eye. The server recorded 16 player save failures. Reading the selected book through the server also failed. No target gets credit for this run.
+
+The log audit now checks player, world, entity and chunk save errors even at warning level on the server. Collection and retrospective reviews use the same check across the entire recorded log. It finds both failed chunks in the original Seasons test, all 16 player warnings in Relics and none in the beta 20 Seasons rerun. The checks require no change to the distribution.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
