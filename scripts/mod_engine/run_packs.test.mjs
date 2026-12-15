@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,readdirSync} from "node:fs";
 import {join} from "node:path";
-import {cachedHash,digest,resolvePack,schedule,selectPacks} from "./batch_plan.mjs";
+import {cachedHash,digest,resolvePack,schedule,selectPacks,versionConflicts} from "./batch_plan.mjs";
 import {checkIdentity,makePacket} from "./collect_case.mjs";
 import {costReport} from "./profile_report.mjs";
 import {executePack,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
@@ -329,4 +329,16 @@ test("pack failures, outstanding review and signed verdicts remain independent",
     assert.deepEqual(summary.results.map(r=>r.verdict.status),["verified","untested","untested"]);
     for (const attempts of [[failed,failed],[{...failed,slugs:["one","one"]}],[{...failed,slugs:["unknown"]}]])
         assert.throws(()=>includeAttempts(summary,attempts));
+});
+
+test("show which locked requests could collide before browser startup without changing the pack",()=>{
+    const lock={targets:{...targets,third:{slug:"three",versions:["v2","v3"]}},
+        files:{v1:{...file,projectId:"lib"},v2:{filename:"two.jar",projectId:"lib"},
+            v3:{filename:"three.jar",projectId:"other"}}};
+    const slugs=["one","three","two"];
+    const snapshot=structuredClone({slugs,lock});
+    assert.deepEqual(versionConflicts(slugs,lock),[{project:"lib",versions:[
+        {file:"one.jar",requested:["one","two"]},{file:"two.jar",requested:["three"]}]}]);
+    assert.deepEqual(versionConflicts(["one","two"],lock),[]);
+    assert.deepEqual({slugs,lock},snapshot);
 });

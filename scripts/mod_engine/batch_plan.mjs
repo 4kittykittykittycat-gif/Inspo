@@ -137,3 +137,23 @@ export async function schedule(rows,jobs,run,stopped=()=>false) {
     if (failed) throw failed.reason;
     return next;
 }
+
+// These checks predict possible collisions between direct archives. Loader
+// decisions, checksums and failures are still observed on the original pack.
+export function versionConflicts(slugs,lock) {
+    const targets=new Map(Object.values(lock.targets).map(t=>[t.slug,t]));
+    const projects=new Map();
+    for (const slug of slugs) {
+        for (const id of targets.get(slug)?.versions || []) {
+            const file=lock.files[id];
+            if (!file?.projectId) continue; // resolvePack verifies the complete dependency graph.
+            let files=projects.get(file.projectId);
+            if (!files) projects.set(file.projectId,files=new Map());
+            if (!files.has(file.filename)) files.set(file.filename,new Set());
+            files.get(file.filename).add(slug);
+        }
+    }
+    return Array.from(projects).filter(([,files])=>files.size>1).map(([project,files])=>({
+        project,versions:Array.from(files,([file,requested])=>({file,requested:[...requested]}))
+    }));
+}

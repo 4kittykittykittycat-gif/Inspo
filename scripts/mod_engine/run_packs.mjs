@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import {join,dirname,relative} from "node:path";
 import {parseArgs,isDeepStrictEqual} from "node:util";
 import {distribution,evidencePath,hashFile} from "./evidence.mjs";
-import {cachedHash,digest,resolvePack,schedule,selectPacks} from "./batch_plan.mjs";
+import {cachedHash,digest,resolvePack,schedule,selectPacks,versionConflicts} from "./batch_plan.mjs";
 import {makePacket,checkIdentity,checkFiles} from "./collect_case.mjs";
 
 const root="scripts/mod_engine";
@@ -165,6 +165,8 @@ async function main() {
     const hash=cachedHash(),source=new Map();
     const packs=rows.map(row=>{
         const job=prepare(row,prefix,hash), previous=prior && prepare(row,prior,hash);
+        const conflicts=versionConflicts(job.slugs,lock);
+        if (conflicts.length) console.warn("Multiple locked versions in "+job.build+": "+JSON.stringify(conflicts));
         const chosen=selectRun(job,previous);
         source.set(chosen,{row,label:chosen===job?prefix:prior});
         return chosen;

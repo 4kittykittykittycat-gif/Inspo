@@ -256,3 +256,17 @@ test("travel requires the integrated server to confirm the destination is loaded
     assert.equal(commands[0],"/tp @s -1.5 180 -2.5 0 88");
     assert.deepEqual(commands.slice(1),Array(3).fill("loaded -2 180 -3"));
 });
+
+test("anchored structure searches still issue a fresh locate and reject a moved start",async()=>{
+    const targets=parseVisits("structure=test:hut@-144:768");
+    assert.deepEqual(targets,[{kind:"structure",query:"test:hut",origin:[-144,768]}]);
+    for (const value of ["biome=test:hut@1:2","dimension=test:hut@1:2","structure=#test:hut@1:2",
+        "structure=test:hut@1:2 run say hi","structure=test:hut@1:2.0","structure=test:hut@-30000000:8"])
+        assert.throws(()=>parseVisits(value));
+    const sent=[],visits=[];
+    const driver={chat:async v=>sent.push(v),worldMs:5000,waitLog:async()=>0,
+        log:["1 [log] [INFO] minecraft - [System] [CHAT] The nearest test:hut is at [-128, ~, 768] (16 blocks away)"]};
+    await assert.rejects(visitWorld(driver,targets,visits),/different structure position/);
+    assert.deepEqual(sent,["/gamemode spectator","/execute positioned -144 100 768 run locate structure test:hut"]);
+    assert.equal(visits[0].location.x,-128);
+});

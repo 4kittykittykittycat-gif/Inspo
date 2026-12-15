@@ -7,11 +7,25 @@ import {BlockMismatch,clientBlocks,compareTemplates,sampleOverlaps} from "./temp
 export function parseVisits(value) {
     if (!value) return [];
     return value.split(",").map(spec => {
-        const parts = spec.match(/^(biome|structure|dimension)=(#?[a-z0-9_.-]+:[a-z0-9_./-]+)$/);
+        const parts = spec.match(/^(biome|structure|dimension)=(#?[a-z0-9_.-]+:[a-z0-9_./-]+)(?:@(-?\d+):(-?\d+))?$/);
         if (!parts || (parts[1] === "dimension" && parts[2].startsWith("#")))
             throw Error("Expected biome=ID, structure=#TAG or dimension=ID, got " + spec);
-        return {kind:parts[1], query:parts[2]};
+        const [,kind,query,x,z]=parts;
+        if (x===undefined) return {kind,query};
+        const origin=[Number(x),Number(z)];
+        if (kind!=="structure" || query.startsWith("#") ||
+            origin.some(n=>!Number.isSafeInteger(n) || Math.abs(n)>29999984))
+            throw Error("Expected a named structure with a valid search origin");
+        return {kind,query,origin};
     });
+}
+
+// Coordinates learned on a previous seed run are search origins only. Keep
+// the live locate command and require a fresh match at the exact address.
+// Travel, start, piece, client, server and image checks below are unchanged.
+export function locateCommand({kind,query,origin}) {
+    const prefix=origin ? "execute positioned "+origin[0]+" 100 "+origin[1]+" run " : "";
+    return "/"+prefix+"locate "+kind+" "+query;
 }
 
 export async function travelLoaded(driver, x,y,z,pitch,{yaw=0,transition}={}) {
@@ -467,8 +481,8 @@ export async function visitWorld(driver, targets, results, templates) {
     const {chat,ask,log,waitLog,sleep,ev,waitEv,shot,key,worldMs} = driver;
     const unresolved = [];
     await chat("/gamemode spectator");
-    for (const {kind,query} of targets) {
-        const visit = {kind,query};
+    for (const {kind,query,origin} of targets) {
+        const visit = origin ? {kind,query,origin} : {kind,query};
         results.push(visit);
         const mark = log.length;
         if (kind === "dimension") {
@@ -484,7 +498,7 @@ export async function visitWorld(driver, targets, results, templates) {
             await shot("dimension-" + results.length);
             continue;
         }
-        await chat("/locate " + kind + " " + query);
+        await chat(locateCommand(visit));
         const index = await waitLog(/\[CHAT\] (?:The nearest |Could not find |There is no |Can't find |Unknown |Invalid |Expected )/,
             worldMs, "locating " + query, mark);
         visit.response = log[index];
@@ -498,6 +512,7 @@ export async function visitWorld(driver, targets, results, templates) {
         const found = visit.location = locateResult(visit.response);
         if (!query.startsWith("#") && found.id !== query) throw Error("Unexpected locate result for " + query);
         const {x,z} = found;
+        if (origin && (x!==origin[0] || z!==origin[1])) throw Error("Server returned a different structure position for "+query);
         visit.loaded = await travelLoaded(driver,x,found.y ?? 100,z,85);
         const dimension = await ev("EaglerMods.getState().dimension");
         visit.dimension = dimension;

@@ -113,6 +113,16 @@ Use a current plan and a complete staged tree. The optional `--attempts` switch 
 
 Each of the 500 rows gets a list of attempt labels. Look up elapsed time, flags, profile sample counts, image count and outstanding review slugs in the top-level `attempts` array. A driver status of `review` means the original driver finished cleanly. `unreviewed` lists the members of that run still lacking feature review. The `activity` counts overlap. A mod can have a successful feature review and also participate in a different failed pack. Investigate that failure before assigning blame. Only the reviewed evidence contributes to `verdict`. The audit does not resume or rerun any jobs.
 
+### Find conflicting archives before launching
+
+`run_packs.mjs` reports when multiple filenames from one locked project appear together. The same message is available with `--plan-only`. It lists the requesting targets for each archive. This is a scheduling warning. All archives remain in the plan and the live loader and inactive archive checks still apply. For isolation, run each group with its full locked dependency list and retain the original result.
+
+### Repeat a structure search
+
+For a previously observed structure on a fixed seed, append `@X:Z` to its visit, for example `--visit structure=towns_and_towers:village_forest@-1840:-2656`. Use coordinates from the game's own earlier locate result. The server executes a new locate command from that search origin. It must return the exact ID and coordinates. A changed start fails even when another matching structure is nearby.
+
+The origin affects the search command only. The player still travels into the fresh world and the same generation, block, renderer, cross-client and image checks run. Use a plain visit when testing distance from the player's current position or searching tags. Search origins are unavailable for biomes, dimensions and tags.
+
 ### Prepare the travel pack inputs
 
 Build the observer as `build/world-probe-1.10.jar`. With the locked corpus in place, generate the reference samples for all five packs in `cases/travel.json`. Use the same local client and game libraries as the staged site. The Java reader runs the official data fixer separately from Webcraft.
