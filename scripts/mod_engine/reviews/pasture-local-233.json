@@ -256,14 +256,14 @@
     },
     "snow-real-magic": {
       "evidence": "build/pack-local-233-pasture/pasture.json",
-      "observation": "A bottom oak slab took one snow layer through player use. The server confirmed snowrealmagic:slab and the client showed a white surface over the slab, including after disconnect and reopen.",
+      "observation": "A bottom oak slab took one snow layer through player use. The server confirmed snowrealmagic:slab and the client showed a white surface over the slab, including after disconnect and reopen. The same distribution failed saving snow accumulation data in local-233-seasons. The slab test alone is insufficient.",
       "stages": {
         "classLoading": "passed",
         "clientInit": "passed",
         "serverInit": "passed",
         "worldEntry": "passed",
-        "gameplay": "passed",
-        "multiMod": "passed"
+        "gameplay": "partial",
+        "multiMod": "partial"
       },
       "interactionMethods": [
         "snownee/snow/Hooks.placeLayersOn",

@@ -1183,6 +1183,12 @@ Local-238 Outfitter completed in 478.6 seconds. Its 27 targets produced 21 passe
 
 The Speed II duration fell from 2,396 to 2,330 ticks and the visible bar shortened. Recipe notifications covered the timer text on the active HUD captures. Status Effect Timer stays partial in this run. The config, update and tooltip gaps from the previous review remain. The local-233 Seasons attempt had two chunk save errors after reopening and contributes no passes.
 
+## Stations and revised snow coverage on site 57
+
+After local-233 Stations and a downgrade, site 57 has **33 verified and eight partial**. Four station inventories survived the same save. The player crafted four planks, repaired the pickaxe from 180 to 118 damage, removed the book and lapis from the enchantment menu and split the single stack of 128 quartz into two ordinary stacks. Enchantment offers changed from two to three after reopening. Paid enchanting is separate. Seven targets passed, four new to the site.
+
+The Seasons run reached snow formation but failed two chunk saves. Matching the linked mod binary to its external TeaVM debug symbols traced the exception to NbtOps.createLongList at line 349. SnowAccumulationData.toPacked uses a primitive stream builder. A focused JDK differential reproduced a null stream and 12 mismatches. This changes the Pasture assessment for Snow Real Magic to partial even though its covered slab survived. The earlier site 57 figures are historical snapshots.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
