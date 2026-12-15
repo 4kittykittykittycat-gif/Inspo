@@ -43,6 +43,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import net.minecraft.client.renderer.PostChainConfig;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -183,15 +184,31 @@ public final class Env {
 		Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
 		addAll(out, seen, RenderPipelines.requiredPipelines());
 		addAll(out, seen, RenderPipelines.optionalPipelines());
+		Map<String, RenderPipeline.Snippet> snippets = new TreeMap<>();
+		Map<String, OitPipelineSet> oit = new TreeMap<>();
 		for (Field field : RenderPipelines.class.getDeclaredFields()) {
 			if (!Modifier.isStatic(field.getModifiers())) continue;
 			field.setAccessible(true);
 			Object v = field.get(null);
 			if (v instanceof RenderPipeline p) {
 				if (seen.add(p)) out.add(p);
-			} else if (v instanceof net.minecraft.client.renderer.oit.OitPipelineSet set) {
+			} else if (v instanceof RenderPipeline.Snippet snippet && field.getName().endsWith("_SNIPPET")) {
+				snippets.put(field.getName().substring(0, field.getName().length() - "_SNIPPET".length()), snippet);
+			} else if (v instanceof OitPipelineSet set) {
+				oit.put(field.getName(), set);
 				addAll(out, seen, List.of(set.depthBoundsPipeline(), set.transmittancePipeline(), set.accumulatePipeline()));
 			}
+		}
+		// A consumer can reuse a material snippet with regular alpha blending.
+		// Vanilla adds OIT_ADDITIVE outside some snippets. Generate all three
+		// stages for the plain form too, using the game's own layouts and flags.
+		for (Map.Entry<String, RenderPipeline.Snippet> entry : snippets.entrySet()) {
+			String material = entry.getKey();
+			OitPipelineSet original = oit.get("OIT_" + material);
+			if (original == null || !original.accumulatePipeline().getShaderDefines().flags().contains("OIT_ADDITIVE")) continue;
+			OitPipelineSet alpha = OitPipelineSet.builder("alpha_" + material.toLowerCase(java.util.Locale.ROOT),
+				RenderPipeline.builder(entry.getValue())).build();
+			addAll(out, seen, List.of(alpha.depthBoundsPipeline(), alpha.transmittancePipeline(), alpha.accumulatePipeline()));
 		}
 		return out;
 	}

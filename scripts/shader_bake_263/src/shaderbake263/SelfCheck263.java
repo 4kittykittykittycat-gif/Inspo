@@ -80,6 +80,23 @@ public final class SelfCheck263 {
 		private Worker() {
 		}
 
+		// Assert coverage independently of the enumeration in Env. Otherwise
+		// deleting a variant would remove it from both halves of the comparison.
+		private static void checkSwirlVariants(Map<String, RenderPipeline> pipelines) {
+			var swirl = net.minecraft.client.renderer.RenderPipelines.OIT_ENERGY_SWIRL;
+			for (RenderPipeline pipeline : List.of(swirl.depthBoundsPipeline(), swirl.transmittancePipeline(), swirl.accumulatePipeline())) {
+				var defs = pipeline.getShaderDefines();
+				var regular = new java.util.TreeSet<>(defs.flags());
+				if (!regular.remove("OIT_ADDITIVE")) throw new AssertionError("Expected additive swirl stage");
+				boolean found = pipelines.values().stream().anyMatch(p ->
+					p.getShaders().equals(pipeline.getShaders())
+					&& p.getShaderDefines().values().equals(defs.values())
+					&& p.getShaderDefines().flags().equals(regular));
+				if (!pipelines.containsValue(pipeline) || !found)
+					throw new AssertionError("Missing alpha or additive version of " + pipeline.getLocation());
+			}
+		}
+
 		public static Map<String, String> run(String jar, boolean nativeSide, int limit) throws Exception {
 			DeviceInfo info = Env.browserDeviceInfo();
 			Env.installFakeDevice(info);
@@ -94,6 +111,7 @@ public final class SelfCheck263 {
 				source = Env.lightShaderSource(manager);
 				pipelines = Env.allPipelines(Env.loadPostChains(manager));
 			}
+			checkSwirlVariants(pipelines);
 			PipelineBuilder builder = Env.newPipelineBuilder(info);
 			GlPipelineRecompiler recompiler = new GlPipelineRecompiler(null, info.features().shaderDrawParameters());
 			Map<String, String> out = new LinkedHashMap<>();

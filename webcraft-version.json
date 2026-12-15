@@ -1,12 +1,20 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.21",
+  "version": "26.3.3-beta.22",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.22",
+      "date": "2026-12-15",
+      "changes": [
+        "Added alpha-blended shader variants for translucent effects used by mods",
+        "Kept the original additive lighting effects available alongside them"
+      ]
+    },
     {
       "version": "26.3.3-beta.21",
       "date": "2026-12-15",
