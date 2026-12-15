@@ -2,6 +2,7 @@ package webcraft.test;
 
 import java.util.LinkedHashMap;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -16,6 +17,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
@@ -48,6 +50,16 @@ public final class WorldProbe implements ModInitializer {
         });
         ServerChunkEvents.CHUNK_GENERATE.register(WorldProbe::generated);
         ServerTickEvents.END_LEVEL_TICK.register(WorldProbe::time);
+        // Read the post-hit value before the next regeneration tick.
+        // This listener never alters a hit or the player's effects.
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (entity instanceof ServerPlayer player && Level.OVERWORLD.equals(player.level().dimension())) {
+                var pos = player.blockPosition();
+                System.out.println("WEBCRAFT_PLAYER_DAMAGE " + player.level().getGameTime() + " "
+                        + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " "
+                        + player.getHealth() + " " + player.onGround() + " " + base + " " + taken + " " + blocked);
+            }
+        });
         // An attack can precede the server's break decision by many ticks.
         // Observe before any default listener can cancel it or change the tool.
         var phase = Identifier.parse("webcraft_world_probe:observe");
@@ -116,6 +128,16 @@ public final class WorldProbe implements ModInitializer {
 
     private static void time(ServerLevel level) {
         long tick = level.getGameTime();
+        // A fall can cross the entire gap below bedrock between two
+        // one-second pose samples. Keep fast sampling local to extreme states.
+        if ((tick & 1) == 0 && Level.OVERWORLD.equals(level.dimension()) && !level.players().isEmpty()) {
+            var player = level.players().getFirst();
+            var pos = player.blockPosition();
+            if (pos.getY() < level.getMinY() || pos.getY() > level.getMaxY() || player.getHealth() <= 2.0f) {
+                System.out.println("WEBCRAFT_EXTREME " + tick + " " + pos.getX() + " " + pos.getY()
+                        + " " + pos.getZ() + " " + player.getHealth() + " " + player.onGround());
+            }
+        }
         if (tick % 20 == 0 && !level.players().isEmpty()) {
             var local = level.players().getFirst();
             var feet = local.blockPosition();

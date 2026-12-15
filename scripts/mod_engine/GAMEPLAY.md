@@ -666,6 +666,18 @@ node scripts/mod_engine/live_check.mjs --url "http://127.0.0.1:8264/?webgl&seed=
 
 The driver finds one active button of each requested class in the screen and its nested lists. It uses actual clicks and text input. Repair must remove all damage at the stated level cost. Selecting and applying an enchantment must consume additional levels. The server checks the exact enchantment ID, level and damage on the withdrawn item. Keep the filtered search, applied result and reopened screen in the review.
 
+### Survival repair and rescues
+
+Use `--superflat --world-probe build/world-probe-1.15.jar --recovery scripts/mod_engine/cases/recovery.json` on a new world with the matching mods. Each key selects an independent trial. The driver uses real mouse and keyboard input for item use. Commands prepare the inventory, apply damage and open the shaft. The observer records position, health and ground contact on the server every other tick when a player crosses the build limits or drops to two health points or less.
+
+* Repair requires the same enchanted item and XP on both client and server. Ordinary use must leave 10 damage and 5 points unchanged. Crouched use must reduce them to 6 and 3. The saved item and XP must survive a restart.
+* A single totem in storage slot 9 must survive a nonlethal hit. Neither hand can hold a totem. Check both post-damage events before regeneration changes health. A lethal hit must consume it and leave a living player with one health point, regeneration and absorption. Verify that no totem returns after reloading.
+* For the void trial, remove the floor over a shaft through bedrock and restore it after the player falls. No movement command rescues the player. Require server samples below the world, above the ceiling and back on the original platform in tick order. Check the one-point landing and the saved position after rejoining.
+
+For a separate trajectory, use `cases/recovery-low.json` to start at Y = -54 instead of 220. Only the initial platform changes. Both trials require the original altitude bounds, a one-health landing and the same floor on rejoin. Keep each result separate.
+
+Keep all controls, server observations, screen captures and the reloaded world in the evidence. A failed or missing stage cannot establish a complete pass.
+
 ### Survival armor
 
 Pass a list of one to four pieces to `--armor`. Each slot can appear once. This check expects each item to add at least one displayed point of armor. Use a fresh survival character. With `"crafted":true`, the input must come from a unique successful `--recipes` result in the player's main inventory. Otherwise setup supplies one piece in a hotbar slot. No command writes to a worn slot.

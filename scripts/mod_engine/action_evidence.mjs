@@ -1,4 +1,5 @@
 // Index current observations without assigning any target a verdict.
+import {readRecovery,recoveryEvidence} from "./recovery.mjs";
 import {readStarter,starterEvidence} from "./starter.mjs";
 import {merchantName,tradeMatches} from "./market.mjs";
 import {exhibitEvidence,exhibitPhases} from "./exhibit.mjs";
@@ -521,7 +522,37 @@ function namedTrade(observe,spec,run) {
     return row;
 }
 
-const categories=["starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+function auditRecovery(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    try {
+        readRecovery(spec);
+        need(recoveryEvidence(spec,run),"survival controls and rejoined inventory");
+    } catch {
+        need(false,"valid recovery trial");
+    }
+    if (spec?.repair) {
+        row.xp=[run?.repair?.control?.bar?.xp,run?.repair?.after?.bar?.xp,run?.restored?.tool?.bar?.xp];
+        image("repair-control");
+        image("repair-used");
+    }
+    if (spec?.inventoryTotem) {
+        row.health=[run?.inventoryTotem?.unhurt,run?.inventoryTotem?.wounded,run?.inventoryTotem?.health];
+        for (const step of ["stored","control","used"]) image("totem-"+step);
+    }
+    if (spec?.voidReturn) {
+        const frames=run?.voidReturn?.path;
+        if (Array.isArray(frames)&&frames.length>0&&frames.length<=1024) {
+            const heights=frames.map(p=>p?.y);
+            row.heights=[Math.min(...heights),Math.max(...heights),heights.at(-1)];
+        }
+        image("fall-start");
+        image("fall-returned");
+    }
+    for (const step of ["pause","saved","world-list","reopened"]) image("recovery-"+step);
+    return row;
+}
+
+const categories=["recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -546,7 +577,8 @@ export function inspectActions(report,shots) {
         [startingInventory(observe,check.starter,actions?.scenario?.starter,actions?.item)] : [];
     const namesake=check.market?.named || actions?.market?.named ?
         [namedTrade(observe,check.market,actions?.market)] : [];
-    const rows={starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
+    const rows={recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

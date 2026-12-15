@@ -1404,6 +1404,12 @@ When a server play profile is active, an interaction exception now records queue
 
 Local-265 Keepsakes on beta 26 completed the handbook, instrument, survival display and deer interactions. The display UUID, worn acorn cap, persistence and retrieval agreed across server and client. **No targets credited.** The server reported four serialization failures when reading or saving the empty stand. In this locked build, `HatDisplay.addAdditionalSaveData` passes slot zero to a list using `ItemStack.CODEC` even when empty. The codec rejects zero air with both count and item errors. Preserve that validation and the empty-slot tests. The stand is in the dedicated regression group. Independent handbook, instrument and animal checks still require a fresh run.
 
+## December 15 — Survival controls and failed landings
+
+The recovery driver checks normal and crouched use of a damaged enchanted tool, storage-only totem activation, a fall below bedrock, return above build height and the saved state. The optional observer now records server health from the post-damage event so regeneration cannot obscure the immediate result. Two builds of probe 1.15 produced SHA-256 `b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9`.
+
+Local-264 on beta 26 saw pickaxe damage 10 → 6 and XP 5 → 3. The totem stayed in storage through six damage, leaving 14 health. A hit of 40 consumed it and left one health. Later, the server observed Y = -90 then 384 but the player died on landing. In local-260 the player survived but the predicted client fall went below -128. Local-263 missed the immediate single-health observation. None qualify. Keep the high drop as a separate regression even when testing the shorter approach to the void.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
