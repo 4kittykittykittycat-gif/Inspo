@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.14",
+  "version": "26.3.3-beta.15",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.15",
+      "date": "2026-12-15",
+      "changes": [
+        "Repair legacy item counts and empty brushable blocks in older generated structures.",
+        "Migrate legacy books, enchantments, potions and equipment while retaining custom item data.",
+        "Avoid duplicate exception throws when translated Java lambdas return control to the caller."
+      ]
+    },
     {
       "version": "26.3.3-beta.14",
       "date": "2026-12-15",

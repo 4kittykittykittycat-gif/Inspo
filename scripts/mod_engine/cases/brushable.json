@@ -1,0 +1,9 @@
+[
+  {
+    "at": [-1994, 47, 2063],
+    "block": "minecraft:suspicious_gravel",
+    "fields": {"id": "minecraft:brushable_block"},
+    "absent": ["item"],
+    "reopen": true
+  }
+]

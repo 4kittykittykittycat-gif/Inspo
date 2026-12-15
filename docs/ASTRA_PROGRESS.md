@@ -239,6 +239,7 @@ cp_game="$MC_JAR:$GAME_LIBS/*"
 javac -proc:none --release 25 -cp "$cp_game" -d "$dest/probe" \
   scripts/mod_engine/probe/{StructureAttachments,StructureUpgradeCheck,StructureBlockNames,StructureContainers}.java
 javac -proc:none --release 25 -cp "$cp_game" -d "$dest/twin" \
+  target_teavm_263/src/main/java/dev/browserport/datafix/LegacyItems.java \
   target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java
 (
   cd "$dest"
@@ -1023,6 +1024,16 @@ Both local-195-apiary and local-199-apiary entered a world but lost the browser 
 Local-200 Apiary captured **30,493 server samples across four parts**, plus 11,179 across two play parts. The first two exports totaled about 140 MiB. Together they would exceed Node’s default 128 MiB WebSocket payload limit. The earlier disconnects had no close code, so their cause remains unconfirmed. The measured gaps between parts totaled 14.71 and 0.55 seconds respectively. All six recordings replayed through the collector. Part boundaries, distinct method labels and non-overlap are checked separately from sample attribution. Disposable page and worker tests also rechecked real error and rejection events during profiling.
 
 Apiary crafted and placed a birch beehive and two carpet tiles, then failed the neighboring tile crosshair assertion. The old pitch missed the 1/16-block selection shape. The driver now measures the outline at the comparison position, then checks the target on both clicks using the same angles. No credit from the interrupted run. NEON remains at 6de5024.
+
+## Legacy structure items and lambda calls on site 53
+
+Local-189 hit an item decoder error in a generated brushable block with a legacy zero-count air stack. The compact data fixer now converts typed item records at their version boundaries. It removes empty brushable contents, converts counts and legacy components and keeps remaining custom data. The new helper lives in `dev/browserport/datafix/LegacyItems.java`. The existing `DataFixers` twin calls it from the typed upgrade paths. Unrelated mod data does not undergo a general recursive rewrite.
+
+[StructureItems](../scripts/mod_engine/probe/StructureItems.java) compared the patched converter against the signed 26.3 game on JDK 25. All 573 boundary comparisons passed. Across 517 archives and 16,432 templates, 1,424 block entities had 4,805 legacy stacks in the fields examined. The game changed 4,454 stacks, including 204 removals. The converter matched all counts, IDs, slots and remaining stack metadata. This measures the archived examples and the named boundary cases. Other old save formats need separate comparisons. The previous container, block state and attachment reports still match byte for byte. A new live case checks an existing block entity, a missing item field and persistence after a save.
+
+In the translator the fixed-arity lambda paths now release pooled argument slots in `finally`. This removes a second throw of the same exception. All 14 calling conventions passed checks for argument order, exception identity and reuse. In an isolated Chromium test the median for 40,000 throws across six runs went from 271 to 182 ms. With inspector stack depth eight, the median for 6,000 throws went from 47.3 to 28.8 ms. These are noisy microbenchmarks. Mixed gameplay speed remains unmeasured.
+
+Site 53 is **26.3.3-beta.15**, digest `939b526b47dace9352dd14f58ea2d7dfc80d0d557324cbe4155a278de65b6305`, with engine Wasm SHA-256 `8ce8dec1fdc1bbb40ea86293a0ea04eec9947059a7cb7f6c548becfd89066b26`. Both strict JDK comparisons passed all 4,435 cases. Patch composition, world mods, SIMD, WebGPU, translator, weaver, table, compiled packs, migration, Unicode, compiler, collection and runtime checks passed along with all 319 Node tests. The shared changes are the data fixer twin, its patch manifest and version metadata.
 
 ## Integration
 

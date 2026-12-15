@@ -2,6 +2,7 @@ import {travelLoaded} from "./visits.mjs";
 import {waitForClient} from "./workbench.mjs";
 import {blockData} from "./face_storage.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
+import {reopenWorld} from "./storage.mjs";
 
 const id=value=>typeof value==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
 const positive=(n,max)=>Number.isSafeInteger(n) && n>0 && n<=max;
@@ -19,14 +20,19 @@ export function readGeneratedBlocks(input) {
     if (!Array.isArray(input) || !input.length) throw Error("Expected generated block checks");
     const seen=new Set();
     for (const spec of input) {
-        if (!record(spec) || Object.keys(spec).some(k=>!["at","block","fields","slots"].includes(k)))
+        if (!record(spec) || Object.keys(spec).some(k=>!["at","block","fields","slots","absent","reopen"].includes(k)))
             throw Error("Invalid generated block check");
-        const {at,block,fields={},slots=[]}=spec;
+        const {at,block,fields={},slots=[],absent=[],reopen=false}=spec;
         if (!id(block) || !Array.isArray(at) || at.length!==3 || !at.every(Number.isSafeInteger) ||
             Math.abs(at[0])>29999984 || Math.abs(at[2])>29999984 || at[1]<-2032 || at[1]>2030 ||
             seen.has(at.join()) || !record(fields) || !Array.isArray(slots) || !(Object.keys(fields).length+slots.length))
             throw Error("Expected a unique position and block entity contents");
         seen.add(at.join());
+        if (typeof reopen!=="boolean" || !Array.isArray(absent) || new Set(absent).size!==absent.length ||
+            absent.length && (!id(fields.id) || absent.some(k=>typeof k!=="string" ||
+                !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) ||
+                Object.keys(fields).some(path=>path.split(".")[0]===k))))
+            throw Error("An absent field needs a positive block entity ID check");
         for (const [path,value] of Object.entries(fields)) {
             if (fieldCondition(path,value).length+at.join().length+block.length>220)
                 throw Error("Block check exceeds command length");
@@ -46,9 +52,8 @@ export async function checkGeneratedBlocks(driver,specs,results) {
     await driver.chat("/gamemode spectator");
     if (!await driver.ask("entity @s[gamemode=spectator]")) throw Error("Expected spectator mode");
     const missing=[];
-    for (const {at,block,fields={},slots=[]} of specs) {
-        const row={at,block,fields:{},slots:[]};
-        results.push(row);
+    async function inspect({at,block,fields={},slots=[],absent=[]},row,shot) {
+        Object.assign(row,{at,block,fields:{},slots:[]});
         const [x,y,z]=at;
         row.loaded=await travelLoaded(driver,x,y+1,z,90);
         const where=at.join(" ");
@@ -56,7 +61,7 @@ export async function checkGeneratedBlocks(driver,specs,results) {
         row.server=await driver.ask(test);
         if (!row.server) {
             missing.push(block+" at "+where);
-            continue;
+            return;
         }
         await waitForClient(at,block,driver.waitEv,driver.worldMs);
         row.client=true;
@@ -65,12 +70,36 @@ export async function checkGeneratedBlocks(driver,specs,results) {
             row.fields[path]=await driver.ask(test+fieldCondition(path,value));
             if (!row.fields[path]) missing.push(block+" "+path);
         }
+        if (absent.length) {
+            // A failed presence query also occurs for a missing block entity.
+            // Confirm identity and a readable path in this same command family.
+            const data="data block "+where+" ";
+            row.readable=await driver.ask(data+"id");
+            if (!row.fields.id || !row.readable) throw new FeatureFailure("Missing block entity at "+where);
+            row.absent=Object.create(null);
+            for (const key of absent) {
+                row.absent[key]=!await driver.ask(data+key);
+                if (!row.absent[key]) missing.push(block+" still contains "+key);
+            }
+        }
         for (const {slot,item,count} of slots) {
             const observed=await driver.count("block "+where+" container."+slot+" "+item);
             row.slots.push({slot,item,count,observed});
             if (observed!==count) missing.push(block+" slot "+slot);
         }
-        await driver.shot("generated-"+results.length);
+        await driver.shot(shot);
+    }
+    for (const spec of specs) {
+        const row={};
+        results.push(row);
+        await inspect(spec,row,"generated-"+results.length);
+    }
+    const reload=specs.findIndex(s=>s.reopen);
+    if (reload!==-1 && !missing.length) {
+        await reopenWorld(driver,results[reload].save={});
+        for (const [i,spec] of specs.entries()) {
+            if (spec.reopen) await inspect(spec,results[i].restored={},"generated-"+(i+1)+"-restored");
+        }
     }
     if (missing.length) throw new FeatureFailure("Unexpected generated block data for "+missing.join(", "));
 }

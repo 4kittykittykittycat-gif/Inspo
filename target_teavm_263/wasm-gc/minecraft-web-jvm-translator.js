@@ -53177,24 +53177,25 @@ makeCap3:null,
 makeCap4:null};
 if(canFast&&samIface!==_JL+"Runnable"){
 const implDescStr=implMh.descriptor;
+// Reset the pool in place. A catch-and-rethrow here records the same Java failure twice in V8.
 const bindFixedFast=function(getInv,checkRecvNull){
 if(capNPlan===0){
-if(samNPlan===0)plan.makeCap0=function(){return makeProxy(function lambdaF00(){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,_EA,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaF01(a0){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===2)plan.makeCap0=function(){return makeProxy(function lambdaF02(a0,a1){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,a1);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap0=function(){return makeProxy(function lambdaF0N(...a){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,a,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,...a);}catch(e){_CH.sd=s;throw e;}});};
+if(samNPlan===0)plan.makeCap0=function(){return makeProxy(function lambdaF00(){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,_EA,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self);}finally{_CH.sd=s;}});};
+else if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaF01(a0){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}finally{_CH.sd=s;}});};
+else if(samNPlan===2)plan.makeCap0=function(){return makeProxy(function lambdaF02(a0,a1){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,a1);}finally{_CH.sd=s;}});};
+else plan.makeCap0=function(){return makeProxy(function lambdaF0N(...a){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,a,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,...a);}finally{_CH.sd=s;}});};
 }else if(capNPlan===1){
-if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaF10(){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaF11(a0){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===2)plan.makeCap1=function(c0){return makeProxy(function lambdaF12(a0,a1){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0,a1);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap1=function(c0){return makeProxy(function lambdaF1N(...a){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}catch(e){_CH.sd=s;throw e;}});};
+if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaF10(){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}finally{_CH.sd=s;}});};
+else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaF11(a0){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}finally{_CH.sd=s;}});};
+else if(samNPlan===2)plan.makeCap1=function(c0){return makeProxy(function lambdaF12(a0,a1){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0,a1);}finally{_CH.sd=s;}});};
+else plan.makeCap1=function(c0){return makeProxy(function lambdaF1N(...a){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}finally{_CH.sd=s;}});};
 }else if(capNPlan===2){
 plan.makeCap2=function(c0,c1){
 return makeProxy(function lambdaF2N(...a){
 const inv=getInv();
 if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,c1,...a],allCallDescs,samParsed.ret);
 const s=_CH.sd;
-try{return inv(self,c0,c1,...a);}catch(e){_CH.sd=s;throw e;}});};}};
+try{return inv(self,c0,c1,...a);}finally{_CH.sd=s;}});};}};
 if(kind===6&&implN<=7){
 const getStaticInv=function(){
 if(plan.invEpoch===cacheEpoch&&plan.inv)return plan.inv;
@@ -53249,12 +53250,12 @@ plan.vInv=inv;
 plan.vEpoch=cacheEpoch;}
 return inv;};
 if(capNPlan===1){
-if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaV10(){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaV11(a0){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap1=function(c0){return makeProxy(function lambdaV1N(...a){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}catch(e){_CH.sd=s;throw e;}});};
+if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaV10(){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}finally{_CH.sd=s;}});};
+else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaV11(a0){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}finally{_CH.sd=s;}});};
+else plan.makeCap1=function(c0){return makeProxy(function lambdaV1N(...a){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}finally{_CH.sd=s;}});};
 }else if(capNPlan===0&&samNPlan>=1){
-if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaV01(a0){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap0=function(){return makeProxy(function lambdaV0N(a0,...a){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,...a);}catch(e){_CH.sd=s;throw e;}});};}}}
+if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaV01(a0){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}finally{_CH.sd=s;}});};
+else plan.makeCap0=function(){return makeProxy(function lambdaV0N(a0,...a){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,...a);}finally{_CH.sd=s;}});};}}}
 if(samIface!==_JL+"Runnable"&&capNPlan>=1&&capNPlan<=4&&!plan["makeCap"+capNPlan]){
 plan["makeCap"+capNPlan]=function(...caps){
 return makeProxy(function lambdaAdapt(){

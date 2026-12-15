@@ -50,3 +50,42 @@ test("generated data inspection leaves the block untouched and rejects missing o
     for (const options of [{match:false},{block:false},{itemCount:1},{itemCount:3}])
         await assert.rejects(verify(options),FeatureFailure);
 });
+
+test("a negative field query requires a readable, correctly identified block entity and a second check after reload",async()=>{
+    const block={at:[2,51,7],block:"test:stone",fields:{id:"test:container"},absent:["item"],reopen:true};
+    for(const changes of [{fields:{foo:"test:id"}},{reopen:"false"},{absent:["item","item"]},
+            {absent:["item.id"]},{absent:["item run say hi"]},{absent:["id"]},{absent:null}])
+        assert.throws(()=>readGeneratedBlocks([{...block,...changes}]));
+    async function run(fault) {
+        const log=[],observations=[],shots=[];
+        let step=0;
+        const driver={worldMs:30000,log,waitEv:async()=>true,screen:"screen",inWorld:"world",
+            shot:async name=>shots.push(name),key:async()=>{},click:async()=>{},sleep:async()=>{},
+            ev:async expr=>{
+                if (expr==="world") return true;
+                if (expr.endsWith('("pause")')) return {disconnect:{active:true,point:[1,2]}};
+                if (expr.endsWith('("worlds")')) return {size:1,first:"Archive",point:[1,2],play:{active:true,point:[3,4]}};
+                throw Error("Unexpected evaluation");
+            },
+            waitLog:async()=>log.length-1,
+            chat:async c=>{if(c.startsWith("/data get block ")) {
+                step++;
+                log.push("[CHAT] 2, 51, 7 has the following block data: {id:test:container}");
+            }},
+            ask:async c=>{
+                if(c.endsWith(" id")) return fault!=="unreadable";
+                if(c.includes('{"id"')) return fault!=="wrong";
+                if(c.endsWith(" item")) return fault==="present" || step===2 && fault==="returned";
+                return true;
+            }};
+        await checkGeneratedBlocks(driver,readGeneratedBlocks([block]),observations);
+        const [row]=observations;
+        assert.equal(row.absent.item,true);
+        assert.equal(row.save.reopened,true);
+        assert.equal(row.restored.absent.item,true);
+        assert.equal(row.restored.client,true);
+        assert.deepEqual(shots,["generated-1","pause","saved","world-list","reopened","generated-1-restored"]);
+    }
+    await run();
+    for (const fault of ["unreadable","wrong","present","returned"]) await assert.rejects(run(fault),FeatureFailure);
+});

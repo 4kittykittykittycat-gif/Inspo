@@ -220,11 +220,16 @@ d="$PWD/build/structure-entities"
 cp="$MC_JAR:$GAME_LIBS/*"
 mkdir -p "$d/compare"
 sed 's/^package net.minecraft.util.datafix;$/package webcraft.probe;/' target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java > "$d/DataFixers.java"
-javac -proc:none -cp "$cp" -d "$d/compare" "$d/DataFixers.java" scripts/mod_engine/probe/StructureEntityIds.java
+javac -proc:none -cp "$cp" -d "$d/compare" "$d/DataFixers.java" \
+  target_teavm_263/src/main/java/dev/browserport/datafix/LegacyItems.java \
+  scripts/mod_engine/probe/{StructureEntityIds,StructureItems}.java
 (cd "$d" && java -Xmx1500m -XX:ActiveProcessorCount=2 -cp "$d/compare:$cp" StructureEntityIds results.tsv ../mod-corpus/jars/*.jar)
+(cd "$d" && java -Xmx2200m -XX:ActiveProcessorCount=2 -cp "$d/compare:$cp" StructureItems ../mod-corpus/jars/*.jar)
 ```
 
 In `build/structure-entities/results.tsv` each row contains the archive, template, data version, entity index, game ID and unresolved flag, followed by the port ID and unresolved flag. Matching unresolved IDs diagnose a data problem. They do not grant a pass or suppress a server warning.
+
+`StructureItems` separately compares item stacks across data version boundaries. It checks the complete top-level `item` and `Items` stacks in structure block entities from templates older than 3833. An unexpected field, deletion, size change or metadata mismatch fails the comparison. The signed game can report parse errors on the deliberately unknown block entity in the boundary cases. These comparisons exercise Java conversion alone. An actual generated structure needs separate gameplay evidence.
 
 ### HUD and tooltip checks
 
@@ -608,6 +613,8 @@ Add `--generated-blocks build/generated-blocks.json` to a normal world run with 
 ```
 
 The player travels in spectator mode after the visits. The driver waits for the real client chunk and checks the block on both sides. It records the server block data, checks each requested field with a nested block predicate and counts each stack through its own slot. These checks leave the existing world contents intact.
+
+For an expected omission, include a positive `fields.id` assertion and list top-level field names in `absent`. The checker also requires a readable block entity ID before accepting a failed field presence test. With `reopen` set to true it checks those same coordinates again after saving, leaving and reopening the world. See [brushable.json](cases/brushable.json) for an empty item in a generated underwater ruin. Its coordinates depend on the seed and pack.
 
 ### Item menus
 
