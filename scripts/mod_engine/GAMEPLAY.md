@@ -208,7 +208,14 @@ Pass `--market FILE` with a job site block, expected profession and the complete
 }
 ```
 
-The driver places the job block in survival, checks an unemployed villager acquired the profession and opens the normal trade screen. When configured, it must see a changed offer list within four refreshes and trade through the second block. On reopening, the driver finds the required offer in the current list, clicks its active button and checks the exact payment and result slots before taking the output. It verifies server inventory changes and villager XP. After rejoining it checks the original UUID, profession, trade use and XP. World Probe 1.7 and later record main-hand interaction events on each side. An empty offer list fails even when both sides saw the interaction.
+The driver places the job block in survival, checks an unemployed villager acquired the profession and opens the normal trade screen. When configured, it must find a new exchange within four refreshes and buy that specific offer through the second block. Reordering or removing old offers, changing only XP and adding duplicates do not qualify. On reopening, the driver finds the required offer in the current list, clicks its active button and checks the exact payment and result slots before taking the output. It verifies server inventory changes and villager XP. After rejoining it checks the original UUID, profession, trade use and XP. World Probe 1.7 and later record main-hand interaction events on each side. An empty offer list fails even when both sides saw the interaction.
+
+To combine this check with workstations and survival crafting, build World Probe 1.13 as `build/world-probe-1.13.jar` and run the 27-target plan below. This uses separate saves for the loaded workstations and the completed exchange in a single world. Inspect the before and after inventory, transfer, placement and market frames. The earlier local-220 run used World Probe 1.12 and the driver from `2f1dbb7`. That run remains partial for refresh because the two offers traded places.
+
+```sh
+node scripts/mod_engine/run_packs.mjs --plan scripts/mod_engine/cases/emporium-pack.json \
+  --url "$url" --site build/site --prefix emporium-01 --jobs 1
+```
 
 The fixture sets the time to 13000 before payment so a daytime restock cannot clear the use count between observations. A server data predicate checks the same villager UUID, purchase, sale and single use both before saving and after rejoining. The report preserves both serialized offer lists.
 

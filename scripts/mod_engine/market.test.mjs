@@ -1,12 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {entityInteractions,noviceOffers,readMarket,tradeButton,tradeMatches,tradePreview} from "./market.mjs";
+import {entityInteractions,newExchange,noviceOffers,readMarket,tradeButton,tradeMatches,tradePreview} from "./market.mjs";
 
 const cost={id:"minecraft:emerald",count:3},result={id:"sample:product",count:1};
 const recipe={cost,result,xp:2};
 const offer={...recipe,extra:null,uses:0};
 const spec={job:"sample:table",profession:"sample:vendor",offers:[recipe]};
+
+test("reroll evidence requires trading an exchange absent from the original offers",()=>{
+    const other={...offer,result:{id:"sample:another",count:1}};
+    const old=[offer,other];
+    for (const same of [old,[other,offer],[other],[offer,offer],[{...offer,xp:4}],structuredClone(old)])
+        assert.equal(newExchange(old,same),undefined);
+    for (const row of [
+        {...offer,result:{...result,count:2}},
+        {...offer,result:{...result,id:"sample:third"}},
+        {...offer,cost:{...cost,count:5}},
+        {...offer,cost:{...cost,id:"sample:other_currency"}}
+    ]) assert.equal(newExchange(old,[other,row]),row);
+});
 
 test("interaction events identify the correct hand, side and villager",()=>{
     const line="WEBCRAFT_INTERACT client minecraft:overworld 92 MAIN_HAND minecraft:villager a";

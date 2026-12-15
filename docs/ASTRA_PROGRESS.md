@@ -1125,6 +1125,14 @@ On beta 18, local-219-amber and local-219-basalt each reached a modded dimension
 
 In the Nether, the server and client agreed on a geyser in a magma biome. The server located a garden 720 blocks away and reported bounds from −649, 61, −263 to −641, 67, −257. The observer recorded no template, and its roof view failed the interior check. The generated garden uses a direct template piece. World Probe 1.13 reads its saved, qualified template name and the actual mirror, rotation, pivot and placement position through Minecraft's public APIs. Sample comparison still needs the matching archive digest, in-bounds client blocks and independent server checks. No search for a better fit is permitted. The probe builds against 26.3 and all 28 template and world evidence tests passed. Live retests are pending.
 
+## Emporium on beta 18
+
+Local-220 combined 27 targets in one profile, one new world and two save and reconnect cycles. It finished in 1,664 seconds with 471 condition replies, 115 images and six recordings. Startup, creation, join, worker and both play profiles passed the evidence audit. All 19 crafting sequences matched the planned grid, output, inventory changes and removal checks. The workbench, anvil, advanced infuser and Nether Chest preserved their contents. The same Oceanographer returned with five XP and one use of the five-emerald water bucket exchange. All four registries matched across the client and server, including 222,883 block states.
+
+The review verified **24 of 27**. Ecologics still needs a biome and animal check, and two window asset warnings remain. The server handled a trade refresh, but the same two offers swapped order. Trade Cycling stays partial. The driver now requires a purchase whose cost or result was absent as an exchange in the original menu. The three earlier signed refresh reviews document new exchanges. A changed order, lost entry, duplicate or XP-only change fails the new regression test. The repeatable plan is `scripts/mod_engine/cases/emporium-pack.json`.
+
+The complete beta 18 digest audit through local-226 covered six completed packs and 37 attempted targets. Four packs failed. There were **26 of 500 verified and three partial**, with 469 still needed. The 186 screenshots and 28 recordings include diagnostic runs. Interrupted runs have no completed packet. These figures stay separate from earlier distributions.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

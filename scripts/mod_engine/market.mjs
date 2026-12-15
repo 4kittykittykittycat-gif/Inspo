@@ -34,6 +34,12 @@ export function noviceOffers(menu,cases) {
     return menu.rows;
 }
 
+// Both lists have already passed noviceOffers. Two offers may swap
+// places on a real reroll. Only trade a newly available exchange.
+export function newExchange(before,after) {
+    return after.find(next=>!before.some(prev=>same(prev.cost,next.cost) && same(prev.result,next.result)));
+}
+
 // Opening a different merchant can reorder the offers. Select by identity
 // in the newly opened menu and let the game's button send the selection.
 export function tradeButton(menu,widgets,selected) {
@@ -153,7 +159,8 @@ export async function checkMarket(driver,spec,report) {
         return {...await open("MerchantScreen",mob),mob};
     };
     report.direct=await direct();
-    let trades=noviceOffers(report.direct,spec.offers);
+    const trades=noviceOffers(report.direct,spec.offers);
+    let selected=trades[0];
     await shot("market-direct");
     if (spec.refresh) {
         const button=await waitEv("((v)=>v?.buttons.find(b=>b.active&&b.name==="+
@@ -166,16 +173,15 @@ export async function checkMarket(driver,spec,report) {
             const updated=await ev(read("offers"));
             report.refresh.attempts.push(updated);
             const next=noviceOffers(updated,spec.offers);
-            if (JSON.stringify(trades)!==JSON.stringify(next)) {
-                trades=next;
-                break;
-            }
+            selected=newExchange(trades,next);
+            if (selected) break;
         }
-        if (JSON.stringify(trades)===JSON.stringify(report.direct.rows)) throw Error("Trade list never changed");
+        if (!selected) throw Error("No new exchange after four refreshes");
         await shot("market-refreshed");
     }
     await close();
-    const selected=report.selected=trades[0],{cost,result}=selected;
+    report.selected=selected;
+    const {cost,result}=selected;
     // Villagers can reset uses at their workstation during the working
     // day. Test persistence outside work hours and record the actual
     // serialized offers on both sides of the save boundary.
