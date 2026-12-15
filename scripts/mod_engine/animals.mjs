@@ -1,3 +1,4 @@
+import {collectMeal,readMeal} from "./food.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {aim,aligned,selectInput,waitForClient} from "./workbench.mjs";
 import {reopenWorld} from "./storage.mjs";
@@ -10,7 +11,7 @@ export function readEntities(data) {
     const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
     if (!Array.isArray(data) || !data.length) throw Error("Expected spawn cases");
     return data.map(entry=>{
-        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>!["type","egg","walk","water","variant","resistance"].includes(k)) ||
+        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>!["type","egg","walk","water","variant","resistance","meal"].includes(k)) ||
                 (entry.walk!==undefined && typeof entry.walk!=="boolean") ||
                 (entry.resistance!==undefined && typeof entry.resistance!=="boolean") ||
                 !!entry.resistance!==!!data[0].resistance ||
@@ -20,7 +21,8 @@ export function readEntities(data) {
         if (variant!==undefined && (!id(variant?.component) || !id(variant.id) ||
                 Object.keys(variant).length!==2)) throw Error("Invalid registry variant");
         return {type:entry.type,egg:entry.egg ?? entry.type+"_spawn_egg",...(entry.walk?{walk:true}:{}),
-            ...(entry.water?{water:true}:{}),...(entry.resistance?{resistance:true}:{}),...(variant?{variant}:{})};
+            ...(entry.water?{water:true}:{}),...(entry.resistance?{resistance:true}:{}),...(variant?{variant}:{}),
+            ...(entry.meal===undefined?{}:{meal:readMeal(entry.meal)})};
     });
 }
 
@@ -449,6 +451,11 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         entry.restoredMesh=await mesh([x,y-1,z+1]);
         entry.restoredAim=await portrait(entry,"animal-"+(i+1)+"-restored");
         validateAnimal(entry.restoredAim,entry.first,entry.label);
+        if (entry.meal) await collectMeal(driver,entry.meal,async()=>{
+            entry.mealTarget=await aiming(entry,entry.restored);
+            validateAnimal(entry.mealTarget,entry.first,entry.label);
+            if (!entry.mealTarget.targeted) throw Error("Meal requires direct aim at the reloaded animal");
+        },"animal-"+(i+1),entry.mealUse={});
     }
     if (report.protected) {
         // Return to the outside of the glass pen before clearing the effect.

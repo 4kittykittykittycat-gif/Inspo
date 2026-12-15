@@ -4,6 +4,8 @@ import {screenProbe} from "./screen_probe.mjs";
 import {prepareWorkbench,openWorkbench,useCraftedBlock} from "./workbench.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
 import {isDeepStrictEqual} from "node:util";
+import {eatFood} from "./food.mjs";
+export {eatFood};
 
 export function readRecipes(data) {
     const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
@@ -258,44 +260,4 @@ export async function craftRecipes(driver,recipes,observations) {
     }
     const failed = observations.filter(r=>r.error);
     if (failed.length) throw new FeatureFailure(failed.map(r=>r.error).join(", "));
-}
-
-// Start in survival, facing away from usable blocks. The first click after
-// closing the inventory can be consumed by the browser grabbing the pointer.
-// A fixed wall-clock delay may also be shorter than a full eating animation.
-export async function eatFood(driver,report,sequence,total) {
-    const {chat,waitEv,click,ev,sleep,shot,press} = driver;
-    const hunger = "EaglerMods.getState().player.food";
-    const held = `(() => {
-        const {gameTime,player:p} = EaglerMods.getState();
-        return {gameTime,item:p.mainHand,food:p.food,remaining:p.useItemRemainingTicks,
-            using:p.isUsingItem,nutrition:p.mainHandFood?.nutrition,saturation:p.saturation};
-    })()`;
-    await chat("/tp @s ~ ~ ~ 0 -90");
-    await waitEv("EaglerMods.getState().player.pitch < -85",15000,"looking up");
-    await click(512,384);
-    await sleep(350);
-    await chat("/effect give @s minecraft:hunger 12 255 true");
-    await waitEv(hunger + " <= 14",20000,"hunger before eating");
-    await chat("/effect clear @s minecraft:hunger");
-    await sleep(700);
-    report.beforeUse = await ev(held);
-    report.foodBefore = report.beforeUse.food;
-    await shot("hungry-" + sequence);
-    await press("right",async () => {
-        const end = Date.now()+30000;
-        do {
-            await sleep(250);
-            const current = await ev(held);
-            if (current.using && !report.duringUse) {
-                report.duringUse = current;
-                await shot("eating-" + sequence);
-            }
-            if (current.food > report.foodBefore || current.item !== report.output) break;
-        } while (Date.now()<end);
-    });
-    report.remaining = await total();
-    report.afterUse = await ev(held);
-    report.foodAfter = report.afterUse.food;
-    await shot("ate-" + sequence);
 }

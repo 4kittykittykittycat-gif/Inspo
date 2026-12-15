@@ -1,0 +1,20 @@
+[
+  {
+    "type": "friendsandfoes:penguin"
+  },
+  {
+    "type": "friendsandfoes:crab"
+  },
+  {
+    "type": "friendsandfoes:moobloom",
+    "walk": true,
+    "meal": {
+      "container": "minecraft:bowl",
+      "output": "minecraft:suspicious_stew",
+      "stew": {
+        "effect": "minecraft:saturation",
+        "duration": 120
+      }
+    }
+  }
+]

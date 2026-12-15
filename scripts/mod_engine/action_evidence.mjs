@@ -18,6 +18,7 @@ import {merchantName,tradeMatches} from "./market.mjs";
 import {exhibitEvidence,exhibitPhases} from "./exhibit.mjs";
 import {programEvidence,phases as computerPhases} from "./computer.mjs";
 import {isDeepStrictEqual as same} from "node:util";
+import {mealEvidence} from "./food.mjs";
 import {penComplete,validateAnimal,walkPortrait,walkSample} from "./animals.mjs";
 import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
 import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
@@ -181,7 +182,8 @@ function animal(observe,expected,r,i,ticking,arrivals,portraits,group) {
         need(Array.isArray(views) && views.every(exact),"camera arrivals");
         if (expected.water && Array.isArray(views)) {
             const hits=views.filter(v=>v?.targeted);
-            const targets=[r.aim,r.tagTarget,r.namedAim,...(expected.walk && portraits?[r.motion?.sight]:[]),r.restoredAim];
+            const targets=[r.aim,r.tagTarget,r.namedAim,...(expected.walk && portraits?[r.motion?.sight]:[]),r.restoredAim,
+                ...(expected.meal?[r.mealTarget]:[])];
             need(hits.length===targets.length && targets.every((target,j)=>
                 hits[j].ticks===target?.ticks && vector(hits[j].to) && same(hits[j].to,target?.position)),
                 "swimming targets with arrival records");
@@ -204,6 +206,14 @@ function animal(observe,expected,r,i,ticking,arrivals,portraits,group) {
             check.active.spectator===false && check.active.clientLoaded===true,key+" ticking");
     }
     const base="animal-"+i;
+    if (expected.meal || r.meal || r.mealTarget || r.mealUse) {
+        need(same(expected.meal,r.meal) && mealEvidence(expected.meal,r.mealUse),"meal exchange and food use");
+        need(group?.disconnected===true && group.reopened===true && !!group.world &&
+            r.mealTarget?.targeted===true && r.mealTarget.ticks>=r.restoredAim?.ticks,"meal after reloading");
+        try {validateAnimal(r.mealTarget,r.restored,r.label);}
+        catch (error) {need(false,"meal target "+error.message);}
+        for (const prefix of ["filled","hungry","eating","ate"]) image(prefix+"-"+base);
+    }
     for (const suffix of ["","-named","-restored"]) image(base+suffix);
     if (expected.walk) {
         const moved=r.motion?.moved;

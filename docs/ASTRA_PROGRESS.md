@@ -1813,6 +1813,12 @@ The compatibility test now calls the same command-line parser, fresh assessor an
 
 Local-287-settings logged an IndexedDB timeout at 324.6 seconds and lost the current page when creating the world. The first error preceded the final report by 319 seconds. Live waits now stop at an explicit loss of persistence. Retryable writes remain in the audit while observation continues. A page reload or a later title screen cannot clear a storage failure. No credit for this run.
 
+## Animal interactions after reload
+
+The [meadow](../scripts/mod_engine/cases/meadow.json) test asks a named animal for a serving after checking its UUID, renderer and pen on reload. The supplied item is an empty bowl. The browser reads effect holders from the resulting stack. Three groups of server queries independently check survival, the hand and both item totals before and after collection and after eating. The original 26.3 flower block converts six seconds to 120 ticks. The test expects that duration and the matching effect on both sides, the eating animation, a food increase and the bowl back. This is a new test case with no verdict yet.
+
+The previous item frame mismatch at the generated beekeeper hut in local-238-apiary is still unresolved. A superflat animal and crafting test cannot settle that structure case.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -1,0 +1,19 @@
+[
+  {
+    "grid": [
+      "minecraft:birch_planks",
+      "minecraft:birch_planks",
+      "minecraft:birch_planks",
+      "minecraft:honeycomb",
+      "minecraft:honeycomb",
+      "minecraft:honeycomb",
+      "minecraft:birch_planks",
+      "minecraft:birch_planks",
+      "minecraft:birch_planks"
+    ],
+    "table": true,
+    "output": "friendsandfoes:birch_beehive",
+    "count": 1,
+    "place": true
+  }
+]
