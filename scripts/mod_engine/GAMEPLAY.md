@@ -501,7 +501,7 @@ Use `--recipes scripts/mod_engine/cases/computer.json` with CC: Tweaked and Fabr
 
 After opening a computer, the driver allows at most two minutes for a boot prompt and 30 seconds per command. A timeout fails the run and records the pending command, screen and terminal text when the display is still readable.
 
-The crafting, armor, container and station checks wait for the game to highlight the requested slot before clicking it. Each click is sent once. For crafting the driver verifies the cursor, each ingredient source and the entire grid after pickup and deposit. The report records the ingredients still present at preview time. A timeout during a move leaves that recipe unverified.
+The crafting, armor, container and station checks wait for the game to highlight the requested slot before clicking it. Each click is sent once. For crafting the driver verifies the cursor, each ingredient source and the entire grid after pickup and deposit. The driver sends ingredient setup and independent server predicates together. It adds the initial output count when it fits within the nine-reply limit. A full grid gets a separate count. After each ingredient click, the next move waits for pointer release and the preceding inventory change in one observation. The report retains the cursor, every cell, each ingredient source and the ingredients still present at preview time. The offline check reconstructs all transfers independently. A timeout during a move leaves that recipe unverified.
 
 ```json
 [

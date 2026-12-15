@@ -159,6 +159,14 @@ test("the input plan determines the order, outputs, costs, pairs and required im
     const extra=inspectActions({name:"demo",check:{},interactions:{recipes:[r]}},shots);
     assert.deepEqual(extra.recipes[0].gaps,["unexpected observation"]);
     assert.equal(report.targets,undefined);
+    check.recipeProgress=true;
+    const empty=Array(9).fill(null),stack=["test:a",1];
+    const valid={beforeReply:"[CHAT] Test passed. Count: 3",
+        gridSteps:[[stack,empty,[null]],[null,empty.with(1,stack),[null]]]};
+    assert.deepEqual(inspect(valid).recipes[0].gaps,[]);
+    for (const change of [{beforeReply:"[CHAT] Test failed"},{gridSteps:valid.gridSteps.slice(1)},
+            {gridSteps:valid.gridSteps.toReversed()},{gridSteps:[[stack,empty,[stack]],valid.gridSteps[1]]}])
+        assert.ok(inspect({...valid,...change}).recipes[0].gaps.length);
 });
 
 test("an incomplete or conflicting action remains visible with all other images",()=>{

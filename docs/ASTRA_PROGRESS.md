@@ -1590,6 +1590,12 @@ The unchanged beta 28 campaign now has 77 verified targets out of 500, from 85 r
 
 Rechecking the earlier `local-245-orchard` recording exposed an incorrect description of an empty hand. Its server pose records show a diamond hoe. I corrected the wording and ran full evidence verification for that review. Its eight verdicts are unchanged and belong to the earlier site only.
 
+## Less waiting between crafting inputs
+
+The 19 town recipes contain 96 ingredients. The former successful path had 95 setup and count requests plus 384 separate pointer-release and inventory observations. The revised test exercises 22 setup and count requests and 211 observations. It still requires all 192 pickup and deposit clicks and their individual hover checks. These counts cover the successful setup and transition path only. They exclude retries, mouse input, crafting results and world actions.
+
+The driver now sends setup commands with the ingredient predicates. The ninth ingredient pushes the output count into its own request. Each move after the first waits for the preceding inventory state and pointer release together. The packet retains actual cursor, grid and source stack values at every step for independent reconstruction. Script tests reject dropped or reordered steps, missed clicks and inventory drift. Field timing and gameplay still require the new driver on a real pack.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

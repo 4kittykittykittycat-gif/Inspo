@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {readRecipes,clickPlan,craftRecipes,waitForStack,gridProgress,readyGrid} from "./crafting.mjs";
+import {readFileSync} from "node:fs";
+import {hoverSlot} from "./screen_probe.mjs";
+import {queryGroup} from "./feature_checks.mjs";
+import {readRecipes,clickPlan,craftRecipes,waitForStack,gridProgress,readyGrid,supplyIngredients,fillGrid,validGridSteps} from "./crafting.mjs";
 
 test("craft as soon as exact ingredients arrive and fail closed on occupied slots",async t=>{
     t.mock.timers.enable({apis:["Date"]});
@@ -103,6 +106,128 @@ test("ingredient clicks require the expected cursor, sources and every grid slot
     }
 });
 
+test("setup and every server count share one request except the tenth predicate",async()=>{
+    const reply="[CHAT] Test passed. Count: 1";
+    for (const n of [1,4,6,8,9]) {
+        const responses=[],report={};
+        const recipe={table:n>4,output:"sample:result",grid:Array(n).fill("sample:block"),place:n>4};
+        const driver={
+            prepareRecipe:async (commands,conditions)=>{
+                assert.equal(commands.length,n+(n>4?2:0));
+                assert.ok(commands.every(c=>/^\/item replace entity @s (inventory|hotbar)\.\d with (sample:block|minecraft:air)$/.test(c)));
+                assert.equal(conditions.length,Math.min(9,n+1));
+                assert.ok(commands.every(c=>!c.includes("sample:result")));
+                assert.equal(new Set(conditions).size,conditions.length);
+                return queryGroup({send:async checks=>{
+                    responses.push(...Array(n).fill(reply));
+                    if (n<9) responses.push("[CHAT] Test passed. Count: 3");
+                    assert.deepEqual(checks,conditions.map(s=>"/execute if "+s));
+                },log:responses,waitLog:async (re,ms,c,j)=>j},conditions,1000);
+            },
+            count:async condition=>{assert.equal(n,9);assert.equal(condition,"entity @s container.* sample:result");return 3;}
+        };
+        await supplyIngredients(driver,recipe,report);
+        assert.equal(report.before,3);
+        assert.equal(report.ingredientChecks.replies.length,n);
+        assert.equal(report.beforeReply,n<9?"[CHAT] Test passed. Count: 3":undefined);
+    }
+    const r={output:"sample:r",grid:["sample:a"]};
+    for (const bad of [[reply],[reply,"[CHAT] Test passed"],["[CHAT] Test failed",reply],[reply,reply,reply]])
+        await assert.rejects(supplyIngredients({prepareRecipe:async()=>bad},r,{}),/initial output|ingredient/);
+});
+
+test("a guarded slot waits for both release and the prior transfer before the next motion",async()=>{
+    for (const table of [false,true]) for (const fail of [-1,1,2]) {
+        const grid=table ? ["a:b",null,"a:c",null,"a:b",null,"a:c",null,"a:d"] : [null,"a:b","a:c"];
+        const slots=Array.from({length:(table?10:5)},(_,index)=>({index,point:[index,0],player:false,stack:null}));
+        grid.forEach((id,j)=>{
+            if (id) slots.push({index:slots.length,point:[slots.length,0],player:true,slot:(table?9:1)+j,stack:{id,count:1}});
+        });
+        const menu={slots,carried:null},moves=clickPlan(menu,grid,table),report={};
+        let clicks=0,waits=0,cursor;
+        const driver={
+            waitEv:async (expr,ms,what)=>{
+                waits++;
+                const inspect=locked=>runInNewContext(expr,{menu,document:{pointerLockElement:locked}});
+                if (expr.includes("pointerLockElement")) assert.equal(inspect(true),false);
+                const ok=inspect(false);
+                if(!ok) throw Error(what);
+                return structuredClone(ok);
+            },
+            ev:async expr=>expr.endsWith("==="+cursor),
+            move:async x=>{cursor=x;},
+            click:async(x,y,slot,button,gate)=>{
+                await hoverSlot(driver,x,y,slot,gate);
+                assert.equal(cursor,slot);
+                assert.equal(button,"left");
+                ++clicks;
+                if (fail===clicks) return;
+                [menu.carried,slots[slot].stack]=[slots[slot].stack,menu.carried];
+            }
+        };
+        const run=fillGrid(driver,moves,{grid,output:"a:out",table},report,"menu");
+        if (fail>0) {
+            await assert.rejects(run,/ingredient/);
+            assert.equal(clicks,fail);
+            assert.equal(cursor,fail===1?moves[0].from.index:moves[0].to.index);
+        } else {
+            await run;
+            assert.equal(waits,2*moves.length+1);
+            assert.equal(clicks,2*moves.length);
+            const rows=report.gridSteps;
+            assert.ok(validGridSteps(grid,rows,table));
+            for(let i=0;i<rows.length;i++){
+                const changed=structuredClone(rows);
+                changed[i][2][0]=["a:stale",1];
+                assert.ok(!validGridSteps(grid,changed,table));
+                assert.ok(!validGridSteps(grid,rows.toSpliced(i,1),table));
+            }
+        }
+    }
+});
+
+test("the locked town plan keeps every pickup and deposit, including repeated items and full grids",async()=>{
+    const cases=readRecipes(JSON.parse(readFileSync(new URL("./cases/town.json",import.meta.url))));
+    let ingredients=0,steps=0,requests=0;
+    for (const recipe of cases) {
+        const {table,grid}=recipe;
+        const slots=Array.from({length:table?10:5},(_,index)=>({index,player:false,stack:null,point:[index,0]}));
+        for(const [j,id] of grid.entries()) if(id) {
+            slots.push({index:slots.length,point:[slots.length,0],slot:j+(table?9:1),player:true,stack:{id,count:1}});
+            ingredients++;
+        }
+        const menu={carried:null,slots},plan=clickPlan(menu,grid,table),report={};
+        const driver={
+            waitEv:async expr=>{
+                requests++;
+                const result=runInNewContext(expr,{menu,document:{pointerLockElement:null}});
+                assert.ok(result);
+                return structuredClone(result);
+            },
+            move:async()=>{},ev:async()=>true,
+            click:async(x,y,index,b,gate)=>{
+                await hoverSlot(driver,x,y,index,gate);
+                const v=slots[index];
+                assert.ok((v.stack===null)!==(menu.carried===null));
+                [v.stack,menu.carried]=[menu.carried,v.stack];
+            },
+            prepareRecipe:async (commands,conditions)=>{
+                requests++;
+                return conditions.map(c=>c.includes("container.*")?"[CHAT] Test failed":"[CHAT] Test passed. Count: 1");
+            },
+            count:async()=>{requests++;return 0;}
+        };
+        await supplyIngredients(driver,recipe,report);
+        await fillGrid(driver,plan,recipe,report,"menu");
+        steps+=report.gridSteps.length;
+        assert.equal(menu.carried,null);
+        assert.ok(gridProgress(menu,grid,table,plan.at(-1).to.index-1,false));
+        assert.ok(validGridSteps(grid,report.gridSteps,table));
+    }
+    assert.equal(steps,ingredients*2);
+    assert.equal(requests,steps+2*cases.length+cases.filter(c=>c.grid.filter(Boolean).length===9).length);
+});
+
 test("conflicting previews are never taken or credited, and later recipes still run",async t=>{
     t.mock.timers.enable({apis:["Date"]});
     const inputs = readRecipes(["test:slab","test:tile"].map(output=>({grid:["test:brick"],output})));
@@ -118,15 +243,21 @@ test("conflicting previews are never taken or credited, and later recipes still 
             ...slots.slice(2,5),{...slots[5],stack:null},slots[6]]});
         if (stack.id===recipe.output) snapshots.push({slots:[{...slots[6],stack}]});
     }
-    const counts = [0,0,0,1];
+    const counts = [0,1];
+    const empty=Array(4).fill(null),brick=["test:brick",1];
     const driver = {ev:async()=>snapshots.shift(), chat:async()=>{}, ask:async()=>true,
-        sendCommands:async commands=>assert.deepEqual(commands,["/item replace entity @s hotbar.1 with test:brick"]),
-        query:async conditions=>{
-            assert.deepEqual(conditions,["items entity @s hotbar.1 test:brick"]);
-            return ["[CHAT] Test passed. Count: 1"];
+        prepareRecipe:async (commands,conditions)=>{
+            assert.deepEqual(commands,["/item replace entity @s hotbar.1 with test:brick"]);
+            assert.deepEqual(conditions,["items entity @s hotbar.1 test:brick",
+                "items entity @s container.* "+inputs[observations.length-1].output]);
+            return ["[CHAT] Test passed. Count: 1","[CHAT] Test failed"];
         },
-        count:async()=>counts.shift(),key:async k=>keys.push(k), click:async(...p)=>clicks.push(p),
-        move:async()=>{},shot:async()=>{},waitEv:async()=>true,sleep:async()=>t.mock.timers.tick(16000)};
+        count:async()=>counts.shift(),key:async k=>keys.push(k), click:async(...p)=>{
+            p[4]?.record([brick,empty,[null]]);
+            clicks.push(p);
+        },
+        move:async()=>{},shot:async()=>{},waitEv:async(e,ms,what)=>what.startsWith("depositing")?
+            [null,empty.with(0,brick),[null]]:true,sleep:async()=>t.mock.timers.tick(16000)};
     await assert.rejects(craftRecipes(driver,inputs,observations),/test:slab, got 1 other:slab/);
     assert.deepEqual(keys,["e","Escape","e","Escape"]);
     assert.equal(clicks.filter(([x])=>x===0).length,1);

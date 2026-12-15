@@ -1,4 +1,5 @@
 // Index current observations without assigning any target a verdict.
+import {validGridSteps} from "./crafting.mjs";
 import {readHabitat,habitatEvidence} from "./habitat.mjs";
 import {readPasture,passengerEvidence,herdEvidence} from "./pasture.mjs";
 import {readWorkshop,workshopEvidence} from "./workshop.mjs";
@@ -50,7 +51,7 @@ function evidence(shots,name,sequence) {
     return {row,need,image};
 }
 
-function recipe(observe,expected,r,i,convert) {
+function recipe(observe,expected,r,i,convert,progress) {
     const {row,need,image}=observe(i);
     const {output,grid,count:n,table,place,pair,toggle,eat}=expected||r;
     row.output=output;
@@ -70,6 +71,14 @@ function recipe(observe,expected,r,i,convert) {
     const inputs=r.ingredientChecks;
     need(same(inputs?.conditions,conditions) && inputs?.replies?.length===slots.length &&
         inputs.replies.every(reply=>/\[CHAT\] Test passed\. Count: 1$/.test(reply)),"server ingredients");
+    if (progress || r.gridSteps!==undefined || r.beforeReply!==undefined) {
+        need(validGridSteps(grid,r.gridSteps,table),"ingredient transfers");
+        if (conditions.length<9) {
+            const initial=typeof r.beforeReply==="string" &&
+                r.beforeReply.match(/\[CHAT\] Test (failed|passed\. Count: ([1-9]\d*))$/);
+            need(!!initial && Number(initial[2]||0)===r.before,"initial output count");
+        }
+    }
     need(same(r.ingredients,slots),"grid");
     if (table) need(r.menu?.name==="CraftingScreen","table menu");
     if (convert) {
@@ -727,7 +736,7 @@ export function inspectActions(report,shots) {
     const {check,interactions:actions}=report;
     const table=check.recipes?.findIndex(r=>r.table);
     const recipes=steps(check.recipes,actions?.recipes,(expected,r,i)=>
-        recipe(observe,expected,r,i,i===table+1 && check.workbenchConversion));
+        recipe(observe,expected,r,i,i===table+1 && check.workbenchConversion,check.recipeProgress));
     const animals=steps(check.entities,actions?.entities?.animals,(expected,r,i)=>
         animal(observe,expected,r,i,check.waitTicking,check.cameraArrivals));
     const trials=check.slabs?.flatMap(spec=>[true,false].map(upper=>({...spec,upper})));

@@ -285,6 +285,7 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, inspectorPipe?"-
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
+    recipeProgress:recipes.length?true:undefined,
     wheel:wheel || undefined,faceBlock:faceBlock || undefined,faceItem,terminal,
     storageReplies:faceBlock || terminal ? true : undefined,
     tools:toolCases.length ? toolCases : undefined,
@@ -525,13 +526,13 @@ try {
 			await sleep(60);
 		}
 	};
-	const click = async (x, y, slot, button) => {
+	const click = async (x, y, slot, button, gate) => {
 		if (slot===undefined) {
 			await move(x, y);
 			await sleep(250);
 		}
 		else {
-			await hoverSlot({move,ev,sleep,waitEv},x,y,slot);
+			await hoverSlot({move,ev,sleep,waitEv},x,y,slot,gate);
 			return tapSlot(send,x,y,button);
 		}
 		for (const type of ["mousePressed", "mouseReleased"]) {
@@ -717,6 +718,9 @@ try {
 			const ask = async (condition, timeout) => (await execute(condition, timeout)).includes("Test passed");
 			const sendCommands = commands => ev(JSON.stringify(commands)+".forEach(c=>EaglerMods.sendChat(c))");
 			const query = conditions => queryGroup({send:sendCommands,log,waitLog:replies.waitReply},conditions,worldTimeout);
+			const prepareRecipe=(setup,conditions)=>queryGroup({
+				send:checks=>sendCommands([...setup,...checks]),log,waitLog:replies.waitReply
+			},conditions,worldTimeout);
 			const count = async condition => {
 				const line = await execute("items " + condition);
 				if (line.includes("Test failed")) return 0;
@@ -732,7 +736,7 @@ try {
 				await waitLog(/ screen=TitleScreen overlay=- /,timeout,"reloaded title screen",mark);
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
-			const driver = {ev,chat,ask,query,sendCommands,waitReply:replies.waitReply,count,key,chord,click,move,typeText,shot,canvasShot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
+			const driver = {ev,chat,ask,query,prepareRecipe,sendCommands,waitReply:replies.waitReply,count,key,chord,click,move,typeText,shot,canvasShot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:worldTimeout,scroll,wheel:wheel ? scroll : null,workbenchConversion};
 			const checks={
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),

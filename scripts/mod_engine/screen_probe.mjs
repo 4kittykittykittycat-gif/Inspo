@@ -50,9 +50,13 @@ export async function tapSlot(send,x,y,button="left") {
 // A menu can become visible before the browser releases the pointer. A
 // recenter can then replace the first move. Only repeat motion, never input
 // that changes inventory state. Integer menu indices include the result slot.
-export async function hoverSlot({move,ev,sleep,waitEv},x,y,index) {
+export async function hoverSlot({move,ev,sleep,waitEv},x,y,index,gate) {
     if (!Number.isInteger(index) || index<0) throw Error("Invalid menu slot");
-    await waitEv("!document.pointerLockElement",10000,"pointer release for slot "+index);
+    if (gate) {
+        if (!gate.expression || !gate.what || typeof gate.record!=="function") throw Error("Invalid slot transition");
+        const observed=await waitEv("!document.pointerLockElement && ("+gate.expression+")",20000,gate.what);
+        gate.record(observed);
+    } else await waitEv("!document.pointerLockElement",10000,"pointer release for slot "+index);
     const hovered=`!document.pointerLockElement && (${screenProbe})("pointer")===${index}`;
     await move(x,y);
     // Acknowledged motion may already have reached the game's mouse handler.
