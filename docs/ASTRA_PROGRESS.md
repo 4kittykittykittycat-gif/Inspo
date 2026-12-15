@@ -1552,6 +1552,16 @@ Compared the prior and current readers in alternating order on the same decoded 
 
 The 500-row beta 28 report with 56 reviewed targets was byte-identical after full site and evidence revalidation, SHA-256 `f61430ff8f35bbc8cc11f7cde9b7b348ab9e790b740049647313153464e96e33`. All 45 focused tests passed, including comparison with an independent parent walk on 35 shuffled forests.
 
+## December 15 — Declared language adapters on beta 30
+
+The engine loader previously bypassed adapters whose keys started with a particular language name. It now instantiates the declared provider, invokes its Java create method and keeps the per-entry and requested-type cache. The engine reports absent and broken providers. Seven locked manifests request the Kotlin provider in 18 entrypoint declarations.
+
+The real Kotlin adapter needs MethodHandleProxies for method references. The bridge now adapts all overloads of one abstract method name, preserves interface defaults, distinguishes wrapper instances from ordinary lambdas and exposes the original target and interface. Method handles propagate exceptions from reflected methods and constructors without the extra reflection wrapper. A proxy preserves declared and unchecked failures and wraps undeclared checked exceptions. The expanded differential suite went from 85/107 to 107/107, then matched three more explicit exception tests for 110/110 in both modes.
+
+An isolated comparison used the original locked language adapter with its nested reflection and standard libraries and a separate Kotlin fixture. A class, singleton, property and method callback contributed 1, 10, 1,000 and 100. With the real adapter enabled, the last case initially failed with a missing proxy result. The JVM and staged engine loader now both reach 1,111. The staged runtime also confirmed the provider's parsed Java class was loaded. This loader check runs without a game or Mixin pack and awards no gameplay credit.
+
+Site `8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879` uses the same linked WebAssembly as beta 29. Both strict modes matched 4,647/4,647. The 469 Node tests, 28 bridge checks, translator, class packs, table, world mods, runtime, patch composition, SIMD, WebGPU and version checks passed. The shared JavaScript translator shrank by 301 bytes. The bridge grew by 2,796 bytes for a combined increase of 739 bytes after separate level-nine gzip. The release feed was updated. No engine Java or worker scheduling changes.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

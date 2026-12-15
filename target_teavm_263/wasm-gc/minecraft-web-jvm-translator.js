@@ -14183,6 +14183,12 @@ const arr=_oa(_JL+"Class",ps.length);
 for(let i=0;i<ps.length;i++)arr[i]=rt._classForDescriptor(ps[i]);
 return arr;},
 "toString()Ljava/lang/String;"(){return this._descriptor||"()V";}}});
+// Reflection wraps target failures once. Method handles expose the
+// original throwable even when the target itself throws a wrapper.
+function handleReflect(member,method,sig,args){
+try{return _iv(member,method,sig,args);}
+catch(e){if(e&&e.__cls===_JLR+"InvocationTargetException"&&e.target)throw e.target;
+throw e;}}
 function invokeMethodHandleObj(mhObj,passedArgs,callRetDesc,desc,exact){
 if(desc&&rt._convertHandle)mhObj=rt._convertHandle(mhObj,desc,exact);
 const bound=mhObj._boundArgs||_EA;
@@ -14207,9 +14213,9 @@ const retD=parseMethodDescriptor(desc).ret;
 if(retD!=="V"&&(!callRetDesc||callRetDesc===_LO)){
 res=rt._adaptValue(res,retD,_LO);}
 }else{
-res=_iv(m,"invoke","(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",[receiver,callArgs]);}
+res=handleReflect(m,"invoke","(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",[receiver,callArgs]);}
 }else if(mhObj._reflectCtor){
-res=_iv(mhObj._reflectCtor,"newInstance","([Ljava/lang/Object;)Ljava/lang/Object;",[all]);
+res=handleReflect(mhObj._reflectCtor,"newInstance","([Ljava/lang/Object;)Ljava/lang/Object;",[all]);
 }else if(mhObj._reflectFieldGet){
 res=_iv(mhObj._reflectFieldGet,"get",_DOO,[all[0]]);
 }else if(mhObj._reflectFieldSet){
@@ -76968,7 +76974,7 @@ own("net/fabricmc/loader/FabricLoader",loaderMethods);}
 function create(e,type){
 const adapter=String(e.adapter||"default");
 let a=e.stored&&e.stored._adapter;
-if(adapter!=="default"&&!adapter.startsWith("kotlin")){
+if(adapter!=="default"){
 a=adapters.get(adapter);
 if(a===undefined)throw badEntry("Could not find adapter '"+adapter+"' (mod "+e.modId+"!)");}
 if(a&&a.__cls!=="net/fabricmc/loader/impl/util/DefaultLanguageAdapter"){
@@ -76976,23 +76982,21 @@ return rt.invokeInterface(a,FLA+"LanguageAdapter","create","(Lnet/fabricmc/loade
 [e.stored?e.stored._mod:container(e.modId),e.spec,rt.getClassObject(type)]);}
 const parts=String(e.spec).split("::");
 if(parts.length>2)throw badEntry("Invalid handle format: "+e.spec);
-const cn=parts[0].trim().replace(/\./g,"/"),c=rt.loadClass(cn),kotlin=adapter.startsWith("kotlin");
+const cn=parts[0].trim().replace(/\./g,"/"),c=rt.loadClass(cn);
 if(!c||c.isStub)throw rt.makeException(_JL+"ClassNotFoundException",parts[0]);
-const only=kotlin?kotlinObject(c):null;
 if(parts.length===1){
 if(type!==null&&!rt._isAssignableFrom(c.name,type))throw badEntry("Class "+parts[0]+" cannot be cast to "+type.replace(/\//g,".")+"!");
-return only!==null?only:rt.newInstance(cn,_EA);}
+return rt.newInstance(cn,_EA);}
 const name=parts[1].trim(),defs=[];
 for(const k in c.methodDefs)if(c.methodDefs[k].name===name)defs.push(c.methodDefs[k]);
-if(only===null||defs.length===0){
 const f=c.parsed?c.parsed.fields.find(function(x){return x.name===name;}):null;
 if(f){
-if((f.accessFlags&ACC_STATIC)===0&&only===null)throw badEntry("Field "+e.spec+" must be static!");
+if((f.accessFlags&ACC_STATIC)===0)throw badEntry("Field "+e.spec+" must be static!");
 if(defs.length)throw badEntry("Ambiguous "+e.spec+" - refers to both field and method!");
-return(f.accessFlags&ACC_STATIC)!==0?rt.getStatic(cn,name,f.descriptor):rt.getField(only,name,f.descriptor);}}
+return rt.getStatic(cn,name,f.descriptor);}
 if(defs.length===0)throw badEntry("Could not find "+e.spec+"!");
 if(defs.length>1)throw badEntry("Found multiple method entries of name "+e.spec+"!");
-const md=defs[0],isStatic=(md.accessFlags&ACC_STATIC)!==0,self=isStatic?null:only!==null?only:rt.newInstance(cn,_EA);
+const md=defs[0],isStatic=(md.accessFlags&ACC_STATIC)!==0,self=isStatic?null:rt.newInstance(cn,_EA);
 return handle(type,md,cn,self);}
 // The loader's own entrypoint interfaces have no class file here; their one method each:
 const ENTRY_METHODS={"net/fabricmc/api/ModInitializer":"onInitialize","net/fabricmc/api/ClientModInitializer":"onInitializeClient",
@@ -77016,9 +77020,6 @@ const map=Object.create(null);
 map[samName]=true;
 map[samName+samDesc]=true;
 return{__cls:type,__interfaces:[type],__samName:samName,__jsCallable:call,__samMethodMap:map};}
-function kotlinObject(c){
-const f=c.parsed?c.parsed.fields.find(function(x){return x.name==="INSTANCE"&&(x.accessFlags&ACC_STATIC)!==0&&x.descriptor==="L"+c.name+";";}):null;
-return f?rt.getStatic(c.name,"INSTANCE",f.descriptor):null;}
 /** Makes the objects that turn other languages' entrypoints into Java's; a mod may do all its work in there. */
 function setUpAdapters(){
 for(const m of mods){
@@ -77026,8 +77027,6 @@ const l=m.json.languageAdapters;
 if(!l||typeof l!=="object")continue;
 for(const name of _OK(l)){
 if(name==="default"||adapters.has(name)){m.errors.push("Duplicate language adapter key: "+name);continue;}
-// Kotlin's own would need the whole reflection library for what create() does here.
-if(name.startsWith("kotlin")){adapters.set(name,null);continue;}
 const prev=rt.currentModId;
 rt.currentModId=m.id;
 try{adapters.set(name,rt.newInstance(String(l[name]).replace(/\./g,"/"),_EA));}

@@ -2,6 +2,7 @@ package parity;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,6 +14,36 @@ import java.util.function.Consumer;
 public final class HandleSuite {
     @FunctionalInterface
     interface Trial { Object test() throws Throwable; }
+
+    public interface Mapper {
+        String map(String value);
+        boolean equals(Object o);
+        int hashCode();
+        String toString();
+        default String twice(String value) { return map(map(value)); }
+    }
+    public interface ChildMapper extends Mapper {}
+    public interface Both {
+        Object map(Object value);
+        String map(String value);
+    }
+    public interface Invalid { void foo(); void bar(); }
+    public interface Separate { String name(); }
+    public interface Checked { void run() throws java.io.IOException; }
+    public interface BadOverload { void map(); void map(int value); }
+    interface PrivateMapper { String map(String value); }
+    public sealed interface Closed permits ClosedImpl { void accept(String value); }
+    public static final class ClosedImpl implements Closed { public void accept(String value) {} }
+
+    public static final class Throwing {
+        public Throwing() throws java.io.IOException { throw new java.io.IOException("constructor"); }
+    }
+    public static void explicit() throws java.lang.reflect.InvocationTargetException {
+        throw new java.lang.reflect.InvocationTargetException(new IllegalArgumentException());
+    }
+    public static void checked() throws java.io.IOException { throw new java.io.IOException("checked"); }
+    public static void unchecked() { throw new IllegalArgumentException("unchecked"); }
+    public static int increment(int value) { return value+1; }
 
     public static String join(String a, String b) {
         return a + "/" + b;
@@ -75,7 +106,63 @@ public final class HandleSuite {
         return mh.type().toMethodDescriptorString();
     }
 
+    @SuppressWarnings("unchecked")
     public static void run(Consumer<String> out) {
+        check(out, "samInvoke", () -> MethodHandleProxies.asInterfaceInstance(Mapper.class, bracketHandle()).map("ok"));
+        check(out, "samDefault", () -> MethodHandleProxies.asInterfaceInstance(ChildMapper.class, bracketHandle()).twice("a"));
+        check(out, "samIdentification", () -> {
+            var target=bracketHandle();
+            var m=MethodHandleProxies.asInterfaceInstance(Mapper.class,target);
+            return MethodHandleProxies.isWrapperInstance(m)+"/"+(m instanceof Mapper)+"/"+
+                (MethodHandleProxies.wrapperInstanceTarget(m)==target)+"/"+
+                (MethodHandleProxies.wrapperInstanceType(m)==Mapper.class);
+        });
+        check(out, "samObject", () -> {
+            var m=MethodHandleProxies.asInterfaceInstance(Mapper.class,bracketHandle());
+            return m.equals(m)+"/"+m.equals(null)+"/"+m.equals("other")+"/"+(m.hashCode()==m.hashCode());
+        });
+        check(out, "samPlain", () -> MethodHandleProxies.isWrapperInstance((Runnable) ()->{}));
+        check(out, "samNull", () -> MethodHandleProxies.isWrapperInstance(null));
+        check(out, "samNotWrapper", () -> MethodHandleProxies.wrapperInstanceType(new Object()));
+        check(out, "samNotTarget", () -> MethodHandleProxies.wrapperInstanceTarget(null));
+        check(out, "samOverload", () -> {
+            var b=MethodHandleProxies.asInterfaceInstance(Both.class,bracketHandle());
+            return b.map("a")+"/"+b.map((Object)"b");
+        });
+        check(out, "samOverloadCast", () -> MethodHandleProxies.asInterfaceInstance(Both.class,bracketHandle()).map(1));
+        check(out, "samWiden", () -> MethodHandleProxies.asInterfaceInstance(java.util.function.IntToLongFunction.class,
+                find("increment",int.class,int.class)).applyAsLong(19));
+        check(out, "samBoxing", () -> {
+            java.util.function.Function<Integer,Integer> f=MethodHandleProxies.asInterfaceInstance(
+                    java.util.function.Function.class,find("increment",int.class,int.class));
+            return f.apply(41);
+        });
+        check(out, "samWrongArity", () -> MethodHandleProxies.asInterfaceInstance(Separate.class,bracketHandle()));
+        check(out, "samOverloadMismatch", () -> MethodHandleProxies.asInterfaceInstance(BadOverload.class,bracketHandle()));
+        check(out, "samTwoNames", () -> MethodHandleProxies.asInterfaceInstance(Invalid.class,bracketHandle()));
+        check(out, "samNoMethod", () -> MethodHandleProxies.asInterfaceInstance(java.io.Serializable.class,bracketHandle()));
+        check(out, "samPrivate", () -> MethodHandleProxies.asInterfaceInstance(PrivateMapper.class,bracketHandle()));
+        check(out, "samSealed", () -> MethodHandleProxies.asInterfaceInstance(Closed.class,bracketHandle()));
+        check(out, "samClass", () -> MethodHandleProxies.asInterfaceInstance(String.class,bracketHandle()));
+        check(out, "samNullType", () -> MethodHandleProxies.asInterfaceInstance(null,bracketHandle()));
+        check(out, "samNullHandle", () -> MethodHandleProxies.asInterfaceInstance(Mapper.class,null));
+        check(out, "directThrow", () -> find("checked",void.class).invokeWithArguments());
+        check(out, "wrapperThrow", () -> find("explicit",void.class).invokeWithArguments());
+        check(out, "ctorThrow", () -> MethodHandles.lookup().findConstructor(Throwing.class,
+                MethodType.methodType(void.class)).invokeWithArguments());
+        check(out, "samDeclared", () -> {
+            MethodHandleProxies.asInterfaceInstance(Checked.class,find("checked",void.class)).run();
+            return "missing exception";
+        });
+        check(out, "samUndeclared", () -> {
+            try { MethodHandleProxies.asInterfaceInstance(Runnable.class,find("checked",void.class)).run(); }
+            catch (java.lang.reflect.UndeclaredThrowableException e) { return e.getUndeclaredThrowable().getMessage(); }
+            return "missing exception";
+        });
+        check(out, "samUnchecked", () -> {
+            MethodHandleProxies.asInterfaceInstance(Runnable.class,find("unchecked",void.class)).run();
+            return "missing exception";
+        });
         // A method handle may pass through several combinators before the
         // result reaches a consumer of Object. Preserve its Java wrapper.
         check(out, "asSelf", () -> {

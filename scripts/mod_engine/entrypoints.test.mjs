@@ -11,7 +11,7 @@ const script=readFileSync(files("translator"),"utf8");
 vm.runInContext(script.replace("function createEngineLoader(rt){",
     "globalThis.engineLoader=createEngineLoader;function createEngineLoader(rt){")
     .replace("return{load,plan,lacksFabric,again,failed,start,invoke,instance,mods,",
-        "return{installApi,load,plan,lacksFabric,again,failed,start,invoke,instance,mods,"),context);
+        "return{setUpAdapters,installApi,load,plan,lacksFabric,again,failed,start,invoke,instance,mods,"),context);
 vm.runInContext(readFileSync(files("bridge"),"utf8"),context);
 const r=context.EaglerJvmTranslator.getSharedRuntime();
 const l=context.engineLoader(r);
@@ -122,6 +122,35 @@ test("failed registrations remain visible and never count as initialized",()=>{
     assert.equal(mod.errors.length,1);
     assert.match(mod.errors[0],/fixture.Bad.*deliberate failure/);
     assert.ok(!mod.ran.some(x=>x.includes("Bad")));
+});
+
+test("declared language adapters run even for language names with a familiar prefix",()=>{
+    const engine=context.engineLoader(r);
+    const providerId="fixtureadapter",key="kotlin_fixture";
+    const spec="example.Callback::init";
+    const made=[];
+    const name="fixture/RegisteredAdapter";
+    r.registerNativeClass(name,{superName:"java/lang/Object",interfaces:[api+"LanguageAdapter"],methods:{
+        "<init>()V"(){made.push(r.currentModId);},
+        [create](owner,entry,type){
+            made.push([entry,type._internalName]);
+            return {__cls:"fixture/Registered",__interfaces:[type._internalName]};
+        }
+    }});
+    const provider={id:providerId,json:{languageAdapters:{[key]:name.replaceAll("/",".")}},errors:[]};
+    engine.mods.push(provider);
+    engine.byId.set(providerId,provider);
+    const saved=r.currentModId;
+    engine.setUpAdapters();
+    assert.equal(r.currentModId,saved);
+    const entry={adapter:key,spec,modId:providerId};
+    const first=engine.instance(entry,common);
+    assert.equal(engine.instance(entry,common),first);
+    assert.equal(first.__cls,"fixture/Registered");
+    assert.deepEqual(made,[providerId,[spec,common]]);
+    assert.deepEqual(provider.errors,[]);
+    assert.throws(()=>engine.instance({...entry,adapter:key+"2",_made:null},common),
+        e=>e.__cls===api+"LanguageAdapterException");
 });
 
 test("an unknown provider cannot append callbacks on behalf of another mod",()=>{

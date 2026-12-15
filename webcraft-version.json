@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.29",
+  "version": "26.3.3-beta.30",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.30",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed mods using Kotlin and other languages starting without their own loader code.",
+        "Fixed callbacks failing to start when a mod binds a Java method to an interface.",
+        "Preserved the original error when a Java callback fails."
+      ]
+    },
     {
       "version": "26.3.3-beta.29",
       "date": "2026-12-15",

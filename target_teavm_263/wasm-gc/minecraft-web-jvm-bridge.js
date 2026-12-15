@@ -4923,6 +4923,52 @@ return adaptedHandle(newParams,tp.ret,function(){
 var args=new Array(tp.params.length);
 for(var i=0;i<args.length;i++)args[i]=arguments[i<pIdx?i:i+dropCount];
 return invokeMhObj(target,args,tp.ret);});}
+// A wrapper can have several overloads with one abstract method name.
+// Keep the original target private and build each typed adapter once.
+var handleWrappers=new WeakMap();
+function wrapperData(o){
+var info=handleWrappers.get(o);
+if(!info)throw rt.makeException(_JL+"IllegalArgumentException","Not a wrapper instance");
+return info;}
+function wrapperMethod(m,target){
+var h=convertHandleType(target,m._descriptor,false),ret=parseInvokeDesc(m._descriptor).ret;
+return function(){
+try{return invokeMhObj(h,Array.prototype.slice.call(arguments),ret);}
+catch(x){
+if(!x||!x.__cls||rt.isInstanceOf(x,_JL+"RuntimeException")||rt.isInstanceOf(x,_JL+"Error")||
+(m._exceptions||[]).some(function(t){return rt.isInstanceOf(x,t);}))throw x;
+var e=rt.makeException(_JL+"reflect/UndeclaredThrowableException");
+e.cause=x;
+throw e;}};}
+rt.registerNativeClass(_JL+"invoke/MethodHandleProxies",{staticMethods:{
+"asInterfaceInstance(Ljava/lang/Class;Ljava/lang/invoke/MethodHandle;)Ljava/lang/Object;"(type,target){
+if(!type)throw rt.makeException(_JL+"NullPointerException");
+var cn=type._internalName;
+if(!rt.invokeVirtual(type,"isInterface","()Z",[])||!(rt.invokeVirtual(type,"getModifiers","()I",[])&1)||
+rt.invokeVirtual(type,"isSealed","()Z",[]))
+throw rt.makeException(_JL+"IllegalArgumentException","Expected public unsealed interface");
+var methods=rt.invokeVirtual(type,"getMethods","()[Ljava/lang/reflect/Method;",[]);
+var selected=[],name=null;
+for(var i=0;i<methods.length;i++){
+var m=methods[i],key=m._name+m._descriptor;
+if(!(m._accessFlags&1024)||key==="equals(Ljava/lang/Object;)Z"||key==="hashCode()I"||key==="toString()Ljava/lang/String;")continue;
+if(name!==null&&name!==m._name)throw rt.makeException(_JL+"IllegalArgumentException","Multiple abstract method names");
+name=m._name;
+selected.push(m);}
+if(!name)throw rt.makeException(_JL+"IllegalArgumentException","No abstract method");
+var map=Object.create(null),obj={__cls:cn,__interfaces:[cn],__samName:name,__samMethodMap:map};
+// Object's identity methods still win if the interface redeclares them.
+var base=rt.nativeClasses.get(_JL+"Object").methods;
+for(var key of ["equals(Ljava/lang/Object;)Z","hashCode()I","toString()Ljava/lang/String;"])map[key]=base[key]||base[key.slice(0,key.indexOf("("))];
+for(var j=0;j<selected.length;j++){
+var method=selected[j];
+map[name+method._descriptor]=wrapperMethod(method,target);}
+if(selected.length===1)obj.__jsCallable=map[name+selected[0]._descriptor];
+handleWrappers.set(obj,{type,target});
+return obj;},
+"isWrapperInstance(Ljava/lang/Object;)Z"(x){return handleWrappers.has(x)?1:0;},
+"wrapperInstanceTarget(Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(x){return wrapperData(x).target;},
+"wrapperInstanceType(Ljava/lang/Object;)Ljava/lang/Class;"(x){return wrapperData(x).type;}}});
 rt.registerNativeClass(_JL+"invoke/MethodHandles",{
 methods:{
 "invoker(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(mt){
