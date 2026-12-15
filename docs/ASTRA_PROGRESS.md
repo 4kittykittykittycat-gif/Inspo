@@ -1470,6 +1470,12 @@ Guava type tokens now resolve variables by their declaring class and name, inclu
 
 Beta 28 uses the same WebAssembly code as beta 27. Site `405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274` passed 4,578/4,578 strict checks in both modes. The 28 bridge checks, 454 harness tests, patch composition, translator, GPU, SIMD, world mod, runtime, package and class table checks passed. Both scripts together grew by 1,753 bytes or 736 bytes with separate level-nine gzip. Shared files changed here are the JavaScript translator, bridge and release feed.
 
+## December 15 — Hotkeys and tool inputs
+
+Local-269 View verified four targets. Z narrowed the measured view from 70 degrees to 17.575 and release restored 70. G conflicted with Quick Actions. The player changed only the brightness binding to J, turned gamma from 0.5 to 15 and then restored 0.5. Both controls showed the same target wall. The sample lacked an isolated Konkrete action, so it remains partial. Beta 27 now has **30 verified targets of 500**.
+
+In local-269 Tools the first two mode changes reached both client and server. The third client change timed out. The item uses tick polling with a separate long-hold action. The driver now releases the key after observing a client tick instead of using a fixed 75 ms. The client stack and server must still independently confirm every mode before the next press. A timeout or mismatch stops the trial without retrying the key. The failed run receives no credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

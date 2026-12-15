@@ -1,6 +1,56 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkPlane,plane,planeAgrees,readTools,toolMove} from "./area_tools.mjs";
+import {runInNewContext} from "node:vm";
+import {selectMode,nextInputTick,checkPlane,plane,planeAgrees,readTools,toolMove} from "./area_tools.mjs";
+
+test("a mode press spans one observed client tick before release and has two independent checks",async()=>{
+    const action={item:"test:wand",cycle:{key:"v",field:"mode",steps:3}},events=[];
+    let active,step=0;
+    const driver={
+        chord:async(keys,run,settle)=>{
+            assert.deepEqual(keys,["V"]);
+            assert.equal(settle,false);
+            try {
+                events.push("press");
+                const tick=run();
+                assert.equal(typeof active,"function");
+                active({},++step);
+                assert.equal(await tick,step);
+            } finally { events.push("release"); }
+        },
+        ev:expr=>runInNewContext(expr,{setTimeout,clearTimeout,EaglerMods:{
+            onTick(fn){ active=fn; return ()=>{active=null;events.push("tick");}; }
+        }}),
+        waitEv:async(expr,limit,label)=>{
+            assert.equal(active,null);
+            assert.equal(label,"client tool mode "+step);
+            events.push("client");
+            return {item:action.item,components:{"minecraft:custom_data":"{mode:"+step+"}"}};
+        },
+        sleep:async()=>{},
+        ask:async query=>{
+            events.push("server");
+            return query==="items entity @s weapon.mainhand test:wand[minecraft:custom_data~{mode:"+step+"}]";
+        }
+    };
+    await selectMode(driver,action);
+    assert.equal(action.modes.length,3);
+    assert.deepEqual(events,Array(3).fill(["press","tick","release","client","server"]).flat());
+    step=0;
+    await assert.rejects(selectMode({...driver,ask:async()=>false},action),/Server did not select/);
+    assert.equal(step,1);
+    assert.deepEqual(action.modes,[]);
+});
+
+test("a missing tick removes its observer and fails without a second key press",async()=>{
+    let released=0;
+    const observe=runInNewContext("("+nextInputTick+")()",{
+        EaglerMods:{onTick(){return ()=>released++;}},
+        setTimeout:fn=>{queueMicrotask(fn);}
+    });
+    await assert.rejects(observe,/No client tick/);
+    assert.equal(released,1);
+});
 
 test("diagnostics preserve client and server disagreement and never forgive a late snapshot",async()=>{
     const cells=plane([1,2,3],3),ids=Array(9).fill("minecraft:air");

@@ -24,13 +24,29 @@ export function readTools(data) {
     });
 }
 
-async function selectMode({key,waitEv,ask,sleep},entry) {
+// Polling mods need a key to span a tick. A fixed delay may release it
+// before any ticks, or turn a tap into a long hold on a busy renderer.
+export function nextInputTick() {
+    return new Promise((resolve,reject)=>{
+        const off=EaglerMods.onTick((state,tick)=>{
+            clearTimeout(timer);
+            off();
+            resolve(tick);
+        });
+        const timer=setTimeout(()=>{
+            off();
+            reject(Error("No client tick during key press"));
+        },5000);
+    });
+}
+
+export async function selectMode({chord,ev,waitEv,ask,sleep},entry) {
     const {key:letter,field,steps}=entry.cycle;
     const code=letter.toUpperCase();
     const custom="minecraft:custom_data";
     entry.modes=[];
     for (let i=1;i<=steps;i++) {
-        await key(letter,"Key"+code,code.charCodeAt(0));
+        await chord([code],()=>ev("("+nextInputTick+")()",6500),false);
         const matches=new RegExp("(?:^|[,{])\\s*"+field+":\\s*"+i+"(?=[,}])");
         const stack=await waitEv(`(s=>s?.item===${JSON.stringify(entry.item)} &&
             ${matches}.test(s.components["${custom}"]) && s)((${selectedComponents})(["${custom}"]))`,
