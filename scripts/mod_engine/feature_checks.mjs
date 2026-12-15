@@ -59,6 +59,17 @@ export function validateQueries(conditions,limit=18) {
         throw Error("Invalid server query group");
 }
 
+// The recipe setup mutates the inventory. Keep it in a single request
+// with its verification so a second burst can never replay those writes.
+export function serverQueries(driver,timeout) {
+    return {
+        query:conditions=>querySeries(driver,conditions,timeout),
+        prepareRecipe:(setup,conditions)=>queryGroup({
+            ...driver,send:checks=>driver.send([...setup,...checks])
+        },conditions,timeout)
+    };
+}
+
 // A single observation can need more than one burst. Validate every query
 // before sending the first one and share a single deadline across bursts.
 export async function querySeries(driver,conditions,timeout) {

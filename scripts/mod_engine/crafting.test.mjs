@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {readFileSync} from "node:fs";
 import {hoverSlot} from "./screen_probe.mjs";
-import {queryGroup} from "./feature_checks.mjs";
+import {queryGroup,serverQueries} from "./feature_checks.mjs";
 import {readRecipes,clickPlan,craftRecipes,waitForStack,gridProgress,readyGrid,supplyIngredients,fillGrid,validGridSteps} from "./crafting.mjs";
 
 test("craft as soon as exact ingredients arrive and fail closed on occupied slots",async t=>{
@@ -104,6 +104,38 @@ test("ingredient clicks require the expected cursor, sources and every grid slot
         slots[3].stack=null;
         assert.equal(check(2,false),false);
     }
+});
+
+test("the live command helpers verify real recipe plans and never replay setup",async()=>{
+    const batches=[],log=[];
+    const transport=serverQueries({log,
+        send:async commands=>{
+            batches.push(commands);
+            for (const command of commands) if (command.startsWith("/execute if "))
+                log.push("[CHAT] Test "+(command.includes("container.*")?"failed":"passed. Count: 1"));
+        },
+        waitLog:async (pattern,remaining,what,start)=>start
+    },5000);
+    for (const count of [1,4,5,8,9]) {
+        const recipe={table:count>4,output:"sample:result",grid:Array(count).fill("sample:ingredient")};
+        const start=batches.length,report={};
+        await supplyIngredients({...transport,count:async condition=>{
+            const [line]=await transport.query(["items "+condition]);
+            assert.equal(line,"[CHAT] Test failed");
+            return 0;
+        }},recipe,report);
+        const sent=batches.slice(start);
+        assert.equal(sent.length,count===9?2:1);
+        assert.equal(sent.flat().filter(c=>c.startsWith("/item replace ")).length,count+Number(recipe.table));
+        assert.equal(sent.flat().filter(c=>c.startsWith("/execute if ")).length,count+1);
+        assert.equal(report.ingredientChecks.replies.length,count);
+        assert.equal(report.before,0);
+    }
+    const before=batches.length,checks=Array(10).fill("block 2 3 4 minecraft:air");
+    await assert.rejects(transport.prepareRecipe(["/item replace entity @s hotbar.1 with minecraft:air"],checks),/Invalid/);
+    assert.equal(batches.length,before);
+    assert.equal((await transport.query(checks)).length,10);
+    assert.deepEqual(batches.slice(before).map(a=>a.length),[9,1]);
 });
 
 test("setup and every server count share one request except the tenth predicate",async()=>{

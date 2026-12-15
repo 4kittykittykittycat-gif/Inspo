@@ -22,7 +22,7 @@ import {canvasFrame,displayedFrame,frameCapture} from "./frame_capture.mjs";
 import {recordCPU} from "./recording.mjs";
 import {InspectorPipe,pipeStdio,attachPage} from "./inspector_pipe.mjs";
 import {liveLog,liveBrief} from "./live_log.mjs";
-import {checkFeatures,executeCondition,querySeries,trackReplies} from "./feature_checks.mjs";
+import {checkFeatures,executeCondition,serverQueries,trackReplies} from "./feature_checks.mjs";
 import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {collectOrbs} from "./orbs.mjs";
@@ -752,10 +752,7 @@ try {
 				executeCondition({chat,log,waitLog:replies.waitReply},condition,timeout);
 			const ask = async (condition, timeout) => (await execute(condition, timeout)).includes("Test passed");
 			const sendCommands = commands => ev(JSON.stringify(commands)+".forEach(c=>EaglerMods.sendChat(c))");
-			const query = conditions => querySeries({send:sendCommands,log,waitLog:replies.waitReply},conditions,worldTimeout);
-			const prepareRecipe=(setup,conditions)=>queryGroup({
-				send:checks=>sendCommands([...setup,...checks]),log,waitLog:replies.waitReply
-			},conditions,worldTimeout);
+			const {query,prepareRecipe} = serverQueries({send:sendCommands,log,waitLog:replies.waitReply},worldTimeout);
 			const count = async condition => {
 				const line = await execute("items " + condition);
 				if (line.includes("Test failed")) return 0;

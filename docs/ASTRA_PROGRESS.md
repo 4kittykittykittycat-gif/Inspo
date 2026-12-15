@@ -1851,6 +1851,12 @@ The staged beta 32 translator compiled all 1,495,074 bodies across 203,896 class
 
 [Local 294 settings](../scripts/mod_engine/reviews/settings-local-294.json) passed all five targets in 268 s with no image, worker or shader errors. The player assigned keys, held and released zoom, opened Mod Menu, found one matching entry, changed Initial Zoom from 4× to 3× in the generated YACL screen, saved and reopened it. A changing WebP preview rendered alongside the slider. The camera measured 70° → 17.5° → 70° before the edit and 70° → 23.3333° → 70° afterwards. The patterned wall and central target changed scale accordingly. The recording includes Kotlin adapter initialization and property reads. Fabric's networking and lifecycle modules supplied client and server entrypoints. Screen and input Mixins supplied client callbacks only. The two reviewed packs overlap on Fabric API, bringing this distribution to 8/500 verified.
 
+## Recipe transport regression
+
+The first local 294 meadow attempt stopped at recipe setup with an undefined `queryGroup` in the live driver. The combined cold-storage and entity trials were not reached. No credit. Settings did not request a recipe. Local 294 district started with the same frozen driver and needs a new run for the crafting checks.
+
+The driver now imports one factory for both read-only query series and recipe setup. Only reads may be split into bursts. A real inventory setup is sent once and remains capped at nine checks. The new test sends 1, 4, 5, 8 and 9 ingredients through the live factory, checks the separate tenth predicate on a full table and rejects a repeated write. All 554 tests passed. An independent undefined-variable check located the error in the previous driver and found none in the corrected set of 224 modules.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
