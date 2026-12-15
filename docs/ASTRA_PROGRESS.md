@@ -1344,6 +1344,14 @@ The same beta 24 site now has 17 verified, two partial and 478 still required. T
 - A two-point orb and a three-point orb became a single five-point entity. It kept its UUID over a save, disappeared on pickup and gave the player exactly five XP. The pickup overlay displayed a green orb with “5x Experience Orb”. The sampled configuration holder is the one the renderer reads.
 - `local-253-computer` failed at a blank terminal after the computer had been crafted and placed. No terminal credit. The server bridge and Java waits are under separate investigation.
 
+## December 15 — Complete exploration pack on beta 24
+
+`local-254-exploration` verified twelve targets, ten new on this distribution. That brings beta 24 to 27 verified and two partial, with 468 more needed. The first movement failure remains in the attempt history.
+
+The biome filter narrowed 136 choices to Orchard. The compass point (26, 82) and later locate point (42, 82) were in separate Orchard chunks. A sprout at (40, 65, 88) matched on both sides. The structure filter narrowed 52 choices to Village Plains and the compass point (16, 400) matched the located village. Both 25-sample terrain grids were complete. The overview and close view showed a well, paths, crops, buildings and torches. The JEI recipe showed three wheat producing bread. Three lapis persisted through a backpack save and withdrawal. The player travelled both directions between named waystones across another reload.
+
+Bridge and translator work continues on a separate candidate. A merge analysis against `origin/main` at `7852f0e` reported no conflicts. No remote branch was merged.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
