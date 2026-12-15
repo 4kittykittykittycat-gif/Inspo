@@ -39,6 +39,24 @@ node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engin
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 
+### Measure translation coverage
+
+Run the compiler against the original Java method bodies in the locked archives. Use an unminified translator from the build you are measuring. Omitting `--translator` uses the working tree. The first run can take several minutes.
+
+```sh
+node scripts/mod_corpus.mjs --locked
+node --stack-size=4000 scripts/mod_engine/translation_scan.mjs \
+  --translator build/site/minecraft-web-jvm-translator.js --out build/translation-report.json
+```
+
+The scan verifies every top-level JAR against the lock with SHA-256. It parses all class entries including versioned classes and recursively scans `META-INF/jars/*.jar`. The production emitter must return a new compiled function for the exact method. A rejected class or body fails the command. Check the failure counts and the first examples in `warnings` before interpreting any percentage.
+
+* `all` covers every physical archive in the lock and its bundled libraries. `direct` counts just the classes directly in the target JARs. `bundled` also counts their nested libraries. A library shipped by several mods contributes to each containing archive's totals.
+* Divide `compiled` by `bodies` for method coverage. The byte totals measure input bytecode. Abstract and native declarations have no Java bodies. A resource-only archive contributes zero to both sides. `graphErrors` counts targets with at least one scan error anywhere in their dependency graph.
+* Cache entries under `build/translation-cache` depend on the archive, translator, scan script and Node version. Repeated runs verify the JAR and cache digests. Use a new `--cache` directory for a fresh comparison.
+
+This measures bytecode compilation only. It does not apply Mixins, link references, check native bindings, initialize classes, execute methods or contribute to the gameplay verdicts.
+
 ### Compare translated position traversal with Java
 
 With `MC_JAR` pointing to the 26.3 client and `GAME_LIBS` set as above, compile a small six-neighbor traversal once and run the same bytecode in JDK 25 and the staged server translator. It looks up a moving cursor among immutable positions, revisits offset map keys and checks the layer count, both collection sizes, visit count and position checksum at seven radii.
