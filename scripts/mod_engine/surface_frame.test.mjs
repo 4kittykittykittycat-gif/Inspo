@@ -2,9 +2,32 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface,skyRegions,measuredSurface} from "./surface_frame.mjs";
 import {detailSources,pieceView,confirmDetail,edgeRotation,inspectEdge,cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
-    selectDetails,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
+    selectDetails,roofOverview,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
 
 const w=256,h=128;
+
+test("a near roof extends the overhead survey without replacing its clearance checks",()=>{
+    const p=[-1889,63,1997],neighbors=[63,63,62,63].map(y=>({at:[0,y,0]}));
+    const floor={at:p,id:"minecraft:oak_planks"};
+    const roof={at:[-1890,69,1998],id:"minecraft:green_concrete"};
+    const sample={sufficient:true,serverCheck:true,confirmed:[floor],samples:[floor,roof],
+        observed:[floor.id,roof.id]};
+    const views=roofOverview(p,63,neighbors,[sample]);
+    assert.equal(views.length,1);
+    assert.deepEqual(views[0].feet,[-1889,85,1997]);
+    assert.equal(views[0].pitch,90);
+    assert.equal(views[0].roof,69);
+    const survey=[...views,...surfaceCameras(p,63,neighbors)].map(cameraMargin);
+    const ids=survey.flatMap(v=>v.checks.map(()=>"minecraft:air"));
+    ids[0]="minecraft:stone";
+    assert.equal(cameraReadings(survey,ids).find(v=>v.clear).pitch,76);
+    for (const data of [[{...sample,sufficient:false}],[{...sample,serverCheck:false}],
+        [{...sample,observed:[floor.id,"minecraft:air"]}],
+        [{...sample,samples:[floor,{...roof,at:[-1879,69,1998]}]}],[],undefined])
+        assert.deepEqual(roofOverview(p,63,neighbors,data),[]);
+    for (const bad of [neighbors.slice(1),[{},...neighbors.slice(1)],[{at:[0,54,0]},...neighbors.slice(1)]])
+        assert.deepEqual(roofOverview(p,63,bad,[sample]),[]);
+});
 
 test("both edges of a cliff survey face uphill for every compass direction",()=>{
     for (let degrees=0;degrees<360;degrees+=3) {

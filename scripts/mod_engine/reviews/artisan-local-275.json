@@ -1,0 +1,188 @@
+{
+  "build": "local-275-artisan",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-69",
+    "files": 5146,
+    "sha256": "8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879"
+  },
+  "files": {
+    "build/site-astra-69/minecraft-web-jvm-translator.js": "97960e190ab42003bc631dc049dd7475a5436621a03964ff0efff81a48cb2427",
+    "build/site-astra-69/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-275-artisan/artisan-create.jpg": "324717d85a0d08b39008bf28fb1472d660a12e90543e57a8ea079d24011e494e",
+    "build/pack-local-275-artisan/artisan-grind-control.jpg": "123c8b1377394706051e0f46238809663b8719f5f88749018267516754f1db45",
+    "build/pack-local-275-artisan/artisan-grind-paid.jpg": "11887c1d5cbf7b0df6dea4cbd4b2ea45b3782b7e2ed2e79ceb272e60c8a1b0c4",
+    "build/pack-local-275-artisan/artisan-grind-transfer.jpg": "5ed6e7f3b29b30a05d22e450e1d60eb299cdd82bce1a267c4f6a6843e4fde7d3",
+    "build/pack-local-275-artisan/artisan-interactions-methods.json": "3a45e81cc57972b71043c8b1b427fbfc915bf54badf27dc9448f3a0c6f5c0308",
+    "build/pack-local-275-artisan/artisan-interactions.cpuprofile": "9cc44318fa8c4b2ce669a138c24f4c532db5f4ec93638699651bd0254398bab9",
+    "build/pack-local-275-artisan/artisan-inventory.jpg": "30d0d2070690783df445ba6e652ce7c5a189955f03538b6f9171018d2e0cb62b",
+    "build/pack-local-275-artisan/artisan-join-methods.json": "fda9728c01b11899e29774950d5c23f7b2592a3463d2c4d70bc0c15ed3162f8a",
+    "build/pack-local-275-artisan/artisan-join.cpuprofile": "c6b6e2345320b25e475977b8c17d302eacfeab35dfde5852bb1971c0189b8c94",
+    "build/pack-local-275-artisan/artisan-portable-loose.jpg": "9a7bb7a0da1725d482ec9f5469da151807fc78c79ff34dd5678f3e56ab32d686",
+    "build/pack-local-275-artisan/artisan-portable-packed.jpg": "f18186aab19622b5d17d6d0622bff60345f1695781075a164a553ba33535b1b3",
+    "build/pack-local-275-artisan/artisan-portable-restored.jpg": "bad6013b226ecc65b4b68a0492be2c4d48d48ff213c5555911cf9ab5c387d216",
+    "build/pack-local-275-artisan/artisan-portable-returned.jpg": "b54c00a5fe6f1e756b5e0719ef35a008992a8b0728aae166961a598f9c11f807",
+    "build/pack-local-275-artisan/artisan-server-methods.json": "3cc06164422d2e6763b3c687c5157554467f4cf02c7403660912e2b83dc8d547",
+    "build/pack-local-275-artisan/artisan-server.cpuprofile": "6fd4ab1d4f4faac5e2ab44ab8ffe307c2c1ab5130357a046321d48f1bceafa27",
+    "build/pack-local-275-artisan/artisan-serverPlay-methods.json": "df63fdbfede89841ed3b8f9020e26786d4b1fd87abaf8a59e134ef0c5a6e9fd1",
+    "build/pack-local-275-artisan/artisan-serverPlay.cpuprofile": "0768e3728713b6d00e43ad6ebc88c7601561a24035b09af4a8f71ae17a30245d",
+    "build/pack-local-275-artisan/artisan-superflat.jpg": "782d6e51795fe5beb4f9dfeb0f3bf8e7052ca75e8e494f036f7fc680d68ddb16",
+    "build/pack-local-275-artisan/artisan-title.jpg": "a634fc66a340884233094331ebd0b452e8ba4f052dad9ec3a43273b02ba051fa",
+    "build/pack-local-275-artisan/artisan-workshop-pause.jpg": "308840a5417770c09d8abc64102d1427fcea8277b5d0e85180f22a6693d6d985",
+    "build/pack-local-275-artisan/artisan-workshop-reopened.jpg": "51e714f9605eb89de400be005f281f89f1f7d9393eafe91ba2d3c70698503eba",
+    "build/pack-local-275-artisan/artisan-workshop-saved.jpg": "87e553814cf32c1f2087c426b60710e453fd1910c8ffa082f5daa4bd0c63d2b0",
+    "build/pack-local-275-artisan/artisan-workshop-world-list.jpg": "8f69c7ee34d8bcbe6583b55bdfd564c83a50fbe808505072120d1cf77f5a195d",
+    "build/pack-local-275-artisan/artisan-world.jpg": "b3e822ea34b0d9eceac430240f8ff7b83631c92869af773f1eefb8cceaaa5f03",
+    "build/pack-local-275-artisan/artisan.json": "0316c077e92cdb0ae670c3f1a7cbbbb51031ed163a6d35e3f94867260fe8a175",
+    "build/pack-local-275-artisan/artisan.log": "1a5fc9f4d65d57c72dfa93d86c9ccb9805c3f9a121d8e54d386f1da768cde93c"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8332/?webgl&seed=8675309",
+    "build": "local-275-artisan",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "workshop": {
+      "grind": {
+        "tool": "minecraft:iron_pickaxe",
+        "enchantment": "minecraft:unbreaking",
+        "damage": 17,
+        "cost": 10
+      },
+      "portable": {
+        "box": "minecraft:shulker_box",
+        "item": "minecraft:amethyst_shard",
+        "count": 3
+      }
+    },
+    "superflat": true
+  },
+  "targets": {
+    "grind-enchantments": {
+      "evidence": "build/pack-local-275-artisan/artisan.json",
+      "observation": "With only the damaged enchanted pickaxe in the grindstone the output was a pickaxe. Adding a book changed the result to an enchanted book at a displayed cost of 10. Taking it reduced the level from 30 to 20. After rejoining, the book still held Unbreaking I and the unenchanted iron pickaxe retained 17 damage.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/world/inventory/GrindstoneMenu.handler$bfc000$grindenchantments$onGetOutputStack",
+        "de/mschae23/grindenchantments/impl/DisenchantOperation.transferEnchantmentsToBook",
+        "de/mschae23/grindenchantments/impl/DisenchantOperation.getLevelCost"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/inventory/GrindstoneMenu$4.handler$zng000$grindenchantments$onTakeResult"
+      ]
+    },
+    "easy-shulker-boxes": {
+      "evidence": "build/pack-local-275-artisan/artisan.json",
+      "observation": "The inventory click moved all three amethyst shards into the unplaced shulker box. Its tooltip showed the shards. Both the held container data and empty source slot survived rejoining. Another inventory click returned the same three shards to the cursor and then the source slot, leaving the box empty. The supplied shulker box data and bundled item interactions ran together.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/iteminteractions/common/impl/handler/ContainerClickInputHandler.onContainerItemClicked",
+        "fuzs/iteminteractions/common/impl/world/item/container/ItemStackingContext.tryInsert",
+        "fuzs/iteminteractions/common/impl/client/handler/ClientEventHandler.ensureHasSentContainerClientInput"
+      ],
+      "serverPlayMethods": [
+        "fuzs/iteminteractions/common/impl/handler/ContainerClickInputHandler.onContainerItemClicked",
+        "fuzs/iteminteractions/common/impl/world/item/container/ItemStackingContext.addItem",
+        "fuzs/iteminteractions/common/impl/world/item/container/ItemStackingContext.removeOne",
+        "fuzs/iteminteractions/common/api/v2/world/item/storage/ContainerItemStorage.extractSingleItemOnly"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-275-artisan/artisan.json",
+      "observation": "The library dispatched inventory events on both client and server and looked up configuration during the workshop session. The shulker transfer, return and grindstone transaction agreed with the server through a world reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventInvokers.lambda$registerEventHandlers$59",
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderRegistry.get"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventInvokers.lambda$registerEventHandlers$59"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-275-artisan/artisan.json",
+      "observation": "On opening the save again, the server synchronized pending configurations and the client received and applied the synchronized configuration through the registered message handler. The inventory transfer worked after the reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerEventHandlers$2",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerMessages$0"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-275-artisan/artisan.json",
+      "observation": "Both registry synchronization endpoints ran when the player rejoined the workshop. Client and server digests matched for 1,658 items, 1,286 blocks, 35,723 block states and 161 entity types. The player kept the transferred enchantment and the filled shulker box.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.lambda$receivePacket$0",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.receivePacket"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient"
+      ]
+    }
+  }
+}

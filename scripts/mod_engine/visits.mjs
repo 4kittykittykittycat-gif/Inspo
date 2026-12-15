@@ -430,13 +430,31 @@ export async function inspectEdge(driver,view,stats,until,now=Date.now) {
     return {feet:view.feet,turn,home};
 }
 
+// A matched floor may be well below the roof that fills the overview.
+// On level terrain, reserve space above nearby confirmed template columns.
+// Center this view so its far edge stays within the sampled neighborhood.
+export function roofOverview([x,,z],height,neighbors,comparisons) {
+    if (!comparisons?.length || neighbors.length!==4 || neighbors.some(c=>!c.at)) return [];
+    const levels=neighbors.map(c=>c.at[1]);
+    if (Math.max(height,...levels)-Math.min(height,...levels)>=8) return [];
+    let top=height;
+    for (const {at:[a,y,b]} of detailSources(comparisons)) {
+        if (Math.abs(a-x)<=8 && Math.abs(b-z)<=8) top=Math.max(top,y);
+    }
+    if (top-height<4 || top-height>18) return [];
+    const y=Math.min(top+16,height+24);
+    return [{feet:[x,y,z],pitch:90,roof:top,
+        checks:Array.from({length:9},(_,i)=>[x,y+2-i,z])}];
+}
+
 async function openCamera(driver,focus,height,visit) {
     const world=surveyWorld(driver.log);
     visit.cameraTerrain=viewPoints(world,focus,visit.dimension);
     const slopes=nearbyColumns(world.chunks,focus,visit.dimension);
     const uphill=hillsideCameras(focus,height,slopes);
     if (uphill.length) visit.slopes=slopes;
-    const options=[...uphill,...surfaceCameras(focus,height,visit.cameraTerrain)];
+    const roof=roofOverview(focus,height,visit.cameraTerrain,visit.comparisons);
+    const options=[...uphill,...roof,...surfaceCameras(focus,height,visit.cameraTerrain)];
     visit.cameras=await surveyCameras(driver,options.map(cameraMargin));
     const best=visit.cameras.find(o=>o.clear);
     if (!best) return null;

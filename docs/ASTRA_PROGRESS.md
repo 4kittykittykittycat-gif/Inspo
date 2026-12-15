@@ -1620,6 +1620,12 @@ World Probe 1.16 samples the leaf above a cut in an already cached chunk for at 
 
 Two observer builds matched at SHA-256 `c5a5036d346bcdd375b27e8e34d059f5f35782960d4c0545affa1ca9a5d488c7`. The 26 related tests passed. Rechecking the previous 22 beta 28 packs retained 94 verified targets. Six new pack plans validated their inputs, including the grove. The new decay case has no verdict yet.
 
+## First artisan run and the skyline survey
+
+Local-275-artisan verified all five targets on beta 30. The single-site count rose to 24. An unmodified grindstone result was a pickaxe. Adding a book presented a transfer for ten levels. Payment, the book with Unbreaking I, the tool with 17 damage and three shards inside a shulker box survived rejoining. The player retrieved all three shards without placing the box.
+
+Local-273-skyline on beta 28 failed four image checks across three locations. At the campsite the camera looked down from 16 above the floor but only ten above the roof. Flat terrain with a matched raised structure now gets a centered overhead candidate with room above the roof. The camera uses the original margin and clearance checks, and the independent detail view remains mandatory when available. No frame limit, pixel threshold or retry requirement changed. The rule proposed a different view at three of 27 recorded sites. Fifty surface and template tests passed. The failed pack receives no credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
