@@ -15,7 +15,7 @@ import {parseVisits, visitWorld} from "./visits.mjs";
 import {checkGeneratedBlocks,readGeneratedBlocks} from "./generated_blocks.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
-import {screenProbe,experimentalWorldButton,hoverSlot,pressButton,withModifiers} from "./screen_probe.mjs";
+import {screenProbe,experimentalWorldButton,hoverSlot,tapSlot,pressButton,withModifiers} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {recordCPU} from "./recording.mjs";
@@ -470,6 +470,7 @@ try {
 		}
 		else {
 			await hoverSlot({move,ev,sleep,waitEv},x,y,slot);
+			return tapSlot(send,x,y);
 		}
 		for (const type of ["mousePressed", "mouseReleased"]) {
 			await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });

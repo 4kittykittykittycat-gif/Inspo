@@ -38,6 +38,14 @@ export async function pressButton({send,sleep},button,hold) {
     await sleep(800);
 }
 
+// For a verified menu slot, enqueue both edges in order. The caller
+// observes the inventory transition before sending the next transaction.
+// Never retry just one edge after a failed acknowledgement.
+export async function tapSlot(send,x,y) {
+    const edge=(type,buttons)=>send("Input.dispatchMouseEvent",{type,x,y,button:"left",buttons,clickCount:1});
+    await Promise.all([edge("mousePressed",1),edge("mouseReleased",0)]);
+}
+
 // A menu can become visible before the browser releases the pointer. A
 // recenter can then replace the first move. Only repeat motion, never input
 // that changes inventory state. Integer menu indices include the result slot.

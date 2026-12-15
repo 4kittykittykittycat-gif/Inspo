@@ -59,11 +59,24 @@ export function gridProgress(menu,grid,table,last,holding) {
     return true;
 }
 
+// A delivered inventory command may precede its menu packet. Only the
+// sources can be pending. The cursor and full grid must still start empty.
+export async function readyGrid(menu,sleep,grid,table) {
+    const end=Date.now()+20000;
+    for (let delay=25;;delay=Math.min(250,delay*2)) {
+        const state=await menu();
+        if (state?.slots && grid.every((id,i)=>!id ||
+            state.slots.some(s=>s.player && s.slot===i+(table?9:1) && s.stack?.id===id && s.stack.count===1)))
+            return clickPlan(state,grid,table);
+        if (Date.now()>=end) throw Error("Timed out waiting for crafting ingredients");
+        await sleep(delay);
+    }
+}
+
 // Read-only polling. The result and destination clicks are each sent once.
 export async function waitForStack(menu,sleep,dest,recipe) {
     const end = Date.now()+30000;
     do {
-        await sleep(250);
         const state = await menu();
         const slot = state.slots.find(s=>s.index===dest.index);
         if (!slot?.player || slot.slot!==dest.slot) throw Error("Crafting destination changed");
@@ -71,6 +84,7 @@ export async function waitForStack(menu,sleep,dest,recipe) {
         if (slot.stack && !matches(slot.stack)) throw Error("Wrong crafted stack at destination");
         if (state.carried && !matches(state.carried)) throw Error("Unexpected crafting cursor");
         if (!state.carried && slot.stack) return slot.stack;
+        await sleep(100);
     } while (Date.now()<end);
     throw Error("Crafted stack did not arrive in inventory");
 }
@@ -114,9 +128,7 @@ export async function craftRecipes(driver,recipes,observations) {
             await key("e","KeyE",69);
             await waitEv(`/InventoryScreen/.test(${screen} || "")`,15000,"survival inventory");
         }
-        await sleep(600);
-        const start = await menu();
-        const moves=clickPlan(start,grid,table);
+        const moves=await readyGrid(menu,sleep,grid,table);
         for (const {from,to} of moves) {
             const progress=`(${gridProgress})(${probe},${JSON.stringify(grid)},${!!table},${to.index-1},`;
             await clickSlot(from);
@@ -127,15 +139,16 @@ export async function craftRecipes(driver,recipes,observations) {
         const end = Date.now()+15000;
         let prepared, result;
         do {
-            await sleep(350);
             prepared = await menu();
             result = prepared.slots.find(s => s.index === 0 && !s.player);
             if (result?.stack?.id === output && result.stack.count === recipe.count) break;
+            await sleep(150);
         } while (Date.now() < end);
         report.preview = result?.stack;
         if (result) {
             await move(...result.point);
-            await sleep(500);
+            await waitEv(`!document.pointerLockElement && (${screenProbe})("pointer")===0`,
+                15000,"result slot hover");
         }
         await shot("recipe-" + sequence);
         if (prepared.carried) throw Error("Cursor occupied after filling the grid for " + output);

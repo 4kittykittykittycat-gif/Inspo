@@ -1,7 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot,pressButton,withModifiers} from "./screen_probe.mjs";
+import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot,pressButton,tapSlot,withModifiers} from "./screen_probe.mjs";
+
+test("both menu edges are queued once and either failed response stops the transaction",async()=>{
+    for(const bad of [null,0,1]) {
+        const messages=[],acks=[];
+        const pending=tapSlot((method,event)=>new Promise((resolve,reject)=>{
+            messages.push([method,event]);
+            acks.push({resolve,reject});
+        }),12,23);
+        assert.deepEqual(messages,["mousePressed","mouseReleased"].map((type,i)=>
+            ["Input.dispatchMouseEvent",{type,button:"left",buttons:1-i,x:12,y:23,clickCount:1}]));
+        for(const i of [1,0]) if (i===bad) acks[i].reject(Error("input")); else acks[i].resolve();
+        if (bad===null) await pending;
+        else await assert.rejects(pending,/input/);
+        assert.equal(messages.length,2);
+    }
+});
 
 test("mouse and keyboard events preserve held modifiers, including both Shift keys",async()=>{
     const seen=[];

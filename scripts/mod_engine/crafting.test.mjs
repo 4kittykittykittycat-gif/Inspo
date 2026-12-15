@@ -1,7 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {readRecipes,clickPlan,craftRecipes,waitForStack,gridProgress} from "./crafting.mjs";
+import {readRecipes,clickPlan,craftRecipes,waitForStack,gridProgress,readyGrid} from "./crafting.mjs";
+
+test("craft as soon as exact ingredients arrive and fail closed on occupied slots",async t=>{
+    t.mock.timers.enable({apis:["Date"]});
+    const stack={id:"a:b",count:1},input=[null,"a:b"];
+    const state=value=>({slots:[...[0,1,2,3,4].map(index=>({index,player:false})),
+        {index:10,player:true,slot:2,stack:value}]});
+    const frames=[null,state(),state({...stack,count:2}),state(stack)];
+    const pauses=[];
+    const pause=async ms=>{pauses.push(ms);t.mock.timers.tick(ms);};
+    const moves=await readyGrid(async()=>frames.shift(),pause,input,false);
+    assert.deepEqual(pauses,[25,50,100]);
+    assert.equal(moves[0].to.index,2);
+    await readyGrid(async()=>state(stack),assert.fail,input,false);
+    const dirty=state(stack);
+    dirty.slots[0].stack=stack;
+    await assert.rejects(readyGrid(async()=>dirty,assert.fail,input,false),/empty crafting grid/);
+    await assert.rejects(readyGrid(async()=>({...state(stack),carried:stack}),assert.fail,input,false),/occupied/);
+    await assert.rejects(readyGrid(async()=>state(),pause,input,false),/Timed out/);
+});
 import {openWorkbench,useCraftedBlock} from "./workbench.mjs";
 
 test("crafting uses the actual hotbar and preserves shaped ingredient positions", () => {

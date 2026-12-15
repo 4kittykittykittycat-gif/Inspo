@@ -1165,6 +1165,12 @@ The frozen translator SHA-256 is `838e0d2c82f3a001c034be1b9eee5f872dbd22fdba0e75
 
 This first reviewed pack gives site 57 three verified targets. The 48 on site 56 and the historical 75 remain separate.
 
+## Inventory input timings
+
+A menu slot tap queues both physical button edges in order after the game confirms the pointer is over the requested slot. The harness requires both acknowledgements and checks the resulting inventory state. The crafting driver now waits for the actual input stacks, tests the complete grid after every pickup and deposit, checks the pointer on the output slot, and reads the result and destination immediately before polling. The clips and server counts still cover each transaction.
+
+The time between the first inventory image and the fourth crafted stack was 102.9 seconds in local-221 Outfitter and 37.6 seconds in local-233. Ingredient reply waits accounted for 11.7 and 5.1 seconds of those times. These runs had different load and game versions. Local-233 then exposed a test collision during the shared save. A crop pickup occupied a vacated armor input slot. The armor total of 21 survived, but the empty-slot check failed, so the run has no verdict.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
