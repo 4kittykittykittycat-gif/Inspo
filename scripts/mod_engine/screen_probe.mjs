@@ -271,7 +271,10 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     }
     const area={x:left,y:top,w:r.getField(screen, playerMenu, "imageWidth", "I"),
         h:r.getField(screen, playerMenu, "imageHeight", "I"),scale:[innerWidth/width,innerHeight/height]};
-    if (mode==="service") info.levels=r.getField(player,"net/minecraft/world/entity/player/Player","experienceLevel","I");
+    if (mode==="service") {
+        info.name=r._getClassName(screen).split("/").pop();
+        info.levels=r.getField(player,"net/minecraft/world/entity/player/Player","experienceLevel","I");
+    }
     return {...info, area, slots:entries, carried:readStack(call(menu, "getCarried", "()" + stackType))};
 }
 

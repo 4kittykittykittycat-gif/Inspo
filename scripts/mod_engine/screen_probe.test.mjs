@@ -234,6 +234,7 @@ test("transfers use the real slot origin, ownership and current window size", ()
     assert.equal(transferSlots(station,stack.id).from.stack.damage,21);
     assert.equal(transferSlots(station,stack.id).from.stack.max,64);
     client.player.experienceLevel=26;
+    r._getClassName=obj=>{assert.equal(obj,screen);return "example/RepairScreen";};
     const baseCall=r.invokeVirtual;
     const component={};
     const inner=[{id:"minecraft:amethyst_shard",count:3}];
@@ -250,6 +251,7 @@ test("transfers use the real slot origin, ownership and current window size", ()
     };
     const service=runInNewContext(`(${screenProbe})("service",r)`,{r,innerWidth:1020,innerHeight:768});
     assert.equal(service.levels,26);
+    assert.equal(service.name,"RepairScreen");
     assert.equal(service.slots[1].stack.enchanted,true);
     const baseInterface=r.invokeInterface;
     r.invokeInterface=(obj,c,name,desc,args)=>{

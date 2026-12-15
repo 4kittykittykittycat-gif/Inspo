@@ -1899,6 +1899,14 @@ Local 299 reached the title in 386 s versus 615 s in the earlier shaping trial u
 
 All 24 method and phase lookups from the earlier glow trial matched this fresh recording. The adapter still lacks evidence. The site 73 audit counts Elytra Trims and Fabric API, 2/500 to date. Other distributions retain their own scores.
 
+## December 15 — Restored repair transfer
+
+Local 295 stopped after taking the anvil output when the menu closed before the next slot hover. A worn replacement is possible but unproven. The 51-target attempt gets no credit. The focused runs caught a missing client screen name, a number key that edited the item name and an unconfirmed Shift-click. No credit for those either.
+
+[Local 305](../scripts/mod_engine/reviews/repair-local-305.json) on site 73 reached all four stages in 260 s. The ingot and pickaxe were visible on the placed block. Both persisted. Taking the result put a single pickaxe with 118 damage on the cursor, down from 180. Closing the menu returned it to the first empty hotbar slot. Reopening confirmed an empty station and no other change in the 36 player slots. The server independently confirmed the target, tool count, destination, damage, missing ingot, one level spent and an empty Items list. The block remained intact in this run. The replacement branch has synthetic tests only.
+
+Server serialization and client slot restoration ran through Puzzles Lib. The server config loaded on both joins and the client logged both reload events. A fresh audit of both packs counts five distinct targets on site 73. Nothing from site 73 carries to the worker startup change.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -2,6 +2,7 @@ import {isDeepStrictEqual as same} from "node:util";
 import {stationInWorld,stationContents} from "./stations.mjs";
 import {activityOutput,validateGroup} from "./station_activity.mjs";
 import {emptyInventory,heatEvidence} from "./station_heat.mjs";
+import {emptyRepair,hotbarEvidence} from "./station_hotbar.mjs";
 import {serviceOutput} from "./station_service.mjs";
 
 // Project recorded station slots back into the format of the live
@@ -109,11 +110,17 @@ export function stationReview(observe,plan,result,i,run) {
             shot("cooked");
         }
         const output=plan.activity||plan.heat?s.payout:plan.result?saved.filter(o=>o.index===plan.result.index):saved;
-        need(stationReceipts(output,s.transfers,s.received),"pickup, deposits and slot receipts");
+        if (plan.result?.hotbar) {
+            need(output.length===1 && hotbarEvidence(s,output[0]) && emptyRepair(s.empty),
+                "repair hotbar, level cost, empty server list and receipts");
+            row.hotbar=plan.result.hotbar.slot;
+        } else {
+            need(stationReceipts(output,s.transfers,s.received),"pickup, deposits and slot receipts");
+            row.slots=s.received.map(t=>[t.slot,t.amount]);
+        }
         need(typeof s.empty==="string" && s.empty.startsWith("{") && s.empty.endsWith("}") &&
             (plan.heat ? emptyInventory(s.empty) : !plan.inputs.some(input=>stationInWorld(s.empty,[input]))),"empty server block");
         row.items=output.map(o=>[o.id,o.count,o.damage]);
-        row.slots=s.received.map(t=>[t.slot,t.amount]);
     } catch {
         need(false,"complete station evidence");
     }

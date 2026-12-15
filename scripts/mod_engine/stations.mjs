@@ -1,4 +1,5 @@
 import {checkHeat,emptyInventory,heatedStation,supplyHeat} from "./station_heat.mjs";
+import {emptyRepair,readHotbarResult,takeHotbarResult} from "./station_hotbar.mjs";
 import {blockData} from "./face_storage.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
@@ -42,11 +43,13 @@ export function readStations(list) {
             station.activity=readActivity(activity,stacks);
         }
         if (result===undefined) return station;
-        const {index,item,count=1,repair=false,...extra}=result;
+        const {index,item,count=1,repair=false,hotbar,...extra}=result;
         if (!slot(index) || seen.has(index) || !id(item) || !Number.isInteger(count) || count<1 ||
                 count>64 || typeof repair!=="boolean" || Object.keys(extra).length ||
                 (repair && !stacks.some(s=>s.item===item && s.damage))) throw Error("Invalid station result");
-        return {...station,result:{index,item,count,repair}};
+        station.result={index,item,count,repair};
+        if (hotbar!==undefined) station.result.hotbar=readHotbarResult(hotbar,station);
+        return station;
     });
 }
 
@@ -156,7 +159,7 @@ export async function withdrawStation({ev,click,waitEv},slots,source,report) {
 export async function runStations(driver,cases,report) {
     const {ask,chat,click,count,ev,inWorld,key,press,screen,shot,sleep,waitEv,worldMs}=driver;
     const entries=report.entries=[];
-    const slots="("+screenProbe+")('"+(cases.some(s=>s.service)?"service":"station")+"')";
+    const slots="("+screenProbe+")('"+(cases.some(s=>s.service || s.result?.hotbar)?"service":"station")+"')";
     const contents=(s,empty=false)=>waitEv("("+stationContents+")("+slots+","+
         JSON.stringify(s.inputs)+","+(JSON.stringify(s.result)||"null")+","+empty+")",
         30000,"station slots for "+s.block);
@@ -171,9 +174,10 @@ export async function runStations(driver,cases,report) {
     await chat("/experience add @s 30 levels");
     if (!await ask("entity @s[level=30..,gamemode=survival]")) throw Error("Missing survival levels");
     const block=s=>ask("block "+s.at.join(" ")+" "+s.block);
+    const hand=[8,7,6,5,4].find(i=>!cases.some(s=>s.result?.hotbar?.slot===i));
     const open=async s=>{
-        await key("9","Digit9",57);
-        await waitEv("EaglerMods.getState().player.selectedHotbarSlot===8",20000,"empty hand");
+        await key(String(hand+1),"Digit"+(hand+1),49+hand);
+        await waitEv("EaglerMods.getState().player.selectedHotbarSlot==="+hand,20000,"empty hand");
         if (await ask("items entity @s weapon.mainhand *")) throw Error("Station hand occupied");
         if (!await block(s)) throw Error("Missing station "+s.block);
         const hit=await aimAtShape(driver,report.platform,s.at);
@@ -274,6 +278,13 @@ export async function runStations(driver,cases,report) {
             await shot(prefix+"-payout");
         }
         if (!output.length) throw Error("No restored output in "+s.block);
+        if (s.result?.hotbar) {
+            if (output.length!==1) throw Error("Expected one hotbar output");
+            await takeHotbarResult(driver,s,output[0],open,close,prefix);
+            s.empty=await blockData(driver,s.at);
+            if (!emptyRepair(s.empty)) throw Error("Station inventory did not empty after repair");
+            continue;
+        }
         s.transfers=[];
         for (const stack of output) await withdrawStation(driver,slots,stack,s.transfers);
         await contents(s,true);
