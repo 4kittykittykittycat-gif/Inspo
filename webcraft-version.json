@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.27",
+  "version": "26.3.3-beta.28",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.28",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed background Java tasks losing matching keys in mod lookup tables.",
+        "Fixed method references calling a different method on some modded objects.",
+        "Fixed missing script functions when mods inspect generic Java arguments."
+      ]
+    },
     {
       "version": "26.3.3-beta.27",
       "date": "2026-12-15",

@@ -260,7 +260,7 @@ function prepare(work, both, fiber) {
 	const libCp = [...guavaCp, ...(log4j ? [log4j] : []), ...(loader ? [loader] : []), ...(gson ? [gson] : []), ...(fastutil ? [fastutil] : []), ...(mcJar ? [mcJar, lang3] : [])];
 	const onlyAt = process.argv.indexOf("--only");
 	const only = onlyAt >= 0 ? process.argv[onlyAt + 1].split(",") : null;
-	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", "parity.HandleSuite", "parity.ConditionSuite", "parity.UpdaterSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
+	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", "parity.HandleSuite", "parity.ConditionSuite", "parity.UpdaterSuite", "parity.DispatchSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
 		.filter((m) => !only || only.includes(m.slice("parity.".length)));
 	if (!mains.length || (only && only.some(m => !mains.includes("parity." + m))))
 		throw Error("No tests or unavailable --only suite");

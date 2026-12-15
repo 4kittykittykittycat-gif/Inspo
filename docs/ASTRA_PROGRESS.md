@@ -1460,6 +1460,16 @@ All three targets passed local-266 Config. The action bar option went from true 
 
 A previous server shutdown on beta 26 exceeded the loop guard while lighting work remained. This run completed shutdown, restored the world and reconnected. The loop guard is unchanged and the earlier failure is unresolved. Beta 27 now has **27 verified targets of 500**, with 468 needed to reach 495.
 
+## December 15 — Java dispatch and generic method arguments on beta 28
+
+An isolated test with the locked Java classes reproduced the missing Lua file operation. Two strings had the same bytes and hash but compared unequal on a background thread. The interpreter had dropped the class named by the bytecode. It reached the identity comparison inherited from Object instead of a private overload. The compiled path and method references also picked the wrong implementation for private methods shadowed by a subclass or an implementing class.
+
+Virtual calls and method references now share lookup logic with the declared owner, interface kind and caller for access checks. Owner-specific cache entries distinguish same-named private interface methods. The new Java comparisons improved from 12/15 direct and 6/15 on fibers to 15/15 in both.
+
+Guava type tokens now resolve variables by their declaring class and name, including nested arguments, superclasses, interfaces, bounds and arrays. The resolver builds the binding map on first use. Guava comparisons improved from 64/75 to 75/75 on both paths. With both fixes the isolated interpreter listed all five file functions, read a line and the remaining bytes, sought to position seven, read two bytes, and closed the handles. These diagnostics provide no gameplay credit.
+
+Beta 28 uses the same WebAssembly code as beta 27. Site `405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274` passed 4,578/4,578 strict checks in both modes. The 28 bridge checks, 454 harness tests, patch composition, translator, GPU, SIMD, world mod, runtime, package and class table checks passed. Both scripts together grew by 1,753 bytes or 736 bytes with separate level-nine gzip. Shared files changed here are the JavaScript translator, bridge and release feed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

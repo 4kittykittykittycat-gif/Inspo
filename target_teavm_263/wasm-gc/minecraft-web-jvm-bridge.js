@@ -12731,7 +12731,10 @@ var oRaw=other&&other._rawType?other._rawType:guavaTypeToRawClass(other&&other._
 try{
 return toBool(rt.invokeVirtual(myRaw,"isAssignableFrom","(Ljava/lang/Class;)Z",[oRaw]));}catch(_eSup){return myRaw===oRaw;}});
 guavaTtMethods.resolveType=function(t){
-return makeGuavaTypeToken(t);};
+if(t==null)throw rt.makeException(_JL+"NullPointerException",null);
+if(t.__cls===_JL+"Class")return makeGuavaTypeToken(t);
+if(!this._resolver)this._resolver=rt._genericResolver(this._type);
+return makeGuavaTypeToken(this._resolver(t));};
 guavaTtMethods.where=function(){
 return this;};
 guavaTtMethods.getTypes=function(){

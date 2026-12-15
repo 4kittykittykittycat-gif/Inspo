@@ -43,7 +43,11 @@ import com.google.common.hash.Hashing;
 import com.google.common.primitives.Doubles;
 import com.google.common.primitives.Ints;
 import com.google.common.primitives.Longs;
+import com.google.common.reflect.TypeToken;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -89,8 +93,54 @@ public final class GuavaSuite {
 		}
 	}
 
+	private interface Pair<K, V> {}
+	private static class Container<T> implements Pair<Integer, T> {
+		List<T> values;
+		Map<T, List<T>> index;
+		T[] array;
+		List<? extends T> upper;
+	}
+	private static class Box<T> extends Container<List<T>> {}
+	private static final class Names extends Container<String> {}
+	private static final class Foreign<T> {}
+
+	private static void types() {
+		c("g.token.optional", () -> {
+			TypeToken<?> wrapped = new TypeToken<Optional<Integer>>() {};
+			p("g.token.optional", wrapped.resolveType(Optional.class.getTypeParameters()[0]).getType().getTypeName());
+		});
+		c("g.token.direct", () -> {
+			TypeVariable<?> t = Container.class.getTypeParameters()[0];
+			TypeToken<?> a = new TypeToken<Container<String>>() {};
+			TypeToken<?> b = new TypeToken<Container<Long>>() {};
+			p("g.token.direct", a.resolveType(t).getType() == String.class);
+			p("g.token.distinct", b.resolveType(t).getType() == Long.class && a.resolveType(t).getType() == String.class);
+			TypeVariable<?> other = Foreign.class.getTypeParameters()[0];
+			p("g.token.unrelated", a.resolveType(other).getType().equals(other));
+			p("g.token.unchanged", a.resolveType(Double.class).getType() == Double.class);
+		});
+		c("g.token.parent", () -> {
+			TypeToken<?> names = TypeToken.of(Names.class);
+			p("g.token.parent", names.resolveType(Container.class.getTypeParameters()[0]).getType() == String.class);
+			p("g.token.array", names.resolveType(Container.class.getDeclaredField("array").getGenericType()).getType() == String[].class);
+			TypeVariable<?>[] pair = Pair.class.getTypeParameters();
+			p("g.token.interface", names.resolveType(pair[0]).getType() == Integer.class && names.resolveType(pair[1]).getType() == String.class);
+			for (String field : new String[]{"values", "index", "upper"}) {
+				Type t = Container.class.getDeclaredField(field).getGenericType();
+				p("g.token." + field, names.resolveType(t).getType().getTypeName());
+			}
+		});
+		c("g.token.multilevel", () -> {
+			TypeToken<?> context = new TypeToken<Box<Long>>() {};
+			Type t = Pair.class.getTypeParameters()[1];
+			p("g.token.multilevel", context.resolveType(t).getType().getTypeName());
+			p("g.token.genericArray", context.resolveType(Container.class.getDeclaredField("array").getGenericType()).getType().getTypeName());
+		});
+	}
+
 	public static List<String> run() {
 		OUT.clear();
+		types();
 		final String fox = "The quick brown fox jumps over the lazy dog";
 		c("g.m32", () -> p("g.hash.m32", Hashing.murmur3_32_fixed().hashString(fox, StandardCharsets.UTF_8) + " " + Hashing.murmur3_32_fixed(42).hashInt(7).asInt() + " " + Hashing.murmur3_32_fixed().hashLong(1L << 40)));
 		c("g.m128", () -> p("g.hash.m128", Hashing.murmur3_128().hashString(fox, StandardCharsets.UTF_8) + " " + Hashing.murmur3_128(9).hashBytes(new byte[] {1, 2, 3}).asLong() + " " + Hashing.murmur3_128().bits()));

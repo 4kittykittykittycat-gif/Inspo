@@ -6374,14 +6374,25 @@ err=(e&&typeof e==="object"&&e.__cls)?e:rt.makeException(_JL+"RuntimeException",
 }finally{
 rt._execDepth=d;}}
 return{__cls:clsName,_val:val!==undefined?val:null,_err:err,_done:true};}
+// Use the symbolic owner even when the receiver is a subclass. A private
+// declaration is selected directly, including a call from a nestmate.
+// Keep the caller for the access check on both cache hits and misses.
+function lookupVirtualTarget(rt,cls,owner,name,desc,rName,iface,caller,key){
+const k=rName===name?key:null;
+return rt._lookupMethodHierarchy(cls,rName,desc,true,k,owner,false,iface,caller)
+||(rName!==name&&rt._lookupMethodHierarchy(cls,name,desc,true,key,owner,false,iface,caller))
+||(iface?rt._lookupMethodHierarchy(rt._resolveClassNoInit(owner),rName,desc,true,k,owner,false,true,caller):null);}
+function lookupVirtualHandle(rt,cls,mh,caller){
+const rName=rt.resolveMemberAliasInHierarchy(mh.owner||cls.name,mh.name,mh.descriptor);
+return lookupVirtualTarget(rt,cls,mh.owner,mh.name,mh.descriptor,rName,mh.referenceKind===9,caller,null);}
 /** The frame for a lambda's body, or null when the body is no bytecode. */
-function bgLambdaFrame(rt,lt,args){
+function bgLambdaFrame(rt,lt,args,site){
 const mh=lt.mh,kind=mh.referenceKind,all=lt.captured.length===0?args:args.length===0?lt.captured:lt.captured.concat(args);
 let found;
 if(kind===6)found=rt._lookupMethodHierarchy(rt.loadClass(mh.owner),mh.name,mh.descriptor,false);
 else if(all.length===0||all[0]==null)return null;
 else if(kind===7)found=rt._getCompiledOrNativeMethod(rt.loadClass(mh.owner),mh.name,mh.descriptor,null,null);
-else found=rt._lookupMethodHierarchy(rt._resolveClassNoInit(rt._getClassName(all[0])),mh.name,mh.descriptor,true);
+else found=lookupVirtualHandle(rt,rt._resolveClassNoInit(rt._getClassName(all[0])),mh,site&&site.cls.name);
 const fn=found&&found.fn,md=fn&&fn.__isCompiled?fn.__methodDef:null;
 return md&&md.code&&!(md._weaves&&md._weaves.length)?makeBgFrame(fn.__clsObj,md,all):null;}
 /** Marks natives that hand the thread over when they are called in a background thread. */
@@ -6691,7 +6702,7 @@ throw e;}
 }else if(recv.__samMethodMap){
 const lt=recv.__lambdaTarget;
 if(lt&&lt.direct&&recv.__samName===ref.name&&fiber.frames.length<96){
-const lf=bgLambdaFrame(rt,lt,args);
+const lf=bgLambdaFrame(rt,lt,args,recv.__lambdaSite);
 if(lf!==null){
 frame.idx++;
 fiber.frames.push(lf);
@@ -6711,7 +6722,7 @@ throw e;}finally{rt._bgNativeDepth=0;}}
 if(!handledDirect){
 const rClsName=rt._getClassName(recv);
 const rCls=rt._resolveClassNoInit(rClsName);
-const rName=ref.owner?rt.resolveMemberAlias(ref.owner,ref.name):rt.resolveMemberAlias(rClsName,ref.name);
+const rName=rt.resolveMemberAliasInHierarchy(ref.owner||rClsName,ref.name,ref.descriptor);
 if(rCls.name===_JLI+"MethodHandle"&&(rName==="invoke"||rName==="invokeExact")){
 frame.idx++;
 try{
@@ -6724,10 +6735,7 @@ return ops;}
 frame.idx=preIdx;
 throw e;}
 }else{
-found=rt._lookupMethodHierarchy(rCls,rName,ref.descriptor,true)
-||(rName!==ref.name?rt._lookupMethodHierarchy(rCls,ref.name,ref.descriptor,true):null);
-if(!found&&op===0xB9){
-found=rt._lookupMethodHierarchy(rt._resolveClassNoInit(ref.owner),rName,ref.descriptor,true);}
+found=lookupVirtualTarget(rt,rCls,ref.owner,ref.name,ref.descriptor,rName,op===0xB9,frame.cls.name,null);
 if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(rCls.isStub||rCls.isNative||rt._hasStubAncestor(rCls))){
 found=null;}
 if(!found){
@@ -7107,11 +7115,7 @@ const polyFn=function(){
 return rt._invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),callRetDesc);};
 found={owner:cls,fn:polyFn,isCompiled:false};
 }else{
-const declOwn=ic.isIface?null:(ic.o||null);
-found=rt._lookupMethodHierarchy(cls,rName,ic.d,true,rName===ic.n?ic.k:null,declOwn,false,ic.isIface,ic.caller||null)
-||(rName!==ic.n?rt._lookupMethodHierarchy(cls,ic.n,ic.d,true,ic.k,declOwn,false,ic.isIface,ic.caller||null):null);
-if(!found&&ic.isIface){
-found=rt._lookupMethodHierarchy(rt._resolveClassNoInit(ic.o),rName,ic.d,true,rName===ic.n?ic.k:null,null,false,true,ic.caller||null);}}
+found=lookupVirtualTarget(rt,cls,ic.o,ic.n,ic.d,rName,ic.isIface,ic.caller,ic.k);}
 if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(cls.isStub||cls.isNative||rt._hasStubAncestor(cls))){
 found=null;}
 if(!found&&!cls.isStub&&!(typeof obj==="object"&&typeof obj[rName]==="function")){
@@ -13577,6 +13581,45 @@ const ownerCls=ownerName?rt._resolveClassNoInit(ownerName):null;
 const ownerInfo=ownerCls?getClassGenericInfo(ownerCls):null;
 const parser=createSigParser(sigStr);
 return parser.parseJavaTypeSig(ownerInfo?ownerInfo.scope:null);}
+// A type variable is scoped to its declaration. Follow the actual type
+// arguments through owners, interfaces and superclasses without initializing
+// those classes. Build the bindings only when a token needs substitution.
+rt._genericResolver=function(context){
+const bindings=new Map(),seen=new Set(),active=new Set();
+function visit(t){
+if(!t)return;
+const raw=t._rawType||t;
+if(raw.__cls!==_JL+"Class"||seen.has(raw))return;
+seen.add(raw);
+const cls=rt._resolveClassNoInit(classObjInternalName(raw));
+const info=cls&&getClassGenericInfo(cls);
+if(!info)return;
+const args=t._actualTypeArguments;
+if(args&&args.length){
+const vars=info.typeParameters,byName=new Map();
+for(let i=0;i<vars.length&&i<args.length;i++)byName.set(vars[i]._name,args[i]);
+bindings.set(raw,byName);}
+visit(t._ownerType);
+visit(info.genericSuperclass);
+for(const parent of info.genericInterfaces)visit(parent);}
+function resolve(t){
+if(!t)return t;
+switch(t.__cls){
+case _JLR+"TypeVariable":{
+const m=bindings.get(t._decl),actual=m&&m.get(t._name);
+if(!actual||actual===t||active.has(actual))return t;
+active.add(actual);
+try{return resolve(actual);}finally{active.delete(actual);}}
+case _JLR+"ParameterizedType":
+return makeParameterizedType(t._rawType,t._actualTypeArguments.map(resolve),resolve(t._ownerType));
+case _JLR+"GenericArrayType":{
+const component=resolve(t._componentType);
+return component.__cls===_JL+"Class"?_gco("["+classObjToDescriptor(component)):makeGenericArrayType(component);}
+case _JLR+"WildcardType":
+return makeWildcardType(t._upperBounds.map(resolve),t._lowerBounds.map(resolve));
+default:return t;}}
+visit(context);
+return resolve;};
 rt._makeParameterizedType=makeParameterizedType;
 rt._getClassGenericInfo=getClassGenericInfo;
 rt._parseMethodGenericSig=parseMethodGenericSig;
@@ -49620,7 +49663,7 @@ found=this._getCompiledOrNativeMethod(tCls,mh.name,mh.descriptor,null,null);
 }else{
 const r0=lt.captured&&lt.captured[0];
 const rCls=r0?this._resolveClassNoInit(this._getClassName(r0)):tCls;
-found=this._lookupMethodHierarchy(rCls,mh.name,mh.descriptor,true);}
+found=lookupVirtualHandle(this,rCls,mh,targetObj.__lambdaSite&&targetObj.__lambdaSite.cls.name);}
 if(found&&found.fn&&found.fn.__isCompiled&&found.fn.__methodDef&&found.fn.__methodDef.code&&!(found.fn.__methodDef._weaves&&found.fn.__methodDef._weaves.length)){
 return makeBgFrame(found.fn.__clsObj,found.fn.__methodDef,lt.captured||_EA);}
 return null;}
@@ -51566,7 +51609,7 @@ const useNoDeclKey=!!(searchInterfaces&&!isSpecial&&!canonDecl&&!startCls.isNati
 // With the engine: for an object that lives here, the classes the engine puts between its own and the JDK's are not
 // there (this._pastEngine), and that answer is kept apart.
 const pastEngine=this._pastEngine===true;
-const cacheKey=(pastEngine?"\x04":"")+(isSpecial?("\x01"+baseKey):(isIfaceCall&&!startCls.isNative?("\x03"+baseKey):(useDeclKey?(canonDecl+"\0"+baseKey):(useNoDeclKey?("\x02"+baseKey):baseKey))));
+const cacheKey=(pastEngine?"\x04":"")+(isSpecial?("\x01"+baseKey):(isIfaceCall&&!startCls.isNative?("\x03"+(canonDecl||"")+"\0"+baseKey):(useDeclKey?(canonDecl+"\0"+baseKey):(useNoDeclKey?("\x02"+baseKey):baseKey))));
 const checkPrivAccess=function(selfRt,hit){
 if(callerClsName&&hit&&hit.owner&&!hit.owner.isNative&&hit.accessFlags!==undefined&&(hit.accessFlags&ACC_PRIVATE)!==0){
 if(!areNestmates(selfRt,callerClsName,hit.owner.name)){
@@ -51582,11 +51625,13 @@ if(cached!==undefined)return cached;}
 const canonDesc=desc.indexOf("L")>=0?this.canonicalizeDescriptor(desc):desc;
 if(searchInterfaces&&!isSpecial&&canonDecl){
 const declCls=this._resolveClassNoInit(canonDecl);
-if(declCls&&!declCls.isInterface&&!declCls.isNative){
+if(declCls&&!declCls.isNative){
+// Private interface methods belong to the named interface only.
 let dCur=declCls,dDepth=0,resolvedDecl=null;
 while(dCur&&dDepth++<64){
 const dh=this._getCompiledOrNativeMethod(dCur,name,desc,canonDesc,baseKey,false);
 if(dh){resolvedDecl=dh;break;}
+if(dCur.isInterface)break;
 dCur=dCur.superName?this._resolveClassNoInit(dCur.superName):null;}
 if(resolvedDecl&&resolvedDecl.owner&&!resolvedDecl.owner.isNative&&resolvedDecl.accessFlags!==undefined){
 const rf=resolvedDecl.accessFlags;
@@ -52668,9 +52713,7 @@ if(bic===undefined||cls.__bicEpoch!==cacheEpoch){bic=new Map();cls.__bic=bic;cls
 let bicN=bic.get(name),bicD=bicN!==undefined?bicN.get(desc):undefined;
 if(bicD!==undefined){const hit=bicD.get(owner);if(hit!==undefined)return this._callFound(hit,obj,a,desc);}
 const rName=this.resolveMemberAliasInHierarchy(owner,name,desc);
-let found=this._lookupMethodHierarchy(cls,rName,desc,true,null,null,false,true)
-||(rName!==name?this._lookupMethodHierarchy(cls,name,desc,true,null,null,false,true):null)
-||this._lookupMethodHierarchy(this._resolveClassNoInit(owner),rName,desc,true,null,null,false,true);
+let found=lookupVirtualTarget(this,cls,owner,name,desc,rName,true,null,null);
 if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(cls.isStub||cls.isNative||this._hasStubAncestor(cls))){
 found=null;}
 if(found){
@@ -53355,11 +53398,7 @@ return plan.vInv;}
 if(recv.__samMethodMap||recv.__proxyHandler)return null;
 const rClsName=self._getClassName(recv);
 const rCls=self._resolveClassNoInit(rClsName);
-const rName=implMh.owner?self.resolveMemberAlias(implMh.owner,implMh.name):self.resolveMemberAlias(rClsName,implMh.name);
-let found=self._lookupMethodHierarchy(rCls,rName,implMh.descriptor,true)
-||(rName!==implMh.name?self._lookupMethodHierarchy(rCls,implMh.name,implMh.descriptor,true):null);
-if(!found&&kind===9){
-found=self._lookupMethodHierarchy(self._resolveClassNoInit(implMh.owner),rName,implMh.descriptor,true);}
+const found=lookupVirtualHandle(self,rCls,implMh,cls.name);
 if(!found)return null;
 const inv=makeInstanceInvoker(found,implN,implDescStr);
 if(typeof recv==="string"){
