@@ -33,6 +33,32 @@ test("world startup accepts only the page's transport announcement",async()=>{
     assert.deepEqual(liveBrief(logEvidence(log)).issues,{workerBootFailures:4});
 });
 
+test("stop on lost storage and keep retryable writes in evidence",async()=>{
+    const terminal=[
+        "324.6 [error] [26.3-web] IndexedDB timed out after 22630ms; continuing without persistence",
+        "4.8 [error] [26.3-web] IndexedDB timed out after 4209ms (file:// origin); continuing without persistence",
+        "324.9 [log] [INFO] minecraft - [STDOUT]: [26.3-web] IndexedDB unavailable; worlds will not survive a reload",
+        "412.2 [info] {W} [26.3-web] IndexedDB write failed (quota?); saves stay in RAM for this session"
+    ];
+    for (const line of terminal) {
+        const {append,waitLog}=liveLog();
+        const current=waitLog(/TitleScreen/,2000,"title");
+        append(line);
+        append("frame 160 screen=TitleScreen");
+        await assert.rejects(current,/IndexedDB/);
+        await assert.rejects(waitLog(/TitleScreen/,2000,"buffered"),/IndexedDB/);
+    }
+    const retry="1.0 [info] [26.3-web] IndexedDB write failed (quota/abort?); will retry on next flush";
+    const {append,waitLog,log}=liveLog();
+    append(retry);
+    append("1.1 [log] [CHAT] "+terminal[0]);
+    append("1.2 [log] [26.3-web] IndexedDB opened");
+    append("TitleScreen");
+    assert.equal(await waitLog(/TitleScreen/,2000,"title"),3);
+    assert.deepEqual(logEvidence([...terminal,...log]).storageFailures,[...terminal,retry]);
+    assert.equal(liveBrief(logEvidence(log)).issues.storageFailures,1);
+});
+
 const pass="[CHAT] Test passed. Count: 1",fail="[CHAT] Test failed";
 
 test("indexed waits consume buffered and live lines in order, including simultaneous subscribers",async()=>{

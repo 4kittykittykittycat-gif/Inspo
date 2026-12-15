@@ -240,13 +240,17 @@ function assess(args,sites,session) {
     return {corpus, build:args.build || null, summary, results};
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const {values: args} = parseArgs({options: {
+export function writeAssessment(argv) {
+    const {values: args} = parseArgs({args:argv,options: {
         ...Object.fromEntries(["plans","live","build","reviews","out"].map(key => [key,{type:"string"}])),
         "verify-evidence":{type:"boolean"}
     }});
     if (!args.out) throw Error("Supply --out");
     const [report] = assessBatch([args]);
     writeFileSync(args.out,JSON.stringify(report,null,2)+"\n");
-    console.log(report.summary);
+    return report.summary;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    console.log(writeAssessment(process.argv.slice(2)));
 }

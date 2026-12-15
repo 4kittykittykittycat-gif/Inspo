@@ -129,10 +129,17 @@ const loopFailure = /\[EaglerJvmTranslator\] loop in .+ ran \d+ ms \(\d+ back-ed
 export const workerReady=/^\d+(?:\.\d+)? \[log\] (?:\[INFO\] minecraft - \[STDOUT\]: )?\[26\.3-web\] worker READY: server realm owns integrated-server worlds$/;
 const workerBootFailure=/\[26\.3-web\] worker (?:READY activation failed:|could not start:|did not reach READY|unavailable; singleplayer remains worker-only)|\[26\.3-server\] worker boot failed:/;
 
+// A known loss of persistence cannot support a save/reopen verdict. A
+// retryable write error remains evidence, but lets the driver observe the
+// subsequent flush. Player chat is not a storage diagnostic.
+const storageLine=/^(?:\d+(?:\.\d+)? \[(?:log|error|info|warn|warning)\] (?:\{W\} )?)?(?:\[INFO\] minecraft - \[STDOUT\]: )?\[26\.3-web\] IndexedDB /;
+const noPersistence=line=>storageLine.test(line) &&
+    /(?:timed out after \d+ms(?: \(file:\/\/ origin\))?; continuing without persistence|unavailable; worlds will not survive a reload|write failed \(quota\?\); saves stay in RAM for this session)$/.test(line);
+
 // A command acknowledgement can never arrive after a terminal disconnect.
 // Check both server log waits and client state waits against the same events.
 export function stoppedSession(line) {
-    if (loopFailure.test(line) || workerBootFailure.test(line)) return true;
+    if (loopFailure.test(line) || workerBootFailure.test(line) || noPersistence(line)) return true;
     return /worker did not reach READY|the mods (?:failed to|could not) start|Minecraft construction failed|worker server failed|world open failed|Client disconnected with reason:|screen=DisconnectedScreen|\[error\].*net\.minecraft\.ReportedException: Registry Loading|\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/i.test(line);
 }
 
@@ -173,6 +180,8 @@ export function logEvidence(lines) {
         serializationFailures:select(/\[(?:WARN|ERROR)\] (?:minecraft|26\.3-server) - (?:\[minecraft\] )?(?:Serialization errors:|[Ff]ailed to (?:load|save) (?:player data|chunk|entity|world)\b)|Failed to decode value .* from field '/),
         hookFailures:select(/\[mods\] (?:A mod's hook into the start of the server did not run here|Hooks of mods into the start of the server are not in place|The start of the game's loops is not prepared for mods|Starting the mods failed)/),
         loopFailures:select(loopFailure),
+        storageFailures:lines.filter(line=>noPersistence(line) ||
+            (storageLine.test(line) && line.endsWith("write failed (quota/abort?); will retry on next flush"))),
         workerBootFailures:select(workerBootFailure),
         workerCrashes:select(/\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/),
         meshFailures:select(/\[26\.3-web\] mesh worker disabled, snapshot failed:/),

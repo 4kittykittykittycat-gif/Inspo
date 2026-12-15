@@ -1807,6 +1807,12 @@ Beta 31 runs local-290-smithy and local-291-rescue started together during a lin
 
 Readiness requires the page transport announcement during first entry and after reload. The old substring also matched an activation failure. A replay of 199 completion records found the announcement in all 97 awaiting or through review, including an early message before the logger started. Three failed attempts had explicit boot errors. The audit checks the original log again and keeps these failures distinct from crashes.
 
+## Faster accounting tests and early storage errors
+
+The compatibility test now calls the same command-line parser, fresh assessor and on-disk report writer for each changed fixture in one Node process. Four child processes still exercise the standalone CLI for clean and rejected runs. In an alternating run on the cloud host the two in-process trials took 9.110 and 7.236 seconds. The same assertions using 65 CLI launches took 43.398 seconds. All 21 successful report hashes matched after normalizing the temporary directory name. The measured ratio was 5.31× elapsed and 5.40× CPU. This reduces test overhead. Each gameplay verdict still checks its own files.
+
+Local-287-settings logged an IndexedDB timeout at 324.6 seconds and lost the current page when creating the world. The first error preceded the final report by 319 seconds. Live waits now stop at an explicit loss of persistence. Retryable writes remain in the audit while observation continues. A page reload or a later title screen cannot clear a storage failure. No credit for this run.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

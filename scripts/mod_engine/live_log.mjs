@@ -53,7 +53,7 @@ export function liveBrief(result) {
     const failures=a?.failures,step=failures?.[0];
     let first=result.error || step?.error || result.errorSamples?.[0]?.[0];
     for (const name of ["inactive","loaderFailures","dropped","unhooked","unverified","left","sitesWrong",
-        "serializationFailures","entityFailures","workerBootFailures","workerCrashes","meshFailures","packFailures","loopFailures",
+        "serializationFailures","entityFailures","storageFailures","workerBootFailures","workerCrashes","meshFailures","packFailures","loopFailures",
         "unresolvedMixins","shaderFailures","hookFailures"]) {
         const events=result[name];
         if (!events?.length) continue;

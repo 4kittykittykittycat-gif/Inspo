@@ -902,7 +902,7 @@ try {
 		throw Error("Client and server numeric registries differ");
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
 		!result.entityFailures.length && !result.serializationFailures.length && !result.hookFailures.length && !result.loopFailures.length &&
-		!result.workerBootFailures.length && !result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
+		!result.storageFailures.length && !result.workerBootFailures.length && !result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
 		(result.server.packFailureCallbacks===undefined || result.server.packFailureCallbacks===0) &&
@@ -936,7 +936,7 @@ try {
 			code = 1;
 		}
 	}
-	if (result.errors || result.workerBootFailures.length || result.workerCrashes.length || result.meshFailures.length || result.packFailures.length || result.dropped.length ||
+	if (result.errors || result.storageFailures.length || result.workerBootFailures.length || result.workerCrashes.length || result.meshFailures.length || result.packFailures.length || result.dropped.length ||
 			result.entityFailures.length || result.serializationFailures.length || result.hookFailures.length || result.loopFailures.length ||
 			result.unresolvedMixins.length || result.shaderFailures.length) {
 		result.ok = false;

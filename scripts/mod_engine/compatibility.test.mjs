@@ -1,5 +1,5 @@
 import {test} from "node:test";
-import {assessBatch,assessmentSession} from "./compatibility.mjs";
+import {assessBatch,assessmentSession,writeAssessment} from "./compatibility.mjs";
 import {distribution} from "./evidence.mjs";
 import assert from "node:assert/strict";
 import {mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync} from "node:fs";
@@ -18,12 +18,25 @@ test("accounting requires reviewed evidence even after a live pass", t => {
         return path;
     };
     const output = join(dir,"report.json");
-    const run = (...args) => {
+    // Exercise the same argument parser, filesystem and fresh assessment on
+    // every edit. Compare a clean report and errors against a real subprocess.
+    const argv = args => ["--out",output,"--build","test",...args];
+    const cli = (...args) => {
         execFileSync(process.execPath, [fileURLToPath(new URL("compatibility.mjs",import.meta.url)),
-            "--out",output, "--build","test",...args], {stdio:"pipe",cwd:dir});
+            ...argv(args)], {stdio:"pipe",cwd:dir});
         return JSON.parse(readFileSync(output));
     };
-    const {results,corpus,summary} = run();
+    const run = (...args) => {
+        const previous=process.cwd();
+        try {
+            process.chdir(dir);
+            writeAssessment(argv(args));
+            return JSON.parse(readFileSync(output));
+        } finally { process.chdir(previous); }
+    };
+    const initial=run();
+    assert.deepEqual(initial,cli());
+    const {results,corpus,summary}=initial;
     assert.equal(results.length,500);
     assert.equal(summary.required,495);
     assert.equal(summary.untested,500);
@@ -79,7 +92,8 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     const path = "build/pack.json";
     review.targets[slug].evidence = path;
     stages.worldEntry = "passed";
-    const audit = () => run("--plans",plans,"--reviews",save("reviews.json",review),"--verify-evidence");
+    const auditArgs = () => ["--plans",plans,"--reviews",save("reviews.json",review),"--verify-evidence"];
+    const audit = () => run(...auditArgs());
     const pack = {...live,serverLoader:[mod],check:{build:"test",interact:true}};
     const supplied = record => {
         const file = save(path,record);
@@ -87,7 +101,14 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     };
     supplied(pack);
     assert.equal(audit().summary.verified,1);
+    assert.deepEqual(audit(),cli(...auditArgs()));
+    for (const failure of ["[26.3-web] worker READY activation failed: bridge","[26.3-server] worker boot failed: loading",
+            "324.9 [log] [INFO] minecraft - [STDOUT]: [26.3-web] IndexedDB unavailable; worlds will not survive a reload"]) {
+        writeFileSync(join(dir,"build/pack.log"),failure);
+        assert.throws(audit,/Unclean run/);
+    }
     writeFileSync(join(dir,"build/pack.log"),loss);
+    assert.throws(()=>cli(...auditArgs()),/Unclean run/);
     assert.throws(audit,/Unclean run/);
     writeFileSync(join(dir,"build/pack.log"),"");
     supplied({...pack,hookFailures:["failed callback"]});
@@ -97,6 +118,7 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     supplied(pack);
     save(path,{...pack,ok:false});
     assert.throws(audit,/Evidence changed/);
+    assert.throws(()=>cli(...auditArgs()),/Evidence changed/);
     supplied({...pack,ok:false});
     assert.throws(audit,/Unclean run/);
     supplied({...pack,slugs:["other"]});
