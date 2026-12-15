@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {atStop,jumpPeak,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
+import {runInNewContext} from "node:vm";
+import {atStop,jumpPeak,traceJump,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
 import {inspectActions} from "./action_evidence.mjs";
 
 const platform=[-3,220,10];
@@ -26,6 +27,26 @@ test("jump proof requires a normal baseline and a high crossing, not only a land
         p=>p[2].y=Infinity,p=>p[0].ground=true,p=>p[5].ground=false]) {
         const p=trace(true); change(p);
         assert.equal(jumpPeak(p,platform,true),undefined);
+    }
+});
+
+test("the page records the whole arc while key release is in flight",async()=>{
+    for (const cross of [false,true]) {
+        const start={x:-2.5,y:220,z:10.5,ground:true};
+        const path=trace(cross);
+        const frames=[start,start,...path,start];
+        let now=0;
+        const observed=await runInNewContext("("+traceJump+")(220)",{
+            performance:{now:()=>now},
+            requestAnimationFrame:cb=>cb(now+=50),
+            EaglerMods:{getState:()=>{
+                const {ground:onGround,...p}=frames.shift();
+                return {player:{...p,onGround}};
+            }}
+        });
+        assert.deepEqual(JSON.parse(JSON.stringify(observed)),path);
+        assert.equal(frames.length,1);
+        assert.ok(jumpPeak(observed,platform,cross));
     }
 });
 

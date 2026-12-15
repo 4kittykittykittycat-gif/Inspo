@@ -1323,6 +1323,12 @@ The list signature and method name were present in four classes across the CC: T
 
 Site 63 is `1f9ce08a90c8eeb82c8dff9052f7ef5ab59fdf967c2b1a41ad484adf2bc4144d` with the site 62 engine. Local-253 joined the previously failing computer world. This is still short of functional proof. Strict direct and fiber parity both matched 4,499 observations. The JVM, WebGPU, SIMD, world mods, composition, runtime, Node and packed class checks passed. The two uncompressed JavaScript files grew by 4,375 bytes together. Shared change outside the translator and bridge is the release entry.
 
+## December 15 — Beta 24 mining controls
+
+Distribution `1f9ce08a90c8eeb82c8dff9052f7ef5ab59fdf967c2b1a41ad484adf2bc4144d` has four verified targets and one partial after `local-255-vein`. The hold key was Y. One survival hit per trial produced one, one, five and one diamonds with matching tool damage. The only full vein required both Y and the enchantment. The detached ore survived every hit. All eight before and after images agree with the block checks. The pickup route collected every drop and left no diamond entities. The earlier run with two missing drops remains unsuccessful. The Kotlin standard library ran, but its parent language adapter had zero class definitions. It remains partial.
+
+The plain jump in `local-254-movement` showed only three samples because the observer started after key release. The driver now samples from before Space goes down until landing, independent of command latency. The original peak, crossing, sample count and landing rules still apply. The harness and parity utility tests passed 416/416. A new movement run is required. No shared runtime changes in this checkpoint.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

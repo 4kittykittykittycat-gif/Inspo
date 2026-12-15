@@ -57,13 +57,19 @@ export function jumpPeak(path,[x,y,z],cross) {
     return peak;
 }
 
-export async function traceJump(start,base) {
-    const path=[start];
-    const deadline=performance.now()+16000;
+// Arm the observer before keydown. Keep sampling through takeoff and keyup
+// even when the browser driver takes several frames to return a response.
+export async function traceJump(base) {
+    const path=[];
+    let deadline=performance.now()+10000;
     while (path.length<513 && performance.now()<deadline) {
         await new Promise(resolve=>requestAnimationFrame(resolve));
         const p=EaglerMods.getState().player;
         if (!p) break;
+        if (!path.length) {
+            if (p.onGround || p.y<=base+.1) continue;
+            deadline=performance.now()+16000;
+        }
         path.push({x:p.x,y:p.y,z:p.z,ground:p.onGround});
         if (p.onGround && Math.abs(p.y-base)<.05) break;
     }
@@ -141,11 +147,14 @@ export async function exerciseMotion(driver,spec,report) {
             report.jumps.push(j);
             await chord(["W"],async()=>{
                 if (cross) await ahead("fence-blocked");
-                let first;
+                const recording=ev("("+traceJump+")("+y+")",30000)
+                    .then(path=>({path}),error=>({error}));
                 await chord(["Space"],async()=>{
-                    first=await waitEv("(p=>p&&!p.ground&&p.y>"+(y+.1)+"&&p)("+current+")",10000,"jump takeoff");
+                    await waitEv("(p=>p&&!p.ground&&p.y>"+(y+.1)+")("+current+")",10000,"jump takeoff");
                 },false);
-                j.path=await ev("("+traceJump+")("+JSON.stringify(first)+","+y+")");
+                const result=await recording;
+                if (result.error) throw result.error;
+                j.path=result.path;
                 j.peak=jumpPeak(j.path,report.platform,cross);
                 if (!j.peak) throw Error("Missing "+name+" jump arc");
                 await ahead(name+"-landed");
