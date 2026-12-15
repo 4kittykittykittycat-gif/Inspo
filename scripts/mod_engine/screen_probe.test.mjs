@@ -63,6 +63,14 @@ test("release the pointer and correct a lost move before clicking a slot",async(
     await assert.rejects(hoverSlot(driver,100,120,-1),/Invalid menu slot/);
 });
 
+test("a live slot hit needs no timer or second move",async()=>{
+    const events=[];
+    const driver={sleep:()=>assert.fail("unnecessary delay"),move:async(...p)=>events.push(p),
+        waitEv:async e=>events.push(e),ev:async e=>e.includes('("pointer")===7')};
+    await hoverSlot(driver,11,19,7);
+    assert.deepEqual(events,["!document.pointerLockElement",[11,19]]);
+});
+
 test("a screen that clears hover uses its native click hit test at the current pointer",()=>{
     const screen={},mouseHandler={},window={};
     const client={gui:{},mouseHandler};
@@ -88,7 +96,11 @@ test("a screen that clears hover uses its native click hit test at the current p
     };
     const hover=runInNewContext("("+screenProbe+")");
     assert.equal(hover("hover",r),31);
+    screen.hoveredSlot={index:8};
+    assert.equal(hover("pointer",r),31);
     hit=null;
+    assert.equal(hover("pointer",r),null);
+    screen.hoveredSlot=null;
     assert.equal(hover("hover",r),null);
 });
 

@@ -18,7 +18,8 @@ import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton,hoverSlot,pressButton,withModifiers} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
-import {checkFeatures,executeCondition,queryGroup} from "./feature_checks.mjs";
+import {liveLog} from "./live_log.mjs";
+import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_checks.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {readHarvest,harvest} from "./harvest.mjs";
 import {readUses,useSequence} from "./uses.mjs";
@@ -201,7 +202,9 @@ if (templateJar && !Object.hasOwn(templates.check.archives,basename(templateJar)
     throw Error("Expected template archive is absent from the index");
 if (placedTemplate && !templates?.index.get(placedTemplate)?.attachments?.length)
     throw Error("--place-template requires an indexed template with legacy attachments");
-const log = []; const errors = []; const t0 = Date.now();
+const {log,append,waitLog,close:closeLog}=liveLog();
+const replies=trackReplies(log,waitLog);
+const errors = []; const t0 = Date.now();
 let probe;
 if (worldProbe) {
 	const path = resolve(worldProbe);
@@ -280,27 +283,29 @@ try {
 			},err=>{
 				if (!workers.has(session) || ws.readyState!==WebSocket.OPEN) return;
 				const text="Worker observation failed: "+err.message;
-				log.push(((Date.now()-t0)/1000).toFixed(1)+" [error] "+text);
+				append(((Date.now()-t0)/1000).toFixed(1)+" [error] "+text);
 				errors.push(text);
 			});
 			return;
 		}
 		if (m.method === "Target.detachedFromTarget") workers.delete(m.params.sessionId);
-		if (m.method === "Target.detachedFromTarget" || m.method === "Inspector.targetCrashed" || m.method === "Target.targetCrashed") { log.push(`${((Date.now() - t0) / 1000).toFixed(1)} [gone] ${m.method} ${workers.get(m.params.sessionId || m.sessionId) || ""}`); return; }
+		if (m.method === "Target.detachedFromTarget" || m.method === "Inspector.targetCrashed" || m.method === "Target.targetCrashed") { append(`${((Date.now() - t0) / 1000).toFixed(1)} [gone] ${m.method} ${workers.get(m.params.sessionId || m.sessionId) || ""}`); return; }
 		// A dialog of the page (leave site?, alert) is noted and accepted, as a player would.
 		if (m.method === "Page.javascriptDialogOpening") {
-			log.push(`${((Date.now() - t0) / 1000).toFixed(1)} [dialog] ${m.params.type}: ${String(m.params.message).slice(0, 200)}`);
+			append(`${((Date.now() - t0) / 1000).toFixed(1)} [dialog] ${m.params.type}: ${String(m.params.message).slice(0, 200)}`);
 			const id = next++; pending.set(id, { resolve() {}, reject() {} }); ws.send(JSON.stringify({ id, method: "Page.handleJavaScriptDialog", params: { accept: true }, sessionId: m.sessionId }));
 			return;
 		}
 		const event=runtimeMessage(m,workers.has(m.sessionId));
 		if (event) {
-			log.push(`${((Date.now() - t0) / 1000).toFixed(1)} [${event.type}] ${event.text}`);
+			append(`${((Date.now() - t0) / 1000).toFixed(1)} [${event.type}] ${event.text}`);
 			if (event.error) errors.push(event.text);
 		}
 	});
-	ws.addEventListener("close", () => {
-		for (const p of pending.values()) p.reject(new Error("Chrome connection closed"));
+	ws.addEventListener("close", event => {
+		const error=new Error("Chrome connection closed (WebSocket "+event.code+")");
+		closeLog(error);
+		for (const p of pending.values()) p.reject(error);
 		pending.clear();
 	});
 	const raw = (method, params = {}, sessionId, timeout = 90000) => new Promise((ok, no) => {
@@ -338,7 +343,7 @@ try {
 		return screenshot();
 	},async()=>{
 		result.directTimeouts = (result.directTimeouts || 0) + 1;
-		log.push(`${((Date.now()-t0)/1000).toFixed(1)} [driver] Direct screenshot timed out, waiting for repaint`);
+		append(`${((Date.now()-t0)/1000).toFixed(1)} [driver] Direct screenshot timed out, waiting for repaint`);
 		await ev("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))",45000);
 	});
 	const shot = async name => {
@@ -386,21 +391,9 @@ try {
 			}
 		}
 	};
-	const waitLog = async (re, ms, what, from = 0) => {
-		const end = Date.now() + ms;
-		for (;;) {
-			while (from < log.length) {
-				const line = log[from++];
-				if (stoppedSession(line))
-					throw new Error(line.slice(0, 400));
-				if (re.test(line)) return from - 1;
-			}
-			if (Date.now() > end) throw new Error("timeout waiting for " + what);
-			await sleep(200);
-		}
-	};
 	const waitEv = async (expr, ms, what, from = log.length) => {
 		const end = Date.now() + ms;
+		let delay = ms <= 30000 ? 25 : 250;
 		for (;;) {
 			while (from < log.length) {
 				const line = log[from++];
@@ -415,7 +408,8 @@ try {
 			}
 			if (v) return v;
 			if (Date.now() > end) throw new Error("timeout waiting for " + what);
-			await sleep(250);
+			await sleep(delay);
+			delay = Math.min(250, delay * 2);
 		}
 	};
 	const move = (x, y) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
@@ -486,7 +480,7 @@ try {
 			for (const [key,value] of ${JSON.stringify(Object.entries(scenario?.files || {}))})
 				os.put(new TextEncoder().encode(value).buffer, "/config/" + key);
 			await new Promise((ok, bad) => { tx.oncomplete = ok; tx.onerror = () => bad(tx.error); }); db.close(); return files.length; })()`);
-		log.push("0.0 [driver] stored " + stored + " jars");
+		append("0.0 [driver] stored " + stored + " jars");
 	}
 	// What the game itself notes once Java mods are switched on: the real page starts the mod engine on it.
 	await ev(`localStorage.setItem("minecraft.webmods.hasJavaMods", "1")`);
@@ -633,7 +627,7 @@ try {
 		await chat("/execute if items entity @s container.* " + steps.item);
 		// During spawn the server can accept both commands while the client is
 		// still busy with the first batch of chunks. Require its actual reply.
-		const response = await waitLog(/\[CHAT\] Test (passed|failed)/, worldTimeout, "inventory check", mark);
+		const response = await replies.waitReply(/\[CHAT\] Test (passed|failed)/, worldTimeout, "inventory check", mark);
 		steps.received = /Test passed/.test(log[response]);
 		if (!steps.received) throw Error("Server did not find " + steps.item + " in inventory");
 		// Building a large recipe book and rendering the first chunks can occupy
@@ -649,10 +643,10 @@ try {
 		steps.returned = true;
 		if (features) {
 			const execute = (condition, timeout = worldTimeout) =>
-				executeCondition({chat,log,waitLog},condition,timeout);
+				executeCondition({chat,log,waitLog:replies.waitReply},condition,timeout);
 			const ask = async (condition, timeout) => (await execute(condition, timeout)).includes("Test passed");
 			const sendCommands = commands => ev(JSON.stringify(commands)+".forEach(c=>EaglerMods.sendChat(c))");
-			const query = conditions => queryGroup({send:sendCommands,log,waitLog},conditions,worldTimeout);
+			const query = conditions => queryGroup({send:sendCommands,log,waitLog:replies.waitReply},conditions,worldTimeout);
 			const count = async condition => {
 				const line = await execute("items " + condition);
 				if (line.includes("Test failed")) return 0;
@@ -795,6 +789,11 @@ try {
 } finally {
 	try { await closeBrowser?.(); } catch { /* closing */ }
 	Object.assign(result,logEvidence(log));
+	try { result.conditionReplies = replies.verify(); }
+	catch (error) {
+		result.error ||= error.message;
+		errors.push(error.message);
+	}
 	result.errors = errors.length;
 	if (probe) {
 		result.generated = generatedWorld(log);

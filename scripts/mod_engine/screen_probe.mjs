@@ -44,8 +44,11 @@ export async function pressButton({send,sleep},button,hold) {
 export async function hoverSlot({move,ev,sleep,waitEv},x,y,index) {
     if (!Number.isInteger(index) || index<0) throw Error("Invalid menu slot");
     await waitEv("!document.pointerLockElement",10000,"pointer release for slot "+index);
-    const hovered=`(${screenProbe})("hover")===${index}`;
+    const hovered=`!document.pointerLockElement && (${screenProbe})("pointer")===${index}`;
     await move(x,y);
+    // Acknowledged motion may already have reached the game's mouse handler.
+    // Trust its current hit test, never the previous frame's hovered slot.
+    if (await ev(hovered)) return;
     for (const delay of [180,350,700,1400]) {
         await sleep(delay);
         if (await ev(hovered)) return;
@@ -72,13 +75,13 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     const call = (obj, method, desc, args = []) => r.invokeVirtual(obj, method, desc, args);
     const screen = call(view, "screen", "()L" + base + ";");
     if (!screen) return null;
-    if (mode === "hover") {
+    if (mode === "hover" || mode === "pointer") {
         if (!r.isInstanceOf(screen,playerMenu)) return null;
         let hovered=r.getField(screen,playerMenu,"hoveredSlot","L"+slotType+";");
         // A container can restore its previous hoveredSlot when it finishes
         // rendering. Ask the click handler's own hit test at the live game
         // pointer in that case. Never substitute the requested coordinates.
-        if (!hovered) {
+        if (!hovered || mode === "pointer") {
             const mouse=r.getField(client,mc,"mouseHandler","Lnet/minecraft/client/MouseHandler;");
             if (!mouse) return null;
             const type="Lcom/mojang/blaze3d/platform/Window;";

@@ -8,6 +8,30 @@ export class ServerReplyError extends Error {}
 
 const conditionReply=/\[CHAT\] (?:Test (?:passed|failed)|That position is out of this world!|That position is not loaded)/;
 
+// Replies can cross multiple CDP deliveries, even after the last request
+// completed. Audit all reply positions through browser close. Duplicate
+// strings are common, so the evidence is the position, never just the text.
+export function trackReplies(log,waitLog) {
+    const positions=[];
+    async function waitReply(...args) {
+        const index=await waitLog(...args);
+        if (!Number.isInteger(index) || index<0 || index<=(positions.at(-1)??-1) || !conditionReply.test(log[index]))
+            throw new ServerReplyError("Reused or invalid server reply");
+        positions.push(index);
+        return index;
+    }
+    function verify() {
+        let used=0;
+        for (let i=0;i<log.length;i++) {
+            if (!conditionReply.test(log[i])) continue;
+            if (positions[used++]!==i) throw new ServerReplyError("Unclaimed server condition reply at log line "+(i+1));
+        }
+        if (used!==positions.length) throw new ServerReplyError("Missing server condition reply");
+        return used;
+    }
+    return {waitReply,verify};
+}
+
 // Keep every ordinary /execute if reply. A burst is valid only for
 // independent reads with no other commands or game input in flight.
 export async function queryGroup({send,log,waitLog},conditions,timeout) {

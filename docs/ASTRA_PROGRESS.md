@@ -1002,6 +1002,20 @@ Nature's Compass retained a Forested Highlands result at 16,15 across reload. Bo
 
 The dedicated Chromium comparison preserved the six monitored event records in each realm, Java and JS traces and sampling of compiled methods. The harness limits the duplicate inspector stack metadata to eight frames where supported. Runtime events stay enabled. All 306 tests passed. No game assets, mod code or generated worlds are included.
 
+## Town and Harvest on site 52
+
+The site 52 audit now has **29 verified, 8 partial and 463 without a review**, 466 short of the goal. The [20-target Town review](../scripts/mod_engine/reviews/town-local-197.json) recorded 16 passes. VillagersPlus and Enchanting Infuser have stronger evidence in Trades, but the campaign keeps the partial observations from Town. Ecologics also needs broader field tests. Macaw’s Windows rendered a crafted oak window. Its separate window bar model references a missing texture and the gothic iron bars lack a particle reference in the archive.
+
+The client and server agreed on all 222,859 block states, 6,503 items, 6,081 blocks and 176 entity types before and after the tests. The player crafted 19 different blocks, placed them in survival and removed them in creative. The connected glass border disappeared between two blocks and returned after breaking one. Right-clicking both the door and trapdoor changed the open property and clicking again restored the original state.
+
+The world creation profile on identical site bytes fell from 652.53 seconds in local-190-town to 157.36 in local-197-town with the smaller secondary inspector trace. The custom tag callback used 14.4 seconds of sampled self time, throwable capture 11.46 and the lambda adapter 4.35, down from 207.44, 150.41 and 94.44 respectively. Host load differed between runs. Startup still took 573 seconds under contention. The second run completed before all existing deadlines and recorded zero dropped hooks or runtime errors.
+
+[Harvest again](../scripts/mod_engine/reviews/harvest-local-196.json) recorded the standing server break at tick 1774, then crouched server breaks for the entire trunk at 2065. The sapling and seven collected logs matched the earlier result. This repeat adds no distinct targets.
+
+The driver now matches pending waits on arrival of each page or worker message. It replays any lines delivered before command acknowledgment, checks every condition reply position through shutdown and aborts outstanding waits on a lost connection. Inventory clicks check the live scaled mouse hit before retrying hover motion. No state-changing click is repeated. All 313 current unit tests passed, including checks for stale slots, late duplicate replies, crashes and missing responses. The new driver awaits a full live run.
+
+Both local-195-apiary and local-199-apiary entered a world but lost the browser connection while collecting profiles. Only the join profile survived that phase. Neither attempt earns any passes. NEON remained at 6de5024 on the latest fetch.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
