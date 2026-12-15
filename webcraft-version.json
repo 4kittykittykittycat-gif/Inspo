@@ -1,12 +1,19 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.32",
+  "version": "26.3.3-beta.33",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.33",
+      "date": "2026-12-15",
+      "changes": [
+        "Added support for precompiled mod shaders that match the installed shader source."
+      ]
+    },
     {
       "version": "26.3.3-beta.32",
       "date": "2026-12-15",

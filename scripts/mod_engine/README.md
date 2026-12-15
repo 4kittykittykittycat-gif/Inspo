@@ -170,6 +170,25 @@ node --stack-size=7200 scripts/mod_engine/probe/check_images.mjs --site build/si
 
 The comparison requires at least one file and one frame per file. It checks every frame's dimensions, image type and all ARGB values, including color channels under zero alpha. Check the actual preview controls separately in a live pack.
 
+### Bake a locked mod's registered shader pipelines
+
+Use the same local site, client JAR and libraries that you plan to stage. Only run captures for trusted mods. Reading a static field executes translated class initializers. From the repository root, select one or more locked targets and a declared static `RenderPipeline` field. This example includes its companion transparency passes.
+
+```sh
+node --stack-size=7200 scripts/mod_engine/probe/capture_pipelines.mjs \
+  --site build/site --target elytra-trims \
+  --field 'dev.kikugie.elytratrims.render.ElytraRenderPipelines#COSMIC' \
+  --out build/mod-pipelines.json
+python3 scripts/bake_shaders_263.py --jar "$MC_JAR" \
+  --version-json "$MC_DIR/versions/26.3/26.3.json" --libraries "$MC_DIR/libraries" \
+  --java "$JDK25_HOME/bin/java" --pipeline-data build/mod-pipelines.json \
+  --output build/baked-with-mods.bin
+```
+
+The probe verifies the locked archive hashes, loads the staged translator and engine, and records each new registration. Repeat `--target` and `--field` for compatible sets. Each capture needs a fresh filename. Keep it private under `build/` because it contains shader sources. The JDK tool reads data from the JSON without loading mod classes into the desktop compiler. It checks all stages against the browser shader implementations, rejects changed source under the same ID and replaces the destination only on success. For independent captures, repeat `--pipeline-data` with disjoint registrations.
+
+Pass `--shader-bake build/baked-with-mods.bin` to `scripts/stage_site.py` and use new gameplay labels for that distribution. The default bake still contains only base pipelines. Capture covers static vertex and fragment registrations using supported layouts, known color and depth states, and base includes. It cannot compile arbitrary changes in the browser. Resource replacements, conflicting source entries and missing stages require investigation. Verify live rendering and gameplay separately.
+
 ### Compare Fabric dependency metadata with the JVM
 
 Set `FABRIC_LOADER_JAR` to the same Loader used by the build and use JDK 25 on PATH. Use the locked archives and an unminified staged site.

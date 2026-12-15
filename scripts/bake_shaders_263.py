@@ -17,6 +17,8 @@ assets/minecraft/shaders/baked263.bin.
 
 --self-check additionally compiles the browser twins (target_teavm_263) against the client jar
 and checks, in a second class loader, that the twin path reproduces the native GLSL.
+--pipeline-data adds a local registration capture, implies a full self-check and only replaces
+the output after both paths agree. Keep captures and the resulting binary out of Git.
 """
 import argparse
 import json
@@ -120,29 +122,41 @@ def main():
     ap.add_argument("--output", required=True)
     ap.add_argument("--self-check", action="store_true", help="also verify the browser twins against the native path")
     ap.add_argument("--self-check-pipelines", type=int, default=0, help="limit self-check to N pipelines (0 = all)")
+    ap.add_argument("--pipeline-data", action="append", default=[], metavar="JSON",
+                    help="include captured pipeline registrations and shader sources, repeatable")
     args = ap.parse_args()
+    if args.pipeline_data and args.self_check_pipelines:
+        ap.error("captured pipelines require an unrestricted self-check")
+    captures = [arg for path in args.pipeline_data for arg in ("--pipeline-data", path)]
 
     libs = library_classpath(args.version_json, args.libraries)
     cp = [str(Path(args.jar))] + libs
     javac = javac_for(args.java)
-    work = Path(tempfile.mkdtemp(prefix="shader_bake_263_"))
+    output = Path(args.output)
+    if captures:
+        output.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="shader_bake_263_", dir=output.parent if captures else None))
+    candidate = work / "baked263.bin" if captures else output
     try:
         harness = work / "harness"
         compile_java(javac, cp, sorted((BAKE_DIR / "src").rglob("*.java")), harness)
         java_cmd = [args.java, "-Xss4m", "--enable-native-access=ALL-UNNAMED", "-Dorg.lwjgl.util.NoChecks=false"]
         run(java_cmd + ["-cp", os.pathsep.join([str(harness)] + cp),
-                        "shaderbake263.ShaderBake263", "--client-jar", args.jar, "--output", args.output])
-        if args.self_check:
+                        "shaderbake263.ShaderBake263", "--client-jar", args.jar, "--output", str(candidate)] + captures)
+        if args.self_check or captures:
             twins = work / "twins"
             sources = [TWIN_ROOT / f for f in TWIN_FILES] + sorted((BAKE_DIR / "stub").rglob("*.java"))
             compile_java(javac, cp, sources, twins)
             twin_cp = [str(unsigned_copy(args.jar, work / "client-unsigned.jar"))] + libs
             run(java_cmd + ["-cp", os.pathsep.join([str(harness)] + cp),
-                            "-Dshaderbake.bin=" + str(Path(args.output).resolve()),
+                            "-Dshaderbake.bin=" + str(candidate.resolve()),
                             "shaderbake263.SelfCheck263",
                             "--client-jar", args.jar, "--harness", str(harness), "--twins", str(twins),
                             "--classpath", os.pathsep.join(twin_cp),
-                            "--limit", str(args.self_check_pipelines)])
+                            "--limit", str(args.self_check_pipelines)] + captures)
+        if captures:
+            candidate.replace(output)
+            print(f"[bake] verified {output}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

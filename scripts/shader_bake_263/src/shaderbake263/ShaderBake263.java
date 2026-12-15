@@ -45,10 +45,12 @@ public final class ShaderBake263 {
 	public static void main(String[] args) throws Exception {
 		File clientJar = null;
 		Path output = null;
+		List<String> captures = new ArrayList<>();
 		for (int i = 0; i < args.length; i++) {
 			switch (args[i]) {
 				case "--client-jar" -> clientJar = new File(args[++i]);
 				case "--output" -> output = Path.of(args[++i]);
+				case "--pipeline-data" -> captures.add(args[++i]);
 				default -> throw new IllegalArgumentException("unknown arg " + args[i]);
 			}
 		}
@@ -58,6 +60,7 @@ public final class ShaderBake263 {
 		Env.installFakeDevice(info);
 		ShaderManager.Configs configs = Env.loadConfigs(clientJar);
 		Map<String, RenderPipeline> pipelines = Env.allPipelines(configs);
+		var source = AdditionalPipelines.add(captures.toArray(String[]::new), configs, pipelines);
 
 		PipelineBuilder builder = Env.newPipelineBuilder(info);
 		RecordingGlslCompiler recorder = new RecordingGlslCompiler(info.isZZeroToOne(), info.features().shaderDrawParameters());
@@ -79,7 +82,7 @@ public final class ShaderBake263 {
 			recorder.calls.clear();
 			List<PipelineRunner.StageResult> stages;
 			try {
-				stages = PipelineRunner.run(builder, recompiler, entry.getValue(), configs);
+				stages = PipelineRunner.run(builder, recompiler, entry.getValue(), source);
 			} catch (Throwable t) {
 				Throwable cause = t instanceof java.lang.reflect.InvocationTargetException ite ? ite.getCause() : t;
 				System.err.println("[bake] " + entry.getKey() + " threw " + cause);
@@ -103,6 +106,7 @@ public final class ShaderBake263 {
 				}
 			}
 			if (stages == null) {
+				if (entry.getKey().startsWith("captured:")) throw new IllegalStateException("Failed to compile " + entry.getKey());
 				failed.add(entry.getKey());
 				continue;
 			}
