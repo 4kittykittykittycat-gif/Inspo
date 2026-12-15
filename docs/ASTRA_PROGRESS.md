@@ -1235,6 +1235,12 @@ The 238 apiary run located a beekeeper hut but logged three invalid block attach
 
 `probe/AttachmentPositions.java` reproduced all three mismatches with identical output from the official 26.3 data fixer and the port's data fixer. The locked structure processor mixin replaces the placement path, updates Pos and removes UUID. Its entity write omits the block_pos update present in vanilla. The item frame helper changes rotation. This points to the processor path, but a full native Fabric comparison is still outstanding. No mod or game behavior was overridden. The pack remains uncredited despite the other completed actions. Reproduction steps are in the mod engine README.
 
+## December 15 — Terrain on beta 21
+
+[Terrain 241](../scripts/mod_engine/reviews/terrain-local-241.json) passed the five target reviews in 843 seconds of browser time. The run used site 59 (`a54d54b6920964329f7e7255732a4ab80657670ae9d44ac0cca0fa4dca5c2e05`). The full 500-target report for that build now has five verified entries. Other builds' verdicts stay separate.
+
+Nature's Compass found Forested Highlands at 1681,1430 and retained the HUD result through a save. The server and client agreed on a separate nearby biome sample and exposed clay. A half-turned wild ruin matched 12 of 12 samples. The ocean ship matched 64 of 64 and the forest meeting point matched 13 of 15. All three structures passed six server checks apiece. The live run also exercised the cartographer template, a generated crafter and placement and removal of oak planks. Visual inspection covered both views of each structure. Neither the preflight nor the anchor coordinates contributed a pass.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
