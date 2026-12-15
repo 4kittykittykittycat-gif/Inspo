@@ -1,0 +1,123 @@
+{
+  "build": "local-266-flight",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-66",
+    "files": 5146,
+    "sha256": "ff13f21a9b3696014d21153094dfaa195392a01f82a070695e6fa80eec908173"
+  },
+  "files": {
+    "build/site-astra-66/minecraft-web-jvm-translator.js": "89144b5b158b0b242fd766a0ef2f0b3b3250e3d9fbfc2dbbf6e76ee410e43365",
+    "build/site-astra-66/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-266-flight/flight-create.jpg": "f9fd3feb456de5d85b4b7ffd099972e6be2b9e4fe6cab7ddc7b542461ceb25ba",
+    "build/pack-local-266-flight/flight-fall-returned.jpg": "3717d448cc88fe6b12e007e4322f580c86cb3989018fbde7c12230baef8a2979",
+    "build/pack-local-266-flight/flight-fall-start.jpg": "098f8b3f75a2f151d15b40d73bafccb77dfddeb495aebfaf64f759f2eb6a33c3",
+    "build/pack-local-266-flight/flight-interactions-methods.json": "ea948b61c7fa9c45fa9e71aced7b554a38c05434c6a8f382ed8a5017531c3ce9",
+    "build/pack-local-266-flight/flight-interactions.cpuprofile": "5ebfd7d3130db6aa8191a747c8c868b59d3f311f190b43d472ef4ccdb1c862db",
+    "build/pack-local-266-flight/flight-inventory.jpg": "03f16f9c2456c628eee3af84738ba8331c2877940fff6a93cea9059ba8297421",
+    "build/pack-local-266-flight/flight-join-methods.json": "c313dc71e3bacc2ed203e0b37d8ea27f27018d36cb3a49660967024fbb5b1643",
+    "build/pack-local-266-flight/flight-join.cpuprofile": "6a577f934841c587d4ac3aebbc1f849494635c005b5cbf8081b936c63f1455ea",
+    "build/pack-local-266-flight/flight-recovery-pause.jpg": "b48e7e68c4be34708c245699feb59cb5245ce4e72e49cfbbb64ec7cac157bede",
+    "build/pack-local-266-flight/flight-recovery-reopened.jpg": "5e91000b81d48b6520381ea99bcd2ab65ebc56dce358afdcc4ea0f2dce90573d",
+    "build/pack-local-266-flight/flight-recovery-saved.jpg": "7684105a3dacee0ed5abe382fd8502dd41eb74d63e001956926618b4128591f8",
+    "build/pack-local-266-flight/flight-recovery-world-list.jpg": "51530bf0d6b39fbc493e08dba190a22b3f14f3c11d06a32308fb0cd7d8cef2f7",
+    "build/pack-local-266-flight/flight-server-methods.json": "4287da28857d63e32df7c6157a9e2f93227950b5e92c71d1d17dcbe272a84e81",
+    "build/pack-local-266-flight/flight-server.cpuprofile": "8080178ddda546dcefd9c76312f2f0fcf873ec4b60041e1cfc8305a19364e3c1",
+    "build/pack-local-266-flight/flight-serverPlay-methods.json": "647d0df102f53b0162c0702c9ec3af7b5468498d89c9362fbe9c4870222d4f17",
+    "build/pack-local-266-flight/flight-serverPlay.cpuprofile": "e936068a802acd115d3d91db42fe07c051e01a3bd75771630167412aa4d29971",
+    "build/pack-local-266-flight/flight-superflat.jpg": "88e3287a26abc8bc08f7307ce600a4eea961781717e046e5498a8789b81d57f8",
+    "build/pack-local-266-flight/flight-title.jpg": "2f7c5b52bb7f082182fe28748d1e35e91b7e1d1ef3790f927edf9491d9c2e143",
+    "build/pack-local-266-flight/flight-world.jpg": "59fd049b29b0dbd34024d351efb626058c59bc3a495e467d8f89cb17191213b5",
+    "build/pack-local-266-flight/flight.json": "2826bfe08211d5b49e6dd182d2005ddc886f3d0357c4294e7d164915bc3c09d3",
+    "build/pack-local-266-flight/flight.log": "62af038da5f311f7d77a0c0e0afd9db5c0e13570ffa491cfaed633247ecd4c9d"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8329/?webgl&seed=8675309",
+    "build": "local-266-flight",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "recovery": {
+      "voidReturn": true,
+      "startY": -54,
+      "fallFlag": "BalmData.ForgivingVoidIsFalling"
+    },
+    "superflat": true
+  },
+  "targets": {
+    "forgiving-void": {
+      "evidence": "build/pack-local-266-flight/flight.json",
+      "observation": "In survival with regeneration off the player fell through a shaft. The server measured Y -96 and then Y 384 over the same X 10 and Z 7. The falling flag changed from absent to true above the build limit and was still true on descent. The player landed at Y -54 with one health point and the flag cleared. Survival, the platform and the half heart persisted after reopening.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "net/blay09/mods/forgivingvoid/ForgivingVoid.onEntityTick",
+        "net/blay09/mods/forgivingvoid/ForgivingVoid.applyFallThroughVoidEffects"
+      ]
+    },
+    "balm": {
+      "evidence": "build/pack-local-266-flight/flight.json",
+      "observation": "The server consulted the shared configuration, used persistent entity data and ran the fall damage wrapper. Two server queries returned 1b for the new fall marker between its initial and final negative controls. The landing left exactly one health point and the player rejoined alive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "net/blay09/mods/balm/platform/config/internal/AbstractBalmConfig.getActiveConfig"
+      ],
+      "serverPlayMethods": [
+        "net/blay09/mods/balm/fabric/platform/internal/FabricBalmHooks.getPersistentData",
+        "net/minecraft/world/entity/LivingEntity.wrapOperation$zzf000$balm$calculateFallDamage"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-266-flight/flight.json",
+      "observation": "The client accepted channel registrations and server lifecycle listeners delivered end ticks through the fall and reload. Registry hashes agreed on all 1,658 items, 1,286 blocks, 161 entity types and 35,723 block states on the initial connection and rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-lifecycle-events-v1",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.receiveRegistration"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$89.onEndTick"
+      ]
+    }
+  }
+}

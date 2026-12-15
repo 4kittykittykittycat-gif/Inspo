@@ -1446,6 +1446,14 @@ Beta 27 site `ff13f21a9b3696014d21153094dfaa195392a01f82a070695e6fa80eec908173` 
 
 The only shared server file changed here is WebWorkerServer.java. Preserve NEON's startup and scheduling changes when integrating the callback. It is separate from the earlier modded prewarm guard.
 
+## December 15 — Outfitter and Flight on beta 27
+
+Local-269 Outfitter verified 22 of 27. The armor rating reached 21 and survived reconnect. Seven bone meal uses ripened the wart. The two harvests returned one wart and three garlic with both ages reset to zero. Speed II fell from 2,392 ticks to 1,778 and its timer and duration bar disappeared in the cleared control. Five targets retain partial status for missing settings or independent visual evidence.
+
+Local-266 Flight verified three of three with a separate fall trial in survival. A server trace showed Y -96 followed by Y 384, both over the same column. Two positive persistent data replies during flight were bracketed by negative controls. The player landed on the restored platform with regeneration off and one health point, then rejoined there alive. Previously failed combinations that included the other rescue mods still need investigation.
+
+The site audit counts **24 unique verified targets of 500** from 29 with reviews. This excludes the duplicate Fabric API result. Beta 27 needs 471 more to reach 495.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

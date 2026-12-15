@@ -72,6 +72,32 @@ test("a continuous observer captures the below-world fall, high return and landi
     assert.deepEqual(JSON.parse(JSON.stringify(path)),samples);
 });
 
+test("only a bounded server field may be queried, once at each return altitude",async()=>{
+    const key="Example.Falling",plan={voidReturn:true,fallFlag:key};
+    assert.deepEqual(readRecovery(plan),plan);
+    for (const value of ["","X","X.unsafe.extra.fields.here","foo.bar run say test","x.y[0]",true,{}])
+        assert.throws(()=>readRecovery({...plan,fallFlag:value}));
+    assert.throws(()=>readRecovery({inventoryTotem:true,fallFlag:key}));
+    const path=trace(),queries=[];
+    let i=0;
+    await runInNewContext("("+traceFall+")(220,"+JSON.stringify(key)+")",{
+        performance:{now:()=>i*50},requestAnimationFrame:cb=>cb(++i),
+        EaglerMods:{getState:()=>({player:{...path[i],onGround:path[i].ground}}),
+            sendChat:s=>queries.push([path[i].y,s])}
+    });
+    assert.deepEqual(queries,[[380,"/data get entity @s Example.Falling"],[240,"/data get entity @s Example.Falling"]]);
+    const r=make(),spec={...all,fallFlag:key};
+    r.voidReturn.flag={path:key,initial:false,final:false,replies:["1b","1b"]};
+    assert.equal(recoveryEvidence(spec,r),true);
+    assert.equal(recoveryEvidence(all,r),false);
+    for (const bad of [{initial:true},{final:true},{path:"Example.Other"},{replies:["1b"]},
+        {replies:["1b","0b"]},{replies:["1b","1b","1b"]}]) {
+        const copy=structuredClone(r);
+        Object.assign(copy.voidReturn.flag,bad);
+        assert.equal(recoveryEvidence(spec,copy),false);
+    }
+});
+
 test("reject missing controls, overwritten held items, XP drift and free repairs",()=>{
     assert.equal(recoveryEvidence(all,make()),true);
     for (const fault of [r=>r.repair.empty=false,r=>r.repair.plain.shift=true,r=>r.repair.shift.tick=60,

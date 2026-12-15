@@ -676,6 +676,8 @@ Use `--superflat --world-probe build/world-probe-1.15.jar --recovery scripts/mod
 
 For a separate trajectory, use `cases/recovery-low.json` to start at Y = -54 instead of 220. Only the initial platform changes. Both trials require the original altitude bounds, a one-health landing and the same floor on rejoin. Keep each result separate.
 
+To isolate each behavior, run `cases/flight.json` with Forgiving Void, Balm and Fabric API and `cases/rescue.json` for the repair and totem tests. The flight case requires a server NBT flag to be absent before the fall, set on two separate reads during the return and descent, and cleared after landing. The health, trajectory and save checks still apply. Report this combination separately from a larger pack that fails the same trial.
+
 Keep all controls, server observations, screen captures and the reloaded world in the evidence. A failed or missing stage cannot establish a complete pass.
 
 ### Survival armor

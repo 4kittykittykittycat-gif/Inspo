@@ -11,6 +11,7 @@ const checks=["repair","inventoryTotem","voidReturn"];
 
 export function readRecovery(data) {
     if (!data || !checks.some(k=>data[k]===true) || Object.entries(data).some(([k,v])=>
+        k==="fallFlag" ? !data.voidReturn || typeof v!=="string" || !/^[A-Za-z_]\w{0,38}(?:\.[A-Za-z_]\w{0,38}){1,3}$/.test(v) :
         k==="startY" ? !data.voidReturn || !Number.isInteger(v) || v< -54 || v>220 :
             !checks.includes(k) || v!==true))
         throw Error("Expected survival recovery trials");
@@ -200,9 +201,16 @@ export function fallEvidence(row,at) {
     return !!below && !!above && !!landed && below.tick<above.tick && above.tick<landed.tick;
 }
 
-export async function traceFall(y) {
+export function flagEvidence(path,observation) {
+    if (!path) return observation===undefined;
+    const shots=observation?.replies;
+    return observation?.path===path && observation.initial===false && observation.final===false &&
+        Array.isArray(shots) && shots.length===2 && shots.every(s=>s==="1b");
+}
+
+export async function traceFall(y,flag) {
     const path=[],until=performance.now()+90000;
-    let moved=false;
+    let moved=false,requested=0;
     while (path.length<1024 && performance.now()<until) {
         const p=EaglerMods.getState().player;
         if (!p) break;
@@ -210,13 +218,20 @@ export async function traceFall(y) {
         if (!last || last.y!==p.y || last.ground!==p.onGround)
             path.push({x:p.x,y:p.y,z:p.z,ground:p.onGround});
         if (p.y<y-1) moved=true;
+        // Only request the one configured field, without moving or touching
+        // the player. Distinct data replies cannot consume condition replies.
+        if (flag && moved && !p.onGround && ((requested===0 && p.y>319) ||
+                (requested===1 && p.y<(319+y)/2 && p.y>y+1))) {
+            EaglerMods.sendChat("/data get entity @s "+flag);
+            requested++;
+        }
         if (moved && p.onGround && Math.abs(p.y-y)<.05) break;
         await new Promise(resolve=>requestAnimationFrame(resolve));
     }
     return path;
 }
 
-async function returnFromVoid(driver,at,row) {
+async function returnFromVoid(driver,at,row,flag) {
     const {ev,ask,chat,shot,waitEv,log,sleep}=driver;
     const [x,y,z]=at;
     const hp="("+playerHealth+")()",floor=[x,y-1,z],block=floor.join(" ");
@@ -234,8 +249,15 @@ async function returnFromVoid(driver,at,row) {
     await waitEv("EaglerMods.getState().player.pitch>29",15000,"view before falling");
     await sleep(800);
     await shot("fall-start");
+    let check;
+    if (flag) {
+        const nbt=flag.split(".").reduceRight((tail,k)=>"{"+k+":"+tail+"}","1b");
+        check="entity @s[nbt="+nbt+"]";
+        row.flag={path:flag,initial:await ask(check)};
+        if (row.flag.initial) throw Error("Fall flag was already set");
+    }
     const start=log.length;
-    const trace=ev("("+traceFall+")("+y+")",95000).then(path=>({path}),error=>({error}));
+    const trace=ev("("+traceFall+")("+y+","+JSON.stringify(flag)+")",95000).then(path=>({path}),error=>({error}));
     await chat("/setblock "+block+" minecraft:air");
     await waitEv("EaglerMods.getState().player.y<"+(y-5),20000,"falling through the opening");
     await chat("/setblock "+block+" minecraft:smooth_stone");
@@ -249,7 +271,15 @@ async function returnFromVoid(driver,at,row) {
     await sleep(700);
     await shot("fall-returned");
     row.samples=events(log,start);
+    if (flag) {
+        row.flag.final=await ask(check);
+        row.flag.replies=log.slice(start).flatMap(s=>{
+            const match=s.match(/\[CHAT\] [^\s]+ has the following entity data: (\d+b)$/);
+            return match?[match[1]]:[];
+        });
+    }
     if (!fallEvidence(row,at)) throw Error("Missing below-world crossing, high return or survival landing");
+    if (!flagEvidence(flag,row.flag)) throw Error("Missing server fall state transition");
 }
 
 export function recoveryEvidence(spec,r) {
@@ -260,7 +290,8 @@ export function recoveryEvidence(spec,r) {
             checks.some(k=>Boolean(spec[k])!==Boolean(r[k]))) return false;
     return (!spec.repair || repairEvidence(r.repair,r.platform) && mendState(r.restored.tool,6,3)) &&
         (!spec.inventoryTotem || totemEvidence(r.inventoryTotem,r.platform) && r.restored.totems===0) &&
-        (!spec.voidReturn || fallEvidence(r.voidReturn,r.platform) && r.restored.onPlatform===true);
+        (!spec.voidReturn || fallEvidence(r.voidReturn,r.platform) &&
+            flagEvidence(spec.fallFlag,r.voidReturn.flag) && r.restored.onPlatform===true);
 }
 
 export async function testRecovery(driver,spec,r) {
@@ -277,7 +308,7 @@ export async function testRecovery(driver,spec,r) {
             await waitEv("("+playerHealth+")()===20",10000,"healthy before falling");
             await sleep(800);
         }
-        await returnFromVoid(driver,at,r.voidReturn={});
+        await returnFromVoid(driver,at,r.voidReturn={},spec.fallFlag);
     }
     await reopenWorld({...driver,shot:s=>shot("recovery-"+s)},r);
     const restored=r.restored={survival:await ask("entity @s[gamemode=survival]")};
