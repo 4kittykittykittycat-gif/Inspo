@@ -1352,6 +1352,12 @@ The biome filter narrowed 136 choices to Orchard. The compass point (26, 82) and
 
 Bridge and translator work continues on a separate candidate. A merge analysis against `origin/main` at `7852f0e` reported no conflicts. No remote branch was merged.
 
+## December 15 — Six more unique gameplay passes from the farm
+
+All ten targets in `local-253-farm` passed review on beta 24. The distribution now has 33 verified, two partial and 462 more required. The farm and exploration reviews refer to the same site digest as the two earlier trading and orb reviews.
+
+The station reload retained three wheat and one gold ingot. Two adult cows consumed two wheat and produced a calf. A piglin used the other station, which paid one fire charge. The player withdrew both payouts. Four slab trials recovered one slab at a time while leaving the other half intact on the first hit. Eight wheat plants changed from age seven to zero, one stayed at age three and the inventory gained eight wheat. Crouching broke one log at one durability. Standing broke six logs at six durability. There were no missing action checks in the packet.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
