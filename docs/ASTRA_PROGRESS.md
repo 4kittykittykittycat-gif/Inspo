@@ -1261,6 +1261,12 @@ Digsite 241 reached an ancient city at −720,432. The structure's centre piece 
 
 The mining case compares single hits with and without the hold key and enchantment and repeats the released-key control. The review rechecks the inputs, contact point, all nine initial and final blocks, the separate ore, item cost, survival drops and images. The focused mining and terrain suites passed 42 and 57 checks respectively. Neither suite awards gameplay credit.
 
+## December 15 — First reviewed pack on beta 22
+
+[Joinery 246](../scripts/mod_engine/reviews/joinery-local-246.json) ran for 743 seconds and passed the 15-target pack integrity checks on site 61. The campaign now has **13 verified and two partial**. This pack had stopped at the crow and logged 36 shader error lines on beta 21. On beta 22 it completed without recorded errors. Manual review covered the crafting, paired blocks, slab halves and all six animals at spawn, naming and rejoin. The audit had no missing images or gaps for the two recipes, six creatures and four slab trials.
+
+The two doors opened and closed together. The angled fence, wall and glass connections had opposite flags, rendered and separated. The four top and bottom slab tests recovered eight halves. GeckoLib animation evaluation, server ticks and configuration synchronization appeared in the recordings. The Graveyard and Mutant Monsters remain partial until broader gameplay demonstrates structures, boss behavior and distinct creature abilities. The eight site 59 verdicts and historical best of 75 on site 34 are separate.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
