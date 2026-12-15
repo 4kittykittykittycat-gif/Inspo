@@ -17,7 +17,7 @@ import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,openingState,experimentalWorldButton,hoverSlot,tapSlot,pressButton,withModifiers} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
-import {canvasFrame,frameCapture} from "./frame_capture.mjs";
+import {canvasFrame,displayedFrame,frameCapture} from "./frame_capture.mjs";
 import {recordCPU} from "./recording.mjs";
 import {InspectorPipe,pipeStdio,attachPage} from "./inspector_pipe.mjs";
 import {liveLog,liveBrief} from "./live_log.mjs";
@@ -391,10 +391,13 @@ try {
 		append(`${((Date.now()-t0)/1000).toFixed(1)} [driver] Direct screenshot timed out, waiting for repaint`);
 		await ev("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))",45000);
 	});
+	const readFrame = readCanvas && (() => ev("("+canvasFrame+")()"));
 	const shot = async name => {
-		const data=readCanvas && await ev("("+canvasFrame+")()");
-		if (data) (result.canvasCaptures??=[]).push(name);
-		const r = data ? {data} : capture ? await capture.capture() : await screenshot();
+		const r = await displayedFrame(readFrame,capture,screenshot,()=>{
+			(result.canvasTimeouts??=[]).push(name);
+			append(`${((Date.now()-t0)/1000).toFixed(1)} [driver] Canvas timed out for ${name}, waiting for new compositor frames`);
+		});
+		if (r.canvas) (result.canvasCaptures??=[]).push(name);
 		writeFileSync(join(outDir,`${runName}-${name}.jpg`),Buffer.from(r.data,"base64"));
 		return r.data;
 	};

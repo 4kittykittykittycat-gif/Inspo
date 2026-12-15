@@ -29,6 +29,22 @@ export async function canvasFrame() {
     return null;
 }
 
+// A stalled canvas promise can only be replaced by two compositor frames
+// produced after its deadline. Never use a cached image or a direct capture.
+export async function displayedFrame(read,stream,screenshot,onStall) {
+    if (read) {
+        try {
+            const data=await read();
+            if (data) return {data,canvas:true};
+        } catch (error) {
+            if (error?.message!=="Timeout in Runtime.evaluate" || !stream) throw error;
+            onStall();
+            return stream.capture({since:Date.now()/1000});
+        }
+    }
+    return stream ? stream.capture() : screenshot();
+}
+
 // In headless Chromium the screenshot command can stall even while frames
 // continue to arrive. Ask the compositor for a fresh frame without changing
 // WebGL options, touching the game canvas or keeping a video stream running.
@@ -41,19 +57,19 @@ export function frameCapture(send,timeout=45000,retries=1,screenshot,waitForRepa
         send("Page.screencastFrameAck",{sessionId:params.sessionId}).catch(handle.reject);
         handle.frame(params);
     };
-    async function capture() {
+    async function capture({since}={}) {
         if (busy) throw Error("Frame request already running");
         busy = true;
         try {
-            return await captureCurrent();
+            return await captureCurrent(since);
         } finally {
             busy = false;
         }
     }
-    async function captureCurrent() {
+    async function captureCurrent(since) {
         for (let i=0;;++i) {
             try {
-                return await attempt();
+                return await attempt(since);
             } catch (err) {
                 // A newly joined world's first stream can stall while the
                 // next stream delivers immediately. Never reuse a stale frame.
@@ -61,7 +77,7 @@ export function frameCapture(send,timeout=45000,retries=1,screenshot,waitForRepa
                 if (i >= retries) {
                     // A static screen may not issue a second compositor
                     // update. Request a fresh image after stopping the stream.
-                    if (!screenshot) throw err;
+                    if (since!==undefined || !screenshot) throw err;
                     try {
                         return await screenshot();
                     } catch (direct) {
@@ -77,11 +93,12 @@ export function frameCapture(send,timeout=45000,retries=1,screenshot,waitForRepa
         }
     }
     const stalled = Error("Timed out waiting for a new frame");
-    async function attempt() {
+    async function attempt(since) {
         let timer, previous;
         const ready = new Promise((resolve,reject)=>{
             accept = {reject,frame({data,metadata}) {
                 if (!data || !Number.isFinite(metadata?.timestamp)) return;
+                if (since!==undefined && metadata.timestamp<=since) return;
                 if (previous === undefined) previous = metadata.timestamp;
                 // The first frame can have been queued before a click.
                 else if (metadata.timestamp > previous) resolve({data});

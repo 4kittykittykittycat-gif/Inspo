@@ -1380,6 +1380,10 @@ In both direct and fiber execution the focused JDK 25 comparison improved from 4
 
 An isolated replay with original scheduler classes completed two submitted tasks instead of zero. The bundled Lua implementation evaluated a loop and compiled its BIOS. Neither experiment counts as gameplay. A live test still needs a working computer, terminal interaction and confirmation of saved state after reopening the world.
 
+## December 15 — Recover a stalled canvas read without reusing an image
+
+Local-253 Kitchen reopened its world but timed out on the subsequent canvas read. The inventory checks after rejoining never ran. The run remains failed. With both capture options enabled, a timed-out read now records the screenshot name in `canvasTimeouts` and starts a new compositor stream. It needs two increasing frame timestamps after the timeout. Blank replies, stale or repeated frames, browser errors and an exhausted retry still fail. This path cannot fall back to a static direct capture. All 431 Node tests passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

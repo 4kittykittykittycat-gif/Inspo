@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {canvasFrame,frameCapture} from "./frame_capture.mjs";
+import {canvasFrame,displayedFrame,frameCapture} from "./frame_capture.mjs";
 
 test("canvas readback needs a fresh, nonblank full viewport with no overlay at the center",async()=>{
     let frame=0,paint=3;
@@ -127,4 +127,45 @@ test("a closed browser or broken repaint cannot be recovered as a screenshot",as
     const direct=async()=>{ throw Error("Timeout in Page.captureScreenshot"); };
     await assert.rejects(frameCapture(async()=>{},5,0,closed,()=>assert.fail()).capture(),/closed/);
     await assert.rejects(frameCapture(async()=>{},5,0,direct,closed).capture(),/closed/);
+});
+
+test("a canvas timeout needs two newer compositor frames after the timeout",async()=>{
+    let stalls=0,stopped=0;
+    const expired=Date.now()/1000-1;
+    const stream=frameCapture(async name=>{
+        if (name==="Page.stopScreencast") ++stopped;
+        if (name!=="Page.startScreencast") return;
+        const frame=(data,timestamp)=>stream.frame({data,metadata:{timestamp},sessionId:1});
+        frame("previous",expired-1);
+        frame("queued",expired);
+        frame("fresh",expired+2);
+        frame("duplicate",expired+2);
+        frame("confirmed",expired+3);
+    });
+    const read=async()=>{throw Error("Timeout in Runtime.evaluate");};
+    assert.deepEqual(await displayedFrame(read,stream,assert.fail,()=>++stalls),{data:"confirmed"});
+    assert.equal(stalls,1);
+    assert.equal(stopped,1);
+});
+
+test("a stalled canvas cannot use an old frame, a single update or a direct screenshot",async()=>{
+    let stops=0;
+    const stream=frameCapture(async name=>{
+        if (name==="Page.stopScreencast") ++stops;
+        if (name!=="Page.startScreencast") return;
+        for (const timestamp of [1,2,Date.now()/1000+1]) stream.frame({metadata:{timestamp},data:"stale"});
+    },10,1,assert.fail);
+    const stalled=async()=>{throw Error("Timeout in Runtime.evaluate");};
+    await assert.rejects(displayedFrame(stalled,stream,assert.fail,()=>{}),/Timed out waiting/);
+    assert.equal(stops,2);
+    await assert.rejects(displayedFrame(stalled,null,assert.fail,assert.fail),/Runtime.evaluate/);
+    await assert.rejects(displayedFrame(async()=>{throw Error("Chrome connection closed");},
+        stream,assert.fail,assert.fail),/connection closed/);
+});
+
+test("normal canvas and screenshot selection retain their evidence source",async()=>{
+    const shot=async()=>({data:"direct"});
+    assert.deepEqual(await displayedFrame(async()=>"canvas",null,assert.fail,assert.fail),{data:"canvas",canvas:true});
+    assert.deepEqual(await displayedFrame(async()=>null,null,shot,assert.fail),{data:"direct"});
+    assert.deepEqual(await displayedFrame(false,{capture:async()=>({data:"stream"})},assert.fail,assert.fail),{data:"stream"});
 });
