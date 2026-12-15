@@ -1,0 +1,118 @@
+// A pack is the unit of browser isolation. Independent jobs can share
+// verified archive hashes, never a browser profile, game directory or save.
+import {lstatSync} from "node:fs";
+import {basename,join} from "node:path";
+import {createHash} from "node:crypto";
+import {hashFile} from "./evidence.mjs";
+
+const switches = new Set(("play storage wheel profile-startup profile-join profile-interactions profile-server "+
+    "profile-server-play event-listeners check-factories superflat experimental-world canopy display wait-ticking").split(" "));
+const values = new Set("visit place-template dismiss-screen profile-us item face-storage".split(" "));
+const files = new Set(("world-probe migrations templates template-jar generated-blocks recipes uses pairs signals handling "+
+    "crops entities armor stations market landscape route scenario menus terminal").split(" "));
+const actions = new Set(("play storage migrations visit place-template generated-blocks recipes uses pairs signals handling "+
+    "crops entities armor display stations market landscape route scenario menus face-storage terminal canopy").split(" "));
+const safe = s=>typeof s==="string" && /^[a-z0-9][a-z0-9._-]{0,72}$/.test(s);
+const object = v=>v && typeof v==="object" && !Array.isArray(v);
+const only = (o,keys)=>object(o) && Object.keys(o).every(k=>keys.includes(k));
+export const digest = v=>createHash("sha256").update(v).digest("hex");
+
+export function selectPacks(plan,shard="1/1") {
+    if (!only(plan,["options","packs"]) || plan.options!==undefined && !object(plan.options) ||
+            !Array.isArray(plan.packs) || !plan.packs.length) throw Error("Expected a nonempty pack list");
+    if (!/^[1-9]\d*\/[1-9]\d*$/.test(shard)) throw Error("Use --shard INDEX/COUNT starting at one");
+    const [i,n]=shard.split("/").map(Number);
+    if (i>n || n>plan.packs.length) throw Error("Empty shard or bad index");
+    const seen=new Set();
+    return plan.packs.map(row=>{
+        if (!only(row,["name","slugs","options"]) || !safe(row.name) || seen.has(row.name) ||
+                !Array.isArray(row.slugs) || !row.slugs.length || !row.slugs.every(safe) ||
+                new Set(row.slugs).size!==row.slugs.length || row.options!==undefined && !object(row.options))
+            throw Error("Bad pack, duplicate name or repeated slug "+row?.name);
+        seen.add(row.name);
+        const options={...plan.options,...row.options};
+        if (!Object.keys(options).some(k=>actions.has(k) && options[k])) throw Error("Missing gameplay for "+row.name);
+        for (const [key,value] of Object.entries(options)) {
+            if (switches.has(key) && typeof value==="boolean") continue;
+            if (key==="profile-us") {
+                if (Number.isSafeInteger(value) && value>=1000 && value<=100000) continue;
+            } else if ((values.has(key) || files.has(key)) && typeof value==="string" &&
+                    value.trim() && !value.startsWith("-") && !value.includes("\0")) continue;
+            throw Error("Invalid pack option "+key);
+        }
+        if (options.superflat && (!options["world-probe"] || options.visit || options.landscape))
+            throw Error("Superflat needs a world probe and a separate run from generation checks");
+        return {...row,options};
+    }).filter((_,index)=>index%n===i-1);
+}
+
+// The lock is authoritative even if the downloaded corpus index changed.
+// Check the exact order and digests of all dependencies before starting a browser.
+export function resolvePack(row,{prefix,lock,corpus,url,settle,hash,client}) {
+    if (!safe(prefix)) throw Error("Use a simple build prefix");
+    const {name,slugs,options} = row;
+    const build = prefix+"-"+name;
+    const out = "build/pack-"+build;
+    const archives = Object.create(null), inputs = {};
+    for (const slug of slugs) {
+        const pair = Object.entries(lock.targets).find(([,t])=>t.slug===slug);
+        if (!pair) throw Error("Unknown locked target "+slug);
+        const [id,t] = pair, local = corpus.targets[id];
+        if (local?.slug!==slug || !t.versions.length || local.items?.length!==t.versions.length)
+            throw Error("Different dependency list "+slug);
+        for (const [i,version] of t.versions.entries()) {
+            const f = lock.files[version], item = local.items[i];
+            const file = f.filename;
+            if (!item || item.filename!==file || item.sha1!==f.sha1 || item.sha256!==f.sha256 ||
+                    /[\\/]/.test(file) || !file.endsWith(".jar") || !/^[0-9a-f]{40}$/.test(f.sha1))
+                throw Error("Archive mismatch "+slug);
+            if (Object.hasOwn(archives,file) && archives[file]!==f.sha256) throw Error("Conflicting archive "+file);
+            if (hash(join("build/mod-corpus/jars",f.sha1+".jar"))!==f.sha256)
+                throw Error("Invalid archive "+file);
+            archives[file]=f.sha256;
+        }
+    }
+    const args=["--url",url,"--out",out,"--build",build,"--name",name,"--slugs",slugs.join(","),
+        "--settle",String(settle),"--registry-check","--frame-capture","--canvas-capture"];
+    let probe;
+    for (const [key,value] of Object.entries(options)) {
+        if (value===false) continue;
+        args.push("--"+key);
+        if (value===true) continue;
+        const path = key==="template-jar" && value==="@client" ? client : String(value);
+        if (!path) throw Error("Set MC_JAR for @client");
+        if (files.has(key)) {
+            inputs[key]=hash(path);
+            if (key==="world-probe") probe={file:basename(path),sha256:inputs[key]};
+        }
+        args.push(path);
+    }
+    return {name,slugs,build,out,url,archives:{...archives},probe,args,inputs,settle};
+}
+
+// One immutable set of local files per phase of this batch. Each child
+// also checks the archive bytes it actually passes to Chromium.
+export function cachedHash() {
+    const cache=new Map();
+    const buffer=Buffer.allocUnsafe(512*1024);
+    return path=>{
+        if (!cache.has(path)) {
+            if (!lstatSync(path).isFile()) throw Error("Expected a regular file "+path);
+            cache.set(path,hashFile(path,buffer));
+        }
+        return cache.get(path);
+    };
+}
+
+export async function schedule(rows,jobs,run,stopped=()=>false) {
+    if (!Number.isSafeInteger(jobs) || jobs<1) throw Error("Expected a positive number of jobs");
+    let next=0;
+    const worker=async()=>{
+        while (next<rows.length && !stopped()) await run(rows[next++]);
+    };
+    // Preserve other in-flight reports even on an infrastructure exception.
+    const settled=await Promise.allSettled(Array.from({length:Math.min(jobs,rows.length)},worker));
+    const failed=settled.find(r=>r.status==="rejected");
+    if (failed) throw failed.reason;
+    return next;
+}

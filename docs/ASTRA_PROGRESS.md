@@ -6,6 +6,10 @@ The locked 26.3 corpus has 500 targets and 517 verified archives. All 500 passed
 
 Direct and fiber JDK 25 checks each matched 4,426 of 4,427 cases with the documented Unicode character name deviation. Both runs used the game class pack and all library suites. The patch, JVM translator, WebGPU, SIMD and standalone engine runtime checks passed. Native shader baking compiled all 219 pipelines.
 
+## Parallel pack verification
+
+`run_packs.mjs` runs bounded parallel Chromium sessions on a frozen driver and distribution. See [the batch instructions](../scripts/mod_engine/GAMEPLAY.md#run-and-review-packs-in-parallel). The content plan groups 57 distinct targets into four packs with shared world setup. The evidence collector rechecked 35 files from the industry run, including four profiles. It generated no target verdicts. Treat every new run as unreviewed until its actual interactions and visual results have been assessed.
+
 ## Reproduce the report
 
 Run from the repository root after restoring the locked corpus as described in [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md).

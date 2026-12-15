@@ -29,6 +29,23 @@ run_pack config malilib,cherished-worlds,betterdays
 node scripts/mod_engine/check_corpus.mjs --live --interact --gameplay-first --jobs 1 --settle 5 --url "$url" --out build/live-1 --build local-1
 ```
 
+## Run and review packs in parallel
+
+The content plan exercises 57 distinct targets in four packs. Build the world probe below as `build/world-probe-1.8.jar` and point the local server at the exact directory passed to `--site`. First check every input without launching Chromium.
+
+```sh
+node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix trial-01 \
+  --plan scripts/mod_engine/cases/content.json --plan-only
+node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix trial-01 \
+  --plan scripts/mod_engine/cases/content.json --jobs 2
+```
+
+Each slot runs one fresh browser profile at a time. Adjust `--jobs` to local CPU and RAM. A single slot is the default. Divide pack indices between hosts with `--shard 1/2` and `--shard 2/2` using the same build and distinct output directories. A `--stop-file PATH` lets in-flight checks finish before the queue stops. When possible, stop this way so the batch can validate inputs again and save completion markers.
+
+The runner freezes the driver files, checks each distinct dependency once per validation phase and compares the served page, release file, translator, bridge and modded module with the staged files. It hashes the whole site before and after running. Each isolated driver verifies the archives it gives to Chromium. Use `--resume` only to reuse completed, unchanged runs. It rechecks the driver, game, cases, JARs, browser, flags and saved evidence, including failures. Use a new prefix for a retest or any change.
+
+In each `build/pack-PREFIX-NAME` directory inspect `observations.json`, the original log, screenshots and method samples. `review` means the pack awaits human review. Even a clean run earns zero automatic credit. The draft `review-input.json` records hashes and leaves target decisions empty. Complete it per feature using the review rules below, retain the raw evidence locally, and validate with `campaign.mjs --verify-evidence`. Never promote a dependency just because its consumer worked.
+
 ## Feature checks
 
 Use `--migrations FILE` after installing a mod with saved-data upgrades. The driver tests the installed client fixer after world entry. Each row supplies an input ID, an exact expected ID and source and target data versions. Include a control before the version boundary. The item path uses a fresh NBT stack. The structure path uses a single-state palette through the native updater. Neither edits the world. Keep the actual in-world feature checks for each mod.

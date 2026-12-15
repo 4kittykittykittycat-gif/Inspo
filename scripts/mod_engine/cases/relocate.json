@@ -1,0 +1,11 @@
+[
+  {
+    "block": "ecologics:azalea_slab",
+    "vehicle": "sit:entity_sit"
+  },
+  {
+    "block": "minecraft:barrel",
+    "item": "minecraft:amethyst_shard",
+    "count": 7
+  }
+]

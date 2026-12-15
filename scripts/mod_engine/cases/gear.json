@@ -1,0 +1,46 @@
+[
+  {
+    "grid": [
+      "farmersdelight:cabbage_crate"
+    ],
+    "output": "farmersdelight:cabbage",
+    "count": 9,
+    "eat": false
+  },
+  {
+    "grid": [
+      "farmersdelight:cooked_rice",
+      "farmersdelight:cooked_rice",
+      "farmersdelight:cooked_rice",
+      "ubesdelight:leaf_feast"
+    ],
+    "output": "ubesdelight:leaf_feast_cooked_rice_half",
+    "count": 1,
+    "eat": false
+  },
+  {
+    "grid": [
+      "ubesdelight:ube",
+      "minecraft:wheat",
+      "minecraft:wheat"
+    ],
+    "output": "ubesdelight:cookie_ube",
+    "count": 8,
+    "eat": false
+  },
+  {
+    "grid": [
+      "minecraft:bone",
+      "minecraft:bone",
+      "minecraft:bone",
+      "minecraft:bone",
+      null,
+      "minecraft:bone"
+    ],
+    "output": "immersive_armors:bone_helmet",
+    "count": 1,
+    "eat": false,
+    "table": true,
+    "place": false
+  }
+]
