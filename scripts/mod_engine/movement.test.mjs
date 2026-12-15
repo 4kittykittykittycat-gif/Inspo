@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {atStop,jumpPeak,traceJump,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
+import {atStop,jumpPeak,recordJump,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
 import {inspectActions} from "./action_evidence.mjs";
 
 const platform=[-3,220,10];
@@ -30,24 +30,62 @@ test("jump proof requires a normal baseline and a high crossing, not only a land
     }
 });
 
-test("the page records the whole arc while key release is in flight",async()=>{
+function jumpDriver(jump) {
+    let callback,timeout,removed=0;
+    const scope={EaglerMods:{onTick(fn){
+        callback=fn;
+        return ()=>{removed++; callback=null;};
+    }},setTimeout(fn){timeout=fn;return 1;},clearTimeout(){timeout=null;}};
+    const driver={
+        ev:expression=>runInNewContext(expression,scope),
+        chord:async(keys,action,settle)=>{
+            assert.deepEqual(keys,["Space"]);
+            assert.equal(settle,false);
+            assert.ok(callback);
+            jump((state,tick)=>callback(state,tick),()=>timeout());
+            await action();
+        }
+    };
+    return {driver,clean:()=>{
+        assert.equal(callback,null);
+        assert.equal(timeout,null);
+        assert.equal(removed,1);
+        assert.equal(driver.ev("typeof globalThis[Symbol.for('webcraft.probe.jump')]"),"undefined");
+    }};
+}
+
+test("a single slow frame can include every tick of a jump and the landing",async()=>{
     for (const cross of [false,true]) {
-        const start={x:-2.5,y:220,z:10.5,ground:true};
         const path=trace(cross);
-        const frames=[start,start,...path,start];
-        let now=0;
-        const observed=await runInNewContext("("+traceJump+")(220)",{
-            performance:{now:()=>now},
-            requestAnimationFrame:cb=>cb(now+=50),
-            EaglerMods:{getState:()=>{
-                const {ground:onGround,...p}=frames.shift();
-                return {player:{...p,onGround}};
-            }}
+        const {driver,clean}=jumpDriver(sample=>{
+            const player={x:-2.5,y:220,z:10.5,onGround:true};
+            sample({player},9);
+            for (const [i,{ground:onGround,...p}] of path.entries()) {
+                Object.assign(player,p,{onGround});
+                sample({player},10+i);
+            }
         });
-        assert.deepEqual(JSON.parse(JSON.stringify(observed)),path);
-        assert.equal(frames.length,1);
+        const observed=await recordJump(driver,220);
+        clean();
+        assert.deepEqual(JSON.parse(JSON.stringify(observed)),path.map((p,i)=>({...p,tick:i+10})));
         assert.ok(jumpPeak(observed,platform,cross));
+        observed[1].tick++;
+        assert.equal(jumpPeak(observed,platform,cross),undefined);
     }
+});
+
+test("missing takeoff, failed input and a stalled jump all detach the observer",async()=>{
+    for (const jump of [(_,expire)=>expire(),()=>{throw Error("key failure");}]) {
+        const {driver,clean}=jumpDriver(jump);
+        await assert.rejects(recordJump(driver,220),/Missing jump takeoff|key failure/);
+        clean();
+    }
+    const {driver,clean}=jumpDriver((sample,expire)=>{
+        sample({player:{x:-2.5,y:220.4,z:10.7,onGround:false}},2);
+        expire();
+    });
+    assert.equal(jumpPeak(await recordJump(driver,220),platform,false),undefined);
+    clean();
 });
 
 function sample() {

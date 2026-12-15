@@ -36,7 +36,7 @@ export function stopCondition([x,y,z],dz) {
     return "entity @s[gamemode=survival,x="+(x+.5)+",y="+y+",z="+(z+dz)+",distance=..0.14]";
 }
 
-// Frame samples are independent of tick rate. A jump needs a real ascent,
+// A jump needs a real ascent,
 // a measured peak and a landing. The fence trial also needs a crossing
 // above the 1.5-block collision shape.
 export function jumpPeak(path,[x,y,z],cross) {
@@ -45,6 +45,9 @@ export function jumpPeak(path,[x,y,z],cross) {
     for (const [i,p] of path.entries()) {
         if (!p || ![p.x,p.y,p.z].every(Number.isFinite) || Math.abs(p.x-x-.5)>.1 ||
             p.z-z<last-.08 || p.z-z>5.82 || p.y<y-.05 || p.y>y+2.5 || typeof p.ground!=="boolean") return;
+        // Pre-tick recordings contain frame samples without a tick field.
+        if (("tick" in p || "tick" in path[0]) && (!Number.isSafeInteger(p.tick) ||
+            p.tick!==path[0].tick+i)) return;
         last=p.z-z;
         if (i===0 && (p.ground || p.y<=y+.1)) return;
         if (p.ground && p.y<y+.05 && i!==path.length-1) return;
@@ -57,23 +60,48 @@ export function jumpPeak(path,[x,y,z],cross) {
     return peak;
 }
 
-// Arm the observer before keydown. Keep sampling through takeoff and keyup
-// even when the browser driver takes several frames to return a response.
-export async function traceJump(base) {
+// A slow frame can contain several entire client ticks. Subscribe before
+// keydown and copy the live player values immediately (the object is reused).
+export function traceJump(base) {
     const path=[];
-    let deadline=performance.now()+10000;
-    while (path.length<513 && performance.now()<deadline) {
-        await new Promise(resolve=>requestAnimationFrame(resolve));
-        const p=EaglerMods.getState().player;
-        if (!p) break;
-        if (!path.length) {
-            if (p.onGround || p.y<=base+.1) continue;
-            deadline=performance.now()+16000;
-        }
-        path.push({x:p.x,y:p.y,z:p.z,ground:p.onGround});
-        if (p.onGround && Math.abs(p.y-base)<.05) break;
+    let started,ended,closed=false;
+    const takeoff=new Promise(resolve=>{started=resolve;});
+    const complete=new Promise(resolve=>{ended=resolve;});
+    let timer=setTimeout(stop,10000);
+    function stop() {
+        if (closed) return;
+        closed=true;
+        clearTimeout(timer);
+        unsubscribe();
+        started(false);
+        ended(path);
     }
-    return path;
+    const unsubscribe=EaglerMods.onTick((state,tick)=>{
+        const p=state.player;
+        if (!p) return stop();
+        if (!path.length) {
+            if (p.onGround || p.y<=base+.1) return;
+            started(true);
+            clearTimeout(timer);
+            timer=setTimeout(stop,16000);
+        }
+        path.push({tick,x:p.x,y:p.y,z:p.z,ground:p.onGround});
+        if (path.length>=513 || p.onGround && Math.abs(p.y-base)<.05) stop();
+    });
+    return {takeoff,complete,stop};
+}
+
+export async function recordJump({ev,chord},base) {
+    const slot='globalThis[Symbol.for("webcraft.probe.jump")]';
+    await ev("void ("+slot+"=("+traceJump+")("+base+"))");
+    try {
+        await chord(["Space"],async()=>{
+            if (!await ev(slot+".takeoff",12000)) throw Error("Missing jump takeoff");
+        },false);
+        return await ev(slot+".complete",18000);
+    } finally {
+        await ev(slot+"?.stop(); delete "+slot);
+    }
 }
 
 export function movementStops(spec) {
@@ -147,14 +175,7 @@ export async function exerciseMotion(driver,spec,report) {
             report.jumps.push(j);
             await chord(["W"],async()=>{
                 if (cross) await ahead("fence-blocked");
-                const recording=ev("("+traceJump+")("+y+")",30000)
-                    .then(path=>({path}),error=>({error}));
-                await chord(["Space"],async()=>{
-                    await waitEv("(p=>p&&!p.ground&&p.y>"+(y+.1)+")("+current+")",10000,"jump takeoff");
-                },false);
-                const result=await recording;
-                if (result.error) throw result.error;
-                j.path=result.path;
+                j.path=await recordJump(driver,y);
                 j.peak=jumpPeak(j.path,report.platform,cross);
                 if (!j.peak) throw Error("Missing "+name+" jump arc");
                 await ahead(name+"-landed");
