@@ -44971,6 +44971,20 @@ lzStatics.R["iterate(Ljava/lang/Object;Ljava/util/function/Predicate;Ljava/util/
 lzStatics.R["generate(Ljava/util/function/Supplier;)Ljava/util/stream/Stream;"]=function(s){req(s);return lazyStream("R",()=>callF(s,_SUP_,"get",_DO,_EA));};
 for(const k of["I","J","D"]){
 const K=KM[k],T=K.desc,S=SD[k];
+// Primitive builders own the buffer until build(), then transfer it once.
+// An empty stream is valid. Never return null for an empty builder.
+const B=ST[k]+"$Builder",bd="L"+B+";",consumer=_JUF+K.pfx+"Consumer",accept="("+T+")V";
+const buffer=b=>{if(!b._buf)throw _mEx(_JL+"IllegalStateException",null);return b._buf;};
+lzStatics[k]["builder()"+bd]=()=>({__cls:B,_buf:[]});
+_reg(B,{interfaces:[consumer],methods:{
+["accept"+accept](x){buffer(this).push(K.co(x));},
+["add("+T+")"+bd](x){
+if(this.__cls===B)buffer(this).push(K.co(x));
+else _ii(this,consumer,"accept",accept,[x]);
+return this;},
+["build()"+S](){
+const a=buffer(this);this._buf=null;
+return mkStreamObj(k,{_nums:a,_items:a,_arr:a});}}});
 const uop=_JUF+K.pfx+"UnaryOperator",un="applyAs"+K.pfx,ud="("+T+")"+T;
 lzStatics[k]["iterate("+T+"L"+uop+";)"+S]=function(seed,f){req(f);let started=false,cur=K.co(seed);return lazyStream(k,()=>{if(!started){started=true;return cur;}cur=K.co(callF(f,uop,un,ud,[cur]));return cur;});};
 lzStatics[k]["iterate("+T+"L"+_JUF+K.pfx+"Predicate;L"+uop+";)"+S]=function(seed,p,f){req(p);req(f);let started=false,done=false,cur=K.co(seed);return lazyStream(k,()=>{if(done)return LZ_END;if(started)cur=K.co(callF(f,uop,un,ud,[cur]));started=true;if(!callF(p,_JUF+K.pfx+"Predicate","test","("+T+")Z",[cur])){done=true;return LZ_END;}return cur;});};

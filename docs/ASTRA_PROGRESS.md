@@ -1197,6 +1197,14 @@ The shared save driver reserves separate working heights, checks inputs and rest
 
 Local-233 Study completed nine crafts, two placement and removal cycles and an armor reload on site 57. The launcher no longer left an unresolved server handler. The four equipped pieces restored ten armor. The twelve-target review confirms the shared Fabric API and leaves eleven partial, including spell effects and jewelry bonuses still to test. The site stays at 33 distinct verified targets.
 
+## Primitive stream builders and Seasons on 26.3.3-beta.20
+
+Site 58 has SHA-256 `388fe74d6176d3a3f5f3b00267e201b4ab07a937e5209e917739965bf5e171e5`. It uses the same linked Wasm and class packs as site 57. The translator now implements the three primitive stream builders, including consumer calls, exact signed long values, empty streams and single-use ownership of the buffer. Four locked target graphs referenced these builders. Python gzip at level 9 increased from 1,075,619 to 1,075,899 bytes. Shared game code was unchanged.
+
+Local-239 Seasons verified eight targets on site 58. The summer sensor changed from 0 to 6 to 0 through autumn, summer and winter. The lamp and HUD followed. Three disconnects and reloads preserved the summer output, a snow-covered slab and a naturally snowed column under intact leaves. Both sides confirmed all six blocks at the same coordinates before and after the last save. No chunk errors, runtime errors or missing resources appeared.
+
+The direct and fiber comparisons can share one compilation and one fresh JVM reference using `--both`. They have independent translated runtimes. Repeated labels previously overwrote four rows. Each occurrence is now compared and both executions matched **4,458 of 4,458** with strict checking. The earlier 4,444 figure counted unique labels before ten new builder tests. Patch composition, world mods, JVM, SIMD, WebGPU, class packs, runtime and Node checks passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

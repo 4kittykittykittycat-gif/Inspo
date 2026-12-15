@@ -33,9 +33,10 @@ node scripts/mod_engine/probe/check_compiler.mjs --pack build/site/engine/mixin-
 node scripts/mod_engine/probe/check_names.mjs --pack build/site/engine/engine-classes.wcp.gz
 node scripts/mod_engine/probe/check_collections.mjs
 node scripts/mod_engine/probe/check_options.mjs --site build/site --libraries "$GAME_LIBS"
-node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engine-classes.wcp.gz
-node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engine-classes.wcp.gz --fiber
+node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engine-classes.wcp.gz --both
 ```
+
+`--both` compiles the suites and runs the JVM reference once. The direct and fiber executions use separate VM contexts with fresh copies of the class pack. Each occurrence of a repeated result label must match. A timeout or a missing fiber completion marker fails the command. Omit `--both` for a direct run or replace it with `--fiber` for the interpreter. Set `MOD_HARNESS_JS_DIR=build/site` to exercise the staged translator and bridge.
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 

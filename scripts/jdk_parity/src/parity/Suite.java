@@ -381,6 +381,37 @@ public final class Suite {
 			p("st.summingDouble", words.stream().collect(Collectors.summingDouble(w -> w.length() / 2.0)));
 			p("st.unmodifiable", Stream.of(1, 2).toList().getClass().getSimpleName().isEmpty());
 		});
+		c("longBuilder", () -> {
+			LongStream.Builder b = LongStream.builder();
+			LongConsumer sink = b;
+			sink.accept(Long.MIN_VALUE);
+			p("st.lb.same", b.add(0).add(9007199254740993L).add(Long.MAX_VALUE) == b);
+			LongStream stream = b.build();
+			try { b.add(42); p("st.lb.add", "accepted"); }
+			catch (IllegalStateException expected) { p("st.lb.add", "closed"); }
+			p("st.lb.array", Arrays.toString(stream.toArray()));
+			try { b.build(); p("st.lb.build", "reused"); }
+			catch (IllegalStateException expected) { p("st.lb.build", "closed"); }
+			p("st.lb.empty", LongStream.builder().build().count());
+		});
+		c("intBuilder", () -> {
+			IntStream.Builder b = IntStream.builder().add(1).add(-2);
+			IntConsumer sink = b;
+			sink.accept(Integer.MAX_VALUE);
+			p("st.ib.boxed", b.build().filter(n -> n > 0).boxed().toList());
+			try { sink.accept(42); p("st.ib.accept", "accepted"); }
+			catch (IllegalStateException expected) { p("st.ib.accept", "closed"); }
+			p("st.ib.one", IntStream.builder().add(5).build().sum());
+		});
+		c("doubleBuilder", () -> {
+			DoubleStream.Builder b = DoubleStream.builder();
+			DoubleConsumer sink = b;
+			sink.accept(-0.0);
+			double[] data = b.add(0.25).add(Double.NaN).add(Double.POSITIVE_INFINITY).build().toArray();
+			p("st.db.array", Arrays.toString(data));
+			try { b.build(); p("st.db.build", "reused"); }
+			catch (IllegalStateException expected) { p("st.db.build", "closed"); }
+		});
 		c("optional", () -> {
 			Optional<String> o = Optional.of("val"), e = Optional.empty();
 			p("opt", o.map(String::length).orElse(0) + " " + e.map(String::length).orElse(0) + " " + o.filter(s -> s.startsWith("x")).isPresent()
