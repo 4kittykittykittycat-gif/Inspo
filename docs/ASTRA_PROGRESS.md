@@ -1283,6 +1283,12 @@ A worker running generation code and a forest screenshot could not identify a ci
 
 Local-245 farm lost the middle row of wheat exactly where the earlier animal pen ended. Both client and server reported air in all three cells. Use y=300 above the save platforms for harvest trials, with the same nine-cell checks, crop ages and inventory requirements. Neither run earned new credit. All 405 mod engine tests passed.
 
+## December 15 — Stream verification and give one failure hint per job
+
+The batch runner rechecks the five loopback responses concurrently, hashing each complete HTTP 200 body as it arrives. It still hashes all 5,146 staged files on disk for site 61 and verifies the HTTP bytes before play, after every pack and again at completion. Redirects, changed final chunks, partial responses and truncated downloads fail. On Node 24 I alternated three old and three new processes (old, new, new, old, old, new), each checking site 61 three times during concurrent browser and build work. Median elapsed time for those three HTTP passes went from 3,730 to 1,857 ms, process CPU time from 1,692 to 789 ms and incremental peak RSS from 277,740 to 84,768 KiB. Those figures apply to HTTP checks alone. Each failed pack can now print its first problem in 132 characters with its flags, including on a rechecked resume.
+
+Local-245 experience stopped on a batch reader that accepted blocks and held items but rejected selectors. The reader now handles all five XP phases with bounded selectors and rejects appended commands. Local-241 valley found both villages and the peaks. The downhill edge of its overview still showed a gap after six retries. Keep the entire default vertical field of view facing uphill and check the sightline before taking the first frame. The pitch tests cover 120 orientations. No frame thresholds or review requirements changed. All 409 tests passed. Six queued packs with 35 distinct targets passed input checks. No new gameplay credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

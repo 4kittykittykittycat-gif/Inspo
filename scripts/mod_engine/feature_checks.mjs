@@ -36,7 +36,9 @@ export function trackReplies(log,waitLog) {
 // independent reads with no other commands or game input in flight.
 export async function queryGroup({send,log,waitLog},conditions,timeout) {
     if (!Array.isArray(conditions) || !conditions.length || conditions.length>9 ||
-            !conditions.every(c=>typeof c==="string" && /^(block|items entity @s) [^\r\n]+$/.test(c) && c.length<=244))
+            !conditions.every(c=>typeof c==="string" && c.length<=244 && (
+                /^(block|items entity @s) [^\r\n]+$/.test(c) ||
+                /^entity @[es]\[[\w.+,:={}"-]+\]$/.test(c))))
         throw Error("Invalid server query group");
     const until=Date.now()+timeout;
     let mark=log.length;

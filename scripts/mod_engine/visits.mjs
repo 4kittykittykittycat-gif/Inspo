@@ -293,10 +293,13 @@ export function hillsideCameras([x,y,z],height,columns) {
         south+=dz*d;
     }
     if (drop<12 || Math.hypot(east,south)<24) return [];
-    const scale=4/Math.hypot(east,south);
-    const dx=Math.round(east*scale),dz=Math.round(south*scale);
-    const yaw=Math.atan2(-dx,dz)*180/Math.PI;
-    return [10,8].map(rise=>{
+    // The default vertical field of view extends 35 degrees below the
+    // central ray. Keep the bottom of the frame facing uphill as well.
+    // A steeper angle looks back over the drop and beyond loaded terrain.
+    return [[6,6],[8,7]].map(([rise,back])=>{
+        const scale=back/Math.hypot(east,south);
+        const dx=Math.round(east*scale),dz=Math.round(south*scale);
+        const yaw=Math.atan2(-dx,dz)*180/Math.PI;
         const feet=[x-dx,y+rise,z-dz];
         const pitch=Math.atan2(rise+0.62,Math.hypot(dx,dz))*180/Math.PI;
         const checks=[feet,[feet[0],feet[1]+2,feet[2]]];

@@ -6,6 +6,22 @@ import {cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,ra
 
 const w=256,h=128;
 
+test("both edges of a cliff survey face uphill for every compass direction",()=>{
+    for (let degrees=0;degrees<360;degrees+=3) {
+        const angle=degrees*Math.PI/180,columns=[];
+        for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++)
+            columns.push({cx:dx,cz:dz,at:[8+16*dx,
+                Math.round(90+16*(Math.cos(angle)*dx+Math.sin(angle)*dz)),8+16*dz]});
+        const options=hillsideCameras([8,90,8],90,columns);
+        assert.equal(options.length,2);
+        for (const {pitch,yaw,checks} of options) {
+            assert.ok(pitch>35 && pitch+35<90);
+            assert.ok(Math.sin(angle-yaw*Math.PI/180)>.98);
+            assert.deepEqual(checks.at(-1),[8,91,8]);
+        }
+    }
+});
+
 test("a cliff view faces the observed block from downhill and requires an open sightline",()=>{
     const target=[2280,123,-1256],p=[95,102,95,114,123,110,129,127,119];
     const columns=p.map((y,i)=>({cx:141+Math.floor(i/3),cz:-80+i%3,at:[0,y,0]}));

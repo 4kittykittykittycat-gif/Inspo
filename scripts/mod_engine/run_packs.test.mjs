@@ -1,13 +1,46 @@
 import test from "node:test";
+import {createServer} from "node:http";
 import assert from "node:assert/strict";
 import {existsSync,mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,readdirSync} from "node:fs";
 import {join} from "node:path";
 import {cachedHash,digest,resolvePack,schedule,selectPacks,versionConflicts} from "./batch_plan.mjs";
 import {checkIdentity,makePacket} from "./collect_case.mjs";
 import {costReport} from "./profile_report.mjs";
-import {executePack,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
+import {checkServer,executePack,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
 import {distribution} from "./evidence.mjs";
 import {includeAttempts,readAttempt} from "./attempts.mjs";
+
+test("local verification checks every response again, including late chunks",async t=>{
+    const files=["index.html","webcraft-version.json","minecraft-web-jvm-translator.js",
+        "minecraft-web-jvm-bridge.js","wasm-gc/classes263m.wasm"];
+    const site={root:"build/test"},hits=new Map(),a=Buffer.alloc(128*1024,63);
+    const hashes=new Map(files.map(f=>[site.root+"/"+f,digest(Buffer.concat([a,Buffer.from(f)]))]));
+    let fault;
+    const server=createServer((req,res)=>{
+        const name=req.url.slice(1);
+        hits.set(name,(hits.get(name)??0)+1);
+        if (req.headers["accept-encoding"]!=="identity") return res.writeHead(400).end();
+        const mode=name===files.at(-1)?fault:null;
+        if (mode==="redirect") return res.writeHead(302,{Location:"/unexpected"}).end();
+        if (mode==="status") res.statusCode=206;
+        if (mode==="truncated") {
+            res.setHeader("Content-Length",a.length+name.length+1);
+            res.setHeader("Connection","close");
+        }
+        res.write(a);
+        setImmediate(()=>res.end(mode==="different"?name.slice(0,-1)+"x":name));
+    });
+    await new Promise((resolve,reject)=>server.once("error",reject).listen(0,"127.0.0.1",resolve));
+    t.after(()=>{server.close();server.closeAllConnections();});
+    const url="http://127.0.0.1:"+server.address().port+"/?webgl";
+    await checkServer(url,site,hashes);
+    for (fault of ["different","redirect","status","truncated"])
+        await assert.rejects(checkServer(url,site,hashes),/different site bytes|aborted|reset/i);
+    assert.equal(hits.size,5);
+    for (const file of files) assert.equal(hits.get(file),5);
+    for (const bad of ["https://localhost/","http://example.com/",url+"#bad"])
+        await assert.rejects(checkServer(bad,site,hashes),/local site/);
+});
 
 const pack={name:"a",slugs:["one","two"],options:{display:true}};
 const siteUrl="http://127.0.0.1:8264/?webgl";
@@ -245,6 +278,18 @@ test("world creation profiles must be complete and a loop abort cannot be retrie
     report.createProfile.samples++;
     write();
     assert.throws(collect,/Mismatched recording/);
+});
+
+test("a failed batch summarizes the checked report in one bounded line even on resume",async t=>{
+    const {context,job,write,report}=setup(t);
+    const result=await executePack(job,"key",context,async()=>{
+        write("",{...report,error:"failed\n\tcondition\x1b[31m "+"x".repeat(500)});
+        return 1;
+    });
+    assert.equal(result.status,"failed");
+    assert.match(result.first,/^failed condition \[31m x+$/);
+    assert.equal(result.first.length,132);
+    assert.equal(resumePack(job,"key",context.hashes).first,result.first);
 });
 
 test("incomplete traces or registry disagreement prevent clean review packets",async t=>{

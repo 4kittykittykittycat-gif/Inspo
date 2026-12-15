@@ -1,6 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
 import {checkFeatures,FeatureFailure,executeCondition,ServerReplyError,queryGroup} from "./feature_checks.mjs";
+
+test("a batch can read bounded selectors but cannot append another command",async()=>{
+    for (const phase of orbPhases) {
+        const selectors=orbQueries([-8.5,220,16.5],phase);
+        const log=["[CHAT] Test passed. Count: 1"];
+        const lines=await queryGroup({
+            log,send:async commands=>{
+                assert.deepEqual(commands,selectors.map(s=>"/execute if "+s));
+                log.push(...commands.map((_,i)=>!i && selectors.length===2 ?
+                    "[CHAT] Test failed" : "[CHAT] Test passed. Count: 1"));
+            },
+            waitLog:async (pattern,timeout,condition,mark)=>mark
+        },selectors,5000);
+        assert.ok(orbReplies(lines,phase));
+    }
+    for (const c of ["entity @e","entity @e[]","entity @s[x=1] run say unexpected",
+        "entity @e[x=1]\n/say unexpected","entity @s[x=1] if entity @s[y=1]","entity @s["+"x".repeat(244)+"]"])
+        await assert.rejects(queryGroup({},[c],100),/Invalid/);
+});
 
 test("pipelined server checks require a fresh reply for each command",async()=>{
     const pass="[CHAT] Test passed. Count: 1",fail="[CHAT] Test failed";

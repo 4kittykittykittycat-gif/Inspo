@@ -111,7 +111,7 @@ export function makePacket(expected,site,corpus,hashes) {
         error:report.error,profiles,loaders,registries:report.finalRegistryCheck?.registries,
         warnings:report.warnSamples,missingResources:evidence.missingResources,
         shots,interactions:report.interactions};
-    return {packet,observations};
+    return {packet,observations,report};
 }
 
 export function checkFiles(files,hashes) {

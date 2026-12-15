@@ -94,6 +94,8 @@ For merchant tests, combine `--world-probe` with `--wait-ticking` to require a f
 
 ### Console output during live checks
 
+Each failed batch line includes the first available error, limited to one line of 132 characters. A resumed check derives it from the report after verifying the saved files. The line keeps the failure flags even when no message is available.
+
 The pack runner uses `live_check.mjs --brief` to write one short line in `driver.log`. It includes phase durations, observed action counts, error counts and the first failure. These counts include started actions that later failed. A clean run is eligible for review only. Direct calls to `live_check.mjs` without that switch retain the full console output. The driver always saves the complete report, page and worker log, screenshots and requested CPU profiles.
 
 ### Read a compact action report

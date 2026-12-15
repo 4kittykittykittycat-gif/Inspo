@@ -3,12 +3,15 @@
 import {closeSync,existsSync,lstatSync,mkdirSync,mkdtempSync,openSync,readFileSync,
     renameSync,rmSync,writeFileSync} from "node:fs";
 import {spawn,execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
+import {get} from "node:http";
 import {fileURLToPath} from "node:url";
 import {join,dirname,relative} from "node:path";
 import {parseArgs,isDeepStrictEqual} from "node:util";
 import {distribution,evidencePath,hashFile} from "./evidence.mjs";
 import {cachedHash,digest,resolvePack,schedule,selectPacks,versionConflicts} from "./batch_plan.mjs";
 import {makePacket,checkIdentity,checkFiles} from "./collect_case.mjs";
+import {liveBrief} from "./live_log.mjs";
 
 const root="scripts/mod_engine";
 const read=path=>JSON.parse(readFileSync(path));
@@ -60,13 +63,27 @@ export async function checkServer(url,site,hashes) {
     if (origin.protocol!=="http:" || !["127.0.0.1","localhost","[::1]"].includes(origin.hostname) ||
         origin.username || origin.password || origin.hash || !origin.pathname.endsWith("/"))
         throw Error("Serve a local site root over HTTP");
-    for (const file of ["index.html","webcraft-version.json","minecraft-web-jvm-translator.js",
-            "minecraft-web-jvm-bridge.js","wasm-gc/classes263m.wasm"]) {
-        const response=await fetch(new URL(file,url),{redirect:"error",signal:AbortSignal.timeout(90000),
-            headers:{"Accept-Encoding":"identity"}});
-        if (response.status!==200 || digest(new Uint8Array(await response.arrayBuffer()))!==hashes.get(site.root+"/"+file))
-            throw Error("Serving different site bytes for "+file);
-    }
+    const files=["index.html","webcraft-version.json","minecraft-web-jvm-translator.js",
+        "minecraft-web-jvm-bridge.js","wasm-gc/classes263m.wasm"];
+    // Stream all five resources from the local server. Keep only the
+    // current chunks, including on the full post-run recheck.
+    const results=await Promise.allSettled(files.map(file=>new Promise((resolve,reject)=>{
+        // http.get never follows a redirect. Hash the delivered bytes
+        // directly, without converting the engine into an ArrayBuffer.
+        const options={headers:{"Accept-Encoding":"identity"},signal:AbortSignal.timeout(90000)};
+        get(new URL(file,origin),options,response=>{
+            const hash=createHash("sha256");
+            response.on("error",reject);
+            response.on("data",chunk=>hash.update(chunk));
+            response.on("end",()=>{
+                if (!response.complete || response.statusCode!==200 ||
+                        hash.digest("hex")!==hashes.get(site.root+"/"+file))
+                    reject(Error("Serving different site bytes for "+file));
+                else resolve();
+            });
+        }).on("error",reject);
+    })));
+    for (const result of results) if (result.status==="rejected") throw result.reason;
 }
 
 export function resumePack(job,key,hashes) {
@@ -94,8 +111,17 @@ export function resumePack(job,key,hashes) {
     if (packet.build!==job.build || !packet.files[base+".json"] || !packet.files[base+".log"])
         throw Error("Incomplete pack evidence "+job.build);
     checkFiles(packet.files,hashes);
-    checkIdentity(read(base+".json"),job);
-    return {...saved,reused:true};
+    const report=read(base+".json");
+    checkIdentity(report,job);
+    return {...saved,reused:true,first:failureHint(saved.status,report)};
+}
+
+// Only print a short hint after the evidence checks. Never trust a
+// previous console summary on resume or use it to decide a verdict.
+function failureHint(status,report) {
+    if (status!=="failed") return;
+    const {first}=liveBrief(report);
+    return first?.replace(/[\p{C}\s]+/gu," ").trim().slice(0,132) || undefined;
 }
 
 // An interrupted pack has no completion marker. Preserve it verbatim for
@@ -128,7 +154,7 @@ export async function executePack(job,key,context,run=play) {
     mkdirSync(job.out);
     store(job.out+"/batch-input.json",{job,key,conditions:context.conditions});
     const code=await run(job,directory);
-    const {packet,observations}=makePacket(job,site,corpus,hashes);
+    const {packet,observations,report}=makePacket(job,site,corpus,hashes);
     if (code!==0) observations.flags.push("driver");
     const status=observations.flags.length ? "failed" : "review";
     store(job.out+"/review-input.json",packet);
@@ -143,7 +169,7 @@ export async function executePack(job,key,context,run=play) {
     // Validate this job before atomically publishing its own marker.
     await context.verify(job);
     store(job.out+"/batch-result.json",result);
-    return result;
+    return {...result,first:failureHint(status,report)};
 }
 
 async function main() {
@@ -213,7 +239,8 @@ async function main() {
             console.log("Starting",job.build,job.slugs.length,"targets");
             const result=source.get(job).label===prior ? resumePack(job,key,hashes) : await executePack(job,key,context);
             results.push(result);
-            console.log(result.build,result.status,result.ms,"ms",result.reused?"rechecked":"new",result.flags.join(", "));
+            console.log(result.build,result.status,result.ms,"ms",result.reused?"rechecked":"new",
+                [result.flags.join(", "),result.first].filter(Boolean).join(" | "));
         },stop);
         await verify(packs);
         const elapsedMs=Date.now()-start;
