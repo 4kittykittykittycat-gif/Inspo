@@ -882,6 +882,14 @@ Site 50 contains 5,146 files with digest `c160470f7e3616051959ee571ca7bb06f89df2
 
 The shared edits also include SDLBrowser, WebSaves, the boot declarations in make_offline.py and release metadata. A pending pointer lock grant after an inventory opens now releases the pointer without another Escape. The tool run opened the inventory, used two crafting grids and moved both items through real slots. Whole root data and piece keys go through one path decoder when restoring. The database open and initial deadline share cancellation. The root file round trip and five event queue tests passed. A temporary integration tree with 6de5024 retained the lazy region reader, progress deadline and additional asset fields. The same five tests passed on that tree. No branch was merged.
 
+## Homestead on site 50
+
+[Local-179 Homestead](../scripts/mod_engine/reviews/homestead-local-179.json) completed in 833 seconds alongside two other browsers. All seven targets passed review of 51 evidence files. The current site audit covers all 500 targets and verifies nine, leaving 486 to reach 495. The 75 on site 34 remain a separate historical result.
+
+Crafting and placing a coffee table, unpacking a cabbage crate and crafting and eating a hamburger exercised the furniture, food and tooltip paths. Food rose from 5 to 13 and saturation reached 12.8. The drawer restored three emeralds, the network restored seven shards and the cabinet restored three lapis after separate disconnects. Each withdrawal conserved its inventory. At the remote cabinet both wheel directions moved one lapis through slot 61 without changing the flint count. The cabinet then broke. Keep the particle warnings for five cable models and a drawer hopper open. Those models were outside the tested paths.
+
+One independent TerraBlender world entry and basic interaction also passed on site 50. Screening alone earns no verified target. The first configuration run found that the toggle click missed the visible control. It retained no saved value and earned no credit. A new run uses the actual control and checks the nested boolean.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
