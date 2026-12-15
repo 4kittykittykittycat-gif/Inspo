@@ -1721,6 +1721,12 @@ The translator now registers the ModDependency interface and keeps declaration o
 - Strict direct and fiber parity each matched 4,653/4,653. The Fabric parity test file now uses LF like its entrypoint. Composition, WebGPU, SIMD, world, 28 bridge checks, 517 Node tests, class pack, engine runtime, migration, script and version checks passed. The translator self-check timed out in a 15-second subprocess at low priority and passed unchanged at normal priority.
 - Site `build/site-astra-70` has 5,146 files, SHA-256 `419a492ee063993528acb9d92930f180d833dbe4794f53ac7d991839ed2e1e57`. All gameplay counts start fresh for this distribution. Shared release metadata now reads 26.3.3-beta.31. No changes to NEON's rendering, scheduler or world generation paths.
 
+## Shorter sightline for biome surveys
+
+The upper left of the failed Jagged Peaks image in `local-277-valley` contained a contiguous sky region of 6,499 pixels on all nine captures. On steep biome surveys the driver now checks a closer sightline to the same block first. It still probes the full near margin and center ray and fixes the pose before capturing any images. Neither structure camera ordering nor the rejected-frame recovery threshold changed.
+
+All 518 Node tests passed. The new geometry test checks all 360 integer compass angles, both edges of the vertical field of view, the target intersection and the unchanged fallback list. No gameplay credit follows from the geometry test.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

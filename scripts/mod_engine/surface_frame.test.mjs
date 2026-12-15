@@ -74,6 +74,25 @@ test("both edges of a cliff survey face uphill for every compass direction",()=>
     }
 });
 
+test("the close biome survey keeps the confirmed crest centered and both edges uphill",()=>{
+    for (let deg=0;deg<360;++deg) {
+        const a=deg*Math.PI/180,columns=[];
+        for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++)
+            columns.push({cx:dx,cz:dz,at:[8+16*dx,
+                Math.round(90+16*(Math.cos(a)*dx+Math.sin(a)*dz)),8+16*dz]});
+        const focus=[8,90,8],original=hillsideCameras(focus,90,columns);
+        const [view,...rest]=hillsideCameras(focus,90,columns,true);
+        assert.deepEqual(rest,original);
+        const {pitch,yaw,checks,feet:[x,y,z]}=view;
+        assert.ok(pitch>35 && pitch+35<90 && Math.sin(a-yaw*Math.PI/180)>.98);
+        const d=(y+.62-90)/Math.tan(pitch*Math.PI/180);
+        assert.ok(d<5 && y<original[0].feet[1]);
+        assert.ok(Math.abs(x-Math.sin(yaw*Math.PI/180)*d-8)<1e-8);
+        assert.ok(Math.abs(z+Math.cos(yaw*Math.PI/180)*d-8)<1e-8);
+        assert.deepEqual(checks.at(-1),[8,91,8]);
+    }
+});
+
 test("a cliff view faces the observed block from downhill and requires an open sightline",()=>{
     const target=[2280,123,-1256],p=[95,102,95,114,123,110,129,127,119];
     const columns=p.map((y,i)=>({cx:141+Math.floor(i/3),cz:-80+i%3,at:[0,y,0]}));

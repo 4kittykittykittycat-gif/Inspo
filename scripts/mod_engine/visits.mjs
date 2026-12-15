@@ -306,7 +306,7 @@ export function surfaceCameras([x,,z],height,neighbors=[]) {
 // A cliff can put most of a downward view beyond the last rendered
 // section. Estimate the uphill direction from the eight adjacent columns
 // and look back towards the same confirmed surface block from downslope.
-export function hillsideCameras([x,y,z],height,columns) {
+export function hillsideCameras([x,y,z],height,columns,close=false) {
     if (height!==y) return [];
     const cx=x>>4,cz=z>>4;
     let east=0,south=0,drop=0;
@@ -323,8 +323,20 @@ export function hillsideCameras([x,y,z],height,columns) {
     // The default vertical field of view extends 35 degrees below the
     // central ray. Keep the bottom of the frame facing uphill as well.
     // A steeper angle looks back over the drop and beyond loaded terrain.
-    return [[6,6],[8,7]].map(([rise,back])=>{
-        const scale=back/Math.hypot(east,south);
+    // For biome surveys the target is a single surface column. Where
+    // the sides of the ridge fall away, shorten the distance to that
+    // column before taking any frames. Keep both original views available
+    // if the closer line of sight or its margin intersects terrain.
+    const length=Math.hypot(east,south);
+    const views=[[6,6],[8,7]];
+    if (close) {
+        const d=Math.hypot(Math.round(3.6*east/length),Math.round(3.6*south/length));
+        // Integer rounding can turn the 4-block view past the vertical
+        // at the bottom edge. Use the next safe baseline in that case.
+        views.unshift(Math.atan2(4.62,d)*180/Math.PI<55 ? [4,3.6] : [5,4.4]);
+    }
+    return views.map(([rise,back])=>{
+        const scale=back/length;
         const dx=Math.round(east*scale),dz=Math.round(south*scale);
         const yaw=Math.atan2(-dx,dz)*180/Math.PI;
         const feet=[x-dx,y+rise,z-dz];
@@ -487,7 +499,7 @@ async function openCamera(driver,focus,height,visit) {
     const world=surveyWorld(driver.log);
     visit.cameraTerrain=viewPoints(world,focus,visit.dimension);
     const slopes=nearbyColumns(world.chunks,focus,visit.dimension);
-    const uphill=hillsideCameras(focus,height,slopes);
+    const uphill=hillsideCameras(focus,height,slopes,visit.kind==="biome");
     if (uphill.length) visit.slopes=slopes;
     const roof=roofOverview(focus,height,visit.cameraTerrain,visit.comparisons);
     const options=[...uphill,...roof,...surfaceCameras(focus,height,visit.cameraTerrain)];
