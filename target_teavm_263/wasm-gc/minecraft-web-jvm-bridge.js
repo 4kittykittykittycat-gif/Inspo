@@ -7981,7 +7981,11 @@ if(self._jk===0&&pair._key===undefined){
 if(pair[5]===undefined)pair[5]=javaHashCode(rt,k);
 return pair[5];}
 return javaHashCode(rt,k);}
-function mapEnsureIdx(self){
+function mapEnsureIdx(self,mixed){
+// LinkedHashMap has insertion order instead of table segments. When a
+// lookup key supplies equals(), include direct keys in its hash search.
+// A string-only table still has just the direct index.
+if(mixed&&self._idx&&(!self._buckets||!self._buckets.mixed))mapResetIdx(self);
 var curEp=rt?(rt._cacheEpoch|0):0;
 // a large map of the collections module counts its entries itself; its array is made only when asked for
 if(self._js&&self._idx&&self._idxCount===self._jn&&self._idxEpoch===curEp){return self._idx;}
@@ -7990,12 +7994,14 @@ if(self._idx&&self._idxCount===es.length&&self._idxEpoch===curEp){return self._i
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var idx=new Map();
 var buckets=isId?null:new Map();
+if(mixed)buckets.mixed=true;
 for(var i=0,n=es.length;i<n;i++){
 var e=es[i];
 if(e._key===undefined){e[2]=i;}
 var k=normMapKey(e._key===undefined?e[0]:e._key,isId);
-if(isId||isIdentityEqKey(k)){
-idx.set(k,e);}else{
+var direct=isId||isIdentityEqKey(k);
+if(direct)idx.set(k,e);
+if(!direct||mixed){
 var h=entryHash(self,e,k);
 var b=buckets.get(h);
 if(!b){buckets.set(h,[e]);}
@@ -8006,6 +8012,8 @@ self._idxCount=es.length;
 self._idxEpoch=curEp;
 return idx;}
 function mapFindEntry(self,key,hash){
+if(self._jk===1&&key!==null&&typeof key==="object"&&key.__cls!==_JL+"String"&&ctx._hx&&ctx._hx.tableFind)
+return ctx._hx.tableFind(self,key,hash);
 var es=null,len;
 if(self._js){len=self._jn;}else{
 es=self._entries;
@@ -8031,7 +8039,7 @@ for(var i=0;i<len;i++){
 var ei=es[i];
 if(javaEquals(rt,ei._key===undefined?ei[0]:ei._key,nk)){return ei;}}
 return null;}
-var idx=mapEnsureIdx(self);
+var idx=mapEnsureIdx(self,!isId&&self._jk===0&&!isIdentityEqKey(nk));
 var hit=idx.get(nk);
 if(hit!==undefined){return hit;}
 if(isId){return null;}
@@ -8062,8 +8070,9 @@ var curEp=rt?(rt._cacheEpoch|0):0;
 if(self._idx&&self._idxCount===n-1&&self._idxEpoch===curEp){
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var nk=normMapKey(k,isId);
-if(isId||isIdentityEqKey(nk)){
-self._idx.set(nk,pair);}else{
+var direct=isId||isIdentityEqKey(nk);
+if(direct)self._idx.set(nk,pair);
+if(!direct||self._buckets&&self._buckets.mixed){
 var h=entryHash(self,pair,nk);
 var b=self._buckets.get(h);
 if(!b){self._buckets.set(h,[pair]);}
@@ -8104,7 +8113,8 @@ if(self._idxEpoch!==curEp){
 mapResetIdx(self);}else{
 var isIdD=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var ek=normMapKey(entry._key===undefined?entry[0]:entry._key,isIdD);
-if(!self._idx.delete(ek)&&self._buckets&&self._buckets.size>0){
+var fast=self._idx.delete(ek);
+if(self._buckets&&self._buckets.size>0&&(!fast||self._buckets.mixed)){
 var h=entryHash(self,entry,ek);
 var b=self._buckets.get(h);
 if(b){

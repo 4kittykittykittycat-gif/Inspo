@@ -22,7 +22,7 @@ try {
     const fixture=fileURLToPath(new URL("CollectionProbe.java",import.meta.url));
     execFileSync("javac",["--release","25","-proc:none","-g:none","-d",dir,fixture]);
     const rows=execFileSync("java",["-cp",dir,"CollectionProbe"],{encoding:"utf8"}).trim().split(/\r?\n/);
-    for (const name of ["CollectionProbe","CollectionProbe$Cursor"])
+    for (const name of ["CollectionProbe","CollectionProbe$Cursor","CollectionProbe$Query"])
         rt.defineClass(api.parseClass(new Uint8Array(readFileSync(join(dir,name+".class")))));
     for (const row of rows) {
         const [n,mode,reference]=row.split(" ").map(Number);

@@ -95,6 +95,42 @@ public final class CollectionProbe {
         return 31 * result + keys.size() + Cursor.hashes;
     }
 
+    // HashMap compares the lookup object with the stored key. Exercise a
+    // view into a string-keyed table and an exception thrown by the view.
+    private static final class Query {
+        final String text;
+        final boolean fail;
+        Query(String text, boolean fail) { this.text = text; this.fail = fail; }
+        @Override public int hashCode() { return text.hashCode(); }
+        @Override public boolean equals(Object other) {
+            if (fail) throw new IllegalStateException("comparison");
+            return text.equals(other);
+        }
+    }
+    private static int stringLookup(int n, int mode) {
+        Map<Object,Integer> map = mode == 13 ? new HashMap<>() : new LinkedHashMap<>();
+        for (int i = 0; i < n; i++) map.put("cell"+i,i);
+        String id = "cell"+(n-1);
+        var key = new Query(id,false);
+        int result = map.getOrDefault(key,-1);
+        try {
+            map.get(new Query(id,true));
+        } catch (IllegalStateException ex) {
+            result = result * 31 + ex.getMessage().length();
+        }
+        Integer before = map.put(key, -12);
+        result = result * 31 + (before == null ? 0 : before);
+        result = result * 31 + map.size();
+        result = result * 31 + map.getOrDefault(id,-1);
+        map.remove(key);
+        result = result * 31 + (map.containsKey(id) ? 1 : 0);
+        map.put("new",99);
+        var added = new Query("new",false);
+        result = result * 31 + map.getOrDefault(added,-1);
+        map.remove("new");
+        return result * 31 + (map.containsKey(added) ? 1 : 0);
+    }
+
     private static int key(int i, boolean collide) {
         // Keep only bit 6 of the spread hash below bit 16. A tree bin must
         // split as its table doubles from 64 buckets to 128.
@@ -102,6 +138,7 @@ public final class CollectionProbe {
     }
 
     public static int probe(int n, int mode) {
+        if (mode >= 13) return stringLookup(n,mode);
         if (mode >= 11) return mixedKeys(n, mode);
         if (mode >= 7) return countedKeys(n, mode);
         if (mode >= 3) return movingKey(n, mode);
@@ -155,7 +192,7 @@ public final class CollectionProbe {
     }
 
     public static void main(String[] args) {
-        for (int mode = 3; mode <= 12; mode++)
+        for (int mode = 3; mode <= 14; mode++)
             for (int n : new int[] {1,2,6,7,9,33,257,1025})
                 System.out.println(n + " " + mode + " " + probe(n, mode));
         for (int mode = 0; mode < 3; mode++) {

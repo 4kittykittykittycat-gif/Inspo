@@ -1093,6 +1093,18 @@ Local-207 Valley confirmed the oak and birch villages but failed the peak image 
 
 Local-206 Basalt crafted and removed blocks, then switched to the Nether. A pause menu appeared after the loading screen. Server ticks stopped while commands still received negative replies. New dimension tests record a single resume, require a fresh load check, then confirm the actual player position and dimension. No interaction clicks are retried. All 337 Node tests passed. This checkpoint changes the test harness only.
 
+## Mixed lookup keys in 26.3.3-beta.18
+
+Local-206 Amber reached a generated Chorus Forest before a translated structure search exceeded the loop budget. A six-neighbor traversal isolated repeated lookups with mutable positions. A separate Java differential exposed a correctness problem in the secondary index. On beta.17 a custom query key could miss a stored string with the same hash once the index was active. This could also lose an exception from the query's equals method or add a duplicate. Ten of 137 comparisons failed across HashMap and LinkedHashMap.
+
+HashMap now searches the existing table segment for object keys. LinkedHashMap includes direct keys in its hash buckets when a mixed lookup needs them. Both collections retain insertion hashes. The translator reuses invalidatable call sites for virtual hashCode and equals dispatch without retaining the results of either method. The locked corpus including nested jars references HashMap directly in 320 targets, LinkedHashMap in 225, HashSet in 256 and mutable positions in 86. These overlapping counts measure exposure only.
+
+[The traversal check](../scripts/mod_engine/README.md#compare-translated-position-traversal-with-java) matched JDK 25 through 44,395 positions at seven radii on sites 55 and 56. Across twelve alternating radius-15 pairs, median Node main-thread CPU time fell from 521.9 to 346.3 ms (33.6%). Median wall time fell from 2,324.7 to 2,018.9 ms under concurrent browser load. This is an isolated test. The two runtime scripts grew by 1,639 bytes combined, or 591 bytes compressed separately at gzip level 9. The engine packs and Wasm are unchanged.
+
+Site 56 is `6b2f6babe6a19ded3ee63c6159836dc0ffde62be8eb29ebc3514468a369597ad`. It passed 137 collection comparisons, all 27 native positions, both strict 4,444/4,444 JDK suites, the launcher, migrations, compiler, character names, table, both pack round trips, runtime, patch composition, world mods, WebGPU, SIMD and 337 Node tests. The translator self-check hit its 15-second child process timeout under load and passed on an unchanged retry. Shared release metadata changed in `webcraft-version.json`.
+
+No live credit carries over. The latest tank attempt could not target the moving control after spawning it. Local-212 on site 55 reached the save after the workbench, trade and station actions but aborted on reopen in TagLoader.tryBuildTag at 30,928 back edges. The 12-second limit remains intact. A merged pack needs a complete replay.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

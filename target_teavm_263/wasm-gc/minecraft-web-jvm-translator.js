@@ -64494,6 +64494,14 @@ if(typeof o!=="object")return o===e||!!U.javaEquals(rt,o,e);
 if(o.__cls===STR)return eqOf(str(o),e);
 if(isIdentEq(o))return o===e;
 return!!iv(o,"equals",DOZ,[e]);}
+// Object keys can be mutable. Cache only the virtual dispatch, never
+// the comparison or its hash. Reenter the bridge for proxy receivers.
+const hashSite=makeVirtualIc(null,"hashCode","()I",null,0,false);
+const equalSite=makeVirtualIc(null,"equals",DOZ,null,1,false);
+function keyEquals(key,other){
+if(defined(key)&&key.__cls!==STR&&!key.__proxyHandler&&!key.__samMethodMap)
+return !!(key.__cls===equalSite.cls&&equalSite.fn?equalSite.fn(rt,key,other):_CH.icVirt1(rt,equalSite,key,other));
+return U.javaEquals(rt,key,other);}
 // Objects.equals
 function oeq(a,b){return a===b||(a!==null&&a!==undefined&&eqOf(a,b));}
 function hashOf(o){
@@ -64504,6 +64512,8 @@ if(typeof o==="number")return o|0;
 if(typeof o==="bigint")return Number(BigInt.asIntN(32,o^(BigInt.asUintN(64,o)>>32n)));
 if(typeof o==="boolean")return o?1231:1237;
 return 0;}
+if(defined(o)&&!o.__proxyHandler&&!o.__samMethodMap)
+return (o.__cls===hashSite.cls&&hashSite.fn?hashSite.fn(rt,o):_CH.icVirt0(rt,hashSite,o))|0;
 return iv(o,"hashCode","()I")|0;}
 // String.valueOf
 function sOf(e){
@@ -65400,7 +65410,7 @@ reg(LL,{replace:true,superName:ASL,interfaces:[LIST,DEQ,QUE,JL+"Cloneable","java
 reg(ABL_SUB,{superName:JU+"SubList",interfaces:[LIST],methods:Object.assign({},subM,{
 "subList(II)Ljava/util/List;"(f,t){f|=0;t|=0;ckSub(f,t,this._subLen);return mkSub(this._root,this,f,t,ABL_SUB);}})});
 
-const K={A,setA,bump,eqOf,oeq,hashOf,sOf,natCmp,cmpFn,sortArr,elems,each,has,sizeOf,objArr,intoArr,viaGen,idxOf,lastIdxOf,hashRange,showRange,cceOf,cbk,cloneObj,isIdentEq,defined,ckSub,mkSub,
+const K={A,setA,bump,eqOf,oeq,hashOf,keyEquals,sOf,natCmp,cmpFn,sortArr,elems,each,has,sizeOf,objArr,intoArr,viaGen,idxOf,lastIdxOf,hashRange,showRange,cceOf,cbk,cloneObj,isIdentEq,defined,ckSub,mkSub,
 oob,posOob,cme,nsee,ise,uoe,ii,tb,B,reg,looseOf,colToString,subM,ABL_SUB,AL_SUB,alM,llM,VALUES,cmpNpe};
 rt.__ju=K;
 installJdkUtil2(rt,K);
@@ -67517,7 +67527,7 @@ function installJdkUtil4(rt,K){
 const J=rt._jio,BC=rt.__bridgeCtx,U=BC&&BC._ju;
 if(!J||!U||typeof U.setAdd!=="function")return;
 const ex=J.ex,iv=J.iv,isA=J.isA,npe=J.npe,str=J.str;
-const{eqOf,oeq,hashOf,sOf,each,sizeOf,objArr,intoArr,viaGen,cbk,cloneObj,cme,nsee,ise,uoe,ii,tb,B,reg,showRange}=K;
+const{eqOf,oeq,hashOf,keyEquals,sOf,each,sizeOf,objArr,intoArr,viaGen,cbk,cloneObj,cme,nsee,ise,uoe,ii,tb,B,reg,showRange}=K;
 const JU="java/util/",JL="java/lang/",JUF="java/util/function/",LO="Ljava/lang/Object;";
 const HM=JU+"HashMap",LHM=JU+"LinkedHashMap",HS=JU+"HashSet",LHS=JU+"LinkedHashSet",AL=JU+"ArrayList";
 const MAP=JU+"Map",ENT=JU+"Map$Entry",SET=JU+"Set",COL=JU+"Collection",ITER=JU+"Iterator",ITB=JL+"Iterable";
@@ -67926,7 +67936,7 @@ segOf(c,b);
 const a=WA,hh=WH,n=a.length;
 for(let i=lowerB(hh,mask,b);i<n&&(hh[i]&mask)===b;i++)if(a[i]===item)return i;
 return c._js===null?a.indexOf(item):-1;}
-// the same for an element that equals e
+// the same for a set element or a map key that equals e
 function locateEq(c,e,s){
 if(c._jc===0)return -1;
 const mask=c._jc-1,b=s&mask;
@@ -67934,7 +67944,8 @@ segOf(c,b);
 const a=WA,hh=WH,g=WG,n=a.length;
 for(let i=lowerB(hh,mask,b);i<n&&(hh[i]&mask)===b;i++){
 if(hh[i]!==s)continue;
-if(e===a[i]||U.javaEquals(rt,e,a[i])){
+const key=c._jm?a[i]:ek(a[i]);
+if(e===key||keyEquals(e,key)){
 // equals() can look in another collection and change the current segment.
 WA=a;WH=hh;WG=g;return i;}}
 return -1;}
@@ -68213,6 +68224,13 @@ if(k===undefined){if(kindOfCls(s.__cls)<0){s._jk=-1;return false;}SS(s);return t
 if(k<0)return false;
 SS(s);
 return true;},
+// The same hash table orders map entries. Search the matching
+// segment directly instead of building a second object index.
+tableFind(m,k,hash){
+MS(m);
+if(m._jc===0)return null;
+const i=locateEq(m,k,hash===undefined?spreadOf(k):hash^(hash>>>16));
+return i<0?null:WA[i];},
 // The table already stores the full spread hash of each element. Looking
 // there avoids a second index, a second hash on insert and accidentally
 // rehashing a cursor that has moved since its first insertion.

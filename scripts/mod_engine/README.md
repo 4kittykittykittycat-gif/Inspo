@@ -39,6 +39,17 @@ node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engin
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 
+### Compare translated position traversal with Java
+
+With `MC_JAR` pointing to the 26.3 client and `GAME_LIBS` set as above, compile a small six-neighbor traversal once and run the same bytecode in JDK 25 and the staged server translator. It looks up a moving cursor among immutable positions, revisits offset map keys and checks the layer count, both collection sizes, visit count and position checksum at seven radii.
+
+```sh
+node --stack-size=6300 scripts/mod_engine/probe/check_traversal.mjs --site build/site
+node --stack-size=6300 scripts/mod_engine/probe/check_traversal.mjs --site build/site --compare build/previous --repeat 12
+```
+
+The optional comparison alternates run order at radius 15 after checking both sites against Java. The log reports all samples and medians in milliseconds, using thread CPU time when available or process CPU time otherwise. Use the same Node version and flags for comparisons. This measures the traversal alone. World generation and rendering still need live tests.
+
 ### Include the Java mod engine in an offline build
 
 After linking the plain client and preparing the matched mod engine, stage both together. The single-file packager reads the engine declaration from the staged page, checks the engine and pack digests and embeds the same set. It includes the optional pinned Fabric API if present. Install the player's own mods through the Mods screen. A reload selects the engine for both the client and the integrated server.
