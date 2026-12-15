@@ -1,6 +1,7 @@
 // Read a real in-game binding, then drive Chrome's keyboard. The probe does
 // not set an option, move the camera, manufacture key state or run a handler.
 import {assignKey,confirmAssignment,firstFreeKey,validKeys} from "./key_options.mjs";
+import {configure,settingEvidence,validSetting} from "./settings_trial.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {travelLoaded} from "./visits.mjs";
 import {waitForClient} from "./workbench.mjs";
@@ -13,7 +14,8 @@ export function readInputs(data) {
             typeof trial.binding!=="string" || !/^[a-zA-Z0-9_.:/-]+$/.test(trial.binding) ||
             names.has(trial.binding) || typeof trial.toggle!=="boolean" ||
             ("assign" in trial && !validKeys(trial.assign)) ||
-            Object.keys(trial).some(k=>!["kind","binding","toggle","screen","assign"].includes(k)))
+            ("settings" in trial && (trial.kind!=="screen" || !validSetting(trial.settings))) ||
+            Object.keys(trial).some(k=>!["kind","binding","toggle","screen","assign","settings"].includes(k)))
             throw Error("Invalid key trial");
         if (trial.kind==="screen" ? !trial.toggle || typeof trial.screen!=="string" ||
             !/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(trial.screen) : Object.hasOwn(trial,"screen"))
@@ -96,6 +98,7 @@ export async function runInput(driver,spec,row,index) {
     if (spec.toggle) {
         await press();
         await observed(true);
+        if (spec.settings) await configure(driver,spec.settings,index,row.configuration={});
         if (spec.kind==="screen") await key("Escape","Escape",27);
         else await press();
     } else await chord([row.letter],()=>observed(true));
@@ -136,7 +139,16 @@ export async function checkInputs(driver,cases,record) {
             mappings=changed;
         }
         row.letter=physicalKey(mappings,spec.binding);
+        const prior=record.trials[i-1];
+        if (spec.settings && prior?.kind!=="zoom") throw Error("Settings need a preceding zoom measurement");
         await runInput(driver,spec,row,i+1);
+        if (spec.settings) {
+            if (physicalKey(mappings,prior.binding)!==prior.letter) throw Error("Zoom binding changed");
+            const retest=row.configuration.retest={letter:prior.letter};
+            await runInput(driver,cases[i-1],retest,(i+1)+"-configured");
+            if (!settingEvidence(spec.settings,row.configuration,prior))
+                throw Error("Saved option did not match the measured view");
+        }
         if (!await driver.ask(`entity @s[gamemode=survival,x=${x+.5},y=${y},z=${z+.5},distance=..0.1]`) ||
             !await driver.ask(center)) throw Error("Input changed test position or target");
         row.confirmed=true;

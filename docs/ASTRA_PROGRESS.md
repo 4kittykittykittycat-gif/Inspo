@@ -1692,6 +1692,10 @@ Local-278-lens on beta 30 used Controls to rebind Zoomify to J. The view moved f
 
 Local-277-terrain verified all five targets. The compass kept Forested Highlands at X 14, Z 9 across the reload. The biome search, client column and surface check agreed. A rotated ruin, ocean escort and forest meeting point matched 12 of 12, 64 of 64 and 13 of 15 sampled blocks with six server confirmations per piece. A frame with a compass persisted in the placed library. Both the retries and the final views are retained. A later oak plank placement and break succeeded after travel. Beta 30 reached 83 verified among 95 reviewed on the same distribution.
 
+## December 15 — Configuration and zoom interaction
+
+Added an optional settings step to the existing key trials. It searches the mod list, chooses a single result, opens its configuration, changes a numeric slider, saves, reopens and repeats the original camera measurement with the same key. Both releases must restore the original view. The audit requires the observed zoom factor to match the displayed setting each time. Twenty-three focused tests passed. No new gameplay claim comes from adding this scenario.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

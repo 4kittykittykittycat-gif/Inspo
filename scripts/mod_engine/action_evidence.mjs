@@ -21,6 +21,7 @@ import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
 import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
 import {confirmInsert,portalPlan,readPortal} from "./portal.mjs";
 import {confirmAssignment,firstFreeKey} from "./key_options.mjs";
+import {settingEvidence} from "./settings_trial.mjs";
 import {physicalKey,readInputs,viewTransition} from "./key_trials.mjs";
 import {decayDelay,leafPlot,matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
 import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
@@ -365,7 +366,7 @@ function auditPortal(observe,spec,run) {
 function auditInput(observe,spec,run,trial,i) {
     const {row,need,image}=observe(i);
     row.binding=spec?.binding;
-    const {before,active,restored,confirmed,letter,rebind,...data}=trial || {};
+    const {before,active,restored,confirmed,letter,rebind,configuration,...data}=trial || {};
     need(!!spec && same(spec,data),"requested key trial");
     try {
         readInputs([spec]);
@@ -383,6 +384,13 @@ function auditInput(observe,spec,run,trial,i) {
         need(viewTransition(spec,before,before,false),"before");
         need(viewTransition(spec,before,active,true),"active");
         need(viewTransition(spec,before,restored,false),"restored");
+        if (spec.settings) {
+            const prior=run.trials[i-2];
+            need(settingEvidence(spec.settings,configuration,prior) &&
+                physicalKey(bindings,prior.binding)===prior.letter,"saved setting and camera");
+            for (const name of ["selection","before","changed","reopened"]) image("option-"+i+"-"+name);
+            for (const name of ["before","active","restored"]) image("input-"+i+"-configured-"+name);
+        } else need(configuration===undefined,"unexpected setting edit");
     } catch { need(false,"unresolved key trial"); }
     need(confirmed===true,"survival and target");
     for(const phase of ["before","active","restored"]) image("input-"+i+"-"+phase);
