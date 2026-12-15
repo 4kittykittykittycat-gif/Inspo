@@ -1,0 +1,34 @@
+[
+  {
+    "item": "adventurez:handbook",
+    "screen": "BookViewScreen",
+    "actions": [
+      {
+        "button": "Done"
+      }
+    ],
+    "components": {
+      "minecraft:written_book_content": null
+    }
+  },
+  {
+    "item": "immersive_melodies:flute",
+    "screen": "ImmersiveMelodiesScreen",
+    "actions": [
+      {
+        "click": [
+          145,
+          52
+        ]
+      },
+      {
+        "escape": true
+      }
+    ],
+    "components": {
+      "minecraft:melody": "immersive_melodies:melody/1st_turks_march.midi",
+      "minecraft:playing": true,
+      "minecraft:start_time": null
+    }
+  }
+]

@@ -41,6 +41,7 @@ export async function queryGroup({send,log,waitLog},conditions,timeout) {
             !conditions.every(c=>typeof c==="string" && c.length<=244 && (
                 /^(block|items entity @s) [^\r\n]+$/.test(c) ||
                 /^items block -?\d+ -?\d+ -?\d+ container\.(?:[0-9]|[1-4]\d|5[0-3]) [a-z0-9_.-]+:[a-z0-9_./-]+$/.test(c) ||
+                /^entity @e\[tag=[a-z0-9_]+,nbt=\{last_hurt_by_(?:player|mob):\[I;-?\d+(?:,-?\d+){3}\]\}\]$/.test(c) ||
                 /^entity @[es]\[[\w.+,:={}"-]+\]$/.test(c))))
         throw Error("Invalid server query group");
     const until=Date.now()+timeout;

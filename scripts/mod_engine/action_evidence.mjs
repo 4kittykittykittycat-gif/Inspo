@@ -1,4 +1,5 @@
 // Index current observations without assigning any target a verdict.
+import {readPasture,passengerEvidence,herdEvidence} from "./pasture.mjs";
 import {readRecovery,recoveryEvidence} from "./recovery.mjs";
 import {stationReview} from "./station_evidence.mjs";
 import {readStarter,starterEvidence} from "./starter.mjs";
@@ -523,6 +524,26 @@ function namedTrade(observe,spec,run) {
     return row;
 }
 
+function auditPasture(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    try {
+        readPasture(spec);
+        need(same(Object.keys(run).sort(),Object.keys(spec).sort()),"livestock checks");
+        if (spec.passenger) {
+            need(passengerEvidence(run.passenger),"release and restored identities");
+            for (const key of ["initial","control","released","pause","saved","world-list","reopened","restored"])
+                image("passenger-"+key);
+        }
+        if (spec.herd) {
+            need(herdEvidence(run.herd),"grass, direct hit and unhurt herd response");
+            for (const key of ["grass","before","after"]) image("herd-"+key);
+        }
+    } catch {
+        need(false,"valid livestock trial");
+    }
+    return row;
+}
+
 function auditRecovery(observe,spec,run) {
     const {row,need,image}=observe(1);
     try {
@@ -553,7 +574,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","pasture","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -579,9 +600,10 @@ export function inspectActions(report,shots) {
     const namesake=check.market?.named || actions?.market?.named ?
         [namedTrade(observe,check.market,actions?.market)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
+    const pasture=check.pasture || actions?.pasture ? [auditPasture(observe,check.pasture,actions?.pasture)] : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,pasture,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

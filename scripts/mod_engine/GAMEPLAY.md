@@ -207,6 +207,25 @@ The harvest platform uses y=300 so that the far wall of an earlier animal pen ca
 
 For a crop pack whose default radius covers only one block, use `--harvest scripts/mod_engine/cases/orchard.json` with Harvest With Ease and Tree Harvester. The center must replant and yield one wheat. All seven adjacent ripe crops and the unripe control must stay unchanged. The tree trial is the same crouched cut and standing control as in `harvest.json`. The standard area cases continue to require all eight pickups.
 
+## Check passengers and herd reactions
+
+Use a fresh creative-enabled superflat test world and the read-only 1.15 world probe. The fixture switches to survival before using the items or interacting with animals. The cart, herd and later pen occupy different floors.
+
+```sh
+node scripts/mod_engine/live_check.mjs --url "$url" --settle 5 \
+  --out build/pack-pasture-01 --build pasture-01 --name pasture \
+  --slugs dismount-entity,collective,herdspanic,cloth-config,cut-through,puzzles-lib,forge-config-api-port,adventurez,immersive-melodies,fabric-api \
+  --registry-check --frame-capture --canvas-capture --world-probe build/world-probe-1.15.jar \
+  --superflat --experimental-world --wait-ticking --item minecraft:stick \
+  --profile-join --profile-server --profile-interactions --profile-server-play --profile-us 5000 \
+  --menus scripts/mod_engine/cases/field-menus.json --recipes scripts/mod_engine/cases/field-guide.json \
+  --pasture scripts/mod_engine/cases/pasture.json --entities scripts/mod_engine/cases/deer.json
+```
+
+The menu action `{"escape":true}` is allowed only as the last step. It waits for return to the world before checking the selected stack on both sides. The flute trial selects a specific MIDI track and requires active playback metadata. Audio output needs separate evidence.
+
+A plain click on the cart must keep the chicken seated. A shift-click must release that same chicken. Check the identities of both the released bird and empty cart again after a real save, disconnect and rejoin. The grass trial aims through intact vegetation at a sheep. Require the hit recorded against the player, one point lost only by the target, a matching attacker on the moving unhurt sheep, an unaffected cow and zero block hits. Collection and review check the complete set of requested trials and images.
+
 ## Feature checks
 
 Use `--migrations FILE` after installing a mod with saved-data upgrades. The driver tests the installed client fixer after world entry. Each row supplies an input ID, an exact expected ID and source and target data versions. Include a control before the version boundary. The item path uses a fresh NBT stack. The structure path uses a single-state palette through the native updater. Neither edits the world. Keep the actual in-world feature checks for each mod.

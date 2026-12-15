@@ -1484,6 +1484,14 @@ For scope estimates only, the 203,896 locked classes include private interface c
 
 The first beta 28 `local-271-computer` run generated the file handle wrappers without the previous nil `readAll` error. The worker then hit the mod's own "Too long without yielding" timeout 18.5 seconds after starting. No credit for boot, program execution or the pack. Keep the real timeout in place when measuring translated thread throughput.
 
+## December 15 — Tools on beta 28 and a mixed livestock pack
+
+[Local 273 tools](../scripts/mod_engine/reviews/tools-local-273.json) completed on beta 28. Both crafts moved from their actual storage slots. A control swing opened one hole, the hammer cleared the entire nine-block plane and the area wand consumed nine of twelve planks while adding the second plane. Three tick-spanning V presses selected modes 1, 2 and 3 on both sides. The client rendered the area preview and the server ran the corresponding placement code. The hammer, wand and Fabric API passed. Cloth Config remains partial.
+
+Local 271 pasture used a real world save and restored the same released chicken and minecart. The grass hit, sheep response and cow control matched the planned observations. The chosen flute melody, playback flag and timing were present on the server. The subsequent deer test could not aim past the chicken at the target floor. The entire run remains failed. The next run keeps the cart and chicken on a separate platform so they remain available after the save. See [the pasture command](../scripts/mod_engine/GAMEPLAY.md#check-passengers-and-herd-reactions).
+
+Orchard 272 failed after the trunk and leaves were cleared. At the expected sapling both ends reported air. The locked mod requires a matching sapling item within two seconds. Investigate drop timing and chance before attributing this failure to the engine. No change to the sapling requirement.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

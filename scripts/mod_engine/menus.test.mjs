@@ -66,6 +66,10 @@ test("menu inputs are data, bounded coordinates and single actions",()=>{
     const item = "test:device";
     const c = {item,screen:"ExampleScreen"};
     const one = spec=>readMenus(JSON.stringify([{...c,...spec}]));
+    const close=one({actions:[{click:[20,50]},{escape:true}]});
+    assert.deepEqual(close.cases[0].actions.at(-1),{escape:true});
+    for (const actions of [[{escape:false}],[{escape:true},{click:[1,1]}],[{escape:true,text:"bad"}]])
+        assert.throws(()=>one({actions}));
     const valid = one({actions:[{minEntries:2},{text:"abc 12"},{entries:1},{click:[0,0]},{button:"Use"}]});
     assert.notEqual(valid.sha256,one({storage:true}).sha256);
     assert.throws(()=>readMenus("[]"));

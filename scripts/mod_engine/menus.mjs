@@ -12,6 +12,7 @@ const payload = "minecraft:lapis_lazuli", control = "minecraft:amethyst_shard";
 const validStep = step => {
     if (!object(step) || Object.keys(step).length !== 1) return false;
     if ("text" in step) return typeof step.text === "string" && /^[a-z0-9 ]{1,64}$/.test(step.text);
+    if ("escape" in step) return step.escape===true;
     if ("button" in step) return typeof step.button === "string" && step.button.trim().length > 0;
     if ("minEntries" in step) return Number.isSafeInteger(step.minEntries) && step.minEntries > 0;
     if ("entries" in step) return Number.isSafeInteger(step.entries) && step.entries > 0;
@@ -88,7 +89,8 @@ export function readMenus(text) {
     for (const c of cases) {
         if (!object(c) || !id(c.item) || typeof c.screen !== "string" || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(c.screen)
             || Object.keys(c).some(k=>!["item","screen","actions","components","inventoryKey","storage"].includes(k))
-            || ("actions" in c && !(Array.isArray(c.actions) && c.actions.every(validStep)))
+            || ("actions" in c && !(Array.isArray(c.actions) && c.actions.every(validStep) &&
+                !c.actions.slice(0,-1).some(step=>step.escape)))
             || ("storage" in c && (c.storage !== true || c.actions || c.components || c.inventoryKey || [payload,control].includes(c.item)))
             || ("inventoryKey" in c && !(typeof c.inventoryKey === "string" && /^[A-Z]$/.test(c.inventoryKey))))
             throw Error("Invalid menu case");
@@ -214,6 +216,9 @@ async function runMenu(driver,spec,record,prefix) {
             const check = action.entries ? "===" + action.entries : ">=" + action.minEntries;
             step.observed = await waitEv(`((v)=>v && v.lists.length===1 && v.lists[0]${check} && v.lists[0])((${screenProbe})("controls"))`,
                 60000,"selection list length " + check);
+        } else if (action.escape) {
+            await driver.key("Escape","Escape",27);
+            await waitEv(inWorld,15000,"close item screen");
         } else if (action.text) {
             await typeText(action.text);
         } else {
