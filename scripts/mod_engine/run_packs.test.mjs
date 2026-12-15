@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,readdirSync} from "node:fs";
+import {existsSync,mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,readdirSync} from "node:fs";
 import {join} from "node:path";
 import {cachedHash,digest,resolvePack,schedule,selectPacks} from "./batch_plan.mjs";
 import {checkIdentity,makePacket} from "./collect_case.mjs";
-import {executePack,freezeDriver,resumePack} from "./run_packs.mjs";
+import {executePack,freezeDriver,resumePack,selectRun} from "./run_packs.mjs";
 import {distribution} from "./evidence.mjs";
 
 const pack={name:"a",slugs:["one","two"],options:{display:true}};
@@ -44,6 +44,23 @@ test("pack planning validates every target and isolates driver arguments",()=>{
     assert.throws(()=>resolvePack(pack,{...ctx,corpus:{targets:{}}}));
 });
 
+test("timings spread long jobs across shards and never remove unmeasured jobs",()=>{
+    const plan={packs:["a","b","c","d","e"].map(name=>({...pack,name}))};
+    const timings={a:12,b:1,c:10,d:2};
+    const first=selectPacks(plan,"1/2",timings);
+    const second=selectPacks(plan,"2/2",timings);
+    assert.deepEqual(first.map(r=>r.name),["a","d","b"]);
+    assert.deepEqual(second.map(r=>r.name),["c","e"]);
+    const all=selectPacks(plan);
+    for (let n=1;n<=all.length;n++) {
+        const got=Array.from({length:n},(_,i)=>selectPacks(plan,(i+1)+"/"+n,timings));
+        assert.ok(got.every(g=>g.length>0));
+        assert.deepEqual(got.flat().sort((a,b)=>a.name.localeCompare(b.name)),all);
+    }
+    for (const bad of [null,{},[],{a:NaN},{a:0},{a:-1},{a:"100"},{other:25}])
+        assert.throws(()=>selectPacks(plan,"1/1",bad));
+});
+
 test("concurrency is bounded and a stop request drains only active jobs",async()=>{
     for (const cap of [1,2,3,9]) {
         const calls=[], rows=[1,2,3,4,5];
@@ -70,6 +87,9 @@ test("concurrency is bounded and a stop request drains only active jobs",async()
 test("driver and archive snapshots are deterministic and local to a batch",t=>{
     const a=tmp(t),b=tmp(t);
     assert.equal(freezeDriver(a),freezeDriver(b));
+    assert.equal(freezeDriver(a,true),freezeDriver(b,true));
+    writeFileSync(join(a,"screen_probe.mjs"),"// changed");
+    assert.notEqual(freezeDriver(a,true),freezeDriver(b,true));
     const paths=readdirSync(a,{recursive:true});
     for (const path of ["live_check.mjs","screen_probe.mjs","probe/migrations.mjs","probe/factories.mjs"])
         assert.ok(paths.includes(path));
@@ -88,7 +108,7 @@ function setup(t) {
     for (const path of ["minecraft-web-jvm-translator.js","wasm-gc/classes263m.wasm"])
         writeFileSync(root+"/"+path,path);
     const hashes=new Map(),site=distribution(root,hashes);
-    const context={site,hashes,corpus:"c",directory:dir};
+    const context={site,hashes,corpus:"c",directory:dir,verify:()=>{}};
     const job={...resolvePack(pack,{...input,lock,corpus,hash:()=>file.sha256}),out:dir+"/pack"};
     const loader=[{id:"one",errors:[],missing:[],archiveChecked:true}];
     const report={name:pack.name,finished:true,ok:true,worldErrors:0,errors:0,enteredWorld:true,
@@ -111,7 +131,7 @@ test("exact replay validates every artifact, preserves failed runs and awards no
     assert.equal(result.status,"review");
     const packet=JSON.parse(readFileSync(job.out+"/review-input.json"));
     assert.deepEqual(packet.targets,{});
-    writeFileSync(job.out+"/batch-result.json",JSON.stringify(result));
+    assert.deepEqual(JSON.parse(readFileSync(job.out+"/batch-result.json")),JSON.parse(JSON.stringify(result)));
     const saved=resumePack(job,"key",context.hashes);
     assert.equal(saved.reused,true);
     assert.throws(()=>resumePack(job,"different",context.hashes));
@@ -135,6 +155,30 @@ test("incomplete traces or registry disagreement prevent clean review packets",a
     });
     assert.equal(result.status,"failed");
     assert.deepEqual(result.flags,["registries","join profile"]);
-    writeFileSync(job.out+"/batch-result.json",JSON.stringify(result));
     assert.equal(resumePack(job,"key",context.hashes).status,"failed");
+    writeFileSync(job.out+"/batch-result.json",JSON.stringify({...result,status:"review",flags:[]}));
+    assert.throws(()=>resumePack(job,"key",context.hashes),/Mismatched completion/);
+});
+
+test("only verified completions survive a sibling job interruption",async t=>{
+    const a=setup(t),b=setup(t);
+    const marker=run=>run.job.out+"/batch-result.json";
+    const next={out:a.job.out+"-new"};
+    assert.equal(selectRun(next,a.job),next);
+    a.context.verify=async job=>{
+        assert.equal(job,a.job);
+        assert.equal(existsSync(marker(a)),false);
+    };
+    b.context.verify=async()=>{throw Error("changed archive");};
+    await assert.rejects(schedule([a,b],2,run=>executePack(run.job,"key",run.context,
+        async()=>{run.write();return 0;})),/changed archive/);
+    assert.equal(existsSync(marker(a)),true);
+    assert.equal(existsSync(marker(b)),false);
+    assert.equal(selectRun(next,a.job),a.job);
+    assert.equal(selectRun(next,b.job),next);
+    assert.equal(resumePack(a.job,"key",a.context.hashes).reused,true);
+    assert.throws(()=>resumePack(b.job,"key",b.context.hashes));
+    writeFileSync(marker(a),"{}");
+    assert.equal(selectRun(next,a.job),a.job);
+    assert.throws(()=>resumePack(a.job,"key",a.context.hashes));
 });

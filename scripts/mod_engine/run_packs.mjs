@@ -21,17 +21,19 @@ const stable=value=>digest(JSON.stringify(value));
 
 // Freeze the driver and its local modules. A later edit to another
 // scenario must not silently alter a job waiting in the queue.
-export function freezeDriver(destination) {
+export function freezeDriver(destination,verify=false) {
     const copied=new Map();
     function copy(path) {
         if (copied.has(path)) return;
         if (!path.startsWith(root+"/") || !path.endsWith(".mjs") || !lstatSync(path).isFile())
             throw Error("Unexpected browser driver import "+path);
-        const source=readFileSync(path,"utf8");
-        copied.set(path,digest(source));
         const output=join(destination,relative(root,path));
-        mkdirSync(dirname(output),{recursive:true});
-        writeFileSync(output,source,{flag:"wx"});
+        const source=readFileSync(verify?evidencePath(output):path,"utf8");
+        copied.set(path,digest(source));
+        if (!verify) {
+            mkdirSync(dirname(output),{recursive:true});
+            writeFileSync(output,source,{flag:"wx"});
+        }
         for (const match of source.matchAll(/(?:^|\n)(?:import|export)\s+(?:[^;'"]*?\sfrom\s+)?["'](\.[^"']+)["']/g))
             copy(join(dirname(path),match[1]).split("\\").join("/"));
     }
@@ -57,9 +59,16 @@ export function resumePack(job,key,hashes) {
     const path=evidencePath(job.out+"/batch-result.json");
     const saved=read(path);
     if (saved.key!==key || !["review","failed"].includes(saved.status) || saved.build!==job.build ||
-            !Object.keys(saved.files||{}).length)
+            !isDeepStrictEqual(saved.slugs,job.slugs) ||
+            !["batch-input.json","observations.json","review-input.json","driver.log"].every(file=>saved.files?.[job.out+"/"+file]))
         throw Error("Changed batch inputs or missing results for "+job.build+". Use a fresh build label.");
     checkFiles(saved.files);
+    if (stable(read(evidencePath(job.out+"/batch-input.json")))!==stable({job,key}))
+        throw Error("Mismatched plan for "+job.build);
+    const observations=read(evidencePath(job.out+"/observations.json"));
+    if (!Array.isArray(observations.flags) || !isDeepStrictEqual(observations.flags,saved.flags) ||
+            saved.status!==(observations.flags.length?"failed":"review") || observations.elapsedMs!==saved.ms)
+        throw Error("Mismatched completion for "+job.build);
     const packet=read(evidencePath(job.out+"/review-input.json"));
     const base=job.out+"/"+job.name;
     if (packet.build!==job.build || !packet.files[base+".json"] || !packet.files[base+".log"])
@@ -67,6 +76,15 @@ export function resumePack(job,key,hashes) {
     checkFiles(packet.files,hashes);
     checkIdentity(read(base+".json"),job);
     return {...saved,reused:true};
+}
+
+// An interrupted pack has no completion marker. Preserve it verbatim for
+// diagnostics and run it in a fresh directory. Never turn a corrupt marker
+// into a silent retry, even if other jobs from that batch are complete.
+export function selectRun(job,previous) {
+    if (!previous || !existsSync(previous.out)) return job;
+    evidencePath(previous.out);
+    return existsSync(previous.out+"/batch-result.json") ? previous : job;
 }
 
 async function play(job,directory) {
@@ -100,32 +118,48 @@ export async function executePack(job,key,context,run=play) {
         const path=job.out+"/"+file;
         files[path]=hashFile(path);
     }
-    return {build:job.build,slugs:job.slugs,key,files,status,flags:observations.flags,ms:observations.elapsedMs};
+    const result={build:job.build,slugs:job.slugs,key,files,status,flags:observations.flags,ms:observations.elapsedMs};
+    // A worker may be interrupted while other packs are still playing.
+    // Validate this job before atomically publishing its own marker.
+    await context.verify(job);
+    store(job.out+"/batch-result.json",result);
+    return result;
 }
 
 async function main() {
     const {values:args}=parseArgs({options:{
-        ...Object.fromEntries(["plan","site","url","prefix","jobs","shard","stop-file","settle"].map(k=>[k,{type:"string"}])),
-        resume:{type:"boolean"},"plan-only":{type:"boolean"}
+        ...Object.fromEntries(["plan","site","url","prefix","jobs","shard","stop-file","settle","reuse-from"].map(k=>[k,{type:"string"}])),
+        resume:{type:"boolean"},"plan-only":{type:"boolean"},timings:{type:"string"}
     }});
     const {plan,url,prefix,site:dir,shard,resume}=args;
     const jobs=Number(args.jobs || 1),settle=Number(args.settle || 5);
     if (!plan || !prefix || !dir || !url || !Number.isSafeInteger(settle) || settle<5)
         throw Error("Supply --plan --site --url --prefix. Settle for at least 5 seconds.");
-    const rows=selectPacks(read(plan),shard);
+    const history=args.timings?read(args.timings):undefined;
+    const rows=selectPacks(read(plan),shard,history?.timings ?? history);
     const lockPath=root+"/corpus-26.3.lock.json",indexPath="build/mod-corpus/corpus.json";
     const lock=read(lockPath),corpus=read(indexPath);
-    const prepare=()=>{
-        const hash=cachedHash();
-        return rows.map(row=>resolvePack(row,{prefix,lock,corpus,url,settle,hash,client:process.env.MC_JAR}));
-    };
-    const packs=prepare();
+    const prior=args["reuse-from"];
+    if (prior===prefix) throw Error("Use a fresh prefix with --reuse-from");
+    const prepare=(row,prefix,hash)=>resolvePack(row,{prefix,lock,corpus,url,settle,hash,client:process.env.MC_JAR});
+    const hash=cachedHash(),source=new Map();
+    const packs=rows.map(row=>{
+        const job=prepare(row,prefix,hash), previous=prior && prepare(row,prior,hash);
+        const chosen=selectRun(job,previous);
+        source.set(chosen,{row,label:chosen===job?prefix:prior});
+        return chosen;
+    });
     const hashes=new Map();
+    if (new Set(packs.map(job=>job.out)).size!==packs.length)
+        throw Error("Overlapping pack labels. Choose a different prefix.");
     const site=distribution(dir,hashes);
     await checkServer(url,site,hashes);
     const unique=new Set(packs.flatMap(p=>p.slugs));
     console.log(packs.length,"packs,",unique.size,"targets,",jobs,"slots, site",site.sha256);
-    if (args["plan-only"]) return;
+    if (args["plan-only"]) {
+        for (const job of packs) console.log(job.name,job.slugs.length,job.build);
+        return;
+    }
     const directory=mkdtempSync("build/pack-driver-");
     try {
         const browser=process.env.CHROME_PATH || (process.platform==="win32" ?
@@ -135,28 +169,31 @@ async function main() {
             "GALLIUM_DRIVER","LP_NUM_THREADS"].map(k=>[k,process.env[k]]));
         const inputs={site,driver:freezeDriver(directory),corpus:hashFile(lockPath),index:hashFile(indexPath),
             runtime:process.version,browser,version,env};
-        const context={site,hashes,corpus:inputs.corpus,directory,resume};
+        async function verify(selected) {
+            const hash=cachedHash();
+            for (const job of selected) {
+                const {row,label}=source.get(job);
+                if (!isDeepStrictEqual(prepare(row,label,hash),job)) throw Error("Changed inputs for "+job.build);
+            }
+            if (hash(indexPath)!==inputs.index || hash(lockPath)!==inputs.corpus ||
+                    freezeDriver(directory,true)!==inputs.driver || !isDeepStrictEqual(distribution(dir),site))
+                throw Error("Batch inputs changed during play. Use a fresh build label.");
+            await checkServer(url,site,hashes);
+        }
+        const context={site,hashes,corpus:inputs.corpus,directory,resume,verify:job=>verify([job])};
         const results=[], start=Date.now();
         const stop=()=>!!args["stop-file"] && existsSync(args["stop-file"]);
         const done=await schedule(packs,jobs,async job=>{
             const key=stable({job,inputs});
             console.log("Starting",job.build,job.slugs.length,"targets");
-            const result=await executePack(job,key,context);
+            const result=source.get(job).label===prior ? resumePack(job,key,hashes) : await executePack(job,key,context);
             results.push(result);
             console.log(result.build,result.status,result.ms,"ms",result.reused?"rechecked":"new",result.flags.join(", "));
         },stop);
-        // Publish the completion markers only after rechecking the batch.
-        if (!isDeepStrictEqual(packs,prepare()) || hashFile(indexPath)!==inputs.index ||
-                hashFile(lockPath)!==inputs.corpus || !isDeepStrictEqual(distribution(dir),site))
-            throw Error("Batch inputs changed during play. Use a fresh build label.");
-        await checkServer(url,site,hashes);
-        for (const result of results) {
-            if (result.reused) continue;
-            const job=packs.find(p=>p.build===result.build);
-            store(job.out+"/batch-result.json",result);
-        }
+        await verify(packs);
         const elapsedMs=Date.now()-start;
         const summary={site,prefix,shard,jobs,elapsedMs,scheduled:packs.length,done,
+            timings:Object.fromEntries(results.filter(r=>Number.isSafeInteger(r.ms)&&r.ms>0).map(r=>[packs.find(p=>p.build===r.build).name,r.ms])),
             reviewed:0,failed:results.filter(r=>r.status==="failed").length,
             distinctTargets:new Set(results.flatMap(r=>r.slugs)).size,results};
         const output="build/batch-"+prefix+"-"+(shard||"1/1").replace("/","-")+".json";

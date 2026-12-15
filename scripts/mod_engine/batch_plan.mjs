@@ -17,14 +17,34 @@ const object = v=>v && typeof v==="object" && !Array.isArray(v);
 const only = (o,keys)=>object(o) && Object.keys(o).every(k=>keys.includes(k));
 export const digest = v=>createHash("sha256").update(v).digest("hex");
 
-export function selectPacks(plan,shard="1/1") {
+// Durations affect placement only. A missing timing never drops a case.
+// Use one frozen timing file on every host so partitions stay disjoint.
+export function balancePacks(rows,index,count,timings) {
+    if (timings===undefined) return rows.filter((_,i)=>i%count===index-1);
+    if (!object(timings) || !Object.values(timings).every(ms=>Number.isSafeInteger(ms) && ms>0))
+        throw Error("Expected positive integer pack durations in milliseconds");
+    const observed=rows.flatMap(row=>Object.hasOwn(timings,row.name)?[timings[row.name]]:[]).sort((a,b)=>a-b);
+    if (!observed.length) throw Error("Missing pack timings for this plan");
+    const median=observed[observed.length>>1];
+    const cost=row=>Object.hasOwn(timings,row.name)?timings[row.name]:median;
+    const loads=Array(count).fill(0),selected=[];
+    for (const row of [...rows].sort((a,b)=>cost(b)-cost(a))) {
+        let slot=0;
+        for (let i=1;i<count;i++) if (loads[i]<loads[slot]) slot=i;
+        loads[slot]+=cost(row);
+        if (slot===index-1) selected.push(row);
+    }
+    return selected;
+}
+
+export function selectPacks(plan,shard="1/1",timings) {
     if (!only(plan,["options","packs"]) || plan.options!==undefined && !object(plan.options) ||
             !Array.isArray(plan.packs) || !plan.packs.length) throw Error("Expected a nonempty pack list");
     if (!/^[1-9]\d*\/[1-9]\d*$/.test(shard)) throw Error("Use --shard INDEX/COUNT starting at one");
     const [i,n]=shard.split("/").map(Number);
     if (i>n || n>plan.packs.length) throw Error("Empty shard or bad index");
     const seen=new Set();
-    return plan.packs.map(row=>{
+    const rows=plan.packs.map(row=>{
         if (!only(row,["name","slugs","options"]) || !safe(row.name) || seen.has(row.name) ||
                 !Array.isArray(row.slugs) || !row.slugs.length || !row.slugs.every(safe) ||
                 new Set(row.slugs).size!==row.slugs.length || row.options!==undefined && !object(row.options))
@@ -43,7 +63,8 @@ export function selectPacks(plan,shard="1/1") {
         if (options.superflat && (!options["world-probe"] || options.visit || options.landscape))
             throw Error("Superflat needs a world probe and a separate run from generation checks");
         return {...row,options};
-    }).filter((_,index)=>index%n===i-1);
+    });
+    return balancePacks(rows,i,n,timings);
 }
 
 // The lock is authoritative even if the downloaded corpus index changed.

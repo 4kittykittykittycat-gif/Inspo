@@ -10,6 +10,10 @@ Direct and fiber JDK 25 checks each matched 4,426 of 4,427 cases with the docume
 
 `run_packs.mjs` runs bounded parallel Chromium sessions on a frozen driver and distribution. See [the batch instructions](../scripts/mod_engine/GAMEPLAY.md#run-and-review-packs-in-parallel). The content plan groups 57 distinct targets into four packs with shared world setup. The evidence collector rechecked 35 files from the industry run, including four profiles. It generated no target verdicts. Treat every new run as unreviewed until its actual interactions and visual results have been assessed.
 
+A terminated browser or interrupted queue previously left finished siblings without a batch-wide completion record. The runner now checks and publishes each pack separately. Use a fresh prefix with `--reuse-from` to revalidate intact evidence and retry interrupted cases without overwriting their logs. Failed cases retain their failure flags. Supplying the same previous timings to each shard balances the measured work, with every unmeasured case still scheduled.
+
+The previous host stopped after 182 single-target checks. The 83 clean initial interactions on that sweep earn no gameplay credit. The replacement workspace has the committed reviews and their checksums, but none of the original raw traces or site files. Treat the 75 verified cases on site 34 as historical. The new host validated 517 archives and all 500 dependency plans. New gameplay results require fresh runs and independent review against one staged distribution.
+
 ## Reproduce the report
 
 Run from the repository root after restoring the locked corpus as described in [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md).

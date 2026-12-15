@@ -40,9 +40,18 @@ node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix tr
   --plan scripts/mod_engine/cases/content.json --jobs 2
 ```
 
-Each slot runs one fresh browser profile at a time. Adjust `--jobs` to local CPU and RAM. A single slot is the default. Divide pack indices between hosts with `--shard 1/2` and `--shard 2/2` using the same build and distinct output directories. A `--stop-file PATH` lets in-flight checks finish before the queue stops. When possible, stop this way so the batch can validate inputs again and save completion markers.
+Each slot runs one fresh browser profile at a time. Adjust `--jobs` to local CPU and RAM. A single slot is the default. A `--stop-file PATH` lets in-flight checks finish before the queue stops. Each worker rechecks its inputs and the served game before publishing a completion record. If a different browser stops unexpectedly, existing records remain usable.
 
-The runner freezes the driver files, checks each distinct dependency once per validation phase and compares the served page, release file, translator, bridge and modded module with the staged files. It hashes the whole site before and after running. Each isolated driver verifies the archives it gives to Chromium. Use `--resume` only to reuse completed, unchanged runs. It rechecks the driver, game, cases, JARs, browser, flags and saved evidence, including failures. Use a new prefix for a retest or any change.
+The runner copies the driver files, checks each distinct dependency once per validation phase and compares the served page, release file, translator, bridge and modded module with the staged files. It hashes the whole site before and after each new completion. Each driver verifies the archives it gives to Chromium. Use `--resume` only to reuse completed runs with identical inputs. It rechecks the driver, game, cases, JARs, browser, flags and saved evidence, including failures. Use a new prefix for a retest or any change.
+
+After an interruption use a fresh prefix and `--reuse-from trial-01`. A previous completion is reused only after the full check. A partially written directory stays untouched. Its replacement starts in a clean browser in the new directory. Corrupt records or changed input hashes stop reuse. Read the resulting per-pack build labels in the new summary, since some may still use the old prefix.
+
+For multiple hosts, use the same plan and `--shard 1/2` or `--shard 2/2` with separate output directories. Optionally supply the **same frozen** `--timings build/batch-trial-01-1-1.json` on every host. The prior summary's timings put longer jobs first and assign each pack to the least-loaded shard. Unmeasured packs use the median observed time. Durations affect scheduling only. A timing file supplies no evidence.
+
+```sh
+node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix trial-02 \
+  --plan scripts/mod_engine/cases/content.json --jobs 2 --reuse-from trial-01
+```
 
 In each `build/pack-PREFIX-NAME` directory inspect `observations.json`, the original log, screenshots and method samples. `review` means the pack awaits human review. Even a clean run earns zero automatic credit. The draft `review-input.json` records hashes and leaves target decisions empty. Complete it per feature using the review rules below, retain the raw evidence locally, and validate with `campaign.mjs --verify-evidence`. Never promote a dependency just because its consumer worked.
 
