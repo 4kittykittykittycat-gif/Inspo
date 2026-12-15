@@ -1,0 +1,363 @@
+// Index current observations without assigning any target a verdict.
+import {isDeepStrictEqual as same} from "node:util";
+import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
+import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
+import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
+import {confirmInsert,portalPlan,readPortal} from "./portal.mjs";
+
+const identifier=value=>typeof value==="string" && value.includes(":");
+const count=value=>Number.isSafeInteger(value) && value>=0;
+const usedOne=cost=>count(cost?.before) && count(cost?.after) && cost.before-cost.after===1;
+const steps=(list,observed,action)=>{
+    const rows=[];
+    for(let i=0;i<Math.max(list?.length||0,observed?.length||0);i++)
+        rows.push(action(list?.[i],observed?.[i],i+1));
+    return rows;
+};
+
+function evidence(shots,name,sequence) {
+    const row={sequence,gaps:[],images:[]};
+    function need(ok,label) {
+        if(!ok) row.gaps.push(label);
+    }
+    function image(suffix){
+        const file=name+"-"+suffix+".jpg";
+        if(shots.has(file)) row.images.push(file);
+        else row.gaps.push(file);
+    }
+    return {row,need,image};
+}
+
+function recipe(observe,expected,r,i,convert) {
+    const {row,need,image}=observe(i);
+    const {output,grid,count:n,table,place,pair,toggle,eat}=expected||r;
+    row.output=output;
+    row.expected=n;
+    if (!expected || !r) {
+        need(false,expected?"not reached":"unexpected observation");
+        return row;
+    }
+    need(!r.error && identifier(output) && Object.entries(expected).every(([k,v])=>same(v,r[k])),"recipe plan");
+    if(r.error) row.error=r.error;
+    const slots=[],conditions=[];
+    for (const [j,id] of grid.entries()) {
+        if(!id) continue;
+        slots.push({index:j+1,id,count:1});
+        conditions.push("items entity @s "+(table?"inventory."+j:"hotbar."+(j+1))+" "+id);
+    }
+    const inputs=r.ingredientChecks;
+    need(same(inputs?.conditions,conditions) && inputs?.replies?.length===slots.length &&
+        inputs.replies.every(reply=>/\[CHAT\] Test passed\. Count: 1$/.test(reply)),"server ingredients");
+    need(same(r.ingredients,slots),"grid");
+    if (table) need(r.menu?.name==="CraftingScreen","table menu");
+    if (convert) {
+        need(r.conversion?.expected===convert && r.conversion.server===true,"table conversion");
+        image("workbench-converted");
+    }
+    for (const key of ["preview","received"])
+        need(r[key]?.id===output && r[key]?.count===n,key);
+    row.inventory=[r.before,r.after];
+    need(count(r.before) && count(r.after) && r.after===r.before+n,"crafted quantity");
+    image("recipe-"+i);
+    image("crafted-"+i);
+    if(place) {
+        need(r.placed===true && count(r.afterUse) && r.afterUse===r.after-1,"placement and cost");
+        row.inventory.push(r.afterUse);
+        const at=r.blockHit?.target;
+        need(at?.length===3 && at.every(Number.isSafeInteger) &&
+            same(r.floorHit?.target,[at[0],at[1]-1,at[2]]) && r.floorHit?.face==="UP","placement target");
+        image("built-"+i);
+        if(pair) {
+            const other=r.neighbor;
+            need(other?.at?.length===3 && at?.length===3 && same(other.at,[at[0]+1,at[1],at[2]]) &&
+                same(other.hit?.target,other.at) && count(other.remaining) && other.remaining===r.afterUse-1,
+                "adjacent placement and cost");
+            need(other?.removed===true && same(other.removalHit?.target,other.at),"adjacent removal");
+            row.inventory.push(other?.remaining);
+            for (const label of ["pair","single"]) image(label+"-"+i);
+        }
+        if(toggle) {
+            need(r.initialState===true && r.changed===true && r.reset===true &&
+                same(r.changedHit?.target,at),"both state transitions");
+            image("changed-"+i);
+        }
+        need(r.removed===true && same(r.removalHit?.target,at),"removal");
+        image("removed-"+i);
+    }
+    if(eat) {
+        row.food=[r.foodBefore,r.foodAfter];
+        row.inventory.push(r.remaining);
+        need(count(r.remaining) && r.remaining===r.after-1 && count(r.foodBefore) &&
+            count(r.foodAfter) && r.foodAfter>r.foodBefore,"consumption and hunger");
+        for (const label of ["hungry","ate"]) image(label+"-"+i);
+        if (r.duringUse) image("eating-"+i);
+    }
+    return row;
+}
+
+function animal(observe,expected,r,i,ticking) {
+    const {row,need,image}=observe(i);
+    row.type=(expected||r).type;
+    row.variant=(expected||r).variant?.id;
+    if (!expected || !r) {
+        need(false,expected?"not reached":"unexpected observation");
+        return row;
+    }
+    // The walk requirement comes from the frozen plan. Older recordings
+    // stored the observations under motion without duplicating the option.
+    need(Object.entries(expected).every(([k,v])=>
+        (k==="walk" && !Object.hasOwn(r,k)) || same(v,r[k])),"animal plan");
+    row.uuid=r.first?.uuid;
+    row.renderer=r.first?.renderer;
+    row.label=r.label;
+    need(r.spawn===true && usedOne(r.eggCost) && usedOne(r.tagCost),"egg, spawn and name tag costs");
+    need(r.tagTarget?.targeted===true && r.aim?.targeted===true && r.restoredAim?.targeted===true,
+        "target before naming and after reload");
+    need(r.next?.ticks>=r.first?.ticks+8,"living ticks");
+    need(r.label==="Visitor"+i,"name");
+    for (const key of ["first","next","aim","tagTarget","named","restored","restoredAim"]) {
+        try {
+            validateAnimal(r[key],r.first,["named","restored","restoredAim"].includes(key)?r.label:undefined);
+            need(r[key].id===expected.type,key+" type");
+        } catch (error) { need(false,key+" "+error.message); }
+    }
+    if (expected.variant)
+        need(r.first?.variant===expected.variant.id && r.serverVariant===true,"variant at spawn");
+    for(const key of ["beforeSave","afterSave"]) {
+        const check=r[key];
+        need(check && penComplete(check,expected),key+" pen");
+        if (ticking) need(check?.active?.status==="ENTITY_TICKING" && check.active.entities===true &&
+            check.active.spectator===false && check.active.clientLoaded===true,key+" ticking");
+    }
+    const base="animal-"+i;
+    for (const suffix of ["","-named","-restored"]) image(base+suffix);
+    if (expected.walk) {
+        const moved=r.motion?.moved;
+        need(r.motion?.server===true && r.named?.position?.length===3 && moved?.position?.length===3 &&
+            walkSample(r.named,moved),"server movement and client walk cycle");
+        try { validateAnimal(moved,r.first,r.label); }
+        catch (error) { need(false,"motion "+error.message); }
+        image(base+"-moved");
+    }
+    return row;
+}
+
+function slab(observe,expected,r,i) {
+    const {row,need,image}=observe(i);
+    const {block,tool,upper}=expected||r;
+    Object.assign(row,{block,tool,upper});
+    if (!expected || !r) {
+        need(false,expected?"not reached":"unexpected observation");
+        return row;
+    }
+    const platform=r.platform;
+    need(r.block===block && r.tool===tool && r.upper===upper && !r.error,"slab plan");
+    if (!Array.isArray(platform) || platform.length!==3 || !platform.every(Number.isSafeInteger)) {
+        need(false,"platform");
+        return row;
+    }
+    const trial=slabTrial(platform,upper),[x,y,z]=trial.at;
+    const state=(s,type)=>typeof s==="string" && s.startsWith("Block{"+block+"}[") &&
+        s.endsWith("]") && s.slice(s.indexOf("[")+1,-1).split(",").includes("type="+type);
+    need(same(r.trial,trial) && r.initial==="minecraft:air" && count(r.before) && r.before>=2,"initial state");
+    need(r.placements?.length===2,"placement count");
+    for (const [j,type] of ["bottom","double"].entries()) {
+        const step=r.placements?.[j];
+        need(step?.type===type && step.hit?.face==="UP" && same(step.hit.target,[x,y-1+j,z]) &&
+            step.total===r.before-1-j && state(step.state,type),type+" placement");
+    }
+    need(aimedAtHalf(r.hit,trial) && aimedAtHalf(r.finalHit,trial),"selected half");
+    need(state(r.remaining,trial.remain) && r.remaining===r.confirmed,"remaining half");
+    need(aimedAtHalf(r.last,slabTrial(platform,!upper)) && r.removed==="minecraft:air","second break");
+    need(same(r.pickups,[r.before-1,r.before]),"separate slab pickups");
+    need(Array.isArray(r.routes) && r.routes.length===2 && r.routes.every((steps,j)=>{
+        const points=pickupRoute(trial.at,j===1 ? 0 : upper ? .5 : 1);
+        return Array.isArray(steps) && steps.length>0 && steps.length<=points.length &&
+            steps.every((s,k)=>same(s?.at,points[k]) && s.total===r.before-2+j+Number(k===steps.length-1));
+    }),"survival pickup routes");
+    row.inventory=[r.before,r.placements?.[0]?.total,r.placements?.[1]?.total,r.pickups?.[0],r.pickups?.[1]];
+    for (const suffix of ["double","single","removed"]) image("slab-"+i+"-"+suffix);
+    return row;
+}
+
+function shared(observe,check,actions) {
+    const {row,need,image}=observe(1);
+    const s=actions?.sharedSave;
+    let planned=[];
+    try {
+        planned=saveMembers({faceStorage:check.faceBlock,terminal:check.terminal,market:check.market,
+            armor:check.armor?.length,crops:saveCrop(check.crops),
+            entities:check.entities?.length,stations:check.stations?.length});
+    } catch { need(false,"missing persistence plan"); }
+    row.members=planned;
+    need(same(check.sharedSave,planned) && same(s?.members,planned),"save participants");
+    need(s?.disconnected===true && s.reopened===true && typeof s.world==="string" && s.world.length>0,
+        "world reopened");
+    const before=s?.prepared,after=s?.confirmed;
+    need(Array.isArray(before) && before.length===planned.length &&
+        Array.isArray(after) && after.length===planned.length,"complete save boundaries");
+    let time=0;
+    for (const [i,k] of planned.entries()) {
+        const prep=before?.[i],entry=actions?.[k],p=prep?.platform;
+        need(prep?.name===k && count(prep.ms) && prep.ms>=time,k+" preparation");
+        need(Array.isArray(p) && p.length===3 && p.every(Number.isSafeInteger) &&
+            p[1]===saveFloor(i) && same(p,entry?.platform),k+" save platform");
+        need(entry?.sharedSave===true && entry.disconnected===true && entry.reopened===true &&
+            entry.world===s?.world && !entry.error,k+" restored world");
+        if (k==="armor") {
+            need(entry?.pieces?.length===check.armor.length &&
+                check.armor.every((spec,j)=>entry.pieces[j]?.item===spec.item &&
+                    entry.pieces[j]?.slot===spec.slot) && entry.restored===entry.pieces.at(-1)?.armor &&
+                entry.restored>entry.initial,"equipped armor on return");
+            image("armor-restored");
+        }
+        if (k==="crops") {
+            const j=check.crops.findIndex(plot=>plot.reload),plot=entry?.plots?.[j];
+            need(plot?.sharedSave===true && plot.disconnected===true && plot.reopened===true &&
+                plot.world===s?.world && plot.block===check.crops[j].block &&
+                plot.restored?.value===check.crops[j].mature && plot.after>plot.before && plot.final?.value===0,
+                "crop age and harvest on return");
+            image("crop-"+(j+1)+"-ripe");
+            image("crop-"+(j+1)+"-collected");
+        }
+        time=prep?.ms;
+    }
+    row.reloadMs=s?.reloadMs;
+    need(count(s?.reloadMs),"reload duration");
+    time+=s?.reloadMs;
+    for (const [i,k] of [...planned].reverse().entries()) {
+        const item=after?.[i];
+        need(item?.name===k && count(item.ms) && item.ms>=time,k+" confirmation");
+        time=item?.ms;
+    }
+    for (const name of ["pause","saved","world-list","reopened"]) image("shared-"+name);
+    return row;
+}
+
+function auditPortal(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    if (!spec || !run) {
+        need(false,spec?"not reached":"unexpected observation");
+        return row;
+    }
+    if (run.error) row.error=run.error;
+    if (!Array.isArray(run.platform) || run.platform.length!==3 || !run.platform.every(Number.isSafeInteger)) {
+        need(false,"platform");
+        return row;
+    }
+    const {frames,center}=portalPlan(run.platform,readPortal(spec));
+    const empty=frames.map(f=>({...f,final:null}));
+    const partial=[...frames.slice(0,-1),empty.at(-1)];
+    function confirm(sample,positions,key,interior) {
+        const chunks=[];
+        for (let i=0;i<positions.length;i+=9) {
+            const conditions=positions.slice(i,i+9).map(p=>"block "+p.at.join(" ")+" "+(interior || p.final || p.initial));
+            chunks.push(conditions);
+        }
+        need(sample?.server?.length===chunks.length && chunks.every((conditions,j)=>{
+            const part=sample.server[j];
+            return same(part?.conditions,conditions) && part.replies?.length===conditions.length &&
+                part.replies.every(line=>/\[CHAT\] Test passed$/.test(line));
+        }),key+" server");
+        need(same(sample?.client,Array(positions.length).fill(interior || true)),key+" client");
+    }
+    for (const [key,plan] of Object.entries({initial:empty,before:partial,restored:partial,completed:frames}))
+        confirm(run[key],plan,key);
+    for (const key of ["empty","inactive","closed","portal"])
+        confirm(run[key],center,key,key==="portal"?"minecraft:end_portal":"minecraft:air");
+    const uses=[...frames.slice(0,-1),{...empty.at(-1),item:frames[0].item},frames.at(-1)];
+    need(run.uses?.length===uses.length,"interaction count");
+    for (const [j,frame] of uses.entries()) {
+        const step=run.uses?.[j],key="use "+(j+1),accept=!!frame.final;
+        need(step?.item===frame.item && same(step.at,frame.at) && step.hit?.face==="UP" &&
+            same(step.hit.target,frame.at) && step.accepted===accept,key+" target");
+        need(count(step?.before) && step.before>0 && count(step.after) &&
+            step.before-step.after===Number(accept),key+" cost");
+        try { confirmInsert(step?.events,frame,"UP"); }
+        catch { need(false,key+" callbacks"); }
+        confirm(step?.state,[frame],key);
+    }
+    need(run.disconnected===true && run.reopened===true && typeof run.world==="string" && run.world.length>0,
+        "portal save");
+    need(run.activeChunk?.status==="ENTITY_TICKING" && run.activeChunk.entities===true &&
+        run.activeChunk.spectator===false && run.activeChunk.clientLoaded===true,"ticking on return");
+    for (const id of ["portal-duplicate","pause","saved","world-list","reopened","portal-restored","portal-complete"])
+        image(id);
+    return row;
+}
+
+const categories=["recipes","animals","slabs","sharedSave","portal"];
+
+export function inspectActions(report,shots) {
+    const names=new Set(shots);
+    const observe=i=>evidence(names,report.name,i);
+    const {check,interactions:actions}=report;
+    const table=check.recipes?.findIndex(r=>r.table);
+    const recipes=steps(check.recipes,actions?.recipes,(expected,r,i)=>
+        recipe(observe,expected,r,i,i===table+1 && check.workbenchConversion));
+    const animals=steps(check.entities,actions?.entities?.animals,(expected,r,i)=>
+        animal(observe,expected,r,i,check.waitTicking));
+    const trials=check.slabs?.flatMap(spec=>[true,false].map(upper=>({...spec,upper})));
+    const slabs=steps(trials,actions?.slabs,(expected,r,i)=>slab(observe,expected,r,i));
+    const sharedSave=check.sharedSave || actions?.sharedSave ? [shared(observe,check,actions)] : [];
+    const portal=check.portal || actions?.portal ? [auditPortal(observe,check.portal,actions?.portal)] : [];
+    const rows={recipes,animals,slabs,sharedSave,portal},indexed=new Set();
+    for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
+    return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
+}
+
+// A prior review supplies search terms only. Check exact method names
+// in their original phases. Never copy a previous claim or its verdict.
+export function referenceSamples(slugs,profiles,reference) {
+    const wanted=new Set(slugs),unsampled=[],searches=[];
+    let found=0;
+    for (const [slug,row] of Object.entries(reference)) {
+        if (!wanted.has(slug)) continue;
+        for (const [key,phase] of [["methods","join"],["serverMethods","server"],
+            ["interactionMethods","interactions"],["serverPlayMethods","serverPlay"]]) {
+            const names=row[key];
+            if (names===undefined) continue;
+            if (!Array.isArray(names) || !names.every(v=>typeof v==="string" && v) ||
+                    new Set(names).size!==names.length) throw Error("Invalid method list for "+slug);
+            for (const method of names) {
+                const methods=profiles?.[phase]?.methods;
+                const samples=methods && Object.hasOwn(methods,method) ? methods[method] : undefined;
+                const item={slug,phase,method};
+                if (count(samples) && samples>0) {
+                    found++;
+                    searches.push({...item,samples});
+                } else {
+                    searches.push(item);
+                    unsampled.push(item);
+                }
+            }
+        }
+    }
+    const named=new Set(searches.map(s=>s.slug));
+    return {requested:searches.length,found,missing:unsampled.length,firstMissing:unsampled[0],
+        withoutRequests:slugs.filter(s=>!named.has(s)),searches};
+}
+
+// Compress only the display, after checking the same files and every row.
+// Keep the number of gaps even when several problems share a single row.
+export function briefActions(packet) {
+    const {attempt,failures,missingResources,otherImages}=packet;
+    const rows={},missing=missingResources ?? [];
+    let gaps=0,firstGap;
+    for (const name of categories) {
+        if (!packet[name]?.length) continue;
+        rows[name]=packet[name].length;
+        for (const row of packet[name]) {
+            gaps+=row.gaps.length;
+            if (row.gaps.length) firstGap??={name,sequence:row.sequence,gap:row.gaps[0]};
+        }
+    }
+    const {searches,...sampleSummary}=packet.samples || {};
+    return {build:attempt.build,status:attempt.status,targets:attempt.slugs.length,
+        ...(searches ? {samples:sampleSummary} : {}),
+        seconds:Math.round(attempt.elapsedMs/1000),flags:attempt.flags,
+        firstIssue:attempt.error || Object.entries(attempt.issues || {})[0],
+        ...(packet.runtime ? {runtime:packet.runtime} : {}),
+        failures:failures?.length ?? 0,firstFailure:failures?.[0],missing:missing.length,firstMissing:missing[0],
+        rows,gaps,firstGap,otherImages:otherImages.length};
+}

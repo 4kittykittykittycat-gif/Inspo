@@ -116,7 +116,7 @@ export async function preparePlatform(driver,results) {
     // The first client inventory can open while the server is still busy
     // generating spawn. Require its acknowledgement before building here.
     if (!await ask("entity @s[gamemode=creative]",worldMs)) throw Error("Server rejected creative mode");
-    const y = 220;
+    const y = driver.saveFloor ?? 220;
     const target = travelTarget(x,y,z);
     // This is the player's current chunk. Build the floor and wait for the
     // client to see it before moving up. Creative players can still fall.

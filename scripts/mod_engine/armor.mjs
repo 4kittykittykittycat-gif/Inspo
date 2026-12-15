@@ -1,6 +1,7 @@
 import {inputSlot,waitSlotClick} from "./inventory_moves.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {reopenWorld} from "./storage.mjs";
+import {preparePlatform} from "./menus.mjs";
 
 // Survival InventoryMenu exposes the four armor slots in this order.
 const parts=["head","chest","legs","feet"];
@@ -60,7 +61,22 @@ export async function confirmArmor({chat,ask},pieces,value) {
     return value;
 }
 
+// Harvested items fill the hotbar first. Reserve free slots in the last
+// inventory row for supplied equipment and leave every crafted input in
+// the exact slot where the player put it. Never clear a pickup to make
+// the post-reload empty-source assertion pass.
+export function sharedArmorInputs(armor,recipes,replies) {
+    if (replies.length!==9 || replies.some(line=>!(/\[CHAT\] Test (failed|passed\. Count: [1-9]\d*)$/.test(line))))
+        throw Error("Invalid armor slot scan");
+    const free=replies.flatMap((line,i)=>line.endsWith("Test failed") ? [27+i] : []);
+    const slots=armor.map((piece,i)=>piece.crafted ? inputSlot(piece,recipes,i) : free.pop());
+    if (slots.includes(undefined) || new Set(slots).size!==armor.length)
+        throw Error("Missing separate armor inputs");
+    return slots;
+}
+
 export async function equipArmor(driver,armor,recipes,report) {
+    if (driver.sharedSave) await preparePlatform(driver,report);
     const {ask,chat,click,ev,key,move,screen,shot,sleep,waitEv,inWorld}=driver;
     const value="("+armorValue+")()";
     const menu=()=>ev("("+screenProbe+")('slots')");
@@ -77,11 +93,18 @@ export async function equipArmor(driver,armor,recipes,report) {
     if (!await ask("entity @s[gamemode=survival]")) throw Error("Expected survival");
     await chat("/scoreboard objectives add astraArmor dummy");
     const pieces=report.pieces=[];
+    let origins;
+    if (driver.sharedSave) {
+        const conditions=Array.from({length:9},(_,i)=>"items entity @s inventory."+(18+i)+" *");
+        const replies=await driver.query(conditions);
+        report.inputScan={conditions,replies};
+        origins=sharedArmorInputs(armor,recipes,replies);
+    }
     let previous=report.initial=await confirmArmor(driver,pieces,await ev(value));
     await shot("armor-before");
     for (const [i,piece] of armor.entries()) {
         const {slot,item,crafted}=piece;
-        const source=inputSlot(piece,recipes,i);
+        const source=origins ? origins[i] : inputSlot(piece,recipes,i);
         const origin=source<9?"hotbar."+source:"inventory."+(source-9);
         if (!crafted) await chat("/item replace entity @s "+origin+" with "+item);
         if (!await ask("items entity @s "+origin+" "+item)) throw Error("No server input for "+item);

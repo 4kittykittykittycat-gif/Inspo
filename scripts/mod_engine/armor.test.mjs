@@ -2,12 +2,23 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {inputSlot,waitSlotClick} from "./inventory_moves.mjs";
-import {armorValue,confirmArmor,equipmentPlan,readArmor,wearing} from "./armor.mjs";
+import {armorValue,confirmArmor,equipmentPlan,readArmor,wearing,sharedArmorInputs} from "./armor.mjs";
 
 const item="example:cap";
 const head={slot:"head",item};
 const made={output:item,outputSlot:21,before:0,after:1,received:{id:item,count:1}};
 const crafted={...head,crafted:true};
+
+test("shared armor leaves the hotbar free, preserves crafted origins and refuses occupied slots",()=>{
+    const empty="[CHAT] Test failed",occupied="[CHAT] Test passed. Count: 1";
+    const slots=Array(9).fill(empty);
+    slots[7]=occupied;
+    assert.deepEqual(sharedArmorInputs([head,crafted,head],[made],slots),[35,21,33]);
+    assert.throws(()=>sharedArmorInputs([head,crafted],[{...made,outputSlot:35}],slots),/separate armor/);
+    assert.throws(()=>sharedArmorInputs([head],[],slots.slice(1)),/slot scan/);
+    assert.throws(()=>sharedArmorInputs([head],[],slots.with(0,"[CHAT] not loaded")),/slot scan/);
+    assert.throws(()=>sharedArmorInputs([head],[],slots.fill(occupied)),/separate armor/);
+});
 const piece={...head,source:21};
 const menu=()=>({carried:null,slots:[
     {index:5,slot:39,player:true,stack:null},

@@ -197,6 +197,12 @@ test("exact replay validates every artifact, preserves failed runs and awards no
     assert.throws(()=>checkIdentity(report,pipe));
     assert.throws(()=>checkIdentity(recording,job));
     checkIdentity(recording,pipe);
+    for (const [flag,field] of [["--share-save","sharedSave"],["--slabs","slabs"]]) {
+        const request={...job,args:[flag]},recorded={...report,check:{...report.check,[field]:["x","y"]}};
+        assert.throws(()=>checkIdentity(report,request));
+        assert.throws(()=>checkIdentity(recorded,job));
+        checkIdentity(recorded,request);
+    }
     writeFileSync(job.out+"/a-placed.jpg","changed");
     assert.throws(()=>resumePack(job,"key",context.hashes),/Evidence changed/);
     write("[ERROR] minecraft - Block-attached entity at invalid position",{...report,ok:false,errors:1});
@@ -205,6 +211,19 @@ test("exact replay validates every artifact, preserves failed runs and awards no
     assert.deepEqual(failed.packet.targets,{});
     write("[log] {W} [WARN] minecraft - Failed to create mob");
     assert.ok(makePacket(job,context.site,context.corpus,context.hashes).observations.flags.includes("entityFailures"));
+});
+
+test("a clean exit cannot hide missing save or slab observations or a pack error hook",t=>{
+    const {context,job,write,report}=setup(t);
+    mkdirSync(job.out,{recursive:true});
+    const flags=args=>makePacket({...job,args},context.site,context.corpus,context.hashes).observations.flags;
+    write("",{...report,server:{...report.server,packFailureCallbacks:1}});
+    assert.deepEqual(flags([]),["server.packFailureCallbacks"]);
+    write("",{...report,check:{...report.check,armor:[{slot:"feet",item:"a:b"}],
+        crops:[{reload:true}],sharedSave:["armor","crops"]}});
+    assert.deepEqual(flags(["--share-save"]),["sharedSave evidence"]);
+    write("",{...report,check:{...report.check,slabs:[{block:"a:b",tool:"a:c"}]}});
+    assert.deepEqual(flags(["--slabs","file"]),["slabs evidence"]);
 });
 
 test("world creation profiles must be complete and a loop abort cannot be retried away",async t=>{

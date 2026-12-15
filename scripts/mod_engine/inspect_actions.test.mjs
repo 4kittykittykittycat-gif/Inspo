@@ -1,6 +1,114 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {inspectActions} from "./inspect_actions.mjs";
+import {briefActions,inspectActions,referenceSamples} from "./inspect_actions.mjs";
+
+test("reference searches are phase-specific, count fresh positive samples and import no verdicts",()=>{
+    const profiles={join:{methods:{f:5,g:2}},serverPlay:{methods:{h:1}},server:{methods:{i:0,j:"2"}}};
+    const reference={a:{methods:["f"],interactionMethods:["g"],stages:{gameplay:"passed"}},
+        b:{serverMethods:["i","j","toString"],serverPlayMethods:["h"]},extra:{methods:["g"]}};
+    const samples=referenceSamples(["a","b","new"],profiles,reference);
+    assert.equal(samples.requested,6);
+    assert.equal(samples.found,2);
+    assert.equal(samples.missing,4);
+    assert.deepEqual(samples.firstMissing,{slug:"a",phase:"interactions",method:"g"});
+    assert.deepEqual(samples.withoutRequests,["new"]);
+    assert.deepEqual(samples.searches[0],{slug:"a",phase:"join",method:"f",samples:5});
+    assert.deepEqual(samples.searches.at(-1),{slug:"b",phase:"serverPlay",method:"h",samples:1});
+    assert.throws(()=>referenceSamples(["a"],profiles,{a:{methods:["f","f"]}}),/Invalid/);
+});
+
+test("brief view retains all counts and the first problem in each category",()=>{
+    const attempt={build:"run-a",status:"failed",slugs:["a","b"],elapsedMs:1222,flags:["runtime"],issues:{x:2,y:3}};
+    const packet={attempt,failures:["a","b"],missingResources:["one","two"],otherImages:["x.jpg"],
+        recipes:[{sequence:1,gaps:[]},{sequence:2,gaps:["m","n"]}],animals:[],slabs:[],
+        sharedSave:[{sequence:1,gaps:["world"]}]};
+    const original=structuredClone(packet);
+    assert.deepEqual(briefActions(packet),{build:"run-a",status:"failed",targets:2,seconds:1,flags:["runtime"],
+        firstIssue:["x",2],failures:2,firstFailure:"a",missing:2,firstMissing:"one",
+        rows:{recipes:2,sharedSave:1},gaps:3,firstGap:{name:"recipes",sequence:2,gap:"m"},otherImages:1});
+    assert.deepEqual(packet,original);
+    const runtime={errors:2,worldErrors:1,first:"failed to save chunk"};
+    assert.deepEqual(briefActions({...packet,runtime}).runtime,runtime);
+});
+import {slabTrial} from "./slabs.mjs";
+
+test("shared save requires a complete plan, separate platforms, one world and all return checks",()=>{
+    const members=["faceStorage","market","stations"],world="One",reopened=true,disconnected=true;
+    const prepared=members.map((name,i)=>({name,platform:[2,220+i*10,-9],ms:i+5}));
+    const confirmed=[...members].reverse().map((name,i)=>({name,ms:14+i}));
+    const shots=["pause","saved","world-list","reopened"].map(k=>"k-shared-"+k+".jpg");
+    const sharedSave={members,world,reopened,disconnected,prepared,confirmed,reloadMs:7};
+    const interactions={sharedSave};
+    for (const {name,platform} of prepared)
+        interactions[name]={sharedSave:true,world,reopened,disconnected,platform};
+    const check={sharedSave:members,faceBlock:"a:b",market:{},stations:[{}]};
+    const report={name:"k",check,interactions};
+    const gaps=(change,files=shots)=>{
+        const copy=structuredClone(report);
+        change?.(copy.interactions.sharedSave,copy.interactions,copy.check);
+        return inspectActions(copy,files).sharedSave[0].gaps;
+    };
+    assert.deepEqual(gaps(),[]);
+    for (const mutate of [
+        s=>s.prepared.pop(),s=>s.confirmed.shift(),s=>s.confirmed.reverse(),
+        s=>s.prepared[1].platform[1]=220,s=>s.reloadMs=8,s=>s.reloadMs=-1,
+        s=>s.prepared[2].ms=4,s=>s.confirmed[1].ms=12,s=>s.world="",s=>s.reopened=false,
+        (_,a)=>a.market.world="Second",(_,a)=>a.stations.disconnected=false,
+        (_,a)=>delete a.sharedSave,(_,a)=>delete a.faceStorage,
+        (_,a,c)=>delete c.market,(_,a,c)=>delete c.sharedSave,(_,a,c)=>c.terminal={}
+    ]) assert.ok(gaps(mutate).length,String(mutate));
+    assert.deepEqual(gaps(null,shots.slice(1)),[shots[0]]);
+});
+
+test("a single real save must restore the requested armor and the ripe crop before harvest",()=>{
+    const members=["armor","crops"],world="Mixed",status={sharedSave:true,world,reopened:true,disconnected:true};
+    const prepared=members.map((name,i)=>({name,platform:[3,220+i*10,5],ms:5+i}));
+    const confirmed=[{name:"crops",ms:21},{name:"armor",ms:22}];
+    const check={sharedSave:members,armor:[{item:"test:boots",slot:"feet"}],
+        crops:[{block:"test:crop",mature:7,reload:true}]};
+    const interactions={sharedSave:{...status,members,prepared,confirmed,reloadMs:14},
+        armor:{...status,platform:prepared[0].platform,pieces:[{...check.armor[0],armor:3}],initial:0,restored:3},
+        crops:{...status,platform:prepared[1].platform,plots:[{...status,block:"test:crop",restored:{value:7},
+            before:0,after:2,final:{value:0}}]}};
+    const files=["shared-pause","shared-saved","shared-world-list","shared-reopened",
+        "armor-restored","crop-1-ripe","crop-1-collected"].map(k=>"k-"+k+".jpg");
+    const gaps=()=>inspectActions({name:"k",check,interactions},files).sharedSave[0].gaps;
+    assert.deepEqual(gaps(),[]);
+    interactions.crops.plots[0].after=0;
+    interactions.armor.restored=0;
+    assert.deepEqual(gaps(),["equipped armor on return","crop age and harvest on return"]);
+    interactions.crops.plots[0].after=2;
+    interactions.crops.plots[0].world="other";
+    interactions.armor.restored=3;
+    assert.deepEqual(gaps(),["crop age and harvest on return"]);
+});
+
+test("slab evidence needs both orientations, two distinct rays, exact costs and pickups",()=>{
+    const spec={block:"test:slab",tool:"test:axe"},platform=[4,220,1],target=[4,220,3];
+    const state=type=>"Block{test:slab}[type="+type+",waterlogged=false]";
+    const hit=upper=>({layers:true,face:"NORTH",target,location:[4.5,upper?220.75:220.25,3]});
+    const trial=slabTrial(platform,true);
+    const first={...spec,upper:true,platform,trial,initial:"minecraft:air",before:2,placements:[
+        {type:"bottom",hit:{target:[4,219,3],face:"UP"},state:state("bottom"),total:1},
+        {type:"double",hit:{target,face:"UP"},state:state("double"),total:0}
+    ],hit:hit(true),finalHit:hit(true),remaining:state("bottom"),confirmed:state("bottom"),
+        last:hit(false),removed:"minecraft:air",pickups:[1,2],
+        routes:[[{at:[4.5,220.5,3.5],total:1}],[{at:[4.5,220,3.5],total:2}]]};
+    const shots=["double","single","removed"].map(k=>"demo-slab-1-"+k+".jpg");
+    const inspect=(change={},files=shots)=>inspectActions({name:"demo",check:{slabs:[spec]},
+        interactions:{slabs:[{...first,...change}]}},files).slabs;
+    assert.deepEqual(inspect()[0].gaps,[]);
+    assert.deepEqual(inspect()[0].inventory,[2,1,0,1,2]);
+    assert.deepEqual(inspect()[1].gaps,["not reached"]);
+    assert.equal(inspect()[1].upper,false);
+    for (const change of [{upper:false},{platform:[4,220,2]},{placements:first.placements.slice(1)},
+            {initial:"test:slab"},{before:1},{hit:hit(false)},{finalHit:hit(false)},
+            {remaining:state("top")},{confirmed:state("double")},{last:hit(true)},{removed:undefined},
+            {pickups:[2,2]},{pickups:[0,2]},{pickups:[1]},{routes:[[],[]]},
+            {routes:[first.routes[1],first.routes[1]]},{tool:"test:other"}])
+        assert.ok(inspect(change)[0].gaps.length,JSON.stringify(change));
+    assert.deepEqual(inspect({},shots.slice(1))[0].gaps,[shots[0]]);
+});
 
 test("the input plan determines the order, outputs, costs, pairs and required images",()=>{
     const output="test:blocks",recipe={grid:[null,"test:a"],output,count:4,table:true,place:true,pair:true};

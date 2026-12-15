@@ -102,6 +102,10 @@ export async function checkDisplay(driver,report){
     await waitEv(inWorld,20000,"returning from tooltips");
     await confirm();
     if(!await ask(condition)) throw Error("Speed expired before removal");
+    // Item grants can queue recipe toasts over the first HUD captures.
+    // Observe again after the tooltips, before the server clears the effect.
+    report.final=await effect(report.later);
+    await shot("display-before-clear");
     await chat("/effect clear @s minecraft:speed");
     if(await ask(condition)) throw Error("Server effect not cleared");
     await waitEv("("+probe+")===null",20000,"clearing Speed II");

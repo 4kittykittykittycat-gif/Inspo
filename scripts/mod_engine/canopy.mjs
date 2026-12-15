@@ -3,6 +3,7 @@ import {commandReply} from "./signals.mjs";
 import {clientBlocks} from "./template_evidence.mjs";
 import {travelLoaded} from "./visits.mjs";
 import {aimAtShape} from "./workbench.mjs";
+import {reopenWorld} from "./storage.mjs";
 
 // Keep samples inside a continuous roof. Snow on top of the leaves or
 // outside their footprint does not demonstrate ground-level accumulation.
@@ -22,6 +23,19 @@ export function matchColumn(ids,ground) {
     return ids.length===6 && ids[0]==="minecraft:grass_block" && ids[1]===ground &&
         ids[2]==="minecraft:air" && ids[3]==="minecraft:air" && ids[4]==="minecraft:air" &&
         ids[5]==="minecraft:oak_leaves";
+}
+
+export async function confirmCanopy(driver,at,record) {
+    const samples=canopyColumn(at);
+    const read="("+clientBlocks+")("+JSON.stringify(samples)+")";
+    record.client=await driver.waitEv("(ids=>("+matchColumn+")(ids,'minecraft:snow') && ids)("+read+")",
+        30000,"intact canopy above new snow");
+    record.server=[];
+    for (const [i,{at:pos}] of samples.entries()) {
+        const id=record.client[i]+(i===0?"[snowy=true]":i===5?"[persistent=true]":"");
+        if (!await driver.ask("block "+pos.join(" ")+" "+id)) throw Error("Server disagrees on "+id+" at "+pos);
+        record.server.push(id);
+    }
 }
 
 export async function checkCanopy(driver,result) {
@@ -51,15 +65,7 @@ export async function checkCanopy(driver,result) {
     result.at=columns[index];
     result.accumulated=landed.filter(id=>id==="minecraft:snow").length;
     result.stopped=await weather("clear");
-    const samples=canopyColumn(result.at);
-    result.client=await waitEv("(ids=>("+matchColumn+")(ids,'minecraft:snow') && ids)("+read(samples)+")",
-        30000,"intact canopy above new snow");
-    result.server=[];
-    for (const [i,{at}] of samples.entries()) {
-        const id=result.client[i]+(i===0?"[snowy=true]":i===5?"[persistent=true]":"");
-        if (!await ask("block "+at.join(" ")+" "+id)) throw Error("Server disagrees on "+id+" at "+at);
-        result.server.push(id);
-    }
+    await confirmCanopy(driver,result.at,result);
     const [x,y,z]=result.at;
     // Compute the selection angle from the new eye position.
     const view=await travelLoaded(driver,x,y,z-1,50);
@@ -68,4 +74,12 @@ export async function checkCanopy(driver,result) {
     result.hit=await aimAtShape(driver,view,result.at);
     await sleep(1700);
     await shot("canopy-snow");
+    // A snow-covered column can render before its chunk attachments have
+    // ever been encoded. Reopen only after the weather has been cleared.
+    await reopenWorld({...driver,shot:id=>shot("canopy-"+id)},result);
+    await confirmCanopy(driver,result.at,result.restored={});
+    if (!await ask("entity @s[x="+(x+.5)+",y="+y+",z="+(z-.5)+",distance=..0.1]"))
+        throw Error("Lost snow observation position during reload");
+    result.restored.hit=await aimAtShape(driver,view,result.at);
+    await shot("canopy-restored");
 }

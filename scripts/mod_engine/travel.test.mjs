@@ -79,7 +79,9 @@ test("a miss is not a block hit, and an empty section is not rendered", () => {
         invokeInterface: (obj,owner,method) => obj[method]
     };
     const inspect = () => runInNewContext(`(${placementProbe})(-1,219,18,rt)`,{rt});
+    const precise = () => runInNewContext(`(${placementProbe})(-1,219,18,rt,true)`,{rt});
     assert.equal(inspect().target,null);
+    assert.equal(precise().location,undefined);
     assert.equal(inspect().face,null);
     assert.equal(inspect().layers,false);
     hit.getType.name = "BLOCK";
@@ -87,4 +89,7 @@ test("a miss is not a block hit, and an empty section is not rendered", () => {
     assert.deepEqual([...inspect().target],[-1,219,18]);
     assert.equal(inspect().face,"UP");
     assert.equal(inspect().layers,true);
+    hit.getLocation={x:-.5,y:219.5,z:18.4};
+    assert.deepEqual([...precise().location],[-.5,219.5,18.4]);
+    assert.equal(inspect().location,undefined);
 });

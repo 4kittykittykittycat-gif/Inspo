@@ -19,6 +19,7 @@ export async function openWorldList(driver) {
 // The local profile starts empty. Use the one world that we just left. Exercise
 // the normal save and selection flows, including their worker shutdown/startup.
 export async function reopenWorld(driver, evidence) {
+    if (driver.sharedSave) return driver.sharedSave(evidence);
     const {ev, key, click, shot, waitEv, sleep, screen, inWorld, worldMs} = driver;
     const read = mode => ev(`(${screenProbe})(${JSON.stringify(mode)})`);
     await key("Escape","Escape",27);

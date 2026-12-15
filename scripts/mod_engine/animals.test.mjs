@@ -85,6 +85,12 @@ test("swimmers are targeted from eye to eye by UUID on fresh frames without movi
     assert.equal(frames,4);
     assert.equal(await targetSwimmer(driver,player,animal,"inspect()"),animal);
     assert.equal(frames,10);
+    const fast={...driver,ev:expr=>runInNewContext(expr,{
+        requestAnimationFrame:done=>{++frames;done();},inspect:()=>frames===23 ? aimed : animal})};
+    assert.equal(await targetSwimmer(fast,player,animal,"inspect()",18),aimed);
+    assert.equal(frames,23);
+    await assert.rejects(targetSwimmer(fast,player,animal,"inspect()",25),/targeting window/);
+    await assert.rejects(targetSwimmer(fast,player,animal,"inspect()",6.5),/targeting window/);
     await assert.rejects(targetSwimmer({...driver,ev:()=>({...aimed,uuid:animal.uuid.replace("4","3")})},
         player,animal,"inspect()"),/changed/);
     await assert.rejects(targetSwimmer(driver,player,{...animal,uuid:"@e"},"inspect()"),/Missing/);

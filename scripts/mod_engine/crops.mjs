@@ -101,7 +101,11 @@ export async function growCrops(driver,plots,report) {
         await sleep(1300);
         await shot(prefix+"ripe");
         if (reload) {
-            await reopenWorld({...driver,shot:name=>shot(prefix+name)},result);
+            if (driver.sharedSave) {
+                await reopenWorld(driver,report);
+                const {disconnected,reopened,world}=report;
+                Object.assign(result,{disconnected,reopened,world,sharedSave:true});
+            } else await reopenWorld({...driver,shot:name=>shot(prefix+name)},result);
             result.restored=await ageCheck(driver,at,block,mature);
             if (await randomTicks(driver)!==0) throw Error("Random growth enabled after rejoin");
         }

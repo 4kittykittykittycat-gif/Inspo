@@ -1,7 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {entityInteractions,newExchange,noviceOffers,readMarket,tradeButton,tradeMatches,tradePreview} from "./market.mjs";
+import {entityInteractions,newExchange,noviceOffers,readMarket,rejoinMerchant,tradeButton,tradeMatches,tradePreview} from "./market.mjs";
+
+test("wait for a fresh ticking event and the original merchant across the chunk edge",async()=>{
+    const first={id:"minecraft:villager",uuid:"01234567-89ab-cdef-0123-456789abcdef",
+        health:20,alive:true,renderer:"Renderer",entity:"Villager",walk:0,ticks:348};
+    const run=async fault=>{
+        const report={first,platform:[-1,220,15]};
+        const calls=[],driver={
+            log:["0 [log] {W} WEBCRAFT_TICKING minecraft:overworld -1 0 32 ENTITY_TICKING true false true"],
+            worldMs:10000,ev:async()=>"minecraft:overworld",
+            async waitLog(pattern,remaining,reason,after) {
+                assert.equal(after,driver.log.length);
+                const suffix=["64 MISSING false false true","80 ENTITY_TICKING true false false",
+                    "112 ENTITY_TICKING true false true"][after-1];
+                calls.push("tick "+after);
+                assert.ok(suffix);
+                driver.log.push(after+" [log] {W} WEBCRAFT_TICKING minecraft:overworld -1 0 "+suffix);
+                return after;
+            },
+            async waitEv(view) {
+                calls.push(view);
+                return {...first,ticks:4,uuid:fault==="other"?"11111111-1111-1111-1111-111111111111":first.uuid};
+            },
+            async ask(q) {
+                calls.push(q);
+                return !q.startsWith(fault+" ");
+            }
+        };
+        await rejoinMerchant(driver,report,"merchant",true);
+        assert.deepEqual(calls,["tick 1","tick 2","tick 3","merchant","loaded -1 220 17","entity "+first.uuid]);
+        assert.equal(report.rejoin.active.tick,112);
+    };
+    await run();
+    await assert.rejects(run("other"),/changed/);
+    await assert.rejects(run("loaded"),/chunk/);
+    await assert.rejects(run("entity"),/missing/);
+});
 
 const cost={id:"minecraft:emerald",count:3},result={id:"sample:product",count:1};
 const recipe={cost,result,xp:2};

@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {runInNewContext} from "node:vm";
-import {canopyColumn,canopyPlot,matchColumn} from "./canopy.mjs";
+import {canopyColumn,canopyPlot,matchColumn,confirmCanopy} from "./canopy.mjs";
+
+test("a restored canopy requires the same six server blocks and their properties",async()=>{
+    const ids=["grass_block","snow","air","air","air","oak_leaves"].map(s=>"minecraft:"+s);
+    const at=[-13,220,10],expected=ids.map((id,i)=>"block -13 "+(219+i)+" 10 "+id+
+        (i===0?"[snowy=true]":i===5?"[persistent=true]":""));
+    const record={},actual=[];
+    const driver={waitEv:async exp=>{
+        assert.ok(exp.includes(JSON.stringify(canopyColumn(at))));
+        return ids;
+    },ask:async q=>{actual.push(q);return true;}};
+    await confirmCanopy(driver,at,record);
+    assert.deepEqual(actual,expected);
+    assert.deepEqual(record.client,ids);
+    for (const missing of expected)
+        await assert.rejects(confirmCanopy({...driver,ask:async q=>q!==missing},at,{}),/Server disagrees/);
+});
 
 test("snow plot excludes the platform and samples only the interior of the roof",()=>{
     const {columns,from,to}=canopyPlot([-20,220,-2]);

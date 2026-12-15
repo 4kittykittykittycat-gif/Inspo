@@ -3,6 +3,7 @@ import {preparePlatform} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {withdrawStation} from "./stations.mjs";
 import {reopenWorld} from "./storage.mjs";
+import {waitForTicking} from "./placement.mjs";
 import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
 
 const id=s=>typeof s==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s);
@@ -71,7 +72,23 @@ export function entityInteractions(lines,uuid) {
     return events;
 }
 
-export async function checkMarket(driver,spec,report) {
+// Inventory can arrive before the worker has loaded any entities. Wait
+// for the player's chunk and the actual rendered merchant before asking
+// the server about that UUID. The stall may be in an adjacent chunk.
+export async function rejoinMerchant(driver,report,view,waitTicking) {
+    const [x,y,z]=report.platform;
+    const restored=report.rejoin={};
+    if (waitTicking) restored.active=await waitForTicking(driver,x,z,driver.log.length);
+    restored.mob=await driver.waitEv(view,driver.worldMs,"saved merchant in render list");
+    validateAnimal(restored.mob,report.first);
+    restored.loaded=await driver.ask(`loaded ${x} ${y} ${z+2}`);
+    if (!restored.loaded) throw Error("Merchant stall chunk not loaded");
+    restored.present=await driver.ask("entity "+report.first.uuid);
+    if (!restored.present) throw Error("Server missing restored villager");
+    return restored;
+}
+
+export async function checkMarket(driver,spec,report,waitTicking=false) {
     const {chat,ask,count,ev,inWorld,key,press,click,screen,shot,sleep,waitEv,worldMs}=driver;
     const read=mode=>"("+screenProbe+")("+JSON.stringify(mode)+")";
     const slots=read("station");
@@ -230,8 +247,12 @@ export async function checkMarket(driver,spec,report) {
         throw Error("Server trade quantities or experience disagree");
     report.beforeSave=await used();
     await reopenWorld(driver,report);
-    if (await total(cost) || await total(result)!==result.count || !await ask("entity "+report.first.uuid) ||
-            !await ask(profession(spec.profession,selected.xp))) throw Error("Server lost the trade on reload");
+    const rejoined=await rejoinMerchant(driver,report,view,waitTicking);
+    rejoined.remainingPayment=await total(cost);
+    rejoined.received=await total(result);
+    rejoined.professionAndXp=await ask(profession(spec.profession,selected.xp));
+    if (rejoined.remainingPayment!==0 || rejoined.received!==result.count || !rejoined.professionAndXp)
+        throw Error("Server lost the trade on reload");
     report.afterSave=await used();
     report.restored=await direct();
     if (!report.beforeSave.matched || !report.afterSave.matched)

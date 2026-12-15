@@ -4,6 +4,7 @@ import {readdirSync,readFileSync,lstatSync} from "node:fs";
 import {isDeepStrictEqual} from "node:util";
 import {hashFile,evidencePath} from "./evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
+import {inspectActions} from "./action_evidence.mjs";
 import {groupSamples,readRecording} from "./recording_evidence.mjs";
 
 const stages = [
@@ -25,7 +26,10 @@ export function checkIdentity(report,expected) {
     if (!report.finished || report.name!==name || c?.build!==build || c.url!==url ||
             c.settle!==settle || !c.interact || !c.registryCheck || !c.canvas || !c.frames ||
             !isDeepStrictEqual(report.slugs,slugs) || !isDeepStrictEqual(report.archives,archives) ||
-            !!c.inspectorPipe!==!!expected.args?.includes("--inspector-pipe") || !isDeepStrictEqual(c.probe,probe))
+            !!c.inspectorPipe!==!!expected.args?.includes("--inspector-pipe") ||
+            !!c.sharedSave!==!!expected.args?.includes("--share-save") ||
+            !!c.portal!==!!expected.args?.includes("--portal") ||
+            !!c.slabs!==!!expected.args?.includes("--slabs") || !isDeepStrictEqual(c.probe,probe))
         throw Error("Run identity mismatch for "+build);
 }
 
@@ -58,6 +62,15 @@ export function makePacket(expected,site,corpus,hashes) {
     if (!report.enteredWorld || report.site?.mode!=="engine" || !report.interactions?.returned ||
             !report.interactions?.received || report.interactions.failures?.length) flags.push("gameplay");
     if (!shots.length) flags.push("images");
+    if (report.check.sharedSave || report.check.slabs || report.check.portal) {
+        const audit=inspectActions(report,shots);
+        for (const name of ["slabs","sharedSave","portal"]) {
+            if ((report.check[name] && !audit[name].length) || audit[name].some(r=>r.gaps.length))
+                flags.push(name+" evidence");
+        }
+    }
+    if (report.server?.packFailureCallbacks!==undefined && report.server.packFailureCallbacks!==0)
+        flags.push("server.packFailureCallbacks");
     if (!report.registryCheck?.matched || !report.finalRegistryCheck?.matched) flags.push("registries");
     for (const k of problems) if (report[k]?.length || evidence[k]?.length) flags.push(k);
     for (const k of ["unhooked","left","sitesWrong","failed"])

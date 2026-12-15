@@ -1189,6 +1189,14 @@ After local-233 Stations and a downgrade, site 57 has **33 verified and eight pa
 
 The Seasons run reached snow formation but failed two chunk saves. Matching the linked mod binary to its external TeaVM debug symbols traced the exception to NbtOps.createLongList at line 349. SnowAccumulationData.toPacked uses a primitive stream builder. A focused JDK differential reproduced a null stream and 12 mismatches. This changes the Pasture assessment for Snow Real Magic to partial even though its covered slab survived. The earlier site 57 figures are historical snapshots.
 
+## Compact reviews and shared reloads
+
+`inspect_actions.mjs --brief` keeps full validation and returns counts and the first issue per category. An optional reference review supplies search terms for fresh positive samples in the exact same phase. The output cannot award a verdict. A wrong distribution is rejected. The stack decoder matched two failing Seasons chunk saves to the same trace, marked unmapped offsets, and rejected a link from a different site.
+
+The shared save driver reserves separate working heights, checks inputs and restores each participant in reverse order through a single ordinary disconnect. Outfitter completed this route. The slab checks require four distinct survival trials with separate pickups. The portal checks require client and server inputs, exact costs, rejection of a duplicate, preserved frame data through a reload and all nine portal blocks. A unit-tested driver does not establish a mod result. All 377 Node checks passed, including deliberate evidence corruption.
+
+Local-233 Study completed nine crafts, two placement and removal cycles and an armor reload on site 57. The launcher no longer left an unresolved server handler. The four equipped pieces restored ten armor. The twelve-target review confirms the shared Fabric API and leaves eleven partial, including spell effects and jewelry bonuses still to test. The site stays at 33 distinct verified targets.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

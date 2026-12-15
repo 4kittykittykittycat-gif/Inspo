@@ -66,6 +66,38 @@ node scripts/mod_engine/inspect_actions.mjs --site build/site \
 
 Each row refers to the frozen plan in sequence order. Recipe rows group the grid, ingredient confirmations, preview, transferred stack, server totals, placement, neighbor, state changes or food use with the relevant image names. Animal rows cover the UUID, variant, renderer, costs, movement, pens and reload. The `gaps` array identifies missing or contradictory observations, including actions never reached after an error. Other images, warnings, failed steps and overall attempt flags remain available. Review the images, module attribution, code profiles and any other features separately. This command never assigns compatibility or edits a packet.
 
+### Decode numeric Java frames
+
+If a live log contains `Throwable$FakeClass.fakeMethod` frames, keep the original linked Wasm and its external `.teadbg` file together. Use the pinned TeaVM core JAR from the build. The decoder checks the staged module byte for byte against the link output, groups duplicate stacks in each log, and marks offsets without source locations. Use the debug file from that exact link. The decoder cannot check the origin of a detached symbols file. Never use a pre-optimization line map directly on an optimized binary.
+
+```sh
+core=$(find build/teavm/maven/org/teavm/teavm-core -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)
+java -cp "$core" scripts/mod_engine/probe/DecodeStack.java \
+  target_teavm_263/javascript-wasm-gc/wasm-gc/classes263m.wasm \
+  build/site/wasm-gc/classes263m.wasm build/pack-trial-01-*/*.log
+```
+
+### Combine persistence checks
+
+Use `--share-save` when at least two of the following checks can share a world. The group takes the place of the first selected check. Each check prepares a separate survival platform, ten blocks higher than the preceding one. The order is armor, a crop sequence with one requested reload, face storage, terminal, market, animals and stations. A crop sequence with no reload or more than one keeps its original sequence. Reserve the upper platforms for this group. Check that the cases do not consume each other's inventory items, experience or inputs.
+
+For example, these options combine two persistence checks in Outfitter.
+
+```sh
+--recipes scripts/mod_engine/cases/gear.json --armor scripts/mod_engine/cases/armor.json \
+--crops scripts/mod_engine/cases/crops.json --display --share-save
+```
+
+The last participant opens the pause menu, disconnects, selects the sole saved world and rejoins. Each check runs its original validation in reverse preparation order. To return to an earlier platform, the driver confirms client position, server position, loaded chunk and survival mode before testing the saved contents. It never restores test inputs itself. The group must have one confirmed return per participant. Check the shared pause, saved, world list and reopened images alongside the member-specific evidence. The report retains the order and timings under `interactions.sharedSave`.
+
+For merchant tests, combine `--world-probe` with `--wait-ticking` to require a fresh observation of active entities after reopening. In either mode a loaded stall, the same rendered UUID, server confirmation, purchased stack, payment, profession, experience and trade use must all survive.
+
+### Read a compact action report
+
+Add `--brief` to `inspect_actions.mjs` for a one-line JSON display of completed attempts. It runs the same validation and includes the flags and first reported problem, counts of missing resources and action gaps, and the first example of each. Re-run without the option for every row and image name. A zero gap count alone earns no verdict. Review screenshots, logs, method evidence and any features outside the action index.
+
+For a repeat run, add `--reference scripts/mod_engine/reviews/outfitter-local-221.json` or a different reviewed packet from the same lock. This reads the requested methods as a checklist. The summary shows how many exact names have positive samples in the corresponding phase of the current pack, the first missing request and the targets with no requests. The detailed output lists each lookup. Generated Mixin handler names can change between packs. Check any differences against the merged handler owner and current recording. The comparison never imports previous observations or scores. The final review reads the original recordings again.
+
 ### Audit pack attempts on a single build
 
 ```sh
@@ -129,6 +161,8 @@ Both packs build a nine-plant plot. The client and server must agree on every gr
 The packs run in separate worlds. `harvest.json` expects a crouched harvest and a replacement sapling. `field.json` expects a standing harvest and an empty base. To reproduce the earlier 1.8 evidence without pose telemetry, use the plan, probe and driver from commit 75300c4.
 
 The tree test compares two six-log trunks on dirt with non-persistent leaves. It uses identical fresh axes, a normal cut and a crouched cut. The control must leave five logs and three sampled leaf positions intact. The configured harvest must agree with the expected base block, upper logs, leaf samples, axe damage and number of logs picked up. Replanting depends on a real drop. Missing drops or delayed saplings fail the assertion and require investigation. Random ticks are disabled for the fixtures and restored afterward. Only combine handlers for different interactions in one attribution run.
+
+For a crop pack whose default radius covers only one block, use `--harvest scripts/mod_engine/cases/orchard.json` with Harvest With Ease and Tree Harvester. The center must replant and yield one wheat. All seven adjacent ripe crops and the unripe control must stay unchanged. The tree trial is the same crouched cut and standing control as in `harvest.json`. The standard area cases continue to require all eight pickups.
 
 ## Feature checks
 
@@ -305,6 +339,18 @@ Pass a JSON array with `--pairs FILE`. For a diagonal pair, supply the two boole
 
 The driver places both blocks in survival, checks item costs, reads the client block states and asks the server for each property separately. Toggle cases require a second click to restore both blocks. Removing the near block must leave the far block disconnected. Inspect the joined and separated frames for geometry. Unrelated properties and missing fields never stand in for a false value.
 
+### Splitting double slabs
+
+Use `--slabs scripts/mod_engine/cases/slabs.json` with KleeSlabs, Balm and Fabric API. Each entry names a slab block and a survival tool. Include only one mod that changes slab breaking in an attribution run.
+
+Each trial places two slabs with separate clicks and checks both inventory costs. The driver aims at the north face of the double slab and records the exact hit point again before mining. A top hit must leave the bottom slab. A bottom hit must leave the top slab. The client and server must agree about the remaining half and its subsequent removal. The player must collect one slab after each break. Review the frames for both orientations and tools.
+
+### Distinct End portal eyes
+
+Run End Remastered (`endrem`) with `--portal scripts/mod_engine/cases/portal.json --world-probe build/world-probe-1.13.jar`. This case uses a separate save because the rejected item must remain in the selected hand across a disconnect. Run with the same profile and registry evidence as other packs.
+
+The driver builds an empty inward-facing vanilla frame and confirms all twelve sides and nine interior cells. The player aims at each top surface and uses eleven distinct eyes. The twelfth attempt reuses the first kind. Matching client and worker interaction events must show the exact input, face and position. The duplicate must remain in hand without changing the last frame or opening the portal. After reopening the world, the server must still report the saved eye ID in every occupied frame. The client must agree on block type, orientation and eye state. The last unique insertion must then consume exactly one item and activate all nine portal cells on both sides. Inspect the three portal images and the interaction log before drawing a verdict.
+
 ### Sitting and moving containers
 
 Pass `--handling FILE` with a JSON array. Each case supplies a block and either the expected vehicle ID or a unique item stack to move. For example, with Sit, Carry On and Ecologics, save this as `build/relocate.json`.
@@ -351,7 +397,7 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/signals --build 
 
 Inspect the screenshots for changes in the HUD and lamp. This test alone cannot establish a change in snowfall or crop growth.
 
-Use `--canopy` in a cold biome or end the signal test in winter. In a fresh test world this builds a grass plot under a 12 by 12 roof of persistent leaves. It checks 100 empty interior columns, starts precipitation, then waits for snow on the ground. The client and server must agree on the grass, snow, gap and leaves. Inspect `canopy-snow` and the server log. The test never places snow or sets the snowy property. When combining this with `--uses`, finish the item and reload checks before the precipitation test. The driver leaves the weather clear.
+Use `--canopy` in a cold biome or end the signal test in winter. In a fresh test world this builds a grass plot under a 12 by 12 roof of persistent leaves. It checks 100 empty interior columns, starts precipitation, then waits for snow on the ground. The client and server must agree on the grass, snow, gap and leaves before saving and after reopening at the same location. Inspect `canopy-snow`, `canopy-restored` and the server log for chunk save errors. The test never places snow or sets the snowy property. When combining this with `--uses`, finish the item and reload checks before the precipitation test. The driver leaves the weather clear.
 
 ### Storage and crafting
 
@@ -684,7 +730,7 @@ For an expected omission, include a positive `fields.id` assertion and list top-
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, signals, handling, stations, item uses, canopy, crops, harvesting, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, signals, handling, stations, item uses, canopy, crops, harvesting, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

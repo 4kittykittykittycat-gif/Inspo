@@ -116,7 +116,8 @@ export function viewingPosition(center,position) {
 // A swimmer can cross a pen while the command is in flight. Let the
 // integrated server use its current position, then check the live client
 // hit result on successive frames. Never move the animal itself.
-export async function targetSwimmer(driver,player,animal,inspect) {
+export async function targetSwimmer(driver,player,animal,inspect,frames=6) {
+    if (!Number.isInteger(frames) || frames<6 || frames>24) throw Error("Invalid targeting window");
     validateAnimal(animal);
     const [x,y,z]=player;
     // The last anchor controls the target only. Without the first one
@@ -125,11 +126,11 @@ export async function targetSwimmer(driver,player,animal,inspect) {
     await driver.waitEv(`(p=>p && Math.hypot(p.x-(${x}),p.y-(${y}),p.z-(${z}))<0.06)(EaglerMods.getState().player)`,
         20000,"arrive beside swimming animal");
     const mob=await driver.ev(`(async()=>{
-        for(let frame=0;frame<6;frame++){
+        for(let frame=0;frame<${frames};frame++){
             await new Promise(done=>requestAnimationFrame(done));
             if(frame===0)continue;
             const mob=${inspect};
-            if(mob?.targeted || frame===5)return mob;
+            if(mob?.targeted || frame===${frames-1})return mob;
         }
     })()`);
     validateAnimal(mob,animal);
@@ -227,16 +228,24 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         };
     };
     const aiming=async (entry,initial)=>{
-        for (let i=0;i<(entry.water?12:7);i++) {
+        const deadline=Date.now()+Math.min(worldMs,60000);
+        let frames=6;
+        for (let i=0;i<(entry.water?24:7);i++) {
             const animal=await ev(snapshot(entry));
             validateAnimal(animal,initial);
             const player=viewingPosition(entry.center,animal.position);
             entry.view=player;
             if (entry.water) {
-                const hit=await targetSwimmer(driver,player,animal,snapshot(entry));
-                (entry.swimmerViews??=[]).push({player,from:animal.position,to:hit.position,
+                const hit=await targetSwimmer(driver,player,animal,snapshot(entry),frames);
+                (entry.swimmerViews??=[]).push({player,frames,from:animal.position,to:hit.position,
                     ticks:hit.ticks,uuid:hit.uuid,targeted:hit.targeted});
                 if (hit.targeted) return hit;
+                // A startled swimmer can cross the whole pen during the
+                // camera round trip. Hold the view through its next turn
+                // instead of continuously chasing its previous position.
+                if (Date.now()>=deadline) break;
+                const [x,,z]=animal.position;
+                frames=Math.hypot(hit.position[0]-x,hit.position[2]-z)>1 ? 18 : 6;
                 continue;
             }
             const angles=lookAt(player,animal).map(value=>value.toFixed(3));

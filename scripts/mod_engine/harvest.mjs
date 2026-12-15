@@ -12,7 +12,7 @@ const wheat="minecraft:wheat",wood="minecraft:oak_log",leaves="minecraft:oak_lea
 const air="minecraft:air",sapling="minecraft:oak_sapling",axe="minecraft:diamond_axe";
 export function readHarvest(data) {
     if (!data || !(data.field || data.tree) || Object.keys(data).some(k=>!["field","tree"].includes(k)) ||
-            ("field" in data && data.field!==true)) throw Error("Expected a harvest case");
+            ("field" in data && data.field!==true && data.field!=="single")) throw Error("Expected a harvest case");
     if ("tree" in data) {
         const t=data.tree;
         if (!t || typeof t.crouch!=="boolean" || typeof t.replant!=="boolean" ||
@@ -72,9 +72,9 @@ async function showTarget(driver,position,at,pitch,entry,prefix) {
     await shot(prefix+"-before");
 }
 
-export function stages(ripe) {
+export function stages(ripe,single=false) {
     // The rear corner is an unripe control inside the same harvest radius.
-    return [...Array(8).fill(ripe ? 7 : 0),3];
+    return [...Array.from({length:8},(_,i)=>ripe || (single && i!==4) ? 7 : 0),3];
 }
 
 export async function confirmAges(driver,cells,ages,record) {
@@ -89,7 +89,7 @@ export async function confirmAges(driver,cells,ages,record) {
         throw Error("Server did not confirm all wheat stages");
 }
 
-async function field(driver,position,record) {
+async function field(driver,position,record,single) {
     const {chat,ask,sleep,shot,press}=driver;
     const cells=record.cells=plot(position);
     const [x,y,z]=position;
@@ -101,11 +101,11 @@ async function field(driver,position,record) {
     await checkPlane(driver,cells,Array(9).fill(wheat),record.crop={});
     await confirmAges(driver,cells,stages(true),record.ripe={});
     record.before=await stock(driver,wheat);
-    record.quantity=8;
+    record.quantity=single ? 1 : 8;
     // Ray crosses y=1 only once it is beyond the near row of ripe wheat.
     await showTarget(driver,position,cells[4],12,record,"field");
     await press("right",0);
-    await confirmAges(driver,cells,stages(false),record.replanted={});
+    await confirmAges(driver,cells,stages(false,single),record.replanted={});
     if (!await ask("items entity @s weapon.mainhand "+hoe)) throw Error("Hoe lost");
     await sleep(800);
     await shot("field-after");
@@ -220,7 +220,7 @@ export async function harvest(driver,tests,report,waitTicking=false) {
     const speed=report.speed=await randomTicks(driver);
     await randomTicks(driver,0);
     try {
-        if (tests.field) await field(driver,report.platform,report.field={});
+        if (tests.field) await field(driver,report.platform,report.field={},tests.field==="single");
         if (tests.tree) await forest(driver,report.platform,tests.tree,report.tree={});
     } finally {
         report.restored=await randomTicks(driver,speed);

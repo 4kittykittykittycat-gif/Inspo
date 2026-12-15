@@ -22,6 +22,7 @@ import {recordCPU} from "./recording.mjs";
 import {InspectorPipe,pipeStdio,attachPage} from "./inspector_pipe.mjs";
 import {liveLog} from "./live_log.mjs";
 import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_checks.mjs";
+import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {readHarvest,harvest} from "./harvest.mjs";
 import {readUses,useSequence} from "./uses.mjs";
@@ -40,6 +41,8 @@ import {readTerminal,terminalStorage} from "./terminal.mjs";
 import {checkFactories} from "./probe/factories.mjs";
 import {checkMigrations,readMigrations} from "./probe/migrations.mjs";
 import {checkPairs,readPairs} from "./pairs.mjs";
+import {checkSlabs,readSlabs} from "./slabs.mjs";
+import {readPortal,testPortal} from "./portal.mjs";
 import {checkSignals,readSignals} from "./signals.mjs";
 import {checkCanopy} from "./canopy.mjs";
 import {handlingCases,readHandling} from "./handling.mjs";
@@ -98,6 +101,12 @@ const usesFile = opt("uses", "");
 const canopy = args.includes("--canopy");
 const pairsFile = opt("pairs","");
 const pairs = pairsFile ? readPairs(JSON.parse(readFileSync(pairsFile,"utf8"))) : [];
+const slabFile=opt("slabs","");
+if (args.includes("--slabs") && !slabFile) throw Error("--slabs needs a case file");
+const slabs=slabFile ? readSlabs(JSON.parse(readFileSync(slabFile,"utf8"))) : [];
+const portalFile=opt("portal","");
+if (args.includes("--portal") && (!portalFile || !worldProbe)) throw Error("--portal needs a case file and --world-probe");
+const portal=portalFile ? readPortal(JSON.parse(readFileSync(portalFile,"utf8"))) : undefined;
 const signalsFile = opt("signals","");
 const signals = signalsFile ? readSignals(JSON.parse(readFileSync(signalsFile,"utf8"))) : undefined;
 const handlingFile = opt("handling","");
@@ -151,11 +160,14 @@ if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
 const waitTicking = args.includes("--wait-ticking");
-if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting)))
-    throw Error("--wait-ticking needs --world-probe and --play, --entities or --harvest");
+const sharedSave=args.includes("--share-save") ? saveMembers({faceStorage:faceBlock,terminal,
+    armor:armor.length,crops:saveCrop(crops),
+    market,stations:stations.length,entities:entities.length}) : undefined;
+if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && !market)))
+    throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || toolCases.length || harvesting || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
-    migrations || market || landscape || placedTemplate || faceBlock || terminal);
+    armor.length || toolCases.length || harvesting || display || pairs.length || slabs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
+    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
 if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
@@ -251,8 +263,9 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     armor:armor.length ? armor : undefined,
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
+    slabs:slabs.length ? slabs : undefined,portal,
     signals,handling,canopy:canopy || undefined,
-    stations:stations.length ? stations : undefined,market,landscape,
+    stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
@@ -667,32 +680,35 @@ try {
 			};
 			const driver = {ev,chat,ask,query,sendCommands,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:worldTimeout,wheel:wheel ? scroll : null,workbenchConversion};
-			await checkFeatures(driver,steps,{
+			const checks={
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
 				tools:toolCases.length && (()=>useTools(driver,toolCases,steps.recipes,steps.tools={})),
-				armor:armor.length && (()=>equipArmor(driver,armor,steps.recipes || [],steps.armor={})),
+				armor:armor.length && ((d=driver)=>equipArmor(d,armor,steps.recipes || [],steps.armor={})),
 				display:display && (()=>checkDisplay(driver,steps.display={})),
 				pairs:pairs.length && (()=>checkPairs(driver,pairs,steps.pairs=[])),
+				slabs:slabs.length && (()=>checkSlabs(driver,slabs,steps.slabs=[])),
+				portal:portal && (()=>testPortal(driver,portal,steps.portal={})),
 				signals:signals && (()=>checkSignals(driver,signals,steps.signals={})),
 				handling:handling && (()=>handlingCases(driver,handling,steps.handling=[])),
-				stations:stations.length && (()=>runStations(driver,stations,steps.stations={})),
-				market:market && (()=>checkMarket(driver,market,steps.market={})),
+				stations:stations.length && ((d=driver)=>runStations(d,stations,steps.stations={})),
+				market:market && ((d=driver)=>checkMarket(d,market,steps.market={},waitTicking)),
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				canopy:canopy && (()=>checkCanopy(driver,steps.canopy={})),
-				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),
+				crops:crops.length && ((d=driver)=>growCrops(d,crops,steps.crops={})),
 				harvest:harvesting && (()=>harvest(driver,harvesting,steps.harvest={},waitTicking)),
-				faceStorage:faceBlock && (()=>faceStorage(driver,faceBlock,steps.faceStorage={})),
-				terminal:terminal && (()=>terminalStorage(driver,terminal,steps.terminal={})),
-				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={},waitTicking)),
+				faceStorage:faceBlock && ((d=driver)=>faceStorage(d,faceBlock,steps.faceStorage={})),
+				terminal:terminal && ((d=driver)=>terminalStorage(d,terminal,steps.terminal={})),
+				entities:entities.length && ((d=driver)=>animalCases(d,entities,steps.entities={},waitTicking)),
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				attachments:placedTemplate && (()=>placeTemplate(driver,placedTemplate,templates.index.get(placedTemplate),steps.attachments={})),
 				landscape:landscape && (()=>checkLandscape(driver,landscape,steps.landscape={})),
 				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
 				generatedBlocks:generatedBlocks.length && (()=>checkGeneratedBlocks(driver,generatedBlocks,steps.generatedBlocks=[])),
 				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage,waitTicking))
-			});
+			};
+			await checkFeatures(driver,steps,sharedSave ? groupedChecks(driver,steps,checks,sharedSave,crops) : checks);
 		}
 		phase("interactions", t);
 		if (profileInteractions || profileServerPlay) await finishProfiling();

@@ -1,0 +1,476 @@
+{
+  "build": "local-233-study",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-57",
+    "files": 5146,
+    "sha256": "a77c9d8e96b5c75d1d55025b0c064d34f2b948afeef9ded019804ad8166d2736"
+  },
+  "files": {
+    "build/site-astra-57/minecraft-web-jvm-translator.js": "838e0d2c82f3a001c034be1b9eee5f872dbd22fdba0e750f006f030b5578218c",
+    "build/site-astra-57/wasm-gc/classes263m.wasm": "22f5774d25926044825a1e4868467aff685b6cee85cfa9139365c57e5074c33a",
+    "build/pack-local-233-study/study-armor-before.jpg": "b71b5182b47338d81203062e52cb34eeec128e1a13db3ab81adc6a53a1b3a7ad",
+    "build/pack-local-233-study/study-armor-chest.jpg": "b4099281d5c31b4b56a247567dbbedd080ac572e258064ad8b5ab32644d92e7d",
+    "build/pack-local-233-study/study-armor-equipped.jpg": "65e4458930e138ed3b466b6d5fac50a9ee4a15a56920f4cae82c0f1c0c7dd852",
+    "build/pack-local-233-study/study-armor-feet.jpg": "863f5fcf9d144c5ec84f43c369337816917032e36f5ff59837f227411c1dc24e",
+    "build/pack-local-233-study/study-armor-head.jpg": "81a25c5d38252dee3b3551ec6fb54c48bdd37610c47303333e1103c48ae69bfa",
+    "build/pack-local-233-study/study-armor-hud.jpg": "10669d97497e2cc73fa30fa8d66b6d61e353afec6257178c9147ed04863093f1",
+    "build/pack-local-233-study/study-armor-legs.jpg": "da4772eeee3debc3c5d449a68dd4ca890cd7f47fd2815f8263df8ce11977a499",
+    "build/pack-local-233-study/study-armor-restored.jpg": "90afff0821c952b49e3cee8372d242fed84803fd86d1c8dcbbfd9f2337eb80af",
+    "build/pack-local-233-study/study-built-3.jpg": "fda64c187852276a544f23f3208daef61f5a992582fed2cbf368f0b2e98567dc",
+    "build/pack-local-233-study/study-built-4.jpg": "69e203e40df0f07b3848c3b0f3df30553bd52742bcf0644fcec5ac9b81478b64",
+    "build/pack-local-233-study/study-crafted-1.jpg": "7a0a8ad69f482c86497aae9abf3f0649038f67aeb26408d471d263fc0d7e5225",
+    "build/pack-local-233-study/study-crafted-2.jpg": "ff264cf2068540f920c15ab386e246a84b8a2d27ca6b879eb3d216b4328ec9a6",
+    "build/pack-local-233-study/study-crafted-3.jpg": "5983cfe5d3a15b5961754d4733cd43912adbfbaaad99139d23f0f26c2b676023",
+    "build/pack-local-233-study/study-crafted-4.jpg": "d597413508a1055aed232cf8d0e104bcfc0fe0fc23f2b78f8fb5f698a6139ee1",
+    "build/pack-local-233-study/study-crafted-5.jpg": "78c5aab9a9134ecf3f3bb1c1d25f587bc4db7db17cd3e636295eaaf01da7e8df",
+    "build/pack-local-233-study/study-crafted-6.jpg": "22f6b6b3ab0043f900ad9d86049d0d8cef9a2303a8107a7cfe94b0fd7259d048",
+    "build/pack-local-233-study/study-crafted-7.jpg": "dafc9afed99edd63eb30f118d73bd2799678ca8f88ab295749ba86c11d195dd5",
+    "build/pack-local-233-study/study-crafted-8.jpg": "236edb64341920e545f465e312b90cdc349160a5c9090159e147bc207ef114a5",
+    "build/pack-local-233-study/study-crafted-9.jpg": "0bcb05a3e2d1d4f301a65f4dba6b7c629121ac900e4f672bbf8723cbb58f6b29",
+    "build/pack-local-233-study/study-create-methods.json": "e39f154a314f368c11fe6a623f24d6b4773fb0e4036e8dd18ae5e18646d2589d",
+    "build/pack-local-233-study/study-create.cpuprofile": "aa6febc02594728cac7f159ca2497ac653ce8d45d275ccf5d6b01c418fa38f95",
+    "build/pack-local-233-study/study-create.jpg": "771e4ad2f0ac56d50164bfdd58b98290efc996a413a980b59102fa3d020de602",
+    "build/pack-local-233-study/study-interactions-methods.json": "53ec80561fb96119e4e925c4196d4bcd90fbb30d126c21da5f8841ad5c4a985b",
+    "build/pack-local-233-study/study-interactions.cpuprofile": "d2755ba178d2f46d6bceede679d13d624bfbdeb62d2c18078034278a4ca14a29",
+    "build/pack-local-233-study/study-inventory.jpg": "ecd89acd79926a891e8c605a60737018f11f543956a0102def4eb3c8cd7ef0fa",
+    "build/pack-local-233-study/study-join-methods.json": "ee1b56040e0b679d9010252e6b7a507971c4e8a3ee98fd41e0daa2c46456b46d",
+    "build/pack-local-233-study/study-join.cpuprofile": "e8c769942786c7e5f50c4e5e2139714825adb33342ecd0e3893820751cb189c0",
+    "build/pack-local-233-study/study-pause.jpg": "0d6858fbb45ca1a354ba43f97c220a99693ab14c69b80e6846c2d0990ea83a6e",
+    "build/pack-local-233-study/study-recipe-1.jpg": "ceae6ab6379d9bfca65f0d654f0a978ec000937b9d61d540e93ae219c0433b22",
+    "build/pack-local-233-study/study-recipe-2.jpg": "ada276b8616211469e1c476062b5689b9e1c1aff5eadf3dec35cf8a8257e51df",
+    "build/pack-local-233-study/study-recipe-3.jpg": "82b1d214277c2ab8f26f2a537b342c822db61f88b5b828a3a3942df7d1e64445",
+    "build/pack-local-233-study/study-recipe-4.jpg": "413ec4879117385fbe1e629c88b7e7cfdfddd838970de97e9f2b0164b9458265",
+    "build/pack-local-233-study/study-recipe-5.jpg": "510ff807bac3d87ec9fa88f3fad0041fbca0af5951ea17e51dd2b0d37a92479e",
+    "build/pack-local-233-study/study-recipe-6.jpg": "a3cbd299583acc00e7b8f5f01a74ea21044e5703cfebdd217a8553e88d94ff5d",
+    "build/pack-local-233-study/study-recipe-7.jpg": "5f0c214ac1a1f5291a59a22ebad23b90db25fac8e2fa6d4fb486ce7d25f9c015",
+    "build/pack-local-233-study/study-recipe-8.jpg": "1ccd3a6a66dc4b239d5cf10fbedfca219b5015b6b3fc5c5bb4509dbde6ab40b8",
+    "build/pack-local-233-study/study-recipe-9.jpg": "8ca6d84f5e3b98398f023264560bb5e534ca9435a714cc813f9ea6967069fd87",
+    "build/pack-local-233-study/study-removed-3.jpg": "5040b19e42b5a1e87bbabc5afc4583ca3fc95c5b4caa5ee622dbb43aa90fee9a",
+    "build/pack-local-233-study/study-removed-4.jpg": "c9287cebadade60bf189253f4cf729ed550d517ea9d99aa9cfe6334d4bc1e226",
+    "build/pack-local-233-study/study-reopened.jpg": "7429ed9c1daa63084f603d8d45aa7ba9eed120bb65ff42ba2bc3472448e7aa0f",
+    "build/pack-local-233-study/study-saved.jpg": "de28c9cc030439d7f36a9d1b6b4f1487539300a9e8fb61500e870f12c567b65b",
+    "build/pack-local-233-study/study-server-methods.json": "38a970deff97625f14853e5288a0c1dd38263be6d2db598df2f2531ec70a606f",
+    "build/pack-local-233-study/study-server.cpuprofile": "0c764e2f2646bf50598ad5fb297a9e77f140e79972e9c64eb919273542bf1008",
+    "build/pack-local-233-study/study-serverPlay-methods.json": "4576eaca1d5f239e2df91d193ac7da2fad88892fc9b101341751b33679f973f2",
+    "build/pack-local-233-study/study-serverPlay.cpuprofile": "70c7f7528b23505b4a1c4cb9346f59358d8f35d84a54376b957bb235747ae126",
+    "build/pack-local-233-study/study-startup-methods.json": "8fe41194804390228e1ddc45020576a795d7f470b439ebd3d5fb7382d2c26c6f",
+    "build/pack-local-233-study/study-startup.cpuprofile": "797f67a8932279036ed41e44c1d93539fb86068966bd48765d28eba76f05e6ea",
+    "build/pack-local-233-study/study-superflat.jpg": "1f9451dc77850f2e21c29908b6a1c462db6dffaf0a2543e1a48692b0c8151d23",
+    "build/pack-local-233-study/study-title.jpg": "fe37ab0f0ef92d0a542d2cf19cf10b2e98693b50270ce806a548659a973c8544",
+    "build/pack-local-233-study/study-world-list.jpg": "d87f73204f0e7091e647c3a87ae09741c4fde3bf17ee773d72adc674edb207ba",
+    "build/pack-local-233-study/study-world.jpg": "e15b681e66b105d1e26f260483df80aa34002501b778dfbeb6796a4c84e05abc",
+    "build/pack-local-233-study/study.json": "32fa5bbc1e4cfb13c30fa71ae723790b9038f111ea29131ad06d1b06db6c04b9",
+    "build/pack-local-233-study/study.log": "616785863b6f3cf8c56aaf488ef86e3d6fb7aa6d847d3c21a9d874cf7c9c27f3"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8320/?webgl&seed=8675309",
+    "build": "local-233-study",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:cobblestone",
+          "minecraft:amethyst_shard"
+        ],
+        "output": "runes:arcane_stone",
+        "count": 2,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:cobblestone",
+          "minecraft:blaze_powder"
+        ],
+        "output": "runes:fire_stone",
+        "count": 4,
+        "eat": false
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:book",
+          null,
+          "minecraft:amethyst_shard",
+          "minecraft:gold_ingot",
+          "minecraft:amethyst_shard",
+          "minecraft:polished_diorite",
+          "minecraft:polished_diorite",
+          "minecraft:polished_diorite"
+        ],
+        "output": "spell_engine:spell_binding",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:string",
+          "minecraft:arrow",
+          "minecraft:leather",
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          "minecraft:oak_planks"
+        ],
+        "output": "archers:archers_workbench",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:copper_ingot",
+          null,
+          "minecraft:copper_ingot",
+          null,
+          "minecraft:copper_ingot",
+          null,
+          "minecraft:copper_ingot",
+          null
+        ],
+        "output": "jewelry:copper_ring",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      },
+      {
+        "grid": [
+          null,
+          null,
+          "minecraft:white_wool",
+          null,
+          "minecraft:white_wool",
+          null,
+          "minecraft:white_wool",
+          "minecraft:ender_pearl",
+          "minecraft:white_wool"
+        ],
+        "output": "wizards:arcane_robe_head",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      },
+      {
+        "grid": [
+          "minecraft:ender_pearl",
+          null,
+          "minecraft:ender_pearl",
+          "minecraft:white_wool",
+          "minecraft:ender_pearl",
+          "minecraft:white_wool",
+          "minecraft:white_wool",
+          "minecraft:white_wool",
+          "minecraft:white_wool"
+        ],
+        "output": "wizards:arcane_robe_chest",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      },
+      {
+        "grid": [
+          "minecraft:iron_chain",
+          "minecraft:iron_chain",
+          "minecraft:iron_chain",
+          "minecraft:leather",
+          null,
+          "minecraft:leather",
+          "minecraft:leather",
+          null,
+          "minecraft:leather"
+        ],
+        "output": "archers:archer_armor_legs",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      },
+      {
+        "grid": [
+          "minecraft:iron_ingot",
+          null,
+          "minecraft:iron_ingot",
+          "minecraft:gold_ingot",
+          null,
+          "minecraft:gold_ingot"
+        ],
+        "output": "paladins:crusader_armor_feet",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      }
+    ],
+    "profileStartup": true,
+    "profileJoin": true,
+    "profileCreate": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "canvas": true,
+    "armor": [
+      {
+        "slot": "head",
+        "item": "wizards:arcane_robe_head",
+        "crafted": true
+      },
+      {
+        "slot": "chest",
+        "item": "wizards:arcane_robe_chest",
+        "crafted": true
+      },
+      {
+        "slot": "legs",
+        "item": "archers:archer_armor_legs",
+        "crafted": true
+      },
+      {
+        "slot": "feet",
+        "item": "paladins:crusader_armor_feet",
+        "crafted": true
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "wizards": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "Crafted and wore the arcane hat and robe. Armor went from zero to one to four. Both pieces appeared after rejoining. The frost callbacks ran but the spell effects still require a functional test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/minecraft/world/entity/LivingEntity.handler$boj000$wizards$baseTick_TAIL_FrostShield",
+        "net/minecraft/world/entity/LivingEntity.handler$bok000$wizards$baseTick_TAIL_FrozenByStatusEffect"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/LivingEntity.handler$bcf000$wizards$baseTick_TAIL_FrostShield",
+        "net/minecraft/world/entity/LivingEntity.handler$bcg000$wizards$baseTick_TAIL_FrozenByStatusEffect"
+      ]
+    },
+    "paladins-and-priests": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "Crafted crusader boots, raised armor from seven to ten and kept the equipped boots through a reload. The client ran the class and barrier render paths. Protection and healing still need targeted checks.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/paladins/fabric/client/FabricModClient.lambda$onInitializeClient$0",
+        "net/paladins/client/entity/BarrierEntityRenderer.submit"
+      ]
+    },
+    "archers": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "Crafted the workbench, placed it in survival, saw the custom block and removed it. Crafted and equipped the leggings for three armor and retained them after reopening. The rest of the class features remain untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/archers/fabric/client/FabricClientMod.lambda$onInitializeClient$0",
+        "net/archers/client/util/ArchersTooltip.addLines"
+      ]
+    },
+    "jewelry": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "Crafted and collected a copper ring. The client described the ring trinket slot and the armor bonus. The ring remained in inventory after rejoining. Equipping it and measuring its bonus still need confirmation.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/minecraft/world/item/ItemStack.handler$bgb000$jewelry$addToTooltip_sockets_Jewelry",
+        "net/jewelry/gems/SocketTooltip.appendLines"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/resources/ResourceManagerRegistryLoadTask.handler$znm000$jewelry$load_HEAD_Jewelry",
+        "net/jewelry/gems/GemCutRegistry.loadingEnabled"
+      ]
+    },
+    "runes": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "Crafted two arcane runes and four fire runes and confirmed both pickups in survival. Spell consumption and the corresponding resource costs need a separate test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "spell-engine": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "Crafted a binding table. A survival click consumed it and the book appeared on the table. Removal succeeded. Spell container updates and tooltip generation ran, but binding and spell execution were not exercised.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/spell_engine/fabric/client/FabricClientMod.lambda$onInitializeClient$2",
+        "net/spell_engine/client/SpellEngineClient.addTooltipLines"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/player/Player.handler$bah000$spell_engine$tick_TAIL_SpellEngine_SpellContainer",
+        "net/spell_engine/internals/container/SpellContainerSource$ItemEntry.lambda$of$0"
+      ]
+    },
+    "spell-power": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "The arcane clothing showed spell power and haste bonuses. The client read spell schools and the server ran the attribute hook. The effective attribute changes still need a server measurement.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/spell_power/api/misc/SpellSchoolJSONAdapter.read",
+        "net/spell_power/api/SpellSchools.getSchool"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/LivingEntity.handler$bbc000$spell_power$onConstructed"
+      ]
+    },
+    "player-animation-library": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "The client ran avatar tick and first-person rendering hooks through crafting, placement, removal and the equipment reload. A distinctive animation still needs visible confirmation.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/minecraft/world/entity/Avatar.handler$bgd000$player_animation_library$tick",
+        "net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer.handler$bhd000$player_animation_library$disableDefaultItemIfNeeded"
+      ]
+    },
+    "ranged-weapon-api": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "The hand display and attribute formatting callbacks ran while viewing crafted equipment. The server applied attribute configuration, but the main gameplay behavior remains untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/player/FirstPersonHandsAndItems.wrapOperation$bih000$ranged_weapon_api$getHandRenderType_ItemStack_IsOf_Ranged",
+        "net/minecraft/world/item/component/ItemAttributeModifiers$Display$Default.handler$big000$ranged_weapon_api$customFormattedAttributes_RWA"
+      ],
+      "serverPlayMethods": [
+        "net/rpg_foundation/ranged_weapon/internal/AttributeUtils.fromConfig",
+        "net/rpg_foundation/ranged_weapon/internal/AttributeUtils.apply"
+      ]
+    },
+    "structure-pool-api": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "The worker processed pool injections at startup and while reopening the flat world. This run has no generated structure to confirm that the injected pieces appeared.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "serverPlayMethods": [
+        "net/rpg_foundation/structure_pool/api/StructurePoolAPI.processInjections",
+        "net/rpg_foundation/structure_pool/fabric/FabricMod.lambda$onInitialize$0"
+      ],
+      "serverMethods": [
+        "net/rpg_foundation/structure_pool/fabric/FabricMod.lambda$onInitialize$0",
+        "net/rpg_foundation/structure_pool/api/StructurePoolAPI.processInjections"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "Registry synchronization agreed on 1,855 items, 1,293 blocks, 171 entity types and 35,742 block states. Client and worker interactions and breaks ran during survival placement and removal of the binding table and artisan table. The world opened again with all four equipped pieces.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zgf000$fabric-events-interaction-v0$interactBlock",
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zgf000$fabric-events-interaction-v0$attackBlock"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zfe000$fabric-events-interaction-v0$interactBlock",
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zfe000$fabric-events-interaction-v0$breakBlock"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-events-interaction-v0"
+      ]
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-233-study/study.json",
+      "observation": "The client initializer ran and the game entered and reopened a world. No configuration edit was tested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  }
+}

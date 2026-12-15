@@ -43,6 +43,8 @@ test("tree cuts require a fresh server stance and a matching attack on both side
 
 test("harvest cases reject incomplete expectations and unknown flags",()=>{
     assert.equal(readHarvest(cases),cases);
+    assert.equal(readHarvest({field:"single"}).field,"single");
+    assert.throws(()=>readHarvest({field:"one"}));
     assert.ok(readHarvest({tree:{crouch:false,replant:false,damage:1}}));
     for (const bad of [null,{},[],{field:null},{tree:{}},{field:true,any:true},{field:1},
             ...[{crouch:0},{replant:"yes"},{damage:0},{damage:7},{damage:1.5},{skip:true}]
@@ -70,6 +72,8 @@ test("one unripe plant inside the grid must survive and eight ripe plants must r
     assert.deepEqual(cells[4],[-3,220,15]);
     assert.deepEqual(stages(true),[7,7,7,7,7,7,7,7,3]);
     assert.deepEqual(stages(false),[0,0,0,0,0,0,0,0,3]);
+    assert.deepEqual(stages(true,true),stages(true));
+    assert.deepEqual(stages(false,true),[7,7,7,7,0,7,7,7,3]);
     const pass=Array(9).fill("[CHAT] Test passed");
     const driver={
         waitEv:async()=>stages(false).map(value=>({value})),

@@ -55,7 +55,7 @@ export function sampleTerrain(x, z, radius = 32, r = globalThis.__minecraftEngin
 
 // The mod API may cache the last tick's camera angles. Inspect the actual hit
 // result used for the next click and the containing render section separately.
-export function placementProbe(x,y,z,r = globalThis.__minecraftEngineSite.engine.runtime) {
+export function placementProbe(x,y,z,r = globalThis.__minecraftEngineSite.engine.runtime,precise=false) {
     const mc = "net/minecraft/client/Minecraft";
     const blockPos = "Lnet/minecraft/core/BlockPos;";
     const client = r.invokeStatic(mc, "getInstance", "()L" + mc + ";", []);
@@ -78,5 +78,10 @@ export function placementProbe(x,y,z,r = globalThis.__minecraftEngineSite.engine
     const section = area && call(area,"getRenderSectionAt","(" + blockPos + ")Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;",[point]);
     const mesh = section && call(section,"getSectionMesh","()Lnet/minecraft/client/renderer/chunk/SectionMesh;");
     const layers = !!mesh && !!r.invokeInterface(mesh,"net/minecraft/client/renderer/chunk/SectionMesh","hasRenderableLayers","()Z",[]);
-    return {target, face, layers};
+    const result={target,face,layers};
+    if (precise && target) {
+        const point=call(hit,"getLocation","()Lnet/minecraft/world/phys/Vec3;");
+        result.location=["x","y","z"].map(k=>call(point,k,"()D"));
+    }
+    return result;
 }
