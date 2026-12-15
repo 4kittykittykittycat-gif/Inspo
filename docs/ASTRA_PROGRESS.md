@@ -1133,6 +1133,12 @@ The review verified **24 of 27**. Ecologics still needs a biome and animal check
 
 The complete beta 18 digest audit through local-226 covered six completed packs and 37 attempted targets. Four packs failed. There were **26 of 500 verified and three partial**, with 469 still needed. The 186 screenshots and 28 recordings include diagnostic runs. Interrupted runs have no completed packet. These figures stay separate from earlier distributions.
 
+## Survival field trials on beta 18
+
+Local-231 added five unique verified targets on site 56. The digest audit now gives 31 verified and three partial targets there, with 464 more needed. KleeSlabs and Balm processed four independent upper and lower hits on oak and stone. Each survival trial spent two slabs, preserved the opposite half on both sides after the first break, and returned one slab per break. The driver follows drops that land off center and rejects any surplus. One hoe click harvested eight ripe wheat plants and preserved the age-three plant. Crouching broke one log and standing felled six. The axe took the corresponding damage in both cases.
+
+Two failed packs illustrate the remaining risk. Local-221 Apiary got the correct trade result back on reload but queried the merchant while the server was still reporting a missing chunk. Local-222 Study recovered all ten armor points after nine crafting trials but left a dedicated initialization callback unplaced. Neither attempt earned credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

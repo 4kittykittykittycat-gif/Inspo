@@ -1,0 +1,216 @@
+{
+  "build": "local-231-field",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-56",
+    "files": 5146,
+    "sha256": "6b2f6babe6a19ded3ee63c6159836dc0ffde62be8eb29ebc3514468a369597ad"
+  },
+  "files": {
+    "build/site-astra-56/minecraft-web-jvm-translator.js": "178a45eaac9feeb70c6a91433451d9780dd8a45f42f2534833f675706866c82e",
+    "build/site-astra-56/wasm-gc/classes263m.wasm": "8ce8dec1fdc1bbb40ea86293a0ea04eec9947059a7cb7f6c548becfd89066b26",
+    "build/pack-local-231-field/field-create.jpg": "c0a396dfdf99e2d9c2fda55e5ea5fdf32ee89159a5dc4b9846d9f190b4d0b7f0",
+    "build/pack-local-231-field/field-field-after.jpg": "0bbfb1dbdb09e25bf50143254f5a80480824a8ef620c7bdf7620f8aaa7bf74e2",
+    "build/pack-local-231-field/field-field-before.jpg": "fbbaae7d02d7224dd4573400e8acd40d6c720cdf545846f02041c27f97f00cf9",
+    "build/pack-local-231-field/field-interactions-methods.json": "dbd86d9e94a232185e6c410d2b9a75b6670d24fa49c7c8ba5c0f9c51c2bcc558",
+    "build/pack-local-231-field/field-interactions.cpuprofile": "492086941bcdadfff8c9b01b7380cf8dcecd1548db1f1ef3a3eb0b0ed7318592",
+    "build/pack-local-231-field/field-inventory.jpg": "a6f5f95cac13d1070a7f672fbb1def68a630f3db6f4166adf4e8fc0d3c5527c1",
+    "build/pack-local-231-field/field-join-methods.json": "d1c2b0b7fdcc428c242db10d630365acd716b34d319918fdc273dd03daeb3fde",
+    "build/pack-local-231-field/field-join.cpuprofile": "a83164e5032129d088218120f6d1b4f24651f996a6440638b370ee7c95d96a2c",
+    "build/pack-local-231-field/field-server-methods.json": "39b293341933c00d0019b79fbcf0fb677c4ebf9854ddd3f0edba05924654ece1",
+    "build/pack-local-231-field/field-server.cpuprofile": "6320cb7cd0a46380a2576d18699d679bc67520a085e414fd1e55249c28a90ace",
+    "build/pack-local-231-field/field-serverPlay-methods.json": "f8e6b0ea1a45c7fffa9313fb4ba6874f3ff74758ee617d5e32e2f22f958d8720",
+    "build/pack-local-231-field/field-serverPlay.cpuprofile": "964143ab6aea4bfca3dbf35123407c5ffaa024a5522a07a01fd219c3234829c4",
+    "build/pack-local-231-field/field-slab-1-double.jpg": "6bfd88c448c767b7206c3565b961f5b52980c554dbd651b64093fe095aa3071d",
+    "build/pack-local-231-field/field-slab-1-removed.jpg": "7b34b2a3c50077a2483f8535107b4e382fc5cf26fe796542a108232543c38701",
+    "build/pack-local-231-field/field-slab-1-single.jpg": "a85c6a0c83adcdece992ecfd5a4caeafd9e690190bf4c6d6330c7ec14c3386db",
+    "build/pack-local-231-field/field-slab-2-double.jpg": "f0913b623d5eaec00ba12d81f97b7727d598714cb12082c9b451f04d2aa7c7e1",
+    "build/pack-local-231-field/field-slab-2-removed.jpg": "dbc429fdcc6ea2b695453488d7ecfb64d68ea495bca1018da8d95252f5a7faeb",
+    "build/pack-local-231-field/field-slab-2-single.jpg": "1c8c7fbd67525af61527939e7042fde4d14426fd7a576baa85ccb4562c5cde08",
+    "build/pack-local-231-field/field-slab-3-double.jpg": "f50db9d4ff10016894be9070ccbc61fdf4d9d7c65b2cb93aaf4a71c99ed0159a",
+    "build/pack-local-231-field/field-slab-3-removed.jpg": "215e53f426a9955ea5e24be6d98fe2517a6d7906c7a1e2729764a525a3c494e3",
+    "build/pack-local-231-field/field-slab-3-single.jpg": "58313deab40cfb081546094b137abc7069121f96e4ab79debca7e7c380ba059d",
+    "build/pack-local-231-field/field-slab-4-double.jpg": "6f33a3acc4c6d46a3a04cd0fe273c6295e628485de8ca04b447d5a59e0fbe23e",
+    "build/pack-local-231-field/field-slab-4-removed.jpg": "28bc48d0648e3db88edeb5ad1f3bc40a43d035d08dfff48217a46c410947763b",
+    "build/pack-local-231-field/field-slab-4-single.jpg": "ba48eb7d9803e23b3fd25491b38652e0765519d26582b59d7e0f161653be5819",
+    "build/pack-local-231-field/field-superflat.jpg": "ca9eef994b13ef7d9f8a90b41bc9bca62cb010680de09db22b749b28b010b1c7",
+    "build/pack-local-231-field/field-title.jpg": "7d929e08b436dc90ef72db824fffe9d928bd918c62b5fee6008e19c0d0d23111",
+    "build/pack-local-231-field/field-trunk-after.jpg": "cf62172882a9caa49bcb2079e08b0778ba76fcecf7afe34632f10b65ca2da6d2",
+    "build/pack-local-231-field/field-trunk-before.jpg": "28f323c22e990fc7f4022c4294aa7dec3de3a50ab97377a7f8da3dcb215b4989",
+    "build/pack-local-231-field/field-trunk-control-after.jpg": "87af4a675a870043b33f8651ed9a9c868094d41826e921c10d643aea7ce279ef",
+    "build/pack-local-231-field/field-trunk-control-before.jpg": "e0d64da543630078a34dfe18b45d6ed1babb37d3ced38b1bc02fb08c28f99fa1",
+    "build/pack-local-231-field/field-world.jpg": "6a963389ebf0a01eeeaa5e4a9dfdc1f5fe2b4162c7295dfd447c7dd34be28631",
+    "build/pack-local-231-field/field.json": "f6d20d9194de580491398aea834c28d354bcfee95e37351eceb6b2fc3715a036",
+    "build/pack-local-231-field/field.log": "79f844f8d3bb036ad5f1d1ee952bab826a68d9022ba6d4dc322b9156921afb10"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8319/?webgl&seed=8675309",
+    "build": "local-231-field",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "harvest": {
+      "field": true,
+      "tree": {
+        "crouch": false,
+        "replant": false,
+        "damage": 6
+      }
+    },
+    "slabs": [
+      {
+        "block": "minecraft:oak_slab",
+        "tool": "minecraft:iron_axe"
+      },
+      {
+        "block": "minecraft:stone_slab",
+        "tool": "minecraft:iron_pickaxe"
+      }
+    ],
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "fallingtree": {
+      "evidence": "build/pack-local-231-field/field.json",
+      "observation": "The crouching break took one log and one point of axe durability at server tick 3775. The standing repeat felled six logs at tick 4058, cleared the leaves and used six durability. Pickups took the inventory from zero to one to seven.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fr/rakambda/fallingtree/common/tree/TreeHandler.getBreakSpeed",
+        "fr/rakambda/fallingtree/common/FallingTreeCommon.isPlayerInRightState"
+      ],
+      "serverPlayMethods": [
+        "fr/rakambda/fallingtree/fabric/event/BlockBreakListener.beforeBlockBreak",
+        "fr/rakambda/fallingtree/common/FallingTreeCommon.isPlayerInRightState",
+        "fr/rakambda/fallingtree/common/tree/breaking/InstantaneousTreeBreakingHandler.breakTree",
+        "fr/rakambda/fallingtree/common/leaf/LeafBreakingHandler.onServerTick"
+      ]
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-231-field/field.json",
+      "observation": "One survival hoe click reset all eight ripe wheat plants and gave eight wheat. Client and server retained the immature age-three control. All eight server break events occurred on tick 3367.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.completeHarvest",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.dropStacks"
+      ]
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-231-field/field.json",
+      "observation": "Cancellable block interactions dispatched on both sides. The harvest listener executed in the same profiles and the survival plot yielded eight wheat while preserving the immature plant.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-231-field/field.json",
+      "observation": "Both realms dispatched the axe attacks. The worker recorded the matching stance, tool and affected block counts for both tree trials and the eight wheat plants. Both registry comparisons matched.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-events-interaction-v0"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zhl000$fabric-events-interaction-v0$attackBlock"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zgb000$fabric-events-interaction-v0$breakBlock"
+      ]
+    },
+    "kleeslabs": {
+      "evidence": "build/pack-local-231-field/field.json",
+      "observation": "Four survival trials combined two oak or stone slabs. Separate high and low side hits left the opposite half on both client and server. The second break cleared it. Each break returned exactly one item, with no loose surplus. All four split sequences ran alongside harvesting and tree felling.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/blay09/mods/kleeslabs/client/KleeSlabsClient.onDrawBlockHighlight",
+        "net/blay09/mods/kleeslabs/KleeSlabs.isPlayerKleeSlabbing"
+      ],
+      "serverPlayMethods": [
+        "net/blay09/mods/kleeslabs/BlockBreakHandler.onBreakBlock",
+        "net/blay09/mods/kleeslabs/KleeSlabs.isPlayerKleeSlabbing",
+        "net/blay09/mods/kleeslabs/BlockBreakHandler.rayTrace"
+      ]
+    },
+    "balm": {
+      "evidence": "build/pack-local-231-field/field.json",
+      "observation": "The client ran the block outline callback 135 times. The server ran the before-break adapter 71 times. The KleeSlabs handlers executed on both sides and the survival trials returned exactly one matching slab per break across four upper and lower splits.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/blay09/mods/balm/client/platform/event/internal/BalmSupplementalClientEvents.lambda$static$5"
+      ],
+      "serverPlayMethods": [
+        "net/blay09/mods/balm/fabric/platform/event/internal/FabricBalmEventMappings.lambda$bind$36"
+      ]
+    }
+  }
+}
