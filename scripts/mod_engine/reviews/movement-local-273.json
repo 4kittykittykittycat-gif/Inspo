@@ -1,0 +1,171 @@
+{
+  "build": "local-273-movement",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-273-movement/movement-binding-crawl-after.jpg": "25ce9b91b74cf381edf67388ad3bca7c7717479f1f3dacf22c8882b5e69ed882",
+    "build/pack-local-273-movement/movement-binding-crawl-before.jpg": "73bf0b6d851ee57de6fb086475c4f37368ce9631ab982b7451a78f4612f037e4",
+    "build/pack-local-273-movement/movement-create.jpg": "281120808e4650d8826dfacaba191cc9827dbdcc43010ff39cb020deafe51eb2",
+    "build/pack-local-273-movement/movement-interactions-methods.json": "9ed9ab8221927da857a98345c3d7c3a47ea031e61e58849041b2927965d165a9",
+    "build/pack-local-273-movement/movement-interactions.cpuprofile": "c5a3126acf0ceb850602084430a6d12e243863ae634ae95d517b3a74dbb9d6bb",
+    "build/pack-local-273-movement/movement-inventory.jpg": "f4f5e595689d8c0a6a811c0dacb9c31e34312a2f7574d5434cb9c79515cf374e",
+    "build/pack-local-273-movement/movement-join-methods.json": "1740633b7ed8cffd63769827271f61f953b4db00c36c2f3c31edc441d3f10ae4",
+    "build/pack-local-273-movement/movement-join.cpuprofile": "46b4f85e160bda9c8311212391a8821fedea61e0ee8d70a1be02b59231014edf",
+    "build/pack-local-273-movement/movement-motion-fence-blocked.jpg": "9efc5b3334688b617e998576af7d0868f40d9ab17c41a494370ff81eeb1aa583",
+    "build/pack-local-273-movement/movement-motion-fence-landed.jpg": "f552c3e3460526bc111da5af25481723c3beadb4eac34e8113368e2293e1cef9",
+    "build/pack-local-273-movement/movement-motion-fence-start.jpg": "1273ef4dd624c9115776c04d80c18007789cccc5b560eedb5351025ea58af74b",
+    "build/pack-local-273-movement/movement-motion-inventory-closed.jpg": "e98a8cb2e995b121ea4903599204cc6c3a6dbc9ffcbc4deb2c9aa6242f1fad10",
+    "build/pack-local-273-movement/movement-motion-inventory-moved.jpg": "39fe4b0224b67b84de1df45cf7cc897c2b05816297d3ec1ea0accd0eec838543",
+    "build/pack-local-273-movement/movement-motion-inventory-open.jpg": "11e50f914b5ca05d415111f583bfbfaabaa45526716b570da9984c7a4e2f964c",
+    "build/pack-local-273-movement/movement-motion-low.jpg": "cef1f24a38e286ae7be74bbfb7c174e183cb9fbc8e2c76c1c6503144f4f897d2",
+    "build/pack-local-273-movement/movement-motion-plain-landed.jpg": "9df350e2129451167992f952ffa2cc23eb0a26997f3399057b4479f5594cb87f",
+    "build/pack-local-273-movement/movement-motion-plain-start.jpg": "2e4ac3e1cd4c14628af373d6c71bcf6e3a1d0da79791cc67016121f46bda602a",
+    "build/pack-local-273-movement/movement-motion-standing.jpg": "395f1a9464d092bbd8061002d7c442bb0e32b754e4c382346734394da3080ac5",
+    "build/pack-local-273-movement/movement-motion-tunnel.jpg": "db3e5bb8c9149755ed46abaea4d578f5ac7f357a18370d9b20be9d3768c10bae",
+    "build/pack-local-273-movement/movement-motion-upright.jpg": "f6677a46fa22f652cbcd94bc00b1cfb291a827124923110884b430459dbc7747",
+    "build/pack-local-273-movement/movement-server-methods.json": "d60192f1209ca9eeaa506e9e048e4d677bb3d089c3efc4e7447e8441c63a04ac",
+    "build/pack-local-273-movement/movement-server.cpuprofile": "440116e89f84abae6a184c3ffc9c9951c27a9a7c3c49c11843d329d776698478",
+    "build/pack-local-273-movement/movement-serverPlay-methods.json": "654208ced7d333109d23d747a91220c9fb752c588733b0625b76e08c9196e925",
+    "build/pack-local-273-movement/movement-serverPlay.cpuprofile": "e47eb3bf233468aca4f0bf5d4cb3a592db4d44150394c7be55c4a27104dfb60d",
+    "build/pack-local-273-movement/movement-superflat.jpg": "5f90747e0912c3c3a25240ce34ab174d2e975eca0d416e64e49dbf69e538c088",
+    "build/pack-local-273-movement/movement-title.jpg": "9bc5f7f1ca7c16ff6b85992de326029715d382d852a4493f85c4194d59551760",
+    "build/pack-local-273-movement/movement-world.jpg": "2809864d58269bb8c046fa4e627c4e36c6b25ca0b6eaa0310be7c1705eff2aea",
+    "build/pack-local-273-movement/movement.json": "f29bbcd6be405f751f468239079be3c5bc7cbd2679832d6d421619066d543d13",
+    "build/pack-local-273-movement/movement.log": "eb91399fc4fc41ac1da2086af9d48ba853687aa9918b4f3049d4c2e6a6fa7025"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-273-movement",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "movement": {
+      "inventory": true,
+      "fence": true,
+      "crawl": {
+        "binding": "key.crawl",
+        "assign": "J",
+        "pose": "CRAWLING"
+      }
+    },
+    "superflat": true
+  },
+  "targets": {
+    "invmove": {
+      "evidence": "build/pack-local-273-movement/movement.json",
+      "observation": "Pressed W while the inventory was visible. Both ends showed the inventory screen and server-confirmed survival positions at Z -9.5 and -4.3. Closing the inventory kept the player at -4.3. The input wrapper and screen movement decision ran during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/player/LocalPlayer.wrapOperation$bfn000$invmove$onTick",
+        "me/pieking1215/invmove/InvMove.onInputUpdate",
+        "me/pieking1215/invmove/InvMove.allowMovementInScreen",
+        "me/pieking1215/invmove/module/VanillaModule.shouldAllowMovement"
+      ]
+    },
+    "jump-over-fences": {
+      "evidence": "build/pack-local-273-movement/movement.json",
+      "observation": "Space on a flat lane reached a peak of 1.252 blocks. Forward movement alone stopped at the intact fence at Z -8.925. The next jump reached 1.538 blocks, crossed the fence at height 1.500, landed back at Y 220 beyond the fence, and reached the server-confirmed end at Z -4.3.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/kreezcraft/jumpoverfences/callback/PlayerJumpCallback.lambda$static$1",
+        "net/minecraft/world/entity/LivingEntity.handler$bfp000$jumpoverfences$jumpFromGround"
+      ]
+    },
+    "crawl": {
+      "evidence": "build/pack-local-273-movement/movement.json",
+      "observation": "Assigned Crawl from unbound to J using the controls. Standing stopped at Z -8.3. Holding J and walking changed the pose to CRAWLING and the eye height from 1.62 to 0.50, reached Z -6.3 in the one-block-high passage and later stood upright at Z -4.3. Server checks confirmed each stop.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/player/LocalPlayer.handler$zzh000$crawl$beforeSuperAiStep",
+        "net/minecraft/client/gui/screens/options/controls/ControlsScreen.modifyReturnValue$zzf000$crawl$getOptionsWithCrawl",
+        "ru/fewizz/crawl/fabric/CrawlInitializer.lambda$onInitialize$1",
+        "net/minecraft/client/renderer/entity/player/AvatarRenderer.handler$zze000$crawl$onUpdateRenderState"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/player/Player.modify$zzd000$crawl$onPreUpdatePlayerPose",
+        "ru/fewizz/crawl/Crawl.onCrawlRequestFromClient",
+        "ru/fewizz/crawl/fabric/CrawlInitializer.lambda$onInitialize$0",
+        "net/minecraft/world/entity/Entity.modifyReturnValue$zzb000$crawl$isDiscrete"
+      ]
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-273-movement/movement.json",
+      "observation": "The client ran the entrypoint and defined 31 classes. The key assignment screen in this test was the game controls screen. No configuration form from this library was exercised.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-273-movement/movement.json",
+      "observation": "The client sent play packets and the server executed the networking handler and end-tick callbacks during the physical movement test. The integrated server agreed at all twelve stops, including both inventory positions and the crawl passage.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking.send"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$79.onEndTick",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ]
+    }
+  }
+}

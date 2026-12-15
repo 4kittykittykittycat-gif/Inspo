@@ -1492,6 +1492,12 @@ Local 271 pasture used a real world save and restored the same released chicken 
 
 Orchard 272 failed after the trunk and leaves were cleared. At the expected sapling both ends reported air. The locked mod requires a matching sapling item within two seconds. Investigate drop timing and chance before attributing this failure to the engine. No change to the sapling requirement.
 
+## December 15 — Audit all tool planes and repeat movement on beta 28
+
+The action audit now checks every tool scenario against its recipe destination, declared control, ordered modes, target face, material counts, images and both sides of each plane. The ten planes in the standard tool pack require 90 individual block comparisons. The compact summary retains gap counts and the first missing observation. Full samples remain archived. The audit found no gaps in local 174 or 273 and rejected incomplete wand observations from local 269. Negative tests include deleting trials or images, swapping modes, missing an edge cell and changing only one server reply.
+
+[Movement 273](../scripts/mod_engine/reviews/movement-local-273.json) confirmed the binding change, all twelve server stops and both complete jumps on beta 28. The crawl request reached the server. Inventory movement advanced 5.2 blocks. The two measured peaks were 1.252 and 1.538 blocks. The same site now has six unique passes and one partial across these two reviewed packs.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

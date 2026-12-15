@@ -40,6 +40,10 @@ export function nextInputTick() {
     });
 }
 
+export function toolMode(field,index) {
+    return new RegExp("(?:^|[,{])\\s*"+field+":\\s*"+index+"(?=[,}])");
+}
+
 export async function selectMode({chord,ev,waitEv,ask,sleep},entry) {
     const {key:letter,field,steps}=entry.cycle;
     const code=letter.toUpperCase();
@@ -47,7 +51,7 @@ export async function selectMode({chord,ev,waitEv,ask,sleep},entry) {
     entry.modes=[];
     for (let i=1;i<=steps;i++) {
         await chord([code],()=>ev("("+nextInputTick+")()",6500),false);
-        const matches=new RegExp("(?:^|[,{])\\s*"+field+":\\s*"+i+"(?=[,}])");
+        const matches=toolMode(field,i);
         const stack=await waitEv(`(s=>s?.item===${JSON.stringify(entry.item)} &&
             ${matches}.test(s.components["${custom}"]) && s)((${selectedComponents})(["${custom}"]))`,
             10000,"client tool mode "+i);

@@ -17,7 +17,11 @@ import {matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
 import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
 import {atStop,jumpPeak,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
 import {veinTrials,verifyVeinRow} from "./vein.mjs";
-import {plane,planeAgrees} from "./area_tools.mjs";
+import {inputSlot} from "./inventory_moves.mjs";
+import {plane,planeAgrees,readTools,toolMode} from "./area_tools.mjs";
+
+const blocksMatch=(obs,ids)=>!obs?.clientTimeout && same(obs?.expected,ids) &&
+    planeAgrees(obs.blocks,ids,obs.replies);
 
 const identifier=value=>typeof value==="string" && value.includes(":");
 const count=value=>Number.isSafeInteger(value) && value>=0;
@@ -359,12 +363,10 @@ function harvestEvidence(observe,spec,run,ticking) {
         for (const phase of ["before","after","collected"]) image(prefix+"-"+phase);
         return need;
     }
-    const blocks=(obs,ids)=>!obs?.clientTimeout && same(obs?.expected,ids) &&
-        planeAgrees(obs.blocks,ids,obs.replies);
     if(spec?.field || run?.field) {
         const f=run?.field,single=spec?.field==="single",cells=ready && plot(at);
         const need=check("field",f,single ? 1 : 8,cells?.[4]);
-        need(!!spec?.field && same(f?.cells,cells) && blocks(f?.crop,Array(9).fill("minecraft:wheat")),"field");
+        need(!!spec?.field && same(f?.cells,cells) && blocksMatch(f?.crop,Array(9).fill("minecraft:wheat")),"field");
         for(const [stage,expected] of [["ripe",stages(true)],["replanted",stages(false,single)]]) {
             const age=f?.[stage];
             need(same(age?.expected,expected) && Array.isArray(age?.client) &&
@@ -379,7 +381,7 @@ function harvestEvidence(observe,spec,run,ticking) {
             const need=check(prefix,trial,plan.quantity,base);
             need(!!spec?.tree && same(run?.tree?.cells,cells) && trials?.length===2 &&
                 Object.entries(plan).every(([k,v])=>same(trial?.[k],v)),"tree plan");
-            need(blocks(trial?.beforeBlocks,logs) && blocks(trial?.afterBlocks,plan.expected),"tree blocks");
+            need(blocksMatch(trial?.beforeBlocks,logs) && blocksMatch(trial?.afterBlocks,plan.expected),"tree blocks");
             const valid=(e,type,side,pos)=>ready && e?.type===type && e.side===side &&
                 same(e.at,pos) && count(e.tick) && matchesCut(e,pos,plan.crouch);
             const {pose,attacks,breakEvent}=trial || {};
@@ -524,6 +526,61 @@ function namedTrade(observe,spec,run) {
     return row;
 }
 
+function auditTools(observe,plan,run,recipes) {
+    let specs;
+    try {
+        // readTools adds "crafted" to normalized plans. Recheck the original
+        // fields so a stored plan cannot choose a control instead of a craft.
+        specs=readTools(plan.map(({crafted,...rest})=>rest));
+        if (!same(specs,plan)) throw Error("Expected crafted tools");
+        if (specs.some(s=>s.action==="mine")) specs.unshift({action:"control",item:"minecraft:diamond_pickaxe"});
+    } catch {
+        const {row,need}=observe(1);
+        need(false,"valid area tests");
+        return [row];
+    }
+    const base=run?.platform;
+    const valid=Array.isArray(base) && base.length===3 && base.every(Number.isSafeInteger) &&
+        same(run.wall,plane(base,3)) && same(run.front,plane(base,2));
+    const full=block=>Array(9).fill(block);
+    return steps(specs,run?.results,(spec,out,i)=>{
+        const {row,need,image}=observe(i);
+        row.item=spec?.item;
+        need(valid,"two aligned 3x3 planes");
+        image("tool-"+i+"-before");
+        image("tool-"+i+"-after");
+        if (!spec || !out) {
+            need(false,"one trial per tool and control");
+            return row;
+        }
+        need(["item","action","cycle","crafted"].every(k=>same(spec[k],out[k])),"matching trial");
+        if (spec.crafted) {
+            try {
+                need(out.source===inputSlot(spec,recipes),"craft destination");
+            } catch { need(false,"unique crafted stack"); }
+        }
+        need(valid && out.hit?.face==="NORTH" && same(out.hit.target,run.wall[4]),"center block and face");
+        if (spec.cycle) {
+            const {steps:n,field}=spec.cycle;
+            need(Array.isArray(out.modes) && out.modes.length===n &&
+                out.modes.every((m,j)=>m?.item===spec.item &&
+                    toolMode(field,j+1).test(m.components?.["minecraft:custom_data"])),"ordered modes");
+        }
+        const extend=spec.action==="extend";
+        const material=extend?"minecraft:oak_planks":"minecraft:stone";
+        const expected=full(spec.action==="mine"?"minecraft:air":material);
+        if (spec.action==="control") expected[4]="minecraft:air";
+        need(blocksMatch(out.wallBefore,full(material)),"original wall");
+        need(blocksMatch(out.frontBefore,full("minecraft:air")),"empty foreground");
+        need(blocksMatch(out.wallAfter,expected),"resulting wall");
+        if (extend) {
+            need(out.before===12 && out.after===3,"nine materials consumed");
+            need(blocksMatch(out.frontAfter,full(material)),"completed second plane");
+        }
+        return row;
+    });
+}
+
 function auditPasture(observe,spec,run) {
     const {row,need,image}=observe(1);
     try {
@@ -574,7 +631,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","pasture","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","pasture","tools","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -601,9 +658,10 @@ export function inspectActions(report,shots) {
         [namedTrade(observe,check.market,actions?.market)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
     const pasture=check.pasture || actions?.pasture ? [auditPasture(observe,check.pasture,actions?.pasture)] : [];
+    const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,pasture,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,pasture,tools,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

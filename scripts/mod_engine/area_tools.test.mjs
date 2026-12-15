@@ -1,4 +1,5 @@
 import test from "node:test";
+import {inspectActions} from "./action_evidence.mjs";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {selectMode,nextInputTick,checkPlane,plane,planeAgrees,readTools,toolMove} from "./area_tools.mjs";
@@ -111,4 +112,39 @@ test("only a unique crafted tool moves from inventory to the empty hotbar slot",
         {slots:[{...from,stack:{id:item,count:2}},dest]}])
         assert.throws(()=>toolMove(bad,18,item));
     assert.throws(()=>toolMove({slots},19,item));
+});
+
+test("the compact audit checks the control, both crafts and every wall observation",()=>{
+    const tools=readTools([{item:"test:hammer",action:"mine"},
+        {item:"test:wand",action:"extend",cycle:{key:"v",field:"mode",steps:3}}]);
+    const platform=[3,220,-7],wall=plane(platform,3),front=plane(platform,2);
+    const samples=(id,center=id)=>{
+        const expected=Array(9).fill("minecraft:"+id);
+        expected[4]="minecraft:"+center;
+        return {expected,blocks:[...expected],replies:Array(9).fill("[CHAT] Test passed")};
+    };
+    const recipes=tools.map(({item},i)=>({output:item,received:{id:item,count:1},outputSlot:18+i,before:0,after:1}));
+    const initial={hit:{target:wall[4],face:"NORTH"},wallBefore:samples("stone"),frontBefore:samples("air")};
+    const results=[
+        {...initial,item:"minecraft:diamond_pickaxe",action:"control",wallAfter:samples("stone","air")},
+        {...initial,...tools[0],source:18,wallAfter:samples("air")},
+        {...initial,...tools[1],source:19,before:12,after:3,wallBefore:samples("oak_planks"),
+            wallAfter:samples("oak_planks"),frontAfter:samples("oak_planks"),modes:[1,2,3].map(mode=>({
+                item:tools[1].item,components:{"minecraft:custom_data":"{mode:"+mode+"}"}}))}
+    ];
+    const images=[1,2,3].flatMap(i=>["before","after"].map(k=>"t-tool-"+i+"-"+k+".jpg"));
+    const gaps=(rows=results,shots=images)=>inspectActions({name:"t",check:{tools},
+        interactions:{recipes,tools:{platform,wall,front,results:rows}}},shots).tools.flatMap(r=>r.gaps);
+    assert.deepEqual(gaps(),[]);
+    assert.ok(gaps(results,images.slice(1)).length);
+    for (const damage of [
+        r=>r.shift(),r=>r.push(r[0]),r=>r[0].wallAfter=samples("air"),r=>r[1].source++,
+        r=>r[1].hit.face="UP",r=>r[1].wallBefore.blocks.pop(),r=>r[1].wallAfter.replies[8]="[CHAT] Test failed",
+        r=>r[2].frontBefore.clientTimeout="timeout",r=>r[2].frontAfter.expected[0]="minecraft:stone",
+        r=>r[2].wallAfter.blocks[0]="minecraft:air",r=>r[2].modes.reverse(),r=>r[2].after++
+    ]) {
+        const copy=structuredClone(results);
+        damage(copy);
+        assert.ok(gaps(copy).length,String(damage));
+    }
 });
