@@ -1366,6 +1366,12 @@ The new condition suite passed all 18 comparisons against JDK 25. All 4,517 comp
 
 The live computer trial still timed out on a blank terminal after crafting, placing and opening the computer. No pass. The 33 verified targets on beta 24 remain separate from this distribution.
 
+## December 15 — Faster runtime stress checks
+
+The eight Java 21 test JARs in `scripts/jvm_torture_selfcheck.py` now use one JDK 25 compiler invocation instead of sixteen. Each source package must belong to one fixture. The packager excludes support classes and rejects missing entrypoints. All 51 entries matched the original filenames, order and uncompressed SHA-256 values across the eight archives. ZIP modification times are outside that comparison.
+
+The previous suite took 173.46 seconds of wall time and 50.80 seconds of CPU time on the four-core worker. The batched run with `--strict` took 38.07 and 10.56 seconds respectively. All 28 checks passed, including the thousand-method checksum and fifty load and unload cycles. Live browsers shared the worker, so timing varies with concurrent load.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

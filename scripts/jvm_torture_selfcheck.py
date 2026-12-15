@@ -28,6 +28,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+from typing import NamedTuple
 
 REPO = Path(__file__).resolve().parent.parent
 WASM_GC = REPO / "target_teavm_263" / "wasm-gc"
@@ -853,77 +854,69 @@ public class EvilSessionServiceMixin {
 }
 
 
-def compile_jar(
-    sources: dict[str, str],
-    mod_id: str,
-    entrypoint: str,
-    mixins_config: dict | None = None,
-    release: int = 21,
-    extra_entries: dict[str, bytes] | None = None,
-) -> bytes:
-    with tempfile.TemporaryDirectory(prefix=f"torture_{mod_id}_") as td:
-        td_path = Path(td)
-        stub_src = td_path / "stub_src"
-        stub_cls = td_path / "stub_cls"
-        mod_src = td_path / "mod_src"
-        mod_cls = td_path / "mod_cls"
-        for d in (stub_src, stub_cls, mod_src, mod_cls):
-            d.mkdir(parents=True, exist_ok=True)
+class Fixture(NamedTuple):
+    sources: dict[str, str]
+    mod_id: str
+    entrypoint: str
+    mixins_config: dict | None = None
+    extra_entries: dict[str, bytes] | None = None
 
-        stub_files = []
-        for rel, code in STUB_SOURCES.items():
-            p = stub_src / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(code, encoding="utf-8")
-            stub_files.append(str(p))
 
-        proc = subprocess.run(
-            [str(JAVAC_25), "--release", str(release), "-d", str(stub_cls)] + stub_files,
-            capture_output=True,
-            text=True,
-            timeout=60,
+def compile_jars(fixtures: list[Fixture]) -> list[bytes]:
+    """Build all Java 21 fixtures once, keeping every output package in its own JAR."""
+    with tempfile.TemporaryDirectory(prefix="torture_") as td:
+        src, classes = Path(td) / "src", Path(td) / "classes"
+        classes.mkdir()
+        owners: dict[Path, int] = {}
+        files = []
+        # Each fixture has disjoint packages. Reject any future ambiguity
+        # instead of shipping a stub or a sibling mod's package by mistake.
+        for index, sources in enumerate([STUB_SOURCES, *(f.sources for f in fixtures)]):
+            for rel, code in sources.items():
+                package = Path(rel).parent
+                if owners.setdefault(package, index) != index:
+                    raise ValueError(f"Shared fixture package {package}")
+                path = src / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("x", encoding="utf-8") as file:
+                    file.write(code)
+                files.append(str(path))
+        subprocess.run(
+            [str(JAVAC_25), "--release", "21", "-proc:none", "-d", str(classes), *files],
+            check=True, timeout=60,
         )
-        if proc.returncode != 0:
-            raise RuntimeError(f"Stub javac failed:\n{proc.stderr}\n{proc.stdout}")
+        groups: list[list[Path]] = [[] for _ in range(len(fixtures) + 1)]
+        for cf in sorted(classes.rglob("*.class")):
+            package = cf.relative_to(classes).parent
+            groups[owners[package]].append(cf)
+        return [package_jar(f, classes, group) for f, group in zip(fixtures, groups[1:], strict=True)]
 
-        mod_files = []
-        for rel, code in sources.items():
-            p = mod_src / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(code, encoding="utf-8")
-            mod_files.append(str(p))
 
-        proc = subprocess.run(
-            [str(JAVAC_25), "--release", str(release), "-cp", str(stub_cls), "-d", str(mod_cls)] + mod_files,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(f"Mod {mod_id} javac failed:\n{proc.stderr}\n{proc.stdout}")
-
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            fmj = {
-                "schemaVersion": 1,
-                "id": mod_id,
-                "version": "1.0.0",
-                "name": mod_id,
-                "environment": "*",
-                "entrypoints": {"client": [entrypoint]},
-            }
-            if mixins_config:
-                mx_name = f"{mod_id}.mixins.json"
-                fmj["mixins"] = [mx_name]
-                zf.writestr(mx_name, json.dumps(mixins_config))
-            zf.writestr("fabric.mod.json", json.dumps(fmj))
-            for cf in sorted(mod_cls.rglob("*.class")):
-                rel = cf.relative_to(mod_cls).as_posix()
-                zf.write(cf, rel)
-            if extra_entries:
-                for k, v in extra_entries.items():
-                    zf.writestr(k, v)
-        return buf.getvalue()
+def package_jar(fixture: Fixture, classes: Path, files: list[Path]) -> bytes:
+    _, mod_id, entrypoint, mixins_config, extra_entries = fixture
+    if classes / (entrypoint.replace(".", "/") + ".class") not in files:
+        raise ValueError(f"Missing compiled entrypoint {entrypoint}")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        fmj = {
+            "schemaVersion": 1,
+            "id": mod_id,
+            "version": "1.0.0",
+            "name": mod_id,
+            "environment": "*",
+            "entrypoints": {"client": [entrypoint]},
+        }
+        if mixins_config:
+            mx_name = f"{mod_id}.mixins.json"
+            fmj["mixins"] = [mx_name]
+            zf.writestr(mx_name, json.dumps(mixins_config))
+        zf.writestr("fabric.mod.json", json.dumps(fmj))
+        for cf in files:
+            zf.write(cf, cf.relative_to(classes).as_posix())
+        if extra_entries:
+            for k, v in extra_entries.items():
+                zf.writestr(k, v)
+    return buf.getvalue()
 
 
 def build_node_runner(
@@ -1396,25 +1389,24 @@ def main() -> int:
 
     t0 = time.perf_counter()
     print("[build] Compiling real Java 21 torture, 1000-method JIT, cycle mods, and red-team JARs with JDK 25 javac...")
-    core_jar = compile_jar(TORTURE_CORE_SOURCES, "torture_core", "com.torture.core.TortureEntrypoint", release=21)
-    jit_jar = compile_jar(generate_jit_stress_source(1000), "jit_stress_1000", "com.torture.jit.JitStress1000", release=21)
-    cycle_jars = [
-        compile_jar(
+    core = Fixture(TORTURE_CORE_SOURCES, "torture_core", "com.torture.core.TortureEntrypoint")
+    jit = Fixture(generate_jit_stress_source(1000), "jit_stress_1000", "com.torture.jit.JitStress1000")
+    cycles = [
+        Fixture(
             generate_cycle_mod_source(i),
             f"cycle_mod_{i}",
             f"com.torture.cycle{i}.CycleMod{i}",
             mixins_config={"required": True, "package": f"com.torture.cycle{i}.mixin", "mixins": [f"CycleTickMixin{i}"]},
-            release=21,
         )
         for i in range(5)
     ]
-    redteam_jar = compile_jar(
+    redteam = Fixture(
         REDTEAM_SOURCES,
         "redteam_stealer",
         "com.evil.stealer.EvilStealerMod",
         mixins_config={"required": False, "package": "com.evil.stealer.mixin", "mixins": ["EvilUserMixin", "EvilSessionServiceMixin"]},
-        release=21,
     )
+    core_jar, jit_jar, *cycle_jars, redteam_jar = compile_jars([core, jit, *cycles, redteam])
     print(f"[build] Compiled 8 real Fabric JARs in {time.perf_counter() - t0:.2f}s (core={len(core_jar)}B, jit1000={len(jit_jar)}B, redteam={len(redteam_jar)}B)")
 
     js_runner = build_node_runner(
