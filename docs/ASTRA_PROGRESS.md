@@ -1580,6 +1580,10 @@ A subsequent change measures each captured canvas JPEG in the same inspector req
 
 The unchanged site reached 74 verified targets among 82 reviewed. `local-274-pasture` demonstrated nine of ten. The rider and cart separated only on crouched use and were still separate after reopening. A sheep lost one health point through intact short grass. Another sheep acquired the same attacker, stayed unharmed and moved 2.51 blocks. The cow control did neither. The player also crafted the adventure guide and flute. The server handled a requested song, held-item playback state agreed at tick 1744 and the client ran the playback progress code. The browser was muted. A named deer walked, animated and retained its UUID on a second reload. Cloth Config is partial here because no setting was edited. The report retains failures and incomplete reviews separately.
 
+## Superflat spawn tests
+
+An independent recheck of the first 20 completed beta 28 packs covered 104 attempted targets, seven failed runs, 570 screenshots and 71 profiles. The reviewed count stayed at 74 verified and eight partial. A pack failure remains visible even if some members worked elsewhere on the site. The new habitat trial tests a survival egg interaction with an adult, a blocked spawn and a successful control on the same floor. Its observations must agree after saving. The harness and input plan are tested. No live habitat verdict yet.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

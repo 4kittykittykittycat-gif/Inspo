@@ -26,6 +26,7 @@ import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_
 import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {collectOrbs} from "./orbs.mjs";
+import {readHabitat,runHabitat} from "./habitat.mjs";
 import {readPasture,checkPasture} from "./pasture.mjs";
 import {readWorkshop,runWorkshop} from "./workshop.mjs";
 import {readRecovery,testRecovery} from "./recovery.mjs";
@@ -122,6 +123,10 @@ const veinFile=opt("vein","");
 if (args.includes("--vein") && !veinFile) throw Error("--vein needs a case file");
 const vein=veinFile ? JSON.parse(readFileSync(veinFile,"utf8")) : undefined;
 if (veinFile) veinTrials(vein);
+const habitatFile=opt("habitat","");
+if (args.includes("--habitat") && (!habitatFile || !worldProbe || !superflat))
+    throw Error("--habitat needs a case file, --world-probe and --superflat");
+const habitat=habitatFile ? readHabitat(JSON.parse(readFileSync(habitatFile,"utf8"))) : undefined;
 const pastureFile=opt("pasture","");
 if (args.includes("--pasture") && (!pastureFile || !worldProbe || !superflat))
     throw Error("--pasture needs a case file, --world-probe and --superflat");
@@ -202,7 +207,7 @@ if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && 
     throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
     armor.length || toolCases.length || harvesting || display || pairs.length || slabs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
-    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || recovery || workshop);
+    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || habitat || recovery || workshop);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
 if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
@@ -300,7 +305,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
     pairReads:pairs.length ? true : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,recovery,workshop,xpOrbs:xpOrbs || undefined,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,habitat,recovery,workshop,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
@@ -749,6 +754,7 @@ try {
 				// Keep crops and both tree canopies clear of prior pens, animals
 				// and storage. Shared save platforms end at y=280.
 				harvest:harvesting && (()=>harvest({...driver,saveFloor:300},harvesting,steps.harvest={},waitTicking)),
+				habitat:habitat && (()=>runHabitat(driver,habitat,steps.habitat={})),
 				pasture:pasture && (()=>checkPasture(driver,pasture,steps.pasture={})),
 				workshop:workshop && (()=>runWorkshop(driver,workshop,steps.workshop={})),
 				recovery:recovery && (()=>testRecovery(driver,recovery,steps.recovery={})),
