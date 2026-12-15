@@ -1602,6 +1602,12 @@ The fortified village in `local-273-skyline` had a wall at the camera edge. Its 
 
 Across 33 previous close-ups the new candidate list retained all 234 originally confirmed columns, including every previously selected subject, with 602 more client matches available for checks. This is a candidate comparison only. No historical verdict changed.
 
+## Market and workshop results
+
+Beta 28 reached **94 of 500** on one distribution. The site 67 audit through local-272-emporium covers 122 attempted targets, 104 reviewed, 699 screenshots and 81 profiles. Seven of the 22 completed packs failed. The market pack verified 25 of its 27 targets, adding 17 distinct passes. The player exchanged eight kelp for two emeralds. The same merchant retained the used offer and its experience on rejoin. The Nether Chest returned 128 quartz as two stacks. Infusing Efficiency I reduced the player's level from 30 to 26 and consumed 120 units of fuel. Two absent window textures and the lack of an ecology trial leave two verdicts partial.
+
+Beta 30 has its own count. Local-276-outfitter verified 22 of 27 targets on site 69. The player crafted and wore a bone helmet, reached 21 armor and rejoined with all four slots equipped. Speed II fell from 2,397 to 2,004 ticks. The timer became legible after the toast and disappeared on clearing the effect. Neither batch inherits credit from the other.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

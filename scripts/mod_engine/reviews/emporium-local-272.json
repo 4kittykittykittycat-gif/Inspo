@@ -1,0 +1,1069 @@
+{
+  "build": "local-272-emporium",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-272-emporium/emporium-built-1.jpg": "fdb1a3ecd5f2ad052395f29dbcb831f2996d246e59b381500de32e8c78f9e89b",
+    "build/pack-local-272-emporium/emporium-built-10.jpg": "a9e285f951f6c73964c0843443de891dbf80439a903424c789ef7f799d8a611d",
+    "build/pack-local-272-emporium/emporium-built-11.jpg": "beb815f306efc25bf557bc62678cfe078d3857e361908e55070b1196e041bd40",
+    "build/pack-local-272-emporium/emporium-built-12.jpg": "8bf5997937b756f9c510b87d1a7032edef37174cbc92e853edaa1b0370d45f80",
+    "build/pack-local-272-emporium/emporium-built-13.jpg": "2d9d77aabd74acea820cc01ae50bc4fe03415d3dbafc74e623dffc7c00bd6cd0",
+    "build/pack-local-272-emporium/emporium-built-14.jpg": "ec2cb4594304b2dc12201f562d5dd675965cf277a7df17734867c2a5a72fc14b",
+    "build/pack-local-272-emporium/emporium-built-15.jpg": "dc072a36ed57968be7572bfac90fb2458a1d0942f9fd943951df122d32bc1f1f",
+    "build/pack-local-272-emporium/emporium-built-16.jpg": "c8227040539aee80fa7eb23ebd4f7fc076163942bb30169541cd87a6807e7ea6",
+    "build/pack-local-272-emporium/emporium-built-17.jpg": "75c12622400f248eb7351d5f3829658dd310343a38422635657cf2e8bd16f358",
+    "build/pack-local-272-emporium/emporium-built-18.jpg": "c81c7180897e2d577c88f66d40c7d142e903c6ca4ee27e25543b979aab7bb476",
+    "build/pack-local-272-emporium/emporium-built-19.jpg": "1dd225df74562b62829aea36569aad2eb701f94272cf5bbe2571c0d5872472f9",
+    "build/pack-local-272-emporium/emporium-built-2.jpg": "ae65e713757fa63ce7f8ac732ac8b4252dcd9dc8eb0992c5fbf981483e362fbb",
+    "build/pack-local-272-emporium/emporium-built-3.jpg": "bde08880dd6b111011158f2440f62cefa6a741a5e0f0c0386c73b5ae10c18215",
+    "build/pack-local-272-emporium/emporium-built-4.jpg": "25082a2a4ffb6c852157dc1ca80975c92707bb0d3abdd913eda779803a9e2a76",
+    "build/pack-local-272-emporium/emporium-built-5.jpg": "3a3f1a9307957a09da773d28e0600a93cadba506896a2492e71e3b72a8456f39",
+    "build/pack-local-272-emporium/emporium-built-6.jpg": "0e6f7ae4b29b8aa20b28d7ac9578d21f0b5cb959114674adeffab448b1950946",
+    "build/pack-local-272-emporium/emporium-built-7.jpg": "3b80f9827d0c1fd7e31c1a87150409c46f2c3e9d3550c6f3414333d47a3a82e5",
+    "build/pack-local-272-emporium/emporium-built-8.jpg": "78cf35bf8cc8192d4b4b16a28997844bbaae5b840bc753702097b6d5734d7d88",
+    "build/pack-local-272-emporium/emporium-built-9.jpg": "7cff288efddd531e774a828794738be7a0c30ff2f7d9ee34e46510024bf57e97",
+    "build/pack-local-272-emporium/emporium-changed-17.jpg": "b64b24a92fb89d7d4803c5ec340a98f6b1f4988cd8b5a2f7375f06e383c0834d",
+    "build/pack-local-272-emporium/emporium-changed-18.jpg": "9f006a5769b285a3dbdf920132bdd2cdefbd556d48c8758b2372cde6538115f3",
+    "build/pack-local-272-emporium/emporium-crafted-1.jpg": "670e3ac021c173e12a8096c9fe10eb53f4a3febf6509c9727dd5f070fb3b5824",
+    "build/pack-local-272-emporium/emporium-crafted-10.jpg": "d03cb519e3dcab8dd6911a1a372e5b6dff7486b8bd26f8f6dce1bdc7df9b240f",
+    "build/pack-local-272-emporium/emporium-crafted-11.jpg": "2489e1f2f3445a269ee46a3f797c8bcb7c8b7616e2e5e1a1a0d33325275c0ef8",
+    "build/pack-local-272-emporium/emporium-crafted-12.jpg": "05d6f2a8accf4225ef9e00b9f624553e18b9d36d40b3e4260d4972239a8d2ffc",
+    "build/pack-local-272-emporium/emporium-crafted-13.jpg": "e49a17227c6191a3d2c1e6c0995513e0000c75264c1b7d424ce363fb79236819",
+    "build/pack-local-272-emporium/emporium-crafted-14.jpg": "70ad65c47f9848e96993b3048ff804942463fc91f0f0db16fa8b559976277656",
+    "build/pack-local-272-emporium/emporium-crafted-15.jpg": "1bdd42d85a6972d8ee2e7b2e1de736003ddeaeec6047fe65e08ec74c62f79e73",
+    "build/pack-local-272-emporium/emporium-crafted-16.jpg": "cb744ef9465f937f6c8104ceeef88600c681a83362409d9c9c8c3d11d778a2d6",
+    "build/pack-local-272-emporium/emporium-crafted-17.jpg": "a82f694823bed65a0ce0c7b0c5806c3454d3a2713d8037e1a583f8a838cbd415",
+    "build/pack-local-272-emporium/emporium-crafted-18.jpg": "cc63131516488ee0cee54e18037bf18f2854d8ab513325b272a6d30caf2e0ee7",
+    "build/pack-local-272-emporium/emporium-crafted-19.jpg": "08db69c2a83776b76972064633aa5113e1ffc6627f5ad9d21e0fcd328bdb5d61",
+    "build/pack-local-272-emporium/emporium-crafted-2.jpg": "e5ff3bc4dde4193e3301f719660b81c136376240fe76eea05de9ccde8101f79f",
+    "build/pack-local-272-emporium/emporium-crafted-3.jpg": "36cef5d49c8cc17dc6920af660637efca02365e9d9f0bf89c467033556094255",
+    "build/pack-local-272-emporium/emporium-crafted-4.jpg": "b1a1b278c7e70409b27be7a68bb57107b061ffa773528cea1ecb55e4e45e58ce",
+    "build/pack-local-272-emporium/emporium-crafted-5.jpg": "204eac9a53a553426ce115bf0166072006f4dd4e855a930320a8ff06ceadaa59",
+    "build/pack-local-272-emporium/emporium-crafted-6.jpg": "0ad7058c873d9027be8736e60cc45e016d8c618c39b814fe85d77af11f71def2",
+    "build/pack-local-272-emporium/emporium-crafted-7.jpg": "01618080fb72bc736e55ee5f5ebc3f46b3d377304a9372bf991712e12c96d018",
+    "build/pack-local-272-emporium/emporium-crafted-8.jpg": "8c709443f47f03aa1c33d36b9a02dfad4d16f5188f4558d5041ae8007d6da66d",
+    "build/pack-local-272-emporium/emporium-crafted-9.jpg": "b8b61b62fccaa2c200ad705818d140484a734f745ca845223d731531e0f4e72f",
+    "build/pack-local-272-emporium/emporium-create-methods.json": "a22887d09a65dcf233a2d250652e510fe9ce1823e1da178aad19a0b1f89c31b9",
+    "build/pack-local-272-emporium/emporium-create.cpuprofile": "b7cb8357de63d99c92d2ed87ca81451e7ae97548b7b0abb0e9216a1904fd089b",
+    "build/pack-local-272-emporium/emporium-create.jpg": "5675dadf4595734f543c231be51f657b3b1b182188fbffc209494ed4e3b24090",
+    "build/pack-local-272-emporium/emporium-interactions-methods.json": "74d1420717360bfa6f7d2d435cc4250ef49bc35147fe422572df8be499c7f6e6",
+    "build/pack-local-272-emporium/emporium-interactions.cpuprofile": "42911b3628e93dfe6efc995149356a64352e83200170253b79afb15410cffa2d",
+    "build/pack-local-272-emporium/emporium-inventory.jpg": "4d0720b4ef3f48414d1b3cf69e9f23c811e90d5eb7968c8bf07946c99e2fb885",
+    "build/pack-local-272-emporium/emporium-join-methods.json": "a5a4e66ff0a34902763bc82f16e3ed189d334f38eff44e9f358a46f25988c219",
+    "build/pack-local-272-emporium/emporium-join.cpuprofile": "3790994ad7dd4e3acfe15cdaf7fae2e0f5fa674ecf275d102662def47b3b157d",
+    "build/pack-local-272-emporium/emporium-market-direct.jpg": "4e020710f4004a475884a49c91d90821cc56f443e5a765f1568e47016372e9d9",
+    "build/pack-local-272-emporium/emporium-market-open.jpg": "aa4a6faff703d26b04e07c663a331eb1a2e776bed8e780a3ca0abec07e02a58e",
+    "build/pack-local-272-emporium/emporium-market-preview.jpg": "490a0ef89ba1fff4b3c0997675252e47c4235f6c59768e35ed59bdd534611405",
+    "build/pack-local-272-emporium/emporium-market-refreshed.jpg": "df9f0a15b20f1ec3aaef486751114d1eda0e23b9be462c74b6986d58ccb8f47f",
+    "build/pack-local-272-emporium/emporium-market-restored.jpg": "0cbd7564fd1cc3b9b9ed7e2cef745271b7c94087ff15a1d4d7b2a86adf0ed5b5",
+    "build/pack-local-272-emporium/emporium-market-taken.jpg": "07ab052a6d602a350842c1339f14d7aaa3d7398cc3a841ab733b008c1ea4d497",
+    "build/pack-local-272-emporium/emporium-pair-1.jpg": "e87e1bbd381c5102789247e99fda0246110f8aa87c9f6be5573698b88533bc4f",
+    "build/pack-local-272-emporium/emporium-recipe-1.jpg": "89e465b19b07a58b7a85246f6df5e35d379313166efe18fe1057f7646ef0d7bf",
+    "build/pack-local-272-emporium/emporium-recipe-10.jpg": "b8a228bd4abc630256be089e9b7e755f5cdd0c136cd31cb22a78afafc23e6f2e",
+    "build/pack-local-272-emporium/emporium-recipe-11.jpg": "637be15a42db7a277e5482ffd2b4270971c0052a7b44f286fae519b6670a08c4",
+    "build/pack-local-272-emporium/emporium-recipe-12.jpg": "270e84df9c52cfbd01cdbe0136e40922b77f03bafeee3d0af259b70b8eb1ca13",
+    "build/pack-local-272-emporium/emporium-recipe-13.jpg": "98bf9dc890bd1956d344a2b6bdc8e10e253bc24da40a3a89ba129d25e0166ac3",
+    "build/pack-local-272-emporium/emporium-recipe-14.jpg": "996d90057ad2c236df483e1584e21861db832683c03e539ae756824e25634f3e",
+    "build/pack-local-272-emporium/emporium-recipe-15.jpg": "7db903ac338484261a0cd2c34cb14652ea3aaf515d02782812ace99a9a9603d8",
+    "build/pack-local-272-emporium/emporium-recipe-16.jpg": "3c8208ec5c5a98e5ec44fd7e174f4733d1c617ab604497a9f5a58de5d8e800cb",
+    "build/pack-local-272-emporium/emporium-recipe-17.jpg": "a29aa209053a63ea368aebfa214ea3813e025f3b6f5df1dc6bf7dea2fc04643a",
+    "build/pack-local-272-emporium/emporium-recipe-18.jpg": "e0e43ef6a386f35480c1fa8bdf35a8b0562e627293155ac0ac3f44c325ccd755",
+    "build/pack-local-272-emporium/emporium-recipe-19.jpg": "1163fb40f82c083de591fc7fc1c43451e19ab9761e0fa0dcb4de8308424df0f5",
+    "build/pack-local-272-emporium/emporium-recipe-2.jpg": "d13ddefb05b58581853b9a1a6b14b0f62da1927bf5002e23900f90e018fdb29b",
+    "build/pack-local-272-emporium/emporium-recipe-3.jpg": "1b96a9fbce9089b1c61dbf1a78682fe015ae7ac73bdae41eb3e6fcc4bc7e58b8",
+    "build/pack-local-272-emporium/emporium-recipe-4.jpg": "7af5d2b56d733d18fddc4804c664b770d4b9edc6a00e8d2f148f408539c4b158",
+    "build/pack-local-272-emporium/emporium-recipe-5.jpg": "b7bcd893008e620414212918951ad6d1e2711f64559f96f2aab7e1902c9527f5",
+    "build/pack-local-272-emporium/emporium-recipe-6.jpg": "723d52a3faaff921427788351dc7db361243f25febe93b1e4323bd54036541d7",
+    "build/pack-local-272-emporium/emporium-recipe-7.jpg": "2b52dc5e00d6ba793a3b805790fe1b0dcdbb68ac42e1f160c0e42a41b26bfb3f",
+    "build/pack-local-272-emporium/emporium-recipe-8.jpg": "712f55a51a7f036b470dda489d59f9e10288fa253f04da63527870d65fb1f2f0",
+    "build/pack-local-272-emporium/emporium-recipe-9.jpg": "f51b478332ff49a9579fa9a9b6adab97553c09ff93dd30a354b74f5ecb057608",
+    "build/pack-local-272-emporium/emporium-removed-1.jpg": "52c8c862d99482b81aa7c9d822158ea30b80319c2946ca378776d1f9cdc8e373",
+    "build/pack-local-272-emporium/emporium-removed-10.jpg": "1097ee7faadc747915335e53dcaeb2866595510003b7c537d2dbc58439bbf52a",
+    "build/pack-local-272-emporium/emporium-removed-11.jpg": "340d9b0d3834f6549720fd22944d7e877defab02512e3f48a3d7fbe6f8cbf245",
+    "build/pack-local-272-emporium/emporium-removed-12.jpg": "b3f5e7558ccd0194354eadf4d067483bfcee584179d1014ace65f8e9bf931bc4",
+    "build/pack-local-272-emporium/emporium-removed-13.jpg": "80fbc8882e7610184f47506514613c62cd3e0e52d3dd573a2bd96b3b21d92e62",
+    "build/pack-local-272-emporium/emporium-removed-14.jpg": "374acc6e393ff741a6501b8a83bde3b9a9d8323922843877f1b0f1f5cdf04dbf",
+    "build/pack-local-272-emporium/emporium-removed-15.jpg": "d90e013dec51b16d7208c6b8105ef4176c63509e0cd53e45a959eb3a89068f19",
+    "build/pack-local-272-emporium/emporium-removed-16.jpg": "eb1ec887d5693f1f6bcb3070a79e72c36fd369f52d9fa93df21532d7510ae6c3",
+    "build/pack-local-272-emporium/emporium-removed-17.jpg": "f66e623e96f26b65b472abf5d26b124c109eef052393836d7e8df851ecb47527",
+    "build/pack-local-272-emporium/emporium-removed-18.jpg": "8416528bdb618ecb2a51ba889ab611e39b75a61a48bb67f43608faa23a60ddae",
+    "build/pack-local-272-emporium/emporium-removed-19.jpg": "76a5dcd62eaa6725b5c198da4b9da69f5c6f4960c7e28edc2a562d8a1734c36f",
+    "build/pack-local-272-emporium/emporium-removed-2.jpg": "91c49aa751844672af2f1971911433d346945067aa8b7feae3349256e815b795",
+    "build/pack-local-272-emporium/emporium-removed-3.jpg": "9ef113659bcc6f1b43abdd4fcb7c179a036166d7a35f164afd1af8e610345abb",
+    "build/pack-local-272-emporium/emporium-removed-4.jpg": "baf880acb9fa91da9d28b4490a8afabe164ea69c0044e0fbf04aa325fdd4d038",
+    "build/pack-local-272-emporium/emporium-removed-5.jpg": "c6d94e653b24b595e30c492e59c5ec76f9982358e600e445d02364db02dbca61",
+    "build/pack-local-272-emporium/emporium-removed-6.jpg": "cdd6f704707d8cc27b4b6882a642187350d513808ea776cb2d03a5397457a191",
+    "build/pack-local-272-emporium/emporium-removed-7.jpg": "79a5c17ce7cbb4089742e3ead20fe68b57330c94955586ef05410934555173e8",
+    "build/pack-local-272-emporium/emporium-removed-8.jpg": "264d2aff2c7d183a3f365f57ad5816a6faf8d83755a30af761d4d43b9066dc67",
+    "build/pack-local-272-emporium/emporium-removed-9.jpg": "83572e465fe67c841d9f91e8c72be9608a7451110ccec7923b627f2b90e6f368",
+    "build/pack-local-272-emporium/emporium-server-methods.json": "c4f30ec5aa480520528aeb6be0119812200a4d25d62ec2bec720b2af23534d5b",
+    "build/pack-local-272-emporium/emporium-server.cpuprofile": "43abeffd3f47a2bcc7fa81cf1986f25e7377455d944213537ef3c15164f51cf1",
+    "build/pack-local-272-emporium/emporium-serverPlay-methods.json": "448347707826f82b1ba431e3eef871c5c4d7a961e40b60a666c3726cc63ebc7a",
+    "build/pack-local-272-emporium/emporium-serverPlay.cpuprofile": "e74f07815648c9d02d72ca182b36e8fff50897aa56daed2fdce77bd291bc7448",
+    "build/pack-local-272-emporium/emporium-shared-pause.jpg": "6f1fc99832cb65e8c6b7d604c5795be53a3b8a7af34eae0243d57837fbd79736",
+    "build/pack-local-272-emporium/emporium-shared-reopened.jpg": "3244f571e9da33b3e585da0e4af949effd3f0ef3085122c24ebd974ade393cf8",
+    "build/pack-local-272-emporium/emporium-shared-saved.jpg": "5df22f1c98c101dd8d3cdbd99ea56d08cfd2a978d697d9032d2aa573f5d29bd1",
+    "build/pack-local-272-emporium/emporium-shared-world-list.jpg": "b3458ccd9942996e1e63c1c21044bb0215de361e460bfaf33a1ace22319cc168",
+    "build/pack-local-272-emporium/emporium-single-1.jpg": "10cdc8e499fb6fc8e1ccd35664a009f39504c765eae4477bec2f959723f71d9f",
+    "build/pack-local-272-emporium/emporium-startup-methods.json": "03046e8b1e9a848af5162af9cf92f01c195d75e7894882e0d2e7a4277d340ea7",
+    "build/pack-local-272-emporium/emporium-startup.cpuprofile": "5dbd6c268f2c83f43044d88c8e800fa225f86aedade50ff5c1c458b2ee239c8e",
+    "build/pack-local-272-emporium/emporium-station-1-closed.jpg": "85ed673ae6ff2f22f0ef3d0a868fcf5c22550f0f1fda146222cac91bfdd78dd0",
+    "build/pack-local-272-emporium/emporium-station-1-enchanted.jpg": "76d6938cc658f56472ba6871af2c7a2d55aaccbdb24eb576b3802c687228d66b",
+    "build/pack-local-272-emporium/emporium-station-1-filtered.jpg": "24ec65919c210e73857ff892bffd0378baefb751c6397df73f20e1ac7376903f",
+    "build/pack-local-272-emporium/emporium-station-1-loaded.jpg": "5e08dee515d3ef409731dd457707120ac4a01a5f1a8eb51d5f2f558907f89ad8",
+    "build/pack-local-272-emporium/emporium-station-1-repaired.jpg": "1ddb9be883d6b760d5873ab88f90a5b216c6e4c2153c74e6136d03ca75c800b5",
+    "build/pack-local-272-emporium/emporium-station-1-restored.jpg": "0a8d3339451d4564be83869bde8745b6b8df4ceafdd290d73eee8ce07642f528",
+    "build/pack-local-272-emporium/emporium-station-1-taken.jpg": "4f4e7b4cdb2be813edc66406ad0f908a2907b3c35000d942a9349840381c1d15",
+    "build/pack-local-272-emporium/emporium-station-2-closed.jpg": "077fdc89747289e2044a974bde6cae39ffa2e0d1993d9194b7625a5f49c844cf",
+    "build/pack-local-272-emporium/emporium-station-2-loaded.jpg": "33b99e8a0d23b6489aa8c319131be4358544b9390e0389dfca659c6293d8d43b",
+    "build/pack-local-272-emporium/emporium-station-2-restored.jpg": "8a17934fbc4e261a351aa23d25882322b4fbeede19a2a5f1db8906e063bde027",
+    "build/pack-local-272-emporium/emporium-station-2-taken.jpg": "64a82a25ba7af395cde580c93650246042211c3c36275afc0528eb5af485d9c1",
+    "build/pack-local-272-emporium/emporium-station-3-closed.jpg": "938da43612fb17d25f88ae517ab1e7638364325cebc08ab03b78b41daf03108a",
+    "build/pack-local-272-emporium/emporium-station-3-loaded.jpg": "4eb22b62bc936e67d15a085005a91864eeabb431e564e8b42906931ec8d01f56",
+    "build/pack-local-272-emporium/emporium-station-3-restored.jpg": "50e50d894012508b52dcc378ff5be4d897190c20bffaa551e6f97eeb614f1dfc",
+    "build/pack-local-272-emporium/emporium-station-3-taken.jpg": "d85b317ec95a7b6b4fde0fd98f5e394164640cd2267deb5978a090994b6e9494",
+    "build/pack-local-272-emporium/emporium-station-4-closed.jpg": "f1de19a647367df665499bb850a6b6e72739bf9d38b687ffcc2f34a65f57fb6e",
+    "build/pack-local-272-emporium/emporium-station-4-loaded.jpg": "c141f8e76437cb6fd0fd661b3647e45fa3f94f94f23aeb3e57a4c93ba5be618e",
+    "build/pack-local-272-emporium/emporium-station-4-restored.jpg": "dd7ecb5ea28a6910e0c7f2ea7786979f69bc2c7c99d62b960e09450b697017d9",
+    "build/pack-local-272-emporium/emporium-station-4-taken.jpg": "849b5bdf78d647eecbc51d31a3b3ad691bdfb96f124f28144f9dcb67820135d5",
+    "build/pack-local-272-emporium/emporium-superflat.jpg": "7c8ac1dde2ea2334deed44995f8a3d4d50901c1498a0d8c9a8fb72614c206f6c",
+    "build/pack-local-272-emporium/emporium-title.jpg": "19ada31f16e26845c2c9b85a630e3b52ad454b5f74c1f01e7bdf76a9fad00449",
+    "build/pack-local-272-emporium/emporium-workbench-converted.jpg": "df9118dbb7318bccc26dabb4647d9f82d217a84d2ba76ef0028e1736051b76d8",
+    "build/pack-local-272-emporium/emporium-world.jpg": "6c8fca054a5e935d0132aa492909c228c737c1cd323ea7df731a2b124fffab3e",
+    "build/pack-local-272-emporium/emporium.json": "387eaaed5322c64f2d71649deed7a8cb75d984344ea87114c8bbfe6b2453d9bf",
+    "build/pack-local-272-emporium/emporium.log": "1c7dcff6c2851fd772beda649738cf872e860282ef5b9abe9c7d649371e6b0d2"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-272-emporium",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          null
+        ],
+        "output": "connectedglass:borderless_glass",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "pair": true
+      },
+      {
+        "grid": [
+          "minecraft:flower_pot",
+          "minecraft:flower_pot"
+        ],
+        "output": "beautify:multi_flower_pot",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:ice",
+          "minecraft:ice",
+          null,
+          "minecraft:ice",
+          "minecraft:ice",
+          null
+        ],
+        "output": "ecologics:ice_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass"
+        ],
+        "output": "villagersplus:oceanographer_table",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:book",
+          null,
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:enchanting_table",
+          "minecraft:crying_obsidian"
+        ],
+        "output": "enchantinginfuser:enchanting_infuser",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwpaths:oak_planks_path",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:oak_log",
+          null,
+          "minecraft:oak_log",
+          "minecraft:stick",
+          null
+        ],
+        "output": "mcwroofs:oak_roof",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_fence",
+          null,
+          "minecraft:oak_fence",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwbridges:oak_log_bridge_middle",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick"
+        ],
+        "output": "mcwfences:oak_horse_fence",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "minecraft:blue_dye",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block"
+        ],
+        "output": "mcwholidays:blue_candy_cane_block",
+        "count": 8,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          null,
+          null,
+          null
+        ],
+        "output": "moarconcrete:blue_concrete_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwfurnitures:oak_stool_chair",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log"
+        ],
+        "output": "mcwstairs:oak_loft_stairs",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:torch",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwlights:oak_tiki_torch",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone"
+        ],
+        "output": "stoneworks:stone_wall",
+        "count": 6,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple"
+        ],
+        "output": "cratedelight:apple_crate",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log"
+        ],
+        "output": "mcwtrpdoors:oak_ranch_trapdoor",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      },
+      {
+        "grid": [
+          "minecraft:iron_bars",
+          "minecraft:iron_bars",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null
+        ],
+        "output": "mcwdoors:oak_stable_door",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      },
+      {
+        "grid": [
+          null,
+          "mcwwindows:window_base",
+          null,
+          "mcwwindows:window_base",
+          "minecraft:oak_log",
+          "mcwwindows:window_base",
+          null,
+          "mcwwindows:window_base",
+          null
+        ],
+        "output": "mcwwindows:oak_window",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "workbenchConversion": "visualworkbench:minecraft/crafting_table",
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "profileCreate": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "stations": [
+      {
+        "block": "enchantinginfuser:advanced_enchanting_infuser",
+        "screen": "InfuserScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:diamond_shovel",
+            "count": 1,
+            "damage": 120
+          }
+        ],
+        "service": {
+          "repair": {
+            "button": "InfuserRepairButton",
+            "levels": 2
+          },
+          "enchant": {
+            "button": "InfuserEnchantButton",
+            "id": "minecraft:efficiency",
+            "search": "Efficiency",
+            "add": "LevelBasedOperationButton$Add"
+          }
+        }
+      },
+      {
+        "block": "visualworkbench:minecraft/crafting_table",
+        "screen": "CraftingScreen",
+        "inputs": [
+          {
+            "index": 1,
+            "item": "minecraft:oak_log",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:crafting_table",
+        "result": {
+          "index": 0,
+          "item": "minecraft:oak_planks",
+          "count": 4,
+          "repair": false
+        }
+      },
+      {
+        "block": "easyanvils:minecraft/anvil",
+        "screen": "ModAnvilScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "damage": 180
+          },
+          {
+            "index": 1,
+            "item": "minecraft:iron_ingot",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:anvil",
+        "result": {
+          "index": 2,
+          "item": "minecraft:iron_pickaxe",
+          "count": 1,
+          "repair": true
+        }
+      },
+      {
+        "block": "netherchested:nether_chest",
+        "screen": "NetherChestScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          },
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          }
+        ]
+      }
+    ],
+    "market": {
+      "job": "villagersplus:oceanographer_table",
+      "profession": "villagersplus:oceanographer",
+      "offers": [
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 3
+          },
+          "result": {
+            "id": "minecraft:sea_pickle",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 5
+          },
+          "result": {
+            "id": "minecraft:water_bucket",
+            "count": 1
+          },
+          "xp": 5
+        },
+        {
+          "cost": {
+            "id": "minecraft:seagrass",
+            "count": 4
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:kelp",
+            "count": 8
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 2
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:fish_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:diet_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:calm_food",
+            "count": 1
+          },
+          "xp": 2
+        }
+      ],
+      "post": {
+        "block": "tradingpost:trading_post",
+        "screen": "TradingPostScreen"
+      },
+      "refresh": "CycleTradesButton"
+    },
+    "sharedSave": [
+      "market",
+      "stations"
+    ],
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "connected-glass": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Four inputs made four borderless glass. At -8,220,9 and -7,220,9 the adjacent blocks rendered without an internal border. Breaking the second restored the visible edge at the same viewpoint. The player had two left and both removals were confirmed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "beautify-refabricated": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The crafting table combined two separate flower pots. The one crafted multi flower pot placed in survival showed two terracotta pots of different heights. The server emptied the slot and confirmed the placed block and its removal. Planting flowers is untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ecologics": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Four ice blocks made four ice bricks. The player placed one, saw the translucent brick texture and removed the block. The server confirmed three left in inventory. The biome additions and animal behavior still require a full-world test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "villagersplus": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Crafted and placed an oceanographer table. A table at -8,220,9 gave a new villager the Oceanographer profession and two offers. After cycling and trading, that same UUID returned with one XP and one use of the kelp offer.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/lion/villagersplus/blocks/OceanographerTableBlock.newBlockEntity"
+      ],
+      "interactionMethods": [
+        "com/lion/villagersplus/client/renderer/OceanographerTableBlockEntityRenderer.extractRenderState",
+        "com/lion/villagersplus/blockentities/OceanographerTableBlockEntity.clientTick"
+      ]
+    },
+    "enchanting-infuser": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The table produced an enchanting infuser with a visible open book. The advanced infuser repaired the diamond shovel from 120 damage to zero for two levels, filtered the menu to Efficiency and charged two more for Efficiency I. The player took the undamaged enchanted shovel after reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/enchantinginfuser/common/world/inventory/InfuserMenu.clickRepairButton",
+        "fuzs/enchantinginfuser/common/world/inventory/InfuserMenu.sendEnchantments"
+      ],
+      "interactionMethods": [
+        "fuzs/enchantinginfuser/common/client/gui/screens/inventory/InfuserScreen.refreshSearchResults"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Server registry synchronization and client networking ran on join. Before crafting and after a shared reload the registries agreed on 6,505 items, 6,088 blocks, 176 entity types and 222,883 block states. The trading packet reached the server and the client received the new offers.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/FabricTradeCyclingMod.lambda$registerPacket$0"
+      ]
+    },
+    "macaws-paths-and-pavings": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The crafting table yielded three oak plank paths. A thin wooden path rendered on the stone floor and the server confirmed placement, two left in inventory and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-roofs": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Three ingredients yielded two oak roof sections. One placed on the stone platform with a dark plank texture. The server counted one remaining, then confirmed the block was removed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-bridges": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The recipe yielded four oak log bridge sections. A deck and two railings were visible after placing one. Three remained and the block was removed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-fences-and-walls": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The table produced three oak horse fences. An upright wooden post rendered on the platform, placement consumed one and removal restored air.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-holidays": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Crafting returned eight blue candy cane blocks. Blue and white stripes rendered on the placed cube. The server counted seven remaining and confirmed removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "moar-concrete": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Four blue concrete bricks came out of the real crafting grid. The placed block displayed the blue brick pattern. The inventory dropped to three and the selected block broke.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-furniture": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The oak stool chair left its crafting slot and was placed in survival, leaving no stool in inventory. Its square seat and legs rendered before removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-stairs": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Crafting gave three oak loft stairs. One rendered with two separated wooden steps. Placement left two in inventory and the targeted stair was removable.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-lights-and-lamps": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "One crafted oak tiki torch was consumed on placement. The rendered wooden holder and flame were visible before the player broke the torch.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "stoneworks": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Six individual stone inputs occupied both complete rows of the grid. The table yielded six stone walls, a post rendered, placement left five items and the server confirmed removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "crate-delight": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The table converted nine apples into one apple crate. The fruit and wooden frame rendered after placement. No crate was left in inventory and the block could be removed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-trapdoors": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Crafting returned two oak ranch trapdoors. Placement consumed one. Right click raised the panel with crossed braces, switching open from false to true. A second click closed it before removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-doors": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "Three oak stable doors were crafted. The player placed one, opened and closed it using the right button and removed it. The server confirmed the open state after each click and counted two remaining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-windows": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The table returned four resizable oak windows. The oak frame and glass rendered and three items remained after placement. Breaking the window cleared the block. The separate window_bar item points to an absent texture and gothic/iron_bars lacks the particle reference in the locked archive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "visual-workbench": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The placed crafting table converted to a Visual Workbench and showed the log on its top. After a reload the input still held one oak log with four planks in the output slot. Taking all four left the table empty on the server.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/visualworkbench/common/client/renderer/blockentity/CraftingTableBlockEntityRenderer.submitFloatingItemList"
+      ]
+    },
+    "easy-anvils": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "An iron pickaxe and an ingot rendered on the anvil. The server kept both across a reload. The custom screen showed a cost of one level. Taking the result reduced damage from 180 to 118 and left no inputs.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/easyanvils/common/client/gui/screens/inventory/ModAnvilScreen.subInit",
+        "fuzs/easyanvils/common/client/renderer/blockentity/AnvilRenderer.extractRenderState"
+      ]
+    },
+    "nether-chested": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The chest combined two deposits of 64 quartz. Its one occupied slot still showed 128 after load. A single pickup moved all 128 to the cursor. Deposits into player slots 13 and 14 left two stacks of 64 and an empty chest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.extractSlot",
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.mouseReleased"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The server broadcast merchant data through MessageSender. The client processed the new offers, selected the eight kelp payment at the post and retained the completed trade after a shared save with four workstation inventories.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/impl/core/context/PayloadTypesContextFabricImpl.lambda$register$0",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The server sent pending configs and the client received them on the initial join and during play after reconnect. Puzzles Lib handled config events and the post completed a persisted trade for one sea pickle.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl$FabricConfigDataHolderImpl.onModConfig"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ]
+    },
+    "trade-cycling": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "With the Oceanographer still at zero XP the Cycle Trades button changed the two offers for diet food and fish food into eight kelp for two emeralds and four emeralds for diet food. The server handler ran, the new kelp offer was traded via the post and both choices persisted.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.extractContents"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/TradeCyclingMod.onCycleTrades"
+      ]
+    },
+    "trading-post": {
+      "evidence": "build/pack-local-272-emporium/emporium.json",
+      "observation": "The post at -7,220,8 displayed both refreshed Oceanographer offers. The first click loaded eight kelp. Taking two emeralds consumed all eight. After rejoining, the same merchant showed one use of that offer and zero on the second.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.mouseClicked",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.notifyTrade"
+      ]
+    }
+  }
+}
