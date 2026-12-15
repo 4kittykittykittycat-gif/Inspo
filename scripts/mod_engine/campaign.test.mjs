@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdirSync,mkdtempSync,renameSync,rmSync,symlinkSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {distribution,evidencePath} from "./evidence.mjs";
-import {summarize} from "./campaign.mjs";
+import {selectReviews,siteVerdict,summarize} from "./campaign.mjs";
 import {assessBatch} from "./compatibility.mjs";
 
 const planning = {corpus:"lock",results:["one","two","three"].map((slug,i)=>
@@ -55,6 +55,37 @@ test("duplicate labels, malformed fingerprints and foreign plans fail closed",()
     assert.throws(()=>summarize(planning,[a]),/target/);
     a.report.corpus="foreign";
     assert.throws(()=>summarize(planning,[a]),/corpus/);
+});
+
+test("site columns stay on one run even when another has more passing stages",()=>{
+    const a={status:"verified",gameplay:"passed",multiMod:"passed",build:"a"};
+    const b={status:"partial",worldEntry:"passed",build:"b"};
+    for (const runs of [[a,b],[b,a]]) {
+        const verdict=siteVerdict({plan:"passed",runs});
+        assert.equal(verdict.build,"b");
+        assert.equal(verdict.status,"partial");
+        assert.equal(verdict.worldEntry,"passed");
+        assert.equal(verdict.multiMod,"untested");
+        assert.equal(verdict.gameplay,"untested");
+    }
+    assert.equal(siteVerdict({plan:"passed",runs:[]}).status,"untested");
+    assert.equal(siteVerdict({plan:"failed",runs:[]}).status,"failed");
+});
+
+test("site audit keeps every matching digest and rejects stale evidence under that path",()=>{
+    const site={root:"build/a",sha256:"a".repeat(64),files:1};
+    const a={review:{build:"run",site}};
+    const b={review:{build:"also",site:{...site,root:"build/b"}}};
+    const c={review:{build:"old",site:{...site,root:"build/c",sha256:"b".repeat(64)}}};
+    const d={review:{build:"legacy"}};
+    const records=[c,b,d,a];
+    assert.deepEqual(selectReviews(records,site),[b,a]);
+    assert.deepEqual(selectReviews(records),records);
+    assert.deepEqual(selectReviews([c,d],site),[]);
+    assert.throws(()=>selectReviews([a],{...site,sha256:"b".repeat(64)}),/changed/);
+    assert.throws(()=>selectReviews([{review:{files:{"build/a/engine":"hash"}}}],site),/changed/);
+    assert.throws(()=>selectReviews([{review:{site:{sha256:"bad"}}}],site),/digest/);
+    assert.throws(()=>selectReviews(records,{...site,files:0}),/distribution/);
 });
 
 test("distribution includes all relative paths and bytes and rejects links",t=>{

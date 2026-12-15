@@ -27,6 +27,13 @@ node --test scripts/mod_engine/*.test.mjs
 
 The campaign report reads the checked-in reviews, keeps a history for each of the 500 targets and groups verdicts by the SHA-256 digest of the complete served tree. Use `--live build/live-1 --build local-1` to include the frozen single-target sweep. Use `--verify-evidence` where the original sites, screenshots, logs and reports are available. A plain checkout can reproduce the recorded verdicts but cannot authenticate local observations without those files.
 
+For an audit of the current distribution with locally available evidence, include `--site`. This reads all reviews for the same tree digest and requires the original logs, reports and evidence files. A changed digest under the same path stops the audit. The output distinguishes earlier reviews outside the scope from the current tally. Each of the 500 rows has a `verdict` with the status and individual stages of one complete run. A row without a review is untested unless planning failed.
+
+```sh
+node scripts/mod_engine/campaign.mjs --plans build/plan-check/corpus-report.json \
+  --site build/site --out build/campaign-current.json
+```
+
 Only a complete review can earn a verified verdict. The report never fills missing stages from a second run. When runs on identical sites disagree, the less favorable verdict wins. A run without a site digest stands alone. The two historical pack reviews now include fingerprints of all 5,146 files from each still-available site. The newer live driver also records individual archive digests for comparison against the lock during audit. A classless pack must be active on the server to claim class loading is inapplicable.
 
 At the local-163 audit the best single distribution had **75 of 500 verified**, leaving 420 to reach the threshold. The audit covered 216 distinct targets with runs and 106 with reviewed evidence, including partial cases. The frozen local-1 sweep had completed 170 runs. Its entry and inventory checks alone earn no gameplay credit. See the campaign report for the current per-build breakdown.

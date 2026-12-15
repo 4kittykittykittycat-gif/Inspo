@@ -1,10 +1,13 @@
 // One row per locked target. A complete reviewed run is the unit of evidence.
 // No stage can be filled in using another run's partial results.
 import {assessBatch} from "./compatibility.mjs";
+import {distribution} from "./evidence.mjs";
 import {readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
+
+const priority = ["untested","verified","partial","blocked","failed"];
 
 export function summarize(planning, runs) {
     const {corpus} = planning;
@@ -12,7 +15,6 @@ export function summarize(planning, runs) {
     const rows = new Map(results.map(r=>[r.slug,r]));
     const builds = new Map();
     const payloads = new Map();
-    const priority = ["untested","verified","partial","blocked","failed"];
     for (const {report,site,source} of runs) {
         const {build} = report;
         if (report.corpus !== corpus || !build || builds.has(build))
@@ -51,28 +53,69 @@ export function summarize(planning, runs) {
         distributions,builds:[...builds.values()],results};
 }
 
+// Historic reviews often outlive local artifacts. Scope raw revalidation
+// to one site without cherry-picking which of its reviews to include.
+export function selectReviews(records,site) {
+    if (!site) return records;
+    if (!/^[0-9a-f]{64}$/.test(site.sha256) || !site.files) throw Error("Invalid staged distribution");
+    return records.filter(({review})=>{
+        if (review.site!==undefined && !/^[0-9a-f]{64}$/.test(review.site?.sha256))
+            throw Error("Invalid site digest for "+review.build);
+        const same=review.site?.sha256===site.sha256;
+        if (!same && (review.site?.root===site.root ||
+                Object.keys(review.files||{}).some(file=>file.startsWith(site.root+"/"))))
+            throw Error("Staged distribution changed for "+review.build);
+        return same;
+    });
+}
+
+// The per-target stage columns all come from the same conservative run.
+// Retain the other runs and observations as well, even on a disagreement.
+export function siteVerdict(row) {
+    const source=row.runs.reduce((prev,next)=>!prev ||
+        priority.indexOf(next.status)>priority.indexOf(prev.status) ? next : prev,null);
+    const stages=["classLoading","clientInit","serverInit","worldEntry","gameplay","multiMod"];
+    return {status:row.plan==="failed"?"failed":source?.status??"untested",build:source?.build??null,
+        ...Object.fromEntries(stages.map(stage=>[stage,source?.[stage]??"untested"]))};
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const {values:args} = parseArgs({options:{
-        ...Object.fromEntries(["plans","reviews","out","live","build"].map(k=>[k,{type:"string"}])),
+        ...Object.fromEntries(["plans","reviews","out","live","build","site"].map(k=>[k,{type:"string"}])),
         "verify-evidence":{type:"boolean"}
     }});
     if (!args.out || !args.plans || (!!args.live !== !!args.build))
         throw Error("Supply --plans and --out. For a single-target sweep also supply --live and --build.");
     const {plans,live,build} = args;
+    if (args.site && live) throw Error("Use a separate report for single-target screening");
+    const site=args.site ? distribution(args.site) : undefined;
     const inputs = [{plans}], runs = [];
     if (live) {
         inputs.push({plans,live,build});
         runs.push({source:live});
     }
     const reviews = args.reviews || "scripts/mod_engine/reviews";
-    for (const name of readdirSync(reviews).filter(s=>s.endsWith(".json")).sort()) {
+    const records=readdirSync(reviews).filter(s=>s.endsWith(".json")).sort().map(name=>{
         const source = join(reviews,name);
         const review = JSON.parse(readFileSync(source));
-        inputs.push({plans,build:review.build,reviews:review,"verify-evidence":args["verify-evidence"]});
+        return {review,source};
+    });
+    const selected=selectReviews(records,site);
+    for (const {review,source} of selected) {
+        inputs.push({plans,build:review.build,reviews:review,"verify-evidence":!!site || args["verify-evidence"]});
         runs.push({source,site:review.site});
     }
     const [planning,...reports] = assessBatch(inputs);
     const summary = summarize(planning,runs.map((run,i)=>({...run,report:reports[i]})));
+    if (site) {
+        summary.scope={site,otherReviews:records.length-selected.length,recheckedReviews:selected.length};
+        for (const row of summary.results) row.verdict=siteVerdict(row);
+        if (!selected.length) {
+            const failed=planning.results.filter(row=>row.plan==="failed").length;
+            summary.distributions.push({digest:site.sha256,builds:[],verified:0,partial:0,
+                failed,blocked:0,untested:planning.results.length-failed});
+        }
+    }
     writeFileSync(args.out,JSON.stringify(summary,null,2)+"\n");
     console.log(summary.summary);
 }
