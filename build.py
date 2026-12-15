@@ -485,6 +485,13 @@ def step_link(inputs):
 
 def step_site(inputs):
     inputs.check_jar()
+    mod_engine = getattr(inputs, "mod_engine", None)
+    if mod_engine:
+        # Check the optional input before removing an existing staged site.
+        from stage_site import MOD_ENGINE_WASM, MOD_ENGINE_PARTS
+        for filename in [MOD_ENGINE_WASM, *(name for _, name in MOD_ENGINE_PARTS)]:
+            if not os.path.isfile(os.path.join(mod_engine, filename)):
+                fail("--mod-engine missing " + os.path.join(mod_engine, filename))
     wgsl_wasm = build_wgsl_translator(
         force=getattr(inputs, "force", False),
         wasm_opt=getattr(inputs, "wasm_opt", True),
@@ -512,6 +519,8 @@ def step_site(inputs):
         cmd += ["--naga", naga]
     if wgsl_wasm:
         cmd += ["--wgsl-translator-wasm", wgsl_wasm]
+    if mod_engine:
+        cmd += ["--mod-engine", mod_engine]
     if getattr(inputs, "force", False):
         cmd += ["--no-cache"]
     if getattr(inputs, "relays", None):
@@ -566,6 +575,8 @@ def main():
                         help="site: bake obfuscated built-in relays from this file into staged site/")
     parser.add_argument("--no-relays", action="store_true",
                         help="site: do not auto-load relays.local.txt")
+    parser.add_argument("--mod-engine", metavar="DIR",
+                        help="site: include the linked Java mod engine and packs from scripts/mod_engine/prepare.py")
     parser.add_argument("--experiment", action="append", default=[], metavar="TAG[,TAG...]",
                         help="opt-in experimental lossy/altering optimizations (use --list-experiments)")
     parser.add_argument("--list-experiments", action="store_true",
@@ -588,6 +599,7 @@ def main():
     inputs.force = args.force
     inputs.relays = args.relays
     inputs.no_relays = args.no_relays
+    inputs.mod_engine = os.path.abspath(args.mod_engine) if args.mod_engine else None
     inputs.experiments = experiments
     for name in (ALL_STEPS if args.step == "all" else [args.step]):
         print("== " + name, flush=True)

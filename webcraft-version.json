@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.10",
+  "version": "26.3.3-beta.11",
   "minecraftVersion": "26.3",
-  "releaseDate": "2026-12-14",
+  "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.11",
+      "date": "2026-12-15",
+      "changes": [
+        "Added the Java mod engine to single-file builds from mod-enabled sites",
+        "Fixed integrated servers starting with the plain engine in modded offline worlds",
+        "Kept unmodded starts from unpacking the extra Java engine files"
+      ]
+    },
     {
       "version": "26.3.3-beta.10",
       "date": "2026-12-14",

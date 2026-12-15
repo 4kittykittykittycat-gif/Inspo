@@ -38,6 +38,18 @@ node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engin
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 
+### Include the Java mod engine in an offline build
+
+After linking the plain client and preparing the matched mod engine, stage both together. The single-file packager reads the engine declaration from the staged page, checks the engine and pack digests and embeds the same set. It includes the optional pinned Fabric API if present. Install the player's own mods through the Mods screen. A reload selects the engine for both the client and the integrated server.
+
+```sh
+python3 build.py site --mod-engine build/mod-engine
+python3 scripts/make_offline.py --web site --formats html --variants sound --profile fast --out build/webcraft.html
+python3 scripts/mod_engine/test_offline.py
+```
+
+A site staged without `--mod-engine` keeps its plain module. A mod-enabled offline build also keeps that module for empty lists and safe mode. Use `?nomods=1` to request a start without mods. Build a fresh offline archive after staging. Reusing a different file's archive could pair outdated startup code and classes with the current engine.
+
 ### Check migration callbacks and stream collectors
 
 ```sh

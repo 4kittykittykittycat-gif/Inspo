@@ -70,6 +70,8 @@ python scripts/serve_minecraft_web.py --web site
 
 Open `http://127.0.0.1:8262`. To pack a finished build into a single offline HTML file, run `python scripts/make_offline.py --web site`.
 
+For Java mods, [prepare the linked mod engine](scripts/mod_engine/README.md#build-a-matching-set-of-files) and stage with `python build.py site --mod-engine build/mod-engine` before packaging. The same staged files support hosted and single-file builds.
+
 ## Performance
 
 <p align="center">

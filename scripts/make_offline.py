@@ -93,6 +93,7 @@ from optimize_engine import sort_declarative_elem, strip_custom_sections
 import wsc03
 import wsc04
 import wsc05
+from mod_engine import offline as offline_engine
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO, "site")
@@ -1544,6 +1545,23 @@ BOOT_SHELL = r""""use strict";
 			var ppmdEl = document.getElementById("p-ppmd");
 			var td = new TextDecoder();
 			var wasm = null, rest = null, compilePromise = null, warmHit = false;
+			var engineMeta = document.getElementById("p-engine");
+			var engineOff = /[?&]nomods=1(?:[&]|$)/.test(location.search || "");
+			var engineWanted = false;
+			if (engineMeta) {
+				window.__minecraftEngineParts = {};
+				try {
+					engineWanted = engineOff || window.localStorage.getItem("minecraft.webmods.hasJavaMods") === "1"
+						|| !!window.sessionStorage.getItem("minecraft.webmods.session");
+				} catch (e) {}
+			}
+			window.__minecraftEngineWanted = engineWanted;
+			// Defer plain compilation on modded starts. Keep the vanilla bytes in
+			// their usual cache for safe mode or a subsequent unmodded start.
+			function compilePlain(bytes) {
+				if (engineWanted && !engineOff) { return null; }
+				return WebAssembly.compile(bytes, { builtins: ["js-string"] });
+			}
 			var sfxLoaderB64 = null, pendingOfflineCacheWrite = null, offlineCache = null, structKey = null;
 			var hasSfxMeta = !!document.querySelector('meta[name="minecraft-has-sfx"]');
 			var needLoaderLater = !!(hasSfxMeta || document.getElementById("p-sfx") || document.getElementById("p-limg"));
@@ -1568,7 +1586,7 @@ BOOT_SHELL = r""""use strict";
 					try {
 						var cachedWasmP = Promise.resolve(offlineCache.get(wasmKey)).catch(function () { return null; }).then(function (w) {
 							if (isWasmMagic(w)) {
-								compilePromise = WebAssembly.compile(w, { builtins: ["js-string"] });
+								compilePromise = compilePlain(w);
 								return w;
 							}
 							return null;
@@ -1611,7 +1629,7 @@ BOOT_SHELL = r""""use strict";
 					var unpack = window.__minecraftParallelUnpack(wasmEl, restEl, loaderB64, function (kind, data, rawRestBytes, rawPpmdBytes) {
 						if (kind === "wasm") {
 							wasm = data;
-							compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
+							compilePromise = compilePlain(wasm);
 							stage("Compiling", 35);
 							if (pendingOfflineCacheWrite) { pendingOfflineCacheWrite.wasm = wasm; }
 						} else if (kind === "rest") {
@@ -1639,7 +1657,7 @@ BOOT_SHELL = r""""use strict";
 							unpack = null;
 							wasm = u.wasm;
 							if (!compilePromise) {
-								compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
+								compilePromise = compilePlain(wasm);
 							}
 							if (pendingOfflineCacheWrite) { pendingOfflineCacheWrite.wasm = wasm; }
 							return { wasm: wasm, compilePromise: compilePromise };
@@ -1651,7 +1669,7 @@ BOOT_SHELL = r""""use strict";
 						rest = unpacked.rest;
 						unpacked = null;
 						if (!compilePromise) {
-							compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
+							compilePromise = compilePlain(wasm);
 						}
 						if (offlineCache && (wasm || rawRestToCache)) {
 							pendingOfflineCacheWrite = {
@@ -1686,6 +1704,7 @@ BOOT_SHELL = r""""use strict";
 			await bootMain({
 				wasm: wasm, wasmReadyPromise: typeof wasmReadyPromise !== "undefined" ? wasmReadyPromise : null,
 				rest: rest, compilePromise: compilePromise,
+				engineWanted: engineWanted, engineOff: engineOff,
 				sfxLoaderB64: sfxLoaderB64, offlineCache: offlineCache,
 				pendingOfflineCacheWrite: pendingOfflineCacheWrite,
 				structKey: structKey, warmHit: warmHit
@@ -1724,6 +1743,7 @@ window.__minecraftBootMain = async function (__ctx) {
 	var td = new TextDecoder();
 	var wasm = __ctx.wasm, wasmReadyPromise = __ctx.wasmReadyPromise || null;
 	var rest = __ctx.rest, compilePromise = __ctx.compilePromise;
+	var engineWanted = __ctx.engineWanted, engineOff = __ctx.engineOff;
 	var sfxLoaderB64 = __ctx.sfxLoaderB64, offlineCache = __ctx.offlineCache;
 	var pendingOfflineCacheWrite = __ctx.pendingOfflineCacheWrite, structKey = __ctx.structKey, warmHit = !!__ctx.warmHit;
 	__ctx = null;
@@ -3462,12 +3482,7 @@ window.__minecraftBootMain = async function (__ctx) {
 				if (!wasm && wReady && wReady.wasm) { wasm = wReady.wasm; }
 				if (!compilePromise && wReady && wReady.compilePromise) { compilePromise = wReady.compilePromise; }
 			}
-			var module = await compilePromise;
-			compilePromise = null;
-			shell.mark("engine");
-			window.__minecraftWebSharedModule = module;
-			window.__minecraftClientModule = module;
-			// The server worker shares __minecraftWebSharedModule; only retain raw wasm bytes if ?splitwasm is requested.
+			// Install the embedded worker runtime before engineBegin wraps it.
 			var simdBindHook = "\n;(function(){var G=typeof globalThis!=='undefined'?globalThis:self;"
 				+ "var T=G.TeaVM&&G.TeaVM.wasmGC;if(T&&T.load&&!T.__mcWebSimdHook){T.__mcWebSimdHook=1;"
 				+ "var origLoad=T.load;T.load=function(){return Promise.resolve(origLoad.apply(this,arguments)).then(function(inst){"
@@ -3476,8 +3491,58 @@ window.__minecraftBootMain = async function (__ctx) {
 			window.__minecraftWorkerServerRuntime = simdSrc ? (simdSrc + "\n" + runtime + simdBindHook) : runtime;
 			simdSrc = "";
 			runtime = "";
-			if (/[?&]splitwasm(?:[=&]|$)/.test(location.search || "")) {
-				window.__minecraftWorkerServerWasm = pendingOfflineCacheWrite ? wasm.slice() : wasm;
+			var splitWasm = /[?&]splitwasm(?:[=&]|$)/.test(location.search || "");
+			var engineMods = null;
+			function engineData(name) {
+				var s = payload("p-engine-" + name);
+				if (!s) { throw new Error("Missing embedded mod engine part " + name); }
+				return b64(s);
+			}
+			function engineUrl(bytes, mime) {
+				return URL.createObjectURL(new Blob([bytes], { type: mime || "application/octet-stream" }));
+			}
+			if (engineWanted) {
+				if (!await window.__minecraftEnsureJvmMods() || typeof window.EaglerJvmTranslator.engineBegin !== "function") {
+					throw new Error("The embedded Java mod runtime did not load");
+				}
+				var meta = JSON.parse(payload("p-engine"));
+				var parts = { wasm: "embedded:classes263m.wasm", sizes: meta.sizes };
+				if (!engineOff) {
+					// These URLs stay live for every integrated server of this page.
+					parts.translator = engineUrl(jvmModSources.translator, "text/javascript");
+					parts.bridge = engineUrl(jvmModSources.bridge, "text/javascript");
+					parts.table = engineUrl(engineData("table"));
+					parts.classes = engineUrl(engineData("classes"));
+					parts.mixins = engineUrl(engineData("mixins"));
+					if (meta.fabric) { parts.fabric = engineUrl(engineData("fabric")); }
+				}
+				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, off: engineOff });
+			}
+			if (engineMods) {
+				window.__minecraftEngineChosen = true;
+				var gz = new Blob([engineData("wasm")]);
+				var stream = gz.stream().pipeThrough(new DecompressionStream("gzip"));
+				var response = new Response(stream, { headers: { "Content-Type": "application/wasm" } });
+				if (splitWasm || typeof WebAssembly.compileStreaming !== "function") {
+					wasm = new Uint8Array(await response.arrayBuffer());
+					compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
+				} else {
+					compilePromise = WebAssembly.compileStreaming(response, { builtins: ["js-string"] });
+				}
+			} else if (!compilePromise) {
+				compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
+			}
+			// Unrequested payloads never need decoding. Remove them from the DOM.
+			["", "-table", "-classes", "-mixins", "-fabric", "-wasm"].forEach(function (suffix) {
+				removeEl(document.getElementById("p-engine" + suffix));
+			});
+			var module = await compilePromise;
+			compilePromise = null;
+			shell.mark("engine");
+			window.__minecraftWebSharedModule = module;
+			window.__minecraftClientModule = module;
+			if (splitWasm) {
+				window.__minecraftWorkerServerWasm = pendingOfflineCacheWrite && !engineMods ? wasm.slice() : wasm;
 			}
 			wasm = null;
 			window.__minecraftServerModuleUrl = "embedded:";
@@ -3718,7 +3783,8 @@ def _check_index_html():
     for needle in ("minecraft-web-auth-vault.js", "floatfloat(", "_frag_output_00", "classes263.wasm-runtime.js",
                    "minecraft-web-mesh.js", "minecraft-web-simd-kernels.js",
                    "minecraft-web-jvm-translator.js", "minecraft-web-jvm-bridge.js",
-                   "minecraft-web-modrinth.js", "WEAK_GPU_PIXEL_BUDGET"):
+                   "minecraft-web-modrinth.js", "WEAK_GPU_PIXEL_BUDGET",
+                   "__minecraftEngineParts", "__minecraftEngineWanted", "engineBegin"):
         if needle not in index_html:
             raise ValueError("served index.html changed (%s missing); update this packager's BOOT" % needle)
 
@@ -4963,6 +5029,7 @@ def page_parts(relays_file=None, auto_relays=True):
             raise ValueError("%s missing from %s: stage the site first" % (required, SRC))
     return {
         "css": text(os.path.join(SRC, "minecraft-web.css")),
+        "mod_engine": offline_engine.collect(SRC),
         "scripts": scripts,
         "logo": _logo_data_uri(os.path.join(SRC, "boot-logo.png")),
         "icon": data_uri(os.path.join(SRC, "favicon.png"), "image/png"),
@@ -5176,6 +5243,11 @@ def render(fmt, parts, archive, variant, html_encoding="uutf4", xml_encoding="xu
         '<div id="joining" hidden="hidden"></div>',
         '</div>',
     ]
+    if parts.get("mod_engine"):
+        engine_meta, engine_payloads = parts["mod_engine"]
+        body.append(data("p-engine", engine_meta))
+        for key, encoded in engine_payloads.items():
+            body.append(data("p-engine-" + key, encoded, "b64"))
     if use_p_boot:
         wasm_text, wasm_enc = _encode_stream(archive, "wasm", fmt, html_encoding, xml_encoding, zig=zig)
         rest_text, rest_enc = _encode_stream(archive, "rest", fmt, html_encoding, xml_encoding, zig=zig)
@@ -5318,6 +5390,8 @@ def main():
     parts = page_parts(relays_file=args.relays, auto_relays=(not args.no_relays))
 
     if args.reuse_archive_from:
+        if parts.get("mod_engine"):
+            parser.error("Rebuild the archive for a mod engine site to keep its startup scripts and module in sync")
         if args.variants is not None and len(args.variants) != 1:
             parser.error("--reuse-archive-from holds one archive; pass at most one --variants value")
         if args.out and len(args.formats) != 1:

@@ -9692,6 +9692,7 @@ public final class WebMods {
 		+ "function candidateBases() {"
 		+ "  var configured = lsGetSafe('minecraft.modbuilder.url');"
 		+ "  if (configured && configured.trim()) { return [trimSlash(configured.trim())]; }"
+		+ "  if (window.__minecraftOffline) { return []; }"
 		+ "  var proto = String(window.location && window.location.protocol || '');"
 		+ "  if (proto !== 'http:' && proto !== 'https:') { return []; }"
 		+ "  var host = String(window.location && window.location.hostname || '').toLowerCase();"

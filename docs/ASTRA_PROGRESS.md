@@ -836,6 +836,12 @@ Local-138 also lost four lava block states. The compact DataFixers path now upgr
 
 Site 44 has digest `d88917a1b393c4edc7936fb9af9e59d5490430d7696eb9caac15b4291aa330ef` and engine Wasm SHA-256 `64b74fd186139b897d5d26d82073a5603d8b9838cfcbf726717cb6b294d65fe6`. Direct and fiber parity each passed all 4,435 checks. The engine table, both class packs, collectors, interface dispatch, native list writes, Unicode and migrations passed. The patch, world mod, WebGPU, SIMD, translator, runtime and 259 Node tests passed.
 
+## Single-file engine selection
+
+Staging accepts `build.py site --mod-engine DIR`. The packager checks the staged part addresses and lengths and bundles the linked engine. The client and integrated server use the selected module and copies of the same scripts. Starting without active mods leaves the additional payloads encoded. The offline packager checks passed in all four formats. A loopback test of one 82,290,660 byte HTML file on site 44 started both loaders, logged zero dropped Mixins, entered a world and matched the registries. Managed Chromium blocked direct file navigation. The session was interrupted before interaction checks and earns no campaign credit.
+
+The shared files for this change are `build.py`, `scripts/make_offline.py`, `WebMods.java` and release metadata. When integrating NEON's offline cache work, preserve deferred plain compilation, select the engine after installing the worker runtime and keep the mod payloads independent of the plain module cache. The optional builder still uses an explicitly configured URL. Offline pages skip the implicit localhost probe.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
