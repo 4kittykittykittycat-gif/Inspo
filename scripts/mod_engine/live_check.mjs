@@ -9,6 +9,7 @@ import {eventEvidence, isDataOnly, loaderEvidence, logEvidence, stoppedSession} 
 import {observeRuntime,runtimeMessage} from "./runtime_events.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
+import {sampleWorkerThreads} from "./worker_threads.mjs";
 import {selectSuperflat,checkSuperflat} from "./superflat.mjs";
 import {readTemplates} from "./template_evidence.mjs";
 import {parseVisits, visitWorld} from "./visits.mjs";
@@ -292,7 +293,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
 let closeBrowser;
-let captureFailure;
+let captureFailure,readFailureThreads;
 const finishProfiles = [];
 async function finishProfiling() {
 	const active=finishProfiles.splice(0);
@@ -644,7 +645,11 @@ try {
 	// 5. what the game registered for the mods' namespaces
 	if (interact) {
 		if (profileInteractions) await startProfile("interactions");
-		if (profileServerPlay) await startProfile("serverPlay",await serverForProfile());
+		if (profileServerPlay) {
+			const session=await serverForProfile();
+			await startProfile("serverPlay",session);
+			readFailureThreads=()=>sampleWorkerThreads(raw,session);
+		}
 		t = Date.now();
 		const steps = result.interactions = {};
 		const registry = kind => ev(`String(EaglerMods.getRegistryIds(${JSON.stringify(kind)}) || "").split(",").filter(
@@ -740,6 +745,7 @@ try {
 			await checkFeatures(driver,steps,sharedSave ? groupedChecks(driver,steps,checks,sharedSave,crops) : checks);
 		}
 		phase("interactions", t);
+		readFailureThreads=undefined;
 		if (profileInteractions || profileServerPlay) await finishProfiling();
 	}
 	result.state = JSON.parse(await ev("(() => { const s = EaglerMods.getState(); return JSON.stringify({ fps: s.fps, screen: s.screenName, user: s.username, dim: s.dimension, gm: s.player && s.player.gameMode }); })()"));
@@ -830,6 +836,10 @@ try {
 	code = result.ok ? 0 : 1;
 } catch (e) {
 	result.error = String(e && e.message || e);
+	if (readFailureThreads) {
+		try { result.failureThreads=await readFailureThreads(); }
+		catch { result.failureThreadsUnavailable=true; }
+	}
 	try { await finishProfiling(); } catch (err) { result.profileError = String(err); }
 	if (captureFailure && !/Timeout in |Chrome connection closed/.test(result.error)) {
 		try { await captureFailure(); } catch (err) { result.captureError = String(err); }
