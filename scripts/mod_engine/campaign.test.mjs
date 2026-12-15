@@ -4,8 +4,44 @@ import {createHash} from "node:crypto";
 import {mkdirSync,mkdtempSync,renameSync,rmSync,symlinkSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {distribution,evidencePath} from "./evidence.mjs";
-import {checkedPack,reviewSelection,selectReviews,siteVerdict,summarize} from "./campaign.mjs";
+import {auditLine,sessionGuard,checkedPack,reviewSelection,selectReviews,siteVerdict,summarize} from "./campaign.mjs";
 import {assessBatch} from "./compatibility.mjs";
+
+test("a long-lived audit rejects a same-size code edit, addition, removal or changed corpus",()=>{
+    mkdirSync("build",{recursive:true});
+    const root=mkdtempSync(join("build","audit-"));
+    try {
+        for (const name of ["action_evidence.mjs","campaign.mjs","corpus-26.3.lock.json"])
+            writeFileSync(join(root,name),"1234");
+        const check=sessionGuard(root);
+        writeFileSync(join(root,"campaign.test.mjs"),"new test");
+        writeFileSync(join(root,"review.json"),"new evidence");
+        check();
+        for (const name of ["action_evidence.mjs","corpus-26.3.lock.json"]) {
+            writeFileSync(join(root,name),"1243");
+            assert.throws(check,/Restart the audit/);
+            writeFileSync(join(root,name),"1234");
+            check();
+        }
+        const mod=join(root,"new.mjs");
+        writeFileSync(mod,"hello");
+        assert.throws(check,/Restart the audit/);
+        const current=sessionGuard(root);
+        renameSync(mod,join(root,"moved.mjs"));
+        assert.throws(current,/Restart the audit/);
+        const renamed=sessionGuard(root);
+        rmSync(join(root,"moved.mjs"));
+        assert.throws(renamed,/Restart the audit/);
+        check();
+    } finally {rmSync(root,{recursive:true,force:true});}
+});
+
+test("a short audit retains every nonzero unresolved count and the one-build denominator",()=>{
+    assert.equal(auditLine({bestVerified:30,targets:500,remaining:465},[
+        {build:"a",summary:{verified:7,partial:0,failed:1,blocked:1}},
+        {build:"b",summary:{verified:5,partial:2,failed:0,blocked:0}}
+    ]),"30/500 verified, 465 needed | a 7 verified 1 failed 1 blocked | b 5 verified 2 partial");
+});
 
 test("request exactly the reviewed packs on one site in the supplied order",()=>{
     const reports=[{build:"a"},{build:"b"}];

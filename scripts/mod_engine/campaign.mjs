@@ -109,7 +109,30 @@ export function reviewSelection(requested,reports) {
     });
 }
 
-function runCampaign(args,assess) {
+// The ES module cache outlives an audit in session mode. Compare the
+// corpus and the actual bytes of the sibling modules. Matching mtimes
+// or file sizes cannot tell us whether a handler changed under our feet.
+export function sessionGuard(root=fileURLToPath(new URL(".",import.meta.url))) {
+    const sources=()=>readdirSync(root).filter(name=>name==="corpus-26.3.lock.json" ||
+        name.endsWith(".mjs") && !name.endsWith(".test.mjs"));
+    const initial=new Map(sources().map(name=>[name,readFileSync(join(root,name))]));
+    return ()=>{
+        const names=sources();
+        if (names.length!==initial.size ||
+                names.some(name=>!initial.get(name)?.equals(readFileSync(join(root,name)))))
+            throw Error("Corpus or audit modules changed. Restart the audit.");
+    };
+}
+
+export function auditLine(summary,packs) {
+    const {bestVerified,targets,remaining}=summary;
+    return bestVerified+"/"+targets+" verified, "+remaining+" needed"+
+        packs.map(({build,summary:s})=>" | "+build+" "+s.verified+" verified"+
+            ["partial","failed","blocked"].filter(k=>s[k]).map(k=>" "+s[k]+" "+k).join("")).join("");
+}
+
+function runCampaign(args,assess,guard=()=>{}) {
+    const packs=[];
     if (!args.out || !args.plans || (!!args.live !== !!args.build))
         throw Error("Supply --plans and --out. For a single-target sweep also supply --live and --build.");
     const {plans,live,build} = args;
@@ -146,7 +169,7 @@ function runCampaign(args,assess) {
             const context={site,sites,lock,corpus:planning.corpus};
             if (args.attempts) {
                 includeAttempts(summary,attemptsForSite(context));
-                console.log(summary.activity);
+                if (!args.brief) console.log(summary.activity);
             }
             const checked=reviewSelection(requested,reports).map(i=>{
                 const report=reports[i],out="build/pack-"+report.build;
@@ -155,11 +178,13 @@ function runCampaign(args,assess) {
                 const packet=JSON.parse(readFileSync(evidencePath(out+"/review-input.json")));
                 return checkedPack(report,selected[i].review,attempt,packet);
             });
+            guard();
             for (const report of checked) {
                 const {verified,partial,failed,blocked}=report.summary;
                 if (dest) writeFileSync(join(dest,"compatibility-"+report.build+".json"),
                     JSON.stringify(report,null,2)+"\n");
-                console.log(report.build,verified+" verified",partial+" partial",failed+" failed",blocked+" blocked");
+                packs.push(report);
+                if (!args.brief) console.log(report.build,verified+" verified",partial+" partial",failed+" failed",blocked+" blocked");
             }
         }
         if (!selected.length) {
@@ -168,7 +193,9 @@ function runCampaign(args,assess) {
                 failed,blocked:0,untested:planning.results.length-failed});
         }
     }
+    if (!packs.length) guard();
     writeFileSync(args.out,JSON.stringify(summary,null,2)+"\n");
+    if (args.brief) return auditLine(summary.summary,packs);
     console.log(summary.summary);
 }
 
@@ -176,26 +203,29 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const {values:args} = parseArgs({options:{
         ...Object.fromEntries(["plans","reviews","out","live","build","site"].map(k=>[k,{type:"string"}])),
         "verify-evidence":{type:"boolean"},attempts:{type:"boolean"},
-        session:{type:"boolean"},"check-pack":{type:"string",multiple:true},"reports-dir":{type:"string"}
+        session:{type:"boolean"},brief:{type:"boolean"},"check-pack":{type:"string",multiple:true},"reports-dir":{type:"string"}
     }});
-    if (!args.session) runCampaign(args,assessBatch);
+    if (!args.session) {
+        const line=runCampaign(args,assessBatch);
+        if (line) console.log(line);
+    }
     else {
         if (!args.site || !args.plans || !args.out || args.live || args.build || args["check-pack"])
             throw Error("Use --session with --site, --plans and --out. Supply pack names on stdin.");
         const {createInterface}=await import("node:readline");
-        const lock=new URL("corpus-26.3.lock.json",import.meta.url);
-        const original=readFileSync(lock);
+        const guard=sessionGuard();
         const assess=assessmentSession();
         const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
         for await (const line of lines) {
             const requested=JSON.parse(line);
             if (!Array.isArray(requested) || requested.some(v=>typeof v!=="string"))
                 throw Error("Expected a JSON array of build names");
-            if (!readFileSync(lock).equals(original)) throw Error("Corpus changed. Restart the audit.");
+            guard();
             const start=performance.now(),cpu=process.cpuUsage();
-            runCampaign({...args,"check-pack":requested},assess);
+            const result=runCampaign({...args,"check-pack":requested},assess,guard);
             const used=process.cpuUsage(cpu);
-            console.log("Audit completed in",Math.round(performance.now()-start),"ms using",
+            if (result) console.log(result+" | "+Math.round(performance.now()-start)+" ms");
+            else console.log("Audit completed in",Math.round(performance.now()-start),"ms using",
                 Math.round((used.user+used.system)/1000),"ms of CPU time");
         }
     }

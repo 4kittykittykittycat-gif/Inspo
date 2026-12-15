@@ -1907,6 +1907,12 @@ Local 295 stopped after taking the anvil output when the menu closed before the 
 
 Server serialization and client slot restoration ran through Puzzles Lib. The server config loaded on both joins and the client logged both reload events. A fresh audit of both packs counts five distinct targets on site 73. Nothing from site 73 carries to the worker startup change.
 
+## December 15 — Short campaign checks
+
+An old audit process rejected a new repair recording because it still had an earlier validator loaded. A fresh audit confirmed the complete receipts. Session mode now compares the lock and sibling module bytes before each request and before writing reports. This detects same-size changes, additions and removals. A changed module requires a fresh process. New reviews still work in the current session.
+
+Two identical `--brief --session` audits of 303 and 305 took 2.19 s and 1.03 s in one run. Each printed a line with five verified on this distribution and the counts for each pack. The full JSON agreed byte for byte with the separate, cold audit. Eleven focused tests passed. The cache still covers only derived samples under identical input hashes.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
