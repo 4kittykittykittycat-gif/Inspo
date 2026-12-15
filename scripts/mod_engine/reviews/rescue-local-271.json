@@ -1,0 +1,161 @@
+{
+  "build": "local-271-rescue",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-271-rescue/rescue-create.jpg": "b5a05b869664bddd85de3128e3bc211bd5e28446c66c4ce0694fe7801707510a",
+    "build/pack-local-271-rescue/rescue-interactions-methods.json": "4a7ffe916c1f613e44787bbfb842afa7a1806f7580644ce361755d3795bbd78c",
+    "build/pack-local-271-rescue/rescue-interactions.cpuprofile": "05083441da32dc2a7a994eab92f50f01208f77198efb4ba749fb2c261f7c701e",
+    "build/pack-local-271-rescue/rescue-inventory.jpg": "6bbcccc6ac7ba79c104699072a01402f8b12a10184e66a9fd5783d9bdf69cebb",
+    "build/pack-local-271-rescue/rescue-join-methods.json": "a847c68c60141592cf5d6ef12935a324df96babdf1484eaf99dc546a56318cbf",
+    "build/pack-local-271-rescue/rescue-join.cpuprofile": "02d92e389714b10ea585c3b144dcb86d765c592558ad9d1a0e99d351d5ab59bf",
+    "build/pack-local-271-rescue/rescue-recovery-pause.jpg": "5350f5df31e3cd939efb88cb40ee50df430e2ce17a458ca4f0c0151a214b38ee",
+    "build/pack-local-271-rescue/rescue-recovery-reopened.jpg": "b2a7c5738e16e9e861d1ad9fe5d4950d1d3374f4923f5d60a98c604e305f65b1",
+    "build/pack-local-271-rescue/rescue-recovery-saved.jpg": "9823c63c97d30483f5dbfae51efbfee740d457dbd97641768f722150cbd71a65",
+    "build/pack-local-271-rescue/rescue-recovery-world-list.jpg": "18cea9f800fa895996bfa82a6e088393d0676116d1387a132413a0859591c9a0",
+    "build/pack-local-271-rescue/rescue-repair-control.jpg": "34dd0795d0c1f8aa40f8b889e29c4bf8c7c42cfbc9ab200c36e837a563b5364b",
+    "build/pack-local-271-rescue/rescue-repair-used.jpg": "405e85e0a350112c642432f882607079167906320c8908ce6985bf588df9f907",
+    "build/pack-local-271-rescue/rescue-server-methods.json": "666c6bda0a6a2a83304c8c957423b6c782c18acc99aad69c9f1e136c1a44d50c",
+    "build/pack-local-271-rescue/rescue-server.cpuprofile": "ae9536d4e32d248b61a83a7b2d42d7e2ee4cc911e85e6b20e29c509f9bb939fe",
+    "build/pack-local-271-rescue/rescue-serverPlay-methods.json": "e2f316f917172486537f3648becd0693a3ae7fc49956efccf5df159f40f32b66",
+    "build/pack-local-271-rescue/rescue-serverPlay.cpuprofile": "1e58e453517dd3299348682841acecfc463a556b4d9764fe6c7d2bf56c155c1c",
+    "build/pack-local-271-rescue/rescue-superflat.jpg": "7f5799fc82a3aa035bf522cd0c2e1c4432b4daadb17b2925436fb2bcd34f1d19",
+    "build/pack-local-271-rescue/rescue-title.jpg": "ca85acd91087bf1d23db437a1feb7f503d39a0f5a5ab427d76e5233670c98733",
+    "build/pack-local-271-rescue/rescue-totem-control.jpg": "c93039df5b0de2bc5f57251efb41cf63bcabfa32975651bcc4f2377bb2fe1be3",
+    "build/pack-local-271-rescue/rescue-totem-stored.jpg": "56655dfe156378c1393f96261ac65afa51c724fc14682251d113d6040478b943",
+    "build/pack-local-271-rescue/rescue-totem-used.jpg": "3709996793d916d8f2bc16b706bd6ef32662bb9689ecbaa00669a73f8435bc75",
+    "build/pack-local-271-rescue/rescue-world.jpg": "2e1c7203fc30eb164254b429f9ef95275d4dfeb1cd52e1fe8e9fac51143e750a",
+    "build/pack-local-271-rescue/rescue.json": "2da85df6a8e263f96d7f276bd3a038cb0fb12b27f5ad9df0896d52a9961e694d",
+    "build/pack-local-271-rescue/rescue.log": "3e80f9d2bf7f1250b62356c2afca60be42ba7d66bc6bccc74695b40bc991117c"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-271-rescue",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "recovery": {
+      "repair": true,
+      "inventoryTotem": true
+    },
+    "superflat": true
+  },
+  "targets": {
+    "better-than-mending": {
+      "evidence": "build/pack-local-271-rescue/rescue.json",
+      "observation": "The survival player used a Mending diamond pickaxe. Normal use left damage at ten and XP at five. The same click while sneaking spent two XP and repaired four durability. Damage six and three XP persisted on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/legobmw99/BetterThanMending/core/Common.willMend",
+        "com/legobmw99/BetterThanMending/BetterThanMending_fabric.lambda$onInitialize$0",
+        "com/legobmw99/BetterThanMending/core/util/Utilities.getPlayerXP"
+      ],
+      "serverPlayMethods": [
+        "com/legobmw99/BetterThanMending/BetterThanMending_fabric.lambda$onInitialize$0",
+        "com/legobmw99/BetterThanMending/core/Common.willMend",
+        "com/legobmw99/BetterThanMending/core/Common.repair",
+        "com/legobmw99/BetterThanMending/core/Common.doMend",
+        "com/legobmw99/BetterThanMending/core/util/Utilities.addPlayerXP"
+      ]
+    },
+    "inventory-totem": {
+      "evidence": "build/pack-local-271-rescue/rescue.json",
+      "observation": "One totem occupied the first storage slot with neither hand holding it. Six damage left fourteen health, the totem and no effects. Forty damage consumed it, showed the totem and Postmortal, and left the survival player alive with regeneration and absorption. The totem stayed gone on reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/multiplayer/ClientPacketListener.handler$bip000$inventorytotem$findTotem",
+        "com/serilum/inventorytotem_common_fabric/util/Util.isTotem",
+        "com/serilum/inventorytotem_common_fabric/util/Util.getInventoryTotem"
+      ],
+      "serverPlayMethods": [
+        "com/serilum/inventorytotem_common_fabric/events/TotemEvent.allowPlayerDeath",
+        "com/serilum/inventorytotem/ModFabric.lambda$loadEvents$0",
+        "com/serilum/inventorytotem_common_fabric/util/Util.isHoldingTotem",
+        "com/serilum/inventorytotem_common_fabric/util/Util.getDeathProtection",
+        "com/serilum/inventorytotem_common_fabric/util/Util.isTotem"
+      ]
+    },
+    "collective": {
+      "evidence": "build/pack-local-271-rescue/rescue.json",
+      "observation": "Collective ran its client join and tick listeners, consulted mod toggles and dispatched server events with Inventory Totem installed. The living entity hook executed and the stored totem protected the player only from lethal damage. The player rejoined the saved world alive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/natamus/collective_common_fabric/events/CollectiveClientEvents.onClientTick",
+        "com/natamus/collective_common_fabric/events/CollectiveClientEvents.cachePickerIdsOnWorldJoin"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/LivingEntity.handler$zbd000$collective$LivingEntity_tick",
+        "com/natamus/collective_common_fabric/events/CollectiveEvents.onWorldTick",
+        "com/natamus/collective_common_fabric/events/CollectiveEvents.onServerTick",
+        "com/natamus/collective_common_fabric/config/DuskConfigModToggles.isDisabledSerilumMod",
+        "com/natamus/collective/fabric/callbacks/CollectiveEntityEvents.lambda$static$1"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-271-rescue/rescue.json",
+      "observation": "Fabric negotiated channels and dispatched server ticks through the survival trials. The server handled use and death callbacks and the client received the repair and stored totem effects. The same world reopened with the repaired pickaxe and the totem gone.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-lifecycle-events-v1",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.receiveRegistration"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$39.onEndTick"
+      ]
+    }
+  }
+}

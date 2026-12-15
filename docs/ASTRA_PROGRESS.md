@@ -1512,6 +1512,12 @@ Local 271 kitchen reached the rejoined merchant, animals and terminal, then fail
 
 The new storage driver sends one independent read group per inventory snapshot. For a terminal this replaces six sequential server requests and three client block reads with one group and one simultaneous client sample. Four snapshots still require all 24 server replies. The drawer still reads its independent server block data on every transfer. The compact audit validates the position, menu, cursor, contents and post-reload counts, with reserve rules when requested. All five historical drawer and terminal observations matched across three locally available complete reports. The new groups have unit coverage and await a fresh gameplay run.
 
+## Survival recovery and season controls on beta 28
+
+The verified total on the `405cc6bb` distribution is now 29 of 500 across 32 reviewed targets. `local-271-rescue` verified all four targets. The first survival click changed neither damage nor XP. Shift-use repaired the same pickaxe from 10 to 6 damage for two XP. The only totem was in storage. The first hit left it in place at 14 health with no effects. The lethal hit spent it, displayed Postmortal and produced absorption and regeneration. The saved pickaxe, XP and absence of a totem survived rejoining.
+
+All eight targets in `local-272-seasons` passed. The HUD and server showed autumn, summer and winter in order. Sensor power was 0, 6 and 0, with the lit summer lamp retained across a reconnect. Snow accumulated under a three-block air gap below persistent oak leaves at (13, 220, 9) after a 100-column empty check. Two item uses also produced a snow-covered slab. Both surfaces remained visible after separate reloads. The log contains 147 season updates, eight shared config deliveries, four config files and four pairs of cosmetic packets. These results share dependencies with prior reviews. Counts use distinct corpus targets on one payload.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
