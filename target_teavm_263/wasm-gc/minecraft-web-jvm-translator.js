@@ -75872,6 +75872,28 @@ const full=off===0?[]:[a[0]],given=at.given;
 for(let i=0;i<m.params.length;i++)full.push(given!==null?given[i]:defaultValueForDesc(m.params[i]));
 for(let i=0;i<at.pos.length;i++)full[at.pos[i]+off]=a[i+off];
 return s(r,full);});}
+// A javac enum's array-copy accessor does no work beyond cloning the
+// current backing array. Read it through the live engine getter each
+// time and return a new Java array, avoiding a throwaway Wasm clone.
+function copiedConstants(c,md,fallback){
+if((CL[c._eng][2]&ACC_ENUM)===0||md.accessFlags!==(ACC_PUBLIC|ACC_STATIC)||!c._engFields)return null;
+const type="[L"+c.name+";",b=md.code.bytes,cp=c.cp;
+if(!cp||md.descriptor!=="()"+type||b.length!==10||b[0]!==178||b[3]!==182||b[6]!==192||b[9]!==176||md.code.exceptionTable.length)return null;
+const field=cp[b[1]<<8|b[2]],copy=cp[b[4]<<8|b[5]],cast=cp[b[7]<<8|b[8]];
+if(!field||field.tag!==9||field.owner!==c.name||field.descriptor!==type||
+!copy||copy.tag!==10||copy.owner!==type||copy.name!=="clone"||copy.descriptor!=="()Ljava/lang/Object;"||
+!cast||cast.tag!==7||cast.name!==type)return null;
+const i=c._engFields.get(field.name+"\0"+type);
+if(i===undefined||(CL[c._eng][6][(i-fBase[c._eng])*4+2]&(ACC_STATIC|ACC_FINAL))!==(ACC_STATIC|ACC_FINAL))return null;
+const g=getterOf(i,"L");
+if(!g)return null;
+return compiledFn(function(r){
+let a;
+try{a=g.f(g.lo,null);}catch(x){throw fromThrow(x);}
+if(a===null)return fallback(r,_EA);
+const out=a.slice();
+out.__cls=a.__cls;out.__elemType=a.__elemType;
+return out;});}
 /** The engine's version of a method, or null if JavaScript runs it from its bytecode. */
 function compile(c,md){
 if(md._own!==undefined)return ownBody(counterpart(c._eng,md._own))||blocked(c.name+"."+md._own);
@@ -75906,6 +75928,7 @@ if(md.name.startsWith("lambda$")&&isBack(c._eng,k))return null;
 const s=stub(id),far=s!==null&&md.code?farArgs(methodOf(id).params):null;
 let fn=far===null?s:eitherWay(c,md,s,far);
 if(fn!==null&&md.code){
+if(md.name==="values"&&!watched.has(id)&&!replaced.has(id))fn=copiedConstants(c,md,fn)||fn;
 if(c._engBelow===true&&(md.accessFlags&ACC_STATIC)===0)fn=hereOr(c,md,fn);
 if(watched.has(id))fn=readyFirst(c,md,k,id,fn);}
 return fn;}

@@ -1883,6 +1883,16 @@ Site 72 with the expanded bake is `e5906565b5bd41f17b74a6ad9a4c3826e83d44c30f746
 
 [Local 298](../scripts/mod_engine/reviews/smithy-local-298.json) used the extended shader bake. Survival smithing consumed the elytra and ink sac and produced the Glowing result. The server confirmed the flag on the equipped item after reload and on return to inventory. No missing resources or shader failures were reported. Chat obscured part of the equipped view and the recording lacks a paired plain view. Elytra Trims stays partial. Kotlin code ran, but the language adapter was unproven. Only Fabric API passed here, with real network and registry synchronization in both sessions. The audit counted 1/500 for this distribution only.
 
+## December 15 — Engine enum copies on Beta 34
+
+The shared translator recognizes an unmodified Java enum `values()` body only when its entire instruction stream reads a static final array of that exact type, calls the matching array clone, casts and returns. It reads the live engine field each time and copies references into a fresh typed array. Changes to returned copies stay local. A new read sees mutations to the backing array. Watched or replaced methods, custom bodies, exceptional control flow and missing values keep engine behavior. Seven real enum types passed the identity and mutation checks in `probe/check_enum_copies.mjs`. Tests also cover changed bytecode.
+
+Site 73 is `060dc5833bf2fca5bc85df8acc34aacf61079039809062da64b07572c2e78c68`. The translator grew 1,362 bytes uncompressed. Wasm, game assets and engine classes matched site 72 byte for byte. With both sites loaded in the same process, 21 alternating radius-15 iterations of `probe/check_traversal.mjs` used median 195.6 and 146.0 ms of thread CPU respectively (25.4% less). Both agreed with JDK 25 at seven radii through 44,395 positions. This measures that Java workload only.
+
+Both strict JDK modes matched 4,680/4,680. The patch, translator, WebGPU, SIMD, world, bridge, pack, metadata, runtime and migration checks passed, as did 566 Node tests. All 1,495,074 code bodies across 203,896 classes compiled on the locked scan, including nested inputs. Two workers took 130.35 s cold and 5.20 s for the identical cached report. Native declarations and gameplay remain separate.
+
+Local 299 reached the title in 386 s versus 615 s in the earlier shaping trial under different load. After a successful chisel craft the client disconnected when constructing a menu by type. No score for the pack.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
