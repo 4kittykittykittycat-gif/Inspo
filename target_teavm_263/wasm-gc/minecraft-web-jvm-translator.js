@@ -67914,8 +67914,12 @@ function locateEq(c,e,s){
 if(c._jc===0)return -1;
 const mask=c._jc-1,b=s&mask;
 segOf(c,b);
-const a=WA,hh=WH,n=a.length;
-for(let i=lowerB(hh,mask,b);i<n&&(hh[i]&mask)===b;i++){const y=a[i];if(y===e||U.javaEquals(rt,y,e))return i;}
+const a=WA,hh=WH,g=WG,n=a.length;
+for(let i=lowerB(hh,mask,b);i<n&&(hh[i]&mask)===b;i++){
+if(hh[i]!==s)continue;
+if(e===a[i]||U.javaEquals(rt,e,a[i])){
+// equals() can look in another collection and change the current segment.
+WA=a;WH=hh;WG=g;return i;}}
 return -1;}
 // takes the item at i of the arrays a and hh out. movable: as remove does it (a small tree becomes a plain bucket,
 // the root moves to the front); not movable: as an iterator's remove does it
@@ -68043,7 +68047,7 @@ PG=WG;PI=j;return true;}
 // numbers each, so that taking one out moves a few hundred places; an item that moves to the end gets a new number.
 const LW=Math.max(1,31-Math.clz32(SEG_AVG));
 let AT=0;
-function lGo(c){
+function lGo(c,keepIndex){
 const a=c._ja,n=a.length,w=LW,S=((n-1)>>>w)+1,isMap=!c._jm;
 goAcc(c);
 const js=new Array(S);
@@ -68054,8 +68058,9 @@ sa.h=h;js[g]=sa;}
 c._js=js;c._jw=w;c._jn=n;c._jz=2147483647;c._jy=a;c._jd=false;c._ja=null;c._jh=null;c._je=null;
 // the next number; the first segment that may hold an item; how many numbers below the next one are not in use
 c._ji=n;c._j0=0;c._jg=0;
-// the bridge's index of a set remembers where an element lies: by its number from now on
-if(c._jm)U.setResetIdx(c);}
+// A normal growth keeps the same ordinal numbers. Keep the original
+// insertion hashes too. Only a renumber or an adoption needs new hints.
+if(c._jm&&!keepIndex)U.setResetIdx(c);}
 // the numbers are given anew, 0 to n-1 in order
 function lRenum(c){
 const js=c._js,f=new Array(c._jn);
@@ -68074,7 +68079,7 @@ const a=c._ja;
 if(!c._jm&&item!==null&&typeof item==="object"&&item._key===undefined)item[2]=a.length;
 AT=a.length;
 a.push(item);
-if(a.length>SEG_GO)lGo(c);
+if(a.length>SEG_GO)lGo(c,true);
 return;}
 const q=c._ji++,g=q>>>c._jw;
 while(js.length<=g){const e=[];e.h=[];js.push(e);}
@@ -68103,18 +68108,19 @@ function lFindEq(c,e,loc){
 const js=c._js;
 if(js===null){
 const a=c._ja,n=a.length;
-WA=a;WH=null;WG=0;
-if(loc>=0&&loc<n){const y=a[loc];if(y===e||U.javaEquals(rt,y,e))return loc;}
-for(let p=0;p<n;p++){const y=a[p];if(y===e||U.javaEquals(rt,y,e))return p;}
+// An equality callback may inspect another collection. Publish the
+// matched array only after that callback returns, as for segments.
+if(loc>=0&&loc<n){const y=a[loc];if(y===e||U.javaEquals(rt,e,y)){WA=a;WH=null;WG=0;return loc;}}
+for(let p=0;p<n;p++){const y=a[p];if(y===e||U.javaEquals(rt,e,y)){WA=a;WH=null;WG=0;return p;}}
 return -1;}
 if(loc>=0){
 const g=loc>>>c._jw;
 if(g<js.length){
 const sa=js[g],i=lowerQ(sa.h,loc);
-if(i<sa.length&&sa.h[i]===loc){const y=sa[i];if(y===e||U.javaEquals(rt,y,e)){WA=sa;WH=sa.h;WG=g;return i;}}}}
+if(i<sa.length&&sa.h[i]===loc){const y=sa[i];if(y===e||U.javaEquals(rt,e,y)){WA=sa;WH=sa.h;WG=g;return i;}}}}
 for(let g=0;g<js.length;g++){
 const sa=js[g];
-for(let p=0;p<sa.length;p++){const y=sa[p];if(y===e||U.javaEquals(rt,y,e)){WA=sa;WH=sa.h;WG=g;return p;}}}
+for(let p=0;p<sa.length;p++){const y=sa[p];if(y===e||U.javaEquals(rt,e,y)){WA=sa;WH=sa.h;WG=g;return p;}}}
 return -1;}
 function lDel(c,a,hh,i,movable){
 const js=c._js;
@@ -68171,7 +68177,9 @@ return true;},
 at:0,
 // how many items a collection of this module holds
 n(c){return c._js===null?c._ja.length:c._jn;},
-ins(m,pair,k,mode){const x=KX[m._jk],s=x.hash(k);pair[3]=s;x.ins(m,pair,k,s,mode);m._mc++;return live(m);},
+ins(m,pair,k,mode,hash){
+const x=KX[m._jk],s=m._jk===1&&hash!==undefined?hash^(hash>>>16):x.hash(k);
+pair[3]=s;x.ins(m,pair,k,s,mode);m._mc++;return live(m);},
 del(m,entry,fixed){
 const x=KX[m._jk];
 if(x.rm){if(x.rm(m,entry,fixed))m._mc++;return live(m);}
@@ -68187,6 +68195,17 @@ const k=s._jk;
 if(k===undefined){if(kindOfCls(s.__cls)<0){s._jk=-1;return false;}SS(s);return true;}
 if(k<0)return false;
 SS(s);
+return true;},
+// The table already stores the full spread hash of each element. Looking
+// there avoids a second index, a second hash on insert and accidentally
+// rehashing a cursor that has moved since its first insertion.
+tableSet(s,e,add){
+SS(s);
+const h=spreadOf(e);
+if(locateEq(s,e,h)>=0)return !add;
+if(!add)return false;
+place(s,e,e,h,0);
+s._mc++;
 return true;},
 sadd(s,e){const x=KX[s._jk];AT=0;x.ins(s,e,e,x.hash(e),0);this.at=AT;s._mc++;return live(s);},
 sdel(s,e,fixed,loc){
@@ -68269,14 +68288,17 @@ MS(m);
 if(live(m)===0)return;
 const first=lFirst(m);
 if(tb(iv(m,"removeEldestEntry","(Ljava/util/Map$Entry;)Z",[nodeOf(m,first)])))removeKey(m,nul(ek(first)),false);}
+// Keep a lookup hash in the call frame. A callback may reenter this
+// map or move its key before insertion. Primitive keys use the fast index.
+function putHash(k){return k!==null&&typeof k==="object"&&k.__cls!==STR?hcode(k):undefined;}
 function mPut(m,k,v,onlyIfAbsent,evict){
-const e=U.mapFindEntry(m,k);
+const hash=putHash(k),e=U.mapFindEntry(m,k,hash);
 if(e!==null){
 const old=ev(e);
 if(!onlyIfAbsent||isNull(old))sev(e,v);
 if(m._jk===0)access(m,e);
 return nul(old);}
-const p=U.mapInsertEntry(m,k,v,0);
+const p=U.mapInsertEntry(m,k,v,0,hash);
 if(m._jk===0){
 if(m._jp===1)lFront(m,p);
 if(evict)afterInsert(m);}
@@ -68403,14 +68425,14 @@ U.mapResetIdx(this);},
 "computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;"(k,f){
 if(isNull(f))throw npe();
 pre(this);
-const e=U.mapFindEntry(this,k);
+const hash=putHash(k),e=U.mapFindEntry(this,k,hash);
 if(e!==null){const ov=ev(e);if(!isNull(ov)){if(this._jk===0)access(this,e);return ov;}}
 const mc=this._mc;
 const v=call1(f,k);
 if(mc!==this._mc)throw cme();
 if(v===null)return null;
 if(e!==null){sev(e,v);if(this._jk===0)access(this,e);return v;}
-U.mapInsertEntry(this,k,v,1);
+U.mapInsertEntry(this,k,v,1,hash);
 this._mc=mc+1;
 if(this._jk===0)afterInsert(this);
 return v;},
@@ -68430,7 +68452,7 @@ return null;},
 "compute(Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;"(k,f){
 if(isNull(f))throw npe();
 pre(this);
-const e=U.mapFindEntry(this,k);
+const hash=putHash(k),e=U.mapFindEntry(this,k,hash);
 const ov=e!==null?nul(ev(e)):null;
 const mc=this._mc;
 const v=call2(f,k,ov);
@@ -68439,14 +68461,14 @@ if(e!==null){
 if(v!==null){sev(e,v);if(this._jk===0)access(this,e);}
 else removeKey(this,k,false);}
 else if(v!==null){
-U.mapInsertEntry(this,k,v,1);
+U.mapInsertEntry(this,k,v,1,hash);
 this._mc=mc+1;
 if(this._jk===0)afterInsert(this);}
 return v;},
 "merge(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;"(k,val,f){
 if(isNull(val)||isNull(f))throw npe();
 pre(this);
-const e=U.mapFindEntry(this,k);
+const hash=putHash(k),e=U.mapFindEntry(this,k,hash);
 if(e!==null){
 const ov=ev(e);
 let v=val;
@@ -68454,7 +68476,7 @@ if(!isNull(ov)){const mc=this._mc;v=call2(f,ov,val);if(mc!==this._mc)throw cme()
 if(v!==null){sev(e,v);if(this._jk===0)access(this,e);}
 else removeKey(this,k,false);
 return v;}
-U.mapInsertEntry(this,k,val,1);
+U.mapInsertEntry(this,k,val,1,hash);
 if(this._jk===0)afterInsert(this);
 return val;},
 "forEach(Ljava/util/function/BiConsumer;)V"(f){

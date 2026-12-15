@@ -1,12 +1,23 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.11",
+  "version": "26.3.3-beta.12",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.12",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed missing positions when mods reuse a moving key in a Java collection.",
+        "Fixed nested equality checks removing entries from the wrong set.",
+        "Reduced repeated hashing when adding objects to Java maps and sets.",
+        "Fixed late mouse capture closing inventories opened during gameplay.",
+        "Fixed restoring and deleting mod data stored in a single browser record."
+      ]
+    },
     {
       "version": "26.3.3-beta.11",
       "date": "2026-12-15",

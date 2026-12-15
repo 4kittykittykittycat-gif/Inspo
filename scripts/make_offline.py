@@ -1544,7 +1544,6 @@ BOOT_SHELL = r""""use strict";
 			var restEl = document.getElementById("p-rest");
 			var ppmdEl = document.getElementById("p-ppmd");
 			var td = new TextDecoder();
-			var wasm = null, rest = null, compilePromise = null, warmHit = false;
 			var engineMeta = document.getElementById("p-engine");
 			var engineOff = /[?&]nomods=1(?:[&]|$)/.test(location.search || "");
 			var engineWanted = false;
@@ -1562,6 +1561,7 @@ BOOT_SHELL = r""""use strict";
 				if (engineWanted && !engineOff) { return null; }
 				return WebAssembly.compile(bytes, { builtins: ["js-string"] });
 			}
+			var wasm = null, rest = null, compilePromise = null, warmHit = false;
 			var sfxLoaderB64 = null, pendingOfflineCacheWrite = null, offlineCache = null, structKey = null;
 			var hasSfxMeta = !!document.querySelector('meta[name="minecraft-has-sfx"]');
 			var needLoaderLater = !!(hasSfxMeta || document.getElementById("p-sfx") || document.getElementById("p-limg"));
@@ -1702,9 +1702,9 @@ BOOT_SHELL = r""""use strict";
 			var bootMain = window.__minecraftBootMain;
 			try { delete window.__minecraftBootMain; } catch (e) { window.__minecraftBootMain = null; }
 			await bootMain({
+				engineWanted: engineWanted, engineOff: engineOff,
 				wasm: wasm, wasmReadyPromise: typeof wasmReadyPromise !== "undefined" ? wasmReadyPromise : null,
 				rest: rest, compilePromise: compilePromise,
-				engineWanted: engineWanted, engineOff: engineOff,
 				sfxLoaderB64: sfxLoaderB64, offlineCache: offlineCache,
 				pendingOfflineCacheWrite: pendingOfflineCacheWrite,
 				structKey: structKey, warmHit: warmHit
@@ -1741,9 +1741,9 @@ window.__minecraftBootMain = async function (__ctx) {
 	var shell = window.MinecraftWeb;
 	var stage = shell.bootStage;
 	var td = new TextDecoder();
+	var engineWanted = __ctx.engineWanted, engineOff = __ctx.engineOff;
 	var wasm = __ctx.wasm, wasmReadyPromise = __ctx.wasmReadyPromise || null;
 	var rest = __ctx.rest, compilePromise = __ctx.compilePromise;
-	var engineWanted = __ctx.engineWanted, engineOff = __ctx.engineOff;
 	var sfxLoaderB64 = __ctx.sfxLoaderB64, offlineCache = __ctx.offlineCache;
 	var pendingOfflineCacheWrite = __ctx.pendingOfflineCacheWrite, structKey = __ctx.structKey, warmHit = !!__ctx.warmHit;
 	__ctx = null;

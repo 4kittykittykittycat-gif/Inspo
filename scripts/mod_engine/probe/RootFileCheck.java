@@ -30,10 +30,14 @@ public final class RootFileCheck {
         check(WebSaves.mirrored(PATH) && WebSaves.isCandidateRoot("/Other_3.nbt"),"page data");
         check(!WebSaves.mirrored("/saves/world/a.dat"),"world remains owned by worker");
         check(WebSaves.mirrored(DIR+PATH),"configuration remains mirrored");
+        check(WebSaves.pieceIndex(DB+PATH)==0 && PATH.equals(WebSaves.piecePath(DB+PATH)),"whole root value");
+        check(WebSaves.pieceIndex(DIR+PATH)==-1,"legacy config key");
         for (String invalid : new String[]{"/.hidden.dat","/../file.dat","/test.jar","/log.txt","/tmp/foo.dat",
                 "/auth-vault.dat","/MS_TOKEN.dat","/launcher_accounts.nbt","/key\\name.dat","/foo\nbar.dat",
                 "/foo\u0001.dat","/_modjar/archive/m.dat","/some.dat/part","/config/tmp.dat","/saves/a.dat"}) {
             check(WebSaves.logicalPath(DB+invalid)==null, "restore path " + invalid);
+            check(WebSaves.piecePath(DB+invalid)==null, "whole path " + invalid);
+            check(WebSaves.piecePath("\u0001"+DB+invalid+"\u00010")==null, "piece path " + invalid);
         }
         byte[] data = new byte[WebSaves.PIECE+5];
         data[0]=64;
@@ -51,7 +55,7 @@ public final class RootFileCheck {
         check(db.values.size()==3 && db.values.containsKey("\u0001"+DB+PATH+"\u00011"),"idb keys");
         check(VirtualFileSystemProvider.getInstance().getFile(PATH).delete(),"delete virtual file");
         for (var entry : db.values.entrySet()) {
-            var path = WebSaves.logicalPath(WebSaves.piecePath(entry.getKey()));
+            var path = WebSaves.piecePath(entry.getKey());
             WebSaves.writePiece(path,WebSaves.pieceIndex(entry.getKey()),entry.getValue());
         }
         check(Arrays.equals(data,WebSaves.readFile(PATH)),"root restored");

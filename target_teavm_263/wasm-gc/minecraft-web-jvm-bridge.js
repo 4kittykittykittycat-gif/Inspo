@@ -7973,6 +7973,14 @@ _idEqCache[c]=res;
 return res===1;}
 function normMapKey(k,isId){
 return(!isId&&k!==null&&typeof k==="object"&&k.__cls===_JL+"String")?toJsStr(k):k;}
+function entryHash(self,pair,k){
+// HashMap stores the spread separately from its key. The spread is
+// its own inverse. In a linked table slot 3 represents order instead.
+if(self._jk===1&&typeof pair[3]==="number")return pair[3]^(pair[3]>>>16);
+if(self._jk===0&&pair._key===undefined){
+if(pair[5]===undefined)pair[5]=javaHashCode(rt,k);
+return pair[5];}
+return javaHashCode(rt,k);}
 function mapEnsureIdx(self){
 var curEp=rt?(rt._cacheEpoch|0):0;
 // a large map of the collections module counts its entries itself; its array is made only when asked for
@@ -7988,7 +7996,7 @@ if(e._key===undefined){e[2]=i;}
 var k=normMapKey(e._key===undefined?e[0]:e._key,isId);
 if(isId||isIdentityEqKey(k)){
 idx.set(k,e);}else{
-var h=javaHashCode(rt,k);
+var h=entryHash(self,e,k);
 var b=buckets.get(h);
 if(!b){buckets.set(h,[e]);}
 else{b.push(e);}}}
@@ -7997,7 +8005,7 @@ self._buckets=buckets;
 self._idxCount=es.length;
 self._idxEpoch=curEp;
 return idx;}
-function mapFindEntry(self,key){
+function mapFindEntry(self,key,hash){
 var es=null,len;
 if(self._js){len=self._jn;}else{
 es=self._entries;
@@ -8007,6 +8015,14 @@ if(len===0){return null;}
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var nk=normMapKey(key,isId);
 if(es!==null&&len<=6&&!self._idx){
+// A small table can use the spread hash already recorded by the
+// collection module. Never invoke equals for a different full hash.
+if((self._jk===1||self._jk===0)&&nk!==null&&typeof nk==="object"&&!isIdentityEqKey(nk)){
+var h0=hash===undefined?javaHashCode(rt,nk):hash;
+for(var j0=0;j0<len;j0++){
+var p0=es[j0],k0=p0._key===undefined?p0[0]:p0._key;
+if(entryHash(self,p0,k0)===h0&&(k0===nk||javaEquals(rt,nk,k0)))return p0;}
+return null;}
 for(var i0=0;i0<len;i0++){
 var e0=es[i0];
 if(normMapKey(e0._key===undefined?e0[0]:e0._key,isId)===nk){return e0;}}
@@ -8021,19 +8037,22 @@ if(hit!==undefined){return hit;}
 if(isId){return null;}
 var buckets=self._buckets;
 if(!buckets||buckets.size===0||isIdentityEqKey(nk)){return null;}
-var b=buckets.get(javaHashCode(rt,nk));
+var b=buckets.get(hash===undefined?javaHashCode(rt,nk):hash);
 if(!b){return null;}
 for(var j=0,bl=b.length;j<bl;j++){
 var bj=b[j];
 var bjk=bj._key===undefined?bj[0]:bj._key;
-if(bjk===nk||javaEquals(rt,bjk,nk)){return bj;}}
+if(bjk===nk||javaEquals(rt,nk,bjk)){return bj;}}
 return null;}
-function mapInsertEntry(self,k,v,mode){
+function mapInsertEntry(self,k,v,mode,hash){
 var hx=ctx._hx,pair,n;
 // a HashMap keeps its entries in the order of its table: the collections module places the new one
 if(hx!==undefined&&self._jk!==-1&&hx.own(self)){
 pair=[k,v,0,0,undefined];
-n=hx.ins(self,pair,k,mode|0);}else{
+// In a linked map slot 3 records insertion order rather than a spread.
+if(self._jk===0&&k!==null&&typeof k==="object"&&!isJavaString(k)&&!isIdentityEqKey(k))
+pair[5]=hash===undefined?javaHashCode(rt,k):hash;
+n=hx.ins(self,pair,k,mode|0,hash);}else{
 var es=self._entries||mapEntries(self);
 pair=[k,v,es.length];
 es.push(pair);
@@ -8045,7 +8064,7 @@ var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var nk=normMapKey(k,isId);
 if(isId||isIdentityEqKey(nk)){
 self._idx.set(nk,pair);}else{
-var h=javaHashCode(rt,nk);
+var h=entryHash(self,pair,nk);
 var b=self._buckets.get(h);
 if(!b){self._buckets.set(h,[pair]);}
 else{b.push(pair);}}
@@ -8086,7 +8105,7 @@ mapResetIdx(self);}else{
 var isIdD=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var ek=normMapKey(entry._key===undefined?entry[0]:entry._key,isIdD);
 if(!self._idx.delete(ek)&&self._buckets&&self._buckets.size>0){
-var h=javaHashCode(rt,ek);
+var h=entryHash(self,entry,ek);
 var b=self._buckets.get(h);
 if(b){
 var bi=b.indexOf(entry);
@@ -8491,7 +8510,9 @@ var buckets=new Map();
 for(var i=0;i<a.length;i++){
 var el=normSetKey(a[i]);
 if(el===null||el===undefined||typeof el!=="object"){idx.set(el,i);}
-else{
+// HashSet already indexes object keys by their insertion hashes. The
+// fast primitive index must not rehash those objects in a mixed set.
+else if(self._jk!==1){
 var h=javaHashCode(rt,el);
 var b=buckets.get(h);
 if(!b){buckets.set(h,[[el,i]]);}
@@ -8500,19 +8521,21 @@ self._setIdx=idx;
 self._setBuckets=buckets;
 self._setIdxCount=a.length;
 return idx;}
-function setHasEl(self,e){
+function setHasEl(self,e,hash){
+if(self._jk===1&&ctx._hx&&e!==null&&typeof e==="object"&&e.__cls!==_JL+"String")
+return ctx._hx.tableSet(self,e,false);
 var a=null,len;
 if(self._js){len=self._jn;}else{a=arrOf(self);len=a.length;}
 if(len===0){return false;}
 var ne=normSetKey(e);
 if(a!==null&&len<=6&&!self._setIdx){
-for(var i=0;i<a.length;i++){if(javaEquals(rt,a[i],ne)){return true;}}
+for(var i=0;i<a.length;i++){if(javaEquals(rt,ne,a[i])){return true;}}
 return false;}
 var idx=setEnsureIdx(self);
 if(ne===null||ne===undefined||typeof ne!=="object"){return idx.has(ne);}
-var b=self._setBuckets.get(javaHashCode(rt,ne));
+var b=self._setBuckets.get(hash===undefined?javaHashCode(rt,ne):hash);
 if(!b){return false;}
-for(var j=0;j<b.length;j++){if(javaEquals(rt,b[j][0],ne)){return true;}}
+for(var j=0;j<b.length;j++){if(javaEquals(rt,ne,b[j][0])){return true;}}
 return false;}
 function setResetIdx(self){self._setIdx=null;self._setBuckets=null;self._setIdxCount=-1;}
 var setMethods=Object.assign({},listMethods);
@@ -8529,7 +8552,15 @@ if(a&&typeof a==="object"){setMethods["<init>(Ljava/util/Collection;)V"].call(th
 setMethods["contains(Ljava/lang/Object;)Z"]=function(e){return setHasEl(this,e);};
 setMethods["contains"]=setMethods["contains(Ljava/lang/Object;)Z"];
 setMethods["add(Ljava/lang/Object;)Z"]=function(e){
-if(setHasEl(this,e)){return false;}
+if(this._jk===1&&ctx._hx&&e!==null&&typeof e==="object"&&e.__cls!==_JL+"String"){
+var added=ctx._hx.tableSet(this,e,true);
+if(added&&this._setIdx)this._setIdxCount++;
+return added;}
+var hash;
+if(this._jk===0&&e!==null&&typeof e==="object"&&!isJavaString(e)&&!isIdentityEqKey(e)){
+if(!this._setIdx)setEnsureIdx(this);
+hash=javaHashCode(rt,e);}
+if(setHasEl(this,e,hash)){return false;}
 var hxA=ctx._hx,pos,nA,loc;
 if(hxA!==undefined&&this._jk!==-1&&hxA.sown(this)){pos=hxA.n(this);nA=hxA.sadd(this,e);loc=hxA.at;}else{
 var a=arrOf(this);
@@ -8541,7 +8572,7 @@ if(this._setIdx&&this._setIdxCount===pos){
 var neA=normSetKey(e);
 if(neA===null||neA===undefined||typeof neA!=="object"){this._setIdx.set(neA,loc);}
 else{
-var h=javaHashCode(rt,neA);
+var h=hash===undefined?javaHashCode(rt,neA):hash;
 var b=this._setBuckets.get(h);
 if(!b){this._setBuckets.set(h,[[neA,loc]]);}
 else{b.push([neA,loc]);}}
@@ -8556,17 +8587,17 @@ var n0=hxR.n(this);
 if(n0===0){return false;}
 var k0=normSetKey(e);
 var prim0=(k0===null||k0===undefined||typeof k0!=="object");
-var live0=!!(this._setIdx&&this._setIdxCount===n0);
+var live0=!!(this._setIdx&&this._setIdxCount===n0&&(this._jk!==1||prim0));
 var h0=0,b0=null,bi0=-1,loc0=-1;
 if(live0){
 if(prim0){loc0=this._setIdx.get(k0);if(loc0===undefined){return false;}}else{
 h0=javaHashCode(rt,k0);
 b0=this._setBuckets.get(h0);
 if(!b0){return false;}
-for(var q0=0;q0<b0.length;q0++){if(javaEquals(rt,b0[q0][0],k0)){bi0=q0;break;}}
+for(var q0=0;q0<b0.length;q0++){if(javaEquals(rt,k0,b0[q0][0])){bi0=q0;break;}}
 if(bi0<0){return false;}
 loc0=b0[bi0][1];}}
-var n1=hxR.sdel(this,e,fixed,loc0);
+var n1=hxR.sdel(this,b0?b0[bi0][0]:e,fixed,loc0);
 if(n1<0){return false;}
 if(live0){
 if(prim0){this._setIdx.delete(k0);}else if(b0.length===1){this._setBuckets.delete(h0);}else{b0[bi0]=b0[b0.length-1];b0.pop();}

@@ -1,0 +1,169 @@
+{
+  "build": "local-174-tools",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-50",
+    "files": 5146,
+    "sha256": "c160470f7e3616051959ee571ca7bb06f89df28c9d878aeddb228815f05a2468"
+  },
+  "files": {
+    "build/site-astra-50/minecraft-web-jvm-translator.js": "30cd07ee40578688466773090c406268e824ec34b75979fd4db0745e2520509d",
+    "build/site-astra-50/wasm-gc/classes263m.wasm": "79983121a472084ae0721c76e8e390940879de2a1ac697d78ccbf4e6de0d9fde",
+    "build/pack-local-174-tools/tools-crafted-1.jpg": "6dcafc3d5889f1e2a7060bbc8a85bb3f140187a0869aa0d84aa124459920baef",
+    "build/pack-local-174-tools/tools-crafted-2.jpg": "62c5f155f1af04008bdcc97462d74c2443338b6aad346a7f7279e6131bd5a900",
+    "build/pack-local-174-tools/tools-create.jpg": "e3a868918b94bcbc5dc91126eddf2b967662015cc09a0cdc3963cf0ce409205d",
+    "build/pack-local-174-tools/tools-interactions-methods.json": "f0735df5f76fdae267531556128513bf04d8e15e34512b7ab5c37899ef7b2c4d",
+    "build/pack-local-174-tools/tools-interactions.cpuprofile": "9ebbb1557aaf505ae5c167635bd55fc815548552423e5cbf409bd56f5dc71659",
+    "build/pack-local-174-tools/tools-inventory.jpg": "196a9c9f6ab3506580a27aad68304b16b8534f1c6e0e055909f6dbea75858454",
+    "build/pack-local-174-tools/tools-recipe-1.jpg": "2a62af7ba906c0e18f135ec66eda63824c92e0efce144eb31e78ad9a4f5f92ae",
+    "build/pack-local-174-tools/tools-recipe-2.jpg": "8bd74145650e97c37bc781974715fb8fb392ab48d9bb86226a2f8fe7e4909c61",
+    "build/pack-local-174-tools/tools-serverPlay-methods.json": "ed8c298cadc952ca04f855deb380ee998764d79a3afda4a141b5582b63e6ea2c",
+    "build/pack-local-174-tools/tools-serverPlay.cpuprofile": "6602c5c87024aad19e687d26083f0a961cf2df1ca0f77f85013a982667c97039",
+    "build/pack-local-174-tools/tools-superflat.jpg": "b66921be0c10139b6bbba2b75ff81ed6b3a682f2c94fa56728e9bb35aeeeb3f1",
+    "build/pack-local-174-tools/tools-title.jpg": "7dda07197f611c226512f8b899dd5cf36f73387062a59ebcdf8aa6aa5d3c9aef",
+    "build/pack-local-174-tools/tools-tool-1-after.jpg": "8384f399d925740593c9ec4e912139ab94f5e5d82334d9bbeb22850e63add97c",
+    "build/pack-local-174-tools/tools-tool-1-before.jpg": "ee8d64ded815841b6ad33f4944c96637080942be23358ab5fd98f4f76c0be4a0",
+    "build/pack-local-174-tools/tools-tool-2-after.jpg": "f4e2381c44fab3b325182a879ce97861580bc67acd9c54054d4b7f6ea4fec6d5",
+    "build/pack-local-174-tools/tools-tool-2-before.jpg": "8dda2cb3e071cdddce81b2b9e9d6538e14637bc8dd5fca8a0be69e6fb834dc6a",
+    "build/pack-local-174-tools/tools-tool-3-after.jpg": "6834a28f03287cdb4e6bd4055b72332f80d8cb72a75d9c87fc4cbc84027e2f4e",
+    "build/pack-local-174-tools/tools-tool-3-before.jpg": "c52a7068005ea92ad44384561a0d1912cf937f459e8a4b04a25408410790d863",
+    "build/pack-local-174-tools/tools-world.jpg": "a41a2f4ca772f1b2d19ecd562dde9222ca4a21d3cadcdc6e106292066de86cb9",
+    "build/pack-local-174-tools/tools.json": "08c5fd4570c8686e1fb506340d5e7328aaebad14a6302898f6082d1afe17b07b",
+    "build/pack-local-174-tools/tools.log": "b59ce646bd8d6ac82c57b8cc71ee3f6ae6b36ba40dffd3f896b3bc552398a986"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8313/?webgl&seed=8675309",
+    "build": "local-174-tools",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:diamond",
+          "minecraft:stick",
+          "minecraft:diamond",
+          null,
+          "minecraft:stick",
+          "minecraft:diamond",
+          null,
+          "minecraft:stick",
+          null
+        ],
+        "output": "justhammers:diamond_hammer",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      },
+      {
+        "grid": [
+          null,
+          null,
+          "minecraft:stick",
+          null,
+          "minecraft:stick",
+          null,
+          "minecraft:diamond",
+          null,
+          null
+        ],
+        "output": "wands:diamond_wand",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      }
+    ],
+    "tools": [
+      {
+        "item": "justhammers:diamond_hammer",
+        "action": "mine",
+        "crafted": true
+      },
+      {
+        "item": "wands:diamond_wand",
+        "action": "extend",
+        "cycle": {
+          "key": "v",
+          "field": "mode",
+          "steps": 3
+        },
+        "crafted": true
+      }
+    ],
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true
+  },
+  "targets": {
+    "just-hammers": {
+      "evidence": "build/pack-local-174-tools/tools.json",
+      "observation": "A survival crafting grid made one diamond hammer. The player moved it from slot 18 and aimed at the center of a fresh stone wall. The ordinary pickaxe left eight blocks. With the hammer one sustained press cleared all nine on the client and server. The preview and server mining handler were both sampled.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "pro/mikey/justhammers/client/SelectionOutlineRender.render",
+        "pro/mikey/justhammers/HammerItem.appendHoverText"
+      ],
+      "serverPlayMethods": [
+        "pro/mikey/justhammers/HammerItem.causeAoe",
+        "pro/mikey/justhammers/HammerItem.findAndBreakNearBlocks",
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$znd000$justhammers$beforeDestoryBlock"
+      ],
+      "merged": [
+        {
+          "side": "server",
+          "mixin": "pro/mikey/justhammers/fabric/mixin/ServerPlayerGameModeMixinFabric",
+          "target": "net/minecraft/server/level/ServerPlayerGameMode",
+          "method": "handler$znd000$justhammers$beforeDestoryBlock(Lnet/minecraft/core/BlockPos;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V"
+        }
+      ]
+    },
+    "building-wands": {
+      "evidence": "build/pack-local-174-tools/tools.json",
+      "observation": "The player crafted one diamond wand, moved it from slot 19 and pressed V three times. Both sides recorded modes 1, 2 and 3. The area preview covered the wall. One right click extended all nine planks, retained all nine original blocks and reduced stock from 12 to 3. Both planes matched nine separate server checks each.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/nicguzzo/wands/client/render/ClientRender.preview_interactive",
+        "net/minecraft/client/renderer/LevelRenderer.handler$bfe000$wands$submitFeatures"
+      ],
+      "serverPlayMethods": [
+        "net/nicguzzo/wands/networking/Networking.ReceivePosPacket",
+        "net/nicguzzo/wands/wand/modes/AreaMode.place_in_buffer",
+        "net/nicguzzo/wands/wand/Wand.place_block"
+      ],
+      "merged": [
+        {
+          "side": "client",
+          "mixin": "net/nicguzzo/wands/mixin/LevelRendererMixin",
+          "target": "net/minecraft/client/renderer/LevelRenderer",
+          "method": "handler$bfe000$wands$submitFeatures(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;ZLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V"
+        }
+      ]
+    }
+  }
+}

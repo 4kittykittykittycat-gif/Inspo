@@ -849,6 +849,14 @@ public final class SDLBrowser {
 	private static void onPointerLockChange() {
 		boolean wasLocked = pointerLocked;
 		pointerLocked = canvas != null && isPointerLocked(canvas);
+		// A gameplay key can request capture and also open an inventory.
+		// Chrome may grant that request after the screen released the mouse.
+		// Drop the stale grant without synthesizing another Escape on release.
+		if (pointerLocked && !relativeMode) {
+			pointerLocked = false;
+			exitPointerLock();
+			return;
+		}
 		if (pointerLocked && !wasLocked) {
 			skipLockedMoves = 1;
 			recentMotion = 0f;

@@ -859,11 +859,34 @@ The new travel plan exercises five groups, including the End and Nether visits. 
 
 The driver's preflight parsed all five travel packs, all four content packs and the tool cases. In the driver, independent read-only block and ingredient conditions can share a browser call. Every condition needs an ordered server reply. Invalid counts, extra replies and timeouts fail the group. The survival tool cases check a one-block pickaxe control, a crafted hammer and a crafted wand with replicated mode changes. The checks are described in [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md#compare-crafted-area-tools-with-ordinary-mining). There is no new gameplay credit from preflight or unit tests.
 
+## Reused position objects in sets and maps
+
+In local-169 the ordinary pickaxe removed the center stone. The test hammer also left most of its wall intact. The local-171 trace covered all nine positions but showed only one adjacent block change. A separate native stream test reproduced the failure with no mod loaded. One cursor advanced through nine distinct positions and the translated hash set kept only one key.
+
+The table now compares the full insertion hash before object equality. Linked maps keep the original key hash separately from iteration order. A callback that checks a second collection no longer changes the array used by the outer removal. Primitive keys retain their fast lookup index without rehashing objects mixed into the set. Changing a key in a set is outside Java's portable contract. The tests compare the concrete JDK 25 behavior used by this game version.
+
+A bytecode string scan found `betweenClosedStream` in the dependency closures of 24 targets. Five classes across Just Hammers, Tree Harvester and Tom's Storage referenced both the stream and `HashSet`. The scan measures exposure. Only the hammer case reproduced the gameplay defect here.
+
+The first implementation slowed 12,288 string lookups from about 7 ms to 91 ms. Restoring the primitive index removed that large regression. Three alternating measurements compared the final code with c982a04 while a build was running. For 4,096 object insertions the median across trials fell from 14.45 ms to 5.97 ms. String lookup medians were 6.62 ms and 7.12 ms. These are local microbenchmarks. Combined gzip size at level 9 grew by 1,079 bytes.
+
+Run the standalone regression and then the native game case with a matched staged engine.
+
+```sh
+node scripts/mod_engine/probe/check_collections.mjs
+node --stack-size=6000 scripts/mod_engine/probe/check_positions.mjs --site build/site
+```
+
+Site 50 contains 5,146 files with digest `c160470f7e3616051959ee571ca7bb06f89df28c9d878aeddb228815f05a2468`. The collection probes matched 121 JDK cases and 27 positions in three native planes. Strict direct and fiber parity each matched 4,435 of 4,435 checks using the staged classes. The table, packed classes, compiler diagnostics, code points, data fixes, translator, world mods, WebGPU and SIMD self-checks passed. Browser gameplay used WebGL 2 on Mesa llvmpipe.
+
+[Local-174](../scripts/mod_engine/reviews/tools-local-174.json) verifies Just Hammers and Building Wands. Crafting yielded one of each. The ordinary pickaxe removed one stone. The hammer cleared all nine. The wand switched through three replicated modes and added nine planks in one use, leaving the original wall and three of twelve planks in stock. Client and server readings agreed for every cell. Both profiles show the corresponding code running. All registries matched. The live run took 321.8 seconds. Rechecking its unchanged evidence through a separate queue took 3.09 seconds after preflight and added no credit. The first raw audit for this distribution verifies 2 of 500, leaving 493 to reach 495.
+
+The shared edits also include SDLBrowser, WebSaves, the boot declarations in make_offline.py and release metadata. A pending pointer lock grant after an inventory opens now releases the pointer without another Escape. The tool run opened the inventory, used two crafting grids and moved both items through real slots. Whole root data and piece keys go through one path decoder when restoring. The database open and initial deadline share cancellation. The root file round trip and five event queue tests passed. A temporary integration tree with 6de5024 retained the lazy region reader, progress deadline and additional asset fields. The same five tests passed on that tree. No branch was merged.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
 
-Both branches touch WebSaves.java. Preserve NEON’s lazy restore and apply the logicalPath mapping in RestoreSession.accept after decoding the piece key. Start the opening timer and its initial progress timestamps on the first event-loop turn. Preserve NEON’s timeout for a genuine stall after progress.
+Both branches touch WebSaves.java. Preserve NEON’s lazy restore and keep the logical path mapping in the shared piece decoder. Start the opening timer and its initial progress timestamps on the first event-loop turn. Preserve NEON’s timeout for a genuine stall after progress.
 
 Reviewed NEON again through de264dd. The pipelined database requests still feed RestoreSession.accept. Preserve the new batching and the inbox pacing changes when testing with packs.
 

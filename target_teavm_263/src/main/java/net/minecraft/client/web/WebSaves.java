@@ -63,6 +63,12 @@ public final class WebSaves {
 		return gameData(path) ? path : null;
 	}
 
+	// Unsplit keys are removed on migration and deletion. Piece keys
+	// already include the store namespace and must be passed unchanged.
+	private static void remove(String key) {
+		removeStoredKey(key.startsWith("/") ? storagePath(key) : key);
+	}
+
 	private static final String[] ROOTS = {SAVES, PACKS, DOWNLOADS, CONFIG};
 
 	private static String[] roots = ROOTS;
@@ -174,12 +180,12 @@ public final class WebSaves {
 		openAndRestore(DB, SCHEMA, wipe, joinRoots(), (key, data) -> {
 			try {
 				int index = pieceIndex(key);
-				String path = logicalPath(index < 0 ? key : piecePath(key));
+				String path = index < 0 ? key : piecePath(key);
 				if (path == null || !mirrored(path)) {
 					return;
 				}
 				if (index < 0) {
-					writeFile(path, data.copyToJavaArray());
+					writeFile(key, data.copyToJavaArray());
 				} else {
 					writePiece(path, index, data.copyToJavaArray());
 					Integer seen = restoredPieces.get(path);
@@ -398,7 +404,7 @@ public final class WebSaves {
 			int pieces = pieceCount(size);
 			int[] was = pieceHashes.get(path);
 			if (was == null) {
-				sink.remove(storagePath(path));
+				sink.remove(path);
 			}
 			int prevPieces = was == null ? 0 : was.length / 2;
 			Integer prevSize = mirroredSizes.get(path);
@@ -491,7 +497,7 @@ public final class WebSaves {
 	}
 
 	static void forget(final String path, final PieceSink sink) {
-		sink.remove(storagePath(path));
+		sink.remove(path);
 		int[] was = pieceHashes.remove(path);
 		mirroredSizes.remove(path);
 		dirtyPieces.remove(path);
@@ -509,14 +515,18 @@ public final class WebSaves {
 	}
 
 	static String piecePath(final String key) {
+		if (key.startsWith(GAME_DATA + "/")) return logicalPath(key);
 		if (key.isEmpty() || key.charAt(0) != '\u0001') {
 			return null;
 		}
 		int split = key.lastIndexOf('\u0001');
-		return split <= 1 ? null : key.substring(1, split);
+		return split <= 1 ? null : logicalPath(key.substring(1, split));
 	}
 
 	static int pieceIndex(final String key) {
+		// Game data is written as pieces. A whole value in this range
+		// is a single first piece and must go through the same filter.
+		if (key.startsWith(GAME_DATA + "/")) return 0;
 		if (key.isEmpty() || key.charAt(0) != '\u0001') {
 			return -1;
 		}
@@ -1156,13 +1166,20 @@ public final class WebSaves {
 		void failed();
 	}
 
-	// Open immediately to overlap bootstrap. The worker cannot deliver an
-	// IndexedDB event until synchronous registry construction returns. Start
-	// the timeout budget on that next turn, preserving the actual deadlines.
 	@JSBody(params = {"name", "schema", "wipe", "rootsSpec", "onEntry", "onDone"}, script = ""
 		+ "var settled = false;"
 		+ "var timerId = 0;"
+		// Overlap the open with synchronous bootstrap. Rebase the deadline
+		// once, when the event loop can actually deliver the pending open.
+		+ "var firstTurn = setTimeout(function() {"
+		+ "  firstTurn = 0;"
+		+ "  if (settled) { return; }"
+		+ "  startedAt = Date.now();"
+		+ "  clearTimeout(timerId);"
+		+ "  timerId = setTimeout(deadline, openTimeoutMs);"
+		+ "}, 0);"
 		+ "var finish = function(ok) { if (settled) { return; }"
+		+ " if (firstTurn) { clearTimeout(firstTurn); firstTurn = 0; }"
 		+ " settled = true; if (timerId) { clearTimeout(timerId); timerId = 0; }"
 		+ " try { onDone(ok); } catch (e) {} };"
 		+ "var fail = function() { finish(false); };"
@@ -1171,7 +1188,7 @@ public final class WebSaves {
 		+ "try { isFileOrigin = !!(globalThis.location && globalThis.location.protocol === 'file:'); } catch (e) {}"
 		+ "var openTimeoutMs = isFileOrigin ? 1200 : 5000;"
 		+ "var hardCapMs = isFileOrigin ? 4000 : 20000;"
-		+ "var startedAt = 0;"
+		+ "var startedAt = Date.now();"
 		+ "var deadline = function() {"
 		+ "  if (settled) { return; }"
 		+ "  var elapsed = Date.now() - startedAt;"
@@ -1182,11 +1199,7 @@ public final class WebSaves {
 		+ "    + (isFileOrigin ? ' (file:// origin)' : '') + '; continuing without persistence');"
 		+ "  finish(false);"
 		+ "};"
-		+ "timerId = setTimeout(function() {"
-		+ "  if (settled) { return; }"
-		+ "  startedAt = Date.now();"
-		+ "  timerId = setTimeout(deadline, openTimeoutMs);"
-		+ "}, 0);"
+		+ "timerId = setTimeout(deadline, openTimeoutMs);"
 		+ "try {"
 		+ "  if (!globalThis.indexedDB) { fail(); return; }"
 		+ "  if (wipe) { globalThis.indexedDB.deleteDatabase(name); }"
@@ -1300,7 +1313,7 @@ public final class WebSaves {
 		+ "  }"
 		+ "  tx.objectStore('files').delete(path);"
 		+ "} catch (e) {}")
-	private static native void remove(String path);
+	private static native void removeStoredKey(String path);
 
 	@JSBody(params = {}, script = "try { var s = globalThis.location && globalThis.location.search;"
 		+ " return !!s && /[?&]wipe=1/.test(s); } catch (e) { return false; }")

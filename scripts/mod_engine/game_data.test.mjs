@@ -56,8 +56,15 @@ function restore(protocol="http:") {
     const context = vm.createContext({location:{protocol},indexedDB:{open:()=>request},Date:{now:()=>now},
         setTimeout:(work,ms)=>{timers.set(++next,{work,ms});return next;},clearTimeout:id=>timers.delete(id),
         console:{error:e=>errors.push(e)},done:ok=>results.push(ok)});
-    const fn = "(function(name,schema,wipe,rootsSpec,onEntry,onDone){" + code + "})";
-    vm.runInContext(fn + "('test',1,false,'',function(){},done)",context);
+    // Read the real parameter order. Linear restore also supplies a lazy
+    // region flag and a staging pointer, both disabled for cursor reads.
+    const annotation = source.slice(source.lastIndexOf("@JSBody(",start),start);
+    const params = [...annotation.matchAll(/"(\w+)"/g)].map(m=>m[1]);
+    const values = {name:"test",schema:1,wipe:false,rootsSpec:"",lazyRegions:false,stagePtr:0,
+        onEntry:()=>{},onDone:context.done};
+    for (const name of params) assert.ok(Object.hasOwn(values,name),name);
+    const fn = vm.runInContext("(function("+params.join(",")+"){"+code+"})",context);
+    fn(...params.map(name=>values[name]));
     function advance(ms) {
         const [key,task] = timers.entries().next().value;
         assert.ok(ms >= task.ms);
@@ -65,7 +72,7 @@ function restore(protocol="http:") {
         now += ms;
         task.work();
     }
-    return {results,errors,advance,timers,closed:()=>closed,
+    return {results,errors,advance,timers,tracksProgress:code.includes("var stallTimeoutMs"),closed:()=>closed,
         open:()=>{request.readyState="done";request.onsuccess();},complete:()=>cursor.onsuccess()};
 }
 
@@ -80,8 +87,29 @@ test("synchronous registry setup does not time out the prefetched database", () 
     assert.deepEqual(run.errors,[]);
 });
 
+test("an early restore cancels the bootstrap timer and the storage deadline", () => {
+    const run = restore();
+    run.open();
+    run.complete();
+    assert.deepEqual(run.results,[true]);
+    assert.equal(run.timers.size,0);
+    assert.deepEqual(run.errors,[]);
+});
+
+test("a scan already opened at the first turn still has one deadline", () => {
+    const run = restore();
+    run.open();
+    run.advance(0);
+    assert.equal(run.timers.size,1);
+    run.advance(5000);
+    assert.deepEqual(run.results,[]);
+    run.complete();
+    assert.deepEqual(run.results,[true]);
+    assert.equal(run.timers.size,0);
+});
+
 test("genuinely stalled opens and scans time out once after bootstrap", () => {
-    for (const [protocol,timeout,limit] of [["http:",5000,20000],["file:",1200,4000]]) {
+    for (const [protocol,timeout] of [["http:",5000],["file:",1200]]) {
         const blocked = restore(protocol);
         blocked.advance(32045);
         blocked.advance(timeout);
@@ -91,11 +119,19 @@ test("genuinely stalled opens and scans time out once after bootstrap", () => {
         assert.equal(blocked.closed(),true);
         assert.equal(blocked.results.length,1);
         const stalled = restore(protocol);
+        const limit=protocol==="file:" ? 4000 : stalled.tracksProgress ? 15000 : 20000;
         stalled.advance(0);
         stalled.open();
         stalled.advance(timeout);
         assert.deepEqual(stalled.results,[]);
-        for (let ms=timeout;ms<limit;ms+=1000) stalled.advance(1000);
+        for (let ms=timeout;ms<limit;) {
+            assert.equal(stalled.timers.size,1);
+            const delay=stalled.timers.values().next().value.ms;
+            assert.ok(delay>0 && delay<=2000);
+            ms+=delay;
+            stalled.advance(delay);
+            if (ms<limit) assert.deepEqual(stalled.results,[]);
+        }
         assert.deepEqual(stalled.results,[false]);
         stalled.complete();
         assert.equal(stalled.results.length,1);

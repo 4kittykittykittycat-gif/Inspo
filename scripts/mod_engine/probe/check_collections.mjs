@@ -22,7 +22,8 @@ try {
     const fixture=fileURLToPath(new URL("CollectionProbe.java",import.meta.url));
     execFileSync("javac",["--release","25","-proc:none","-g:none","-d",dir,fixture]);
     const rows=execFileSync("java",["-cp",dir,"CollectionProbe"],{encoding:"utf8"}).trim().split(/\r?\n/);
-    rt.defineClass(api.parseClass(new Uint8Array(readFileSync(join(dir,"CollectionProbe.class")))));
+    for (const name of ["CollectionProbe","CollectionProbe$Cursor"])
+        rt.defineClass(api.parseClass(new Uint8Array(readFileSync(join(dir,name+".class")))));
     for (const row of rows) {
         const [n,mode,reference]=row.split(" ").map(Number);
         const result=rt.invokeStatic("CollectionProbe","probe","(II)I",[n,mode]);
