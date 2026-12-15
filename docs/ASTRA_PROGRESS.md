@@ -1424,6 +1424,12 @@ Both the collector and strict review now audit the declared recipe, entity, stat
 
 Five older runs lack all the harvest captures required today. They are local-187 Harvest, local-191 Harvest, local-196 Field, local-196 Harvest and local-231 Field. The old reports remain untouched. A strict audit now rejects those claims. Beta 26 still has 22 verified targets after the stricter check. The low-platform recovery trial also died on landing after a high return, so both trajectories remain failed.
 
+## December 15 — Emporium on beta 26
+
+Local-261 Emporium completed 19 survival crafts in one world. The client showed the connected glass seam disappearing and returning, a working trapdoor and door, and the placed blocks shown in the review. A shared reload retained the enchanted repaired shovel, four planks ready to collect, an iron pickaxe repair from 180 to 118 damage, and 128 quartz which split into two player stacks. After cycling the Oceanographer's offers, three emeralds paid for one sea pickle at the post. The same villager retained one use and one XP. Both registry snapshots agreed on all 222,883 block states.
+
+The evidence audit verified 25 of 27 targets. Ecologics still needs a biome and creature test. Macaw's Windows rendered the crafted window but the archive has two missing texture references. Together with Outfitter on the identical site, beta 26 now has **44 unique verified targets of 500**. It needs 451 more to reach 495. No earlier build contributes to that total.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
