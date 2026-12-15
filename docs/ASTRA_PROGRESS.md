@@ -1289,6 +1289,12 @@ The batch runner rechecks the five loopback responses concurrently, hashing each
 
 Local-245 experience stopped on a batch reader that accepted blocks and held items but rejected selectors. The reader now handles all five XP phases with bounded selectors and rejects appended commands. Local-241 valley found both villages and the peaks. The downhill edge of its overview still showed a gap after six retries. Keep the entire default vertical field of view facing uphill and check the sightline before taking the first frame. The pitch tests cover 120 orientations. No frame thresholds or review requirements changed. All 409 tests passed. Six queued packs with 35 distinct targets passed input checks. No new gameplay credit.
 
+## December 15 — Six more targets from the seasons pack
+
+[Local-245 seasons](../scripts/mod_engine/reviews/seasons-local-245.json) completed in 642.7 seconds. Autumn, summer and winter changed the overlay, sensor power and lamp together. Rejoining preserved summer power 6, the snow-covered slab and a naturally accumulated snow layer at (9, 220, 6) under persistent oak leaves. The new profiles contained all requested methods. Rechecking all eight claims brings site 61 to **25 verified and 3 partial out of 500**.
+
+The new [computer recipe](../scripts/mod_engine/cases/computer.json) connects crafting to a terminal, redstone output and a saved block entity. Its observer checks exact prompts and typed commands, label responses, server ID, paired lamp states, images and reconnection. Negative tests reject a repeated command, a stale lamp, the wrong block, a changed ID and a missing response. The case passed preflight and 38 focused tests. Live behavior remains to be measured.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

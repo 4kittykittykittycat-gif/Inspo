@@ -67,6 +67,7 @@ export function makePacket(expected,site,corpus,hashes) {
             !report.interactions?.received || report.interactions.failures?.length) flags.push("gameplay");
     if (!shots.length) flags.push("images");
     const verifiedActions=["slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+    if (report.check.recipes?.some(r=>r.computer)) verifiedActions.push("recipes");
     if (verifiedActions.some(name=>report.check[name])) {
         const audit=inspectActions(report,shots);
         for (const name of verifiedActions) {

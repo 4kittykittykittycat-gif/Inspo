@@ -466,6 +466,8 @@ The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set
 
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.
 
+Use `--recipes scripts/mod_engine/cases/computer.json` with CC: Tweaked and Fabric API for a programmable block. The player crafts and places the computer, then types into its terminal to assign a label and switch a lamp on and off. After a save and reconnect the player asks the computer for its label. The case names the screen and text classes for read-only line inspection. All commands run through the keyboard. The test requires fresh prompts, new replies, the same server computer ID and label, and client and server agreement on the lamp before and after each transition. Review the paired screen and lamp captures for all four stages, as well as placement, crafting, removal and the world reload.
+
 The crafting, armor, container and station checks wait for the game to highlight the requested slot before clicking it. Each click is sent once. For crafting the driver verifies the cursor, each ingredient source and the entire grid after pickup and deposit. The report records the ingredients still present at preview time. A timeout during a move leaves that recipe unverified.
 
 ```json

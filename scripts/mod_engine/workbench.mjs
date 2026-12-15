@@ -1,3 +1,4 @@
+import {programComputer} from "./computer.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {placementProbe} from "./travel.mjs";
 import {clientBlocks} from "./template_evidence.mjs";
@@ -174,6 +175,8 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
     await waitEv(`(${placementProbe})(${test.join(",")}).layers`,45000,"rendered block section");
     await sleep(1800);
     await shot("built-" + sequence);
+    if (report.computer)
+        await programComputer(driver,report.computer,station,output,report.program={},sequence);
     if (report.pair) {
         // Compare the shared edge and the same face after removing its
         // neighbor. Keep the viewpoint fixed for the two captures.

@@ -1,4 +1,5 @@
 // Index current observations without assigning any target a verdict.
+import {programEvidence,phases as computerPhases} from "./computer.mjs";
 import {isDeepStrictEqual as same} from "node:util";
 import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
 import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
@@ -74,6 +75,14 @@ function recipe(observe,expected,r,i,convert) {
         need(at?.length===3 && at.every(Number.isSafeInteger) &&
             same(r.floorHit?.target,[at[0],at[1]-1,at[2]]) && r.floorHit?.face==="UP","placement target");
         image("built-"+i);
+        if (expected.computer) {
+            need(programEvidence(r.program,at),"terminal, redstone and persisted computer");
+            for(const phase of computerPhases) {
+                image("computer-"+i+"-"+phase+"-screen");
+                image("computer-"+i+"-"+phase);
+            }
+            for(const step of ["saved","world-list","reopened"]) image("computer-"+i+"-"+step);
+        }
         if(pair) {
             const other=r.neighbor;
             need(other?.at?.length===3 && at?.length===3 && same(other.at,[at[0]+1,at[1],at[2]]) &&
