@@ -103,6 +103,22 @@ function sample() {
         shots.map(file=>"trial-"+file)];
 }
 
+test("occupied and available controls are distinguished again during the crawl audit",()=>{
+    const [movement,shots]=sample();
+    const other={name:"palette",code:"key.keyboard.j",unbound:false};
+    movement.before.push(other);
+    movement.after.push({...other});
+    movement.after[0].code="key.keyboard.m";
+    const crawl={...spec.crawl,assign:["J","M"]};
+    const audit=()=>inspectActions({name:"trial",check:{movement:{...spec,crawl}},
+        interactions:{movement}},shots).movement[0].gaps;
+    assert.deepEqual(audit(),[]);
+    crawl.assign=["K","M"];
+    assert.deepEqual(audit(),["crawl controls"]);
+    crawl.assign=["J"];
+    assert.ok(audit().length);
+});
+
 test("inventory, obstacle and pose claims recheck each client stop, server condition and image",()=>{
     const audit=(movement,shots)=>inspectActions({name:"trial",check:{movement:spec},interactions:{movement}},shots)
         .movement[0].gaps;

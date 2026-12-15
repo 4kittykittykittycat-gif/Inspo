@@ -1,6 +1,7 @@
+import {climb} from "./ladder.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {measureView,physicalKey,readBindings} from "./key_trials.mjs";
-import {assignKey,confirmAssignment} from "./key_options.mjs";
+import {assignKey,confirmAssignment,firstFreeKey,validKeys} from "./key_options.mjs";
 import {travelLoaded} from "./visits.mjs";
 import {waitForClient} from "./workbench.mjs";
 
@@ -10,9 +11,9 @@ export function motionPlan(data) {
     if (!data || typeof data!=="object" || Array.isArray(data) || !Object.keys(data).length ||
         Object.entries(data).some(([key,value])=>key==="crawl" ?
             !value || typeof value.binding!=="string" || !/^[a-zA-Z0-9_.:/-]+$/.test(value.binding) ||
-            typeof value.assign!=="string" || !/^[A-Z]$/.test(value.assign) ||
+            !validKeys(value.assign) ||
             typeof value.pose!=="string" || !/^[A-Z][A-Z_]+$/.test(value.pose) || Object.keys(value).length!==3 :
-            !["inventory","fence"].includes(key) || value!==true))
+            !["inventory","fence","ladder"].includes(key) || value!==true))
         throw Error("Invalid movement test");
     return data;
 }
@@ -184,12 +185,11 @@ export async function exerciseMotion(driver,spec,report) {
         }
     }
     if (spec.crawl) {
-        const {binding,assign,pose:requested}=spec.crawl;
+        const {binding,pose:requested}=spec.crawl;
         const bindingRead="("+readBindings+")()";
         await start();
         report.before=await ev(bindingRead);
-        if (report.before.some(m=>!m.unbound && m.code==="key.keyboard."+assign.toLowerCase()))
-            throw Error("Requested crawl key occupied");
+        const assign=firstFreeKey(report.before,spec.crawl.assign);
         await assignKey(driver,binding,assign,"crawl",report.assignment={});
         report.after=await ev(bindingRead);
         if (!confirmAssignment(report.before,report.after,binding,assign) ||
@@ -216,6 +216,7 @@ export async function exerciseMotion(driver,spec,report) {
         await block(1,2,rock);
         await block(1,3,rock);
     }
+    if (spec.ladder) await climb(driver,report.platform,report.ladder={});
     await block(0,6,rock);
 }
 

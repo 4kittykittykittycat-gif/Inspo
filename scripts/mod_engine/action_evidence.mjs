@@ -16,10 +16,11 @@ import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
 import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
 import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
 import {confirmInsert,portalPlan,readPortal} from "./portal.mjs";
-import {confirmAssignment} from "./key_options.mjs";
+import {confirmAssignment,firstFreeKey} from "./key_options.mjs";
 import {physicalKey,readInputs,viewTransition} from "./key_trials.mjs";
 import {decayDelay,leafPlot,matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
 import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
+import {climbingEvidence} from "./ladder.mjs";
 import {atStop,jumpPeak,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
 import {veinTrials,verifyVeinRow} from "./vein.mjs";
 import {pairLayout,pairReplies,readPairs} from "./pairs.mjs";
@@ -364,7 +365,7 @@ function auditInput(observe,spec,run,trial,i) {
             image("binding-"+i+"-before");
             image("binding-"+i+"-after");
             need(rebind?.selected?.selected===spec.binding && !!rebind.path?.at(-1)?.point &&
-                confirmAssignment(bindings,rebind.bindings,spec.binding,spec.assign),"key assignment");
+                confirmAssignment(bindings,rebind.bindings,spec.binding,firstFreeKey(bindings,spec.assign)),"key assignment");
             bindings=rebind?.bindings;
         } else need(!rebind,"unexpected remap");
         need(count(run.mappingCount) && run.mappingCount===bindings.length &&
@@ -516,8 +517,13 @@ function auditMovement(observe,expected,run) {
                     jump.peak===jumpPeak(jump.path,run.platform,cross),"jump path "+i);
             }
         }
+        if (spec.ladder || run.ladder) {
+            need(spec.ladder && climbingEvidence(run.platform,run.ladder),"continuous ladder motion and controls");
+            image("ladder-lane");
+            for (const pitch of [0,89]) for (const stop of ["top","ground"]) image("ladder-"+stop+"-"+pitch);
+        }
         if (spec.crawl) {
-            const {binding,assign}=spec.crawl;
+            const {binding}=spec.crawl,assign=firstFreeKey(run.before,spec.crawl.assign);
             need(run.assignment?.selected?.selected===binding && run.assignment.path?.at(-1)?.point &&
                 confirmAssignment(run.before,run.after,binding,assign) &&
                 physicalKey(run.after,binding)===assign,"crawl controls");

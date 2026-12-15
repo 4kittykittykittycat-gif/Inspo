@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {assignKey,bindRow,confirmAssignment,scrollDelta} from "./key_options.mjs";
+import {assignKey,bindRow,confirmAssignment,firstFreeKey,scrollDelta} from "./key_options.mjs";
 import {readInputs} from "./key_trials.mjs";
 import {inspectActions} from "./action_evidence.mjs";
 
@@ -19,6 +19,17 @@ test("a rebind needs an unused physical letter and must leave every other key al
     assert.ok(!confirmAssignment(after,after,binding,"J"));
     assert.ok(!confirmAssignment(before,[after[0],{...after[1],unbound:true}],binding,"J"));
     assert.ok(!confirmAssignment(before,after.slice(1),binding,"J"));
+});
+
+test("only the first available letter from a frozen ordered list may be used",()=>{
+    assert.equal(firstFreeKey(before,["G","J","K"]),"J");
+    assert.equal(firstFreeKey(before,"J"),"J");
+    assert.throws(()=>firstFreeKey(before,"G"),/occupied/);
+    assert.throws(()=>firstFreeKey(after,["G","J"]),/occupied/);
+    for (const assign of [[],["X","X"],["j","K"],[,"K"],["A",2],["Tab"],[["M"]]]) {
+        assert.throws(()=>firstFreeKey(before,assign));
+        assert.throws(()=>readInputs([{...spec,assign}]));
+    }
 });
 
 test("scroll towards the real row and ignore obsolete button coordinates",()=>{
@@ -57,6 +68,13 @@ test("require physical selection and both screenshots for the assigned key",asyn
     images.push(...["before","active","restored"].map(k=>"demo-input-1-"+k+".jpg"));
     const gaps=()=>inspectActions(report,images).keyTrials[0].gaps;
     assert.deepEqual(gaps(),[]);
+    trial.assign=["G","J","K"];
+    report.check.keyTrials=[{...spec,assign:[...trial.assign]}];
+    assert.deepEqual(gaps(),[]);
+    trial.assign=["K","J"];
+    report.check.keyTrials[0].assign=[...trial.assign];
+    assert.deepEqual(gaps(),["key assignment"]);
+    trial.assign=report.check.keyTrials[0].assign="J";
     images.shift();
     rebind.selected.selected="other";
     assert.deepEqual(gaps(),["demo-binding-1-before.jpg","key assignment"]);

@@ -1640,6 +1640,12 @@ Local-275-mining verified seven of eight. A two-point orb and a three-point orb 
 
 Local-276-kitchen verified 16 of 18. A chef accepted nine ropes for an emerald and kept the used offer after rejoining. The drawer held three prismarine crystals and the linked chest held seven amethyst shards. The player collected those and reopened an acacia cabinet in chunk (48,48) with all three lapis after another reload. Placing and removing a second blue carpet changed the rendered border in both directions. Five other cable models and a drawer hopper logged missing particle references. A crafted birch hive did not establish mob behavior or hut generation. Both targets stay partial. Mouse Tweaks runs on the client only.
 
+## Free key selection and climbing comparison
+
+Local-275-athletics exposed a conflict between the requested crawl key and the wand palette. M was the only unoccupied letter. The default J-only trial remains failed. A case may now supply an ordered list. Both the physical driver and independent audit require the first free letter and unchanged unrelated mappings. Rechecking local-269-view and local-273-movement on their own distributions found no evidence gaps.
+
+A new movement case climbs a fixed ladder twice and compares the slide with a level and a downward gaze. It records every client tick, checks the direction, position, acceleration and landing and queries the server at the top and bottom in survival. The 29 input and movement checks passed. The combined retry still needs gameplay evidence.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

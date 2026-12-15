@@ -3,6 +3,22 @@
 import {screenProbe} from "./screen_probe.mjs";
 import {menuPoint} from "./menus.mjs";
 
+export function validKeys(choice) {
+    const keys=Array.isArray(choice)?choice:[choice];
+    return keys.length>=1 && keys.length<=26 && new Set(keys).size===keys.length &&
+        Array.from(keys).every(k=>typeof k==="string" && /^[A-Z]$/.test(k));
+}
+
+// Options are in the frozen case, never supplied by the page. Select
+// before driving the screen and independently repeat during the audit.
+export function firstFreeKey(before,choice) {
+    if (!validKeys(choice) || !Array.isArray(before)) throw Error("Invalid binding choices");
+    const used=new Set(before.filter(m=>!m.unbound).map(m=>m.code));
+    const key=(Array.isArray(choice)?choice:[choice]).find(k=>!used.has("key.keyboard."+k.toLowerCase()));
+    if (!key) throw Error("All requested keys are already occupied");
+    return key;
+}
+
 export function confirmAssignment(before,after,binding,letter) {
     if (!Array.isArray(before) || !Array.isArray(after) || before.length!==after.length ||
         typeof letter!=="string" || !/^[A-Z]$/.test(letter)) return false;
