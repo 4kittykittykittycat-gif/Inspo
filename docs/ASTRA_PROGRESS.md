@@ -1384,6 +1384,14 @@ An isolated replay with original scheduler classes completed two submitted tasks
 
 Local-253 Kitchen reopened its world but timed out on the subsequent canvas read. The inventory checks after rejoining never ran. The run remains failed. With both capture options enabled, a timed-out read now records the screenshot name in `canvasTimeouts` and starts a new compositor stream. It needs two increasing frame timestamps after the timeout. Blank replies, stale or repeated frames, browser errors and an exhausted retry still fail. This path cannot fall back to a static direct capture. All 431 Node tests passed.
 
+## December 15 — Outfitter on beta 26
+
+Distribution `fd8ea23306fc3176149209b87876520c99427ff3ab10de89431c8460a142c087` has 22 verified and five partial targets from [local-261 Outfitter](../scripts/mod_engine/reviews/outfitter-local-261.json). It needs 473 more verified targets. Totals from earlier builds stay separate.
+
+The player equipped the crafted bone helmet and three other pieces. Armor rose from zero to 21 and survived rejoining. Garlic also persisted through the same save. It took three fertilizer applications and yielded two garlic on harvest. Nether wart took four and yielded one. The server agreed with both pickups. This run captured the Speed II HUD unobstructed, including the one-minute overlay, the decreasing duration bar and the cleared control. The inventory overlay, mining tooltip and three configuration or update cases still lack full evidence.
+
+The separate computer run started the server worker but the terminal stayed blank. Isolated task and Lua tests do not resolve that failure.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
