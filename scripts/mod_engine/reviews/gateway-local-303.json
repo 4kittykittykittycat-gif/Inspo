@@ -1,0 +1,159 @@
+{
+  "build": "local-303-gateway",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-73",
+    "files": 5146,
+    "sha256": "060dc5833bf2fca5bc85df8acc34aacf61079039809062da64b07572c2e78c68"
+  },
+  "files": {
+    "build/site-astra-73/minecraft-web-jvm-translator.js": "aa792b3a64bd8273c90aaf59cd5299c9f7ba1d631b4462fc8a8523c8b10f61d6",
+    "build/site-astra-73/wasm-gc/classes263m.wasm": "979474258ab2ef19e7f2924e005c01d1dedb2c4505e3633a11030f8c4b4ac0d4",
+    "build/pack-local-303-gateway/gateway-create.jpg": "d791d1a9cebd86e8da4aa2c4f05e03275f250f9e20f0e6d169bf816de6960028",
+    "build/pack-local-303-gateway/gateway-interactions-methods.json": "1443d1bd9ca18043af07b51ec01ebcd4d71e13c2177b01546e0b1ec67e8a104a",
+    "build/pack-local-303-gateway/gateway-interactions.cpuprofile": "f918458d89803eaa4d2da42dabac9c18e4a84a5760e3112e059e0e66eec6ab5b",
+    "build/pack-local-303-gateway/gateway-inventory.jpg": "044a4debafcc9ec96cc68d17176e473fe1fbdfce5c3437328a6b03460fb9f515",
+    "build/pack-local-303-gateway/gateway-join-methods.json": "090829d4d31f506a58d4af13774c9f77c9d0408fa6246eaa54fb9cf5da260d05",
+    "build/pack-local-303-gateway/gateway-join.cpuprofile": "025bf784efa2eb22444cf6f1437d419734e5cd407a54f21dab834c2006f9ac28",
+    "build/pack-local-303-gateway/gateway-server-methods.json": "52e62dbf7e97ecf4eed9e6fd8a18efe55d35fb39d4bf12f95b5572d7809db994",
+    "build/pack-local-303-gateway/gateway-server.cpuprofile": "682be5697e911053965b2580fed0d100fb9b3ad37ce7d45ba80bb054d2b98ce4",
+    "build/pack-local-303-gateway/gateway-serverPlay-methods.json": "2df32a1398b6cd7b89c85a0080b62d9ce8e0a1a6a225f4253404614a12f58fb1",
+    "build/pack-local-303-gateway/gateway-serverPlay.cpuprofile": "5c7ced0c37e8a58d2a9c016c0e5d44c8cf9fe1836fee3a28aaf9a5b8041237e8",
+    "build/pack-local-303-gateway/gateway-smith-equip.jpg": "588078eede283883c5db0d20c710c0a8d1b542e2b996b16a2e8a8066e544c537",
+    "build/pack-local-303-gateway/gateway-smith-forge.jpg": "a33032cd35ccd9ce0278690017875a732f3faefbd1fb135181282e7dea777ca9",
+    "build/pack-local-303-gateway/gateway-smith-inventory-restored.jpg": "bfcb4ab3a57ca70900ebb2b1cba12b6ff7fc1b1ab07125440366d817386fdc8d",
+    "build/pack-local-303-gateway/gateway-smith-pause.jpg": "5d2a4a21fbe7cecc4c5e5b70ff6fd3e7a1dc02f35eec71a4b3f19767fa69a175",
+    "build/pack-local-303-gateway/gateway-smith-plain.jpg": "8c82188dd01ca4394545fc3db476bb61c858aaaf4d20ca5ba3880f9c95aff728",
+    "build/pack-local-303-gateway/gateway-smith-preview.jpg": "ae45a510fc5f0c7f9135f6922da0cfda5aa1c0b85ba29134dce06040a75141f8",
+    "build/pack-local-303-gateway/gateway-smith-remove.jpg": "5f1c5281b6ff5d5f149af648e815b4e1d8f38b837e26f9ca18858add1838bc36",
+    "build/pack-local-303-gateway/gateway-smith-reopened.jpg": "08638b2b242f4de965640e766c7f1c120d22d3c9b19e7d6781b28177c6f47adf",
+    "build/pack-local-303-gateway/gateway-smith-restored.jpg": "5ade37f2638edc4d7555ae3e84de5ae6f209e05f8c6506f62afdccc4b7cbb50f",
+    "build/pack-local-303-gateway/gateway-smith-return.jpg": "f50220ba284853d673992dbd8f5d986f6f0716ebdecb1bcbfcb38bf20140c986",
+    "build/pack-local-303-gateway/gateway-smith-saved.jpg": "8bf917f61490fe078ba53d1bbdfa34467057de29d7b71203fb0e3a89005179cd",
+    "build/pack-local-303-gateway/gateway-smith-try.jpg": "022580ed33066e1d02d3e0eeb2ea1ed6a89034bb04a058ab374010e3c16f9e6a",
+    "build/pack-local-303-gateway/gateway-smith-world-list.jpg": "e8526da04c271ce93ea13dbf46d50ed4a199d60342b44b622f77a2aa9950d822",
+    "build/pack-local-303-gateway/gateway-smith-worn.jpg": "c2d62301a1b766ba42166e79194cbd711ea31b369a3ce16fc27592325c4b3932",
+    "build/pack-local-303-gateway/gateway-superflat.jpg": "e5a943351385113d53554c928ed26bc4c51b2fc80856bd926a206a8823baa085",
+    "build/pack-local-303-gateway/gateway-title.jpg": "80f96c7ec9a8d4767a4941a5c539b94b64919a74ce00664894b3db447e6ad688",
+    "build/pack-local-303-gateway/gateway-world.jpg": "094dacf17898110357214b45613e351afe7e392dbf49c12262194725ef13ab8b",
+    "build/pack-local-303-gateway/gateway.json": "5d887140b210080f9b835f74d363b3dff849da96c4f6791c220850552ec452ae",
+    "build/pack-local-303-gateway/gateway.log": "c9df8648ad1c1805d8742539e81bcf2feeda4c01814c5dfa8dbd84c26e9f4f5a"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8336/?webgl&seed=8675309",
+    "build": "local-303-gateway",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "smithing": {
+      "base": "minecraft:elytra",
+      "addition": "minecraft:nether_star",
+      "output": "minecraft:elytra",
+      "flag": "elytratrims:gateway",
+      "slot": "chest",
+      "compare": true
+    },
+    "superflat": true
+  },
+  "targets": {
+    "elytra-trims": {
+      "evidence": "build/pack-local-303-gateway/gateway.json",
+      "observation": "Plain gray wings were equipped first with no gateway flag. A survival smithing preview showed Cosmic. Taking it consumed the elytra and nether star. Starry wings appeared in third person and rendered again on rejoin. The server independently found the flag on the chest both times, then exactly one flagged elytra in inventory slot 21 after removal. The gateway renderer and Cosmic render type both ran, with no missing shaders.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "dev/kikugie/elytratrims/render/ETRenderingActionsKt.renderDecorators",
+        "net/minecraft/client/renderer/entity/layers/EquipmentLayerRenderer.handler$zzg000$elytratrims$renderElytraTrimsDecorationsPost",
+        "dev/kikugie/elytratrims/render/impl/ETColorRenderer.render",
+        "net/minecraft/client/gui/screens/inventory/SmithingScreen.handler$zzh000$elytratrims$useDoohickeyManagerIfModifyingElytra",
+        "dev/kikugie/elytratrims/render/impl/ETColorRenderer.determineColor",
+        "dev/kikugie/elytratrims/render/impl/ETGatewayRenderer.render",
+        "dev/kikugie/elytratrims/render/ElytraRenderTypes.cosmic"
+      ],
+      "serverPlayMethods": [
+        "dev/kikugie/elytratrims/item/ItemFlagAccessorKt.addCustomFlag",
+        "dev/kikugie/elytratrims/item/ItemFlagAccessorKt.setCustomFlag",
+        "dev/kikugie/elytratrims/item/ETItemFlag.set",
+        "dev/kikugie/elytratrims/recipe/ETSmithingRecipe$FlagRecipe.assemble",
+        "net/minecraft/world/item/crafting/RecipeMap.modifyExpressionValue$zzc000$elytratrims$injectDynamicElytraTrimsRecipes"
+      ]
+    },
+    "fabric-language-kotlin": {
+      "evidence": "build/pack-local-303-gateway/gateway.json",
+      "observation": "Kotlin sequences, maps and lazy properties ran on the way through smithing and reconnect. Neither Fabric entrypoint in this pack demonstrated the Kotlin language adapter.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "kotlin/SynchronizedLazyImpl.getValue"
+      ],
+      "interactionMethods": [
+        "kotlin/SynchronizedLazyImpl.getValue",
+        "kotlin/collections/builders/MapBuilder.findKey",
+        "kotlin/collections/builders/MapBuilder.get"
+      ],
+      "serverPlayMethods": [
+        "kotlin/sequences/FilteringSequence$iterator$1.<init>",
+        "kotlin/sequences/FilteringSequence.iterator"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-303-gateway/gateway.json",
+      "observation": "The play connection delivered registry maps and merged split packets across both sessions. Client and server agreed on the registries and on the smithing result that retained its Cosmic flag across restart.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-registry-sync-v0"
+      ],
+      "methods": [
+        "net/minecraft/network/PacketDecoder.wrapMethod$zlf000$fabric-networking-api-v1$wrapWithContext",
+        "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl.handler$zln000$fabric-networking-api-v1$onCustomPayload"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketMerger.decode",
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketMerger.decodePacket"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketSplitter.encode",
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketMerger.decode",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient"
+      ]
+    }
+  }
+}

@@ -105,3 +105,36 @@ test("audit each screenshot alongside the saved component",()=>{
     smithing.restored.replies[7]=reply(0);
     assert.equal(audit().gaps.length,2);
 });
+
+test("compare the same unmodified item from its input slot, then verify the decorated and restored views",()=>{
+    const compare=readSmithing({...spec,compare:true});
+    assert.throws(()=>readSmithing({...spec,compare:false}));
+    assert.throws(()=>readSmithing({...spec,compare:true,output:"demo:other"}));
+    const r=sample();
+    r.try=structuredClone(r.equip);
+    for (const step of r.try) {
+        const input=step.slots[0];
+        input.index=input.slot=27;
+        for (const stack of [step.cursor,...step.slots.map(slot=>slot.stack)]) if (stack) delete stack.flag;
+        assert.deepEqual(smithView({slots:step.slots,carried:step.cursor},1,true),step);
+    }
+    r.return=r.try.slice().reverse();
+    r.controlView=r.view;
+    r.control={checks:smithQueries(compare,[10,220,-6],"control").checks,
+        replies:[1,true,0,1,1,0,0,1,0,0].map(reply)};
+    assert.ok(r.control.checks.includes('items entity @s armor.chest minecraft:elytra[minecraft:custom_data~{"elytratrims:glow":1b}]'));
+    r.returned=structuredClone(r.initial);
+    const shots="preview try plain return forge equip worn pause saved world-list reopened restored inventory-restored remove"
+        .split(" ").map(s=>"kit-smith-"+s+".jpg");
+    const report={name:"kit",check:{smithing:compare},interactions:{smithing:r}};
+    assert.equal(smithingEvidence(compare,r),true);
+    assert.deepEqual(inspectActions(report,shots).smithing[0].gaps,[]);
+    assert.deepEqual(inspectActions(report,shots.filter(s=>!s.includes("plain"))).smithing[0].gaps,["kit-smith-plain.jpg"]);
+    for (const change of [s=>s.controlView="FIRST_PERSON",s=>s.control.replies[8]=reply(1),
+        s=>s.try[1].cursor=lit,s=>s.try[0].slots[0].slot=30,s=>s.returned.replies[2]=reply(0),
+        s=>s.return.pop(),s=>s.control.replies.pop()]) {
+        const altered=structuredClone(r);
+        change(altered);
+        assert.equal(smithingEvidence(compare,altered),false,String(change));
+    }
+});

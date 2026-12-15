@@ -760,6 +760,8 @@ Use `--superflat --smithing scripts/mod_engine/cases/glow.json` with the mod tha
 
 The driver supplies the ingredients and table. Survival clicks must load each input, expose the preview, consume all inputs, move the result through the cursor, equip it and remove it after a reload. The client reads the flag from the stack. Server predicates check the component and item counts in inventory and on the player. Review both third-person images for the expected equipment, alongside the smithing screen, inventory and save sequence. This check covers equipment recipes without leftover ingredients.
 
+For a matched visual trial, use `--smithing scripts/mod_engine/cases/gateway.json` on the [extended shader build](README.md#bake-a-locked-mods-registered-shader-pipelines). With `"compare": true` the player equips the original unmodified item from its input slot, checks the absence of the flag on the server, then returns the item before forging. Compare `smith-plain`, `smith-worn` and `smith-restored` at the same camera position with the HUD hidden. The slot checks alone cannot establish how the effect looks.
+
 ### Paintings
 
 Run `--superflat --gallery scripts/mod_engine/cases/gallery.json` with the painting archive and Fabric API. The driver prepares a wall and supplies a variant stack for each size. In survival it checks the held component, targets the support, right-clicks and requires the item to be consumed. The targeted painting must match the expected position, dimensions and registry holder. The server confirms the saved variant for the same UUID. Save once, reopen, recheck all three identities, then break each with an empty hand and count the recovered items.

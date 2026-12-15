@@ -5,22 +5,23 @@ import {validateQueries,queryResults} from "./feature_checks.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {playerView} from "./handling.mjs";
 import {preparePlatform} from "./menus.mjs";
-import {aimAtShape,waitForClient} from "./workbench.mjs";
+import {aimAtShape,alignCamera,waitForClient} from "./workbench.mjs";
 import {reopenWorld} from "./storage.mjs";
 
 const parts=["head","chest","legs","feet"];
 const station="minecraft:smithing_table";
 
 export function readSmithing(spec) {
-    const {base,addition,template,output,flag,slot,...rest}=spec || {};
+    const {base,addition,template,output,flag,slot,compare,...rest}=spec || {};
     const id=v=>typeof v==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(v) && v!=="minecraft:air";
     const inputs=[base,addition,...(template===undefined?[]:[template])];
     if (Object.keys(rest).length || !parts.includes(slot) || !inputs.every(id) || !id(output) ||
         new Set(inputs).size!==inputs.length || output===addition || output===template ||
-        (flag!==undefined && !id(flag)) || (base===output && !flag))
+        (flag!==undefined && !id(flag)) || (base===output && !flag) ||
+        (compare!==undefined && (compare!==true || base!==output || !flag)))
         throw Error("Expected distinct smithing inputs and a verifiable equipment change");
     // Include long negative coordinates before spending a world launch.
-    for (const stage of stages) validateQueries(smithQueries(spec,[-29999984,-64,-29999984],stage).checks);
+    for (const stage of stagesFor(spec)) validateQueries(smithQueries(spec,[-29999984,-64,-29999984],stage).checks);
     return spec;
 }
 
@@ -30,13 +31,15 @@ const item=(id,flag)=>id ? {id,count:1,...(flag?{flag:true}:{})} : null;
 // Menu order is the three player inputs, output destination and then
 // either the four smithing slots or the corresponding armor slot.
 export function smithSteps(s,stage) {
-    const result=item(s.output,s.flag);
-    if (stage==="equip" || stage==="remove") {
-        const initial=stage==="equip"?[result,null]:[null,result];
+    const plain=stage==="try" || stage==="return";
+    const result=plain?item(s.base):item(s.output,s.flag);
+    if (stage==="equip" || stage==="remove" || plain) {
+        const equip=stage==="equip" || stage==="try";
+        const initial=equip?[result,null]:[null,result];
         return [
             {state:initial,cursor:null},
-            {click:stage==="equip"?0:1,state:[null,null],cursor:result},
-            {click:stage==="equip"?1:0,state:initial.slice().reverse(),cursor:null}
+            {click:equip?0:1,state:[null,null],cursor:result},
+            {click:equip?1:0,state:initial.slice().reverse(),cursor:null}
         ];
     }
     if (stage!=="forge") throw Error("Unknown smithing stage");
@@ -60,7 +63,7 @@ export function smithSteps(s,stage) {
 
 // These two functions also run in the browser. Record the actual
 // coordinates and inventory slot mapping, not just the expected stacks.
-export function smithView(menu,armor) {
+export function smithView(menu,armor,plain=false) {
     if (!menu) return null;
     const take=(number,player)=>{
         const found=menu.slots.filter(s=>s.player===player && (player?s.slot:s.index)===number);
@@ -68,7 +71,7 @@ export function smithView(menu,armor) {
         return found[0];
     };
     const slots=armor===null ? [27,28,29,30].map(n=>take(n,true)).concat([0,1,2,3].map(n=>take(n,false))) :
-        [take(30,true),take(39-armor,true)];
+        [take(plain?27:30,true),take(39-armor,true)];
     return {slots,cursor:menu.carried};
 }
 
@@ -80,7 +83,7 @@ export function smithState(view,step) {
 
 function checkTrace(s,stage,trace) {
     const steps=smithSteps(s,stage),forge=stage==="forge",part=parts.indexOf(s.slot);
-    const slots=forge ? [27,28,29,30] : [30,39-part];
+    const slots=forge ? [27,28,29,30] : [stage==="try" || stage==="return"?27:30,39-part];
     if (!Array.isArray(trace) || trace.length!==steps.length) return false;
     return trace.every((view,i)=>{
         if (!smithState(view,steps[i])) return false;
@@ -102,13 +105,22 @@ export function smithQueries(s,table,stage) {
     const checks=[],counts=[];
     const add=(q,n)=>{checks.push(q);counts.push(n);};
     const items=(slot,id,n)=>add("items entity @s "+slot+" "+id,n);
-    const armor="armor."+s.slot,ready=stage==="initial",equipped=stage==="equipped" || stage==="restored";
+    const control=stage==="control";
+    const armor="armor."+s.slot,ready=stage==="initial" || stage==="returned",equipped=stage==="equipped" || stage==="restored";
     const flag=s.flag ? "[minecraft:custom_data~{"+JSON.stringify(s.flag)+":1b}]" : "";
     add("entity @s[gamemode=survival]",1);
     add("block "+table.join(" ")+" "+station,true);
     for (const [i,id] of ingredients(s).entries()) {
-        items("inventory."+(18+i),ready && id ? id : "*",ready && id ? 1 : 0);
-        if (id && id!==s.output) items("container.*",id,ready?1:0);
+        const present=(ready || control && i>0) && id;
+        items("inventory."+(18+i),present?id:"*",present?1:0);
+        if (id && id!==s.output) items("container.*",id,present?1:0);
+    }
+    if (control) {
+        items("inventory.21","*",0);
+        items(armor,s.base,1);
+        items(armor,s.output+flag,0);
+        items("container.*",s.base,0);
+        return {checks,counts};
     }
     items("inventory.21",ready || equipped ? "*" : s.output+flag,ready || equipped ? 0 : 1);
     items(armor,equipped?s.output+flag:"*",equipped?1:0);
@@ -118,13 +130,15 @@ export function smithQueries(s,table,stage) {
 }
 
 const stages=["initial","crafted","equipped","restored","removed"];
+const stagesFor=s=>s.compare?[...stages,"control","returned"]:stages;
 export function smithingEvidence(spec,r) {
     try {
         const s=readSmithing(spec),[x,y,z]=r.platform,table=[x,y,z-1];
         return r.platform.length===3 && r.platform.every(Number.isSafeInteger) && same(r.hit?.target,table) &&
             r.screen==="SmithingScreen" && r.disconnected===true && r.reopened===true && !!r.world?.trim() &&
             ["forge","equip","remove"].every(stage=>checkTrace(s,stage,r[stage])) &&
-            stages.every(stage=>queryResults(r[stage],smithQueries(s,table,stage))) &&
+            (!s.compare || (r.controlView===r.view && checkTrace(s,"try",r.try) && checkTrace(s,"return",r.return))) &&
+            stagesFor(s).every(stage=>queryResults(r[stage],smithQueries(s,table,stage))) &&
             r.view==="THIRD_PERSON_BACK" && r.restoredView===r.view && r.finalView==="FIRST_PERSON";
     } catch {return false;}
 }
@@ -138,7 +152,8 @@ async function recordMoves(driver,s,r,stage) {
         await sleep(400);
     }
     const mode=s.flag ? "'customFlag',undefined,"+JSON.stringify(s.flag) : "'slots'";
-    const read="("+smithView+")(("+screenProbe+")("+mode+"),"+armor+")";
+    const plain=stage==="try" || stage==="return";
+    const read="("+smithView+")(("+screenProbe+")("+mode+"),"+armor+","+plain+")";
     const trace=r[stage]=[],steps=smithSteps(s,stage);
     for (const [i,step] of steps.entries()) {
         if (i) {
@@ -160,17 +175,19 @@ async function recordMoves(driver,s,r,stage) {
     await waitEv(inWorld,30000,"close "+stage);
 }
 
-async function photograph(driver,label) {
-    const {chat,waitEv,key,sleep,shot}=driver;
+async function photograph(driver,label,platform) {
+    const {waitEv,key,sleep,shot}=driver;
     const view="("+playerView+")().view";
     const confirm=v=>waitEv("((v)=>v==="+JSON.stringify(v)+" && v)("+view+")",20000,v);
     await confirm("FIRST_PERSON");
-    await chat("/tp @s ~ ~ ~ 0 0");
-    await waitEv("Math.abs(EaglerMods.getState().player.pitch)<1",20000,"level equipment view");
+    await alignCamera(driver,platform,90,0);
     await key("F5","F5",116);
     const result=await confirm("THIRD_PERSON_BACK");
-    await sleep(1250);
-    await shot("smith-"+label);
+    await key("F1","F1",112);
+    try {
+        await sleep(1250);
+        await shot("smith-"+label);
+    } finally {await key("F1","F1",112);}
     for (const v of ["THIRD_PERSON_FRONT","FIRST_PERSON"]) {
         await key("F5","F5",116);
         await confirm(v);
@@ -198,6 +215,13 @@ export async function runSmithing(driver,s,r) {
     await chat("/setblock "+table.join(" ")+" "+station);
     await waitForClient(table,station,waitEv);
     await verify("initial");
+    if (s.compare) {
+        await recordMoves(driver,s,r,"try");
+        await verify("control");
+        r.controlView=await photograph(driver,"plain",r.platform);
+        await recordMoves(driver,s,r,"return");
+        await verify("returned");
+    }
     r.hit=await aimAtShape(driver,r.platform,table);
     await press("right",0);
     r.screen=await waitEv("((s)=>s==='SmithingScreen' && s)("+screen+")",25000,"smithing table");
@@ -205,10 +229,10 @@ export async function runSmithing(driver,s,r) {
     await verify("crafted");
     await recordMoves(driver,s,r,"equip");
     await verify("equipped");
-    r.view=await photograph(driver,"worn");
+    r.view=await photograph(driver,"worn",r.platform);
     await reopenWorld({...driver,shot:k=>shot("smith-"+k)},r);
     await verify("restored");
-    r.restoredView=await photograph(driver,"restored");
+    r.restoredView=await photograph(driver,"restored",r.platform);
     await recordMoves(driver,s,r,"remove");
     await verify("removed");
     r.finalView=await driver.ev("("+playerView+")().view");

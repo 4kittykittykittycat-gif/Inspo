@@ -727,6 +727,7 @@ function auditStatue(observe,spec,run) {
 function auditSmithing(observe,spec,run) {
     const {row,need,image}=observe(1);
     need(smithingEvidence(spec,run),"smithing ingredients, slot transfers, equipment and restored data");
+    if (spec?.compare) for (const phase of ["try","plain","return"]) image("smith-"+phase);
     for (const suffix of ["preview","forge","equip","worn","pause","saved","world-list","reopened",
             "restored","inventory-restored","remove"]) image("smith-"+suffix);
     return row;

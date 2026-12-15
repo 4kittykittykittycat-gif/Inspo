@@ -1,0 +1,8 @@
+{
+  "base": "minecraft:elytra",
+  "addition": "minecraft:nether_star",
+  "output": "minecraft:elytra",
+  "flag": "elytratrims:gateway",
+  "slot": "chest",
+  "compare": true
+}

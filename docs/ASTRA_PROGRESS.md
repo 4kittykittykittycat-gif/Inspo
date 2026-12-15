@@ -1893,6 +1893,12 @@ Both strict JDK modes matched 4,680/4,680. The patch, translator, WebGPU, SIMD, 
 
 Local 299 reached the title in 386 s versus 615 s in the earlier shaping trial under different load. After a successful chisel craft the client disconnected when constructing a menu by type. No score for the pack.
 
+## December 15 — Matched smithing and renderer check
+
+[Local 303 gateway](../scripts/mod_engine/reviews/gateway-local-303.json) on site 73 finished in 242 s. The same camera direction and HUD-free third-person view showed plain gray wings, a dark star field on the smithing result and a dark star field again after rejoining. Player poses differed slightly. The test now equips and returns the plain item before crafting. The server reported an unflagged chest item for that control, consumption of the nether star, the gateway flag on the chest in both sessions and exactly one flagged elytra back in inventory after removal. The preview and actual output showed Cosmic. Sampling covered recipe assembly, flag writes, gateway rendering and Cosmic render type selection. There were no shader errors.
+
+All 24 method and phase lookups from the earlier glow trial matched this fresh recording. The adapter still lacks evidence. The site 73 audit counts Elytra Trims and Fabric API, 2/500 to date. Other distributions retain their own scores.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
