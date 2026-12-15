@@ -29,6 +29,7 @@ export function checkIdentity(report,expected) {
             !!c.inspectorPipe!==!!expected.args?.includes("--inspector-pipe") ||
             !!c.sharedSave!==!!expected.args?.includes("--share-save") ||
             !!c.portal!==!!expected.args?.includes("--portal") ||
+            !!c.surveyDaylight!==!!expected.args?.includes("--survey-daylight") ||
             !!c.movement!==!!expected.args?.includes("--movement") ||
             !!c.vein!==!!expected.args?.includes("--vein") ||
             !!c.xpOrbs!==!!expected.args?.includes("--xp-orbs") ||

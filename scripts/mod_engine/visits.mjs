@@ -447,6 +447,42 @@ export function roofOverview([x,,z],height,neighbors,comparisons) {
         checks:Array.from({length:9},(_,i)=>[x,y+2-i,z])}];
 }
 
+// A matched floor inside a hillside building may be well below its roof.
+// If every uphill ray hits a block, estimate the exposed height using the
+// previously probed center column. The raised rays require their own full
+// clearance survey. Keep all failed probes and select before taking photos.
+export function raisedSightlines(focus,views,count) {
+    const uphill=views.slice(0,count);
+    if (!count || uphill.some(v=>v.clear)) return [];
+    const [x,y,z]=focus,known=new Map();
+    for (const {checks,ids} of views) checks.forEach(([a,h,b],i)=>{
+        if (x===a && z===b) known.set(h,ids[i]);
+    });
+    const air=id=>/^minecraft:(?:air|cave_air|void_air)$/.test(id);
+    const roof=Math.max(...[...known].filter(([,id])=>id && !air(id)).map(([h])=>h));
+    if (roof<y+4 || roof>y+18 || !air(known.get(roof+1))) return [];
+    const lift=([a,h,b])=>[a,h+roof-y,b];
+    return uphill.map(v=>({feet:lift(v.feet),pitch:v.pitch,yaw:v.yaw,roof,checks:v.checks.map(lift)}));
+}
+
+// Daylight is explicit setup for surface photography only. Never stop the
+// clock, change the weather, or retry a failed image with different light.
+export async function prepareDaylight({ev,chat,waitLog,log,waitEv}) {
+    const clock="EaglerMods.getState().dayTime";
+    const before=await ev(clock);
+    if (!Number.isSafeInteger(before) || before<0) throw Error("Missing survey clock");
+    if (before%24000>=1200 && before%24000<=9600) return {before};
+    const mark=log.length;
+    await chat("/time set 6000");
+    const i=await waitLog(/\[CHAT\] Set minecraft:overworld to 6000 tick\(s\)$/,30000,"daylight",mark);
+    const after=await waitEv("((t)=>Number.isSafeInteger(t) && t>=6000 && t<8000 && t)("+clock+"%24000)",
+        30000,"client daylight");
+    if (!Number.isSafeInteger(after) || after<6000 || after>=8000 ||
+        i<mark || !log[i]?.endsWith("[CHAT] Set minecraft:overworld to 6000 tick(s)"))
+        throw Error("Survey daylight not confirmed");
+    return {before,reply:log[i],after};
+}
+
 async function openCamera(driver,focus,height,visit) {
     const world=surveyWorld(driver.log);
     visit.cameraTerrain=viewPoints(world,focus,visit.dimension);
@@ -456,6 +492,8 @@ async function openCamera(driver,focus,height,visit) {
     const roof=roofOverview(focus,height,visit.cameraTerrain,visit.comparisons);
     const options=[...uphill,...roof,...surfaceCameras(focus,height,visit.cameraTerrain)];
     visit.cameras=await surveyCameras(driver,options.map(cameraMargin));
+    const raised=raisedSightlines(focus,visit.cameras,uphill.length);
+    if (raised.length) visit.cameras.splice(uphill.length,0,...await surveyCameras(driver,raised));
     const best=visit.cameras.find(o=>o.clear);
     if (!best) return null;
     const yaw=best.yaw??0;
@@ -606,7 +644,7 @@ export async function terrainSurvey(driver,visit,found,dimension,now=Date.now) {
 
 // Locate is a search, not proof of generation. Travel to the result, wait for
 // real chunks, then compare the client biome or a generated structure start.
-export async function visitWorld(driver, targets, results, templates) {
+export async function visitWorld(driver, targets, results, templates, daylight=false) {
     const {chat,ask,log,waitLog,sleep,ev,waitEv,shot,key,worldMs} = driver;
     const unresolved = [];
     await chat("/gamemode spectator");
@@ -714,6 +752,7 @@ export async function visitWorld(driver, targets, results, templates) {
             await shot("obstructed-"+results.length);
             continue;
         }
+        if (daylight && surface && surfaceView) visit.daylight=await prepareDaylight(driver);
         const renderEnd = Date.now()+Math.min(worldMs,surfaceView?120000:40000);
         do {
             if (surfaceView) visit.surroundings = viewPoints(surveyWorld(log),focus,dimension);

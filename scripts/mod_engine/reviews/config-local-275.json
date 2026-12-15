@@ -1,0 +1,88 @@
+{
+  "build": "local-275-config",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-69",
+    "files": 5146,
+    "sha256": "8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879"
+  },
+  "files": {
+    "build/site-astra-69/minecraft-web-jvm-translator.js": "97960e190ab42003bc631dc049dd7475a5436621a03964ff0efff81a48cb2427",
+    "build/site-astra-69/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-275-config/config-create.jpg": "bf885e69006a3ac9bd814d8dd39bf3764e3e39fe360806202c22047bd519f800",
+    "build/pack-local-275-config/config-edited-1.jpg": "1e93cc80c17e0ce597f469ffce77ff282858f3c68f57e71dd66209256889758e",
+    "build/pack-local-275-config/config-hotkey-1.jpg": "80d0c668bbdda71c5617472e9c528332158169c6c28256eb396150df1c104588",
+    "build/pack-local-275-config/config-inventory.jpg": "873217b1d83f1d8ab5e1875921e6111ea9da9e10bce9ad9dd2c2218e0efad373",
+    "build/pack-local-275-config/config-pause.jpg": "1e11a0a503684ecc982b5d32a805de82a0eac25264ab28943ae6c166da8cb167",
+    "build/pack-local-275-config/config-reopened.jpg": "d4be05165477c73d0cbcf1c76431cfe04c048be3c479f2ad5d54c8499cffe764",
+    "build/pack-local-275-config/config-restored-1.jpg": "94628c670bf83cb83d65cf90a654624f17c1be828e245400ce9f2853d9e90e8b",
+    "build/pack-local-275-config/config-saved.jpg": "9ffcaacdf168fdb4e03b69bd6cb7d97ac10aa55980ca17ea9868307d595d28d2",
+    "build/pack-local-275-config/config-title.jpg": "cead6ae2d5e215d975581276bdf9f28d9f3f6ae32da5fc2ef10ef6f771a7aef3",
+    "build/pack-local-275-config/config-world-after.jpg": "d6487e94a6199ff825ef66048e28cc06cbddc9a9ead24c9206985c4fd7477fe8",
+    "build/pack-local-275-config/config-world-before.jpg": "f409d7ac7e110f421ae0d9f4c0b06de1e3cad3f7ab27756178985d22ab115890",
+    "build/pack-local-275-config/config-world-list.jpg": "03b1e12281c7d41e9d36af0be46c6afec4a36bc8f9e42b3fd7a7e68c4f8773c0",
+    "build/pack-local-275-config/config-world-restored.jpg": "40b5d2304ae42ff89ca2dae5690a45ce85656b967e6decc793b10cb043b80213",
+    "build/pack-local-275-config/config-world.jpg": "2db71de4f82a74ed8769d28b8e7c4964f3a1081433c1c15f28dc67f7746d7e9e",
+    "build/pack-local-275-config/config.json": "12a636006e9b6efc2b83c71f6415e645f67e232b5ec61e5f09757ccd6e20f046",
+    "build/pack-local-275-config/config.log": "ea4ac65951ba45f50e70de983769a137d890ba0cd08a2df5aa5b01e1dba36bac"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8332/?webgl&seed=8675309",
+    "build": "local-275-config",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "inspectorPipe": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "scenario": "00aa5eec2d50fe2b7ff1131b4767b6701a8de5dcb424109d926d0c79bef044bf"
+  },
+  "targets": {
+    "malilib": {
+      "evidence": "build/pack-local-275-config/config.json",
+      "observation": "A+C opened MaLiLibConfigGui. Clicking enableActionbarMessages changed visible true to false and saved Generic.enableActionbarMessages.enabled as false in malilib.json. After a page reload A+C reopened the screen with false still displayed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "cherished-worlds": {
+      "evidence": "build/pack-local-275-config/config.json",
+      "observation": "Clicking the star changed Add to Favorites to Remove from Favorites. The star and tooltip persisted across page reload. The saved, stored and restored 32-byte values had identical SHA-256 digests and the favorited world reopened.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "betterdays": {
+      "evidence": "build/pack-local-275-config/config.json",
+      "observation": "The configured double daylight rate persisted over the observation window. After a 17-tick clock correction the client advanced from 2,077 to 2,289 over 106 ticks. The server independently advanced from 2,079 to 2,239 over 80 ticks.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  }
+}

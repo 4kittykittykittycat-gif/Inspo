@@ -1654,6 +1654,12 @@ Added a three-size survival trial with one shared save cycle. It checks entity g
 
 The combined beta 30 rescue attempt consumed the inventory totem and later returned from below bedrock with two positive flag replies. The player died on landing, so the run earns no credit. The previous server damage observer skipped fatal hits. Optional World Probe 1.17 adds passive incoming damage and continuous descent records after crossing the build limits. Two JDK 25 compilations produced the same SHA-256 `bfa14f9c44f2616ff26154b52a97b6f4d66e2e93cfaec58eb38f7520e8aa0e75`. The flight acceptance tests are unchanged.
 
+## December 15 — Daylight and hillside visibility
+
+The nine-structure beta 28 run reached all nine visits but failed two overviews and one dark detail. It carries no compatibility credit. A replay of 23 recorded camera surveys identified two blocked uphill views with an exposed roof right over the matched floor, exactly the tavern and AdoraBuild failures. Before capture the driver now checks additional uphill positions 11 and 7 blocks higher in these two cases. A fresh browser run must still pass the original image and structure checks. The optional daylight setting requires confirmation on both sides. All 39 camera and batch tests passed.
+
+A separate beta 30 configuration run verified the saved MaLiLib toggle, the Cherished Worlds star after a page reload and the doubled BetterDays clock on both sides. The clock advanced by 212 over 106 client ticks after a correction and by 160 over 80 server ticks. Local-275-config brings beta 30 to 43 verified of 51 reviewed, with 452 more needed. Beta 28 remains at 94 verified.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

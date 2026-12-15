@@ -817,7 +817,9 @@ For checks independent of natural generation, such as crafting or container tran
 
 After a dimension command the driver checks the destination on the client, waits for a loaded chunk and verifies the player's exact position and dimension on the server. If the pause menu appears during the load, it records the interruption and presses Escape once. Resuming needs a fresh load check. Repeated pauses fail the run.
 
-On a steep hillside the driver estimates the uphill direction from eight neighboring chunk heights. It checks the space along the view toward the original surface block before choosing a position. All cameras still require the server position, client angles and complete image checks.
+On a steep hillside the driver estimates the uphill direction from eight neighboring chunk heights. It checks the space along the view toward the original surface block before choosing a position. If both uphill views are obstructed and the same measured center column shows a roof with air above, the survey tries the same bearings at roof height. It checks all the raised sightlines and their margins before selecting a camera. All cameras still require the server position, client angles and complete image checks.
+
+With `--survey-daylight` the driver also records the clock before photographing each surface structure in the overworld. Outside ticks 1,200–9,600 it requests noon with `/time set 6000` and requires the server reply and client daylight before capture. Time continues to advance. Weather, image thresholds, required consecutive frames, deadlines and detail checks stay unchanged. Leave this option off when observing natural time progression.
 
 When checking an indexed structure piece, the driver sends up to six independent block predicates together after taking a single client snapshot. The comparison records the ordered conditions, the complete replies and elapsed time. A failed condition still collects mismatch diagnostics and fails even if the blocks subsequently agree. No further input is safe when the batch has a missing or extra reply.
 

@@ -230,7 +230,7 @@ test("exact replay validates every artifact, preserves failed runs and awards no
     assert.throws(()=>checkIdentity(report,pipe));
     assert.throws(()=>checkIdentity(recording,job));
     checkIdentity(recording,pipe);
-    for (const [flag,field] of [["--share-save","sharedSave"],["--slabs","slabs"],
+    for (const [flag,field] of [["--survey-daylight","surveyDaylight"],["--share-save","sharedSave"],["--slabs","slabs"],
         ...["stations","recipes","entities","harvest","market","workshop","recovery","gallery","shaping","habitat","pasture"].map(k=>["--"+k,k])]) {
         const request={...job,args:[flag]},recorded={...report,check:{...report.check,[field]:["x","y"]}};
         assert.throws(()=>checkIdentity(report,request));

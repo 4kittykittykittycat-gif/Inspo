@@ -6,7 +6,7 @@ import {createHash} from "node:crypto";
 import {hashFile} from "./evidence.mjs";
 
 const switches = new Set(("play storage wheel xp-orbs profile-startup profile-create profile-join profile-interactions profile-server "+
-    "profile-server-play split-server-profile inspector-pipe share-save event-listeners check-factories superflat experimental-world canopy display wait-ticking").split(" "));
+    "profile-server-play split-server-profile inspector-pipe share-save event-listeners check-factories superflat experimental-world survey-daylight canopy display wait-ticking").split(" "));
 const values = new Set("visit place-template dismiss-screen profile-us item face-storage workbench-conversion".split(" "));
 const files = new Set(("world-probe migrations templates template-jar generated-blocks recipes uses pairs slabs signals handling "+
     "crops harvest entities armor tools gallery shaping stations habitat workshop market landscape route scenario menus terminal portal key-trials vein movement recovery pasture").split(" "));
@@ -60,6 +60,8 @@ export function selectPacks(plan,shard="1/1",timings) {
                     value.trim() && !value.startsWith("-") && !value.includes("\0")) continue;
             throw Error("Invalid pack option "+key);
         }
+        if (options["survey-daylight"] && !options.visit)
+            throw Error("Survey daylight needs generation visits");
         if (options.superflat && (!options["world-probe"] || options.visit || options.landscape))
             throw Error("Superflat needs a world probe and a separate run from generation checks");
         return {...row,options};

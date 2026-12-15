@@ -2,9 +2,38 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface,skyRegions,measuredSurface} from "./surface_frame.mjs";
 import {detailSources,pieceView,confirmDetail,edgeRotation,inspectEdge,cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
-    selectDetails,roofOverview,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
+    selectDetails,prepareDaylight,raisedSightlines,roofOverview,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
 
 const w=256,h=128;
+
+test("only a blocked uphill sightline with an exposed center roof gets an elevated alternative",()=>{
+    const focus=[-916,112,275],feet=[-919,118,270];
+    const view={feet,checks:[feet,[-916,113,275]],ids:["minecraft:air","minecraft:oak_planks"],pitch:49,yaw:-31,clear:false};
+    const roof={feet:[-916,128,275],checks:[[-916,123,275],[-916,124,275]],ids:["minecraft:oak_stairs","minecraft:air"],clear:false};
+    const input=structuredClone([view,roof]),raised=raisedSightlines(focus,input,1);
+    assert.deepEqual(raised,[{feet:[-919,129,270],checks:[[-919,129,270],[-916,124,275]],pitch:49,yaw:-31,roof:123}]);
+    assert.deepEqual(input,[view,roof]);
+    assert.equal(cameraReadings(raised,["minecraft:air","minecraft:oak_slab"])[0].clear,false);
+    assert.deepEqual(raisedSightlines(focus,[{...view,clear:true},roof],1),[]);
+    assert.deepEqual(raisedSightlines(focus,[view,roof],0),[]);
+    for (const ids of [["minecraft:air","minecraft:air"],["minecraft:oak_slab",null],["minecraft:oak_slab","minecraft:oak_fence"]])
+        assert.deepEqual(raisedSightlines(focus,[view,{...roof,ids}],1),[]);
+});
+
+test("optional daylight setup precedes surface photos and needs both client and server",async()=>{
+    const log=["[CHAT] Set minecraft:overworld to 6000 tick(s)"],sent=[];
+    const driver={ev:async()=>30300,log,chat:async c=>sent.push(c),
+        waitLog:async (re,ms,what,i)=>{assert.equal(i,1);log.push(log[0]);assert.ok(re.test(log[i]));return i;},
+        waitEv:async()=>6042};
+    assert.deepEqual(await prepareDaylight(driver),{before:30300});
+    assert.deepEqual(sent,[]);
+    driver.ev=async()=>39200;
+    assert.deepEqual(await prepareDaylight(driver),{before:39200,reply:log[0],after:6042});
+    assert.deepEqual(sent,["/time set 6000"]);
+    await assert.rejects(prepareDaylight({...driver,waitLog:async()=>0}),/not confirmed/);
+    await assert.rejects(prepareDaylight({...driver,waitLog:async()=>1,waitEv:async()=>14600}),/not confirmed/);
+    await assert.rejects(prepareDaylight({...driver,ev:async()=>NaN}),/Missing survey clock/);
+});
 
 test("a near roof extends the overhead survey without replacing its clearance checks",()=>{
     const p=[-1889,63,1997],neighbors=[63,63,62,63].map(y=>({at:[0,y,0]}));

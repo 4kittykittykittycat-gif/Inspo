@@ -92,6 +92,9 @@ const frames = args.includes("--frame-capture");
 const readCanvas = args.includes("--canvas-capture");
 const worldProbe = opt("world-probe", "");
 const visits = parseVisits(opt("visit", ""));
+const surveyDaylight=args.includes("--survey-daylight");
+if (surveyDaylight && !visits.some(v=>v.kind==="structure"))
+    throw Error("--survey-daylight needs a structure visit");
 const superflat = args.includes("--superflat");
 if (superflat && !worldProbe) throw Error("--superflat requires --world-probe for terrain checks");
 if (superflat && visits.length) throw Error("Use regular terrain for generation visits");
@@ -296,7 +299,7 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, inspectorPipe?"-
 	...(process.env.CHROME_FLAGS || "").split(" ").filter(Boolean), "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: inspectorPipe?pipeStdio:"ignore" });
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
 result.archives = Object.fromEntries(archives);
-result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
+result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, surveyDaylight:surveyDaylight||undefined, recipes,
     recipeProgress:recipes.length?true:undefined,
     wheel:wheel || undefined,faceBlock:faceBlock || undefined,faceItem,terminal,
     storageReplies:faceBlock || terminal ? true : undefined,
@@ -786,7 +789,7 @@ try {
 				route:route && (()=>travelRoute(driver,route,steps.route={})),
 				attachments:placedTemplate && (()=>placeTemplate(driver,placedTemplate,templates.index.get(placedTemplate),steps.attachments={})),
 				landscape:landscape && (()=>checkLandscape(driver,landscape,steps.landscape={})),
-				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index)),
+				visits:visits.length && (()=>visitWorld(driver,visits,steps.visits=[],templates?.index,surveyDaylight)),
 				generatedBlocks:generatedBlocks.length && (()=>checkGeneratedBlocks(driver,generatedBlocks,steps.generatedBlocks=[])),
 				placement:play && (()=>testPlacement(driver,steps,blocks,biomes,storage,waitTicking))
 			};
