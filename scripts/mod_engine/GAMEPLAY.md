@@ -55,6 +55,17 @@ node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix tr
 
 In each `build/pack-PREFIX-NAME` directory inspect `observations.json`, the original log, screenshots and method samples. `review` means the pack awaits human review. Even a clean run earns zero automatic credit. The draft `review-input.json` records hashes and leaves target decisions empty. Complete it per feature using the review rules below, retain the raw evidence locally, and validate with `campaign.mjs --verify-evidence`. Never promote a dependency just because its consumer worked.
 
+### Audit pack attempts on a single build
+
+```sh
+node scripts/mod_engine/campaign.mjs --plans build/plan-check/corpus-report.json \
+  --site build/site --attempts --out build/gameplay-report.json
+```
+
+Use a current plan and a complete staged tree. The optional `--attempts` switch includes completed `build/pack-*/batch-result.json` bundles for that distribution. It rechecks the original packet, report, log, test identities, hashes, profiles and images against the local files. It also rescans logs for failures detected by newer checks. A mismatched local artifact stops the report. An incomplete run with no marker is left alone.
+
+Each of the 500 rows gets a list of attempt labels. Look up elapsed time, flags, profile sample counts, image count and outstanding review slugs in the top-level `attempts` array. A driver status of `review` means the original driver finished cleanly. `unreviewed` lists the members of that run still lacking feature review. The `activity` counts overlap. A mod can have a successful feature review and also participate in a different failed pack. Investigate that failure before assigning blame. Only the reviewed evidence contributes to `verdict`. The audit does not resume or rerun any jobs.
+
 ### Prepare the travel pack inputs
 
 With the locked corpus and observer in place, generate the reference samples for all five packs in `cases/travel.json`. Use the same local client and game libraries as the staged site. The Java reader runs the official data fixer separately from Webcraft.

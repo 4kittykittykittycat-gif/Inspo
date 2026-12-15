@@ -6,6 +6,7 @@ import {cachedHash,digest,resolvePack,schedule,selectPacks} from "./batch_plan.m
 import {checkIdentity,makePacket} from "./collect_case.mjs";
 import {executePack,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
 import {distribution} from "./evidence.mjs";
+import {includeAttempts,readAttempt} from "./attempts.mjs";
 
 const pack={name:"a",slugs:["one","two"],options:{display:true}};
 const siteUrl="http://127.0.0.1:8264/?webgl";
@@ -215,4 +216,52 @@ test("only verified completions survive a sibling job interruption",async t=>{
     writeFileSync(marker(a),"{}");
     assert.equal(selectRun(next,a.job),a.job);
     assert.throws(()=>resumePack(a.job,"key",a.context.hashes));
+});
+
+test("attempt history checks the raw packet, site, archive list and captures",async t=>{
+    const {context,job,write,report}=setup(t);
+    report.ms=501;
+    report.phases={boot:301,enterWorld:102};
+    await executePack(job,digest("job"),context,async()=>{write();return 0;});
+    const inspect=(override={})=>readAttempt(job.out,{site:context.site,sites:new Map(),lock,corpus:"c",...override});
+    const attempt=inspect();
+    assert.equal(attempt.status,"review");
+    assert.equal(attempt.shots,1);
+    assert.equal(attempt.elapsedMs,501);
+    assert.equal(attempt.phases.enterWorld,102);
+    assert.throws(()=>inspect({corpus:"changed"}),/identity/);
+    assert.throws(()=>inspect({lock:{files,targets:{first:targets.first}}}),/Unknown/);
+    assert.throws(()=>inspect({lock:{targets,files:{v1:{...file,sha256:digest("else")}}}}),/archives/);
+    const other={...context.site,sha256:digest("other")};
+    assert.throws(()=>inspect({site:other}),/distribution/);
+    assert.equal(inspect({site:{...other,root:"build/other"}}),null);
+    writeFileSync(job.out+"/a-placed.jpg","wrong");
+    assert.throws(()=>inspect(),/Evidence changed/);
+    writeFileSync(job.out+"/a-placed.jpg","fixture");
+    writeFileSync(context.site.root+"/extra","different");
+    assert.throws(()=>inspect(),/distribution/);
+});
+
+test("pack failures, outstanding review and signed verdicts remain independent",async t=>{
+    const {context,job,write,report}=setup(t);
+    report.ms=900;
+    await executePack(job,digest("job"),context,async()=>{write();return 1;});
+    const failed=readAttempt(job.out,{site:context.site,sites:new Map(),lock,corpus:"c"});
+    assert.equal(failed.status,"failed");
+    assert.deepEqual(failed.flags,["driver"]);
+    const clean={...failed,status:"review",build:"prior-a",flags:[]};
+    const summary={summary:{bestVerified:1},results:[
+        {slug:"one",runs:[{build:"prior-a",review:{audited:true}}],verdict:{status:"verified"}},
+        {slug:"two",runs:[],verdict:{status:"untested"}},
+        {slug:"three",runs:[],verdict:{status:"untested"}}]};
+    includeAttempts(summary,[clean,failed]);
+    assert.deepEqual(summary.activity,{packs:2,failedPacks:1,attemptedTargets:2,inFailedPacks:2,
+        awaitingReview:1,screenshots:2,profiles:0});
+    assert.deepEqual(summary.attempts[0].unreviewed,["two"]);
+    assert.deepEqual(summary.results[1].attempts,["prior-a",failed.build]);
+    assert.deepEqual(summary.results[2].attempts,[]);
+    assert.equal(summary.summary.bestVerified,1);
+    assert.deepEqual(summary.results.map(r=>r.verdict.status),["verified","untested","untested"]);
+    for (const attempts of [[failed,failed],[{...failed,slugs:["one","one"]}],[{...failed,slugs:["unknown"]}]])
+        assert.throws(()=>includeAttempts(summary,attempts));
 });

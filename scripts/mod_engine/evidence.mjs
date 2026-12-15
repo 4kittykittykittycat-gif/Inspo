@@ -52,22 +52,29 @@ export function distribution(root,hashes) {
     return {root,files:names.length,sha256:h.digest("hex")};
 }
 
+// Share only within one synchronous audit. Every new invocation starts
+// with an empty map and reads all staged bytes again.
+export function siteSnapshot(root,sites) {
+    if (!sites.has(root)) {
+        const hashes = new Map();
+        sites.set(root,{site:distribution(root,hashes),hashes,checked:new Map()});
+    }
+    return sites.get(root);
+}
+
 export function auditFiles(review,sites=new Map()) {
     const reports = new Map();
     if (!review.files || !Object.keys(review.files).length) throw Error("Missing evidence manifest");
-    let cached;
+    let cached,checked;
     if (review.site) {
         for (const name of ["minecraft-web-jvm-translator.js","wasm-gc/classes263m.wasm"]) {
             if (!Object.hasOwn(review.files,review.site.root+"/"+name)) throw Error("Missing staged artifact " + name);
         }
         const {root} = review.site;
-        if (!sites.has(root)) {
-            const hashes = new Map();
-            sites.set(root,{site:distribution(root,hashes),hashes});
-        }
-        const snapshot = sites.get(root);
+        const snapshot = siteSnapshot(root,sites);
         if (!isDeepStrictEqual(review.site,snapshot.site)) throw Error("Staged distribution changed");
         cached = snapshot.hashes;
+        checked = snapshot.checked;
     }
     const buffer = Buffer.allocUnsafe(512*1024);
     for (const [path,digest] of Object.entries(review.files)) {
@@ -79,6 +86,9 @@ export function auditFiles(review,sites=new Map()) {
         const actual = data ? createHash("sha256").update(data).digest("hex")
             : cached?.get(path) ?? hashFile(path,buffer);
         if (actual !== digest) throw Error("Evidence changed " + path);
+        // A subsequent attempt inventory in this same audit may reference
+        // the very same profile, JPEG or report. Never cache between runs.
+        checked?.set(path,actual);
         if (json) {
             const record = JSON.parse(data);
             if (review.check && record.check && !isDeepStrictEqual(review.check,record.check))

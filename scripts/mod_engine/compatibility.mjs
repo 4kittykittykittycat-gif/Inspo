@@ -11,7 +11,7 @@ import {logEvidence} from "./loader_evidence.mjs";
 const read = path => JSON.parse(readFileSync(path, "utf8"));
 // Recheck old harness reports without rewriting their original verdict.
 // Warning samples are truncated, so use the full log whenever available.
-function runtimeFailures(run, path) {
+export function runtimeFailures(run, path) {
     const log = path.replace(/\.json$/, ".log");
     const evidence = logEvidence(log !== path && existsSync(log)
         ? readFileSync(log,"utf8").split("\n") : (run.warnSamples || []).map(([line]) => line));
@@ -29,8 +29,7 @@ const {targets, files} = JSON.parse(lock);
 
 // Each build gets fresh verdicts and profile evidence. Identical site
 // roots share a single hash snapshot only within this synchronous batch.
-export function assessBatch(inputs) {
-    const sites = new Map();
+export function assessBatch(inputs,sites = new Map()) {
     return inputs.map(args=>assess(args,sites));
 }
 

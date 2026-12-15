@@ -950,6 +950,14 @@ The player took nine cabbage, a cooked rice half leaf feast, eight ube cookies a
 
 The expanded shulker preview contained the seven lapis and three apples the server reported. The detailed tool tooltip showed 648 remaining out of 1,561. Both the numeric overlay and duration bar were visible in this run. Speed II at 2,249 ticks showed II and 1m. The corner was clear before and after. The persistent inventory overlay, extra mining statistics and three configuration libraries need further tests. No engine files changed for this review.
 
+## Rechecking completed packs and saved trades on site 51
+
+The [local-188 Trades review](../scripts/mod_engine/reviews/trades-local-188.json) passed ten targets in 943 seconds. Seven are new to this site. The current total is **31 verified of 500**, with 464 still needed. Both registry comparisons passed for 48,339 block states. The advanced infuser repaired 120 damage on a diamond shovel, then applied Efficiency I. The level count moved from 30 to 28 and then 26. After reconnecting, the player recovered that shovel, crafted four planks, repaired a pickaxe and took 128 quartz from a single chest slot.
+
+An unemployed villager took the Oceanographer job. One click replaced a water bucket trade with an offer of two emeralds for eight kelp. The fish food trade remained. The player took both emeralds through the Trading Post. The original merchant showed one use and one XP after a second reload. Both profiles and screenshots were checked against the recorded menu and inventory changes.
+
+Use `campaign.mjs --site build/site --attempts` with the plan and output arguments to inventory completed packets. One synchronous audit shares the site hashes and the checksums already validated for feature reviews. The next audit rereads the files. Six completed packets on this distribution covered 59 distinct targets, 157 screenshots and 18 profiles. Three packs failed. No pack-level outcome assigns a verdict to any individual mod. The audit took 5.23 seconds on this host with a warm file cache. On site 50 a separate audit found 14 packets and 72 distinct targets. Its 35 verified remain separate. The 294 Node tests and the composition, world mod, WebGPU, SIMD, JVM and runtime checks passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -1,7 +1,8 @@
 // One row per locked target. A complete reviewed run is the unit of evidence.
 // No stage can be filled in using another run's partial results.
 import {assessBatch} from "./compatibility.mjs";
-import {distribution} from "./evidence.mjs";
+import {siteSnapshot} from "./evidence.mjs";
+import {attemptsForSite,includeAttempts} from "./attempts.mjs";
 import {readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -82,13 +83,15 @@ export function siteVerdict(row) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const {values:args} = parseArgs({options:{
         ...Object.fromEntries(["plans","reviews","out","live","build","site"].map(k=>[k,{type:"string"}])),
-        "verify-evidence":{type:"boolean"}
+        "verify-evidence":{type:"boolean"},attempts:{type:"boolean"}
     }});
     if (!args.out || !args.plans || (!!args.live !== !!args.build))
         throw Error("Supply --plans and --out. For a single-target sweep also supply --live and --build.");
     const {plans,live,build} = args;
     if (args.site && live) throw Error("Use a separate report for single-target screening");
-    const site=args.site ? distribution(args.site) : undefined;
+    if (args.attempts && !args.site) throw Error("--attempts needs --site for raw revalidation");
+    const sites=new Map();
+    const site=args.site ? siteSnapshot(args.site,sites).site : undefined;
     const inputs = [{plans}], runs = [];
     if (live) {
         inputs.push({plans,live,build});
@@ -105,11 +108,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         inputs.push({plans,build:review.build,reviews:review,"verify-evidence":!!site || args["verify-evidence"]});
         runs.push({source,site:review.site});
     }
-    const [planning,...reports] = assessBatch(inputs);
+    const [planning,...reports] = assessBatch(inputs,sites);
     const summary = summarize(planning,runs.map((run,i)=>({...run,report:reports[i]})));
     if (site) {
         summary.scope={site,otherReviews:records.length-selected.length,recheckedReviews:selected.length};
         for (const row of summary.results) row.verdict=siteVerdict(row);
+        if (args.attempts) {
+            const lock=JSON.parse(readFileSync(new URL("corpus-26.3.lock.json",import.meta.url)));
+            includeAttempts(summary,attemptsForSite({site,sites,lock,corpus:planning.corpus}));
+            console.log(summary.activity);
+        }
         if (!selected.length) {
             const failed=planning.results.filter(row=>row.plan==="failed").length;
             summary.distributions.push({digest:site.sha256,builds:[],verified:0,partial:0,
