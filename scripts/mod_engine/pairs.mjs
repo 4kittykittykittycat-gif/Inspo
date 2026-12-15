@@ -1,5 +1,6 @@
 import {preparePlatform} from "./menus.mjs";
 import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
+import {clientBlocks} from "./template_evidence.mjs";
 import {placementProbe} from "./travel.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
 
@@ -41,6 +42,34 @@ export function clientProperty(at,key,value,r=globalThis.__minecraftEngineSite.e
     return fields.includes(key+"="+value) && description;
 }
 
+// Each state transition needs both block IDs and their properties in the
+// same client sample. Keep the independent server answers in matching order.
+export function pairConditions(sites,block,value) {
+    return sites.map(({at,property})=>"block "+at.join(" ")+" "+block+"["+property+"="+value+"]");
+}
+
+export function pairReplies(sites,block,value,sample) {
+    const expected=pairConditions(sites,block,value);
+    return Array.isArray(sample?.conditions) && Array.isArray(sample.replies) &&
+        sample.conditions.length===expected.length && sample.replies.length===expected.length &&
+        expected.every((c,i)=>sample.conditions[i]===c && /\[CHAT\] Test passed$/.test(sample.replies[i]));
+}
+
+export async function verifyConnection({query,waitEv},sites,block,value,record) {
+    const data=sites.map(({at,property})=>({at,property}));
+    const conditions=record.conditions=pairConditions(data,block,value);
+    record.replies=await query(conditions);
+    if (!pairReplies(data,block,value,record))
+        throw new FeatureFailure("Pair did not match "+conditions.join(", "));
+    return waitEv(`(sites=>{
+        const ids=(${clientBlocks})(sites);
+        if (!ids.every(id=>id===${JSON.stringify(block)})) return false;
+        const read=${clientProperty};
+        const states=sites.map(s=>read(s.at,s.property,${value}));
+        return states.every(Boolean) && states;
+    })(${JSON.stringify(data)})`,20000,block+" on pair");
+}
+
 async function checkPair(driver,entry,index) {
     const {chat,ask,count,waitEv,press,key,sleep,shot}=driver;
     const {block,item,diagonal,toggle}=entry;
@@ -51,14 +80,8 @@ async function checkPair(driver,entry,index) {
         if (!await blockIs(site,"minecraft:air")) throw Error("Occupied position "+site.at);
         await waitForClient(site.at,"minecraft:air",waitEv);
     };
-    const verify=async (site,value)=>{
-        if(!await blockIs(site,block+"["+site.property+"="+value+"]"))
-            throw new FeatureFailure("Expected "+site.property+"="+value+" at "+site.at);
-        await waitForClient(site.at,block,waitEv);
-        return waitEv(`(${clientProperty})(${JSON.stringify(site.at)},"${site.property}",${value})`,
-            20000,block+" "+site.property+"="+value);
-    };
-    const verifyPair=async value=>[await verify(far,value),await verify(near,value)];
+    const reads=entry.reads={};
+    const verify=(phase,value,sites=entry.sites)=>verifyConnection(driver,sites,block,value,reads[phase]={});
     const remaining=()=>count("entity @s container.* "+item);
     const place=async (site,cost)=>{
         const [x,y,z]=site.at;
@@ -82,9 +105,9 @@ async function checkPair(driver,entry,index) {
     entry.before=await remaining();
     if(entry.before<2) throw Error("Missing pair stack");
     await place(far,1);
-    entry.initial=await verify(far,false);
+    [entry.initial]=await verify("initial",false,[far]);
     await place(near,2);
-    entry.joined=await verifyPair(!!diagonal);
+    entry.joined=await verify("joined",!!diagonal);
     await selectInput(driver,"minecraft:stick");
     entry.target=await aimAtShape(driver,entry.platform,near.at);
     for(const site of entry.sites)
@@ -92,11 +115,11 @@ async function checkPair(driver,entry,index) {
     await frame("joined");
     if(toggle) {
         await press("right",100);
-        entry.activated=await verifyPair(true);
+        entry.activated=await verify("activated",true);
         await frame("active");
         entry.newTarget=await aimAtShape(driver,entry.platform,near.at);
         await press("right",100);
-        entry.reset=await verifyPair(false);
+        entry.reset=await verify("reset",false);
     }
     await chat("/gamemode creative");
     try {
@@ -104,7 +127,7 @@ async function checkPair(driver,entry,index) {
         entry.removal=await aimAtShape(driver,entry.platform,near.at);
         await press("left",120);
         await missing(near);
-        entry.separated=await verify(far,false);
+        [entry.separated]=await verify("separated",false,[far]);
         await frame("separated");
         entry.last=await aimAtShape(driver,entry.platform,far.at);
         await press("left",120);

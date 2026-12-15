@@ -292,6 +292,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     armor:armor.length ? armor : undefined,
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
+    pairReads:pairs.length ? true : undefined,
     slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,recovery,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,

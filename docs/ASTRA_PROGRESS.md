@@ -1498,6 +1498,14 @@ The action audit now checks every tool scenario against its recipe destination, 
 
 [Movement 273](../scripts/mod_engine/reviews/movement-local-273.json) confirmed the binding change, all twelve server stops and both complete jumps on beta 28. The crawl request reached the server. Inventory movement advanced 5.2 blocks. The two measured peaks were 1.252 and 1.538 blocks. The same site now has six unique passes and one partial across these two reviewed packs.
 
+## December 15 — Joinery and configuration on beta 28
+
+[Joinery 272](../scripts/mod_engine/reviews/joinery-local-272.json) passed 13 of 15 target reviews. All three diagonal pairs connected, rendered and separated. The two doors changed together and reset. The four slab trials recovered both halves each. The glass and flower pot crafts matched, and six named animals kept their identities through a save and rejoin. The Graveyard and Mutant Monsters remain partial because the test covered a subset of their gameplay.
+
+[Configuration 273](../scripts/mod_engine/reviews/config-local-273.json) passed all three targets with zero shader, worker or loop failures. A fresh page retained the edited toggle and the favorite with matching 32-byte records. Following one client correction, 294 daylight units over 147 ticks agreed with the server's independent 400 over 200. Beta 28 has 21 verified and three partial targets after 24 unique reviews.
+
+For new pairs, the driver checks each transition in one client snapshot including loaded chunks, both registry IDs and the two exact properties. Each side keeps its own server condition and reply. The compact audit checks the entire sequence, placements and costs, targets, removals, images and new response records. Both prior reviews with eight archived pairs matched the state audit. The added server reply records apply to fresh trials. The same callback still refuses stale properties and an unsuccessful response on either side.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

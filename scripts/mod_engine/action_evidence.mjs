@@ -17,6 +17,7 @@ import {matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
 import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
 import {atStop,jumpPeak,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
 import {veinTrials,verifyVeinRow} from "./vein.mjs";
+import {pairLayout,pairReplies,readPairs} from "./pairs.mjs";
 import {inputSlot} from "./inventory_moves.mjs";
 import {plane,planeAgrees,readTools,toolMode} from "./area_tools.mjs";
 
@@ -526,6 +527,47 @@ function namedTrade(observe,spec,run) {
     return row;
 }
 
+function auditPair(observe,spec,out,i,recorded) {
+    const {row,need,image}=observe(i);
+    row.item=spec?.item;
+    for (const label of spec?.toggle?["joined","active","separated"]:["joined","separated"])
+        image("pair-"+i+"-"+label);
+    try {
+        const [test]=readPairs([spec]);
+        const [x,y,z]=out.platform;
+        const layout=pairLayout(out.platform,test);
+        const hit=(h,at)=>same(h?.target,at) && h.layers===true &&
+            ["UP","DOWN","NORTH","SOUTH","EAST","WEST"].includes(h.face);
+        need(same(spec,test) && ["block","item","toggle","diagonal"].every(k=>same(test[k],out[k])) &&
+            !out.error && out.removed===true,"complete pair");
+        need(out.platform.length===3 && [x,y,z].every(Number.isSafeInteger) &&
+            count(out.before) && out.before>=2 && out.sites.length===2 && layout.every((l,j)=>{
+                const s=out.sites[j];
+                return same(l.at,s.at) && same(l.position,s.position) && l.property===s.property &&
+                    s.remaining===out.before-j-1 && hit(s.floor,[s.at[0],y-1,s.at[2]]) && s.floor.face==="UP";
+            }),"positions and two placement costs");
+        need(hit(out.target,layout[1].at) && hit(out.removal,layout[1].at) && hit(out.last,layout[0].at),
+            "placement and removal targets");
+        const check=(phase,states,value,sites=layout)=>{
+            need(Array.isArray(states) && states.length===sites.length && sites.every(({property},j)=>{
+                const state=states[j],prefix="Block{"+spec.block+"}[";
+                return typeof state==="string" && state.startsWith(prefix) && state.endsWith("]") &&
+                    state.slice(prefix.length,-1).split(",").includes(property+"="+value);
+            }),phase+" properties");
+            if (recorded || out.reads) need(pairReplies(sites,spec.block,value,out.reads?.[phase]),phase+" on server");
+        };
+        check("initial",[out.initial],false,[layout[0]]);
+        check("joined",out.joined,!!spec.diagonal);
+        if (spec.toggle) {
+            need(hit(out.newTarget,layout[1].at),"reset target");
+            check("activated",out.activated,true);
+            check("reset",out.reset,false);
+        }
+        check("separated",[out.separated],false,[layout[0]]);
+    } catch { need(false,"valid pair"); }
+    return row;
+}
+
 function auditTools(observe,plan,run,recipes) {
     let specs;
     try {
@@ -631,7 +673,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","pasture","tools","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","pasture","tools","pairs","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -658,10 +700,11 @@ export function inspectActions(report,shots) {
         [namedTrade(observe,check.market,actions?.market)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
     const pasture=check.pasture || actions?.pasture ? [auditPasture(observe,check.pasture,actions?.pasture)] : [];
+    const pairs=steps(check.pairs,actions?.pairs,(spec,out,i)=>auditPair(observe,spec,out,i,check.pairReads));
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,pasture,tools,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,pasture,tools,pairs,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

@@ -35,6 +35,7 @@ export function checkIdentity(report,expected) {
             !!c.keyTrials!==!!expected.args?.includes("--key-trials") ||
             !!c.recovery!==!!expected.args?.includes("--recovery") ||
             !!c.pasture!==!!expected.args?.includes("--pasture") ||
+            !!c.pairs?.length!==!!expected.args?.includes("--pairs") ||
             !!c.stations?.length!==!!expected.args?.includes("--stations") ||
             !!c.recipes?.length!==!!expected.args?.includes("--recipes") ||
             !!c.tools?.length!==!!expected.args?.includes("--tools") ||
