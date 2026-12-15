@@ -713,7 +713,9 @@ try {
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				canopy:canopy && (()=>checkCanopy(driver,steps.canopy={})),
 				crops:crops.length && ((d=driver)=>growCrops(d,crops,steps.crops={})),
-				harvest:harvesting && (()=>harvest(driver,harvesting,steps.harvest={},waitTicking)),
+				// Keep crops and both tree canopies clear of prior pens, animals
+				// and storage. Shared save platforms end at y=280.
+				harvest:harvesting && (()=>harvest({...driver,saveFloor:300},harvesting,steps.harvest={},waitTicking)),
 				xpOrbs:xpOrbs && (()=>collectOrbs(driver,steps.xpOrbs={})),
 				vein:vein && (()=>mineVein(driver,vein,steps.vein={})),
 				movement:movement && (()=>exerciseMotion(driver,movement,steps.movement={})),

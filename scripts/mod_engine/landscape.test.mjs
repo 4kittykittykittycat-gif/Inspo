@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readLandscape,observedSpreads,clientSurface,checkLandscape} from "./landscape.mjs";
+import {readLandscape,observedSpreads,clientSurface,checkLandscape,workerFields,matchFields} from "./landscape.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
 
 const spec = {chunk:[-1,3],biome:"x:valley",blocks:["x:sprout"],spread:{"x:ruins":[28,6]}};
@@ -52,4 +52,30 @@ test("a client match outside the requested biome cannot count and each block nee
     assert.deepEqual(shots,["landscape","landscape-1"]);
     driver.ask=async()=>true;
     await checkLandscape(driver,readLandscape(spec),{});
+});
+
+
+test("landmarks require an explicitly named dimension and read-only debug syntax",()=>{
+    const dimension="sample:city",inspect={command:"sample debug",fields:{"getName()":"pack:*",isCity:"true"}};
+    assert.deepEqual(readLandscape({...spec,dimension,inspect}),{...spec,radius:1,dimension,inspect});
+    for (const bad of [{dimension:"#sample:x"},{inspect},{dimension,inspect:{}},
+        {dimension,inspect:{...inspect,command:"sample debug extra"}},
+        {dimension,inspect:{...inspect,command:"sample\ndebug"}},
+        {dimension,inspect:{...inspect,fields:{}}},
+        {dimension,inspect:{...inspect,fields:{name:"*"}}}])
+        assert.throws(()=>readLandscape({...spec,...bad}));
+});
+
+test("a client message, wrong namespace or conflicting server line cannot confirm generation",()=>{
+    const fields={"getStyle()":"example:*",isCity:"true",chunkX:"-9"};
+    const log=["3.1 [log] {W} [JVM] getStyle() = example:urban",
+        "3.2 [info] {W} [INFO] minecraft - [STDOUT]: isCity = true","3.3 [log] {W} chunkX = -9"];
+    assert.ok(matchFields(workerFields(log,fields),fields));
+    assert.ok(!matchFields(workerFields(log.slice(1),fields),fields));
+    for (const bad of ["3.1 [log] [JVM] getStyle() = example:urban",
+        "3.1 [log] {W} [CHAT] getStyle() = example:urban",
+        "3.1 [log] {W} getStyle() = example:",
+        "3.1 [log] {W} getStyle() = other:urban"])
+        assert.ok(!matchFields(workerFields([bad,...log.slice(1)],fields),fields));
+    assert.throws(()=>workerFields([...log,"3.4 [log] {W} chunkX = 3"],fields),/Conflicting/);
 });

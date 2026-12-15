@@ -1277,6 +1277,12 @@ The two doors opened and closed together. The angled fence, wall and glass conne
 
 The movement checks record the open inventory, normal and boosted jump trajectories and a low passage, with the server independently checking each stop. The 45 focused Node checks passed. These controls have no gameplay credit pending live execution. The metro diagnostic reached the custom dimension on site 59 and recorded concrete, terracotta and stone bricks. The views did not establish a complete city or the effect of its extension, so the successful driver exit has no verdict.
 
+## December 15 — Verify the generated city and isolate the farm
+
+A worker running generation code and a forest screenshot could not identify a city in local-241. The new landscape case visits the generated concrete roof at chunk (-9, -1), checks the biome and asks the server which city and style occupy that exact chunk. Matching the add-on requires an identifier in its own namespace. A style mismatch keeps independent surface observations and fails the test. The parser rejects client echoes and contradictory fields.
+
+Local-245 farm lost the middle row of wheat exactly where the earlier animal pen ended. Both client and server reported air in all three cells. Use y=300 above the save platforms for harvest trials, with the same nine-cell checks, crop ages and inventory requirements. Neither run earned new credit. All 405 mod engine tests passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

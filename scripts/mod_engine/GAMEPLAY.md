@@ -201,7 +201,7 @@ Both packs build a nine-plant plot. The client and server must agree on every gr
 
 The packs run in separate worlds. `harvest.json` expects a crouched harvest and a replacement sapling. `field.json` expects a standing harvest and an empty base. To reproduce the earlier 1.8 evidence without pose telemetry, use the plan, probe and driver from commit 75300c4.
 
-The tree test compares two six-log trunks on dirt with non-persistent leaves. It uses identical fresh axes, a normal cut and a crouched cut. The control must leave five logs and three sampled leaf positions intact. The configured harvest must agree with the expected base block, upper logs, leaf samples, axe damage and number of logs picked up. Replanting depends on a real drop. Missing drops or delayed saplings fail the assertion and require investigation. Random ticks are disabled for the fixtures and restored afterward. Only combine handlers for different interactions in one attribution run.
+The harvest platform uses y=300 so that the far wall of an earlier animal pen cannot occupy the middle row of the wheat plot. The tree test compares two six-log trunks on dirt with non-persistent leaves. It uses identical fresh axes, a normal cut and a crouched cut. The control must leave five logs and three sampled leaf positions intact. The configured harvest must agree with the expected base block, upper logs, leaf samples, axe damage and number of logs picked up. Replanting depends on a real drop. Missing drops or delayed saplings fail the assertion and require investigation. Random ticks are disabled for the fixtures and restored afterward. Only combine handlers for different interactions in one attribution run.
 
 For a crop pack whose default radius covers only one block, use `--harvest scripts/mod_engine/cases/orchard.json` with Harvest With Ease and Tree Harvester. The center must replant and yield one wheat. All seven adjacent ripe crops and the unripe control must stay unchanged. The tree trial is the same crouched cut and standing control as in `harvest.json`. The standard area cases continue to require all eight pickups.
 
@@ -323,6 +323,8 @@ Pass `--landscape FILE --world-probe build/world-probe.jar` to check a known ove
 ```
 
 World Probe 1.8 reports the actual random spread spacing and separation in the server registry. The optional `spread` map sets expectations for these pairs. The client reads only loaded columns within the given radius in chunks. Each requested block must be at the visible surface in the specified biome, with independent block and biome checks on the server. Inspect the close views. Combine with `--visit` and a template index to check actual generation under the changed settings.
+
+For a generated landmark in another dimension, include `dimension` as in `cases/city.json`. The optional `inspect` entry runs a server debug command at the measured chunk. It accepts only `<name> debug` and checks the named fields in new server output. A value like `lcmt:*` requires a complete identifier in that namespace. The city case requires the correct two chunk coordinates, a city flag, the add-on style and an independently confirmed roof. Review the overview and close views as well. A style mismatch fails the check even when a building is visible.
 
 In dimensions with a ceiling the harness looks for a view below the roof. Empty columns at the edge of an island supply no terrain evidence. When the search finds only empty columns it records a failure and continues the remaining visits.
 
