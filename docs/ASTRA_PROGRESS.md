@@ -1536,6 +1536,14 @@ The same `405cc6bb` tree now has 37 unique verified targets across 41 reviewed. 
 
 In `local-271-vein` four survival trials collected 1, 1, 5 and 1 diamonds. Every trial used one hit. Holding Y with the enchanted tool removed exactly five connected ores, cost five durability and left the detached ore alone. Releasing Y restored single-block mining. Four targets passed. Fabric Language Kotlin stays partial. Its nested standard library defined 209 client and 227 server classes and executed sequences and continuations, but its outer language adapter had no loaded classes.
 
+## December 15 — Exploration, farm and experience on beta 28
+
+After rechecking the evidence against the same staged files, the `405cc6bb` campaign has 52 verified targets and four partials among 56 reviewed. The following pack counts overlap.
+
+- All 12 passed in `local-273-exploration`. Orchard and Shrubland each returned 25 terrain samples with zero pending. Both sides agreed on a modded sprout at (24, 64, 72). The structure compass, server locator and a 152-piece plains village start agreed at (16, 400). Overview and close images showed paths, crops, the well and villagers. The backpack retained three lapis, JEI displayed bread from three wheat and both named waystones supported travel across a restart.
+- All ten passed in `local-272-farm`. One crouched cut and one ordinary cut produced one and six logs with corresponding durability costs. The wheat count rose from one to nine. Four slab trials recovered each half separately. The saved trough produced a calf and one remaining wheat. The saved bartering station exchanged one ingot for a fire charge.
+- All four passed in `local-271-experience`. Two XP and three XP combined into one five-point orb. The UUID survived reload. Collection cleared the cell, raised XP to five with progress 5/7 and produced a visible pickup notice for five XP.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

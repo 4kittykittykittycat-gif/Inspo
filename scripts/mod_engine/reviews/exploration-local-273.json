@@ -1,0 +1,313 @@
+{
+  "build": "local-273-exploration",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-273-exploration/exploration-arrived-alder.jpg": "4fcd0c24b6654febea050c602d72443abc979ee2c40559579dfead397b9b6143",
+    "build/pack-local-273-exploration/exploration-arrived-birch.jpg": "f4ca18f22a62329247786d2d890092ffc7ed3b8e79ce9a5a88daf5988010c63f",
+    "build/pack-local-273-exploration/exploration-choose-alder.jpg": "4b2a1ed8f4c1455a8d77df7a19ea9c4fd775d35cdccfc9723f7fff09d3b85047",
+    "build/pack-local-273-exploration/exploration-choose-birch.jpg": "e2b7f3c7805ba67e2c17e6aac5934b353637a0327b323bf8b1f24b2263d3a476",
+    "build/pack-local-273-exploration/exploration-create.jpg": "6bf4ee0080dbec02b4c6680822330b28d75c86fb71515d93efd718da1d7a89c4",
+    "build/pack-local-273-exploration/exploration-detail-2.jpg": "09ee32dca4f4b20a2fbf5a74a85e808cad9d60cac27b5e0257027233f1dfa502",
+    "build/pack-local-273-exploration/exploration-editor-alder.jpg": "1e6342865d4ce693cd96af092a96cf843229ab60e79ee33b8dc105edce270412",
+    "build/pack-local-273-exploration/exploration-editor-birch.jpg": "922067c6c5e8acca80f35eba28fecdd759f007100a046a310e5bd8d86ffa1e84",
+    "build/pack-local-273-exploration/exploration-interactions-methods.json": "2fc2ae81618e59e8275d0837f0c0697e4835984d2d86fd87506db844225a0b7b",
+    "build/pack-local-273-exploration/exploration-interactions.cpuprofile": "7c3b2d4e3296d15afc8b5143b630e89ed0f629cb7ea1a5455017cdb8794653ac",
+    "build/pack-local-273-exploration/exploration-inventory.jpg": "b21a49f54267122c559e783897a721c90d98c120072e7305a9687d779884fc78",
+    "build/pack-local-273-exploration/exploration-join-methods.json": "bdcd724c2bf7511c9f4246c1876650ac0249634ab0d11e1579146ae01f4e7963",
+    "build/pack-local-273-exploration/exploration-join.cpuprofile": "2d0f41a34b932ae2400cea0edd416cd3c295fc6307ccd7c057dabc662b5db9a3",
+    "build/pack-local-273-exploration/exploration-menu-1-open.jpg": "7bbf04b64e920de690a1c1ecee44753d7883a672b9966b774024a61d9fe98438",
+    "build/pack-local-273-exploration/exploration-menu-1-result.jpg": "89ce69027eb4afc16acac054115677312906eb1093cc48a3b3c49ae0ee864c23",
+    "build/pack-local-273-exploration/exploration-menu-1-step-1.jpg": "f8529ba954adaf6eb0a8dba4c110fad693e14c6ca4864abb75131e67f70dbcbc",
+    "build/pack-local-273-exploration/exploration-menu-1-step-2.jpg": "fc67e366b4e59cba03e8bbd7256605e6b4744b8e4e2f40106f2007325a3c843a",
+    "build/pack-local-273-exploration/exploration-menu-1-step-3.jpg": "7aacb125487e90ce99150a2a2f5dffffdb00b1fb9c252db5f63e4d92e74562ec",
+    "build/pack-local-273-exploration/exploration-menu-1-step-4.jpg": "119978967ffd4bf1bd54aef4e522c3e515c5cf257ec2177cf1f78737914661a3",
+    "build/pack-local-273-exploration/exploration-menu-1-step-5.jpg": "f0c0ffc474e7326129f3b4af1333729fa06da27738de7984aae1404af574b695",
+    "build/pack-local-273-exploration/exploration-menu-1-step-6.jpg": "bb553d48c0e9c794c183a200cf819b512f6c836f69ca1e51ae02766342e69bb3",
+    "build/pack-local-273-exploration/exploration-menu-2-open.jpg": "b64f69ee0a2d547e9cbab5973c989a36d4ecd7e316bc0c9db18dfbd548a74050",
+    "build/pack-local-273-exploration/exploration-menu-2-result.jpg": "b38620a905d7f26df8864860c6a7e9bb35c59a620b78545070c62e5ceccb624a",
+    "build/pack-local-273-exploration/exploration-menu-2-step-1.jpg": "4e40f61e507874eb2d3f0bb39182753fe1b27f3b8b04222260293ad0c12ee0f0",
+    "build/pack-local-273-exploration/exploration-menu-2-step-2.jpg": "da18977515b054bcda9234dde122de35eea5fcc021dfb39f89c7d07f9a422150",
+    "build/pack-local-273-exploration/exploration-menu-2-step-3.jpg": "a0128ac43ecd6a0b4de2b0af0d293b7d9f2f50e9f77d3ae03cef7d534a9bacba",
+    "build/pack-local-273-exploration/exploration-menu-2-step-4.jpg": "a0128ac43ecd6a0b4de2b0af0d293b7d9f2f50e9f77d3ae03cef7d534a9bacba",
+    "build/pack-local-273-exploration/exploration-menu-2-step-5.jpg": "764cff35b45efd87086d37c9c79c739dea67d7ca355b7d2d2049bc5abb0630eb",
+    "build/pack-local-273-exploration/exploration-menu-2-step-6.jpg": "e6c1ea98dd79e304fcb78e68d51f37fe2bb4810ceac2cff41e8a51187c11e425",
+    "build/pack-local-273-exploration/exploration-menu-3-hover.jpg": "03ed54b53b293d078e579a197e1eda233bf28884a0f1224e77eb8e0361f42a93",
+    "build/pack-local-273-exploration/exploration-menu-3-open.jpg": "5a92f0f0bb136ebdee4b17d6b35e114f3dbf37822a50d85c1f14f088a24bc409",
+    "build/pack-local-273-exploration/exploration-menu-4-deposited.jpg": "12a521c0c860806d62135d777ddc8c8dbae5999ebe648e93130b30cb44bac218",
+    "build/pack-local-273-exploration/exploration-menu-4-open.jpg": "44e39874c0369f6f7d5d2d3c85a4c5f9c4d5e2e0087f493fbcebe0790926f0f3",
+    "build/pack-local-273-exploration/exploration-menu-4-reopened.jpg": "c1a17793b342a633acbb7be8c55b842998a21b8aad91c3959d069d9d8bd87402",
+    "build/pack-local-273-exploration/exploration-menu-4-withdrawn.jpg": "7cd25facd0af3e485562a717a2aabc2a5642bda88192a609bc5b59ef7a79bed8",
+    "build/pack-local-273-exploration/exploration-named-alder.jpg": "634ddeee2347820a72fc01bbe5aaa8f537a470542e1247baa407f58db21f3e0b",
+    "build/pack-local-273-exploration/exploration-named-birch.jpg": "7bbf98e48b2a6c482d51b2fe5b9f26f6f40955c2710226245cbc9487d8b3089f",
+    "build/pack-local-273-exploration/exploration-pause.jpg": "a5c62a00b5bdee106ae2374ce99ebd03e11e0f17ede92736a64dea23c2922f64",
+    "build/pack-local-273-exploration/exploration-placed-alder.jpg": "004c470b7afb17bf285aa17058ce664cd64b45b92bc79a73a02471c8a05396e4",
+    "build/pack-local-273-exploration/exploration-placed-birch.jpg": "ba22f33fdaa31d30cf1b98e11b3b5ea5d91192719ef624ecfa44c83b9e99013b",
+    "build/pack-local-273-exploration/exploration-reopened.jpg": "0125d5b3ad802ef381c7357755b021f40b1fe0807de0eb30a6f1ea0ae08aa135",
+    "build/pack-local-273-exploration/exploration-saved.jpg": "b1007bd77a25108c3238452045a80e945f2c11b6337b2d6966a77420272c40a3",
+    "build/pack-local-273-exploration/exploration-title.jpg": "2f8369674f77fe759c87014e36b421da56ece6fcdd96a1af6fd67a6b9c7432ef",
+    "build/pack-local-273-exploration/exploration-visit-1.jpg": "c3a9b7b1c61425d9a6b0b4116f152ef6441cc10974cf764da01147f6f1ab8a26",
+    "build/pack-local-273-exploration/exploration-visit-2.jpg": "26ea272301d0644710387230d27c5cad151f80ae0ddb2a6d76cb9527bae26431",
+    "build/pack-local-273-exploration/exploration-world-list.jpg": "b3135d111b4865815e1f75f5119aa5dc8b58a1d48de90aa5f359410ad9bda7ff",
+    "build/pack-local-273-exploration/exploration-world.jpg": "039dd0a279c51ab8014c7a2ecb23d40d45b8d2e13e9e134ca9c9d216dda0cef6",
+    "build/pack-local-273-exploration/exploration.json": "fb9896275cb56e3e78b9392f0e856ea65f9034923f33b6976455251a841e72e3",
+    "build/pack-local-273-exploration/exploration.log": "0d11ebfb42cb2639996a9eb492407ab9e8147b061e03946151f09d80eada91b2"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-273-exploration",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [
+      {
+        "kind": "biome",
+        "query": "biomesoplenty:orchard"
+      },
+      {
+        "kind": "structure",
+        "query": "minecraft:village_plains",
+        "origin": [
+          16,
+          400
+        ]
+      }
+    ],
+    "recipes": [],
+    "experimentalWorld": true,
+    "menus": "cc173264d54a63a0c1a6abfd62a462a758b2a39184a346b84f9c426ae43cc733",
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "route": {
+      "item": "waystones:andesite_waystone",
+      "edit": "WaystoneEditScreen",
+      "select": "WaystoneSelectionScreen",
+      "save": "Save",
+      "names": [
+        "alder",
+        "birch"
+      ]
+    },
+    "templates": {
+      "archives": {
+        "26.3.jar": "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+      },
+      "sha256": "09353f37ca1eec312fff8681048319a7737cb426406c1cb78a32427ee63c7c56",
+      "size": 1511
+    }
+  },
+  "targets": {
+    "jei": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "Pressing R on bread opened the crafting recipe with three wheat in a row producing one bread. The ingredient panel also rendered beside the backpack menu. All three connections indexed 2,607 ingredients.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "mezz/jei/gui/recipes/RecipesGui.show",
+        "mezz/jei/gui/recipes/RecipesGui.open"
+      ]
+    },
+    "natures-compass": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The Orchard search reduced 136 biomes to one. The HUD and compass data gave (16, 75). After travel the server located Orchard at (32, 75). The client and server confirmed a sprout at (24, 64, 72) in the generated Orchard.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/chaosthedude/naturescompass/gui/NaturesCompassScreen.extractRenderState"
+      ]
+    },
+    "travelersbackpack": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "Deposited three lapis into the backpack and closed it. The server reported zero loose lapis in the player inventory before and after reload. The backpack still showed three. Withdrawing restored all three while the control count and number of backpacks stayed at one.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/tiviacz/travelersbackpack/client/screens/BackpackScreen.extractRenderState",
+        "com/tiviacz/travelersbackpack/client/screens/BackpackScreen.mouseClicked"
+      ]
+    },
+    "waystones": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The player placed and named alder and birch in survival. The two selection screens showed the other endpoint 16 blocks away. Travel settled at X 16.5 and X 32.5 with the same Z 75.5 and Y 220. The return trip worked after disconnect and rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/blay09/mods/waystones/client/gui/screen/WaystoneEditScreen.extractContents",
+        "net/blay09/mods/waystones/client/gui/screen/WaystoneSelectionScreenBase.init"
+      ]
+    },
+    "biomes-o-plenty": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The game resolved the biome entrypoints and generated Orchard and Shrubland in the same world. The client returned all 25 terrain samples for each visit with zero pending. The server and client agreed on the Orchard sprout at (24, 64, 72). Trees, grass, flowers and animals rendered there. The plains village rendered in Shrubland.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "biomesoplenty/init/ModCreativeTab.lambda$registerCreativeTabs$1"
+      ]
+    },
+    "glitchcore": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The biome pack's entrypoint and compostable callback ran through the event path. The dependent Orchard and Shrubland generated, both compass searches resolved, and the Orchard surface still matched after two rejoins.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "glitchcore/event/EventManager.fire",
+        "glitchcore/fabric/handlers/CompostableHandler.lambda$init$1"
+      ],
+      "interactionMethods": [
+        "glitchcore/event/EventManager.fire",
+        "glitchcore/fabric/handlers/CompostableHandler.lambda$init$1"
+      ]
+    },
+    "terrablender": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The client and server each registered three Overworld and two Nether regions for the biome pack. Biome initialization ran on three connections. Orchard and Shrubland chunks were delivered to the client and the two visits returned complete terrain grids.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "mezzconfig": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The client configuration handler and schema applied the remote settings during play. The recipe screen presented the three-wheat recipe and JEI rebuilt its ingredient index after both rejoins.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "net/mezzdev/config/server/ServerConfigClientConnection.handleSyncChunk",
+        "net/mezzdev/config/schema/ConfigSchema$ServerSynchronization.applyRemoteSnapshot"
+      ]
+    },
+    "balm": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "Balm decoded the synchronized settings during play. The dependent waystone menus received both named endpoints and supported travel in both directions across the save boundary.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "net/blay09/mods/balm/network/protocol/common/custom/internal/ClientboundConfigPacket.decode",
+        "net/blay09/mods/balm/network/protocol/common/custom/internal/ClientboundConfigPacket.handle"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The server sent a config_file packet on all three connections. The client received and applied the synchronized settings. Backpack deposits and withdrawals worked on opposite sides of a save.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "The synchronization handler applied registry mappings. Entry and final checks matched hashes for 52,252 block states, 2,287 items, 1,869 blocks and 190 entity types. The backpack and both waystone destinations remained usable through rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply"
+      ],
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1",
+        "fabric-menu-api-v1"
+      ]
+    },
+    "explorers-compass": {
+      "evidence": "build/pack-local-273-exploration/exploration.json",
+      "observation": "Searching 52 structures for Village Plains left one result. The compass HUD and stack reported (16, 400). The server found the same village start with 152 pieces. The client showed paths, crops, a well, houses and villagers in two clear views of the site.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/chaosthedude/explorerscompass/gui/ExplorersCompassScreen.extractRenderState",
+        "com/chaosthedude/explorerscompass/util/ExplorersCompassAngle.get",
+        "com/chaosthedude/explorerscompass/gui/StructureSearchList.extractWidgetRenderState",
+        "com/chaosthedude/explorerscompass/util/ExplorersCompassAngleState.calculate"
+      ]
+    }
+  }
+}
