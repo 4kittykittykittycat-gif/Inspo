@@ -24,7 +24,7 @@ export function readEntities(data) {
 
 // This observation runs in Chromium. Use the live render list and registry,
 // without spawning, ticking or moving any entity in the runtime.
-export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false,component,readHead=false) {
+export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false,component,readHead=false,hanging=false) {
     const mc="net/minecraft/client/Minecraft", entity="net/minecraft/world/entity/";
     const render="net/minecraft/client/renderer/entity/";
     const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
@@ -36,7 +36,7 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
     const found=[];
     while (it(iterator,"hasNext","()Z")) {
         const mob=it(iterator,"next","()Ljava/lang/Object;");
-        if (!r.isInstanceOf(mob,entity+"LivingEntity")) continue;
+        if (!r.isInstanceOf(mob,entity+(hanging?"decoration/HangingEntity":"LivingEntity"))) continue;
         const pos=["getX","getY","getZ"].map(n=>call(mob,n,"()D"));
         // Pens have four clear blocks above the floor. A flying mob's
         // feet can be more than 2.5 blocks above the reference point.
@@ -46,7 +46,8 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
         if (String(call(key,"toString","()Ljava/lang/String;"))!==id) continue;
         const dispatcher=call(client,"getEntityRenderDispatcher","()L"+render+"EntityRenderDispatcher;");
         const renderer=call(dispatcher,"getRenderer","(L"+entity+"Entity;)L"+render+"EntityRenderer;",[mob]);
-        const walk=r.getField(mob,entity+"LivingEntity","walkAnimation","L"+entity+"WalkAnimationState;");
+        const walk=!hanging && r.getField(mob,entity+"LivingEntity","walkAnimation","L"+entity+"WalkAnimationState;");
+        const box=hanging && call(mob,"getBoundingBox","()Lnet/minecraft/world/phys/AABB;");
         const text=call(mob,"getCustomName","()Lnet/minecraft/network/chat/Component;");
         const name=text && String(r.invokeInterface(text,"net/minecraft/network/chat/Component","getString","()Ljava/lang/String;",[]));
         const hit=r.getField(client,mc,"hitResult","Lnet/minecraft/world/phys/HitResult;");
@@ -81,8 +82,10 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
             ...(readHead?{head}:{}),
             ...(component?{variant}:{}),
             ...(group ? {baby:!!call(mob,"isBaby","()Z")} : {}),
-            ticks:r.getField(mob,entity+"Entity","tickCount","I"),walk:call(walk,"position","()F"),
-            health:call(mob,"getHealth","()F"),invisible:!!call(mob,"isInvisible","()Z"),
+            ticks:r.getField(mob,entity+"Entity","tickCount","I"),
+            ...(hanging?{size:["X","Y","Z"].map(axis=>call(box,"get"+axis+"size","()D"))}:
+                {walk:call(walk,"position","()F"),health:call(mob,"getHealth","()F")}),
+            invisible:!!call(mob,"isInvisible","()Z"),
             alive:!!call(mob,"isAlive","()Z"),name,entity:r._getClassName(mob),
             renderer:renderer && r._getClassName(renderer),
             targeted:!!target && uuid===String(call(target,"getStringUUID","()Ljava/lang/String;"))});

@@ -709,6 +709,18 @@ Use `--superflat --world-probe build/world-probe-1.15.jar --habitat scripts/mod_
 
 The next two eggs use the same floor block. Both clicks must consume a single egg. The blocked species must be absent immediately and after at least 20 more client ticks of the same resident. The positive control must spawn. Server counts and UUID lookups, the client render list and a full world reload must agree on exactly one adult, one offspring and one control. Review all captures and the event evidence before claiming a mod. A missing entity alone gives no credit.
 
+### Paintings
+
+Run `--superflat --gallery scripts/mod_engine/cases/gallery.json` with the painting archive and Fabric API. The driver prepares a wall and supplies a variant stack for each size. In survival it checks the held component, targets the support, right-clicks and requires the item to be consumed. The targeted painting must match the expected position, dimensions and registry holder. The server confirms the saved variant for the same UUID. Save once, reopen, recheck all three identities, then break each with an empty hand and count the recovered items.
+
+Alongside the action audit and human review, use Pillow to check every mounted and restored painting against the texture in the locked archive.
+
+```sh
+python3 scripts/mod_engine/probe/gallery_textures.py build/pack-local-279-gallery/gallery.json macaws-paintings
+```
+
+The comparison reads the original JPEG captures at a fixed 70-degree vertical field of view with the HUD hidden. For every texel it averages a 3×3 patch at the projected center. Each frame must have contrast and reach 0.92 centered RGB correlation. The output binds the report, JAR, source textures and captures by SHA-256. Keep it with the local evidence. This checks the three selected variants at this camera angle only.
+
 ### Shaping blocks with a crafted tool
 
 Use `--superflat --recipes scripts/mod_engine/cases/shaping-tool.json --shaping scripts/mod_engine/cases/shaping.json`. Supply the tool through the ordinary recipe grid. The shaping case specifies a screen name, its dimensions, a stored item component and menu choices in GUI coordinates. Each choice needs its own expected block ID.
@@ -877,7 +889,7 @@ For an expected omission, include a positive `fields.id` assertion and list top-
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, signals, handling, stations, item uses, canopy, crops, harvesting, habitat, pasture, workshop, recovery, experience orbs, vein mining, movement, keyboard trials, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, shaping, area tools, armor, display, pairs, slabs, portal, signals, handling, stations, market, item uses, canopy, crops, harvesting, gallery, habitat, pasture, workshop, recovery, experience orbs, vein mining, movement, keyboard trials, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

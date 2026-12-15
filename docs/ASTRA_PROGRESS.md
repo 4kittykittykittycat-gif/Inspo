@@ -1646,6 +1646,10 @@ Local-275-athletics exposed a conflict between the requested crawl key and the w
 
 A new movement case climbs a fixed ladder twice and compares the slide with a level and a downward gaze. It records every client tick, checks the direction, position, acceleration and landing and queries the server at the top and bottom in survival. The 29 input and movement checks passed. The combined retry still needs gameplay evidence.
 
+## December 15 — Painting evidence
+
+Added a three-size survival trial with one shared save cycle. It checks entity geometry, registry variants, UUID-bound server data and recovered items. The optional offline checker loads the exact locked JAR, matches its SHA-256 to the recorded archive and samples the original canvas frames at fixed texel centers. The selected 16×16, 48×16 and 48×48 textures decoded locally. Negative controls reject mirrored, blank and mismatched samples and altered inputs. Gameplay remains uncredited until recorded and reviewed. Changes are confined to the harness and documentation.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

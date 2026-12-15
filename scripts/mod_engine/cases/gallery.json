@@ -1,0 +1,17 @@
+[
+  {
+    "variant": "mcwpaintings:tropical_fish",
+    "width": 1,
+    "height": 1
+  },
+  {
+    "variant": "mcwpaintings:taiga_medium",
+    "width": 3,
+    "height": 1
+  },
+  {
+    "variant": "mcwpaintings:wither_rose",
+    "width": 3,
+    "height": 3
+  }
+]
