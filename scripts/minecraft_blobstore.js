@@ -123,7 +123,6 @@
 
   function idbBackendMulti(idb, dbName, storeName) {
     var withDb = cachedDb(idb, dbName, storeName);
-    var pendingGets = null;
     var pendingPuts = null;
 
     function openRwTx(db) {
@@ -132,36 +131,6 @@
       } catch (e) {
         return db.transaction(storeName, "readwrite");
       }
-    }
-
-    function flushGets() {
-      var batch = pendingGets;
-      pendingGets = null;
-      if (!batch || !batch.length) { return; }
-      withDb(function (db) {
-        var tx = db.transaction(storeName, "readonly");
-        var os = tx.objectStore(storeName);
-        for (var i = 0; i < batch.length; i++) {
-          (function (item) {
-            var r = os.get(item.key);
-            r.onsuccess = function () {
-              try {
-                var val = unwrapBytes(r.result);
-                if (val && typeof val.then === "function") {
-                  val.then(item.resolve, item.reject);
-                } else {
-                  item.resolve(val);
-                }
-              } catch (err) {
-                item.reject(err);
-              }
-            };
-            r.onerror = function () { item.reject(r.error); };
-          })(batch[i]);
-        }
-      }).catch(function (err) {
-        for (var j = 0; j < batch.length; j++) { batch[j].reject(err); }
-      });
     }
 
     function flushPuts() {
@@ -234,12 +203,9 @@
     return {
       _hintKey: dbName ? (dbName + ".shards_v1") : null,
       get: function (key) {
-        return new Promise(function (resolve, reject) {
-          if (!pendingGets) {
-            pendingGets = [];
-            Promise.resolve().then(flushGets);
-          }
-          pendingGets.push({ key: key, resolve: resolve, reject: reject });
+        return withDb(function (db) {
+          var tx = db.transaction(storeName, "readonly");
+          return req(tx.objectStore(storeName).get(key)).then(unwrapBytes);
         });
       },
       put: function (key, bytes) {

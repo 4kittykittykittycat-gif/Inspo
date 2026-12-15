@@ -3984,44 +3984,78 @@ final class WebLodMesher {
 				return;
 			}
 
+			com.mojang.renderpearl.api.device.DeviceInfo devInfo = device.getDeviceInfo();
+			boolean useArena = devInfo != null
+				&& devInfo.limits().maxDrawIndirectDrawCount() > 0
+				&& devInfo.features().nonZeroFirstInstance()
+				&& !devInfo.hintsAndWorkarounds().multiDrawIndirectHasKnownIssues();
+
 			CommandEncoder encoder = null;
 
 			if (oQuads > 0 && oCount > 0) {
 				ByteBuffer data = mesher.packIntsToScratch(oInts, oCount);
 				int byteLen = oCount * 4;
-				LodVertexArena.Slab existingSlab = this.opaqueSlab;
-				if (existingSlab != null && !existingSlab.isClosed()
-					&& oQuads <= this.opaqueQuadCap
-					&& (this.opaqueQuadCap <= 64 || oQuads >= (this.opaqueQuadCap >>> 2))) {
-					long byteOff = (long) this.opaqueQuadOffset * QUAD_BYTES;
-					GpuBufferSlice slice = (this.opaqueSlice != null && this.opaqueSlice.offset() == byteOff && this.opaqueSlice.length() == byteLen)
-						? this.opaqueSlice
-						: existingSlab.buffer.slice(byteOff, byteLen);
-					if (encoder == null) {
-						encoder = device.createCommandEncoder();
+				if (useArena) {
+					LodVertexArena.Slab existingSlab = this.opaqueSlab;
+					if (existingSlab != null && !existingSlab.isClosed()
+						&& oQuads <= this.opaqueQuadCap
+						&& (this.opaqueQuadCap <= 64 || oQuads >= (this.opaqueQuadCap >>> 2))) {
+						long byteOff = (long) this.opaqueQuadOffset * QUAD_BYTES;
+						GpuBufferSlice slice = (this.opaqueSlice != null && this.opaqueSlice.offset() == byteOff && this.opaqueSlice.length() == byteLen)
+							? this.opaqueSlice
+							: existingSlab.buffer.slice(byteOff, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.opaqueSlice = slice;
+					} else {
+						releaseOpaqueBuffer();
+						LodVertexArena arena = mesher.opaqueArena();
+						int allocQuads = oQuads <= arena.defaultSlabQuads
+							? Math.min(arena.defaultSlabQuads, oQuads + Math.min(256, oQuads >>> 2))
+							: oQuads;
+						LodVertexArena.Slab slab = arena.alloc(device, allocQuads, mesher.arenaOutStartQuad);
+						int startQuad = mesher.arenaOutStartQuad[0];
+						long byteOff = (long) startQuad * QUAD_BYTES;
+						GpuBufferSlice slice = slab.buffer.slice(byteOff, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.opaqueSlab = slab;
+						this.opaqueQuadOffset = startQuad;
+						this.opaqueQuadCap = allocQuads;
+						this.opaqueBaseVertex = startQuad * 4;
+						this.opaqueBuffer = slab.buffer;
+						this.opaqueSlice = slice;
 					}
-					encoder.writeToBuffer(slice, data);
-					this.opaqueSlice = slice;
 				} else {
-					releaseOpaqueBuffer();
-					LodVertexArena arena = mesher.opaqueArena();
-					int allocQuads = oQuads <= arena.defaultSlabQuads
-						? Math.min(arena.defaultSlabQuads, oQuads + Math.min(256, oQuads >>> 2))
-						: oQuads;
-					LodVertexArena.Slab slab = arena.alloc(device, allocQuads, mesher.arenaOutStartQuad);
-					int startQuad = mesher.arenaOutStartQuad[0];
-					long byteOff = (long) startQuad * QUAD_BYTES;
-					GpuBufferSlice slice = slab.buffer.slice(byteOff, byteLen);
-					if (encoder == null) {
-						encoder = device.createCommandEncoder();
+					GpuBuffer existing = this.opaqueSlab == null ? this.opaqueBuffer : null;
+					if (existing != null && !existing.isClosed()
+						&& byteLen <= existing.size()
+						&& (existing.size() <= 4096L || byteLen >= (existing.size() >>> 2))) {
+						GpuBufferSlice slice = (this.opaqueSlice != null && this.opaqueSlice.length() == byteLen)
+							? this.opaqueSlice
+							: existing.slice(0L, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.opaqueSlice = slice;
+					} else {
+						releaseOpaqueBuffer();
+						long capBytes = Math.max(4096L, (((long) byteLen + ((long) byteLen >>> 1)) + 3L) & ~3L);
+						GpuBuffer buf = device.createBuffer(LABEL_LOD_SOLID, GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, capBytes);
+						GpuBufferSlice slice = buf.slice(0L, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.opaqueBaseVertex = 0;
+						this.opaqueBuffer = buf;
+						this.opaqueSlice = slice;
 					}
-					encoder.writeToBuffer(slice, data);
-					this.opaqueSlab = slab;
-					this.opaqueQuadOffset = startQuad;
-					this.opaqueQuadCap = allocQuads;
-					this.opaqueBaseVertex = startQuad * 4;
-					this.opaqueBuffer = slab.buffer;
-					this.opaqueSlice = slice;
 				}
 				this.opaqueQuads = oQuads;
 				this.opaqueIndexCount = oQuads * 6;
@@ -4034,39 +4068,67 @@ final class WebLodMesher {
 			if (wQuads > 0 && wCount > 0) {
 				ByteBuffer data = mesher.packIntsToScratch(wInts, wCount);
 				int byteLen = wCount * 4;
-				LodVertexArena.Slab existingSlab = this.waterSlab;
-				if (existingSlab != null && !existingSlab.isClosed()
-					&& wQuads <= this.waterQuadCap
-					&& (this.waterQuadCap <= 64 || wQuads >= (this.waterQuadCap >>> 2))) {
-					long byteOff = (long) this.waterQuadOffset * QUAD_BYTES;
-					GpuBufferSlice slice = (this.waterSlice != null && this.waterSlice.offset() == byteOff && this.waterSlice.length() == byteLen)
-						? this.waterSlice
-						: existingSlab.buffer.slice(byteOff, byteLen);
-					if (encoder == null) {
-						encoder = device.createCommandEncoder();
+				if (useArena) {
+					LodVertexArena.Slab existingSlab = this.waterSlab;
+					if (existingSlab != null && !existingSlab.isClosed()
+						&& wQuads <= this.waterQuadCap
+						&& (this.waterQuadCap <= 64 || wQuads >= (this.waterQuadCap >>> 2))) {
+						long byteOff = (long) this.waterQuadOffset * QUAD_BYTES;
+						GpuBufferSlice slice = (this.waterSlice != null && this.waterSlice.offset() == byteOff && this.waterSlice.length() == byteLen)
+							? this.waterSlice
+							: existingSlab.buffer.slice(byteOff, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.waterSlice = slice;
+					} else {
+						releaseWaterBuffer();
+						LodVertexArena arena = mesher.waterArena();
+						int allocQuads = wQuads <= arena.defaultSlabQuads
+							? Math.min(arena.defaultSlabQuads, wQuads + Math.min(128, wQuads >>> 2))
+							: wQuads;
+						LodVertexArena.Slab slab = arena.alloc(device, allocQuads, mesher.arenaOutStartQuad);
+						int startQuad = mesher.arenaOutStartQuad[0];
+						long byteOff = (long) startQuad * QUAD_BYTES;
+						GpuBufferSlice slice = slab.buffer.slice(byteOff, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.waterSlab = slab;
+						this.waterQuadOffset = startQuad;
+						this.waterQuadCap = allocQuads;
+						this.waterBaseVertex = startQuad * 4;
+						this.waterBuffer = slab.buffer;
+						this.waterSlice = slice;
 					}
-					encoder.writeToBuffer(slice, data);
-					this.waterSlice = slice;
 				} else {
-					releaseWaterBuffer();
-					LodVertexArena arena = mesher.waterArena();
-					int allocQuads = wQuads <= arena.defaultSlabQuads
-						? Math.min(arena.defaultSlabQuads, wQuads + Math.min(128, wQuads >>> 2))
-						: wQuads;
-					LodVertexArena.Slab slab = arena.alloc(device, allocQuads, mesher.arenaOutStartQuad);
-					int startQuad = mesher.arenaOutStartQuad[0];
-					long byteOff = (long) startQuad * QUAD_BYTES;
-					GpuBufferSlice slice = slab.buffer.slice(byteOff, byteLen);
-					if (encoder == null) {
-						encoder = device.createCommandEncoder();
+					GpuBuffer existing = this.waterSlab == null ? this.waterBuffer : null;
+					if (existing != null && !existing.isClosed()
+						&& byteLen <= existing.size()
+						&& (existing.size() <= 4096L || byteLen >= (existing.size() >>> 2))) {
+						GpuBufferSlice slice = (this.waterSlice != null && this.waterSlice.length() == byteLen)
+							? this.waterSlice
+							: existing.slice(0L, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.waterSlice = slice;
+					} else {
+						releaseWaterBuffer();
+						long capBytes = Math.max(4096L, (((long) byteLen + ((long) byteLen >>> 1)) + 3L) & ~3L);
+						GpuBuffer buf = device.createBuffer(LABEL_LOD_WATER, GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, capBytes);
+						GpuBufferSlice slice = buf.slice(0L, byteLen);
+						if (encoder == null) {
+							encoder = device.createCommandEncoder();
+						}
+						encoder.writeToBuffer(slice, data);
+						this.waterBaseVertex = 0;
+						this.waterBuffer = buf;
+						this.waterSlice = slice;
 					}
-					encoder.writeToBuffer(slice, data);
-					this.waterSlab = slab;
-					this.waterQuadOffset = startQuad;
-					this.waterQuadCap = allocQuads;
-					this.waterBaseVertex = startQuad * 4;
-					this.waterBuffer = slab.buffer;
-					this.waterSlice = slice;
 				}
 				this.waterQuads = wQuads;
 				this.waterIndexCount = wQuads * 6;

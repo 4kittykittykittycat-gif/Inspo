@@ -4963,8 +4963,8 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		if (fbo == 0) {
 			return 0;
 		}
-		GlStateManager._glBindFramebuffer(DRAW_FRAMEBUFFER, fbo);
-		GlApi.glFramebufferTexture2D(DRAW_FRAMEBUFFER, COLOR_ATTACHMENT0, TEXTURE_2D, tex, 0);
+		GlStateManager._glBindFramebuffer(36160, fbo);
+		GlApi.glFramebufferTexture2D(36160, COLOR_ATTACHMENT0, TEXTURE_2D, tex, 0);
 		GlApi.glReadBuffer(COLOR_ATTACHMENT0);
 		GlApi.glDrawBuffers(DRAW_BUF_0);
 		int idx = this.blitFboCount++;

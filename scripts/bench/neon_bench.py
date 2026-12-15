@@ -1276,6 +1276,9 @@ def run_app_benchmark(args: argparse.Namespace) -> dict:
                         page.on("pageerror", lambda e: page_errors.append(str(e)))
                         page.add_init_script("""
                         (() => {
+                          if (typeof Element !== 'undefined' && Element.prototype) {
+                            Element.prototype.requestPointerLock = function () { return Promise.resolve(); };
+                          }
                           window.__neonFrames = [];
                           window.__neonFrameRecording = false;
                           let lastT = 0;

@@ -1372,7 +1372,8 @@ public final class GlApi {
 			markNonUtb(buffer);
 		}
 		if (index >= 0 && index < UBO_SLOTS) {
-			if (bindFilter && uboBuf[index] == buffer && uboOff[index] == 0 && uboLen[index] == -1) {
+			if (bindFilter && uboBuf[index] == buffer && uboOff[index] == 0 && uboLen[index] == -1
+				&& targetBoundBuffer[SLOT_UNIFORM_BUFFER] == buffer) {
 				churnBindSkipped++;
 				return;
 			}
@@ -1800,7 +1801,7 @@ public final class GlApi {
 			if (len > 0) {
 				long baseAddr = m.fakeAddr != 0L && org.lwjgl.system.MemoryUtil.LINEAR
 					? m.fakeAddr
-					: org.lwjgl.system.MemoryUtil.memLinearAddress(m.shadow);
+					: org.lwjgl.system.MemoryUtil.memLinearBase(m.shadow);
 				if (baseAddr >= 0L) {
 					churnViewUploads++;
 					jsBufferSubDataLinear(gl, target, (int) (m.offset + offset), (int) (baseAddr + offset), len);

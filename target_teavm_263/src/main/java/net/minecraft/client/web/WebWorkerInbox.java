@@ -13,11 +13,6 @@ public final class WebWorkerInbox {
 		void message(String channel, byte[] data, int offset, int length);
 	}
 
-	@FunctionalInterface
-	public interface PacedSliceSink {
-		boolean message(String channel, byte[] data, int offset, int length);
-	}
-
 	private static final long STARVE_LOG_MS = 250L;
 	private static final long LOG_EVERY_MS = 1000L;
 	private static final int INITIAL_CAPACITY = 64;
@@ -203,44 +198,6 @@ public final class WebWorkerInbox {
 			}
 			drained++;
 			sink.message(ch, data, off, len);
-		}
-		recordDwell(worst, worstChannel, drained, now);
-		return drained;
-	}
-
-	public int drainSlicesPaced(final PacedSliceSink sink, final long budgetNanos) {
-		int limit = this.count;
-		if (limit == 0) {
-			return 0;
-		}
-		long now = now();
-		long worst = 0L;
-		String worstChannel = null;
-		long start = budgetNanos > 0L ? System.nanoTime() : 0L;
-		int drained = 0;
-		for (int i = 0; i < limit && this.count > 0; i++) {
-			if (budgetNanos > 0L && i > 0 && System.nanoTime() - start > budgetNanos) {
-				break;
-			}
-			int idx = this.head;
-			String ch = this.channels[idx];
-			byte[] data = this.payloads[idx];
-			int off = this.offsets[idx];
-			int len = this.lengths[idx];
-			long arr = this.arrivals[idx];
-			this.channels[idx] = null;
-			this.payloads[idx] = null;
-			this.head = (idx + 1) & (this.channels.length - 1);
-			this.count--;
-			long dwell = now - arr;
-			if (dwell > worst) {
-				worst = dwell;
-				worstChannel = ch;
-			}
-			drained++;
-			if (!sink.message(ch, data, off, len)) {
-				break;
-			}
 		}
 		recordDwell(worst, worstChannel, drained, now);
 		return drained;

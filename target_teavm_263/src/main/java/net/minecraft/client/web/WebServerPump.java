@@ -285,14 +285,7 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 			return cap;
 		}
 		long nanos = current.getNextTickTime() - Util.getNanos();
-		if (nanos <= 100_000L) {
-			return 0;
-		}
-		int ms = (int)(nanos / 1_000_000L);
-		if (ms <= 0) {
-			return Math.min(cap, 1);
-		}
-		return Math.min(cap, ms);
+		return nanos <= 0L ? 0 : (int)Math.min(cap, nanos / 1_000_000L);
 	}
 
 	public static void pumpIfRunning() {

@@ -111,18 +111,38 @@
 | **Offline Cold** (empty profile) | 4,534.6 ms | 7,538.7 ms | 354.7 MB | `[]` (0 errors) |
 | **Offline Warm** (split IDB cache `:wasm`/`:misc`/`:assets`/`:xassets`/`:index`/`:xindex`) | **3,414.9 ms** (−1.12 s) | **6,084.3 ms** (−1.45 s) | **191.5 MB** (−163.2 MB / −46%) | `[]` (0 errors) |
 
+### 2.7 Post-Merge Regression Audit & Apples-to-Apples Live A/B (`1459ad0` Baseline vs Fixed `main`)
+
+Following real-world user reports after merging `neon/performance` (`6de5024`) — slow game loading (especially modded), slow world generation, slow chunk loading, and ~500 ms block place/break stalls — we audited all 63 changed files against pre-NEON `1459ad0`, reverted every regressive change, fixed subtle correctness bugs, and ran sequential apples-to-apples live Chromium A/B tests against an identically built `1459ad0` (`wasm-opt 134`, WebGL2 SwiftShader `[SOFTWARE_RENDERED]`, `seed=12345`, RD=6, Sim=6):
+
+| Metric (Sequential Idle-VM Live A/B) | `1459ad0` Default | **Fixed Default** | `1459ad0` `genworkers=0` | **Fixed `genworkers=0`** |
+|---|---:|---:|---:|---:|
+| **Warm TitleScreen (ms)** | 4,927.5 ms (`title 4.2s`) | **3,971.8 ms (`title 3.2s`, −19.4%)** | 5,424.6 ms (`title 4.7s`) | **3,882.2 ms (`title 3.1s`, −28.4%)** |
+| **Cold TitleScreen (ms)** | 4,939.3 ms (`title 4.1s`) | 5,654.7 ms (`title 4.8s`) | 5,797.2 ms (`title 5.0s`) | **5,471.0 ms (`title 4.7s`)** |
+| **World Creation & Entry (ms)** | 23,179.7 ms | **23,066.5 ms** | 25,576.2 ms | **24,076.5 ms (−1.50 s)** |
+| **Gen Worker Throughput @8s** | `done=477, fb=0` | **`done=556, fb=0` (+16.6%)** | `off` | `off` |
+| **Chunks Sent @1s -> @8s** | `41 -> 87` | `39 -> 87` | `39 -> 87` | `37 -> 81` |
+| **Mesh Completed @1s -> @8s** | `28 -> 76` | **`31 -> 83` (+9.2%)** | `28 -> 81` | **`33 -> 85` (+4.9%)** |
+| **Block Edit (6× break/place) worst CPU frame** | 42.8 ms (4 spikes >25 ms) | **25.5 ms (1 spike, −40.4%)** | 39.3 ms (6 spikes) | 99.6 ms (5 spikes, `chunks=6.6 ms`) |
+| **Leave -> Rejoin Cycle 1 (ms)** | 2,133 / 2,717 ms | 2,022 / 3,424 ms | 3,425 / 2,896 ms | **1,710 / 2,203 ms** |
+| **Leave -> Rejoin Cycle 2 (ms)** | 2,555 / 2,193 ms | **1,846** / 2,600 ms | 2,191 / 2,367 ms | **1,384 / 1,945 ms** |
+| **Rejoin Cycle 2 `fakeHeap` (Leave / Rejoin)** | `9.1 / 14.6 MB` | **`9.1 / 14.6 MB` (0 leak)** | `9.1 / 14.6 MB` | **`9.1 / 14.6 MB` (0 leak)** |
+| **Inbox Starves / Page Errors** | `8 / 0` | **`6 / 0`** | `6 / 0` | **`5 / 0`** |
+
+*(Root causes eliminated: `WebWorkerNet` per-frame `CH_PACKET` quota throttling that starved chunk streaming and delayed `BlockUpdate`/`BlockChangedAck` behind chunk bursts; `WebChunkBuildQueue.setLowEnd()` + `WebOcclusionProbe.setLowEnd()` + `maxticks=2` frame-budget throttling; `minecraft-web-mesh.js` 2-worker iGPU cap falsely triggered on 16–64 GB laptops because Chrome caps `navigator.deviceMemory` at `8`; `WebLodChunkData.evictLowerMips` infinite per-frame mip allocate-downsample-delete thrash; `WebLodMesher.LodVertexArena` shared 4 MB VBO slabs stalling WebGL2 `glBufferSubData` on `onBlockChanged`; `WebWorkerServer` disabled prewarm, `WebServerPump` 1 ms `setTimeout` clamp, and `WebGenLane`/`WebGenWorker`/`BlockableEventLoop` biome-cache miss -> `OP_CLEAR_BIOMES` -> inline failover cascade; `WebSaves` synchronous full-VFS rehash & triple-copy of mod JARs; `WebPackResources.copySlice()` +600 ms regression; `minecraft_blobstore.js` serialized `flushGets()`; plus correctness fixes in `MemoryUtil.memSlice()` / `LongIntMap` / `LongLongMap`, `GlApi.glFlushMappedBufferRange` / `glBindBufferBase`, `ShaderPackRuntime.getOrCreateBlitFbo`, and headless Chromium `requestPointerLock` stub in `neon_bench.py`.)*
+
 ---
 
 ## 3. Completed Milestones & Commits
 
 ### Wave 1
 - **`6245aeb`** — `perf(bench)`: Added `scripts/bench/neon_bench.py` (Chromium + Node V8 kernel/worker/IDB/inflate benchmarks + live full-app Playwright benchmark harness) and `docs/NEON_PROGRESS.md`.
-- **`c11eefe`** — `perf(mesh)`: Lazy + 8-fold octant trig init, O(1) buried solid skip + 16-block SIMD row skip, SIMD halo validation, 8B packed `StateLight`, fused AO->`put_quad_v128`, 2-slot worker output pool, integrated-GPU <=2 worker cap.
+- **`c11eefe`** — `perf(mesh)`: Lazy + 8-fold octant trig init, O(1) buried solid skip + 16-block SIMD row skip, SIMD halo validation, 8B packed `StateLight`, fused AO->`put_quad_v128`, 2-slot worker output pool. *(Integrated-GPU 2-worker cap later reverted in regression fix.)*
 - **`aea045b`** — `perf(simd)`: Freestanding zero-stack/zero-call/zero-data WASM-SIMD128 `wasm_inflate` (278 parity/corrupt tests) + `simd_sort_centroids` (9.3× less staging RAM, direct u16/u32 indices); accelerated `biome_fiddle`, `sort_translucent_quads`, `aquifer_voronoi`, `improved_noise`; fixed `WebInflate` slice & 1000× telemetry bugs; switched `WebSimdKernels` Perlin wrappers to `web263RawValues`; eliminated `PngImage` `PLTE`/`tRNS` array copies + added 8-bit grayscale fast path.
 - **`6d9fc07`** — `perf(loading)`: Single-tx `putMany`/`delMany` + microtask-batched puts + batched `localStorage` hints in `minecraft_blobstore.js`; low-end sequential decode & zero-copy WSC transfer in `minecraft_xz_loader.js`; safe `structures.bin` IDB snapshot & `__minecraftPendingAssetsCache` race guard in `index.html`; split offline IDB cache keys & early `wasm` persist in `make_offline.py`; ETag/304/immutable cache + `--coop-coep` in `serve_minecraft_web.py`.
-- **`779a0aa`** — `perf(saves-nio)`: `RestoreSession` pre-sized restore + piece hash population (eliminates first-mutation full `.mca` re-upload), wall-clock flush cadence + dirty-path fast path, fixed `TRandomAccessFile` open truncation & full-dirty invalidation, `file://` inactivity watchdog, safe per-world lazy region eviction API (`WebSaves`), direct `/saves` listing & streaming ZIP export (`WebWorlds`), 8-byte unrolled `TByteBufferNative.copy`, `System.arraycopy` in `TByteBufferImpl.compact()`, bounded 64 KiB scratch reuse in `TFileChannel` & `TInflater`.
-- **`2d1a01a`** — `perf(gpu-lod)`: `LodVertexArena` slab allocator + `SOLID_TERRAIN_MULTIDRAW`/`TRANSLUCENT_TERRAIN_MULTIDRAW` indirect batching for vanilla WebGPU & shaderpacks + static-frame reuse; `WebLodChunkData.evictLowerMips` tiered mip eviction; 4-range coalescing dirty tracker in `WebGpuBuffer`; 32-bit packed `copyBytesInFast()` & pooled `MappedClose`; zero-alloc `G.copyToMem`/`G.writeTex` & refcounted `G.inBundleIds`; 128-slot `bgDirect` + 16-entry UBO slice cache + 24-entry lazy variant cache in `WebGpuShaderPackRuntime`; GL unit/sampler/attrib shadow cache in `ShaderPackRuntime`; enforced `WebChunkBuildQueue.setLowEnd()` + EMA predictive cutoff + `WebOcclusionProbe.setLowEnd()`.
-- **`784e1e4`** — `perf(server-gen)`: Skipped eager title-screen/stop `startPrewarm()` on low-end (`WebWorkerServer`), async spawn-chunk save on `initServer()`, 30s default `playerSaveSeconds`, wired lazy world region restore/eviction; zero-alloc timer closure & 200ms idle sleep in `WebServerMain`; zero-copy `structures.bin` transfer & unused gen-asset release in `WebWorkerTransport`; warm gen-worker reuse (`>4 GB`) / low-end teardown (`<=4 GB`), fixed `inflightCount()`, 5ms `drain()` budget, `ScratchProtoChunk` reuse & 64-chunk LRU biome cache (`WebGenLane`/`WebGenWorker`); byte-aligned `recenterTrackAt` & 8192-entry border `OCEAN_FLOOR_WG` height cache (`WebWorkerLodSampler`); client-only sorted `lazyAssets` lookup (`WebPackResources`); adaptive 12 MiB low-RAM PCM cache (`WebAudio`); `SelectWorldScreen`-gated `WebSavesIpc.reconcile()` (`WebMain`); p50/p95/p99/1% low/long-frame telemetry in `WebFrameProbe`.
+- **`779a0aa`** — `perf(saves-nio)`: Fixed `TRandomAccessFile` open truncation, `System.arraycopy` in `TByteBufferImpl.compact()`, bounded 64 KiB scratch reuse in `TFileChannel` & `TInflater`. *(Experimental `WebSaves`/`WebSavesIpc`/`WebWorlds`/`TByteBufferNative` rewrites later reverted in regression fix.)*
+- **`2d1a01a`** — `perf(gpu-lod)`: `LodVertexArena` slab allocator + `SOLID_TERRAIN_MULTIDRAW`/`TRANSLUCENT_TERRAIN_MULTIDRAW` indirect batching for WebGPU (`deviceSupportsIndirect` only); 4-range coalescing dirty tracker in `WebGpuBuffer`; 32-bit packed `copyBytesInFast()` & pooled `MappedClose`; zero-alloc `G.copyToMem`/`G.writeTex` & refcounted `G.inBundleIds`; 128-slot `bgDirect` + 16-entry UBO slice cache + 24-entry lazy variant cache in `WebGpuShaderPackRuntime`; GL unit/sampler/attrib shadow cache in `ShaderPackRuntime`. *(`WebLodChunkData.evictLowerMips`, WebGL2 arena sharing, and `WebChunkBuildQueue`/`WebOcclusionProbe` low-end caps later reverted in regression fix.)*
+- **`784e1e4`** — `perf(server-gen)`: Async spawn-chunk save on `initServer()`, 30s default `playerSaveSeconds`, zero-alloc timer closure in `WebServerMain`, zero-copy `structures.bin` transfer & unused gen-asset release in `WebWorkerTransport`, byte-aligned `recenterTrackAt` & 8192-entry border `OCEAN_FLOOR_WG` height cache in `WebWorkerLodSampler`, client-only sorted `lazyAssets` lookup in `WebPackResources`, adaptive 12 MiB low-RAM PCM cache in `WebAudio`, p50/p95/p99/1% low/long-frame telemetry in `WebFrameProbe`. *(Low-end prewarm skip, 200ms idle poll, and `WebGenLane`/`WebGenWorker` changes later reverted in regression fix.)*
 - **`629be24`** — `docs(perf)`: Recorded Wave 1 idle-CPU A/B results.
 
 ### Wave 2
@@ -130,37 +150,35 @@
 - **`38680ff`** — `perf(mesh)`: 512-byte bitboard VisGraph (10.8×–18.7× faster VisGraph), lazy 18×18 full-occluding bitboard + mixed-row buried skip + 6-bit `open_dirs` face culling, same-face multi-quad AO reuse, inline power-of-2 weighted model lookup, zero-shift SOLID packing (`wasm_run_job_noshift`), largest-slab ping-pong pool (0 steady-state worker `ArrayBuffer` allocs & 0 dual transfers), and fixed `embed_mesh_wasm.py` mock scenarios (4/4 PASS).
 - **`a3988d7`** — `perf(simd)`: 4-vector sliding Y-plane cache + 2-cell `bitselect` transition + exact pow2 `fudgeYScale` multiply + 2-corner packed `mc_grad_dot_pair_f32x4` (fixed all 3 `5x49x5` Perlin regressions; 1.31×–1.95× Chromium / 1.02×–1.23× Node vs `main`); shrank `wasm_inflate` ~2× (`112,805 B -> 100,778 B` total `.wasm`) + 11-bit litlen root table + branchless 2-literal fusion (`texture_64k_zlib` 2.69×–3.35× vs `main`).
 - **`c4983ed`** — `perf(gpu-lod)`: Single-ComputePass mipmap downsampler in `WebGpuNatives.G.packGenerateMipmaps`; zero-alloc 2-way flat typed-array `bundleSeen` slot table + low-end bundle caps (`128/48/300`, 64-frame TTL prune); `WebGpuTexture.lastUsedFrame` direct `queue.writeTexture` for untouched sprites; skip dead `flushDirtyNow()` on close; throttled `WebGpuPipeline.Variant.pruneDeadGroups()`; pooled overflow UBO chunks (no mid-RenderPass `flushEncoder()`), zero-copy `depth0`/`depth1` swap & `vanillaWorldDrewToMainColor` prep skip in `WebGpuShaderPackRuntime`; WebGL2 low-end `RGBA32F` gate & persistent 32-slot `blit()` FBO cache in `ShaderPackRuntime`; 600 us `onChunkUnloadBeforeDrop` budget, split 1-chunk vs 4-chunk `refreshRegionStates`, and 4-wide WASM-SIMD128 batched frustum culling of LOD regions in `WebLodEngine`/`WebLodRenderer`.
-- **`a159d19`** — `perf(server-gen)`: Eliminated `WebGenLane.onBlockingWait()` mass failover stall via lazy 1-by-1 `Web263GenOffload.failoverOne()` inside `BlockableEventLoop.managedBlock` (`DOUBLE_SENTINEL_PROOF_PASS` + `MANIFEST_VERIFY_PASS`), FIFO `LinkedHashMap` pending queue; fixed `WebServerPump.millisUntilNextTick()` sub-ms integer truncation spin (~400–1600 wasted spin turns/sec removed) + `pumpIfRunning()` fast path; fixed `WebWorkerNet.schedulePageDrain()` chunk-burst microtask stacking + cached `isInWorker()`.
+- **`a159d19`** — `perf(server-gen)`: `WebServerPump.pumpIfRunning()` fast path & cached `isInWorker()`. *(`BlockableEventLoop` / `Web263GenOffload` / `WebGenLane` failover changes and 1 ms `setTimeout` floor later reverted in regression fix.)*
 - **`ddcf221`** — `docs(perf)`: Recorded Wave 2 idle-CPU A/B results.
 
-### Wave 3 (Live-Profile-Driven)
+### Wave 3 & Post-Merge Regression Fix
 - **`b8a7b11`** — `perf(mesh)`: Eliminated 8,000-element `idMirror` array/writes in `Web263MeshOffload`, added 64-bit `memPutLong` state & light packing, added Y-independent biome-boundary 2D tint cache (`col2dUniform=2`), replaced `shapeIdsByMask`/`pending` with zero-boxing primitive tables, cached `jsResyncEpoch()` per frame in `WebMeshWorker`.
 - **`08457c1`** — `perf(gpu-gl)`: Replaced `MemoryUtil` boxed `HashMap`s with open-addressed primitive `LongIntMap`/`LongLongMap` (tombstone compaction), added zero-alloc in-place `memRetargetByteBuffer` (`TWeb263LinearMemory.retarget`), fixed latent WASM-memory-growth detached-view race in `GlApi`, and added zero-alloc WebGL2 linear uploads/readbacks, retargeted `mapRange` views, O(1) buffer target `switch`, and tighter VAO/UBO shadows.
-- **`7817f73`** — `perf(loading)`: Implemented zero-copy `__minecraftExtraAssetsRaw` side-bundle (`EXTRA_FLAG = 0x20000000`) across `WebPackResources`, `WebWorkerTransport`, `index.html`, and `make_offline.py` (`:xassets`/`:xindex`), plus linear-memory `copySlice()` in `WebPackResources` (cut live cold TitleScreen JS heap `116.4 -> 80.3–82.5 MB`, −30%).
-- **`9f4fd4d`** — `perf(client-net)`: Eliminated the 344.7 ms `clientTick` packet-burst spiral via per-frame heavy `CH_PACKET` pacing in `WebWorkerNet`/`WebMain`, low-end `maxticks=2` default, zero-alloc parallel ring-buffer `WebWorkerInbox`, and bitwise `Web263ServerLoad.shouldSkip()` fast-reject (cut live `clientTick` `31.95 -> 5.93–13.48 ms` and total CPU frame `53.02 -> 20.21–26.33 ms`).
-- **`638dc2f`** — `perf(saves-nio)`: Fixed 524 KiB double-allocation bug in `TDeflater` + lazy `TInflater` init; upgraded `WebSaves` with 256 KiB linear staging (64× fewer WASM<->JS crossings), dual-seed WASM-SIMD128 `wasm_xxhash32`, 16-request pipelined IDB restore, `{durability:'relaxed'}` + `tx.commit()`, and O(1) VFS `BitSet` dirty tracking; reduced redundant seeks in `TFileChannel` & `SelectWorldScreen` `level.dat` reads in `WebSavesIpc`.
+- **`7817f73`** — `perf(loading)`: Implemented zero-copy `__minecraftExtraAssetsRaw` side-bundle (`EXTRA_FLAG = 0x20000000`) across `WebPackResources`, `WebWorkerTransport`, `index.html`, and `make_offline.py` (`:xassets`/`:xindex`). *(Linear `copySlice()` later reverted in regression fix.)*
+- **`9f4fd4d`** — `perf(client-net)`: Zero-alloc parallel ring-buffer `WebWorkerInbox` and bitwise `Web263ServerLoad.shouldSkip()` fast-reject. *(Per-frame `CH_PACKET` pacing and `maxticks=2` later reverted in regression fix.)*
+- **`638dc2f`** — `perf(saves-nio)`: Fixed 524 KiB double-allocation bug in `TDeflater`, lazy `TInflater` init, and reduced redundant seeks in `TFileChannel`. *(`WebSaves`/`WebSavesIpc` changes later reverted in regression fix.)*
 - **`de264dd`** — `perf(bench)`: Upgraded `neon_bench.py --mode app` with real `WebMain` state tracking, `WebFrameProbe`/`WebMemProbe`/server-worker telemetry & chunk hashes, fixed-seed world creation, and leave/rejoin memory-retention cycles.
-- **`51f0916`** — `fix(saves)`: Caught by live Chromium boot test — hoisted `fetchOne` helper out of `for` loop in `WebSaves` `@JSBody` to avoid TeaVM Rhino AST printer stripping IIFE parentheses.
+- **Post-Merge Regression Fix (current commit)**: Reverted all 12 regressive files (`BlockableEventLoop.json`, `Web263GenOffload`, `WebChunkBuildQueue`, `WebOcclusionProbe`, `WebGenLane`, `WebGenWorker`, `WebSaves`, `WebSavesIpc`, `WebWorlds`, `WebLodChunkData`, `TByteBufferNative`) and surgically removed packet throttling (`WebMain`/`WebWorkerNet`/`WebWorkerInbox`), prewarm/timer throttles (`WebWorkerServer`/`WebServerPump`/`WebServerMain`), iGPU 2-worker cap (`minecraft-web-mesh.js`), WebGL2 LOD arena sharing (`WebLodMesher`), mip eviction (`WebLodEngine`), serialized IDB `get()` (`minecraft_blobstore.js`), and `WebPackResources.copySlice()`; fixed `MemoryUtil.memSlice()` / rehash threshold, `GlApi.glFlushMappedBufferRange` / `glBindBufferBase`, `ShaderPackRuntime.getOrCreateBlitFbo`, and headless `requestPointerLock` leak in `neon_bench.py`. Verified apples-to-apples against `1459ad0` with all 10 self-checks passing.
 
 ---
 
-## 4. Verification Status (Wave 3 @ `51f0916`)
+## 4. Verification Status (Post-Merge Regression Fix)
 
-- `python3 build.py jar` + `JAVA_HOME=~/tools/jdk-17 ./gradlew :target_teavm_263:compileJava`: **BUILD SUCCESSFUL** (695 patched classes, 0 errors)
-- `python3 build.py link` + Binaryen `wasm-opt 134` (`optimize_engine.py`): **PASS** (`classes263.wasm` 32.66 MB -> **26.28 MB**, 7.3 MB `.br`, 7.6 MB `.gz`)
-- `python3 build.py site` (`stage_site.py`): **PASS** (19,981 assets, 4,961 sounds, `minecraft_web_wgsl.wasm` 0.9 MB)
-- `python3 scripts/make_offline.py --profile fast` + Headless Chromium `file://` cold/warm test: **PASS** (52.7 MB HTML, 0 page errors)
-- Live Headless Chromium `--mode app` (2 full cold/warm + world-create + gameplay + leave/rejoin runs): **PASS** (0 page errors, 0 native/fakeHeap leaks)
-- `python3 scripts/verify_patches_composition.py`: **MANIFEST_VERIFY_PASS** (310 classes, 329 outputs, `DOUBLE_SENTINEL_PROOF_PASS`)
-- `python3 scripts/webgpu_selfcheck.py`: **WEBGPU_SELFCHECK_ALL_PASS** (91 `@JSBody` snippets)
-- `python3 scripts/wasm_simd/simd_kernels_selfcheck.py`: **ALL_15_WASM_SIMD_KERNELS_PASS** (100,778 B, 0 data, 0 calls, 0 stack, 0 ULP, 278 inflate tests)
-- `python3 scripts/wasm_simd/mesh_kernel_selfcheck.py`: **PASS** (15/15 cases, 27,415 quads, 3,071,724 bytes 100% byte-identical)
-- `python3 scripts/wasm_simd/embed_mesh_wasm.py`: **4/4 PASS** (43,674 B)
-- `python3 scripts/java_es5_audit.py`: **JAVA_ES5_AUDIT_PASS** (682 `@JSBody` blocks, 0 errors)
+- `python3 build.py link --no-wasm-opt` + `port263/split_huge_wasm.py` + `scripts/optimize_engine.py` (`wasm-opt 134`) + `python3 build.py site`: **PASS** (`classes263.wasm` `26.2 MB`, V8 compile verified)
+- Live Headless Chromium apples-to-apples A/B vs `1459ad0` (default + `genworkers=0`, cold/warm startup, world creation, chunk streaming, walking FPS, 6× block break/place, 2× leave/rejoin): **PASS** (0 page errors, 0 `fakeHeap` leaks)
+- `python3 scripts/bench/neon_bench.py --mode app --site site --enter-world --runs 1 --rejoin-cycles 2`: **PASS** (exit 0, 0 errors)
+- `python3 scripts/verify_patches_composition.py`: **MANIFEST_VERIFY_PASS** (matches `1459ad0` `patches/` cleanly)
+- `python3 scripts/webgpu_selfcheck.py`: **WEBGPU_SELFCHECK_ALL_PASS**
+- `python3 scripts/wasm_simd/simd_kernels_selfcheck.py`: **ALL_15_WASM_SIMD_KERNELS_PASS**
+- `python3 scripts/wasm_simd/mesh_kernel_selfcheck.py`: **PASS** (15/15 cases byte-identical)
+- `python3 scripts/java_es5_audit.py`: **JAVA_ES5_AUDIT_PASS** (673 `@JSBody` blocks, 0 errors)
 - `JAVA_HOME=~/tools/jdk-25 JDK25_HOME=~/tools/jdk-25 python3 scripts/lod_selfcheck.py`: **LOD_SELFCHECK_PASS** (6 static + 10/10 live JDK 25 tests)
 - `python3 scripts/jvm_translator_selfcheck.py`: **JVM_TRANSLATOR_SELFCHECK_PASS** (85/85 live tests + 4/4 perf benchmarks)
 - `python3 scripts/bridge_server_selfcheck.py`: **BRIDGE_SERVER_SELFCHECK_PASS** (13/13)
 - `python3 scripts/wasm_simd/linker_selfcheck.py`: **LINKER_SELFCHECK_PASS**
+- `make_offline._check_index_html()`, `node --check` (all edited `.js`), `py_compile` (all edited `.py`), `webcraft-version.json`: **PASS**
 
 ---
 
@@ -168,25 +186,21 @@
 
 | Shared File | NEON Scope (Narrowly Scoped) | ASTRA Areas Untouched |
 |---|---|---|
-| `patches/port263/net/minecraft/util/thread/BlockableEventLoop.json` + `patches/manifest.json` | 4-line `managedBlock` loop hook calling `Web263GenOffload.failoverOne()` before `waitForTasks()` | All mod/Mixin/Fabric hooks untouched |
-| `port263/java/net/minecraft/world/level/chunk/status/Web263GenOffload.java` | `default boolean failoverOne()` on `Handler` + `static boolean failoverOne()` | Vanilla/mod chunk status semantics preserved |
-| `target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java` | Low-end `WebAudio`/`WebOcclusionProbe`/`maxticks=2` (preserving `queryInt("maxticks", 4)`), `SelectWorldScreen` gate on `WebSavesIpc.reconcile()`, paced `WebWorkerNet.drainMessagesForFrame()` / `onFramePacketsProcessed()` | All mod boot / `WebMods` / Fabric hooks untouched |
-| `target_teavm_263/src/main/java/net/minecraft/client/web/WebWorkerServer.java` | Non-mod lifecycle only: low-end `prewarm` gating, `stop()` RAM reclaim, `initServer()` data-tag save, `playerSaveSeconds` default, lazy save hooks | All mod/ModLoader/Fabric/Mixin server paths untouched |
-| `target_teavm_263/src/main/java/net/minecraft/client/web/WebPackResources.java` | Sorted `lazyAssets` prefix index, `PackType.CLIENT_RESOURCES` guard, `EXTRA_FLAG` side-bundle, linear `copySlice()` | `MOD_CLASSPATH`, `__webcraftVanillaFiles`, and mod resource loading untouched |
+| `patches/` | **0 diff vs `1459ad0`** (all Mojang source patches untouched) | All mod/Mixin/Fabric patches untouched |
+| `target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java` | Single line: `WebAudio.setLowEnd(cachedLowEnd)` | All mod boot / `WebMods` / Fabric hooks untouched |
+| `target_teavm_263/src/main/java/net/minecraft/client/web/WebWorkerServer.java` | Non-mod lifecycle only: `initServer()` data-tag save, `playerSaveSeconds` default `30`, `drainLan()` boolean return | All mod/ModLoader/Fabric/Mixin server paths untouched |
+| `target_teavm_263/src/main/java/net/minecraft/client/web/WebPackResources.java` | Sorted `lazyAssets` prefix index, `PackType.CLIENT_RESOURCES` guard, `EXTRA_FLAG` side-bundle | `MOD_CLASSPATH`, `__webcraftVanillaFiles`, and mod resource loading untouched |
 | `target_teavm_263/wasm-gc/index.html` | IDB `putMany`/batching, `structures.bin` safe snapshot, `__minecraftPendingAssetsCache`, `__minecraftExtraAssetsRaw` side-bundle & early buffer release | Translator/bridge script order & mod hooks untouched |
 | `scripts/make_offline.py` | Split offline cache keys (`:wasm`, `:misc`, `:assets`, `:xassets`, `:index`, `:xindex`, `:structures`), early `wasm` persist, `limgReadyPromise`/`packedStructuresSnbt` release, side-bundle publish | `__minecraftReadJvmModSources()`, `PACKED_SCRIPTS` order, 4-format dry-run untouched |
 
-Checked `origin` branches (`git fetch origin`): only `origin/main` (`1459ad0`) and `origin/neon/performance` exist; no `docs/ASTRA_PROGRESS.md` on remote yet.
+Checked `origin` branches (`git fetch origin`): only `origin/main` exists; no `docs/ASTRA_PROGRESS.md` on remote yet.
 
 ---
 
-## 6. Outstanding Opportunities (Wave 4 RSI Candidates)
+## 6. Outstanding Opportunities
 
-1. **`Web263MeshOffload.snapshot()` sub-phase breakdown (`2.85 ms` remaining)**:
-   - Wave 3 eliminated `idMirror` and vectorized states/light, cutting total `chunks` frame phase `3.02 -> 1.78 ms`, while `snapshotMsPerSection` stayed ~2.85 ms on the first 50 sections (forest biome). Sub-timing `idOf` (first-time model/quad serialization) vs `center.web263UnpackStorage` vs `prepareBiomeTintMode`/`writeExtra` vs `b.post` will reveal the exact remaining ~2 ms hotspot.
-2. **World creation time (`world_entry_ms ~ 19.3 s`) & deferred atlas upload (`3.2 s`)**:
-   - Instrument `CreateWorldScreen` -> `LevelLoadingScreen` -> in-world phases (datapack/advancement load vs initial spawn chunk generation vs first client mesh burst) and check if `capture_shader_warm.mjs` / parallel atlas decode can cut first-visit shader/atlas warmup.
-3. **Hardware-GPU & real-modpack validation**:
-   - Cloud VM has SwiftShader WebGL2 only (no hardware WebGPU adapter). Once ASTRA's modded branch is available, run `neon_bench.py --mode app` with real modpacks installed and validate WebGPU compute-mipmap / MDI LOD paths on real iGPU/Chromebook hardware.
+1. **`Web263MeshOffload.snapshot()` sub-phase breakdown**: Sub-time first-seen `idOf` serialization vs unpack vs tint vs `b.post` on real hardware.
+2. **Hardware-GPU & real-modpack validation**: Cloud VM has SwiftShader WebGL2 only (no hardware WebGPU adapter). Validate WebGPU compute-mipmap / MDI LOD paths and real modpacks on consumer laptops / Chromebooks.
+
 
 

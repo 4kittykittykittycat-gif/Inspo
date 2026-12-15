@@ -20,48 +20,10 @@
 	var memGb = Number(nav && nav.deviceMemory) || 8;
 	var isCrOS = !!(nav && /\bCrOS\b/.test(nav.userAgent || ""));
 	var lowEnd = cores <= 4 || memGb <= 4 || isCrOS;
-	var DISCRETE_GPU_RE = /NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s*(RX|Pro)|Arc\s*A\d|Apple\s*M/i;
-	var INTEGRATED_GPU_RE = /Intel|UHD|HD Graphics|Iris|Radeon\(TM\) Graphics|Radeon Graphics|Vega|Mali|Adreno|Panfrost|Freedreno|Turnip|PowerVR|SwiftShader|llvmpipe/i;
-	function isIntegratedGpu() {
-		if (typeof window === "undefined") { return false; }
-		try {
-			var wgState = window.__minecraftWebGpuState;
-			if (typeof wgState === "string" && wgState.indexOf("discrete-webgl2-preferred") === 0) { return false; }
-			if (typeof window.__minecraftWebWeakGpu === "function" && window.__minecraftWebWeakGpu()) { return true; }
-			var info = window.__minecraftWebGpuAdapterInfo;
-			if (info) {
-				var desc = [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(" ");
-				if (desc) {
-					if (DISCRETE_GPU_RE.test(desc)) { return false; }
-					if (INTEGRATED_GPU_RE.test(desc)) { return true; }
-				}
-			}
-			var glName = "";
-			try { glName = sessionStorage.getItem("minecraft-web.glRenderer") || ""; } catch (e1) {}
-			if (!glName && window.__minecraftWebWeakGpuReady && typeof window.__minecraftProbeGlRenderer === "function") {
-				glName = window.__minecraftProbeGlRenderer() || "";
-			}
-			if (glName) {
-				if (DISCRETE_GPU_RE.test(glName)) { return false; }
-				if (INTEGRATED_GPU_RE.test(glName)) { return true; }
-			}
-		} catch (e2) {}
-		return false;
-	}
-	var explicitWorkersParam = param("meshworkers");
-	var explicitInflightParam = param("meshinflight");
-	function computeWorkerCount() {
-		if (explicitWorkersParam) {
-			var forced = parseInt(explicitWorkersParam, 10);
-			if (forced > 0) { return Math.max(1, Math.min(12, forced)); }
-		}
-		if (lowEnd) { return 1; }
-		var cap = (memGb <= 8 && isIntegratedGpu()) ? 2 : 4;
-		return Math.min(cap, Math.max(1, Math.floor((cores - 2) / 2)));
-	}
-	var workerCount = computeWorkerCount();
+	var defaultMeshWorkers = lowEnd ? 1 : Math.min(4, Math.max(1, Math.floor((cores - 2) / 2)));
+	var workerCount = Math.max(1, Math.min(12, parseInt(param("meshworkers") || String(defaultMeshWorkers), 10) || defaultMeshWorkers));
 	var defaultMaxInflight = Math.max(10, workerCount * 4);
-	var maxInflight = Math.max(1, parseInt(explicitInflightParam || String(defaultMaxInflight), 10) || defaultMaxInflight);
+	var maxInflight = Math.max(1, parseInt(param("meshinflight") || String(defaultMaxInflight), 10) || defaultMaxInflight);
 	var killAfter = parseInt(param("meshkillafter") || "0", 10) || 0;
 
 	var workers = [], resBufs = [], resLens = [], resHead = 0, jobs = new Map(), references = new Map(), names = new Map();
@@ -276,10 +238,6 @@
 			if (onBootReload) { T.off("reloaded", onBootReload); onBootReload = null; }
 			if (onBootStatus) { T.off("status", onBootStatus); onBootStatus = null; }
 		}
-		workerCount = computeWorkerCount();
-		defaultMaxInflight = Math.max(10, workerCount * 4);
-		maxInflight = Math.max(1, parseInt(explicitInflightParam || String(defaultMaxInflight), 10) || defaultMaxInflight);
-		MAX_POOL = lowEnd ? Math.min(8, maxInflight) : Math.max(16, maxInflight * 2);
 		for (var i = 0; i < workerCount; i++) { workers.push(start(i)); }
 		maybeRevokeWorkerUrl();
 	}

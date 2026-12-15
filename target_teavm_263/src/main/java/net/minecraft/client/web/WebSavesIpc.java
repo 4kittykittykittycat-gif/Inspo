@@ -56,23 +56,7 @@ public final class WebSavesIpc {
 	}
 
 	public static byte[] listResult(final List<String> ids, final List<byte[]> levelDats, final List<byte[][]> extras) {
-		int cap = 16;
-		for (int i = 0; i < ids.size(); i++) {
-			String id = ids.get(i);
-			cap += 8 + (id == null ? 0 : id.length() * 3);
-			byte[] dat = levelDats.get(i);
-			if (dat != null) {
-				cap += dat.length;
-			}
-			byte[][] extra = extras == null ? null : extras.get(i);
-			for (int j = 0; j < WebWorlds.SHADOW_FILES.length; j++) {
-				cap += 4;
-				if (extra != null && extra[j] != null) {
-					cap += extra[j].length;
-				}
-			}
-		}
-		return encode(cap, out -> {
+		return encode(out -> {
 			out.writeByte(LIST_RESULT);
 			out.writeInt(ids.size());
 			for (int i = 0; i < ids.size(); i++) {
@@ -116,8 +100,7 @@ public final class WebSavesIpc {
 	}
 
 	public static byte[] exportResult(final String levelId, final byte[] zip) {
-		int cap = 16 + (levelId == null ? 0 : levelId.length() * 3) + (zip == null ? 0 : zip.length);
-		return encode(cap, out -> {
+		return encode(out -> {
 			out.writeByte(EXPORT_RESULT);
 			out.writeUTF(levelId);
 			out.writeInt(zip == null ? 0 : zip.length);
@@ -128,8 +111,7 @@ public final class WebSavesIpc {
 	}
 
 	public static byte[] importRequest(final String filename, final byte[] zip) {
-		int cap = 16 + (filename == null ? 0 : filename.length() * 3) + (zip == null ? 0 : zip.length);
-		return encode(cap, out -> {
+		return encode(out -> {
 			out.writeByte(IMPORT);
 			out.writeUTF(filename);
 			out.writeInt(zip.length);
@@ -253,8 +235,6 @@ public final class WebSavesIpc {
 	}
 
 	private static final java.util.Map<String, byte[]> listed = new java.util.HashMap<>();
-	private static final java.util.Map<String, long[]> listedMeta = new java.util.HashMap<>();
-	private static final java.util.Map<String, byte[][]> listedExtras = new java.util.HashMap<>();
 	private static boolean listKnown;
 
 	/** True once the worker has said which worlds it holds. Before that, an empty saves folder here says nothing. */
@@ -266,40 +246,20 @@ public final class WebSavesIpc {
 		if (pipe == null || listed.isEmpty()) {
 			return;
 		}
-		org.teavm.runtime.fs.VirtualFileSystem vfs = org.teavm.runtime.fs.VirtualFileSystemProvider.getInstance();
 		java.util.Iterator<java.util.Map.Entry<String, byte[]>> it = listed.entrySet().iterator();
 		while (it.hasNext()) {
 			java.util.Map.Entry<String, byte[]> entry = it.next();
-			String id = entry.getKey();
-			String datPath = WebSaves.SAVES + "/" + id + "/level.dat";
-			org.teavm.runtime.fs.VirtualFile vf = vfs == null ? null : vfs.getFile(datPath);
-			if (vf == null || !vf.isFile()) {
-				it.remove();
-				listedMeta.remove(id);
-				listedExtras.remove(id);
-				request(deleteRequest(id));
-				return;
-			}
-			long len = vf.length();
-			long mtime = vf.lastModified();
-			long[] prevMeta = listedMeta.get(id);
-			if (prevMeta != null && prevMeta[0] == len && prevMeta[1] == mtime) {
-				continue;
-			}
-			byte[] now = WebSaves.readFile(datPath);
+			byte[] now = WebSaves.readFile(WebSaves.SAVES + "/" + entry.getKey() + "/level.dat");
 			if (now == null) {
 				it.remove();
-				listedMeta.remove(id);
-				listedExtras.remove(id);
-				request(deleteRequest(id));
+				request(deleteRequest(entry.getKey()));
 				return;
 			}
-			listedMeta.put(id, new long[]{len, mtime});
 			if (!java.util.Arrays.equals(now, entry.getValue())) {
 				entry.setValue(now);
 				String name = WebWorlds.levelName(now);
 				if (name != null) {
-					request(renameRequest(id, name));
+					request(renameRequest(entry.getKey(), name));
 					return;
 				}
 			}
@@ -312,64 +272,36 @@ public final class WebSavesIpc {
 			return;
 		}
 		switch (msg.op) {
-			case LIST_RESULT: {
-				java.util.Set<String> incoming = new java.util.HashSet<>(msg.ids);
+			case LIST_RESULT:
 				for (String stale : new ArrayList<>(listed.keySet())) {
-					if (!incoming.contains(stale)) {
+					if (!msg.ids.contains(stale)) {
 						WebWorlds.deleteTree(WebSaves.SAVES + "/" + stale);
-						listed.remove(stale);
-						listedMeta.remove(stale);
-						listedExtras.remove(stale);
 					}
 				}
-				org.teavm.runtime.fs.VirtualFileSystem vfs = org.teavm.runtime.fs.VirtualFileSystemProvider.getInstance();
+				listed.clear();
 				for (int i = 0; i < msg.ids.size(); i++) {
-					String id = msg.ids.get(i);
 					byte[] dat = msg.levelDats.get(i);
 					if (dat == null || dat.length == 0) {
-						listed.remove(id);
-						listedMeta.remove(id);
-						listedExtras.remove(id);
 						continue;
 					}
-					String folder = WebSaves.SAVES + "/" + id + "/";
-					String datPath = folder + "level.dat";
+					String folder = WebSaves.SAVES + "/" + msg.ids.get(i) + "/";
 					try {
-						byte[] prevDat = listed.get(id);
-						org.teavm.runtime.fs.VirtualFile datFile = vfs == null ? null : vfs.getFile(datPath);
-						if (prevDat == null || !java.util.Arrays.equals(prevDat, dat) || datFile == null || !datFile.isFile()) {
-							WebSaves.writeFile(datPath, dat);
-							datFile = vfs == null ? null : vfs.getFile(datPath);
-						}
-						listed.put(id, dat);
-						if (datFile != null && datFile.isFile()) {
-							listedMeta.put(id, new long[]{datFile.length(), datFile.lastModified()});
-						} else {
-							listedMeta.remove(id);
-						}
+						WebSaves.writeFile(folder + "level.dat", dat);
+						listed.put(msg.ids.get(i), dat);
 						byte[][] extra = msg.extras.get(i);
-						byte[][] prevExtra = listedExtras.get(id);
 						for (int j = 0; j < extra.length; j++) {
 							if (extra[j] != null && extra[j].length > 0) {
-								String shadowPath = folder + WebWorlds.SHADOW_FILES[j];
-								boolean same = prevExtra != null && j < prevExtra.length
-									&& prevExtra[j] != null && java.util.Arrays.equals(prevExtra[j], extra[j]);
-								org.teavm.runtime.fs.VirtualFile sf = vfs == null ? null : vfs.getFile(shadowPath);
-								if (!same || sf == null || !sf.isFile()) {
-									WebSaves.writeFile(shadowPath, extra[j]);
-								}
+								WebSaves.writeFile(folder + WebWorlds.SHADOW_FILES[j], extra[j]);
 							}
 						}
-						listedExtras.put(id, extra);
 					} catch (IOException e) {
-						System.out.println("[26.3-web] could not shadow " + id + ": " + e);
+						System.out.println("[26.3-web] could not shadow " + msg.ids.get(i) + ": " + e);
 					}
 				}
 				System.out.println("[26.3-web] worker reports " + msg.ids.size() + " worlds");
 				listKnown = true;
 				WebWorlds.refreshWorldList();
 				break;
-			}
 			case EXPORT_RESULT:
 				if (msg.data == null || msg.data.length == 0) {
 					System.out.println("[26.3-web] worker had nothing to export for " + msg.text);
@@ -395,20 +327,6 @@ public final class WebSavesIpc {
 	}
 
 	public static void respond(final byte[] request) {
-		if (request != null && request.length > 0 && request[0] == EXPORT) {
-			Msg msg = decode(request);
-			if (msg != null && WebSaves.isWorldEvicted(msg.text)) {
-				final String levelId = msg.text;
-				WebSaves.ensureWorldRestored(levelId, () -> {
-					byte[] reply = exportResult(levelId, WebWorlds.buildArchive(levelId));
-					if (reply != null && pipe != null) {
-						pipe.post(reply);
-					}
-					WebSaves.evictWorldRegionFiles(levelId);
-				});
-				return;
-			}
-		}
 		byte[] reply = serve(request);
 		if (reply != null && pipe != null) {
 			pipe.post(reply);
@@ -420,11 +338,7 @@ public final class WebSavesIpc {
 	}
 
 	private static byte[] encode(final Body body) {
-		return encode(64, body);
-	}
-
-	private static byte[] encode(final int initialCapacity, final Body body) {
-		ByteArrayOutputStream bytes = new ByteArrayOutputStream(Math.max(32, initialCapacity));
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			body.write(out);
 		} catch (IOException e) {

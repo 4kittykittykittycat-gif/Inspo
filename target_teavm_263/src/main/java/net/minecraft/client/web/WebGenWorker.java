@@ -8,18 +8,12 @@ import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
-import it.unimi.dsi.fastutil.shorts.ShortList;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -53,10 +47,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSpecialEffects;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -137,16 +128,6 @@ public final class WebGenWorker {
 				init(buf);
 			} else if (tag == WebGenCodec.JOB) {
 				job(buf);
-			} else if (tag == WebGenLane.OP_RESET) {
-				// Release per-world Dimension state (generators, RandomState, scratch chunks, biome caches)
-				// while keeping cachedRegistries warm across world exit/rejoin.
-				dimensions.clear();
-			} else if (tag == WebGenLane.OP_CLEAR_BIOMES) {
-				String dim = buf.readUtf();
-				Dimension d = dimensions.get(dim);
-				if (d != null && d.biomeCache != null) {
-					d.biomeCache.clear();
-				}
 			} else {
 				throw new IllegalStateException("unknown message " + tag);
 			}
@@ -235,16 +216,21 @@ public final class WebGenWorker {
 		d.minSectionY = d.heights.getMinSectionY();
 		d.quartMinY = QuartPos.fromBlock(minY);
 		d.quartMaxY = d.quartMinY + QuartPos.fromBlock(height) - 1;
-		// Pre-encode one empty AIR terrain section so ScratchProtoChunk resets dirty sections in O(1) without allocation.
-		FriendlyByteBuf emptyTmp = WebGenCodec.buf(32);
-		new LevelChunkSection(d.containers).web263WriteTerrain(emptyTmp);
-		d.emptySectionBuf = WebGenCodec.wrap(WebGenCodec.bytes(emptyTmp));
-		d.biomeCache = new LinkedHashMap<>(96, 0.75F, true);
 		@SuppressWarnings("unchecked")
-		PalettedContainer<Holder<Biome>>[][] activeSlots =
-			(PalettedContainer<Holder<Biome>>[][]) new PalettedContainer<?>[9][];
-		d.activeSlots = activeSlots;
+		PalettedContainer<Holder<Biome>>[] neighborBiomes =
+			(PalettedContainer<Holder<Biome>>[]) new PalettedContainer<?>[9 * d.sectionCount];
+		for (int slot = 0; slot < 9; slot++) {
+			if (slot == 4) {
+				continue;
+			}
+			int base = slot * d.sectionCount;
+			for (int s = 0; s < d.sectionCount; s++) {
+				neighborBiomes[base + s] = d.containers.createForBiomes();
+			}
+		}
+		d.neighborBiomes = neighborBiomes;
 		d.carverBiomeCache = new Long2ObjectOpenHashMap<>(256);
+		final int dSectionCount = d.sectionCount;
 		final int dMinSectionY = d.minSectionY;
 		final int dQuartMinY = d.quartMinY;
 		final int dQuartMaxY = d.quartMaxY;
@@ -253,20 +239,24 @@ public final class WebGenWorker {
 			public Holder<Biome> getNoiseBiome(final int qx, final int qy, final int qz) {
 				int cx = QuartPos.toSection(qx) - d.currentX + 1;
 				int cz = QuartPos.toSection(qz) - d.currentZ + 1;
-				int slot = (cx < 0 || cx > 2 || cz < 0 || cz > 2) ? 4 : (cz * 3 + cx);
+				if (cx < 0 || cx > 2 || cz < 0 || cz > 2 || (cx == 1 && cz == 1)) {
+					return d.currentChunk.getNoiseBiome(qx, qy, qz);
+				}
 				int clampedY = Mth.clamp(qy, dQuartMinY, dQuartMaxY);
 				int secIdx = (clampedY >> 2) - dMinSectionY;
-				return activeSlots[slot][secIdx].get(qx & 3, clampedY & 3, qz & 3);
+				return neighborBiomes[(cz * 3 + cx) * dSectionCount + secIdx].get(qx & 3, clampedY & 3, qz & 3);
 			}
 
 			@Override
 			public Holder<Biome> web263SingleSectionBiome(final int chunkX, final int chunkZ, final int quartY) {
 				int cx = chunkX - d.currentX + 1;
 				int cz = chunkZ - d.currentZ + 1;
-				int slot = (cx < 0 || cx > 2 || cz < 0 || cz > 2) ? 4 : (cz * 3 + cx);
+				if (cx < 0 || cx > 2 || cz < 0 || cz > 2 || (cx == 1 && cz == 1)) {
+					return d.currentChunk.web263SingleSectionBiome(quartY);
+				}
 				int clampedY = Mth.clamp(quartY, dQuartMinY, dQuartMaxY);
 				int secIdx = (clampedY >> 2) - dMinSectionY;
-				PalettedContainer<Holder<Biome>> c = activeSlots[slot][secIdx];
+				PalettedContainer<Holder<Biome>> c = neighborBiomes[(cz * 3 + cx) * dSectionCount + secIdx];
 				return c.bitsPerEntry() == 0 ? c.get(0, 0, 0) : null;
 			}
 		}, d.biomeSeed);
@@ -382,61 +372,43 @@ public final class WebGenWorker {
 		}
 		try {
 			ChunkPos pos = new ChunkPos(x, z);
+			ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, d.heights, d.containers, null);
 			if (kind == WebGenCodec.KIND_BIOMES) {
-				ScratchProtoChunk chunk = d.acquireScratch(pos, false);
 				d.generator.createBiomes(d.randomState, Blender.empty(), null, chunk).join();
-				d.putChunkBiomes(ChunkPos.pack(x, z), chunk);
 				out.writeBoolean(true);
 				WebGenCodec.writeBiomes(out, chunk);
 			} else {
 				Beardifier beardifier = WebGenCodec.readBeardifier(buf);
-				int presentMask = kind == WebGenLane.KIND_TERRAIN_CACHED ? (buf.readShort() & 0x1FF) : 0x1FF;
 				int sectionCount = d.sectionCount;
-				PalettedContainer<Holder<Biome>>[][] activeSlots = d.activeSlots;
-				boolean cacheMiss = false;
-				int slot = 0;
-				for (int dz = -1; dz <= 1; dz++) {
-					for (int dx = -1; dx <= 1; dx++, slot++) {
-						long key = ChunkPos.pack(x + dx, z + dz);
-						PalettedContainer<Holder<Biome>>[] entry;
-						if ((presentMask & (1 << slot)) != 0) {
-							entry = d.readAndPutBiomes(buf, key);
-						} else {
-							entry = d.biomeCache.get(key);
-							if (entry == null) {
-								cacheMiss = true;
-							}
-						}
-						activeSlots[slot] = entry;
+				PalettedContainer<Holder<Biome>>[] neighborBiomes = d.neighborBiomes;
+				for (int slot = 0; slot < 9; slot++) {
+					if (slot == 4) {
+						WebGenCodec.readBiomes(buf, chunk);
+						chunk.setPersistedStatus(ChunkStatus.BIOMES);
+					} else {
+						WebGenCodec.readBiomeContainers(buf, neighborBiomes, slot * sectionCount, sectionCount);
 					}
 				}
-				if (cacheMiss) {
-					Arrays.fill(activeSlots, null);
-					out.writeBoolean(false);
-					out.writeUtf("biome cache miss");
-					post(WebGenCodec.toInt8AndRelease(out));
-					return;
-				}
-				ScratchProtoChunk chunk = d.acquireScratch(pos, true);
-				chunk.terrainDirty = true;
-				chunk.centerBiomes = activeSlots[4];
-				chunk.setPersistedStatus(ChunkStatus.BIOMES);
+				d.currentChunk = chunk;
 				d.currentX = x;
 				d.currentZ = z;
 				d.biomes.clearPositionCache();
 				Set<Holder<Biome>> possible = d.possibleBiomes;
 				possible.clear();
 				try {
-					for (int sSlot = 0; sSlot < 9; sSlot++) {
-						PalettedContainer<Holder<Biome>>[] slotBiomes = activeSlots[sSlot];
+					chunk.collectBiomesInPalette(possible);
+					for (int slot = 0; slot < 9; slot++) {
+						if (slot == 4) {
+							continue;
+						}
+						int base = slot * sectionCount;
 						for (int s = 0; s < sectionCount; s++) {
-							slotBiomes[s].forEachInPalette(possible::add);
+							neighborBiomes[base + s].forEachInPalette(possible::add);
 						}
 					}
 					d.generator.web263BuildTerrain(chunk, beardifier, d.randomState, d.biomes, possible, d.carverBiomeCache);
 				} finally {
-					chunk.centerBiomes = null;
-					Arrays.fill(activeSlots, null);
+					d.currentChunk = null;
 					possible.clear();
 				}
 				Heightmap.primeHeightmaps(chunk, terrainHeightmaps());
@@ -448,9 +420,6 @@ public final class WebGenWorker {
 				d.randomState.garbageCollect();
 			}
 		} catch (Throwable e) {
-			// Discard scratch chunk on failure so no partially-locked section or corrupted state can persist.
-			d.scratchChunk = null;
-			Arrays.fill(d.activeSlots, null);
 			out.release();
 			out = WebGenCodec.buf(128);
 			out.writeByte(WebGenCodec.RESULT);
@@ -460,125 +429,6 @@ public final class WebGenWorker {
 			log("gen worker " + workerIndex + ": job " + id + " failed: " + e);
 		}
 		post(WebGenCodec.toInt8AndRelease(out));
-	}
-
-	// Reusable per-Dimension ProtoChunk eliminating 24+ LevelChunkSection & 6 Heightmap allocations per chunk job.
-	// Overrides getPos(), getOrCreateHeightmapUnprimed(), carverBiome(), and biome lookups for 100% deterministic parity.
-	private static final class ScratchProtoChunk extends ProtoChunk {
-		private final Heightmap[] heightmapPool = new Heightmap[Heightmap.Types.values().length];
-		private final int minSectionY;
-		private final int quartMinY;
-		private final int quartMaxY;
-		ChunkPos activePos;
-		boolean terrainDirty;
-		PalettedContainer<Holder<Biome>>[] centerBiomes;
-
-		ScratchProtoChunk(
-			final LevelHeightAccessor heights,
-			final PalettedContainerFactory containers,
-			final int minSectionY,
-			final int quartMinY,
-			final int quartMaxY
-		) {
-			super(ChunkPos.ZERO, UpgradeData.EMPTY, heights, containers, null);
-			this.activePos = ChunkPos.ZERO;
-			this.minSectionY = minSectionY;
-			this.quartMinY = quartMinY;
-			this.quartMaxY = quartMaxY;
-		}
-
-		@Override
-		public ChunkPos getPos() {
-			return this.activePos;
-		}
-
-		@Override
-		public Heightmap getOrCreateHeightmapUnprimed(final Heightmap.Types type) {
-			Heightmap existing = this.heightmaps.get(type);
-			if (existing != null) {
-				return existing;
-			}
-			int ord = type.ordinal();
-			Heightmap cached = this.heightmapPool[ord];
-			if (cached == null) {
-				cached = new Heightmap(this, type);
-				this.heightmapPool[ord] = cached;
-			}
-			this.heightmaps.put(type, cached);
-			return cached;
-		}
-
-		@Override
-		@Deprecated
-		public BiomeGenerationSettings carverBiome(final Supplier<BiomeGenerationSettings> source) {
-			return source.get();
-		}
-
-		@Override
-		public Holder<Biome> getNoiseBiome(final int quartX, final int quartY, final int quartZ) {
-			PalettedContainer<Holder<Biome>>[] center = this.centerBiomes;
-			if (center != null) {
-				int clampedQuartY = Mth.clamp(quartY, this.quartMinY, this.quartMaxY);
-				int secIdx = (clampedQuartY >> 2) - this.minSectionY;
-				return center[secIdx].get(quartX & 3, clampedQuartY & 3, quartZ & 3);
-			}
-			return super.getNoiseBiome(quartX, quartY, quartZ);
-		}
-
-		@Override
-		public Holder<Biome> web263SingleSectionBiome(final int quartY) {
-			PalettedContainer<Holder<Biome>>[] center = this.centerBiomes;
-			if (center != null) {
-				int clampedQuartY = Mth.clamp(quartY, this.quartMinY, this.quartMaxY);
-				int secIdx = (clampedQuartY >> 2) - this.minSectionY;
-				PalettedContainer<Holder<Biome>> c = center[secIdx];
-				return c.bitsPerEntry() == 0 ? c.get(0, 0, 0) : null;
-			}
-			return super.web263SingleSectionBiome(quartY);
-		}
-
-		void reset(final ChunkPos pos, final boolean resetTerrain, final FriendlyByteBuf emptySectionBuf) {
-			this.activePos = pos;
-			this.centerBiomes = null;
-			this.setPersistedStatus(ChunkStatus.EMPTY);
-			if (resetTerrain && this.terrainDirty) {
-				BlockState air = Blocks.AIR.defaultBlockState();
-				for (int i = 0; i < this.sections.length; i++) {
-					LevelChunkSection s = this.sections[i];
-					if (!s.hasOnlyAir() || s.getStates().bitsPerEntry() != 0 || s.getStates().web263SingleValue() != air) {
-						emptySectionBuf.readerIndex(0);
-						s.web263ReadTerrain(emptySectionBuf);
-					}
-				}
-				for (Heightmap hm : this.heightmaps.values()) {
-					Arrays.fill(hm.getRawData(), 0L);
-				}
-				this.heightmaps.clear();
-				for (int i = 0; i < this.postProcessing.length; i++) {
-					ShortList list = this.postProcessing[i];
-					if (list != null) {
-						list.clear();
-					}
-				}
-				if (!this.getEntities().isEmpty()) {
-					this.getEntities().clear();
-				}
-				if (!this.blockEntities.isEmpty()) {
-					this.blockEntities.clear();
-				}
-				if (!this.pendingBlockEntities.isEmpty()) {
-					this.pendingBlockEntities.clear();
-				}
-				if (!this.getAllStarts().isEmpty()) {
-					this.setAllStarts(Collections.emptyMap());
-				}
-				if (!this.getAllReferences().isEmpty()) {
-					this.setAllReferences(Collections.emptyMap());
-				}
-				this.tryMarkSaved();
-				this.terrainDirty = false;
-			}
-		}
 	}
 
 	private static final class Dimension {
@@ -593,74 +443,14 @@ public final class WebGenWorker {
 		int minSectionY;
 		int quartMinY;
 		int quartMaxY;
-		FriendlyByteBuf emptySectionBuf;
-		ScratchProtoChunk scratchChunk;
-		LinkedHashMap<Long, PalettedContainer<Holder<Biome>>[]> biomeCache;
-		PalettedContainer<Holder<Biome>>[][] activeSlots;
+		PalettedContainer<Holder<Biome>>[] neighborBiomes;
 		Long2ObjectOpenHashMap<BiomeGenerationSettings> carverBiomeCache;
 		BiomeManager biomes;
 		ReferenceOpenHashSet<Holder<Biome>> possibleBiomes;
+		ProtoChunk currentChunk;
 		int currentX;
 		int currentZ;
 		int jobsSinceGc;
-
-		ScratchProtoChunk acquireScratch(final ChunkPos pos, final boolean resetTerrain) {
-			ScratchProtoChunk sc = this.scratchChunk;
-			if (sc == null) {
-				sc = new ScratchProtoChunk(this.heights, this.containers, this.minSectionY, this.quartMinY, this.quartMaxY);
-				this.scratchChunk = sc;
-			}
-			sc.reset(pos, resetTerrain, this.emptySectionBuf);
-			return sc;
-		}
-
-		@SuppressWarnings("unchecked")
-		PalettedContainer<Holder<Biome>>[] readAndPutBiomes(final FriendlyByteBuf buf, final long key) {
-			int n = buf.readVarInt();
-			if (n != this.sectionCount) {
-				throw new IllegalStateException("section count " + n + " != " + this.sectionCount);
-			}
-			PalettedContainer<Holder<Biome>>[] entry = this.biomeCache.get(key);
-			if (entry == null) {
-				if (this.biomeCache.size() >= WebGenLane.BIOME_CACHE_CAP) {
-					Iterator<Map.Entry<Long, PalettedContainer<Holder<Biome>>[]>> it = this.biomeCache.entrySet().iterator();
-					Map.Entry<Long, PalettedContainer<Holder<Biome>>[]> eldest = it.next();
-					entry = eldest.getValue();
-					it.remove();
-				} else {
-					entry = (PalettedContainer<Holder<Biome>>[]) new PalettedContainer<?>[n];
-					for (int i = 0; i < n; i++) {
-						entry[i] = this.containers.createForBiomes();
-					}
-				}
-				this.biomeCache.put(key, entry);
-			}
-			for (int i = 0; i < n; i++) {
-				entry[i].read(buf);
-			}
-			return entry;
-		}
-
-		@SuppressWarnings("unchecked")
-		void putChunkBiomes(final long key, final ProtoChunk chunk) {
-			LevelChunkSection[] sections = chunk.getSections();
-			int n = sections.length;
-			PalettedContainer<Holder<Biome>>[] entry = this.biomeCache.get(key);
-			if (entry == null) {
-				if (this.biomeCache.size() >= WebGenLane.BIOME_CACHE_CAP) {
-					Iterator<Map.Entry<Long, PalettedContainer<Holder<Biome>>[]>> it = this.biomeCache.entrySet().iterator();
-					Map.Entry<Long, PalettedContainer<Holder<Biome>>[]> eldest = it.next();
-					entry = eldest.getValue();
-					it.remove();
-				} else {
-					entry = (PalettedContainer<Holder<Biome>>[]) new PalettedContainer<?>[n];
-				}
-				this.biomeCache.put(key, entry);
-			}
-			for (int i = 0; i < n; i++) {
-				entry[i] = WebGenCodec.mutableBiomes(sections[i]);
-			}
-		}
 	}
 
 	@JSFunctor

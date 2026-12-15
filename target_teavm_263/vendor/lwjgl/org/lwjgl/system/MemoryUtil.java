@@ -79,7 +79,7 @@ public final class MemoryUtil {
 
 		void put(long key, int val) {
 			if (used >= threshold) {
-				rehash(size * 2 >= keys.length ? (keys.length << 1) : keys.length);
+				rehash(size * 3 >= keys.length ? (keys.length << 1) : keys.length);
 			}
 			long[] ks = this.keys;
 			int m = this.mask;
@@ -221,7 +221,7 @@ public final class MemoryUtil {
 
 		void put(long key, long val) {
 			if (used >= threshold) {
-				rehash(size * 2 >= keys.length ? (keys.length << 1) : keys.length);
+				rehash(size * 3 >= keys.length ? (keys.length << 1) : keys.length);
 			}
 			long[] ks = this.keys;
 			int m = this.mask;
@@ -499,6 +499,10 @@ public final class MemoryUtil {
 		return LINEAR && !buffer.hasArray() ? LinearMemory.address(buffer) : -1L;
 	}
 
+	public static long memLinearBase(ByteBuffer buffer) {
+		return LINEAR && !buffer.hasArray() ? LinearMemory.base(buffer) : -1L;
+	}
+
 	public static long memAddress(IntBuffer buffer) {
 		if (LINEAR) {
 			long a = LinearMemory.address(buffer);
@@ -590,12 +594,6 @@ public final class MemoryUtil {
 		if (buffer == sliceWatch) {
 			sliceLo = Math.min(sliceLo, base + offset);
 			sliceHi = Math.max(sliceHi, base + offset + length);
-		}
-		if (LINEAR && !buffer.hasArray() && !buffer.isReadOnly()) {
-			long addr = LinearMemory.address(buffer);
-			if (addr >= 0L) {
-				return LinearMemory.wrap((int) (addr + offset), length);
-			}
 		}
 		ByteBuffer duplicate = buffer.duplicate();
 		((Buffer) duplicate).position(base + offset);

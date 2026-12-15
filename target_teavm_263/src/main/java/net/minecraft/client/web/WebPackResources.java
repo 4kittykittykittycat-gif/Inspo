@@ -531,134 +531,6 @@ public class WebPackResources implements PackResources {
 		+ "return new Int8Array(r.buffer, r.byteOffset, r.byteLength);")
 	private static native Int8Array decodeEmbeddedExtraBundle();
 
-	private static final int COPY_STAGE_MAX_RETAIN = 262_144;
-	private static long copyStagePtr;
-	private static int copyStageCap;
-	private static boolean teavmMemReady;
-
-	@JSBody(script = "return !!(globalThis.__teavmMemory && globalThis.__teavmMemory.buffer);")
-	private static native boolean hasTeavmMemory();
-
-	private static boolean linearCopyReady() {
-		if (!org.lwjgl.system.MemoryUtil.LINEAR) {
-			return false;
-		}
-		if (teavmMemReady) {
-			return true;
-		}
-		if (hasTeavmMemory()) {
-			teavmMemReady = true;
-			return true;
-		}
-		return false;
-	}
-
-	@JSBody(params = { "src", "off", "len", "dstPtr" }, script = ""
-		+ "var o = off | 0, n = len | 0, sl = src.length | 0;"
-		+ "if (o < 0) { o = 0; }"
-		+ "if (o >= sl || n <= 0) { return 0; }"
-		+ "if (n > sl - o) { n = sl - o; }"
-		+ "var b = globalThis.__teavmMemory.buffer;"
-		+ "var dst = globalThis.__mcWprMemI8;"
-		+ "if (!dst || dst.buffer !== b) {"
-		+ "  dst = new Int8Array(b);"
-		+ "  globalThis.__mcWprMemI8 = dst;"
-		+ "}"
-		+ "var p = dstPtr >>> 0;"
-		+ "if (n <= 32) {"
-		+ "  for (var i = 0; i < n; i++) { dst[p + i] = src[o + i]; }"
-		+ "} else {"
-		+ "  dst.set(src.subarray(o, o + n), p);"
-		+ "}"
-		+ "return n;")
-	private static native int copyJsSliceToLinear(Int8Array src, int off, int len, int dstPtr);
-
-	private static void copyBytesOutFast(final long srcPtr, final byte[] dst, final int dstOff, final int len) {
-		int i = 0;
-		int limit8 = len & ~7;
-		long p = srcPtr;
-		while (i < limit8) {
-			long word = org.lwjgl.system.MemoryUtil.memGetLong(p);
-			int lo = (int) word;
-			int hi = (int) (word >>> 32);
-			int idx = dstOff + i;
-			dst[idx] = (byte) lo;
-			dst[idx + 1] = (byte) (lo >>> 8);
-			dst[idx + 2] = (byte) (lo >>> 16);
-			dst[idx + 3] = (byte) (lo >>> 24);
-			dst[idx + 4] = (byte) hi;
-			dst[idx + 5] = (byte) (hi >>> 8);
-			dst[idx + 6] = (byte) (hi >>> 16);
-			dst[idx + 7] = (byte) (hi >>> 24);
-			p += 8L;
-			i += 8;
-		}
-		if ((len - i) >= 4) {
-			int word = org.lwjgl.system.MemoryUtil.memGetInt(p);
-			int idx = dstOff + i;
-			dst[idx] = (byte) word;
-			dst[idx + 1] = (byte) (word >>> 8);
-			dst[idx + 2] = (byte) (word >>> 16);
-			dst[idx + 3] = (byte) (word >>> 24);
-			p += 4L;
-			i += 4;
-		}
-		while (i < len) {
-			dst[dstOff + i] = org.lwjgl.system.MemoryUtil.memGetByte(p);
-			p += 1L;
-			i++;
-		}
-	}
-
-	private static byte[] copySlice(final Int8Array src, final int off, final int len) {
-		if (len <= 0) {
-			return NO_BYTES;
-		}
-		if (linearCopyReady()) {
-			int need = len < COPY_STAGE_MAX_RETAIN ? len : COPY_STAGE_MAX_RETAIN;
-			if (copyStagePtr == org.lwjgl.system.MemoryUtil.NULL || copyStageCap < need) {
-				if (copyStagePtr != org.lwjgl.system.MemoryUtil.NULL) {
-					org.lwjgl.system.MemoryUtil.nmemFree(copyStagePtr);
-					copyStagePtr = org.lwjgl.system.MemoryUtil.NULL;
-					copyStageCap = 0;
-				}
-				int cap = 4096;
-				while (cap < need) {
-					cap <<= 1;
-				}
-				if (cap > COPY_STAGE_MAX_RETAIN) {
-					cap = COPY_STAGE_MAX_RETAIN;
-				}
-				long ptr = org.lwjgl.system.MemoryUtil.nmemAlloc(cap);
-				if (ptr != org.lwjgl.system.MemoryUtil.NULL) {
-					copyStagePtr = ptr;
-					copyStageCap = cap;
-				}
-			}
-			if (copyStagePtr != org.lwjgl.system.MemoryUtil.NULL && copyStageCap > 0) {
-				byte[] out = new byte[len];
-				int pos = 0;
-				while (pos < len) {
-					int chunk = len - pos;
-					if (chunk > copyStageCap) {
-						chunk = copyStageCap;
-					}
-					int copied = copyJsSliceToLinear(src, off + pos, chunk, (int) copyStagePtr);
-					if (copied <= 0) {
-						return pos == 0 ? NO_BYTES : Arrays.copyOf(out, pos);
-					}
-					copyBytesOutFast(copyStagePtr, out, pos, copied);
-					pos += copied;
-					if (copied < chunk) {
-						return Arrays.copyOf(out, pos);
-					}
-				}
-				return out;
-			}
-		}
-		return copyOut(subarray(src, off, len));
-	}
-
 	private static byte[] copyOut(Int8Array src) {
 		return src.copyToJavaArray();
 	}
@@ -740,22 +612,13 @@ public class WebPackResources implements PackResources {
 			JSArrayReader<JSString> paths = parsed.getPaths();
 			JSArrayReader<JSString> shas = parsed.getHashes();
 			int n = paths.getLength();
-			String[] keys = new String[n];
-			String[] urls = new String[n];
-			int out = 0;
 			for (int i = 0; i < n; i++) {
 				String sha1 = shas.get(i).stringValue();
 				if (sha1.length() >= 2) {
-					String p = paths.get(i).stringValue();
-					String u = "objects/" + sha1.substring(0, 2) + "/" + sha1;
-					map.put(p, u);
-					keys[out] = p;
-					urls[out] = u;
-					out++;
+					map.put(paths.get(i).stringValue(), "objects/" + sha1.substring(0, 2) + "/" + sha1);
 				}
 			}
-			lazySortedKeys = out == 0 ? EMPTY_STRINGS : (out == n ? keys : Arrays.copyOf(keys, out));
-			lazySortedUrls = out == 0 ? EMPTY_STRINGS : (out == n ? urls : Arrays.copyOf(urls, out));
+			buildLazySortedIndex(map);
 			if (!map.isEmpty()) {
 				System.out.println("[26.3-web] lazy_assets.json: " + map.size() + " lazy assets");
 			}
@@ -830,11 +693,7 @@ public class WebPackResources implements PackResources {
 
 	private static byte @Nullable [] fetchBytes(String path) {
 		XMLHttpRequest xhr = getSync(path, true);
-		if (xhr == null) {
-			return null;
-		}
-		Int8Array arr = responseBytes(xhr);
-		return copySlice(arr, 0, arr.getLength());
+		return xhr == null ? null : copyOut(responseBytes(xhr));
 	}
 
 	private static boolean isAudioAssetPath(String path) {
@@ -891,16 +750,16 @@ public class WebPackResources implements PackResources {
 		}
 		if ((off & STRUCT_FLAG) != 0) {
 			return jsStructBundle != null
-				? copySlice(jsStructBundle, off & ~STRUCT_FLAG, len)
+				? copyOut(subarray(jsStructBundle, off & ~STRUCT_FLAG, len))
 				: fetchBytes(url(path));
 		}
 		if ((off & EXTRA_FLAG) != 0) {
 			return jsExtraBundle != null
-				? copySlice(jsExtraBundle, off & ~EXTRA_FLAG, len)
+				? copyOut(subarray(jsExtraBundle, off & ~EXTRA_FLAG, len))
 				: fetchBytes(url(path));
 		}
 		return jsBundle != null
-			? copySlice(jsBundle, off, len)
+			? copyOut(subarray(jsBundle, off, len))
 			: fetchBytes(url(path));
 	}
 

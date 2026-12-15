@@ -200,7 +200,7 @@ final class WebLodChunkData {
 	}
 
 	boolean isCompactL4() {
-		return this.solidY == null && this.mip1SolidY == null && this.mip2SolidY == null && this.mip3SolidY == null;
+		return this.solidY == null && this.mip1SolidY == null && this.mip2SolidY == null;
 	}
 
 	boolean isCompactMip1() {
@@ -209,10 +209,6 @@ final class WebLodChunkData {
 
 	boolean isCompactMip2() {
 		return this.solidY == null && this.mip1SolidY == null && this.mip2SolidY != null;
-	}
-
-	boolean isCompactMip3() {
-		return this.solidY == null && this.mip1SolidY == null && this.mip2SolidY == null && this.mip3SolidY != null;
 	}
 
 	void ensureBaseArrays() {
@@ -363,159 +359,6 @@ final class WebLodChunkData {
 		return true;
 	}
 
-	/**
-	 * Releases unused finer (or stale derived) mip arrays so chunks retain only the mip tier
-	 * needed at their distance from the camera.
-	 *
-	 * <ul>
-	 *   <li><b>Procedural chunks</b> ({@code isProcedural == true}): drops Mip 0 and intermediate
-	 *       mip arrays below {@code keepMinMip} after ensuring {@code keepMinMip} is populated
-	 *       (delegating {@code keepMinMip >= 4} to {@link #compactToL4IfProcedural()}).</li>
-	 *   <li><b>Real chunks</b> ({@code isProcedural == false}): NEVER drops Mip 0 ({@code solidY},
-	 *       {@code solidColorLight}, {@code solidMat}, {@code waterY}, {@code mip0Spans}) so
-	 *       {@link WebLodStorage} serialization and lossless re-entry are always preserved; drops
-	 *       only unused derived mip arrays ({@code mip1}/{@code mip2}/{@code mip3}) not needed for
-	 *       {@code keepMinMip}.</li>
-	 * </ul>
-	 *
-	 * @return {@code true} if at least one array reference was released
-	 */
-	boolean evictLowerMips(final int keepMinMip) {
-		if (!this.hasAnyData) {
-			return false;
-		}
-		final int keep = Math.max(0, Math.min(4, keepMinMip));
-		if (keep == 0) {
-			if (this.solidY == null) {
-				return false;
-			}
-			boolean freed = clearMip1Arrays();
-			freed |= clearMip2Arrays();
-			freed |= clearMip3Arrays();
-			if (freed) {
-				this.builtMipMask &= 8; // keep L4 scalar bit if already computed
-			}
-			return freed;
-		}
-		if (keep >= 4) {
-			if (this.isProcedural) {
-				return compactToL4IfProcedural();
-			}
-			// Real chunk: ensure L4 scalars exist, preserve Mip 0 for storage/return, release Mip 1..3
-			if ((this.builtMipMask & 8) == 0) {
-				ensureMipLevel(4);
-			}
-			boolean freed = clearMip1Arrays();
-			freed |= clearMip2Arrays();
-			freed |= clearMip3Arrays();
-			if (freed) {
-				this.builtMipMask &= 8;
-			}
-			return freed;
-		}
-		// keep in {1, 2, 3}
-		ensureMipLevel(keep);
-		boolean freed = false;
-		if (this.isProcedural) {
-			if (this.l4SolidMat == WebLodMaterials.MAT_NONE) {
-				if (this.solidMat != null) {
-					this.l4SolidMat = this.solidMat[136];
-				} else if (keep >= 2 && this.mip1SolidMat != null) {
-					this.l4SolidMat = this.mip1SolidMat[36];
-				}
-			}
-			if (this.solidY != null || this.solidColorLight != null || this.solidMat != null
-				|| this.waterY != null || this.waterColorLight != null || this.mip0Spans != null) {
-				this.solidY = null;
-				this.solidColorLight = null;
-				this.solidMat = null;
-				this.waterY = null;
-				this.waterColorLight = null;
-				this.mip0Spans = null;
-				freed = true;
-			}
-			if (keep >= 2) {
-				freed |= clearMip1Arrays();
-			}
-			if (keep >= 3) {
-				freed |= clearMip2Arrays();
-				if (this.src3x3CornerY9 != null || this.src3x3CellRgb4 != null) {
-					clearSaved3x3Source();
-					freed = true;
-				}
-			}
-			if (keep == 1) {
-				freed |= clearMip2Arrays();
-				freed |= clearMip3Arrays();
-				this.hasOverhangs = this.mip1Spans != null;
-				this.builtMipMask = (byte) ((this.builtMipMask & 8) | 1);
-			} else if (keep == 2) {
-				freed |= clearMip3Arrays();
-				this.hasOverhangs = this.mip2Spans != null;
-				this.builtMipMask = (byte) ((this.builtMipMask & 8) | 2);
-			} else {
-				this.hasOverhangs = this.mip3Spans != null;
-				this.builtMipMask = (byte) ((this.builtMipMask & 8) | 4);
-			}
-			return freed;
-		}
-		// Real chunk: keep Mip 0 intact for lossless WebLodStorage saves; drop only unused derived mips
-		if (keep == 1) {
-			freed |= clearMip2Arrays();
-			freed |= clearMip3Arrays();
-			this.builtMipMask = (byte) ((this.builtMipMask & 8) | (this.mip1SolidY != null ? 1 : 0));
-		} else if (keep == 2) {
-			freed |= clearMip1Arrays();
-			freed |= clearMip3Arrays();
-			this.builtMipMask = (byte) ((this.builtMipMask & 8) | (this.mip2SolidY != null ? 2 : 0));
-		} else {
-			freed |= clearMip1Arrays();
-			freed |= clearMip2Arrays();
-			this.builtMipMask = (byte) ((this.builtMipMask & 8) | (this.mip3SolidY != null ? 4 : 0));
-		}
-		return freed;
-	}
-
-	private boolean clearMip1Arrays() {
-		if (this.mip1SolidY == null && this.mip1SolidCL == null && this.mip1SolidMat == null
-			&& this.mip1WaterY == null && this.mip1WaterCL == null && this.mip1Spans == null) {
-			return false;
-		}
-		this.mip1SolidY = null;
-		this.mip1SolidCL = null;
-		this.mip1SolidMat = null;
-		this.mip1WaterY = null;
-		this.mip1WaterCL = null;
-		this.mip1Spans = null;
-		return true;
-	}
-
-	private boolean clearMip2Arrays() {
-		if (this.mip2SolidY == null && this.mip2SolidCL == null
-			&& this.mip2WaterY == null && this.mip2WaterCL == null && this.mip2Spans == null) {
-			return false;
-		}
-		this.mip2SolidY = null;
-		this.mip2SolidCL = null;
-		this.mip2WaterY = null;
-		this.mip2WaterCL = null;
-		this.mip2Spans = null;
-		return true;
-	}
-
-	private boolean clearMip3Arrays() {
-		if (this.mip3SolidY == null && this.mip3SolidCL == null
-			&& this.mip3WaterY == null && this.mip3WaterCL == null && this.mip3Spans == null) {
-			return false;
-		}
-		this.mip3SolidY = null;
-		this.mip3SolidCL = null;
-		this.mip3WaterY = null;
-		this.mip3WaterCL = null;
-		this.mip3Spans = null;
-		return true;
-	}
-
 	private boolean upgradeFromSaved3x3ToMip1(final boolean includeMat) {
 		if (this.src3x3CornerY9 == null || this.src3x3CellRgb4 == null) {
 			return false;
@@ -622,46 +465,6 @@ final class WebLodChunkData {
 							this.solidY[dIdx] = sy;
 							this.solidColorLight[dIdx] = scl;
 							this.solidMat[dIdx] = WebLodMaterials.MAT_NONE;
-							if (copyWater) {
-								this.waterY[dIdx] = wy;
-								this.waterColorLight[dIdx] = wcl;
-							}
-						}
-					}
-				}
-			}
-			return;
-		}
-		if (this.mip3SolidY != null && this.mip3SolidCL != null) {
-			// Expand compact 2x2 Mip 3 arrays into 16x16 base arrays if player walks back within Mip 0..2 range
-			final short[] srcSY = this.mip3SolidY;
-			final int[] srcSCL = this.mip3SolidCL;
-			final short[] srcWY = this.mip3WaterY;
-			final int[] srcWCL = this.mip3WaterCL;
-			final boolean copyWater = this.hasWater && srcWY != null && srcWCL != null;
-			if (copyWater) {
-				ensureWaterArrays();
-			} else {
-				this.waterY = null;
-				this.waterColorLight = null;
-			}
-			for (int mz = 0; mz < 2; mz++) {
-				int zStart = mz << 3;
-				int mRow = mz << 1;
-				for (int mx = 0; mx < 2; mx++) {
-					int mIdx = mRow + mx;
-					short sy = srcSY[mIdx];
-					int scl = srcSCL[mIdx];
-					short wy = copyWater ? srcWY[mIdx] : EMPTY_Y;
-					int wcl = copyWater ? srcWCL[mIdx] : 0;
-					int xStart = mx << 3;
-					for (int dz = 0; dz < 8; dz++) {
-						int dRow = (zStart + dz) << 4;
-						for (int dx = 0; dx < 8; dx++) {
-							int dIdx = dRow | (xStart + dx);
-							this.solidY[dIdx] = sy;
-							this.solidColorLight[dIdx] = scl;
-							this.solidMat[dIdx] = this.l4SolidMat;
 							if (copyWater) {
 								this.waterY[dIdx] = wy;
 								this.waterColorLight[dIdx] = wcl;
@@ -2199,47 +2002,6 @@ final class WebLodChunkData {
 				this.builtMipMask = 2; // Mip 2 already populated
 				return;
 			}
-			if (this.mip3SolidY != null) {
-				clearOverhangArrays();
-				short lo = Short.MAX_VALUE;
-				short hi = Short.MIN_VALUE;
-				boolean any = false;
-				boolean water = false;
-				short[] sy = this.mip3SolidY;
-				short[] wy = this.mip3WaterY;
-				for (int i = 0; i < 4; i++) {
-					short s = sy[i];
-					if (s != EMPTY_Y) {
-						any = true;
-						if (s < lo) lo = s;
-						if (s > hi) hi = s;
-					}
-					if (wy != null) {
-						short w = wy[i];
-						if (w != EMPTY_Y) {
-							any = true;
-							water = true;
-							if (w < lo) lo = w;
-							if (w > hi) hi = w;
-						}
-					}
-				}
-				this.hasAnyData = any;
-				this.hasWater = water;
-				if (!water) {
-					this.mip3WaterY = null;
-					this.mip3WaterCL = null;
-				}
-				if (any) {
-					this.minY = lo;
-					this.maxY = hi;
-				} else {
-					this.minY = 0;
-					this.maxY = 0;
-				}
-				this.builtMipMask = 4; // Mip 3 already populated
-				return;
-			}
 			this.hasWater = this.l4WaterY != EMPTY_Y;
 			this.hasOverhangs = this.l4SolidBottomY != EMPTY_Y;
 			this.hasAnyData = this.l4SolidY != EMPTY_Y || this.hasWater;
@@ -2462,21 +2224,6 @@ final class WebLodChunkData {
 				}
 				// Player zoomed into Mip 1 range of compact Mip 2 chunk: upgrade cleanly from saved 3x3 corners!
 				if (upgradeFromSaved3x3ToMip1(true)) {
-					return;
-				}
-				materializeBaseFromL4();
-			} else if (this.mip3SolidY != null) {
-				if (level == 3) {
-					return;
-				}
-				if (level >= 4) {
-					if ((this.builtMipMask & 8) == 0) {
-						downsampleMip3ToL4();
-						this.builtMipMask |= 8;
-					}
-					return;
-				}
-				if (level == 1 && upgradeFromSaved3x3ToMip1(true)) {
 					return;
 				}
 				materializeBaseFromL4();

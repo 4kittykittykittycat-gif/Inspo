@@ -32,10 +32,6 @@ import org.teavm.jso.JSBody;
 import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
 import org.teavm.jso.typedarrays.Int8Array;
-import org.teavm.runtime.fs.VirtualFile;
-import org.teavm.runtime.fs.VirtualFileAccessor;
-import org.teavm.runtime.fs.VirtualFileSystem;
-import org.teavm.runtime.fs.VirtualFileSystemProvider;
 
 public final class WebWorlds {
 	private static final String SAVES = WebSaves.SAVES;
@@ -217,8 +213,7 @@ public final class WebWorlds {
 		}
 
 		String folder = freeFolder(folderName(filename, root), WebWorlds::exists);
-		// Clear any orphaned page-realm config tombstone or stale evicted state for this folder name.
-		WebSaves.purgeEvictedWorld(folder);
+		// Clear any orphaned page-realm config tombstone for this newly allocated folder name.
 		WorldModProfile.deleteConfigOnly(folder);
 		int written = 0;
 		long bytes = 0;
@@ -321,8 +316,7 @@ public final class WebWorlds {
 	}
 
 	private static boolean exists(final String folder) {
-		VirtualFile file = VirtualFileSystemProvider.getInstance().getFile(SAVES + "/" + folder + "/level.dat");
-		return file != null && file.isFile();
+		return WebSaves.readFile(SAVES + "/" + folder + "/level.dat") != null;
 	}
 
 	private static int dataVersion(final byte[] levelDat) {
@@ -342,18 +336,6 @@ public final class WebWorlds {
 			WebSavesIpc.request(WebSavesIpc.exportRequest(levelId));
 			return;
 		}
-		if (WebSaves.isWorldEvicted(levelId)) {
-			WebSaves.ensureWorldRestored(levelId, () -> {
-				byte[] zip = buildArchive(levelId);
-				if (zip == null) {
-					fail("nothing to export for " + levelId);
-				} else {
-					download(levelId + ".zip", zip);
-				}
-				WebSaves.evictWorldRegionFiles(levelId);
-			});
-			return;
-		}
 		byte[] zip = buildArchive(levelId);
 		if (zip == null) {
 			fail("nothing to export for " + levelId);
@@ -366,55 +348,26 @@ public final class WebWorlds {
 		String dir = SAVES + "/" + levelId;
 		Map<String, long[]> found = new TreeMap<>();
 		WebSaves.walk(dir, found);
-		if (found.isEmpty()) {
-			System.out.println("[26.3-web] nothing to export: " + dir + " is empty");
-			return null;
-		}
-		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		int written = 0;
-		byte[] buf = new byte[32768];
-		VirtualFileSystem vfs = VirtualFileSystemProvider.getInstance();
-		try (ZipOutputStream zip = new ZipOutputStream(out)) {
-			zip.setLevel(1);
-			for (String path : found.keySet()) {
-				if (path.endsWith("/" + LOCK)) {
-					continue;
-				}
-				VirtualFile file = vfs.getFile(path);
-				if (file == null) {
-					continue;
-				}
-				VirtualFileAccessor accessor = file.createAccessor(true, false, false);
-				if (accessor == null) {
-					continue;
-				}
-				try {
-					zip.putNextEntry(new ZipEntry(levelId + path.substring(dir.length())));
-					int n;
-					while ((n = accessor.read(buf, 0, buf.length)) > 0) {
-						zip.write(buf, 0, n);
-					}
-					zip.closeEntry();
-					written++;
-				} finally {
-					try {
-						accessor.close();
-					} catch (java.io.IOException ignored) {
-					}
-				}
+		Map<String, byte[]> entries = new LinkedHashMap<>();
+		for (String path : found.keySet()) {
+			if (path.endsWith("/" + LOCK)) {
+				continue;
 			}
-		} catch (Throwable e) {
-			System.out.println("[26.3-web] could not write zip: " + e);
-			return null;
+			byte[] content = WebSaves.readFile(path);
+			if (content != null) {
+				entries.put(levelId + path.substring(dir.length()), content);
+			}
 		}
-		if (written == 0) {
+		if (entries.isEmpty()) {
 			System.out.println("[26.3-web] nothing to export: " + dir + " is empty");
 			return null;
 		}
-		byte[] zipBytes = out.toByteArray();
-		System.out.println("[26.3-web] built archive for " + levelId + " ("
-			+ written + " files, " + zipBytes.length + " bytes)");
-		return zipBytes;
+		byte[] zip = zipEntries(entries);
+		if (zip != null) {
+			System.out.println("[26.3-web] built archive for " + levelId + " ("
+				+ entries.size() + " files, " + zip.length + " bytes)");
+		}
+		return zip;
 	}
 
 	public static void download(final String name, final byte[] zip) {
@@ -559,25 +512,12 @@ public final class WebWorlds {
 	}
 
 	public static List<String> levelIds() {
+		Map<String, long[]> found = new TreeMap<>();
+		WebSaves.walk(SAVES, found);
 		List<String> ids = new ArrayList<>();
-		VirtualFileSystem vfs = VirtualFileSystemProvider.getInstance();
-		VirtualFile savesDir = vfs.getFile(SAVES);
-		if (savesDir == null || !savesDir.isDirectory()) {
-			return ids;
-		}
-		String[] names = savesDir.listFiles();
-		if (names == null || names.length == 0) {
-			return ids;
-		}
-		Arrays.sort(names);
-		for (String name : names) {
-			if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")
-					|| name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) {
-				continue;
-			}
-			VirtualFile dat = vfs.getFile(SAVES + "/" + name + "/level.dat");
-			if (dat != null && dat.isFile()) {
-				ids.add(name);
+		for (String path : found.keySet()) {
+			if (path.endsWith("/level.dat")) {
+				ids.add(path.substring(SAVES.length() + 1, path.length() - "/level.dat".length()));
 			}
 		}
 		return ids;
@@ -604,14 +544,13 @@ public final class WebWorlds {
 	}
 
 	public static boolean deleteLevel(final String levelId) {
-		if (!plainLevelId(levelId) || !exists(levelId)) {
+		if (!plainLevelId(levelId) || levelDat(levelId) == null) {
 			return false;
 		}
-		WebSaves.purgeEvictedWorld(levelId);
 		deleteTree(SAVES + "/" + levelId);
 		WorldModProfile.deleteForWorld(levelId);
-		WebSaves.flushNow();
-		return !exists(levelId);
+		WebSaves.flush();
+		return levelDat(levelId) == null;
 	}
 
 	public static boolean renameLevel(final String levelId, final String name) {

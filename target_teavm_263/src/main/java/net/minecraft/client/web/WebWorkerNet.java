@@ -37,39 +37,17 @@ public final class WebWorkerNet {
 	};
 	private static int cachedInWorker = -1;
 	private static final WebWorkerInbox.SliceSink ON_MESSAGE_SLICE = WebWorkerNet::onMessageSlice;
-	private static final WebWorkerInbox.PacedSliceSink ON_PACED_MESSAGE_SLICE = WebWorkerNet::onPacedMessageSlice;
-	private static final int HEAVY_PACKET_BYTES = 2048;
-	private static final int DESKTOP_MAX_HEAVY_PACKETS_PER_FRAME = 6;
-	private static final int LOW_END_MAX_HEAVY_PACKETS_PER_FRAME = 4;
-	private static final int DESKTOP_MAX_PACKETS_PER_FRAME = 64;
-	private static final int LOW_END_MAX_PACKETS_PER_FRAME = 48;
-	private static final int DESKTOP_MAX_PACKET_BYTES_PER_FRAME = 96 * 1024;
-	private static final int LOW_END_MAX_PACKET_BYTES_PER_FRAME = 64 * 1024;
-	private static boolean pageInWorldPacing;
-	private static boolean pageFrameQuotaHit;
-	private static int pageFramePackets;
-	private static int pageFrameHeavyPackets;
-	private static int pageFramePacketBytes;
-	private static int pageMaxHeavyPackets = DESKTOP_MAX_HEAVY_PACKETS_PER_FRAME;
-	private static int pageMaxPackets = DESKTOP_MAX_PACKETS_PER_FRAME;
-	private static int pageMaxPacketBytes = DESKTOP_MAX_PACKET_BYTES_PER_FRAME;
 	private static boolean pageDrainScheduled;
 	private static final long PAGE_MICROTASK_DRAIN_BUDGET_NANOS = 2_000_000L;
 	private static final TimeoutCallback PAGE_DRAIN = () -> {
 		pageDrainScheduled = false;
-		if (INBOUND.size() == 0 || (pageInWorldPacing && pageFrameQuotaHit)) {
-			return;
-		}
-		drainPageBackground();
+		drainMessagesWithBudget(PAGE_MICROTASK_DRAIN_BUDGET_NANOS);
 		continuePageDrain();
 	};
 	private static boolean pageContinuationQueued;
 	private static final TimeoutCallback PAGE_CONTINUE = () -> {
 		pageContinuationQueued = false;
-		if (INBOUND.size() == 0 || (pageInWorldPacing && pageFrameQuotaHit)) {
-			return;
-		}
-		drainPageBackground();
+		drainMessagesWithBudget(PAGE_MICROTASK_DRAIN_BUDGET_NANOS);
 		continuePageDrain();
 	};
 
@@ -82,16 +60,8 @@ public final class WebWorkerNet {
 		return v == 1;
 	}
 
-	private static void drainPageBackground() {
-		if (pageInWorldPacing) {
-			INBOUND.drainSlicesPaced(ON_PACED_MESSAGE_SLICE, PAGE_MICROTASK_DRAIN_BUDGET_NANOS);
-		} else {
-			INBOUND.drainSlices(ON_MESSAGE_SLICE, PAGE_MICROTASK_DRAIN_BUDGET_NANOS);
-		}
-	}
-
 	private static void continuePageDrain() {
-		if (!pageContinuationQueued && INBOUND.size() > 0 && !(pageInWorldPacing && pageFrameQuotaHit)) {
+		if (!pageContinuationQueued && INBOUND.size() > 0) {
 			pageContinuationQueued = true;
 			postContinuation(PAGE_CONTINUE);
 		}
@@ -136,17 +106,8 @@ public final class WebWorkerNet {
 		startPage(moduleUrl, WebWorkerTransport.embeddedAssetsAvailable());
 	}
 
-	private static void resetPagePacing() {
-		pageInWorldPacing = false;
-		pageFrameQuotaHit = false;
-		pageFramePackets = 0;
-		pageFrameHeavyPackets = 0;
-		pageFramePacketBytes = 0;
-	}
-
 	private static void startPage(final String moduleUrl, final boolean embedded) {
 		cachedInWorker = 0;
-		resetPagePacing();
 		INBOUND.clear();
 		pageDrainScheduled = false;
 		pageContinuationQueued = false;
@@ -273,7 +234,6 @@ public final class WebWorkerNet {
 
 	private static void disableWorker() {
 		failed = true;
-		resetPagePacing();
 		pageDrainScheduled = false;
 		pageContinuationQueued = false;
 		INBOUND.wakeOnOffer(null);
@@ -370,64 +330,11 @@ public final class WebWorkerNet {
 		return drainMessagesWithBudget(isInWorker() ? 0L : PAGE_DRAIN_BUDGET_NANOS);
 	}
 
-	static int drainMessagesForFrame(final boolean throughput, final boolean lowEnd) {
-		if (lowEnd) {
-			pageMaxHeavyPackets = LOW_END_MAX_HEAVY_PACKETS_PER_FRAME;
-			pageMaxPackets = LOW_END_MAX_PACKETS_PER_FRAME;
-			pageMaxPacketBytes = LOW_END_MAX_PACKET_BYTES_PER_FRAME;
-		} else {
-			pageMaxHeavyPackets = DESKTOP_MAX_HEAVY_PACKETS_PER_FRAME;
-			pageMaxPackets = DESKTOP_MAX_PACKETS_PER_FRAME;
-			pageMaxPacketBytes = DESKTOP_MAX_PACKET_BYTES_PER_FRAME;
-		}
-		if (throughput) {
-			pageInWorldPacing = false;
-			pageFrameQuotaHit = false;
-			if (INBOUND.size() == 0) {
-				return 0;
-			}
-			return INBOUND.drainSlices(ON_MESSAGE_SLICE, PAGE_DRAIN_BUDGET_NANOS);
-		}
-		pageInWorldPacing = true;
-		if (INBOUND.size() == 0 || pageFrameQuotaHit) {
-			return 0;
-		}
-		return INBOUND.drainSlicesPaced(ON_PACED_MESSAGE_SLICE, PAGE_DRAIN_BUDGET_NANOS);
-	}
-
-	static void onFramePacketsProcessed() {
-		pageFrameQuotaHit = false;
-		pageFramePackets = 0;
-		pageFrameHeavyPackets = 0;
-		pageFramePacketBytes = 0;
-	}
-
 	private static int drainMessagesWithBudget(final long budgetNanos) {
 		if (INBOUND.size() == 0) {
 			return 0;
 		}
 		return INBOUND.drainSlices(ON_MESSAGE_SLICE, budgetNanos);
-	}
-
-	private static boolean onPacedMessageSlice(final String channel, final byte[] data, final int offset, final int length) {
-		onMessageSlice(channel, data, offset, length);
-		if (!pageInWorldPacing) {
-			return true;
-		}
-		if (channel == WebWorkerTransport.CH_PACKET || WebWorkerTransport.CH_PACKET.equals(channel)) {
-			pageFramePackets++;
-			pageFramePacketBytes += length;
-			if (length >= HEAVY_PACKET_BYTES) {
-				pageFrameHeavyPackets++;
-			}
-			if (pageFrameHeavyPackets >= pageMaxHeavyPackets
-				|| pageFramePacketBytes >= pageMaxPacketBytes
-				|| pageFramePackets >= pageMaxPackets) {
-				pageFrameQuotaHit = true;
-				return false;
-			}
-		}
-		return true;
 	}
 
 	private static void onMessageSlice(final String channel, final byte[] data, final int offset, final int length) {
@@ -473,7 +380,7 @@ public final class WebWorkerNet {
 	private static native void setTimeout(TimeoutCallback callback, int millis);
 
 	private static void schedulePageDrain() {
-		if (!pageDrainScheduled && !pageContinuationQueued && !(pageInWorldPacing && pageFrameQuotaHit)) {
+		if (!pageDrainScheduled) {
 			pageDrainScheduled = true;
 			queueMicrotask(PAGE_DRAIN);
 		}

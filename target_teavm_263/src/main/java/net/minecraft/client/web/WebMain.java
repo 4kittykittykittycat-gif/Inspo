@@ -177,7 +177,6 @@ public class WebMain {
 		net.minecraft.client.ClientPhaseProbe.enabled = queryFlag("frameprobe") || spikeLog > 0;
 		WebChunkBuildQueue.setLowEnd(cachedLowEnd);
 		WebAudio.setLowEnd(cachedLowEnd);
-		WebOcclusionProbe.setLowEnd(cachedLowEnd);
 		WebChunkBuildQueue.setBudgetMs(queryInt("chunkbudget", 0));
 		WebMeshWorker.install(queryFlag("nomeshworker"));
 		if (!queryFlag("nosimd")) {
@@ -256,8 +255,7 @@ public class WebMain {
 				net.minecraft.client.OptionsStorage.write(optionsFile, seedFastOptions());
 			}
 			Minecraft.allowOfflineProfileKeys = true;
-			int maxTicks = cachedLowEnd ? queryInt("maxticks", 2) : queryInt("maxticks", 4);
-			Minecraft.web263MaxTicksPerFrame = Math.max(1, Math.min(10, maxTicks));
+			Minecraft.web263MaxTicksPerFrame = Math.max(1, Math.min(10, queryInt("maxticks", 4)));
 			net.minecraft.client.FramerateLimiter.externallyPaced = true;
 			minecraft = new Minecraft(gameConfig(canvas));
 			WebProfile.applySkin();
@@ -566,10 +564,7 @@ public class WebMain {
 		frameAttempts++;
 		try {
 			WebMeshWorker.beginFrame();
-			boolean throughput = meshThroughputMode();
-			boolean netThroughput = throughput || (minecraft != null && minecraft.gui != null
-				&& minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.GenericMessageScreen);
-			WebWorkerNet.drainMessagesForFrame(netThroughput, cachedLowEnd);
+			WebWorkerNet.drainMessages();
 			WebWorkerLifecycle.updateDistances(minecraft.options.getEffectiveClientRenderDistance(), minecraft.options.simulationDistance().get());
 			long[] mark = frameMarks;
 			mark[0] = System.nanoTime();
@@ -578,17 +573,14 @@ public class WebMain {
 			long offloadStart = mark[1];
 			net.minecraft.client.renderer.chunk.Web263MeshOffload.frame();
 			long offloadNanos = System.nanoTime() - offloadStart;
+			boolean throughput = meshThroughputMode();
 			long meshBudget = meshBudgetNanos(mark, throughput) - offloadNanos;
 			if (throughput) {
 				meshBudget = Math.max(4_000_000L, meshBudget);
 			}
 			WebChunkBuildQueue.drainForFrame(meshBudget, throughput);
 			mark[2] = System.nanoTime();
-			try {
-				minecraft.runFrame();
-			} finally {
-				WebWorkerNet.onFramePacketsProcessed();
-			}
+			minecraft.runFrame();
 			net.minecraft.client.renderer.texture.CubeMapTexture.tickDeferredWorldEvict(minecraft);
 			try {
 				net.minecraft.client.web.mods.WebMods.onFrame();
@@ -603,9 +595,7 @@ public class WebMain {
 			mark[3] = System.nanoTime();
 			mark[4] = System.nanoTime();
 			WebSaves.tick();
-			if ((++savesReconcileFrames & 15) == 0 && minecraft != null && minecraft.level == null
-				&& minecraft.gui != null
-				&& minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen) {
+			if ((++savesReconcileFrames & 15) == 0 && Minecraft.getInstance() != null && Minecraft.getInstance().level == null) {
 				WebSavesIpc.reconcile();
 			}
 			mark[5] = System.nanoTime();

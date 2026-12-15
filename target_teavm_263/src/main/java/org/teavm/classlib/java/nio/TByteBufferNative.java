@@ -543,36 +543,9 @@ class TByteBufferNative extends TByteBuffer implements TArrayBufferViewProvider,
 
     void copy(byte[] from, int fromOffset, Address to, int count) {
         if (PlatformDetector.isWebAssemblyGC()) {
-            int i = 0;
-            int limit8 = count & ~7;
-            while (i < limit8) {
-                int idx = fromOffset + i;
-                int lo = (from[idx] & 0xFF)
-                        | ((from[idx + 1] & 0xFF) << 8)
-                        | ((from[idx + 2] & 0xFF) << 16)
-                        | ((from[idx + 3] & 0xFF) << 24);
-                int hi = (from[idx + 4] & 0xFF)
-                        | ((from[idx + 5] & 0xFF) << 8)
-                        | ((from[idx + 6] & 0xFF) << 16)
-                        | ((from[idx + 7] & 0xFF) << 24);
-                to.putLong((lo & 0xFFFFFFFFL) | (((long) hi) << 32));
-                to = to.add(8);
-                i += 8;
-            }
-            if (i + 4 <= count) {
-                int idx = fromOffset + i;
-                int word = (from[idx] & 0xFF)
-                        | ((from[idx + 1] & 0xFF) << 8)
-                        | ((from[idx + 2] & 0xFF) << 16)
-                        | ((from[idx + 3] & 0xFF) << 24);
-                to.putInt(word);
-                to = to.add(4);
-                i += 4;
-            }
-            while (i < count) {
-                to.putByte(from[fromOffset + i]);
+            for (var i = 0; i < count; ++i) {
+                to.putByte(from[fromOffset++]);
                 to = to.add(1);
-                i++;
             }
             return;
         }
@@ -581,38 +554,9 @@ class TByteBufferNative extends TByteBuffer implements TArrayBufferViewProvider,
 
     void copy(Address from, byte[] to, int toOffset, int count) {
         if (PlatformDetector.isWebAssemblyGC()) {
-            int i = 0;
-            int limit8 = count & ~7;
-            while (i < limit8) {
-                long v = from.getLong();
-                int lo = (int) v;
-                int hi = (int) (v >>> 32);
-                int idx = toOffset + i;
-                to[idx] = (byte) lo;
-                to[idx + 1] = (byte) (lo >>> 8);
-                to[idx + 2] = (byte) (lo >>> 16);
-                to[idx + 3] = (byte) (lo >>> 24);
-                to[idx + 4] = (byte) hi;
-                to[idx + 5] = (byte) (hi >>> 8);
-                to[idx + 6] = (byte) (hi >>> 16);
-                to[idx + 7] = (byte) (hi >>> 24);
-                from = from.add(8);
-                i += 8;
-            }
-            if (i + 4 <= count) {
-                int word = from.getInt();
-                int idx = toOffset + i;
-                to[idx] = (byte) word;
-                to[idx + 1] = (byte) (word >>> 8);
-                to[idx + 2] = (byte) (word >>> 16);
-                to[idx + 3] = (byte) (word >>> 24);
-                from = from.add(4);
-                i += 4;
-            }
-            while (i < count) {
-                to[toOffset + i] = from.getByte();
+            for (var i = 0; i < count; ++i) {
+                to[toOffset++] = from.getByte();
                 from = from.add(1);
-                i++;
             }
             return;
         }
