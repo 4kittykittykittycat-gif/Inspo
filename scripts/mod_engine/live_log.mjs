@@ -38,3 +38,30 @@ export function liveLog() {
     }
     return {log,append,waitLog,close};
 }
+
+// The raw log, full JSON and CPU captures remain the review inputs.
+// Bound the console output even for large packs and long stack traces.
+export function liveBrief(result) {
+    const a=result.interactions,counts={},issues={};
+    for (const name of ["recipes","menus","pairs","slabs","visits","stations","armor","crops","attachments",
+        "uses","tools","signals","handling","generatedBlocks"]) {
+        if (Array.isArray(a?.[name])) counts[name]=a[name].length;
+    }
+    for (const [name,items] of Object.entries({animals:a?.entities?.animals,portalUses:a?.portal?.uses,
+        keyTrials:a?.keyTrials?.trials,treeTrials:a?.harvest?.tree?.trials}))
+        if (Array.isArray(items)) counts[name]=items.length;
+    const failures=a?.failures,step=failures?.[0];
+    let first=result.error || step?.error || result.errorSamples?.[0]?.[0];
+    for (const name of ["inactive","loaderFailures","dropped","unhooked","unverified","left","sitesWrong",
+        "serializationFailures","entityFailures","workerCrashes","meshFailures","packFailures","loopFailures",
+        "unresolvedMixins","shaderFailures","hookFailures"]) {
+        const events=result[name];
+        if (!events?.length) continue;
+        issues[name]=events.length;
+        first||=typeof events[0]==="string" ? events[0] : name;
+    }
+    return {name:result.name,finished:result.finished===true,ok:result.ok===true,
+        targets:result.slugs?.length,ms:result.ms,phases:result.phases,errors:result.errors,
+        worldErrors:result.worldErrors,failures:failures?.length??0,issues,counts,
+        ...(first ? {first:String(first).slice(0,200)} : {})};
+}

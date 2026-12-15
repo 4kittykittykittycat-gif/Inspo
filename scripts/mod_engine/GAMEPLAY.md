@@ -92,6 +92,10 @@ The last participant opens the pause menu, disconnects, selects the sole saved w
 
 For merchant tests, combine `--world-probe` with `--wait-ticking` to require a fresh observation of active entities after reopening. In either mode a loaded stall, the same rendered UUID, server confirmation, purchased stack, payment, profession, experience and trade use must all survive.
 
+### Console output during live checks
+
+The pack runner uses `live_check.mjs --brief` to write one short line in `driver.log`. It includes phase durations, observed action counts, error counts and the first failure. These counts include started actions that later failed. A clean run is eligible for review only. Direct calls to `live_check.mjs` without that switch retain the full console output. The driver always saves the complete report, page and worker log, screenshots and requested CPU profiles.
+
 ### Read a compact action report
 
 Add `--brief` to `inspect_actions.mjs` for a one-line JSON display of completed attempts. It runs the same validation and includes the flags and first reported problem, counts of missing resources and action gaps, and the first example of each. Re-run without the option for every row and image name. A zero gap count alone earns no verdict. Review screenshots, logs, method evidence and any features outside the action index.

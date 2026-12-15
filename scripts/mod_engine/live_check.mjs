@@ -20,7 +20,7 @@ import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {recordCPU} from "./recording.mjs";
 import {InspectorPipe,pipeStdio,attachPage} from "./inspector_pipe.mjs";
-import {liveLog} from "./live_log.mjs";
+import {liveLog,liveBrief} from "./live_log.mjs";
 import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_checks.mjs";
 import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
@@ -848,5 +848,6 @@ try {
 	await sleep(500);
 	try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold it */ }
 }
-console.log(JSON.stringify({ name: runName, ok: result.ok, error: result.error, phases: result.phases, fps: result.fps, errors: result.errors, inactive: result.inactive, dropped: result.dropped?.length, unhooked: result.unhooked?.length, unverified: result.unverified?.length, left: result.left?.length, interactions: result.interactions }));
+if (args.includes("--brief")) console.log(JSON.stringify(liveBrief(result)));
+else console.log(JSON.stringify({ name: runName, ok: result.ok, error: result.error, phases: result.phases, fps: result.fps, errors: result.errors, inactive: result.inactive, dropped: result.dropped?.length, unhooked: result.unhooked?.length, unverified: result.unverified?.length, left: result.left?.length, interactions: result.interactions }));
 process.exit(code);

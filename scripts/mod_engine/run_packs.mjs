@@ -112,7 +112,7 @@ async function play(job,directory) {
     const runner=join(directory,"live_check.mjs");
     try {
         return await new Promise((accept,fail)=>{
-            const proc=spawn(process.execPath,[runner,...job.args],{stdio:["ignore",fd,fd]});
+            const proc=spawn(process.execPath,[runner,"--brief",...job.args],{stdio:["ignore",fd,fd]});
             proc.once("error",fail);
             proc.once("close",(code,signal)=>signal ? fail(Error("Browser exited with "+signal)) : accept(code));
         });

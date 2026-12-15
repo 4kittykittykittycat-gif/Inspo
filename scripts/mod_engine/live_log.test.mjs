@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import {strict as assert} from "node:assert";
-import {liveLog} from "./live_log.mjs";
+import {liveLog,liveBrief} from "./live_log.mjs";
 import {executeCondition,queryGroup,trackReplies,ServerReplyError} from "./feature_checks.mjs";
 
 const pass="[CHAT] Test passed. Count: 1",fail="[CHAT] Test failed";
@@ -59,4 +59,22 @@ test("each condition reply belongs to exactly one read, even across CDP deliveri
     assert.throws(verify,/Unclaimed/);
     assert.equal(await executeCondition(config,"loaded 2 2 2",1000),pass);
     assert.throws(verify,/Unclaimed/);
+});
+
+test("bound the live console report without discarding failures or changing evidence",()=>{
+    const r={name:"test",slugs:["a","b"],finished:true,ok:false,errors:0,worldErrors:0,
+        serializationFailures:["save unavailable"],inactive:["library.jar"],
+        interactions:{recipes:[{output:"a:b",raw:"x".repeat(10000)}],portal:{uses:[{},{},{}]},
+            failures:[{error:"first "+"x".repeat(250)},{error:"second"}]}};
+    const original=structuredClone(r),brief=liveBrief(r);
+    assert.deepEqual(brief.counts,{recipes:1,portalUses:3});
+    assert.deepEqual(brief.issues,{inactive:1,serializationFailures:1});
+    assert.equal(brief.failures,2);
+    assert.ok(brief.first.startsWith("first ") && brief.first.length===200);
+    assert.deepEqual(r,original);
+    delete r.interactions;
+    assert.equal(liveBrief(r).first,"library.jar");
+    delete r.inactive;
+    assert.equal(liveBrief(r).first,"save unavailable");
+    assert.equal(liveBrief({name:"early"}).finished,false);
 });
