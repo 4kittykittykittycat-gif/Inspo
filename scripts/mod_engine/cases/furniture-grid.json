@@ -1,0 +1,18 @@
+[
+  {
+    "grid": [
+      "minecraft:cobblestone",
+      "minecraft:cobblestone",
+      "minecraft:cobblestone",
+      "minecraft:cobblestone",
+      "minecraft:wheat_seeds",
+      "minecraft:cobblestone",
+      "minecraft:cobblestone",
+      "minecraft:cobblestone",
+      "minecraft:cobblestone"
+    ],
+    "output": "yuushya:pictor",
+    "count": 8,
+    "table": true
+  }
+]

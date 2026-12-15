@@ -29,6 +29,7 @@ export function checkIdentity(report,expected) {
             !!c.recovery!==!!expected.args?.includes("--recovery") ||
             !!c.statue!==!!expected.args?.includes("--statue") ||
             !!c.gallery!==!!expected.args?.includes("--gallery") ||
+            !!c.stonecutting!==!!expected.args?.includes("--stonecutting") ||
             !!c.shaping!==!!expected.args?.includes("--shaping") ||
             !!c.habitat!==!!expected.args?.includes("--habitat") ||
             !!c.pasture!==!!expected.args?.includes("--pasture") ||

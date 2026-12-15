@@ -10,15 +10,17 @@ export function readEntities(data) {
     const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
     if (!Array.isArray(data) || !data.length) throw Error("Expected spawn cases");
     return data.map(entry=>{
-        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>!["type","egg","walk","water","variant"].includes(k)) ||
+        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>!["type","egg","walk","water","variant","resistance"].includes(k)) ||
                 (entry.walk!==undefined && typeof entry.walk!=="boolean") ||
+                (entry.resistance!==undefined && typeof entry.resistance!=="boolean") ||
+                !!entry.resistance!==!!data[0].resistance ||
                 (entry.water!==undefined && typeof entry.water!=="boolean") ||
                 (entry.egg !== undefined && !id(entry.egg))) throw Error("Invalid spawn case");
         const variant=entry.variant;
         if (variant!==undefined && (!id(variant?.component) || !id(variant.id) ||
                 Object.keys(variant).length!==2)) throw Error("Invalid registry variant");
         return {type:entry.type,egg:entry.egg ?? entry.type+"_spawn_egg",...(entry.walk?{walk:true}:{}),
-            ...(entry.water?{water:true}:{}),...(variant?{variant}:{})};
+            ...(entry.water?{water:true}:{}),...(entry.resistance?{resistance:true}:{}),...(variant?{variant}:{})};
     });
 }
 
@@ -245,6 +247,7 @@ export async function checkPen(driver,entry,waitTicking) {
     const named=await driver.ask(entry.namedSelector,driver.worldMs);
     const uuid=await driver.ask("entity "+entry.first.uuid,driver.worldMs);
     const extra={};
+    if (entry.resistance) extra.resistance=await driver.ask(protection,driver.worldMs);
     if (entry.variant) extra.variant=await driver.ask(variantCondition(entry),driver.worldMs);
     if (entry.water) extra.water=await driver.ask(`block ${x} ${y} ${z+1} minecraft:water`,driver.worldMs);
     return {active,floor,named,uuid,...extra};
@@ -258,7 +261,8 @@ export function variantCondition(entry) {
 
 export function penComplete(check,entry) {
     return check.floor===true && check.named===true && check.uuid===true &&
-        (!entry.variant || check.variant===true) && (!entry.water || check.water===true);
+        (!entry.variant || check.variant===true) && (!entry.water || check.water===true) &&
+        (!entry.resistance || check.resistance===true);
 }
 
 // Keep the pens close enough to remain loaded. Walk outwards in a square
@@ -275,9 +279,22 @@ export function* penPositions([x,y,z]) {
     }
 }
 
+const protection='entity @s[nbt={active_effects:[{id:"minecraft:resistance"}]}]';
+export async function penResistance({chat,ask,worldMs},enabled) {
+    if (await ask(protection,worldMs)!==!enabled) throw Error("Unexpected initial player resistance");
+    await chat(enabled ? "/effect give @s minecraft:resistance infinite 4 true" :
+        "/effect clear @s minecraft:resistance");
+    if (await ask(protection,worldMs)!==enabled || !await ask("entity @s[gamemode=survival]",worldMs))
+        throw Error("Unconfirmed player resistance change in survival");
+    return true;
+}
+
 export async function animalCases(driver,cases,report,waitTicking=false) {
     const {ask,chat,count,ev,press,shot,waitEv,worldMs}=driver;
     await preparePlatform(driver,report);
+    // Hostile spawn tests can outlast an unarmored player on a slow
+    // renderer. Protection applies only to the observer, never to a mob.
+    if (cases[0].resistance) report.protected=await penResistance(driver,true);
     const positions=penPositions(report.platform);
     const mesh=block=>waitEv(`((hit)=>hit.layers && hit)((${placementProbe})(${block.join(",")}))`,
         worldMs,"render section of pen floor");
@@ -425,6 +442,13 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         entry.restoredMesh=await mesh([x,y-1,z+1]);
         entry.restoredAim=await portrait(entry,"animal-"+(i+1)+"-restored");
         validateAnimal(entry.restoredAim,entry.first,entry.label);
+    }
+    if (report.protected) {
+        // Return to the outside of the glass pen before clearing the effect.
+        const [x,y,z]=report.platform;
+        await travelLoaded(driver,x,y+5,z,0);
+        if (!await ask("block "+[x,y+4,z].join(" ")+" minecraft:glass",worldMs)) throw Error("Missing pen roof");
+        report.cleared=await penResistance(driver,false);
     }
     if (errors.length) throw new FeatureFailure(errors.join(", "));
 }

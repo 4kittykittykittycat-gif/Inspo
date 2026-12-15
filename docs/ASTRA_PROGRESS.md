@@ -1733,6 +1733,14 @@ All 518 Node tests passed. The new geometry test checks all 360 integer compass 
 
 Four generated method names differed from the smaller comparison pack. One additional controls injection was woven but absent from the profile. The key binding, crawl movement and sampled pose updates on both sides were checked independently. Cloth Config remains partial. No beta 30 results enter this count.
 
+## Stonecutter and protected pen evidence
+
+A new two-cut Townscape case spends crafted pictor on a stool template, then turns that template into an oak stool. It checks actual cursor transitions, the visible recipe page, exact counts at every step and the same placed block after save and rejoin. Both the live trial and offline evidence review require the intermediate stack and return of unused input.
+
+In the normal-world control `local-281-spawncontrol`, a full-size slime spawned, rendered and killed the player before naming and reload. The run failed. A separate case explicitly gives resistance to the survival player while observing the pens. It verifies the effect on each visit and checks removal after leaving the pen. No change to mob or mod behavior. The flat-world exclusion test still awaits a finished normal-world control.
+
+All 524 Node tests passed without skips and both new cases passed input validation. No gameplay credit for preparation. These changes affect the harness and its case data only.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -157,6 +157,22 @@ node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix vi
 
 The terrain and overworld inputs include fixed block positions for seed 8675309. Verify the loaded structure, transformed samples, block entity contents, visuals and logs for each claim. Check both components and the destination of a compass search. A valid plan does not imply a successful interaction.
 
+## Follow a crafting output through the stonecutter
+
+Use these arguments with the live harness, a fresh profile and a world probe.
+
+```sh
+--slugs yuushya-townscape,architectury-api,fabric-api --superflat --item minecraft:stick \
+  --recipes scripts/mod_engine/cases/furniture-grid.json \
+  --stonecutting scripts/mod_engine/cases/furniture-cut.json
+```
+
+The input must come from one successful grid recipe. Each cut consumes one unit. The driver reads the displayed stacks on the active page, scrolls if needed and selects the requested output by mouse. It checks the selection index, preview, cursor, destination and return of excess input. Server counts cover the source, every intermediate and the final product before and after placement and reload. Review the two menu captures per cut and the placed, restored and removed views in addition to the ingredient grid. The stonecutter itself is a fixture.
+
+## Protect an observer during a hostile spawn test
+
+The separate normal-world control uses `--entities scripts/mod_engine/cases/protected-pens.json --wait-ticking`. Keep the same dependency archives as the corresponding superflat habitat run. Each entry explicitly requests player resistance for the entire pen trial. The driver checks survival and effect changes, verifies the effect during each server pen check on both sides of the save and clears it on the glass roof. This setup tests spawning and persistence. Do not use it as evidence about combat damage. Ordinary pen trials have no resistance setup.
+
 ## Compare crafted area tools with ordinary mining
 
 Generate the two recipe cases directly from the locked inputs, then run the tool actions in a fresh survival world. Use a unique label and point `$url` at the matched stage.

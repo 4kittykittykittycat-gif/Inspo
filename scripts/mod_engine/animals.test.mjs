@@ -1,8 +1,28 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {checkPen,entityProbe,lookAt,penComplete,penPositions,readEntities,validateAnimal,variantCondition,
+import {penResistance,checkPen,entityProbe,lookAt,penComplete,penPositions,readEntities,validateAnimal,variantCondition,
     targetMovingAnimal,viewingPosition,walkSample,walkWithAnimal} from "./animals.mjs";
+
+test("a protected pen requires an explicit survival observer and a verified effect transition",async()=>{
+    const a={type:"example:hostile",resistance:true},b={type:"example:control"};
+    assert.equal(readEntities([a])[0].resistance,true);
+    assert.throws(()=>readEntities([a,b]));
+    assert.throws(()=>readEntities([{...a,resistance:1}]));
+    const state={floor:true,named:true,uuid:true};
+    assert.equal(penComplete(state,a),false);
+    assert.equal(penComplete({...state,resistance:true},a),true);
+    assert.equal(penComplete(state,b),true);
+    const sent=[],answers=[false,true,true,true,false,true];
+    const driver={chat:async s=>sent.push(s),ask:async()=>answers.shift()};
+    assert.ok(await penResistance(driver,true));
+    assert.ok(await penResistance(driver,false));
+    assert.deepEqual(sent,["/effect give @s minecraft:resistance infinite 4 true",
+        "/effect clear @s minecraft:resistance"]);
+    for (const bad of [[true],[false,false],[false,true,false],[]]) {
+        await assert.rejects(penResistance({...driver,ask:async()=>bad.shift()},true),/resistance/);
+    }
+});
 
 test("distinct seven-block pens fill the spawn chunk first and stay near the player",()=>{
     for (const origin of [[9,220,72],[-1,220,-17],[0,220,0],[-24,220,39]]) {

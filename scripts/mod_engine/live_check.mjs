@@ -26,6 +26,7 @@ import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_
 import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {collectOrbs} from "./orbs.mjs";
+import {readCutting,runCutting} from "./stonecutting.mjs";
 import {readShaping,runShaping} from "./shaping.mjs";
 import {readStatue,runStatue} from "./statue.mjs";
 import {readGallery,runGallery} from "./gallery.mjs";
@@ -129,6 +130,10 @@ const veinFile=opt("vein","");
 if (args.includes("--vein") && !veinFile) throw Error("--vein needs a case file");
 const vein=veinFile ? JSON.parse(readFileSync(veinFile,"utf8")) : undefined;
 if (veinFile) veinTrials(vein);
+const cuttingFile=opt("stonecutting","");
+if (args.includes("--stonecutting") && (!cuttingFile || !superflat || !recipes.length))
+    throw Error("--stonecutting needs a case file, --recipes and --superflat");
+const stonecutting=cuttingFile ? readCutting(JSON.parse(readFileSync(cuttingFile,"utf8")),recipes) : undefined;
 const shapingFile=opt("shaping","");
 if (args.includes("--shaping") && (!shapingFile || !superflat || !recipes.length))
     throw Error("--shaping needs a case file, --recipes and --superflat");
@@ -327,7 +332,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
     pairReads:pairs.length ? true : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,statue,gallery,habitat,shaping,recovery,workshop,xpOrbs:xpOrbs || undefined,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,statue,gallery,habitat,shaping,stonecutting,recovery,workshop,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
@@ -764,6 +769,7 @@ try {
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
+				stonecutting:stonecutting && (()=>runCutting(driver,stonecutting,steps.recipes,steps.stonecutting={})),
 				shaping:shaping && (()=>runShaping(driver,shaping,steps.recipes,steps.shaping={})),
 				tools:toolCases.length && (()=>useTools(driver,toolCases,steps.recipes,steps.tools={})),
 				armor:armor.length && ((d=driver)=>equipArmor(d,armor,steps.recipes || [],steps.armor={})),

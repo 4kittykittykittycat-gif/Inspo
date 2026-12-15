@@ -3,6 +3,7 @@ import {profileStages} from "./recording_evidence.mjs";
 import {validGridSteps} from "./crafting.mjs";
 import {readStatue,statueEvidence,statuePhases} from "./statue.mjs";
 import {galleryEvidence,readGallery} from "./gallery.mjs";
+import {readCutting,cuttingEvidence} from "./stonecutting.mjs";
 import {readShaping,shapingEvidence} from "./shaping.mjs";
 import {readHabitat,habitatEvidence} from "./habitat.mjs";
 import {readPasture,passengerEvidence,herdEvidence} from "./pasture.mjs";
@@ -145,7 +146,7 @@ function recipe(observe,expected,r,i,convert,progress) {
     return row;
 }
 
-function animal(observe,expected,r,i,ticking,arrivals,portraits) {
+function animal(observe,expected,r,i,ticking,arrivals,portraits,group) {
     const {row,need,image}=observe(i);
     row.type=(expected||r).type;
     row.variant=(expected||r).variant?.id;
@@ -157,6 +158,9 @@ function animal(observe,expected,r,i,ticking,arrivals,portraits) {
     // stored the observations under motion without duplicating the option.
     need(Object.entries(expected).every(([k,v])=>
         (k==="walk" && !Object.hasOwn(r,k)) || same(v,r[k])),"animal plan");
+    if (expected.resistance || r.resistance || group?.protected || group?.cleared)
+        need(expected.resistance===true && r.resistance===true && group?.protected===true &&
+            group.cleared===true,"player resistance setup and cleanup");
     row.uuid=r.first?.uuid;
     row.renderer=r.first?.renderer;
     row.label=r.label;
@@ -721,6 +725,23 @@ function auditGallery(observe,spec,run) {
     return row;
 }
 
+function auditCutting(observe,check,actions) {
+    const {row,need,image}=observe(1);
+    try {
+        const trial=readCutting(check.stonecutting,check.recipes);
+        need(cuttingEvidence(trial,actions?.stonecutting,actions?.recipes),
+            "crafted source, stonecutter transitions, consumption, placement and reload");
+        for (let i=1;i<=trial.cuts.length;i++) {
+            image("cut-preview-"+i);
+            image("cut-inventory-"+i);
+        }
+    } catch {need(false,"valid stonecutter trial");}
+    for (const suffix of ["pause","saved","world-list","reopened","restored"]) image("cut-"+suffix);
+    image("built-cut");
+    image("removed-cut");
+    return row;
+}
+
 function auditShaping(observe,spec,run,recipes) {
     const {row,need,image}=observe(1);
     try {
@@ -808,7 +829,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","market","statue","gallery","shaping","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","market","statue","gallery","shaping","stonecutting","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -818,7 +839,7 @@ export function inspectActions(report,shots) {
     const recipes=steps(check.recipes,actions?.recipes,(expected,r,i)=>
         recipe(observe,expected,r,i,i===table+1 && check.workbenchConversion,check.recipeProgress));
     const animals=steps(check.entities,actions?.entities?.animals,(expected,r,i)=>
-        animal(observe,expected,r,i,check.waitTicking,check.cameraArrivals,check.walkPortraits));
+        animal(observe,expected,r,i,check.waitTicking,check.cameraArrivals,check.walkPortraits,actions?.entities));
     const trials=check.slabs?.flatMap(spec=>[true,false].map(upper=>({...spec,upper})));
     const slabs=steps(trials,actions?.slabs,(expected,r,i)=>slab(observe,expected,r,i));
     const sharedSave=check.sharedSave || actions?.sharedSave ? [shared(observe,check,actions)] : [];
@@ -838,6 +859,7 @@ export function inspectActions(report,shots) {
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
     const statue=check.statue || actions?.statue ? [auditStatue(observe,check.statue,actions?.statue)] : [];
     const gallery=check.gallery || actions?.gallery ? [auditGallery(observe,check.gallery,actions?.gallery)] : [];
+    const stonecutting=check.stonecutting || actions?.stonecutting ? [auditCutting(observe,check,actions)] : [];
     const shaping=check.shaping || actions?.shaping ? [auditShaping(observe,check.shaping,actions?.shaping,actions?.recipes)] : [];
     const habitat=check.habitat || actions?.habitat ? [auditHabitat(observe,check.habitat,actions?.habitat)] : [];
     const pasture=check.pasture || actions?.pasture ? [auditPasture(observe,check.pasture,actions?.pasture)] : [];
@@ -847,7 +869,7 @@ export function inspectActions(report,shots) {
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes,check.toolPresses) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,market,statue,gallery,shaping,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,market,statue,gallery,shaping,stonecutting,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

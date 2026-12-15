@@ -175,6 +175,7 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
     await waitEv(`(${placementProbe})(${test.join(",")}).layers`,45000,"rendered block section");
     await sleep(1800);
     await shot("built-" + sequence);
+    if (station.afterPlace) await station.afterPlace();
     if (report.computer)
         await programComputer(driver,report.computer,station,output,report.program={},sequence);
     if (report.pair) {
