@@ -1843,6 +1843,10 @@ The scanner accepts `--jobs 2` for a cold pass, defaults to one compiler and sta
 
 The staged beta 32 translator compiled all 1,495,074 bodies across 203,896 class entries. There were 1,032 distinct top-level or nested archive digests. All 517 top-level hashes were checked again on the warm pass. Both reports had SHA-256 `d0f048a6f148c289583be5dbfbb8bbe81937575afc09e89d874ac68d73548f64` and matched the previous census except for version information. The low-priority two-worker cold scan took 1,039.9 s alongside browser runs. The single-worker warm run took 12.75 s. A separate cold timing sample of 24 locked archives (51,696 method bodies) gave 12.78, 11.27, 13.46 and 27.61 s with 1, 2, 2 and 1 workers. Each archive matched the full report. Load varied too much to project a full-run speedup.
 
+## Heated station trials
+
+[The cider plan](../scripts/mod_engine/cases/cider.json) puts two apples in one cooking slot, sugar in a second and a bottle in the vessel slot. The two apples match the repeated ingredient in the original recipe. The trial checks every stored stack before saving and after rejoining, adds heat under the station and requires a single cider in the correct output slot. The server must confirm the recipe inputs are gone, no other stacks are present, and the collected drink is in the player's inventory. A retained vessel template outside inventory is distinct from a leftover bottle. The camera, transfer and exact-receipt requirements of the other station trials still apply. The 553 harness tests pass. No claim is made from a test fixture.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

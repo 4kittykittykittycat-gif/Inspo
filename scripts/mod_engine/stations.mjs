@@ -1,3 +1,4 @@
+import {checkHeat,emptyInventory,heatedStation,supplyHeat} from "./station_heat.mjs";
 import {blockData} from "./face_storage.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
@@ -11,7 +12,7 @@ const id=s=>typeof s==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(s);
 const slot=s=>Number.isInteger(s) && s>=0 && s<256;
 export function readStations(list) {
     if (!Array.isArray(list) || !list.length || list.length>4) throw Error("Expected 1 to 4 stations");
-    return list.map(({block,item:source=block,screen,inputs,result,activity,service,...rest})=>{
+    return list.map(({block,item:source=block,screen,inputs,result,activity,service,heat,...rest})=>{
         if (!id(block) || !id(source) || typeof screen!=="string" || !/^[\w$]+$/.test(screen) ||
                 !Array.isArray(inputs) || !inputs.length || inputs.length>5 || Object.keys(rest).length)
             throw Error("Invalid station");
@@ -28,6 +29,10 @@ export function readStations(list) {
         });
         const station={block,screen,inputs:stacks};
         if (source!==block) station.item=source;
+        if (heat!==undefined) {
+            if (service!==undefined || activity!==undefined || result!==undefined) throw Error("Conflicting station behavior");
+            return heatedStation(station,heat);
+        }
         if (service!==undefined) {
             if (activity!==undefined || result!==undefined) throw Error("Service has a single output");
             return {...station,service:readService(service,stacks)};
@@ -226,6 +231,7 @@ export async function runStations(driver,cases,report) {
         if (s.service && !await ask("entity @s[level="+s.payment.remaining+"]"))
             throw Error("Server disagrees with station cost");
         s.stored=await stored(s);
+        if (s.heat) await checkHeat(driver,s,"loaded");
         await shot(prefix+"-closed");
     }
     await reopenWorld(driver,report);
@@ -243,6 +249,20 @@ export async function runStations(driver,cases,report) {
         if (JSON.stringify(s.completed||s.loaded)!==JSON.stringify(s.restored)) throw Error("Changed contents in "+s.block);
         await shot(prefix+"-restored");
         let output=s.result?s.restored.filter(stack=>stack.index===s.result.index):s.restored;
+        if (s.heat) {
+            await close();
+            await checkHeat(driver,s,"restored");
+            await supplyHeat(driver,s);
+            s.processed=await open(s);
+            output=s.payout=await waitEv("("+stationContents+")("+slots+",[],"+
+                JSON.stringify(s.heat.output)+")",60000,"heated output from "+s.block);
+            await shot(prefix+"-cooked");
+            await close();
+            await checkHeat(driver,s,"cooked");
+            s.collect=await open(s);
+            const ready=await contents({inputs:[],result:s.heat.output});
+            if (JSON.stringify(ready)!==JSON.stringify(output)) throw Error("Cooking output changed before pickup");
+        }
         if (s.activity) {
             await close();
             await runActivity(driver,report.platform,s,prefix);
@@ -271,7 +291,8 @@ export async function runStations(driver,cases,report) {
             s.received.push({item,amount,slot,damage});
         }
         s.empty=await blockData(driver,s.at);
-        if (s.inputs.some(input=>stationInWorld(s.empty,[input]))) throw Error("Station retained an input");
+        if (s.heat) await checkHeat(driver,s,"collected");
+        if (s.heat ? !emptyInventory(s.empty) : s.inputs.some(input=>stationInWorld(s.empty,[input]))) throw Error("Station retained an input");
         if (s.activity && await count("block "+s.at.join(" ")+" container.* *")!==0)
             throw Error("Station retained part of the payout");
     }

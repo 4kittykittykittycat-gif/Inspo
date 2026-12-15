@@ -1,6 +1,7 @@
 import {isDeepStrictEqual as same} from "node:util";
 import {stationInWorld,stationContents} from "./stations.mjs";
 import {activityOutput,validateGroup} from "./station_activity.mjs";
+import {emptyInventory,heatEvidence} from "./station_heat.mjs";
 import {serviceOutput} from "./station_service.mjs";
 
 // Project recorded station slots back into the format of the live
@@ -101,10 +102,16 @@ export function stationReview(observe,plan,result,i,run) {
         const saved=plan.service?s.completed:s.loaded;
         need(same(s.restored,saved),"restored quantities, damage and components");
         if (plan.activity) visitors(s,need,shot);
-        const output=plan.activity?s.payout:plan.result?saved.filter(o=>o.index===plan.result.index):saved;
+        if (plan.heat) {
+            need([s.processed,s.collect].every(m=>m?.info?.name===plan.screen && same(m.hit?.target,s.at)) &&
+                same(stationContents(slots(s.payout),[],plan.heat.output),s.payout) && heatEvidence(s),
+                "heated output, exact slot counts and consumption");
+            shot("cooked");
+        }
+        const output=plan.activity||plan.heat?s.payout:plan.result?saved.filter(o=>o.index===plan.result.index):saved;
         need(stationReceipts(output,s.transfers,s.received),"pickup, deposits and slot receipts");
         need(typeof s.empty==="string" && s.empty.startsWith("{") && s.empty.endsWith("}") &&
-            !plan.inputs.some(input=>stationInWorld(s.empty,[input])),"empty server block");
+            (plan.heat ? emptyInventory(s.empty) : !plan.inputs.some(input=>stationInWorld(s.empty,[input]))),"empty server block");
         row.items=output.map(o=>[o.id,o.count,o.damage]);
         row.slots=s.received.map(t=>[t.slot,t.amount]);
     } catch {

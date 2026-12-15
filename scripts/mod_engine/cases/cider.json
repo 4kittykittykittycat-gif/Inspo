@@ -1,0 +1,15 @@
+[
+  {
+    "block": "farmersdelight:cooking_pot",
+    "screen": "CookingPotScreen",
+    "inputs": [
+      {"index": 0, "item": "minecraft:apple", "count": 2},
+      {"index": 1, "item": "minecraft:sugar"},
+      {"index": 7, "item": "minecraft:glass_bottle"}
+    ],
+    "heat": {
+      "source": "minecraft:magma_block",
+      "output": {"index": 8, "item": "farmersdelight:apple_cider"}
+    }
+  }
+]

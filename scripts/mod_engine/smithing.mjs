@@ -1,7 +1,7 @@
 // Use the real smithing result slot. The item ID may stay the same, so
 // check the selected custom data flag on the client and server separately.
 import {isDeepStrictEqual as same} from "node:util";
-import {validateQueries} from "./feature_checks.mjs";
+import {validateQueries,queryResults} from "./feature_checks.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {playerView} from "./handling.mjs";
 import {preparePlatform} from "./menus.mjs";
@@ -117,13 +117,6 @@ export function smithQueries(s,table,stage) {
     return {checks,counts};
 }
 
-function checked(record,expected) {
-    const {checks,counts}=expected;
-    return same(record?.checks,checks) && record.replies?.length===counts.length && counts.every((n,i)=>
-        typeof record.replies[i]==="string" && record.replies[i].endsWith("[CHAT] Test "+
-            (!n ? "failed" : n===true ? "passed" : "passed. Count: "+n)));
-}
-
 const stages=["initial","crafted","equipped","restored","removed"];
 export function smithingEvidence(spec,r) {
     try {
@@ -131,7 +124,7 @@ export function smithingEvidence(spec,r) {
         return r.platform.length===3 && r.platform.every(Number.isSafeInteger) && same(r.hit?.target,table) &&
             r.screen==="SmithingScreen" && r.disconnected===true && r.reopened===true && !!r.world?.trim() &&
             ["forge","equip","remove"].every(stage=>checkTrace(s,stage,r[stage])) &&
-            stages.every(stage=>checked(r[stage],smithQueries(s,table,stage))) &&
+            stages.every(stage=>queryResults(r[stage],smithQueries(s,table,stage))) &&
             r.view==="THIRD_PERSON_BACK" && r.restoredView===r.view && r.finalView==="FIRST_PERSON";
     } catch {return false;}
 }
@@ -192,7 +185,7 @@ export async function runSmithing(driver,s,r) {
     const verify=async stage=>{
         const plan=smithQueries(s,table,stage);
         const record=r[stage]={checks:plan.checks,replies:await query(plan.checks)};
-        if (!checked(record,plan)) throw Error("Smithing accounting differs at "+stage);
+        if (!queryResults(record,plan)) throw Error("Smithing accounting differs at "+stage);
     };
     await key("9","Digit9",57);
     if (await ask("items entity @s weapon.mainhand *")) throw Error("Need an empty hand for smithing");
