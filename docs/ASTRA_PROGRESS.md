@@ -1430,6 +1430,12 @@ Local-261 Emporium completed 19 survival crafts in one world. The client showed 
 
 The evidence audit verified 25 of 27 targets. Ecologics still needs a biome and creature test. Macaw's Windows rendered the crafted window but the archive has two missing texture references. Together with Outfitter on the identical site, beta 26 now has **44 unique verified targets of 500**. It needs 451 more to reach 495. No earlier build contributes to that total.
 
+## December 15 — Terrain on beta 26
+
+Local-265 Terrain verified all five targets. Forested Highlands loaded at the shore, the compass kept X 13 and Z 8 through a reload and the terrain showed the server-confirmed surface water. The ruin matched 12 of 12 samples. The ocean village escort matched 64 of 64, and the forest meeting point matched 13 of 15. Initial screenshots at the ruin and ocean village showed missing terrain. Both recovered with two consecutive complete frames at the requested coordinates. The paired close views and server checks passed. A crafter at 137, -1, 151 held two iron chains in each of the two declared slots, and the separate wall-mounted compass survived a save and rejoin.
+
+The strict audit now gives beta 26 **49 verified targets of 500** from 56 with reviews. Another 446 are required to reach 495 on this distribution. The incomplete movement run captured only two samples during the control jump and received no credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
