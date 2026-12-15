@@ -1913,6 +1913,14 @@ An old audit process rejected a new repair recording because it still had an ear
 
 Two identical `--brief --session` audits of 303 and 305 took 2.19 s and 1.03 s in one run. Each printed a line with five verified on this distribution and the counts for each pack. The full JSON agreed byte for byte with the separate, cold audit. Eleven focused tests passed. The cache still covers only derived samples under identical input hashes.
 
+## December 15 — Launcher order on Beta 35
+
+Worker startup ran every accepted early injection after the entrypoints. A comparison using the same five original archives isolated the order. At the end of registration the annotation handler had zero registry groups and the item and menu fields were null. Both groups existed by the time the worker finished, too late to observe registrations. Moving every callback before entrypoints instead froze the registries while they were still needed.
+
+In the desktop launcher the loader starts just before the timer invocation. A callback shifted back to the preceding static `Bootstrap.validate()V` runs before registration. A callback at the timer still runs after registration. The shared translator now separates those two locations in the worker, including cancellation and exception handling. The isolated run ended with the registered item and menu in both fields, no mod errors, and a subsequent registry freeze. No mod identity participates in this decision.
+
+Site 74 is `3ede2ba78bede48fcd68cdd0407244ab761f8facfc178a7b1e253746712ae219`. Local 306 crafted the tool and opened its real WidgetContainerScreen. The earlier disconnect is gone. The next step left four cobblestone on the cursor. The client loaded 46 shaping recipes and the server reported zero. No credit. The worker tests passed 19/19 and the full Node run passed 570 tests at that revision. Both strict JDK modes matched 4,680 results. Patch composition, translator, SIMD, WebGPU, bridge, world, linked packs, runtime, dependency, migration, live enum and worker launcher checks passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

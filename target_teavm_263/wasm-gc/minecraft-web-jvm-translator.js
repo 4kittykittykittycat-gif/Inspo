@@ -77872,7 +77872,7 @@ if(config&&b[p]===0xC0&&ref&&ref.name===_MC+"server/WorldStem")return slot;}}
 return -1;};
 // A cancellation returns from main. Leave a zero below each callback's
 // operands so an early return reports cancellation instead of falling through.
-const early=[0x03],late=[0x03],failure=[0x03],placed=[];
+const before=[0x03],early=[0x03],late=[0x03],failure=[0x03],placed=[];
 let access=null;
 let k=0,phase=0,slot=-1;
 for(const [op,n]of editRuns(text)){
@@ -77899,7 +77899,12 @@ hooks.left.push([key,what]);
 k=end;
 slot=-1;
 continue;}
-const out=error>0?failure:slot>0?late:early;
+// The loader starts just before the launcher's timer call. An injection
+// shifted back one instruction lands at Bootstrap.validate. It must run
+// before entrypoints can register content. Unshifted callbacks at the
+// timer can freeze the registries and must still run afterwards.
+const setup=phase===1&&b[at[end]]===0xB8&&siteKeyAt(cp,b,at[end])==="M"+_MC+"server/Bootstrap.validate()V";
+const out=error>0?failure:slot>0?late:setup?before:early;
 // Store the method's second argument in the original local. All copied
 // instructions retain their lengths, including short branches.
 if(slot>0&&out.length===1){
@@ -77927,16 +77932,18 @@ if(out.length===1)return null;
 out.push(0x57,0x04,0xAC);
 return{name,descriptor:"([Ljava/lang/String;"+extra+")Z",accessFlags:ACC_STATIC|0x1000,annotations:[],
 code:{bytes:new Uint8Array(out),exceptionTable:[],maxStack:md.code.maxStack+1,maxLocals:md.code.maxLocals}};};
-return{early:make(early,"web$bootstrap",""),late:make(late,"web$services",SERVER_SERVICES),
+return{before:make(before,"web$beforeMods",""),early:make(early,"web$bootstrap",""),late:make(late,"web$services",SERVER_SERVICES),
 access,failure:make(failure,"web$packFailure",PACK_ERROR)};}
-function startWorkerMods(rt,mixins){
-if(!mixins||!mixins.targets.has(SERVER_MAIN))return;
+function startWorkerMods(rt,mixins,start){
+if(!mixins||!mixins.targets.has(SERVER_MAIN))return start();
 const c=rt._resolveClassNoInit(SERVER_MAIN);
 if(!c._fromMcPack||!mixins.launcher)throw Error("Server launcher could not be transformed");
 const entry=workerEntry(c,mixins.launcher,rt._engine.mixins);
-if(!entry)return;
+if(!entry)return start();
 rt._ensureInitialized(c);
 const args=rt._newObjectArray(_STR,0);
+if(entry.before&&!rt.compileMethod(c,entry.before)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");
+start();
 if(entry.early&&!rt.compileMethod(c,entry.early)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");
 const worker=_MC+"client/web/WebWorkerServer",hooks=rt._engine.mixins,counts=hooks.bytecodeOnly;
 if(entry.access){
@@ -77974,8 +77981,8 @@ const started=function(){
 const l=rt._modLoader;
 if(!l||launched)return;
 launched=true;
-l.start();
-if(side==="server")startWorkerMods(rt,l.mixins);};
+if(side==="server")startWorkerMods(rt,l.mixins,l.start);
+else l.start();};
 globalScope.__minecraftEngineMode={table:parts.table,log:parts.log||_NOOP,count:parts.count===true,
 profile:function(id,name){return rt.__bridgeCtx._engineProfile(id,name);},
 onStart:function(kind){started();if(parts.onStart)parts.onStart(kind,rt);},

@@ -70,8 +70,53 @@ function fixture({cancel=false,fail=false}={}) {
         seen.push("last");
     };
     const mixins={targets:new Set([owner]),launcher:[key,key,"=1+2=1+16=3"]};
-    return {rt,seen,c,cp,bytes,mixins,hooks:rt._engine.mixins,run:()=>ctx.launch(rt,mixins)};
+    return {rt,seen,c,cp,bytes,mixins,hooks:rt._engine.mixins,run:(start=()=>{})=>ctx.launch(rt,mixins,start)};
 }
+
+function atValidation(opts) {
+    const f=fixture(opts);
+    f.cp[10]={tag:10,name:"validate",descriptor:"()V",owner:"net/minecraft/server/Bootstrap"};
+    return f;
+}
+
+test("registration setup precedes entrypoints and ordinary initialization still follows them",()=>{
+    const f=atValidation();
+    f.run(()=>f.seen.push("register"));
+    assert.deepEqual(f.seen,["first","register","second","last"]);
+    assert.equal(f.hooks.left.length,0);
+    assert.equal(f.hooks.placed.length,2);
+});
+
+test("only the exact static validation call moves its preceding injection before entrypoints",()=>{
+    for (const change of [
+        f=>f.cp[10].owner="fixture/Other",f=>f.cp[10].descriptor="()Z",
+        f=>f.cp[10].name="check",f=>f.bytes[7]=0xb6
+    ]) {
+        const f=atValidation();
+        change(f);
+        f.run(()=>f.seen.push("register"));
+        assert.deepEqual(f.seen,["register","first","second","last"]);
+    }
+});
+
+test("registration runs once when no launcher callbacks apply",()=>{
+    for (const noTarget of [true,false]) {
+        const f=fixture();
+        if (noTarget) f.mixins.targets.clear();
+        else f.mixins.launcher[2]="=23";
+        f.run(()=>f.seen.push("register"));
+        assert.deepEqual(f.seen,["register"]);
+    }
+});
+
+test("failed setup stops registration and failed registration stops later callbacks",()=>{
+    let f=atValidation({fail:true});
+    assert.throws(()=>f.run(()=>f.seen.push("register")),/handler failure/);
+    assert.deepEqual(f.seen,["first"]);
+    f=atValidation();
+    assert.throws(()=>f.run(()=>{throw Error("registration failed");}),/registration failed/);
+    assert.deepEqual(f.seen,["first"]);
+});
 
 function withDirectory({load=24,arg=0x2a}={}) {
     const f=fixture(),{c,cp,bytes,mixins}=f;
