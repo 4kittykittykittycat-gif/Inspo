@@ -42,7 +42,7 @@ import {readLandscape,checkLandscape} from "./landscape.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
 import {registryKeys,compareRegistries} from "./registry_check.mjs";
 import {placeTemplate} from "./attachments.mjs";
-import {faceStorage} from "./face_storage.mjs";
+import {drawerItem,faceStorage} from "./face_storage.mjs";
 import {readTerminal,terminalStorage} from "./terminal.mjs";
 import {checkFactories} from "./probe/factories.mjs";
 import {checkMigrations,readMigrations} from "./probe/migrations.mjs";
@@ -192,6 +192,7 @@ const waitTicking = args.includes("--wait-ticking");
 const sharedSave=args.includes("--share-save") ? saveMembers({faceStorage:faceBlock,terminal,
     armor:armor.length,crops:saveCrop(crops),
     market,stations:stations.length,entities:entities.length}) : undefined;
+const faceItem=faceBlock ? drawerItem(sharedSave?.includes("market") ? market : null) : undefined;
 if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && !market)))
     throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
@@ -274,7 +275,8 @@ const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, inspectorPipe?"-
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
-    wheel:wheel || undefined,faceBlock:faceBlock || undefined,terminal,
+    wheel:wheel || undefined,faceBlock:faceBlock || undefined,faceItem,terminal,
+    storageReplies:faceBlock || terminal ? true : undefined,
     tools:toolCases.length ? toolCases : undefined,
     workbenchConversion:workbenchConversion || undefined,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
@@ -745,7 +747,7 @@ try {
 				vein:vein && (()=>mineVein(driver,vein,steps.vein={})),
 				movement:movement && (()=>exerciseMotion(driver,movement,steps.movement={})),
 				keyTrials:keyTrials && (()=>checkInputs(driver,keyTrials,steps.keyTrials={})),
-				faceStorage:faceBlock && ((d=driver)=>faceStorage(d,faceBlock,steps.faceStorage={})),
+				faceStorage:faceBlock && ((d=driver)=>faceStorage(d,faceBlock,steps.faceStorage={},faceItem)),
 				terminal:terminal && ((d=driver)=>terminalStorage(d,terminal,steps.terminal={})),
 				entities:entities.length && ((d=driver)=>animalCases(d,entities,steps.entities={},waitTicking)),
 				route:route && (()=>travelRoute(driver,route,steps.route={})),

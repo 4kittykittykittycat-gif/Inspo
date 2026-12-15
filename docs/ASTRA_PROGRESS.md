@@ -1506,6 +1506,12 @@ The action audit now checks every tool scenario against its recipe destination, 
 
 For new pairs, the driver checks each transition in one client snapshot including loaded chunks, both registry IDs and the two exact properties. Each side keeps its own server condition and reply. The compact audit checks the entire sequence, placements and costs, targets, removals, images and new response records. Both prior reviews with eight archived pairs matched the state audit. The added server reply records apply to fresh trials. The same callback still refuses stale properties and an unsuccessful response on either side.
 
+## December 15 — Separate trade proceeds from shared drawer checks
+
+Local 271 kitchen reached the rejoined merchant, animals and terminal, then failed before drawer withdrawal. Nine ropes had bought one emerald from the chef. The drawer had previously stored three emeralds and its exact check required none in the inventory. No credit for this run. The next trial picks the drawer item before entering the world from stacks absent from all possible offers. The purchased item stays in the player's possession. Initial, deposit, reload and withdrawal totals remain exact.
+
+The new storage driver sends one independent read group per inventory snapshot. For a terminal this replaces six sequential server requests and three client block reads with one group and one simultaneous client sample. Four snapshots still require all 24 server replies. The drawer still reads its independent server block data on every transfer. The compact audit validates the position, menu, cursor, contents and post-reload counts, with reserve rules when requested. All five historical drawer and terminal observations matched across three locally available complete reports. The new groups have unit coverage and await a fresh gameplay run.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

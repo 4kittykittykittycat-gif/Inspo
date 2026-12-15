@@ -36,6 +36,8 @@ export function checkIdentity(report,expected) {
             !!c.recovery!==!!expected.args?.includes("--recovery") ||
             !!c.pasture!==!!expected.args?.includes("--pasture") ||
             !!c.pairs?.length!==!!expected.args?.includes("--pairs") ||
+            !!c.faceBlock!==!!expected.args?.includes("--face-storage") ||
+            !!c.terminal!==!!expected.args?.includes("--terminal") ||
             !!c.stations?.length!==!!expected.args?.includes("--stations") ||
             !!c.recipes?.length!==!!expected.args?.includes("--recipes") ||
             !!c.tools?.length!==!!expected.args?.includes("--tools") ||

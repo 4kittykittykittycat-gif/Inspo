@@ -2,7 +2,8 @@ import {preparePlatform} from "./menus.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {reopenWorld} from "./storage.mjs";
 import {aim,aimAtShape,selectInput,waitForClient} from "./workbench.mjs";
-import {blockData} from "./face_storage.mjs";
+import {blockData,storageSnapshot} from "./face_storage.mjs";
+import {clientBlocks} from "./template_evidence.mjs";
 
 // Terminals often render a virtual grid, outside the vanilla slot list.
 // The fixture names one cell in GUI units relative to the menu origin.
@@ -115,15 +116,16 @@ export async function terminalStorage(driver,spec,result) {
         await waitForClient(pos,id,waitEv);
     };
     const check=async stored=>{
-        if (!await ask("entity @s[gamemode=survival]")) throw Error("Left survival during transfer");
-        await expect(at,block);
-        await expect(link,connector);
-        await expect(chest,"minecraft:chest");
-        const inChest=await count("block "+chest.join(" ")+" container.* "+item);
-        const inPlayer=await carried(item);
+        const blocks=[[at,block],[link,connector],[chest,"minecraft:chest"]];
+        const {replies,counts:[inChest,inPlayer]}=await storageSnapshot(driver,blocks,
+            ["block "+chest.join(" ")+" container.* "+item,"entity @s container.* "+item]);
+        const samples=JSON.stringify(blocks.map(([at])=>({at})));
+        const ids=JSON.stringify(blocks.map(([,id])=>id));
+        await waitEv(`((b)=>b.every((v,i)=>v===${ids}[i]))((${clientBlocks})(${samples}))`,
+            30000,"all terminal blocks");
         if(inChest!==stored || inPlayer!==quantity-stored)
             throw Error("Server found "+inChest+" in the chest and "+inPlayer+" on the player, expected "+stored+" stored");
-        return {inChest,inPlayer};
+        return {inChest,inPlayer,replies};
     };
 
     // Keep the chest off the terminal's axes. Only the connector touches it.

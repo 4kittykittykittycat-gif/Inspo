@@ -1,6 +1,7 @@
 // Index current observations without assigning any target a verdict.
 import {readPasture,passengerEvidence,herdEvidence} from "./pasture.mjs";
 import {readRecovery,recoveryEvidence} from "./recovery.mjs";
+import {drawerReview,terminalReview} from "./storage_evidence.mjs";
 import {stationReview} from "./station_evidence.mjs";
 import {readStarter,starterEvidence} from "./starter.mjs";
 import {merchantName,tradeMatches} from "./market.mjs";
@@ -673,7 +674,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","pasture","tools","pairs","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","pasture","tools","pairs","faceStorage","terminal","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -700,11 +701,13 @@ export function inspectActions(report,shots) {
         [namedTrade(observe,check.market,actions?.market)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
     const pasture=check.pasture || actions?.pasture ? [auditPasture(observe,check.pasture,actions?.pasture)] : [];
+    const faceStorage=check.faceBlock || actions?.faceStorage ? [drawerReview(observe,check,actions?.faceStorage)] : [];
+    const terminal=check.terminal || actions?.terminal ? [terminalReview(observe,check,actions?.terminal)] : [];
     const pairs=steps(check.pairs,actions?.pairs,(spec,out,i)=>auditPair(observe,spec,out,i,check.pairReads));
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,pasture,tools,pairs,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,pasture,tools,pairs,faceStorage,terminal,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }
@@ -745,7 +748,7 @@ export function referenceSamples(slugs,profiles,reference) {
 // observation was not written. Inspect the plan and all actual rows once
 // per run, independent of the number of targets sharing that evidence.
 export function actionProblems(report,shots) {
-    const c=report.check,requested={...c,animals:c.entities,namedTrade:c.market?.named};
+    const c=report.check,requested={...c,faceStorage:c.faceBlock,animals:c.entities,namedTrade:c.market?.named};
     const active=k=>Array.isArray(requested[k])?requested[k].length>0:!!requested[k];
     if (!categories.some(active)) return [];
     const audit=inspectActions(report,shots);

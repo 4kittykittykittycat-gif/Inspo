@@ -4,7 +4,7 @@ import {travelTarget} from "./travel.mjs";
 
 // Each member already has a single before/after persistence check. Keep
 // paid station services last so their XP check runs immediately on rejoin.
-// A merchant must spend any emeralds before face storage is withdrawn.
+// The drawer stack is chosen independently of every planned trade.
 const order=["armor","crops","faceStorage","terminal","market","entities","stations"];
 
 // A plot without a reload has no persistence boundary. Multiple requested

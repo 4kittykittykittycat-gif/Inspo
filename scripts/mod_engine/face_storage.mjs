@@ -26,13 +26,46 @@ export function checkStack(nbt,item,quantity) {
     }
 }
 
-export async function faceStorage(driver,block,result) {
+// These counts cover the entire inventory. Avoid every offered currency
+// and result during a shared save, including trades selected after a reroll.
+export function drawerItem(market) {
+    const reserved=new Set((market?.offers||[]).flatMap(({cost,result})=>[cost.id,result.id]));
+    const item=["minecraft:emerald","minecraft:prismarine_crystals","minecraft:raw_copper"]
+        .find(id=>!reserved.has(id));
+    if (!item) throw Error("No independent drawer stack for these offers");
+    return item;
+}
+
+// Batch only read-only conditions. All predicate and count replies must
+// correspond to the current inventory before a transfer can proceed.
+export function storageCounts(replies,blocks,counts) {
+    if (!Array.isArray(replies) || replies.length!==1+blocks+counts ||
+            !/\[CHAT\] Test passed\. Count: 1$/.test(replies[0]) ||
+            !replies.slice(1,1+blocks).every(r=>/\[CHAT\] Test passed$/.test(r)))
+        throw Error("Expected the survival player and all placed storage blocks");
+    return replies.slice(1+blocks).map(line=>{
+        if (/\[CHAT\] Test failed$/.test(line)) return 0;
+        const digits=/\[CHAT\] Test passed\. Count: ([1-9]\d*)$/.exec(line)?.[1];
+        if (!digits || !Number.isSafeInteger(+digits)) throw Error("Missing server stack count");
+        return Number(digits);
+    });
+}
+
+export async function storageSnapshot({query},blocks,counts) {
+    const conditions=["entity @s[gamemode=survival]",
+        ...blocks.map(([at,id])=>"block "+at.join(" ")+" "+id),
+        ...counts.map(s=>"items "+s)];
+    const replies=await query(conditions);
+    return {replies,counts:storageCounts(replies,blocks.length,counts.length)};
+}
+
+export async function faceStorage(driver,block,result,item=drawerItem()) {
     const {count,press,ask,waitEv,sleep,shot} = driver;
     await preparePlatform(driver,result);
     const [x,y,z] = result.platform;
     const at = result.at = [x,y,z+1];
     const isBlock = () => ask("block " + at.join(" ") + " " + block);
-    const item = result.item = "minecraft:emerald";
+    result.item = item;
     const quantity = result.quantity = 3;
     const total = id => count("entity @s container.* " + id);
     const front = async () => {
@@ -42,13 +75,12 @@ export async function faceStorage(driver,block,result) {
         return hit;
     };
     const check = async stored => {
-        if (!await ask("entity @s[gamemode=survival]") || !await isBlock())
-            throw Error("Expected the placed block in survival");
-        const carried = await total(item);
-        if (carried!==quantity-stored) throw Error("Wrong number of items carried after transfer");
+        const {replies,counts:[carried]}=await storageSnapshot(driver,[[at,block]],["entity @s container.* "+item]);
+        if (carried!==quantity-stored)
+            throw Error("Expected "+(quantity-stored)+" carried "+item+", found "+carried);
         const nbt = await blockData(driver,at);
         checkStack(nbt,item,stored);
-        return {stored,carried,nbt};
+        return {stored,carried,nbt,replies};
     };
     result.block = block;
     if (await total(item)) throw Error("Storage test item already present");
