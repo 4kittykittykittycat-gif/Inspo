@@ -7,6 +7,7 @@ import {createHash} from "node:crypto";
 import {auditFiles} from "./evidence.mjs";
 import {checkMerged,checkModules} from "./runtime_proof.mjs";
 import {readRecording} from "./recording_evidence.mjs";
+import {actionProblems} from "./action_evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
 
 const read = path => JSON.parse(readFileSync(path, "utf8"));
@@ -106,8 +107,13 @@ function assess(args,sites) {
         if (row.worldEntry === "passed" && !run.enteredWorld) throw Error("No world entry for " + slug);
         // A reviewed pack may include dozens of targets. Inspect its complete
         // log once and apply the same failure evidence to all of them.
-        if (row.gameplay === "passed" && !failures.has(review.evidence))
+        if (row.gameplay === "passed" && !failures.has(review.evidence)) {
+            const root=review.evidence.slice(0,review.evidence.lastIndexOf("/")+1);
+            const shots=Object.keys(manifest).filter(k=>k.startsWith(root) && k.endsWith(".jpg")).map(k=>k.slice(root.length));
+            const gaps=actionProblems(run,shots);
+            if (gaps.length) throw Error("Incomplete gameplay proof for "+review.evidence+": "+gaps.join(", "));
             failures.set(review.evidence,runtimeFailures(run,review.evidence));
+        }
         if (row.gameplay === "passed" && (!run.ok || !run.check.interact || run.errors || run.error ||
                 failures.get(review.evidence)))
             throw Error("Unclean run for " + slug);

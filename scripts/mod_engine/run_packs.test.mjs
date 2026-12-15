@@ -230,7 +230,8 @@ test("exact replay validates every artifact, preserves failed runs and awards no
     assert.throws(()=>checkIdentity(report,pipe));
     assert.throws(()=>checkIdentity(recording,job));
     checkIdentity(recording,pipe);
-    for (const [flag,field] of [["--share-save","sharedSave"],["--slabs","slabs"]]) {
+    for (const [flag,field] of [["--share-save","sharedSave"],["--slabs","slabs"],
+        ...["stations","recipes","entities","harvest","market","recovery"].map(k=>["--"+k,k])]) {
         const request={...job,args:[flag]},recorded={...report,check:{...report.check,[field]:["x","y"]}};
         assert.throws(()=>checkIdentity(report,request));
         assert.throws(()=>checkIdentity(recorded,job));
@@ -257,6 +258,12 @@ test("a clean exit cannot hide missing save or slab observations or a pack error
     assert.deepEqual(flags(["--share-save"]),["sharedSave evidence"]);
     write("",{...report,check:{...report.check,slabs:[{block:"a:b",tool:"a:c"}]}});
     assert.deepEqual(flags(["--slabs","file"]),["slabs evidence"]);
+    for (const [key,name,spec] of [["stations","stations",[{block:"a:b"}]],
+            ["entities","animals",[{type:"a:b"}]],["recipes","recipes",[{output:"a:b",grid:["a:c"]}]],
+            ["recovery","recovery",{repair:true}]]) {
+        write("",{...report,check:{...report.check,[key]:spec}});
+        assert.deepEqual(flags(["--"+key,"file"]),[name+" evidence"]);
+    }
 });
 
 test("world creation profiles must be complete and a loop abort cannot be retried away",async t=>{

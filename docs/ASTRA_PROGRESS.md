@@ -1418,6 +1418,12 @@ The action inspector now rechecks every station under `--brief`, including scree
 
 Local-264 Kitchen failed during the second swimming axolotl's name-tag check. The server acknowledged the camera teleport, but the driver timed out waiting to see that position on the client. Aiming now sends the command, checks the position on animation frames and observes the target in one browser request. A new test reproduces a one-frame arrival. The original 0.06-block tolerance, 20-second arrival bound, fresh-frame requirement and UUID and renderer checks remain. All 24 focused tests passed. The live replay remains pending.
 
+## December 15 — Enforce action completeness during collection and review
+
+Both the collector and strict review now audit the declared recipe, entity, station, starter, named trade, recovery and existing action records against their screenshots. A review with missing observations cannot pass merely because the program exited normally. The check runs once per shared evidence file. All 121 archived batch identities agreed with their plans. Among reports that reached a successful exit, the inspector found 100 complete recipes, 34 animal records and 28 station records.
+
+Five older runs lack all the harvest captures required today. They are local-187 Harvest, local-191 Harvest, local-196 Field, local-196 Harvest and local-231 Field. The old reports remain untouched. A strict audit now rejects those claims. Beta 26 still has 22 verified targets after the stricter check. The low-platform recovery trial also died on landing after a high return, so both trajectories remain failed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

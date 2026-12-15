@@ -4,7 +4,7 @@ import {readdirSync,readFileSync,lstatSync} from "node:fs";
 import {isDeepStrictEqual} from "node:util";
 import {hashFile,evidencePath} from "./evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
-import {inspectActions} from "./action_evidence.mjs";
+import {actionProblems} from "./action_evidence.mjs";
 import {groupSamples,readRecording} from "./recording_evidence.mjs";
 
 const stages = [
@@ -33,6 +33,12 @@ export function checkIdentity(report,expected) {
             !!c.vein!==!!expected.args?.includes("--vein") ||
             !!c.xpOrbs!==!!expected.args?.includes("--xp-orbs") ||
             !!c.keyTrials!==!!expected.args?.includes("--key-trials") ||
+            !!c.recovery!==!!expected.args?.includes("--recovery") ||
+            !!c.stations?.length!==!!expected.args?.includes("--stations") ||
+            !!c.recipes?.length!==!!expected.args?.includes("--recipes") ||
+            !!c.entities?.length!==!!expected.args?.includes("--entities") ||
+            !!c.market!==!!expected.args?.includes("--market") ||
+            !!c.harvest!==!!expected.args?.includes("--harvest") ||
             !!c.slabs!==!!expected.args?.includes("--slabs") || !isDeepStrictEqual(c.probe,probe))
         throw Error("Run identity mismatch for "+build);
 }
@@ -66,15 +72,7 @@ export function makePacket(expected,site,corpus,hashes) {
     if (!report.enteredWorld || report.site?.mode!=="engine" || !report.interactions?.returned ||
             !report.interactions?.received || report.interactions.failures?.length) flags.push("gameplay");
     if (!shots.length) flags.push("images");
-    const verifiedActions=["slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
-    if (report.check.recipes?.some(r=>r.computer)) verifiedActions.push("recipes");
-    if (verifiedActions.some(name=>report.check[name])) {
-        const audit=inspectActions(report,shots);
-        for (const name of verifiedActions) {
-            if ((report.check[name] && !audit[name].length) || audit[name].some(r=>r.gaps.length))
-                flags.push(name+" evidence");
-        }
-    }
+    flags.push(...actionProblems(report,shots));
     if (report.server?.packFailureCallbacks!==undefined && report.server.packFailureCallbacks!==0)
         flags.push("server.packFailureCallbacks");
     if (!report.registryCheck?.matched || !report.finalRegistryCheck?.matched) flags.push("registries");

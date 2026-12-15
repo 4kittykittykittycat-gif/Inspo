@@ -580,7 +580,7 @@ export function inspectActions(report,shots) {
         [namedTrade(observe,check.market,actions?.market)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
-        stationReview(observe,spec,s,i,actions.stations));
+        stationReview(observe,spec,s,i,actions?.stations));
     const rows={stations,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
@@ -616,6 +616,18 @@ export function referenceSamples(slugs,profiles,reference) {
     const named=new Set(searches.map(s=>s.slug));
     return {requested:searches.length,found,missing:unsampled.length,firstMissing:unsampled[0],
         withoutRequests:slugs.filter(s=>!named.has(s)),searches};
+}
+
+// The driver can exit cleanly even if a required image or an intermediate
+// observation was not written. Inspect the plan and all actual rows once
+// per run, independent of the number of targets sharing that evidence.
+export function actionProblems(report,shots) {
+    const c=report.check,requested={...c,animals:c.entities,namedTrade:c.market?.named};
+    const active=k=>Array.isArray(requested[k])?requested[k].length>0:!!requested[k];
+    if (!categories.some(active)) return [];
+    const audit=inspectActions(report,shots);
+    return categories.filter(k=>active(k) && !audit[k].length || audit[k].some(r=>r.gaps.length))
+        .map(k=>k+" evidence");
 }
 
 // Compress only the display, after checking the same files and every row.

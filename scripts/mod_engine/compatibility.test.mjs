@@ -90,6 +90,8 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     writeFileSync(join(dir,"build/pack.log"),"");
     supplied({...pack,hookFailures:["failed callback"]});
     assert.throws(audit,/Unclean run/);
+    supplied({...pack,check:{...pack.check,recipes:[{output:"a:test",grid:["a:b"]}]}});
+    assert.throws(audit,/Incomplete gameplay proof.*recipes/);
     supplied(pack);
     save(path,{...pack,ok:false});
     assert.throws(audit,/Evidence changed/);
