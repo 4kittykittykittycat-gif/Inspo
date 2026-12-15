@@ -1777,6 +1777,10 @@ The first Beta 31 gallery run mounted the paintings, reopened the world and coll
 
 The valley recording remains a failure. A snowbank blocked the close camera margin. The wider view left a strip of sky in the top corner through 13 captures. The camera now probes a steeper sightline at the same height before falling back to the wider views. The full air margin, ground target and image checks still apply. All 24 surface tests passed, including the recorded obstruction and compass sweeps.
 
+## Gallery reload on Beta 31
+
+The [fresh gallery run](../scripts/mod_engine/reviews/gallery-local-286.json) passed both targets in 808 seconds and added one new verification. Tropical Fish, Taiga Medium and Wither Rose matched the original 16×16, 48×16 and 48×48 textures in both sets of gameplay images. The mounting positions, variants and UUIDs survived reopening. After each break, the bare wall and running counts of one, two and three showed the player collected the individual paintings. The repeat audit took 13.5 seconds including 5.2 seconds of CPU time. This distribution has 34 verified out of 37 reviewed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
