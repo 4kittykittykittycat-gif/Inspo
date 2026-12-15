@@ -3,7 +3,28 @@
 // IDs. Never stop/restart a profile in response to a failed export.
 export const partKey=index=>index ? "-part-"+(index+1) : "";
 
-export async function recordCPU({request,intervalUs,partMs=0,save,schedule=setTimeout,cancel=clearTimeout}) {
+// Serialized into the profiled VM. Only visit existing definitions. Calling
+// definedClasses.get would resolve lazy entries and change the test itself.
+export function profileSources(labels,runtime) {
+    if (!runtime?._modLoader) return [];
+    const wanted=new Set();
+    for (const label of Object.values(labels)) {
+        const dot=typeof label==="string" ? label.lastIndexOf(".") : -1;
+        if (dot>0) wanted.add(label.slice(0,dot));
+    }
+    const mods=new Map(runtime._modLoader.mods.map(m=>[m.id,m]));
+    const result=new Map();
+    for (const [name,cls] of runtime.definedClasses) {
+        if (!wanted.has(name) || !cls?.parsed) continue;
+        const mod=mods.get(cls._ownerModId);
+        if (!mod?.file || mod.file!==cls._sourceJar || !mod.dir?.entries.has(name+".class")) continue;
+        if (!result.has(mod.id)) result.set(mod.id,{id:mod.id,file:mod.file,classes:[]});
+        result.get(mod.id).classes.push(name);
+    }
+    return [...result.values()];
+}
+
+export async function recordCPU({request,intervalUs,partMs=0,save,withSources=false,schedule=setTimeout,cancel=clearTimeout}) {
     const parts=[], allTags=new Set();
     let pending, timer, failure, closing=false;
     await request("Profiler.enable");
@@ -44,11 +65,14 @@ export async function recordCPU({request,intervalUs,partMs=0,save,schedule=setTi
             await request("Profiler.disable");
         }
         // IDs belong to exactly one VM. Resolve them in the same session.
-        const lookup=await request("Runtime.evaluate",{returnByValue:true,
-            expression:`Object.fromEntries(${JSON.stringify([...allTags])}.map(tag=>
-                [tag,globalThis.EaglerJvmTranslator?.compiledMethodName?.(tag)]))`});
+        const labels=`Object.fromEntries(${JSON.stringify([...allTags])}.map(tag=>
+            [tag,globalThis.EaglerJvmTranslator?.compiledMethodName?.(tag)]))`;
+        const expression=withSources ?
+            `(names=>({names,sources:(${profileSources})(names,globalThis.__minecraftEngineSite?.engine?.runtime)}))(${labels})` :
+            labels;
+        const lookup=await request("Runtime.evaluate",{returnByValue:true,expression});
         if (lookup.exceptionDetails) throw Error("Profile label lookup failed "+lookup.exceptionDetails.text);
-        const names=lookup.result.value;
+        const names=withSources ? lookup.result.value.names : lookup.result.value;
         // A null label is an unmapped method. An absent label means
         // the lookup itself was incomplete and the run cannot be audited.
         for (const id of allTags) if (!Object.hasOwn(names,id) || names[id]===undefined)
@@ -59,6 +83,7 @@ export async function recordCPU({request,intervalUs,partMs=0,save,schedule=setTi
             samples+=info.samples;
         }
         const summary={intervalUs,samples,translatedMethods:allTags.size};
+        if (withSources) summary.sources=lookup.result.value.sources;
         if (partMs) {
             summary.partMs=partMs;
             summary.parts=parts.map(({info})=>info);

@@ -4,7 +4,7 @@ import {readdirSync,readFileSync,lstatSync} from "node:fs";
 import {isDeepStrictEqual} from "node:util";
 import {hashFile,evidencePath} from "./evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
-import {readRecording} from "./recording_evidence.mjs";
+import {groupSamples,readRecording} from "./recording_evidence.mjs";
 
 const stages = [
     ["startup","profile","profileStartup"],
@@ -80,6 +80,10 @@ export function makePacket(expected,site,corpus,hashes) {
         const split=!!report.check.splitServerProfile && (key==="server" || key==="serverPlay");
         const {counts,timing}=readRecording(path,info,read,{split,cost:true});
         profiles[key] = {samples:info.samples,methods:Object.fromEntries([...counts].sort((a,b)=>b[1]-a[1]))};
+        if (info.sources) {
+            const loader=key==="server" || key==="serverPlay" ? report.serverLoader : report.clientLoader;
+            profiles[key].byModule=groupSamples(counts,info.sources,loader);
+        }
         if (timing) profiles[key].hotspots = timing;
     }
     // Include the full structured interactions and warning list. Never treat

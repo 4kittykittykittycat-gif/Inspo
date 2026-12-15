@@ -1,7 +1,8 @@
 import {test} from "node:test";
 import {strict as assert} from "node:assert";
+import {runInNewContext} from "node:vm";
 import {recordCPU} from "./recording.mjs";
-import {readRecording} from "./recording_evidence.mjs";
+import {groupSamples,readRecording} from "./recording_evidence.mjs";
 
 async function recorder({split=true,fail=false,labels}={}) {
     const files=new Map(), calls=[];
@@ -94,4 +95,45 @@ test("missing method labels fail while explicit nulls provide no method evidence
     await assert.rejects(empty.stop,/Incomplete profile label/);
     const {stop,files}=await recorder({split:false,labels:{jvm__5:null}});
     assert.equal(readRecording("server",await stop(),key=>files.get(key)).counts.size,0);
+});
+
+test("link a sampled class to its live archive without loading classes or using the current caller",async()=>{
+    const record={parsed:{},_ownerModId:"child",_sourceJar:"lib.jar"};
+    const definitions=new Map([["test/Lib",record],["test/Unused",record],
+        ["test/Wrong",{...record,_sourceJar:"other.jar"}],["test/NoEntry",record]]);
+    definitions.get=()=>assert.fail("class resolution");
+    const mod={id:"child",file:"lib.jar",parent:"outer",
+        dir:{entries:new Set(["test/Lib.class","test/Unused.class","test/Wrong.class"])}};
+    const runtime={definedClasses:definitions,currentModId:"caller",_modLoader:{mods:[mod]}};
+    const labels={jvm__1:"test/Lib.act",jvm__2:"test/Wrong.run",jvm__3:"test/NoEntry.use",jvm__4:null};
+    const nodes=Object.keys(labels).map((functionName,i)=>({id:i+1,callFrame:{functionName}}));
+    const request=async(method,args)=>{
+        if (method==="Profiler.stop") return {profile:{nodes,samples:[1,2,1,3]}};
+        if (method!=="Runtime.evaluate") return {};
+        const value=runInNewContext(args.expression,{EaglerJvmTranslator:{compiledMethodName:id=>labels[id]},
+            __minecraftEngineSite:{engine:{runtime}}});
+        return {result:{value:JSON.parse(JSON.stringify(value))}};
+    };
+    const files=new Map();
+    const finish=await recordCPU({request,intervalUs:2000,save:(key,data)=>files.set("p"+key,data),withSources:true});
+    const info=await finish();
+    assert.deepEqual(info.sources,[{id:"child",file:"lib.jar",classes:["test/Lib"]}]);
+    const {counts}=readRecording("p",info,k=>files.get(k));
+    const loader=[{...mod,archiveChecked:true}];
+    assert.deepEqual(groupSamples(counts,info.sources,loader),[
+        {id:"child",file:"lib.jar",parent:"outer",methods:[{method:"test/Lib.act",samples:2}]}]);
+    for (const diff of [{archiveChecked:false},{file:"another.jar"},{id:"foreign"}])
+        assert.deepEqual(groupSamples(counts,info.sources,[{...loader[0],...diff}]),[]);
+    assert.deepEqual(groupSamples(counts,info.sources,[...loader,...loader]),[]);
+});
+
+test("separate merged name matches and omit ambiguous handlers, even in a mod class",()=>{
+    const source={id:"a",file:"a.jar",classes:["x/Block"]};
+    const counts=new Map([["x/Block.activate",3],["x/Block.hook",2],["x/Block.hidden",1]]);
+    const a={id:"a",file:"a.jar",parent:null,archiveChecked:true};
+    const b={id:"b",file:"b.jar",parent:null,archiveChecked:true,merged:[
+        {target:"x/Block",method:"hook(I)V"},{target:"x/Block",method:"hidden()V"},{target:"x/Block",method:"hidden(I)V"}]};
+    assert.deepEqual(groupSamples(counts,[source],[a,b]),[
+        {id:"a",file:"a.jar",parent:null,methods:[{method:"x/Block.activate",samples:3}]},
+        {id:"b",file:"b.jar",parent:null,methods:[{method:"x/Block.hook",samples:2,mergedName:true}]}]);
 });

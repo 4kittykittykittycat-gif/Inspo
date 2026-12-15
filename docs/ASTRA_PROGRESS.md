@@ -1035,6 +1035,14 @@ In the translator the fixed-arity lambda paths now release pooled argument slots
 
 Site 53 is **26.3.3-beta.15**, digest `939b526b47dace9352dd14f58ea2d7dfc80d0d557324cbe4155a278de65b6305`, with engine Wasm SHA-256 `8ce8dec1fdc1bbb40ea86293a0ea04eec9947059a7cb7f6c548becfd89066b26`. Both strict JDK comparisons passed all 4,435 cases. Patch composition, world mods, SIMD, WebGPU, translator, weaver, table, compiled packs, migration, Unicode, compiler, collection and runtime checks passed along with all 319 Node tests. The shared changes are the data fixer twin, its patch manifest and version metadata.
 
+## Seabed and Outfitter on site 53
+
+The [Outfitter review](../scripts/mod_engine/reviews/outfitter-local-203.json) verified 22 targets in a 27-target pack. The session took 661.5 seconds and checked 147 condition replies. The survival player crafted four recipes, equipped the crafted bone helmet and restored all four armor slots at 21 armor. Six bone meal applications grew nether wart, two grew garlic and both ripe plants reset at harvest. The visible shulker contents changed with Shift, the active timer showed II and 1m, and the cyan bar shortened. The separate inventory panel, mining stats and three configuration libraries remain partial. Both registry comparisons covered 40,775 block states.
+
+Local-202 Seabed reproduced the underwater ruin with a counterclockwise quarter turn at (-2000, 47, 2064). At (-1994, 47, 2063), the client and server agreed on suspicious gravel. The saved brushable block had a readable ID and no residual item before and after reopening. There were no decoder errors, dropped hooks or registry mismatches. The underwater captures are too dark to establish rendering. This run supplies a regression check only. All 13 targets remain available for full feature review.
+
+The audit after the two runs covered 39 distinct attempted targets on the identical distribution. It records **22 verified and five partial**, 473 short of the goal. The profiler can now index sampled methods by live module in each phase. It uses existing class definitions and does not resolve a class by sampling it. A merged name match is a lead for review. Repeated names and unassigned frames count only in the original profile. Neither the index nor the runtime probe changes acceptance.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

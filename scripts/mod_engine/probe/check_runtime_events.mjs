@@ -115,7 +115,7 @@ try {
         assert.equal(await observeRuntime(req),8);
         assert.deepEqual(await run(),original);
         const files=new Map();
-        const finish=await recordCPU({request:req,intervalUs:1000,partMs:100,
+        const finish=await recordCPU({request:req,intervalUs:1000,partMs:100,withSources:true,
             save:(suffix,data)=>files.set("probe"+suffix,data)});
         for(let i=0;i<4;i++) {
             await evaluate(req,`(()=>{const end=performance.now()+100;let count=0;
@@ -123,6 +123,7 @@ try {
             await delay(70);
         }
         const info=await finish();
+        assert.deepEqual(info.sources,[]);
         assert.ok(info.parts.length>=2,"missing rollover");
         const {counts,timing}=readRecording("probe",info,key=>files.get(key),{split:true});
         assert.ok(counts.get("example/Source.create")>0,"compiled creator not sampled");

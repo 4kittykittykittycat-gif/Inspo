@@ -167,6 +167,10 @@ For large server recordings, use `--split-server-profile` with either or both se
 
 The report contains the actual time bounds and sample count of every part. Observations show the total time between recordings in `hotspots.betweenUs`. A large export can delay the next recording. The auditor checks the ranges, labels and totals before using a method from that phase. A gap supplies no samples. A failed export fails the run.
 
+New recordings also list the defining modules of class names in the profile. When the profiler stops, the driver walks classes already defined in that VM and compares both owner and source archive against the loader's file and class entry. In `observations.json` each phase with this information has a `byModule` list sorted by its largest method sample count. A nested library keeps its own ID and parent. The raw method counts remain available even for unassigned frames.
+
+A `mergedName` marks a name shared with one recorded merged handler. Overloads cannot be distinguished in this profile format. Ambiguous merged names stay unassigned. Use this index to find relevant stacks, then inspect the handler signature, loader, exact phase, actions and outcomes. An index entry does not award a pass or substitute for a review.
+
 ### Villager jobs and commerce
 
 Pass `--market FILE` with a job site block, expected profession and the complete novice pool. Each expected row includes the exact single payment, output and villager XP. Use a fresh world with a free trading platform. The case may also name a trade refresh button and a second trading block and its screen. Substitute the actual registered IDs, widget and menu names in this example.

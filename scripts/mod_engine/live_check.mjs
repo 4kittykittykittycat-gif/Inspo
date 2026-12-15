@@ -493,6 +493,7 @@ try {
 		const split=splitServerProfile && (label==="server" || label==="serverPlay");
 		const finish=await recordCPU({
 			intervalUs:profileInterval,
+			withSources:true,
 			partMs:split ? Math.min(60000,profileInterval*10) : 0,
 			request:(method,params,ms)=>raw(method,params,session,ms),
 			save:(suffix,data)=>writeFileSync(base+suffix,JSON.stringify(data))
