@@ -1833,6 +1833,10 @@ Local 293 settings ran the Java WebP reader in the browser. The images appeared 
 
 Smithing needed ten checks in a single stage. Local 293 stopped at the nine-command limit. Dry runs now validate the actual smithing queries. Longer sets are split into bursts of at most nine under one deadline, retaining every reply in order. Tests cover all five stages of the glow recipe and a three-input upgrade, including duplicate replies and invalid late commands. Two missing gateway vertex shader variants still block a clean run. Local 293 meadow also failed during camera tracking on rejoin. The server was still ticking when the browser evaluation timed out.
 
+## Rescue on beta 32
+
+[Local 293 rescue](../scripts/mod_engine/reviews/rescue-local-293.json) verified all four targets in 379 s. The ordinary-use control kept the Mending I diamond pickaxe at 10 damage and the player at 5 XP. Crouch-use changed them to 6 and 3, confirmed again after reopening. A six-point hit preserved the totem in a main inventory slot. The next 40-point hit left one health at impact, triggered the protection animation and consumed the totem. No totem returned on reload. The recording includes client and server handlers for Better Than Mending, Inventory Totem, Collective and Fabric API. Site 71 has 4/500, separate from site 69's 101/500.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
