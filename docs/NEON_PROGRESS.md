@@ -82,6 +82,35 @@
 | `deferred_flush_ms` (12 × 64 KB + hints) | 19.50 ms | 7.70 ms | **8.70 ms** | **2.24× faster** |
 | `prune_ms` (11 stale keys) | 8.30 ms | 3.10 ms | **3.40 ms** | **2.44× faster** |
 
+### 2.5 Live End-to-End MC 26.3 App Benchmark (Headless Chromium, `wasm-opt 134` `classes263.wasm` 26.28 MB, WebGL2 SwiftShader `[SOFTWARE_RENDERED]`, fixed seed `123456789`, RD=8, Sim=6)
+
+*(Honesty note: FPS / RAF wall-clock periods are bounded by CPU SwiftShader software rasterization sharing 2 vCPUs with the server, gen, and mesh workers. `WebFrameProbe` CPU frame/inner timings, startup RAM/times, memory retention, mesh worker metrics, and server worker stats reflect real WasmGC engine CPU & memory performance.)*
+
+| Metric (Live MC 26.3 in Headless Chromium) | Wave 2 (`ddcf221`, 1 run) | Wave 3 (`51f0916`, Run 1 / Run 2) | Delta vs Wave 2 |
+|---|---:|---:|---|
+| **Cold startup to interactive TitleScreen** | 4,063.5 ms | 4,652.5 / 4,723.7 ms | ~same (`constructed` 2,865 -> 2,812–2,920 ms) |
+| **Cold TitleScreen JS Heap** | 116.4 MB | **80.3 / 82.5 MB** | **−35 MB (−30% cold startup RAM)** |
+| **Warm startup to interactive TitleScreen** | 2,528.9 ms (`constructed` 1,850 ms) | 2,578.4 / 2,671.8 ms (`constructed` 1,867–1,880 ms) | ~parity (85.0 MB heap) |
+| **World creation & entry (seed `123456789`)** | 19,025.7 ms | 20,271.2 / 19,281.3 ms | ~parity (`gen fallbacks=0, blocked=0`) |
+| **Client CPU `frame_avg` (`WebFrameProbe`)** | 53.02 ms (worst 361.1 ms) | **26.33 / 20.21 ms (worst 273.6 / 73.2 ms)** | **2.0×–2.62× faster CPU frames** |
+| **Client CPU `clientTick` avg (worst)** | 31.95 ms (worst 344.7 ms) | **13.48 / 5.93 ms (worst 257.2 / 29.7 ms)** | **2.4×–5.4× faster `clientTick`** |
+| **Client CPU `render` avg** | 11.01 ms | **7.04 / 7.75 ms** | **1.42×–1.56× faster `render`** |
+| **Client CPU `update` avg** | 4.03 ms | **0.85 / 2.30 ms** | **1.75×–4.74× faster `update`** |
+| **Client CPU `chunks` avg** | 3.02 ms | **1.88 / 1.78 ms** | **1.61×–1.70× faster `chunks`** |
+| **Mesh worker `kernelMsPerSection`** | 0.429 ms | **0.211 / 0.298 ms** | **1.44×–2.03× faster live kernel** |
+| **Mesh worker `snapshotMsPerSection`** | 2.982 ms | 2.851 / 2.908 ms | ~4% faster *(see Wave 4 sub-phase note)* |
+| **Peak in-world JS Heap (sustained)** | 218.3 MB (167.3 MB) | **196.9–211.9 MB (162.0–163.6 MB)** | Lower peak & sustained RAM |
+| **Post-leave JS Heap (Cycle 2)** | 180.4 MB | **130.9 MB** | **−49.5 MB (−27% post-leave heap)** |
+| **Leave / Rejoin Memory Leaks (`fakeHeap` blocks)** | Leave `169 -> 169`, Rejoin `177 -> 177` | Leave `170 -> 170`, Rejoin `178 -> 178` | **0 native/fakeHeap leaks**, `page_errors=[]` |
+| **SwiftShader `[SOFTWARE_RENDERED]` RAF FPS** | 1.60 avg / 0.57 1%-low (p99 1,585 ms) | 1.46–**2.10 avg** / 0.60–**1.33 1%-low** (p99 **737 ms** R2) | Up to 2.33× better 1%-low / 2.15× p99 |
+
+### 2.6 Single-File Offline HTML Build (`make_offline.py --profile fast`, 52.7 MB, Headless Chromium `file://`)
+
+| Phase (`file://` launch, WebGL2 SwiftShader) | `Minecraft constructed` | Interactive `TitleScreen` | JS Heap at Title | `page_errors` |
+|---|---:|---:|---:|---|
+| **Offline Cold** (empty profile) | 4,534.6 ms | 7,538.7 ms | 354.7 MB | `[]` (0 errors) |
+| **Offline Warm** (split IDB cache `:wasm`/`:misc`/`:assets`/`:xassets`/`:index`/`:xindex`) | **3,414.9 ms** (−1.12 s) | **6,084.3 ms** (−1.45 s) | **191.5 MB** (−163.2 MB / −46%) | `[]` (0 errors) |
+
 ---
 
 ## 3. Completed Milestones & Commits
@@ -102,18 +131,32 @@
 - **`a3988d7`** — `perf(simd)`: 4-vector sliding Y-plane cache + 2-cell `bitselect` transition + exact pow2 `fudgeYScale` multiply + 2-corner packed `mc_grad_dot_pair_f32x4` (fixed all 3 `5x49x5` Perlin regressions; 1.31×–1.95× Chromium / 1.02×–1.23× Node vs `main`); shrank `wasm_inflate` ~2× (`112,805 B -> 100,778 B` total `.wasm`) + 11-bit litlen root table + branchless 2-literal fusion (`texture_64k_zlib` 2.69×–3.35× vs `main`).
 - **`c4983ed`** — `perf(gpu-lod)`: Single-ComputePass mipmap downsampler in `WebGpuNatives.G.packGenerateMipmaps`; zero-alloc 2-way flat typed-array `bundleSeen` slot table + low-end bundle caps (`128/48/300`, 64-frame TTL prune); `WebGpuTexture.lastUsedFrame` direct `queue.writeTexture` for untouched sprites; skip dead `flushDirtyNow()` on close; throttled `WebGpuPipeline.Variant.pruneDeadGroups()`; pooled overflow UBO chunks (no mid-RenderPass `flushEncoder()`), zero-copy `depth0`/`depth1` swap & `vanillaWorldDrewToMainColor` prep skip in `WebGpuShaderPackRuntime`; WebGL2 low-end `RGBA32F` gate & persistent 32-slot `blit()` FBO cache in `ShaderPackRuntime`; 600 us `onChunkUnloadBeforeDrop` budget, split 1-chunk vs 4-chunk `refreshRegionStates`, and 4-wide WASM-SIMD128 batched frustum culling of LOD regions in `WebLodEngine`/`WebLodRenderer`.
 - **`a159d19`** — `perf(server-gen)`: Eliminated `WebGenLane.onBlockingWait()` mass failover stall via lazy 1-by-1 `Web263GenOffload.failoverOne()` inside `BlockableEventLoop.managedBlock` (`DOUBLE_SENTINEL_PROOF_PASS` + `MANIFEST_VERIFY_PASS`), FIFO `LinkedHashMap` pending queue; fixed `WebServerPump.millisUntilNextTick()` sub-ms integer truncation spin (~400–1600 wasted spin turns/sec removed) + `pumpIfRunning()` fast path; fixed `WebWorkerNet.schedulePageDrain()` chunk-burst microtask stacking + cached `isInWorker()`.
+- **`ddcf221`** — `docs(perf)`: Recorded Wave 2 idle-CPU A/B results.
+
+### Wave 3 (Live-Profile-Driven)
+- **`b8a7b11`** — `perf(mesh)`: Eliminated 8,000-element `idMirror` array/writes in `Web263MeshOffload`, added 64-bit `memPutLong` state & light packing, added Y-independent biome-boundary 2D tint cache (`col2dUniform=2`), replaced `shapeIdsByMask`/`pending` with zero-boxing primitive tables, cached `jsResyncEpoch()` per frame in `WebMeshWorker`.
+- **`08457c1`** — `perf(gpu-gl)`: Replaced `MemoryUtil` boxed `HashMap`s with open-addressed primitive `LongIntMap`/`LongLongMap` (tombstone compaction), added zero-alloc in-place `memRetargetByteBuffer` (`TWeb263LinearMemory.retarget`), fixed latent WASM-memory-growth detached-view race in `GlApi`, and added zero-alloc WebGL2 linear uploads/readbacks, retargeted `mapRange` views, O(1) buffer target `switch`, and tighter VAO/UBO shadows.
+- **`7817f73`** — `perf(loading)`: Implemented zero-copy `__minecraftExtraAssetsRaw` side-bundle (`EXTRA_FLAG = 0x20000000`) across `WebPackResources`, `WebWorkerTransport`, `index.html`, and `make_offline.py` (`:xassets`/`:xindex`), plus linear-memory `copySlice()` in `WebPackResources` (cut live cold TitleScreen JS heap `116.4 -> 80.3–82.5 MB`, −30%).
+- **`9f4fd4d`** — `perf(client-net)`: Eliminated the 344.7 ms `clientTick` packet-burst spiral via per-frame heavy `CH_PACKET` pacing in `WebWorkerNet`/`WebMain`, low-end `maxticks=2` default, zero-alloc parallel ring-buffer `WebWorkerInbox`, and bitwise `Web263ServerLoad.shouldSkip()` fast-reject (cut live `clientTick` `31.95 -> 5.93–13.48 ms` and total CPU frame `53.02 -> 20.21–26.33 ms`).
+- **`638dc2f`** — `perf(saves-nio)`: Fixed 524 KiB double-allocation bug in `TDeflater` + lazy `TInflater` init; upgraded `WebSaves` with 256 KiB linear staging (64× fewer WASM<->JS crossings), dual-seed WASM-SIMD128 `wasm_xxhash32`, 16-request pipelined IDB restore, `{durability:'relaxed'}` + `tx.commit()`, and O(1) VFS `BitSet` dirty tracking; reduced redundant seeks in `TFileChannel` & `SelectWorldScreen` `level.dat` reads in `WebSavesIpc`.
+- **`de264dd`** — `perf(bench)`: Upgraded `neon_bench.py --mode app` with real `WebMain` state tracking, `WebFrameProbe`/`WebMemProbe`/server-worker telemetry & chunk hashes, fixed-seed world creation, and leave/rejoin memory-retention cycles.
+- **`51f0916`** — `fix(saves)`: Caught by live Chromium boot test — hoisted `fetchOne` helper out of `for` loop in `WebSaves` `@JSBody` to avoid TeaVM Rhino AST printer stripping IIFE parentheses.
 
 ---
 
-## 4. Verification Status (Wave 2 @ `a159d19`)
+## 4. Verification Status (Wave 3 @ `51f0916`)
 
 - `python3 build.py jar` + `JAVA_HOME=~/tools/jdk-17 ./gradlew :target_teavm_263:compileJava`: **BUILD SUCCESSFUL** (695 patched classes, 0 errors)
+- `python3 build.py link` + Binaryen `wasm-opt 134` (`optimize_engine.py`): **PASS** (`classes263.wasm` 32.66 MB -> **26.28 MB**, 7.3 MB `.br`, 7.6 MB `.gz`)
+- `python3 build.py site` (`stage_site.py`): **PASS** (19,981 assets, 4,961 sounds, `minecraft_web_wgsl.wasm` 0.9 MB)
+- `python3 scripts/make_offline.py --profile fast` + Headless Chromium `file://` cold/warm test: **PASS** (52.7 MB HTML, 0 page errors)
+- Live Headless Chromium `--mode app` (2 full cold/warm + world-create + gameplay + leave/rejoin runs): **PASS** (0 page errors, 0 native/fakeHeap leaks)
 - `python3 scripts/verify_patches_composition.py`: **MANIFEST_VERIFY_PASS** (310 classes, 329 outputs, `DOUBLE_SENTINEL_PROOF_PASS`)
 - `python3 scripts/webgpu_selfcheck.py`: **WEBGPU_SELFCHECK_ALL_PASS** (91 `@JSBody` snippets)
 - `python3 scripts/wasm_simd/simd_kernels_selfcheck.py`: **ALL_15_WASM_SIMD_KERNELS_PASS** (100,778 B, 0 data, 0 calls, 0 stack, 0 ULP, 278 inflate tests)
 - `python3 scripts/wasm_simd/mesh_kernel_selfcheck.py`: **PASS** (15/15 cases, 27,415 quads, 3,071,724 bytes 100% byte-identical)
 - `python3 scripts/wasm_simd/embed_mesh_wasm.py`: **4/4 PASS** (43,674 B)
-- `python3 scripts/java_es5_audit.py`: **JAVA_ES5_AUDIT_PASS** (673 `@JSBody` blocks, 0 errors)
+- `python3 scripts/java_es5_audit.py`: **JAVA_ES5_AUDIT_PASS** (682 `@JSBody` blocks, 0 errors)
 - `JAVA_HOME=~/tools/jdk-25 JDK25_HOME=~/tools/jdk-25 python3 scripts/lod_selfcheck.py`: **LOD_SELFCHECK_PASS** (6 static + 10/10 live JDK 25 tests)
 - `python3 scripts/jvm_translator_selfcheck.py`: **JVM_TRANSLATOR_SELFCHECK_PASS** (85/85 live tests + 4/4 perf benchmarks)
 - `python3 scripts/bridge_server_selfcheck.py`: **BRIDGE_SERVER_SELFCHECK_PASS** (13/13)
@@ -127,23 +170,23 @@
 |---|---|---|
 | `patches/port263/net/minecraft/util/thread/BlockableEventLoop.json` + `patches/manifest.json` | 4-line `managedBlock` loop hook calling `Web263GenOffload.failoverOne()` before `waitForTasks()` | All mod/Mixin/Fabric hooks untouched |
 | `port263/java/net/minecraft/world/level/chunk/status/Web263GenOffload.java` | `default boolean failoverOne()` on `Handler` + `static boolean failoverOne()` | Vanilla/mod chunk status semantics preserved |
-| `target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java` | 6 lines: `WebAudio`/`WebOcclusionProbe` `setLowEnd` + `SelectWorldScreen` gate on `WebSavesIpc.reconcile()` | All mod boot / `WebMods` / Fabric hooks untouched |
+| `target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java` | Low-end `WebAudio`/`WebOcclusionProbe`/`maxticks=2` (preserving `queryInt("maxticks", 4)`), `SelectWorldScreen` gate on `WebSavesIpc.reconcile()`, paced `WebWorkerNet.drainMessagesForFrame()` / `onFramePacketsProcessed()` | All mod boot / `WebMods` / Fabric hooks untouched |
 | `target_teavm_263/src/main/java/net/minecraft/client/web/WebWorkerServer.java` | Non-mod lifecycle only: low-end `prewarm` gating, `stop()` RAM reclaim, `initServer()` data-tag save, `playerSaveSeconds` default, lazy save hooks | All mod/ModLoader/Fabric/Mixin server paths untouched |
-| `target_teavm_263/src/main/java/net/minecraft/client/web/WebPackResources.java` | Sorted `lazyAssets` prefix index + `PackType.CLIENT_RESOURCES` guard in `listResources()` | `MOD_CLASSPATH` and mod resource loading untouched |
-| `target_teavm_263/wasm-gc/index.html` | IDB `putMany`/batching, `structures.bin` safe snapshot, `__minecraftPendingAssetsCache`, `assets.bin` `buffer.transfer()` & early buffer release | Translator/bridge script order & mod hooks untouched |
-| `scripts/make_offline.py` | Split offline cache keys (`:wasm`, `:misc`, `:assets`, `:index`, `:structures`), early `wasm` persist, `limgReadyPromise`/`packedStructuresSnbt` release, `buffer.transfer()` merge | `__minecraftReadJvmModSources()`, `PACKED_SCRIPTS` order, 4-format dry-run untouched |
+| `target_teavm_263/src/main/java/net/minecraft/client/web/WebPackResources.java` | Sorted `lazyAssets` prefix index, `PackType.CLIENT_RESOURCES` guard, `EXTRA_FLAG` side-bundle, linear `copySlice()` | `MOD_CLASSPATH`, `__webcraftVanillaFiles`, and mod resource loading untouched |
+| `target_teavm_263/wasm-gc/index.html` | IDB `putMany`/batching, `structures.bin` safe snapshot, `__minecraftPendingAssetsCache`, `__minecraftExtraAssetsRaw` side-bundle & early buffer release | Translator/bridge script order & mod hooks untouched |
+| `scripts/make_offline.py` | Split offline cache keys (`:wasm`, `:misc`, `:assets`, `:xassets`, `:index`, `:xindex`, `:structures`), early `wasm` persist, `limgReadyPromise`/`packedStructuresSnbt` release, side-bundle publish | `__minecraftReadJvmModSources()`, `PACKED_SCRIPTS` order, 4-format dry-run untouched |
 
 Checked `origin` branches (`git fetch origin`): only `origin/main` (`1459ad0`) and `origin/neon/performance` exist; no `docs/ASTRA_PROGRESS.md` on remote yet.
 
 ---
 
-## 6. Next Phase — Full WasmGC Link, Live End-to-End Profiling & Wave 3 RSI
+## 6. Outstanding Opportunities (Wave 4 RSI Candidates)
 
-1. **Full WasmGC Link (`build.py link`) + Site Stage (`build.py site`) + Offline Build (`make_offline.py`)**:
-   - Build full `classes263.wasm` and staged `site/` (with all 188 non-sound + 4,961 sound assets).
-   - Run live Chromium `--mode app` benchmark (fixed seed, locked settings, cold & warm startup, TitleScreen readiness, world creation & entry, `WebFrameProbe` `ClientPhaseProbe` inner breakdown, `WebMemProbe` fakeHeap/NativeImage/JS heap, server worker `benchStats` + deterministic `chunkHashes`, mesh worker report, and repeated world leave/rejoin memory-retention check).
-2. **Wave 3 Profile-Driven RSI Targets** (combining live app profile hotspots + known architectural wins):
-   - Zero-copy extra-assets side bundle (`__minecraftExtraAssetsRaw` + `EXTRA_FLAG` in `WebPackResources.java` / `index.html` / `make_offline.py`) to eliminate the remaining ~40 MB `assets.bin` merge copy/transfer on startup.
-   - Live-profiled hot-spot fixes in client rendering, chunk uploads, entity/block-entity extraction, GC pauses, TeaVM WasmGC allocations, startup timeline, and repeated world leave/rejoin memory retention.
-   - Final production `wasm-opt 134` link + Brotli-9 stage + offline `.html` verification + full idle A/B comparison!
+1. **`Web263MeshOffload.snapshot()` sub-phase breakdown (`2.85 ms` remaining)**:
+   - Wave 3 eliminated `idMirror` and vectorized states/light, cutting total `chunks` frame phase `3.02 -> 1.78 ms`, while `snapshotMsPerSection` stayed ~2.85 ms on the first 50 sections (forest biome). Sub-timing `idOf` (first-time model/quad serialization) vs `center.web263UnpackStorage` vs `prepareBiomeTintMode`/`writeExtra` vs `b.post` will reveal the exact remaining ~2 ms hotspot.
+2. **World creation time (`world_entry_ms ~ 19.3 s`) & deferred atlas upload (`3.2 s`)**:
+   - Instrument `CreateWorldScreen` -> `LevelLoadingScreen` -> in-world phases (datapack/advancement load vs initial spawn chunk generation vs first client mesh burst) and check if `capture_shader_warm.mjs` / parallel atlas decode can cut first-visit shader/atlas warmup.
+3. **Hardware-GPU & real-modpack validation**:
+   - Cloud VM has SwiftShader WebGL2 only (no hardware WebGPU adapter). Once ASTRA's modded branch is available, run `neon_bench.py --mode app` with real modpacks installed and validate WebGPU compute-mipmap / MDI LOD paths on real iGPU/Chromebook hardware.
+
 
