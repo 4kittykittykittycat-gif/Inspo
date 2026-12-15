@@ -1678,6 +1678,12 @@ Local-276-aquarium on beta 30 confirmed all seven named animals by UUID on both 
 
 New walking trials retain the original motion observation and server comparison. The driver reacquires the same displaced animal, brackets the image with two client hits and asks the server again. A new normal-world pen input will test slime spawning in the same six-archive set used on superflat. The stand trial opens the actual style screen by crouching, toggles arms, tests shovel ownership and reverts the setting after rejoining. These checks have no live credit yet. All 512 Node tests passed. No engine or distribution edits were needed.
 
+## December 15 — Seasonal reloads and controlled leaf decay
+
+Local-276-seasons on beta 30 verified eight targets. Sensor power and the lamp followed 0/off, 6/on, 6/on after reload and 0/off. The HUD tracked all three seasons. The snow-covered slab and the layer that accumulated below the canopy at (3, 220, 7) both survived rejoining.
+
+Local-278-grove verified nine. A survival axe cut an oak log with random ticks disabled. At tick 2899 the unsupported nonpersistent leaf reached distance seven. At 2905 it became air. The persistent leaf above it remained as did both supported trees. The wheat, replanting, durability and pickup checks also passed. The combined campaign reached 77 verified and 88 reviewed on one beta 30 distribution. These two records share dependencies and added ten distinct passes.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
