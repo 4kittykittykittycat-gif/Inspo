@@ -1727,6 +1727,12 @@ The upper left of the failed Jagged Peaks image in `local-277-valley` contained 
 
 All 518 Node tests passed. The new geometry test checks all 360 integer compass angles, both edges of the vertical field of view, the target intersection and the unchanged fallback list. No gameplay credit follows from the geometry test.
 
+## Beta 31 movement verification
+
+`local-280-movement` verified 5 of 6 targets against beta 31's own raw files. The player moved 5.2 blocks with inventory open, crossed the intact fence with a 1.538-block jump and used the newly bound J key to crawl through a one-block gap. On the same ladder, both 22.2-block climbs took 72 ticks. Descents took 148 ticks with pitch 0 and 48 ticks with pitch 89. Server queries confirmed both endpoints each time. All five Better Climbing client injections merged and four were sampled.
+
+Four generated method names differed from the smaller comparison pack. One additional controls injection was woven but absent from the profile. The key binding, crawl movement and sampled pose updates on both sides were checked independently. Cloth Config remains partial. No beta 30 results enter this count.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
