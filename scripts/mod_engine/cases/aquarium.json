@@ -1,0 +1,25 @@
+{
+  "packs": [
+    {
+      "name": "tank",
+      "options": {
+        "world-probe": "build/world-probe-1.12.jar",
+        "superflat": true,
+        "item": "minecraft:stick",
+        "profile-server": true,
+        "profile-interactions": true,
+        "profile-server-play": true,
+        "profile-join": true,
+        "profile-us": 5000,
+        "wait-ticking": true,
+        "entities": "scripts/mod_engine/cases/tank.json",
+        "inspector-pipe": true
+      },
+      "slugs": [
+        "mavapi",
+        "mavm",
+        "fabric-api"
+      ]
+    }
+  ]
+}

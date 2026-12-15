@@ -1113,6 +1113,12 @@ The [inspector pipe](../scripts/mod_engine/GAMEPLAY.md#feature-checks) can colle
 
 The screenshot after local-213 showed the ceiling of the tank. The command aimed from the player's feet at the animal's eyes. The driver now anchors both ends at eye height and records the UUID, positions, tick and client hit per attempt. Each survival click still requires a fresh hit. Local-214 and local-217 stopped during a cloud session restart. Neither has a completed review packet. Both have fresh runs on site 56. All 341 Node tests passed. No engine or shared release file changed.
 
+## Four axolotl variants on site 56
+
+[Local-218](../scripts/mod_engine/reviews/tank-local-218.json) verifies More Axolotl Variants API, More Axolotl Variants Mod and Fabric API together. The [aquarium plan](../scripts/mod_engine/cases/aquarium.json) used 39 recorded views for 16 confirmed client hits. Four survival egg clicks and four name tags each cost one item. I inspected the pink control and the black, green and turquoise variants before and after reload. The client component key, server variant, name and UUID matched for every animal. The client render and particle handlers and server variant lookups were sampled. The mod declaring only Mixins has no client or server entrypoint to run.
+
+The run finished in 376 seconds with 21 images, 9,009 client and 8,186 server join samples, and 17,866 client and 16,996 server play samples. Both sets of registry hashes agreed on 1,658 items, 1,286 blocks, 35,723 block states and 161 entity types. No missing resources or recorded failures were found in this run. The earlier failed local-213 remains in the attempt history. The full site 56 audit now gives **3 verified of 500, 492 more needed**. The 29 on site 53 are separate.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

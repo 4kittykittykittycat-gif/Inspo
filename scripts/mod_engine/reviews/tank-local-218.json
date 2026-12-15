@@ -1,0 +1,207 @@
+{
+  "build": "local-218-tank",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-56",
+    "files": 5146,
+    "sha256": "6b2f6babe6a19ded3ee63c6159836dc0ffde62be8eb29ebc3514468a369597ad"
+  },
+  "files": {
+    "build/site-astra-56/minecraft-web-jvm-translator.js": "178a45eaac9feeb70c6a91433451d9780dd8a45f42f2534833f675706866c82e",
+    "build/site-astra-56/wasm-gc/classes263m.wasm": "8ce8dec1fdc1bbb40ea86293a0ea04eec9947059a7cb7f6c548becfd89066b26",
+    "build/pack-local-218-tank/tank-animal-1-named.jpg": "6169c32a895483fcdcab692c566bbc76fd97c5ab98c91726802048ac7aec745d",
+    "build/pack-local-218-tank/tank-animal-1-restored.jpg": "f9199a2e0cae4e035fa83583e93e9bfc7bb02f65235e93647035a32bf77ca440",
+    "build/pack-local-218-tank/tank-animal-1.jpg": "88b068b500cfcf04a59ed1ccc5e331ab293db1cc19162e9b9a460ec1e32a0234",
+    "build/pack-local-218-tank/tank-animal-2-named.jpg": "79d9d441df7937a774434bd19268a61caf59bc539ababf039c18cfaaf168262e",
+    "build/pack-local-218-tank/tank-animal-2-restored.jpg": "b55b17c031abf6d36cc42207cead2557b504562a9f57d7849c3f7afd6d11433b",
+    "build/pack-local-218-tank/tank-animal-2.jpg": "deece2bc921ab1a89ce92c14bade97d1629f003a3c184d82d9cd62fbbf3a2d79",
+    "build/pack-local-218-tank/tank-animal-3-named.jpg": "b57f8dba3cd5c923add7d681d25f5bddd4c741702eb3863a94a9e052b8f4bdef",
+    "build/pack-local-218-tank/tank-animal-3-restored.jpg": "2846c8baf4fea68299e37ada068f77ad8e00723cfc1a8a444b3d0a62101b4401",
+    "build/pack-local-218-tank/tank-animal-3.jpg": "aac1105107371ec19378309a9a7ed0ff84e00dcc74eaaea929783f724f6c17d6",
+    "build/pack-local-218-tank/tank-animal-4-named.jpg": "abd27b2dd90ec01e637bf6f35720d4cb5bf14cf1010849931e7895b5b4a7516b",
+    "build/pack-local-218-tank/tank-animal-4-restored.jpg": "4c48ac4e0ce4fe83fca1681450f502cd3c3d9076e6a4deb7244251299e13b820",
+    "build/pack-local-218-tank/tank-animal-4.jpg": "9bbe6f9ec8e95b67858d4040709435dcb6b08d30a329653145b493dc8b3e7068",
+    "build/pack-local-218-tank/tank-create.jpg": "519c2ad60944e6981a5845468c3476e401e1906f65ae6c06bdb33d040b985d1e",
+    "build/pack-local-218-tank/tank-interactions-methods.json": "f509b26e3da2b409af6e0294f0727218d16330c60d2dd416fd5bb8c30e9e607c",
+    "build/pack-local-218-tank/tank-interactions.cpuprofile": "e4c405d961c802e943dfd5453c13ab3dadfb674d8fb7fb538bb332ef5e236786",
+    "build/pack-local-218-tank/tank-inventory.jpg": "314d9ae6027472ac9e28fef4140cba9544d386ee86b0dc208baf2d1434c5e06b",
+    "build/pack-local-218-tank/tank-join-methods.json": "2f52f4e0f18ff71d0785fec20a40ee5fcd1b215f28035939f96c0172016e5999",
+    "build/pack-local-218-tank/tank-join.cpuprofile": "223142577672d926d827c4d88b1cbb41363a245ce470fc8b83f1e238a7dc635e",
+    "build/pack-local-218-tank/tank-pause.jpg": "0e759633e0fefa8f61b29d627454829a3e30770a4597cd65050ccd372f9df7ca",
+    "build/pack-local-218-tank/tank-reopened.jpg": "0db2302e68ad360b19dd00806846f51620d667da735d4c3cca3ea56b22263c00",
+    "build/pack-local-218-tank/tank-saved.jpg": "e43f1cb9fafa417422cf618749abc5bb9434808168315c2526539c9fcfa15e07",
+    "build/pack-local-218-tank/tank-server-methods.json": "040090551dd508644e708f9f96eb5d9c1b30ba783daa351d65a7f0a440fa2c99",
+    "build/pack-local-218-tank/tank-server.cpuprofile": "0af4a7188e3e3c2b6cb37d4398a3fad5d601a98969c82a7c116b577d78f01c36",
+    "build/pack-local-218-tank/tank-serverPlay-methods.json": "b75f3597b72c99a4f04ee24a16a05da4b967eb47d7f81f9f483aa1e495981c01",
+    "build/pack-local-218-tank/tank-serverPlay.cpuprofile": "87b9efc7402e2aa0a335c0ec5276f4ee0192145663290b47d171745b58ad3629",
+    "build/pack-local-218-tank/tank-superflat.jpg": "bcc3e56fab059a6d6ad47d047dc38ac353bfbb445f967b8af8aebec34eb53898",
+    "build/pack-local-218-tank/tank-title.jpg": "9b25519e6127c48debfea5706481621d01e4be12d3ccab0663937cf30985a7eb",
+    "build/pack-local-218-tank/tank-world-list.jpg": "07cddb989c8571c219f73d78d6fc235c67bf93ef76a7b9a21430f8bcff704c2a",
+    "build/pack-local-218-tank/tank-world.jpg": "1d29d02b9d3931d454dd7dc2afb6fefcf92e464920f3fd60563f36bba791e23d",
+    "build/pack-local-218-tank/tank.json": "ffc5a19934e025d6305f60f457385c07bd77ba31cbf374f1bd8147173c4ed973",
+    "build/pack-local-218-tank/tank.log": "9cfe1f9ffd6472c7efaed02a5812d256b9b6222db449238cf799936def2244c4"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8319/?webgl&seed=8675309",
+    "build": "local-218-tank",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.12.jar",
+      "sha256": "2b83ae8c2bf60434828560b63143a9b16faf7dad0ed657a1a72dc33d9faaf223"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true,
+    "entities": [
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "minecraft:lucy"
+        }
+      },
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "mavm:black"
+        }
+      },
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "mavm:green"
+        }
+      },
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "mavm:glowxolotl"
+        }
+      }
+    ],
+    "waitTicking": true
+  },
+  "targets": {
+    "mavapi": {
+      "evidence": "build/pack-local-218-tank/tank.json",
+      "observation": "Four different egg components selected the expected variants. The registry key on each live entity matched its server data at spawn and on both sides of the save. The same UUIDs and names reappeared with their original textures.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "merged": [
+        {
+          "side": "client",
+          "mixin": "io/github/akashiikun/mavapi/impl/mixin/client/AxolotlRendererMixin",
+          "target": "net/minecraft/client/renderer/entity/AxolotlRenderer",
+          "method": "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/AxolotlRenderState;)Lnet/minecraft/resources/Identifier;"
+        },
+        {
+          "side": "server",
+          "mixin": "io/github/akashiikun/mavapi/impl/mixin/AxolotlMixin",
+          "target": "net/minecraft/world/entity/animal/axolotl/Axolotl",
+          "method": "redirect$znd000$mavapi$addAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueOutput;Ljava/lang/String;Lcom/mojang/serialization/Codec;Ljava/lang/Object;)V"
+        },
+        {
+          "side": "server",
+          "mixin": "io/github/akashiikun/mavapi/impl/mixin/AxolotlMixin",
+          "target": "net/minecraft/world/entity/animal/axolotl/Axolotl",
+          "method": "handler$znd000$mavapi$readAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueInput;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V"
+        }
+      ],
+      "interactionMethods": [
+        "io/github/akashiikun/mavapi/api/v2/AxolotlVariant.texturePath",
+        "io/github/akashiikun/mavapi/api/v2/AxolotlVariants.getVariant",
+        "net/minecraft/client/renderer/entity/AxolotlRenderer.getTextureLocation"
+      ],
+      "serverPlayMethods": [
+        "io/github/akashiikun/mavapi/api/v2/AxolotlVariants.getVariant",
+        "net/minecraft/world/entity/animal/axolotl/Axolotl.mavapi$getVariant"
+      ]
+    },
+    "mavm": {
+      "evidence": "build/pack-local-218-tank/tank.json",
+      "observation": "The black, green and turquoise Glowxolotl swam in separate tanks beside the pink control. I checked all four models again after reopening. Each survival spawn and naming consumed one item. The game restored Visitor2 through Visitor4 with their distinct variants.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "merged": [
+        {
+          "side": "client",
+          "mixin": "io/github/akashiikun/mavm/mixin/client/EntityRendererMixin",
+          "target": "net/minecraft/client/renderer/entity/EntityRenderer",
+          "method": "handler$bfi000$mavm$setGlowVariants(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V"
+        },
+        {
+          "side": "server",
+          "mixin": "io/github/akashiikun/mavm/mixin/AxolotlMixin",
+          "target": "net/minecraft/world/entity/animal/axolotl/Axolotl",
+          "method": "handler$zng000$mavm$setGlowxolotlParticles(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V"
+        }
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/renderer/entity/EntityRenderer.handler$bfi000$mavm$setGlowVariants",
+        "net/minecraft/world/entity/animal/axolotl/Axolotl.handler$bfh000$mavm$setGlowxolotlParticles"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/animal/axolotl/Axolotl.handler$zng000$mavm$setGlowxolotlParticles"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-218-tank/tank.json",
+      "observation": "Registry mappings arrived and applied on both joins. Client and server agreed on 1,658 items, 1,286 blocks, 35,723 states and 161 entity types. The custom variant keys synchronized across all four pens and survived reconnect.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.receivePacket"
+      ]
+    }
+  }
+}

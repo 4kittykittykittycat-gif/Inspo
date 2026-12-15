@@ -588,6 +588,13 @@ The driver waits for the floor's render section before using an egg and before t
 
 With `--world-probe` and `--wait-ticking`, each pen must also have active entities and an acknowledged player before inspection. The driver revisits each pen both before saving and after loading. Compare the floor, the named selector and the original UUID separately. A missing animal fails the run even when the others are present.
 
+To replay the four pens with continuous profiles and the world observer, run the [aquarium plan](cases/aquarium.json) with a new prefix and a fresh profile.
+
+```sh
+node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix tank-01 \
+  --plan scripts/mod_engine/cases/aquarium.json
+```
+
 Use [tank.json](cases/tank.json) with `--slugs mavapi,mavm,fabric-api --item minecraft:stick --entities scripts/mod_engine/cases/tank.json` to exercise the variant checks. For aquatic animals, `"water":true` adds a layer of water after the egg is used and checks the water before and after the save. The driver aims from the player’s eyes at the swimmer’s eyes by UUID, records the attempted views and requires the client crosshair to hit the entity before using a name tag. For variants identified by a registry holder, set `"variant":{"component":"example:fish/variant","id":"example:blue"}`. This requires the egg component on the server, the synced key on the live client entity and the serialized `variant` on that same UUID at spawn and across reload. Inspect the corresponding images for the distinct appearances. Include a control with a known appearance in the same world.
 
 For checks independent of natural generation, such as crafting or container transfers, add `--superflat --world-probe build/world-probe-1.5.jar`. The driver selects Superflat through the World tab, takes a screenshot and requires the server to report grass at Y -61 in three separate plains chunks. An ignored preset fails the run. Keep the default terrain for structures, biomes, dimensions and natural spawns. A flat-world review gives no evidence for those features.
