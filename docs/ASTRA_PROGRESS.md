@@ -1372,6 +1372,14 @@ The eight Java 21 test JARs in `scripts/jvm_torture_selfcheck.py` now use one JD
 
 The previous suite took 173.46 seconds of wall time and 50.80 seconds of CPU time on the four-core worker. The batched run with `--strict` took 38.07 and 10.56 seconds respectively. All 28 checks passed, including the thousand-method checksum and fifty load and unload cycles. Live browsers shared the worker, so timing varies with concurrent load.
 
+## December 15 — Java atomic field updates in beta 26
+
+The staged build is `fd8ea23306fc3176149209b87876520c99427ff3ab10de89431c8460a142c087`. The three atomic field updater types share guarded access to the original field. Unary and binary updates retry after an intervening write. Reference fields retain their declared type, and long fields support both decrement operations. This reduced the raw translator by 1,628 bytes to 4,303,582.
+
+In both direct and fiber execution the focused JDK 25 comparison improved from 4/33 to 33/33. The full strict suite matched 4,550/4,550 on both paths. The translator, class packs, 28 strict stress checks, 428 Node tests, patch composition, world mods, WebGPU, SIMD and runtime checks passed. The parity compiler now uses one javac process and avoids expensive optimizing compilation of javac itself on HotSpot. All 180 emitted test class files matched by path and SHA-256. The observed compilation CPU cost fell from 30.84 seconds to 16.83 seconds. Each reference program still runs in its own JVM under the normal settings.
+
+An isolated replay with original scheduler classes completed two submitted tasks instead of zero. The bundled Lua implementation evaluated a loop and compiled its BIOS. Neither experiment counts as gameplay. A live test still needs a working computer, terminal interaction and confirmation of saved state after reopening the world.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.25",
+  "version": "26.3.3-beta.26",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.26",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed mod tasks staying idle when queued through Java atomic field updaters.",
+        "Fixed atomic callbacks overwriting a newer field value during an update.",
+        "Added missing decrement operations for 64-bit Java field updaters."
+      ]
+    },
     {
       "version": "26.3.3-beta.25",
       "date": "2026-12-15",

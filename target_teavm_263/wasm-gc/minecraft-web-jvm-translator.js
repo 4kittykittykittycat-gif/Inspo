@@ -17683,53 +17683,63 @@ const tgt=(obj&&obj.__cls&&isAuthProtectedMemberInHierarchy(obj.__cls,upd._field
 reportAuthBlock("reflect",tgt,"AtomicFieldUpdater.write");
 throw _mEx(_JL+"SecurityException","AtomicFieldUpdater blocked for protected auth member: "+tgt);}
 rt.putField(obj,upd._owner,upd._field,desc,val);};
-const makeUpdaterCtor=function(clsName,isRef){
-return function(c,a1,a2){
-const owner=classObjInternalName(c),field=_js(isRef?a2:a1);
+// Primitive and reference field updaters share the guarded field access path.
+// Precompute descriptors once. The field's actual reference type can be
+// narrower than Object, even though the updater's own methods use erasure.
+const registerFieldUpdater=function(name,desc,kind){
+const cls=_JUC+"atomic/Atomic"+name+"FieldUpdater";
+const ref=desc===_LO,long=desc==="J";
+const cast=ref?v=>v===undefined?null:v:long?v=>_I64(v||0n):v=>v|0;
+const create=function(c,a1,a2){
+const owner=classObjInternalName(c),field=_js(ref?a2:a1);
 if(isAuthProtectedMemberInHierarchy(owner,field,rt)){
-reportAuthBlock("reflect",owner+"."+field,clsName+".newUpdater");
+reportAuthBlock("reflect",owner+"."+field,cls+".newUpdater");
 throw _mEx(_JL+"SecurityException","AtomicFieldUpdater blocked for protected auth member: "+owner+"."+field);}
-return{__cls:clsName,_owner:owner,_field:field};};};
-const intUpdNew=makeUpdaterCtor(_JUC+"atomic/AtomicIntegerFieldUpdater",false);
-const intUpdCas=function(o,e,u){if((readUpdaterField(this,o,"I")|0)===(e|0)){writeUpdaterField(this,o,"I",u|0);return 1;}return 0;};
-const intUpdSet=function(o,v){writeUpdaterField(this,o,"I",v|0);};
-regNew(_JUC+"atomic/AtomicIntegerFieldUpdater",{
-staticMethods:{newUpdater:intUpdNew,"newUpdater(Ljava/lang/Class;Ljava/lang/String;)Ljava/util/concurrent/atomic/AtomicIntegerFieldUpdater;":intUpdNew},
-methods:{
-"get(Ljava/lang/Object;)I"(o){return readUpdaterField(this,o,"I")|0;},
-"set(Ljava/lang/Object;I)V":intUpdSet,"lazySet(Ljava/lang/Object;I)V":intUpdSet,
-"compareAndSet(Ljava/lang/Object;II)Z":intUpdCas,"weakCompareAndSet(Ljava/lang/Object;II)Z":intUpdCas,
-"getAndSet(Ljava/lang/Object;I)I"(o,v){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",v|0);return p;},
-"getAndIncrement(Ljava/lang/Object;)I"(o){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",(p+1)|0);return p;},
-"incrementAndGet(Ljava/lang/Object;)I"(o){const n=((readUpdaterField(this,o,"I")|0)+1)|0;writeUpdaterField(this,o,"I",n);return n;},
-"getAndDecrement(Ljava/lang/Object;)I"(o){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",(p-1)|0);return p;},
-"decrementAndGet(Ljava/lang/Object;)I"(o){const n=((readUpdaterField(this,o,"I")|0)-1)|0;writeUpdaterField(this,o,"I",n);return n;},
-"getAndAdd(Ljava/lang/Object;I)I"(o,d){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",(p+(d|0))|0);return p;},
-"addAndGet(Ljava/lang/Object;I)I"(o,d){const n=((readUpdaterField(this,o,"I")|0)+(d|0))|0;writeUpdaterField(this,o,"I",n);return n;}}});
-const longUpdNew=makeUpdaterCtor(_JUC+"atomic/AtomicLongFieldUpdater",false);
-const longUpdCas=function(o,e,u){const p=_I64(readUpdaterField(this,o,"J")||0n);if(p===_I64(e)){writeUpdaterField(this,o,"J",_I64(u));return 1;}return 0;};
-const longUpdSet=function(o,v){writeUpdaterField(this,o,"J",_I64(v));};
-regNew(_JUC+"atomic/AtomicLongFieldUpdater",{
-staticMethods:{newUpdater:longUpdNew,"newUpdater(Ljava/lang/Class;Ljava/lang/String;)Ljava/util/concurrent/atomic/AtomicLongFieldUpdater;":longUpdNew},
-methods:{
-"get(Ljava/lang/Object;)J"(o){const v=readUpdaterField(this,o,"J");return typeof v==="bigint"?v:BigInt(Math.trunc(v||0));},
-"set(Ljava/lang/Object;J)V":longUpdSet,"lazySet(Ljava/lang/Object;J)V":longUpdSet,
-"compareAndSet(Ljava/lang/Object;JJ)Z":longUpdCas,"weakCompareAndSet(Ljava/lang/Object;JJ)Z":longUpdCas,
-"getAndSet(Ljava/lang/Object;J)J"(o,v){const p=_I64(readUpdaterField(this,o,"J")||0n);writeUpdaterField(this,o,"J",_I64(v));return p;},
-"getAndIncrement(Ljava/lang/Object;)J"(o){const p=_I64(readUpdaterField(this,o,"J")||0n);writeUpdaterField(this,o,"J",_I64(p+1n));return p;},
-"incrementAndGet(Ljava/lang/Object;)J"(o){const n=_I64((readUpdaterField(this,o,"J")||0n)+1n);writeUpdaterField(this,o,"J",n);return n;},
-"getAndAdd(Ljava/lang/Object;J)J"(o,d){const p=_I64(readUpdaterField(this,o,"J")||0n);writeUpdaterField(this,o,"J",_I64(p+_I64(d)));return p;},
-"addAndGet(Ljava/lang/Object;J)J"(o,d){const n=_I64((readUpdaterField(this,o,"J")||0n)+_I64(d));writeUpdaterField(this,o,"J",n);return n;}}});
-const refUpdNew=makeUpdaterCtor(_JUC+"atomic/AtomicReferenceFieldUpdater",true);
-const refUpdCas=function(o,e,u){if(readUpdaterField(this,o,_LO)===e){writeUpdaterField(this,o,_LO,u);return 1;}return 0;};
-const refUpdSet=function(o,v){writeUpdaterField(this,o,_LO,v);};
-regNew(_JUC+"atomic/AtomicReferenceFieldUpdater",{
-staticMethods:{newUpdater:refUpdNew,"newUpdater(Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;)Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;":refUpdNew},
-methods:{
-"get(Ljava/lang/Object;)Ljava/lang/Object;"(o){return readUpdaterField(this,o,_LO);},
-"set(Ljava/lang/Object;Ljava/lang/Object;)V":refUpdSet,"lazySet(Ljava/lang/Object;Ljava/lang/Object;)V":refUpdSet,
-"compareAndSet(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z":refUpdCas,"weakCompareAndSet(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z":refUpdCas,
-"getAndSet(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"(o,v){const p=readUpdaterField(this,o,_LO);writeUpdaterField(this,o,_LO,v);return p;}}});
+return{__cls:cls,_owner:owner,_field:field,_desc:ref?classObjToDescriptor(a1):desc};};
+const get=(u,o)=>cast(readUpdaterField(u,o,u._desc));
+const put=(u,o,v)=>writeUpdaterField(u,o,u._desc,v);
+const set=function(o,v){put(this,o,cast(v));};
+const cas=function(o,e,v){if(get(this,o)!==cast(e))return 0;put(this,o,cast(v));return 1;};
+const p="("+_LO,s=p+desc,one=s+")"+desc,zero=p+")"+desc,swap=s+desc+")Z";
+const methods={
+["get"+zero](o){return get(this,o);},
+["set"+s+")V"]:set,["lazySet"+s+")V"]:set,
+["compareAndSet"+swap]:cas,["weakCompareAndSet"+swap]:cas,
+["getAndSet"+one](o,v){const prev=get(this,o);put(this,o,cast(v));return prev;}};
+if(!ref){
+const unit=long?1n:1;
+const add=function(delta,after){return function(o,x){
+const prev=get(this,o),next=cast(prev+(delta===null?cast(x):delta));
+put(this,o,next);return after?next:prev;};};
+methods["getAndIncrement"+zero]=add(unit,false);
+methods["incrementAndGet"+zero]=add(unit,true);
+methods["getAndDecrement"+zero]=add(-unit,false);
+methods["decrementAndGet"+zero]=add(-unit,true);
+methods["getAndAdd"+one]=add(null,false);
+methods["addAndGet"+one]=add(null,true);}
+const apply=ref?"apply":"applyAs"+kind;
+for(const binary of [false,true]){
+const fnClass=_JUF+kind+(binary?"BinaryOperator":"UnaryOperator");
+const fnDesc="("+desc+(binary?desc:"")+")"+desc;
+const sig=(binary?s:p)+"L"+fnClass+";)"+desc;
+const update=function(after){return function(o,x,op){
+if(!binary)op=x;
+if(!op)throw _mEx(_NPE,"operator");
+// The operator may itself change the field. Retry with the latest value
+// instead of overwriting a nested write with the result of a stale read.
+let prev=get(this,o);
+for(;;){
+const next=cast(_ii(op,fnClass,apply,fnDesc,binary?[prev,x]:[prev]));
+const cur=get(this,o);
+if(cur===prev){put(this,o,next);return after?next:prev;}
+prev=cur;}};};
+methods[(binary?"getAndAccumulate":"getAndUpdate")+sig]=update(false);
+methods[(binary?"accumulateAndGet":"updateAndGet")+sig]=update(true);}
+const factory="newUpdater(Ljava/lang/Class;"+(ref?"Ljava/lang/Class;":"")+"Ljava/lang/String;)L"+cls+";";
+regNew(cls,{staticMethods:{newUpdater:create,[factory]:create},methods});};
+registerFieldUpdater("Integer","I","Int");
+registerFieldUpdater("Long","J","Long");
+registerFieldUpdater("Reference",_LO,"");
 regNew(_JUC+"RejectedExecutionHandler",{isInterface:true});
 regNew(_JUC+"ThreadPoolExecutor$CallerRunsPolicy",{
 interfaces:[_JUC+"RejectedExecutionHandler"],

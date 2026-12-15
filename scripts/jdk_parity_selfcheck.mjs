@@ -233,7 +233,8 @@ function prepare(work, both, fiber) {
 	const stubCls = path.join(work, "stub");
 	const cls = path.join(work, "classes");
 	fs.mkdirSync(stubCls); fs.mkdirSync(cls);
-	const stubSrc = walk(path.join(HERE, "jdk_parity", "stub"), ".java");
+	const stubDir = path.join(HERE, "jdk_parity", "stub");
+	const stubSrc = walk(stubDir, ".java");
 	const guava = findGuava();
 	const failureAccess = guava ? findFailureAccess() : null;
 	const guavaCp = guava ? [guava, ...(failureAccess ? [failureAccess] : [])] : [];
@@ -259,7 +260,7 @@ function prepare(work, both, fiber) {
 	const libCp = [...guavaCp, ...(log4j ? [log4j] : []), ...(loader ? [loader] : []), ...(gson ? [gson] : []), ...(fastutil ? [fastutil] : []), ...(mcJar ? [mcJar, lang3] : [])];
 	const onlyAt = process.argv.indexOf("--only");
 	const only = onlyAt >= 0 ? process.argv[onlyAt + 1].split(",") : null;
-	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", "parity.HandleSuite", "parity.ConditionSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
+	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", "parity.HandleSuite", "parity.ConditionSuite", "parity.UpdaterSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
 		.filter((m) => !only || only.includes(m.slice("parity.".length)));
 	if (!mains.length || (only && only.some(m => !mains.includes("parity." + m))))
 		throw Error("No tests or unavailable --only suite");
@@ -282,8 +283,24 @@ function prepare(work, both, fiber) {
 		fs.writeFileSync(genFile, javaSrc);
 		src.push(genFile);
 	}
-	execFileSync(javac, ["--release", RELEASE, "-d", stubCls, ...stubSrc], { stdio: "inherit" });
-	execFileSync(javac, ["--release", RELEASE, "-encoding", "UTF-8", "-cp", [stubCls, ...libCp].join(path.delimiter), "-d", cls, ...src], { stdio: "inherit" });
+	// Compile the fixture and its compile-only API in one invocation. Only
+	// javac gets the cheaper HotSpot compilation tier. Every JVM serving as
+	// a reference below still runs separately with its normal compiler.
+	const releaseInfo = path.join(JDK, "release");
+	const fast = fs.existsSync(releaseInfo) && /^JVM_VARIANT="hotspot"$/im.test(fs.readFileSync(releaseInfo, "utf8"));
+	execFileSync(javac, [...(fast ? ["-J-XX:TieredStopAtLevel=1"] : []), "--release", RELEASE, "-encoding", "UTF-8",
+		"-cp", [stubCls, ...libCp].join(path.delimiter), "-d", cls, ...stubSrc, ...src], { stdio: "inherit" });
+	// Neither the reference class path nor the translated JAR may use stubs.
+	for (const file of stubSrc) {
+		const rel = path.relative(stubDir, file);
+		const from = path.join(cls, path.dirname(rel)), to = path.join(stubCls, path.dirname(rel));
+		const name = path.basename(rel, ".java");
+		fs.mkdirSync(to, { recursive: true });
+		fs.renameSync(path.join(from, name + ".class"), path.join(to, name + ".class"));
+		for (const inner of fs.readdirSync(from)) {
+			if (inner.startsWith(name + "$") && inner.endsWith(".class")) fs.renameSync(path.join(from, inner), path.join(to, inner));
+		}
+	}
 
 	const runCp = [cls, ...libCp].join(path.delimiter);
 	const expected = [];
