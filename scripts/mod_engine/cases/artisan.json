@@ -1,0 +1,13 @@
+{
+  "grind": {
+    "tool": "minecraft:iron_pickaxe",
+    "damage": 17,
+    "enchantment": "minecraft:unbreaking",
+    "cost": 10
+  },
+  "portable": {
+    "box": "minecraft:shulker_box",
+    "item": "minecraft:amethyst_shard",
+    "count": 3
+  }
+}

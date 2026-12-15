@@ -1,5 +1,6 @@
 // Index current observations without assigning any target a verdict.
 import {readPasture,passengerEvidence,herdEvidence} from "./pasture.mjs";
+import {readWorkshop,workshopEvidence} from "./workshop.mjs";
 import {readRecovery,recoveryEvidence} from "./recovery.mjs";
 import {drawerReview,terminalReview} from "./storage_evidence.mjs";
 import {stationReview} from "./station_evidence.mjs";
@@ -644,6 +645,21 @@ function auditPasture(observe,spec,run) {
     return row;
 }
 
+function auditWorkshop(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    try {
+        const expected=readWorkshop(spec);
+        need(workshopEvidence(expected,run),"grindstone inputs, control, payment and saved items");
+    } catch {
+        need(false,"valid workshop trial");
+    }
+    if (Array.isArray(run?.grind?.steps)) row.levels=run.grind.steps.map(s=>s?.levels);
+    if (spec?.portable) for (const suffix of ["loose","packed","restored","returned"]) image("portable-"+suffix);
+    for (const shot of ["grind-control","grind-transfer","grind-paid","workshop-pause",
+            "workshop-saved","workshop-world-list","workshop-reopened"]) image(shot);
+    return row;
+}
+
 function auditRecovery(observe,spec,run) {
     const {row,need,image}=observe(1);
     try {
@@ -674,7 +690,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","pasture","tools","pairs","faceStorage","terminal","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -699,6 +715,7 @@ export function inspectActions(report,shots) {
         [startingInventory(observe,check.starter,actions?.scenario?.starter,actions?.item)] : [];
     const namesake=check.market?.named || actions?.market?.named ?
         [namedTrade(observe,check.market,actions?.market)] : [];
+    const workshop=check.workshop || actions?.workshop ? [auditWorkshop(observe,check.workshop,actions?.workshop)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
     const pasture=check.pasture || actions?.pasture ? [auditPasture(observe,check.pasture,actions?.pasture)] : [];
     const faceStorage=check.faceBlock || actions?.faceStorage ? [drawerReview(observe,check,actions?.faceStorage)] : [];
@@ -707,7 +724,7 @@ export function inspectActions(report,shots) {
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,pasture,tools,pairs,faceStorage,terminal,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

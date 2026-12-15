@@ -685,6 +685,15 @@ node scripts/mod_engine/live_check.mjs --url "http://127.0.0.1:8264/?webgl&seed=
 
 The driver finds one active button of each requested class in the screen and its nested lists. It uses actual clicks and text input. Repair must remove all damage at the stated level cost. Selecting and applying an enchantment must consume additional levels. The server checks the exact enchantment ID, level and damage on the withdrawn item. Keep the filtered search, applied result and reopened screen in the review.
 
+### Grindstone and portable storage
+
+Use `--superflat --world-probe build/world-probe-1.15.jar --workshop scripts/mod_engine/cases/artisan.json` with Grind Enchantments and Easy Shulker Boxes and their locked dependencies. For just the grindstone, use `cases/workshop.json` with Grind Enchantments. Start in a fresh survival world with empty hotbar slots 4 through 7 (zero based).
+
+* Prepare a damaged, enchanted pickaxe, an ordinary book and 30 levels. Click the tool into the grindstone. First check the ordinary unenchanted tool preview. Adding the book must change the result to an enchanted book. Take it with the mouse and retrieve the stripped pickaxe. Verify the damage, transferred enchantment, book count and exact cost before and after rejoining.
+* For the optional portable transfer, pick up all three shards and right-click the box in the inventory. Require an empty cursor and source slot and one matching stack in the box on both sides. Reopen the saved world, verify the same contents, right-click the box to withdraw them and return the shards to their original slot. The box must be empty again.
+
+Commands supply only the trial inputs, XP and station. Each inventory check sends independent predicates together, including negative controls for extra books and loose cargo. Keep the menu captures and all server replies. Inspect both sets of transitions on the same save.
+
 ### Survival repair and rescues
 
 Use `--superflat --world-probe build/world-probe-1.15.jar --recovery scripts/mod_engine/cases/recovery.json` on a new world with the matching mods. Each key selects an independent trial. The driver uses real mouse and keyboard input for item use. Commands prepare the inventory, apply damage and open the shaft. The observer records position, health and ground contact on the server every other tick when a player crosses the build limits or drops to two health points or less.
@@ -838,7 +847,7 @@ For an expected omission, include a positive `fields.id` assertion and list top-
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, signals, handling, stations, item uses, canopy, crops, harvesting, experience orbs, vein mining, keyboard trials, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, signals, handling, stations, item uses, canopy, crops, harvesting, pasture, workshop, recovery, experience orbs, vein mining, movement, keyboard trials, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

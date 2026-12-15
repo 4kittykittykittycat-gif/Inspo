@@ -1562,6 +1562,12 @@ An isolated comparison used the original locked language adapter with its nested
 
 Site `8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879` uses the same linked WebAssembly as beta 29. Both strict modes matched 4,647/4,647. The 469 Node tests, 28 bridge checks, translator, class packs, table, world mods, runtime, patch composition, SIMD, WebGPU and version checks passed. The shared JavaScript translator shrank by 301 bytes. The bridge grew by 2,796 bytes for a combined increase of 739 bytes after separate level-nine gzip. The release feed was updated. No engine Java or worker scheduling changes.
 
+## Beta 28 outfitters and survival inventory tests
+
+The unchanged beta 28 site reached 69 distinct verified targets among 77 reviewed. The 27-target `local-272-outfitter` run supported 22. The player equipped a crafted helmet, changed armor from 0 to 21 and kept it across the shared save. With random ticks off, three applications of bone meal matured the nether wart and two matured garlic. Empty-hand harvest collected one wart and two garlic. The five remaining targets still lack a demonstrated setting, tooltip feature or persistent overlay.
+
+The new workshop case checks the vanilla grindstone preview before the book changes the recipe, all cursor and slot transitions, the exact XP charge and both saved items. Its optional inventory test follows one stack through a right-click deposit, reload and withdrawal. The observer reads the actual container component. Tests reject stale cargo, duplication, lost tool damage, wrong level costs, missing images and incomplete server replies. These cases need live evidence before credit. No game code changed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

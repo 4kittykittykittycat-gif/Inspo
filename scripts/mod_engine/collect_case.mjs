@@ -33,6 +33,7 @@ export function checkIdentity(report,expected) {
             !!c.vein!==!!expected.args?.includes("--vein") ||
             !!c.xpOrbs!==!!expected.args?.includes("--xp-orbs") ||
             !!c.keyTrials!==!!expected.args?.includes("--key-trials") ||
+            !!c.workshop!==!!expected.args?.includes("--workshop") ||
             !!c.recovery!==!!expected.args?.includes("--recovery") ||
             !!c.pasture!==!!expected.args?.includes("--pasture") ||
             !!c.pairs?.length!==!!expected.args?.includes("--pairs") ||

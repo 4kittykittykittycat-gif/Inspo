@@ -233,6 +233,35 @@ test("transfers use the real slot origin, ownership and current window size", ()
     const station=runInNewContext(`(${screenProbe})("station",r)`,{r,innerWidth:1020,innerHeight:768});
     assert.equal(transferSlots(station,stack.id).from.stack.damage,21);
     assert.equal(transferSlots(station,stack.id).from.stack.max,64);
+    client.player.experienceLevel=26;
+    const baseCall=r.invokeVirtual;
+    const component={};
+    const inner=[{id:"minecraft:amethyst_shard",count:3}];
+    r.getStatic=(c,key)=>{assert.equal(key,"CONTAINER");return component;};
+    r.invokeVirtual=(obj,name,desc,args)=>{
+        if (name==="isEnchanted") return 1;
+        if (name==="get") {
+            assert.equal(obj,stack);
+            assert.equal(args[0],component);
+            return inner;
+        }
+        if (name==="nonEmptyItemCopyStream") return obj;
+        return baseCall(obj,name,desc,args);
+    };
+    const service=runInNewContext(`(${screenProbe})("service",r)`,{r,innerWidth:1020,innerHeight:768});
+    assert.equal(service.levels,26);
+    assert.equal(service.slots[1].stack.enchanted,true);
+    const baseInterface=r.invokeInterface;
+    r.invokeInterface=(obj,c,name,desc,args)=>{
+        if (c!=="java/util/stream/Stream") return baseInterface(obj,c,name);
+        assert.equal(name,"toArray");
+        assert.equal(desc,"()[Ljava/lang/Object;");
+        return obj;
+    };
+    const read=()=>runInNewContext(`(${screenProbe})("contents",r,id)`,{r,id:stack.id,innerWidth:1020,innerHeight:768});
+    assert.deepEqual(structuredClone(read().slots[1].stack.contents),inner);
+    inner.length=0;
+    assert.deepEqual(structuredClone(read().slots[1].stack.contents),[]);
     assert.throws(() => transferSlots(result, stack.id,true), /source/);
     assert.throws(() => transferSlots({...result, carried:stack}, stack.id), /Cursor/);
     contents[0].stack = stack;

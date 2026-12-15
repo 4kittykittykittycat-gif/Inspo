@@ -27,6 +27,7 @@ import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {collectOrbs} from "./orbs.mjs";
 import {readPasture,checkPasture} from "./pasture.mjs";
+import {readWorkshop,runWorkshop} from "./workshop.mjs";
 import {readRecovery,testRecovery} from "./recovery.mjs";
 import {exerciseMotion,motionPlan} from "./movement.mjs";
 import {mineVein,veinTrials} from "./vein.mjs";
@@ -125,6 +126,10 @@ const pastureFile=opt("pasture","");
 if (args.includes("--pasture") && (!pastureFile || !worldProbe || !superflat))
     throw Error("--pasture needs a case file, --world-probe and --superflat");
 const pasture=pastureFile ? readPasture(JSON.parse(readFileSync(pastureFile,"utf8"))) : undefined;
+const workshopFile=opt("workshop","");
+if (args.includes("--workshop") && (!workshopFile || !superflat))
+    throw Error("--workshop needs a case file and --superflat");
+const workshop=workshopFile ? readWorkshop(JSON.parse(readFileSync(workshopFile,"utf8"))) : undefined;
 const recoveryFile=opt("recovery","");
 if (args.includes("--recovery") && (!recoveryFile || !worldProbe || !superflat))
     throw Error("--recovery needs a case file, --world-probe and --superflat");
@@ -197,7 +202,7 @@ if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && 
     throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
     armor.length || toolCases.length || harvesting || display || pairs.length || slabs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
-    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || recovery);
+    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || recovery || workshop);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
 if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
@@ -295,7 +300,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
     pairReads:pairs.length ? true : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,recovery,xpOrbs:xpOrbs || undefined,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,recovery,workshop,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
@@ -512,14 +517,14 @@ try {
 			await sleep(60);
 		}
 	};
-	const click = async (x, y, slot) => {
+	const click = async (x, y, slot, button) => {
 		if (slot===undefined) {
 			await move(x, y);
 			await sleep(250);
 		}
 		else {
 			await hoverSlot({move,ev,sleep,waitEv},x,y,slot);
-			return tapSlot(send,x,y);
+			return tapSlot(send,x,y,button);
 		}
 		for (const type of ["mousePressed", "mouseReleased"]) {
 			await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
@@ -742,6 +747,7 @@ try {
 				// and storage. Shared save platforms end at y=280.
 				harvest:harvesting && (()=>harvest({...driver,saveFloor:300},harvesting,steps.harvest={},waitTicking)),
 				pasture:pasture && (()=>checkPasture(driver,pasture,steps.pasture={})),
+				workshop:workshop && (()=>runWorkshop(driver,workshop,steps.workshop={})),
 				recovery:recovery && (()=>testRecovery(driver,recovery,steps.recovery={})),
 				xpOrbs:xpOrbs && (()=>collectOrbs(driver,steps.xpOrbs={})),
 				vein:vein && (()=>mineVein(driver,vein,steps.vein={})),

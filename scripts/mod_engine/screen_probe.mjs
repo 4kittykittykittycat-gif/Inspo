@@ -41,9 +41,10 @@ export async function pressButton({send,sleep},button,hold) {
 // For a verified menu slot, enqueue both edges in order. The caller
 // observes the inventory transition before sending the next transaction.
 // Never retry just one edge after a failed acknowledgement.
-export async function tapSlot(send,x,y) {
-    const edge=(type,buttons)=>send("Input.dispatchMouseEvent",{type,x,y,button:"left",buttons,clickCount:1});
-    await Promise.all([edge("mousePressed",1),edge("mouseReleased",0)]);
+export async function tapSlot(send,x,y,button="left") {
+    if (button!=="left" && button!=="right") throw Error("Unsupported slot click");
+    const edge=(type,buttons)=>send("Input.dispatchMouseEvent",{type,x,y,button,buttons,clickCount:1});
+    await Promise.all([edge("mousePressed",button==="right" ? 2 : 1),edge("mouseReleased",0)]);
 }
 
 // A menu can become visible before the browser releases the pointer. A
@@ -70,7 +71,7 @@ export async function hoverSlot({move,ev,sleep,waitEv},x,y,index) {
 
 // Read the current screen through the Java bridge. Use the returned coordinates
 // for real mouse input. Never change slot, cursor or menu state from the probe.
-export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.runtime) {
+export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.runtime, contentsOf) {
     const mc = "net/minecraft/client/Minecraft";
     const gui = "net/minecraft/client/gui/";
     const base = gui + "screens/Screen";
@@ -200,7 +201,7 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         }
         return {...info, buttons, tooltips,...(mode === "controls" ? {lists} : {})};
     }
-    if (mode !== "slots" && mode !== "station" && mode !== "offers" && mode !== "service")
+    if (mode !== "slots" && mode !== "station" && mode !== "offers" && mode !== "service" && mode !== "contents")
         throw Error("Unknown screen probe " + mode);
     if (!r.isInstanceOf(screen, playerMenu)) throw Error("Not a container screen");
     const player = r.getField(client, mc, "player", "Lnet/minecraft/client/player/LocalPlayer;");
@@ -210,10 +211,19 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     const size = call(slots, "size", "()I");
     const left = r.getField(screen, playerMenu, "leftPos", "I");
     const top = r.getField(screen, playerMenu, "topPos", "I");
-    function stack(s) {
+    function readStack(s,outer=true) {
         if (call(s, "isEmpty", "()Z")) return null;
         const item = call(s, "getItem", "()Lnet/minecraft/world/item/Item;");
         const stack={id:String(call(item, "toString", "()Ljava/lang/String;")), count:call(s, "getCount", "()I")};
+        if (mode==="contents" && outer && stack.id===contentsOf) {
+            const component="Lnet/minecraft/core/component/DataComponentType;";
+            const type=r.getStatic("net/minecraft/core/component/DataComponents","CONTAINER",component);
+            const data=call(s,"get","("+component+")Ljava/lang/Object;",[type]);
+            if (!data) throw Error("Missing container component");
+            const stream=call(data,"nonEmptyItemCopyStream","()Ljava/util/stream/Stream;");
+            const values=r.invokeInterface(stream,"java/util/stream/Stream","toArray","()[Ljava/lang/Object;",[]);
+            stack.contents=Array.from(values,v=>readStack(v,false));
+        }
         if (mode==="station" || mode==="service") {
             stack.damage=call(s,"getDamageValue","()I");
             stack.max=call(s,"getMaxStackSize","()I");
@@ -229,7 +239,7 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         const rows=[];
         for (let i=0;i<n;i++) {
             const offer=call(offers,"get","(I)Ljava/lang/Object;",[i]);
-            const item=name=>stack(call(offer,name,"()"+stackType));
+            const item=name=>readStack(call(offer,name,"()"+stackType));
             rows.push({cost:item("getCostA"),extra:item("getCostB"),result:item("getResult"),
                 uses:call(offer,"getUses","()I"),xp:call(offer,"getXp","()I")});
         }
@@ -243,12 +253,12 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
         const x = left + r.getField(slot, slotType, "x", "I") + 8;
         const y = top + r.getField(slot, slotType, "y", "I") + 8;
         entries.push({index:i, slot:call(slot, "getContainerSlot", "()I"), player:container === inventory,
-            point:center(x,y), stack:stack(call(slot, "getItem", "()" + stackType))});
+            point:center(x,y), stack:readStack(call(slot, "getItem", "()" + stackType))});
     }
     const area={x:left,y:top,w:r.getField(screen, playerMenu, "imageWidth", "I"),
         h:r.getField(screen, playerMenu, "imageHeight", "I"),scale:[innerWidth/width,innerHeight/height]};
     if (mode==="service") info.levels=r.getField(player,"net/minecraft/world/entity/player/Player","experienceLevel","I");
-    return {...info, area, slots:entries, carried:stack(call(menu, "getCarried", "()" + stackType))};
+    return {...info, area, slots:entries, carried:readStack(call(menu, "getCarried", "()" + stackType))};
 }
 
 // Return a blocking screen as soon as it is visible. A world can take
