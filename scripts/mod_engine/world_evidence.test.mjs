@@ -1,6 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {generatedWorld,locateResult} from "./world_evidence.mjs";
+import {generatedWorld,surveyWorld,locateResult} from "./world_evidence.mjs";
+
+test("incremental surveys recheck a changed prefix and keep earlier snapshots intact",()=>{
+    const prefix="16.0 [log] {W} ";
+    const key=" minecraft:overworld -36 -25 example:village ";
+    const start=prefix+"WEBCRAFT_START"+key+"3 -674 62 -470 -469 141 -325";
+    const piece=prefix+"WEBCRAFT_PIECE"+key+"test:house NONE -561 100 -387";
+    const layout=prefix+"WEBCRAFT_LAYOUT"+key+"1 3 test:house=1";
+    const chunk=prefix+"WEBCRAFT_CHUNK minecraft:overworld -36 -25 test:biome 100 minecraft:stone";
+    const link=prefix+"WEBCRAFT_LINKS"+key+"test:house 3 1 1";
+    const tick=prefix+"WEBCRAFT_TICKING minecraft:overworld -36 -25 123 FULL false true";
+    const use=prefix+"WEBCRAFT_USE server minecraft:overworld 123 MAIN_HAND test:b 8 8 8 UP";
+    const lines=[],views=[];
+    for(const s of [piece,layout,chunk,link,start,tick,use,chunk.replace("stone","dirt"),
+            layout,piece.replace("house","well"),tick+" invalid",start.replace("3 -674","1 -674")]) {
+        lines.push(s);
+        const expected=generatedWorld(lines),current=surveyWorld(lines);
+        assert.deepEqual(current,expected);
+        views.push([expected,current]);
+        lines.push("plain text");
+        assert.equal(surveyWorld(lines),current);
+    }
+    for (const [expected,snapshot] of views) assert.deepEqual(snapshot,expected);
+    assert.throws(()=>{views[4][1].structures[0].templates[0].rotation="changed";},TypeError);
+    lines[0]=lines[0].replace("{W} ","");
+    assert.deepEqual(surveyWorld(lines),generatedWorld(lines));
+    lines.splice(5);
+    assert.deepEqual(surveyWorld(lines),generatedWorld(lines));
+    lines.push(tick,null);
+    assert.throws(()=>surveyWorld(lines));
+    lines.pop();
+    assert.deepEqual(surveyWorld(lines),generatedWorld(lines));
+    assert.deepEqual(surveyWorld([]),generatedWorld([]));
+});
 
 test("village layout counts include unsampled pieces and never substitute for block evidence",()=>{
     const prefix="16.0 [log] {W} ";

@@ -169,7 +169,7 @@ Each plane uses nine independent client readings and nine ordered server conditi
 
 ## Isolate the mining key and enchantment
 
-With Veinminer, Veinminer Client and Veinminer Enchantment, pass `--vein scripts/mod_engine/cases/vein.json`. The test reads the actual letter assigned to the hold key. Four trials each target just the centre ore of a five-block vein with a fresh diamond pickaxe in survival.
+With Veinminer, Veinminer Client and Veinminer Enchantment, pass `--experimental-world --vein scripts/mod_engine/cases/vein.json`. The test reads the actual letter assigned to the hold key. Four trials each target just the centre ore of a five-block vein with a fresh diamond pickaxe in survival.
 
 | Hold key | Enchanted | Expected diamonds and damage |
 | --- | --- | --- |
@@ -178,7 +178,7 @@ With Veinminer, Veinminer Client and Veinminer Enchantment, pass `--vein scripts
 | Held | Yes | 5 |
 | Released again | Yes | 1 |
 
-The two stone blocks and a separate ore stay intact. The driver checks the client wall and all nine server block conditions before and after each single hit. It records the held item, a before and after image, the survival drops and durability. Review the client preview, the active callbacks on both sides and all four rows. Removing the enchantment field describes the key-only mechanic in packs without an enchantment requirement. That test cannot establish enchantment support.
+The player collects scattered drops across the floor in survival. The check records the inventory and server position at every stop. It rejects pre-existing or leftover diamonds on the ground, a drop in inventory and any total other than the exact yield. The two stone blocks and a separate ore stay intact. The driver checks the client wall and all nine server block conditions before and after each single hit. It records the held item, a before and after image, the survival drops and durability. Review the client preview, the active callbacks on both sides and all four rows. Removing the enchantment field describes the key-only mechanic in packs without an enchantment requirement. That test cannot establish enchantment support.
 
 ## Check physical movement
 
@@ -329,6 +329,8 @@ World Probe 1.8 reports the actual random spread spacing and separation in the s
 For a generated landmark in another dimension, include `dimension` as in `cases/city.json`. The optional `inspect` entry runs a server debug command at the measured chunk. It accepts only `<name> debug` and checks the named fields in new server output. A value like `lcmt:*` requires a complete identifier in that namespace. The city case requires the correct two chunk coordinates, a city flag, the add-on style and an independently confirmed roof. Review the overview and close views as well. A style mismatch fails the check even when a building is visible.
 
 In dimensions with a ceiling the harness looks for a view below the roof. Empty columns at the edge of an island supply no terrain evidence. When the search finds only empty columns it records a failure and continues the remaining visits.
+
+While polling, the driver reuses parsed events from the unchanged prefix of the live log. It checks earlier lines for changes on each poll, rebuilds if necessary and resolves pending pieces against newly arrived structure starts. The final report still reads the entire log independently.
 
 After travel, the survey waits up to `WORLD_MS` for all 25 client samples, the server's center column and, for a structure, the matching generated start. The report records missing samples as the chunks arrive. A late response fails the survey. A surface visit checks the eye position and the first six blocks of the sightline before moving the camera. Inspect both the full view and any close view, even if all mesh checks passed. A flat region covering at least one percent of the frame can indicate a gap. The driver saves suspect frames, waits for two consecutive clear images within the capture budget and records each attempt. A clear frame alone cannot establish correct rendering.
 
@@ -827,7 +829,7 @@ For a persistence check, add `"reload":true` to `worldToggle`. After saving, the
 
 For a world-list setting kept in a game-root NBT file, also set `"dataFile":"example.dat"` inside `worldToggle`. Only use a known test file in the disposable profile. The report records byte lengths and SHA-256 digests before and after reloading. A changed tooltip or missing file fails the scenario while still allowing checks on the reopened world's other settings.
 
-For a first-run information screen, inspect the screenshot and supply the expected simple Java class with `--dismiss-screen WelcomeScreen`. The driver presses Escape only on that screen. For a pack that marks a new test world experimental, add `--experimental-world`. This permits Yes on the English experimental settings warning during world creation in the empty profile. The driver records the prompt, checks it again after taking the screenshot and refuses other confirmation dialogs.
+If world creation reaches an unrequested confirmation or disconnection screen, the driver captures it and fails immediately. For a first-run information screen, inspect the screenshot and supply the expected simple Java class with `--dismiss-screen WelcomeScreen`. The driver presses Escape only on that screen. For a pack that marks a new test world experimental, add `--experimental-world`. This permits Yes on the English experimental settings warning during world creation in the empty profile. The driver records the prompt, checks it again after taking the screenshot and refuses other confirmation dialogs.
 
 ## Earlier local results on December 13, 2026
 

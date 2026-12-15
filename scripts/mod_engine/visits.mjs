@@ -1,7 +1,7 @@
 import {placementProbe,sampleTerrain,travelTarget} from "./travel.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
 import {captureSurface} from "./surface_frame.mjs";
-import {generatedWorld,locateResult} from "./world_evidence.mjs";
+import {surveyWorld,locateResult} from "./world_evidence.mjs";
 import {BlockMismatch,clientBlocks,compareTemplates,sampleOverlaps} from "./template_evidence.mjs";
 
 export function parseVisits(value) {
@@ -239,7 +239,7 @@ export async function waitForColumns(driver,focus,observations,now=Date.now) {
 }
 
 async function surveyRenderer(driver,focus,dimension) {
-    const points=nearbyColumns(generatedWorld(driver.log).chunks,focus,dimension);
+    const points=nearbyColumns(surveyWorld(driver.log).chunks,focus,dimension);
     const samples=await driver.ev("("+renderNeighborhood+")("+JSON.stringify(points)+","+placementProbe+")");
     if (!Array.isArray(samples) || samples.length!==points.length || samples.some((s,i)=>
         s.cx!==points[i].cx || s.cz!==points[i].cz || typeof s.loaded!=="boolean" ||
@@ -360,7 +360,7 @@ export async function surveyCameras(driver,options) {
 }
 
 async function openCamera(driver,focus,height,visit) {
-    const world=generatedWorld(driver.log);
+    const world=surveyWorld(driver.log);
     visit.cameraTerrain=viewPoints(world,focus,visit.dimension);
     const slopes=nearbyColumns(world.chunks,focus,visit.dimension);
     const uphill=hillsideCameras(focus,height,slopes);
@@ -473,7 +473,7 @@ export async function terrainSurvey(driver,visit,found,dimension,now=Date.now) {
     const script=`(${sampleTerrain})(${x},${z},16,undefined,${found.y ?? 80})`;
     let lastKey,center,sample,structure;
     do {
-        const events=generatedWorld(driver.log);
+        const events=surveyWorld(driver.log);
         center=events.chunks.find(c=>c.dimension===dimension && c.x===(x>>4) && c.z===(z>>4));
         if (visit.kind==="structure") structure=nearbyStart(events,found,dimension);
         sample=await driver.ev(script);
@@ -564,7 +564,7 @@ export async function visitWorld(driver, targets, results, templates) {
         // recorded surface block or a matched piece, never empty sky.
         let focus = surfaceBlock(center);
         if (kind === "biome")
-            focus = await checkSurfaces(driver,surfacePoints(generatedWorld(log),found,dimension),visit) || focus;
+            focus = await checkSurfaces(driver,surfacePoints(surveyWorld(log),found,dimension),visit) || focus;
         if (templates && structure) {
             let match;
             try {
@@ -619,7 +619,7 @@ export async function visitWorld(driver, targets, results, templates) {
         }
         const renderEnd = Date.now()+Math.min(worldMs,surfaceView?120000:40000);
         do {
-            if (surfaceView) visit.surroundings = viewPoints(generatedWorld(log),focus,dimension);
+            if (surfaceView) visit.surroundings = viewPoints(surveyWorld(log),focus,dimension);
             const neighbors = visit.underground ? [visit.underground] : visit.interior ? [] : surfaceView ? visit.surroundings.filter(s=>s.at) :
                 (visit.ground || []).filter(s=>s.id===s.observed);
             const checks = [focus,...neighbors.map(s=>s.at)];
@@ -646,7 +646,7 @@ export async function visitWorld(driver, targets, results, templates) {
         if (visit.comparisons) {
             await closeView(driver,visit,"detail-" + results.length,surfaceView);
             if (visit.detailFrames?.complete===false) unresolved.push("check detail image at "+query);
-            const {structures}=generatedWorld(log);
+            const {structures}=surveyWorld(log);
             for (const piece of visit.comparisons)
                 piece.overlaps=sampleOverlaps(structure,structures,piece.samples);
         }

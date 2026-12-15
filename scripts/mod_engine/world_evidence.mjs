@@ -1,13 +1,59 @@
 // Generation data must come from the server worker. Block interactions are
 // recorded independently on both sides. A callback cannot prove placement.
+// A live survey can poll the same long log hundreds of times. Keep
+// parsed records per log, never per world name or seed. A rewritten
+// prefix discards the whole index. Offline audits always start fresh.
+const surveys=new WeakMap();
+export function surveyWorld(lines) {
+    if (!Array.isArray(lines)) throw Error("Expected a live log");
+    let cache=surveys.get(lines);
+    if (!cache || cache.prefix.length>lines.length ||
+            cache.prefix.some((line,i)=>line!==lines[i])) {
+        cache={raw:worldRecords(),prefix:[]};
+        surveys.set(lines,cache);
+    }
+    const offset=cache.prefix.length;
+    if (offset<lines.length) {
+        try {
+            if (readWorld(cache.raw,lines,offset)) cache.snapshot=undefined;
+        } catch (error) {
+            surveys.delete(lines);
+            throw error;
+        }
+        for (let i=offset;i<lines.length;i++) cache.prefix.push(lines[i]);
+    }
+    return cache.snapshot??=immutable(summarizeWorld(cache.raw));
+}
+
+function immutable(value) {
+    if (value && typeof value==="object" && !Object.isFrozen(value)) {
+        for (const child of Object.values(value)) immutable(child);
+        Object.freeze(value);
+    }
+    return value;
+}
+
+function worldRecords() {
+    return {chunks:new Map(), starts:new Map(), piecesByStart:new Map(), links:new Map(),
+        layouts:new Map(), invalid:[], ticking:[], uses:[]};
+}
+
 export function generatedWorld(lines) {
-    const chunks = new Map(), starts = new Map(), piecesByStart = new Map(), links = new Map();
-    const layouts = new Map();
+    const records=worldRecords();
+    readWorld(records,Array.isArray(lines)?lines:[...lines],0);
+    return summarizeWorld(records);
+}
+
+function readWorld(records,lines,offset) {
+    const {chunks,starts,piecesByStart,links,layouts,invalid,ticking,uses}=records;
     const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
-    const invalid = [], ticking = [], uses = [];
-    for (const line of lines) {
+    let changed=false;
+    for (let i=offset;i<lines.length;i++) {
+        const line=lines[i];
+        if (!line.includes("WEBCRAFT_")) continue;
         const action = line.match(/^\d+(?:\.\d+)? \[(?:log|info)\] (\{W\} )?(?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?WEBCRAFT_USE (.+)$/);
         if (action) {
+            changed=true;
             const fields = action[2].trim().split(/\s+/);
             const [side,dimension,gameTime,hand,item,x,y,z,face] = fields;
             const at = [x,y,z].map(Number), tick = Number(gameTime);
@@ -20,6 +66,7 @@ export function generatedWorld(lines) {
         }
         const match = line.match(/^\d+(?:\.\d+)? \[(?:log|info)\] \{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE|WEBCRAFT_LINKS|WEBCRAFT_LAYOUT|WEBCRAFT_TICKING) (.+)$/);
         if (!match) continue;
+        changed=true;
         const [dimension,cx,cz,key,...tail] = match[2].trim().split(/\s+/);
         const x = Number(cx), z = Number(cz);
         if (!id.test(dimension) || !Number.isSafeInteger(x) || !Number.isSafeInteger(z)) {
@@ -97,6 +144,16 @@ export function generatedWorld(lines) {
             starts.set(position + " " + key,{dimension,x,z,structure:key,pieces,bounds});
         }
     }
+    return changed;
+}
+
+// A piece can arrive before its start, or a new piece can invalidate an
+// earlier layout. Resolve relationships afresh without mutating old views.
+function summarizeWorld(records) {
+    const {chunks,piecesByStart,links,layouts}=records;
+    const invalid=records.invalid.slice();
+    const starts=new Map();
+    for (const [key,value] of records.starts) starts.set(key,{...value});
     for (const [key,pieces] of piecesByStart) {
         const start = starts.get(key);
         if (!start || pieces.size > start.pieces) invalid.push("Unmatched pieces for " + key);
@@ -122,7 +179,7 @@ export function generatedWorld(lines) {
         biomes:[...new Set(generated.map(c => c.biome))].sort(),
         surfaces:[...new Set(generated.map(c => c.surface))].sort(),
         structures:[...starts.values()],
-        ticking, uses,
+        ticking:records.ticking.slice(),uses:records.uses.slice(),
         invalid
     };
 }

@@ -47,12 +47,34 @@ export function toolAgrees(record,spec,trial,used) {
         record.server===true && record.tool===veinTool(spec,trial,used);
 }
 
+// Drops scatter sideways even when the wall behind them is solid. Stay
+// out of the intact ore in the single-block controls and record the
+// cumulative inventory at every stop. Never replace or move item entities.
+export function diamondRoute([x,y,z],cost) {
+    const stops=[[0,0],[0,-1],[-1,-1],[1,-1]];
+    if (cost===5) stops.push([1,0],[-1,0]);
+    stops.push([-1,-2],[1,-2],[0,0]);
+    return stops.map(([dx,dz])=>[x+dx,y,z+dz]);
+}
+
+function pickupAgrees(row,cells,trial,stock) {
+    if (row.looseBefore!==false || row.looseAfter!==false || !Array.isArray(row.route)) return false;
+    const route=diamondRoute(cells[1],trial.cost);
+    let n=stock;
+    for (const [i,stop] of row.route.entries()) {
+        if (i>=route.length || !same(stop?.at,route[i]) || stop.survival!==true ||
+                !Number.isSafeInteger(stop.total) || stop.total<n || n>=stock+trial.cost) return false;
+        n=stop.total;
+    }
+    return n===stock+trial.cost;
+}
+
 export function verifyVeinRow(row,cells,spec,trial,stock) {
     if (!row || row.held!==trial.held || row.enchanted!==trial.enchanted ||
         row.pressed!==trial.held || row.released!==false || row.hits!==1 ||
         row.hit?.face!=="NORTH" || !same(row.hit?.target,cells[4]) || row.survival!==true ||
         row.before!==stock || row.after!==stock+trial.cost || row.guardBefore!==true || row.guardAfter!==true ||
-        !toolAgrees(row.newTool,spec,trial,false) || !toolAgrees(row.usedTool,spec,trial,true)) return false;
+        !pickupAgrees(row,cells,trial,stock) || !toolAgrees(row.newTool,spec,trial,false) || !toolAgrees(row.usedTool,spec,trial,true)) return false;
     return [[row.initial,layout],[row.mined,trial.expected]].every(([v,expected])=>
         v && !v.clientTimeout && same(v.expected,expected) && planeAgrees(v.blocks,expected,v.replies));
 }
@@ -71,9 +93,11 @@ export async function mineVein(driver,spec,report) {
         return ask("block "+guard.join(" ")+" "+ore);
     };
     const stock=()=>count("entity @s container.* minecraft:diamond");
+    const loose=()=>ask(`entity @e[type=minecraft:item,x=${x+.5},y=${y},z=${z+3.5},distance=..6,nbt={Item:{id:"minecraft:diamond"}}]`);
     await sendCommands([
         "/fill "+[x-3,y-1,z+4,x+3,y-1,z+5].join(" ")+" minecraft:smooth_stone",
         "/fill "+[x-2,y,z+4,x+2,y+3,z+4].join(" ")+" minecraft:glass",
+        ...[-2,2].map(dx=>"/fill "+[x+dx,y,z+1,x+dx,y+2,z+3].join(" ")+" minecraft:glass"),
         "/setblock "+guard.join(" ")+" "+ore
     ]);
     const bindings=report.bindings=await ev("("+readBindings+")()");
@@ -92,7 +116,8 @@ export async function mineVein(driver,spec,report) {
         row.guardBefore=await detached();
         row.survival=await ask("entity @s[gamemode=survival]");
         row.before=await stock();
-        if (!row.guardBefore || !row.survival || row.before!==total) throw Error("Incorrect mining setup");
+        row.looseBefore=await loose();
+        if (row.looseBefore || !row.guardBefore || !row.survival || row.before!==total) throw Error("Incorrect mining setup");
         const checkTool=async used=>{
             const entry=row[used?"usedTool":"newTool"]={tool:veinTool(spec,trial,used)};
             entry.server=await ask("items entity @s weapon.mainhand "+entry.tool);
@@ -124,12 +149,18 @@ export async function mineVein(driver,spec,report) {
         await checkTool(true);
         row.guardAfter=await detached();
         await shot(label+"-after");
-        await travelLoaded(driver,x,y,z+3,0);
-        for (let n=0;n<16;n++) {
+        row.route=[];
+        for (const at of diamondRoute(cells[1],trial.cost)) {
+            const [a,b,c]=at;
+            await travelLoaded(driver,a,b,c,0);
+            const survival=await ask(`entity @s[gamemode=survival,x=${a+.5},y=${b},z=${c+.5},distance=..0.3]`);
+            if (!survival) throw Error("Unconfirmed survival pickup position");
             await sleep(500);
             row.after=await stock();
+            row.route.push({at,total:row.after,survival});
             if (row.after>=total+trial.cost) break;
         }
+        row.looseAfter=await loose();
         if (!verifyVeinRow(row,cells,spec,trial,total)) throw Error("Unconfirmed mining result "+label);
         total=row.after;
     }

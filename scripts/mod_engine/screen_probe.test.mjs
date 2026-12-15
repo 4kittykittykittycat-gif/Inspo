@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot,pressButton,tapSlot,withModifiers} from "./screen_probe.mjs";
+import {screenProbe,openingState,transferSlots,experimentalWorldButton,hoverSlot,pressButton,tapSlot,withModifiers} from "./screen_probe.mjs";
 
 test("both menu edges are queued once and either failed response stops the transaction",async()=>{
     for(const bad of [null,0,1]) {
@@ -173,6 +173,13 @@ test("controls distinguish an edit box and a button with the same label and awai
 });
 
 test("world creation only proceeds at the experimental world warning", () => {
+    for (const screen of ["ConfirmScreen","DisconnectedScreen"]) {
+        assert.equal(openingState({screen}),screen);
+        assert.equal(openingState({screenName:screen,player:{},inWorld:true}),screen);
+    }
+    for (const s of [null,{screen:"LevelLoadingScreen"},{inWorld:true,screen:"TitleScreen",player:{}},
+        {player:{},inWorld:false},{inWorld:true}]) assert.ok(!openingState(s));
+    assert.equal(openingState({player:{},inWorld:true}),true);
     const yes = {active:true,label:"Yes",point:[281,471]};
     const no = {active:true,label:"No",point:[743,471]};
     const info = {title:"Warning! These settings are using experimental features",buttons:[no,yes]};

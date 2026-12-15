@@ -3,7 +3,7 @@ import {clientBlocks} from "./template_evidence.mjs";
 import {sampleTerrain,placementProbe,travelTarget} from "./travel.mjs";
 import {captureSurface} from "./surface_frame.mjs";
 import {travelLoaded,waitForColumns} from "./visits.mjs";
-import {generatedWorld} from "./world_evidence.mjs";
+import {surveyWorld} from "./world_evidence.mjs";
 
 const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
 const object = value => !!value && typeof value === "object" && !Array.isArray(value);
@@ -137,7 +137,7 @@ export async function checkLandscape(driver,spec,result) {
         throw Error("Wrong landscape dimension");
     const end = Date.now()+90000;
     do {
-        result.generated = generatedWorld(log).chunks.find(c=>c.dimension===dimension && c.x===cx && c.z===cz);
+        result.generated = surveyWorld(log).chunks.find(c=>c.dimension===dimension && c.x===cx && c.z===cz);
         result.client = await ev(`(${sampleTerrain})(${x},${z},0)`);
         if (result.generated && result.client.samples) break;
         await sleep(600);

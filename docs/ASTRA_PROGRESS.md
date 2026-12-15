@@ -1305,6 +1305,14 @@ Site 62 is `27bac3e95ef8c022f0f9221d15e818898a449c3eed4406f2c2a3e1ccd927f465`. T
 
 Shared changes for NEON are confined to TFiles and the release entry. Stage the new engine with the refreshed OIT shader bake as on site 61. No scheduling or rendering changes.
 
+## December 15 — Faster terrain polling and stricter retries
+
+Previously each terrain poll parsed the whole log. A per-log index now checks the old prefix, parses appended records and rebuilds if any earlier line changed. It retains immutable snapshots, including incomplete structures. New pieces can invalidate earlier layouts. Offline reports still reconstruct everything without this cache.
+
+I replayed the slopes (2,771 lines) and skyline (9,519 lines) logs at 96 equally spaced prefixes each. All objects matched the reader from f1d0686 at every prefix. With four polls at each prefix and the order old, new, new, old, the two-run mean process CPU time was 1,182 to 47 ms for slopes and 1,199 to 79.5 ms for skyline. These are parser timings. The browser still waits for generated chunks, server assertions, client delivery and clear images.
+
+Unexpected world prompts now fail at the screen with an image and title. The opt-in experimental prompt still requires the exact title and buttons. In local-252 the game accepted the generated enchantment. The first two single-block controls passed. The third trial cleared the five ores for five durability, left the guard and two stone blocks and showed scattered drops. Only three diamonds were collected, so the attempt failed. The retry checks survival positions and cumulative inventory on the way to each drop, and rejects loose diamonds before or after the trial. All 415 tests passed. No gameplay credit yet.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

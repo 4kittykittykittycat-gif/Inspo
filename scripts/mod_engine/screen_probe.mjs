@@ -251,6 +251,15 @@ export function screenProbe(mode, r = globalThis.__minecraftEngineSite.engine.ru
     return {...info, area, slots:entries, carried:stack(call(menu, "getCarried", "()" + stackType))};
 }
 
+// Return a blocking screen as soon as it is visible. A world can take
+// minutes to generate, but no amount of waiting can answer a dialog.
+export function openingState(s) {
+    if (!s) return false;
+    const screen=String(s.screenName || s.screen || "");
+    if (screen==="ConfirmScreen" || screen==="DisconnectedScreen") return screen;
+    return !screen && s.inWorld && !!s.player;
+}
+
 export function experimentalWorldButton(info) {
     const yes = info?.buttons?.filter(b => b.active && b.label === "Yes");
     if (info?.title !== "Warning! These settings are using experimental features" ||

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {diamondRoute} from "./vein.mjs";
 import {plane} from "./area_tools.mjs";
 import {inspectActions} from "./action_evidence.mjs";
 import {keyState,veinTool,veinTrials} from "./vein.mjs";
@@ -30,6 +31,16 @@ test("key observation distinguishes release from a missing or duplicate binding"
     assert.equal(keyState("key.mine",r),null);
 });
 
+test("the pickup route spans scattered drops without entering the controls' ore",()=>{
+    const route=cost=>diamondRoute([8,220,10],cost);
+    assert.deepEqual(route(1)[0],[8,220,10]);
+    for (const side of [7,9]) {
+        assert.ok(route(5).some(([x,,z])=>x===side && z===10));
+        assert.ok(!route(1).some(([x,,z])=>x===side && z===10));
+    }
+    for(const [x,y,z] of route(5)) assert.ok(Math.abs(x-8)<=1 && y===220 && z>=8 && z<=10);
+});
+
 function sample() {
     const platform=[10,220,7],cells=plane(platform,3);
     const bindings=[{name:spec.binding,code:"key.keyboard.v",unbound:false}];
@@ -44,6 +55,7 @@ function sample() {
         const before=stock;
         stock+=trial.cost;
         return {held:trial.held,enchanted:trial.enchanted,hits:1,pressed:trial.held,released:false,
+            looseBefore:false,looseAfter:false,route:[{at:cells[1],total:stock,survival:true}],
             before,after:stock,survival:true,hit:{face:"NORTH",target:cells[4]},guardBefore:true,guardAfter:true,
             newTool:tool(false),usedTool:tool(true),initial:wall(layout),mined:wall(trial.expected)};
     });
@@ -58,6 +70,8 @@ test("audit rejects a missing control, input, crosshair, server check, cost, dro
         v=>v.trials[0].hit.target=[1,2,3],v=>v.trials[2].newTool.server=false,
         v=>v.trials[2].usedTool.client.components["minecraft:damage"]="1",
         v=>v.trials[2].mined.blocks[0]=ore,v=>v.trials[2].mined.replies[8]="[CHAT] Test failed",
+        v=>v.trials[0].looseAfter=true,v=>v.trials[1].looseBefore=true,v=>v.trials[2].route=[],
+        v=>v.trials[2].route[0].total--,v=>v.trials[2].route[0].at=[1,2,3],v=>v.trials[1].route[0].survival=false,
         v=>v.trials[2].initial.clientTimeout="late",v=>v.bindings.push({...v.bindings[0]})]) {
         const [run,shots]=sample();
         change(run,shots);

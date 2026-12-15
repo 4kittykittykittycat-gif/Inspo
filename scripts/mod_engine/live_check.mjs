@@ -15,7 +15,7 @@ import {parseVisits, visitWorld} from "./visits.mjs";
 import {checkGeneratedBlocks,readGeneratedBlocks} from "./generated_blocks.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
-import {screenProbe,experimentalWorldButton,hoverSlot,tapSlot,pressButton,withModifiers} from "./screen_probe.mjs";
+import {screenProbe,openingState,experimentalWorldButton,hoverSlot,tapSlot,pressButton,withModifiers} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {recordCPU} from "./recording.mjs";
@@ -609,19 +609,20 @@ try {
 	await click(275, 719);
 	const inWorld = `(() => { const s = EaglerMods.getState(); return !!(s && s.inWorld && s.player && !(s.screenName || s.screen)); })()`;
 	const worldTimeout = +(process.env.WORLD_MS || 240000);
-	if (experimentalWorld) {
-		const prompt = await waitEv(`(${SCREEN} === "ConfirmScreen" && "confirm") || ${inWorld}`,
-			worldTimeout,"experimental world prompt or world",worldMark);
-		if (prompt === "confirm") {
-			const view = `(${screenProbe})("buttons")`;
-			result.experimental = await ev(view);
-			experimentalWorldButton(result.experimental);
-			await shot("experimental");
-			if (await ev(SCREEN) !== "ConfirmScreen") throw Error("World prompt changed");
-			await click(...experimentalWorldButton(await ev(view)));
-		}
+	const opening=await waitEv(`(${openingState})(EaglerMods.getState())`,
+		worldTimeout,"world entry or prompt",worldMark);
+	if (opening!==true) {
+		const view = `(${screenProbe})("buttons")`;
+		await shot(opening==="ConfirmScreen" && experimentalWorld?"experimental":"opening");
+		result.opening=await ev(view);
+		if (opening!=="ConfirmScreen" || !experimentalWorld)
+			throw Error("World entry stopped at "+opening+" "+(result.opening?.title||""));
+		result.experimental=result.opening;
+		experimentalWorldButton(result.experimental);
+		if (await ev(SCREEN) !== "ConfirmScreen") throw Error("World prompt changed");
+		await click(...experimentalWorldButton(await ev(view)));
 	}
-	await waitEv(inWorld, worldTimeout, "in-world", worldMark);
+	await waitEv(inWorld,worldTimeout,"in-world",worldMark);
 	phase("enterWorld", t);
 	result.enteredWorld = true;
 	await finishProfiling();
