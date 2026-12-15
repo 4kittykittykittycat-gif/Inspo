@@ -35,12 +35,17 @@ export function readTemplates(file, jars) {
     return {index,check:{archives,sha256:hash(data),size:index.size,fallbackAir:missing || undefined}};
 }
 
-// Jigsaw templates rotate about the local origin. Discard coordinates that
-// fail the recorded bounds instead of searching for matches elsewhere.
+// StructureTemplate transforms integer block positions by mirroring first,
+// then rotating around the recorded pivot. Jigsaws rotate about zero.
+// Discard positions outside the bounds without searching for an offset.
 export function samplesForPiece(start, piece, template) {
     const [x0,y0,z0] = piece.origin;
+    const [px,,pz] = piece.pivot ?? [0,0,0];
     const result = [];
-    for (const {x,y,z,id,fromJigsaw} of template.samples) {
+    for (const sample of template.samples) {
+        const {y,id,fromJigsaw} = sample;
+        const x = (piece.mirror === "FRONT_BACK" ? -sample.x : sample.x) - px;
+        const z = (piece.mirror === "LEFT_RIGHT" ? -sample.z : sample.z) - pz;
         let dx, dz;
         switch (piece.rotation) {
             case "NONE": dx=x; dz=z; break;
@@ -49,7 +54,7 @@ export function samplesForPiece(start, piece, template) {
             case "COUNTERCLOCKWISE_90": dx=z; dz=-x; break;
             default: throw Error("Invalid structure rotation");
         }
-        const at = [x0+dx,y0+y,z0+dz];
+        const at = [x0+px+dx,y0+y,z0+pz+dz];
         if (at.every((v,i)=>point(v) && v>=start.bounds[i] && v<=start.bounds[i+3]))
             result.push(fromJigsaw ? {at,id,fromJigsaw} : {at,id});
     }

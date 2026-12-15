@@ -13,6 +13,35 @@ const coords = " test:biome -1 -2 test:ruin ";
 const start = prefix + "START" + coords + "1 -25 60 -41 -7 82 -23";
 const piece = prefix + "PIECE" + coords + "test:wall CLOCKWISE_90 -16 61 -32";
 const record = generatedWorld([start,piece]).structures[0];
+
+test("direct templates mirror before rotating about a nonzero pivot and keep the original Y",()=>{
+    const template={samples:[{x:4,y:2,z:1,id:"test:tile"}]};
+    for (const [mirror,rotation,at] of [
+        ["NONE","NONE",[-12,63,-31]],
+        ["FRONT_BACK","NONE",[-20,63,-31]],
+        ["LEFT_RIGHT","CLOCKWISE_90",[-10,63,-27]],
+        ["FRONT_BACK","COUNTERCLOCKWISE_90",[-16,63,-23]],
+        ["FRONT_BACK","CLOCKWISE_180",[-8,63,-27]]
+    ]) {
+        const row=piece.replace("CLOCKWISE_90",rotation)+" "+mirror+" 2 7 3";
+        const result=generatedWorld([start,row]);
+        assert.deepEqual(result.invalid,[]);
+        const structure=result.structures[0],direct=structure.templates[0];
+        assert.deepEqual(direct,{template:"test:wall",rotation,origin:[-16,61,-32],mirror,pivot:[2,7,3]});
+        assert.deepEqual(samplesForPiece(structure,direct,template),[{at,id:"test:tile"}]);
+    }
+    const {structures:[s]}=generatedWorld([start,piece+" FRONT_BACK 2 0 3"]);
+    assert.deepEqual(samplesForPiece(s,s.templates[0],{samples:[{x:80,y:2,z:1,id:"test:tile"}]}),[]);
+});
+
+test("malformed direct transforms provide no candidate positions",()=>{
+    for (const suffix of ["NONE","UNKNOWN 1 2 3","FRONT_BACK 1.5 2 3","LEFT_RIGHT 1 2",
+            "NONE 9007199254740992 0 0","NONE 0 0 0 1","NONE no 1 1"]) {
+        const result=generatedWorld([start,piece+" "+suffix]);
+        assert.equal(result.invalid.length,1);
+        assert.equal(result.structures[0].templates,undefined);
+    }
+});
 const wall = record.templates[0];
 const template = {archive:"test.jar",blocks:9,palettes:1,samples:[
     {id:"test:rock",x:2,y:1,z:4},{id:"test:rock",x:2,y:2,z:4},

@@ -23,6 +23,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 
@@ -193,6 +195,24 @@ public final class WorldProbe implements ModInitializer {
                         System.out.println("WEBCRAFT_LINKS " + where + " " + key + " " + location + " "
                             + links.size() + " " + resolved + " " + populated);
                     }
+                } else if (piece instanceof TemplateStructurePiece direct) {
+                    // Use the piece's own serialization and actual transform.
+                    // Some vanilla pieces save a local alias. Do not infer an
+                    // archive location for an unqualified or missing key.
+                    var data = direct.createTag(StructurePieceSerializationContext.fromLevel(level));
+                    String location = data.getString("Template").orElse("");
+                    if (location.indexOf(':') < 1 || Identifier.tryParse(location) == null) {
+                        System.out.println("WEBCRAFT_UNNAMED_TEMPLATE " + where + " " + key);
+                        continue;
+                    }
+                    templates.put(location, templates.getOrDefault(location, 0) + 1);
+                    if (++count > 12 && templates.get(location) > 1) continue;
+                    var origin = direct.templatePosition();
+                    var settings = direct.placeSettings();
+                    var pivot = settings.getRotationPivot();
+                    System.out.println("WEBCRAFT_PIECE " + where + " " + key + " " + location
+                        + " " + settings.getRotation().name() + " " + origin.getX() + " " + origin.getY() + " " + origin.getZ()
+                        + " " + settings.getMirror().name() + " " + pivot.getX() + " " + pivot.getY() + " " + pivot.getZ());
                 }
             }
             // Include the tail of large villages for diagnostics without

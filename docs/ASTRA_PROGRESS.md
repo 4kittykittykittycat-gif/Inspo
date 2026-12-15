@@ -1119,6 +1119,12 @@ The screenshot after local-213 showed the ceiling of the tank. The command aimed
 
 The run finished in 376 seconds with 21 images, 9,009 client and 8,186 server join samples, and 17,866 client and 16,996 server play samples. Both sets of registry hashes agreed on 1,658 items, 1,286 blocks, 35,723 block states and 161 entity types. No missing resources or recorded failures were found in this run. The earlier failed local-213 remains in the attempt history. The full site 56 audit now gives **3 verified of 500, 492 more needed**. The 29 on site 53 are separate.
 
+## Direct template evidence and two dimension diagnostics
+
+On beta 18, local-219-amber and local-219-basalt each reached a modded dimension after two crafting, placement and removal checks. Both remain failed attempts. A server launch transform lacked two supported boundaries in the End pack. The dependency appears in three target graphs. I also found 13 references to absent debug item textures across the four locked archives, including nested JARs. The End run recorded the Chorus Forest ruins, all 26 sampled blocks on the client and six server confirmations. Those observations do not resolve the launch or resource failures.
+
+In the Nether, the server and client agreed on a geyser in a magma biome. The server located a garden 720 blocks away and reported bounds from −649, 61, −263 to −641, 67, −257. The observer recorded no template, and its roof view failed the interior check. The generated garden uses a direct template piece. World Probe 1.13 reads its saved, qualified template name and the actual mirror, rotation, pivot and placement position through Minecraft's public APIs. Sample comparison still needs the matching archive digest, in-bounds client blocks and independent server checks. No search for a better fit is permitted. The probe builds against 26.3 and all 28 template and world evidence tests passed. Live retests are pending.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -72,17 +72,21 @@ export function generatedWorld(lines) {
             }
             links.set(position + " " + key,{template,total,resolved,populated});
         } else if (match[1] === "WEBCRAFT_PIECE") {
-            const [template,rotation,...coords] = tail;
-            const origin = coords.map(Number);
-            if (tail.length !== 5 || !id.test(template) ||
+            const [template,rotation] = tail;
+            const direct = tail.length === 9;
+            const origin = tail.slice(2,5).map(Number);
+            const mirror = tail[5], pivot = tail.slice(6).map(Number);
+            if ((!direct && tail.length !== 5) || !id.test(template) ||
                 !["NONE","CLOCKWISE_90","CLOCKWISE_180","COUNTERCLOCKWISE_90"].includes(rotation) ||
-                !origin.every(Number.isSafeInteger)) {
+                direct && !["NONE","FRONT_BACK","LEFT_RIGHT"].includes(mirror) ||
+                ![...tail.slice(2,5),...tail.slice(6)].every(n=>/^-?\d+$/.test(n) && Number.isSafeInteger(Number(n)))) {
                 invalid.push(line);
                 continue;
             }
             const start = position + " " + key;
             if (!piecesByStart.has(start)) piecesByStart.set(start,new Map());
-            piecesByStart.get(start).set(tail.join(" "),{template,rotation,origin});
+            piecesByStart.get(start).set(tail.join(" "),direct ? {template,rotation,origin,mirror,pivot} :
+                {template,rotation,origin});
         } else {
             const [pieces,...bounds] = tail.map(Number);
             if (tail.length !== 7 || ![pieces,...bounds].every(Number.isSafeInteger) || pieces <= 0 ||
