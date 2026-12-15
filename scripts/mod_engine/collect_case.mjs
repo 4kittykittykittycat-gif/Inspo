@@ -9,7 +9,7 @@ import {groupSamples,profileStages,readRecording} from "./recording_evidence.mjs
 const read = path => JSON.parse(readFileSync(evidencePath(path)));
 const problems = ["inactive","loaderFailures","unverified","unhooked","left","sitesWrong",
     "dropped","unresolvedMixins","entityFailures","serializationFailures","hookFailures",
-    "workerCrashes","meshFailures","packFailures","shaderFailures","loopFailures"];
+    "workerBootFailures","workerCrashes","meshFailures","packFailures","shaderFailures","loopFailures"];
 
 export function checkIdentity(report,expected) {
     const {name,build,slugs,url,archives,probe,settle} = expected;

@@ -3,6 +3,36 @@ import {strict as assert} from "node:assert";
 import {liveLog,liveBrief} from "./live_log.mjs";
 import {executeCondition,queryGroup,trackReplies,ServerReplyError} from "./feature_checks.mjs";
 
+import {logEvidence,workerReady} from "./loader_evidence.mjs";
+
+test("world startup accepts only the page's transport announcement",async()=>{
+    const {append,waitLog,log}=liveLog();
+    const line="202.5 [log] [INFO] minecraft - [STDOUT]: [26.3-web] worker READY: server realm owns integrated-server worlds";
+    const early=line.replace("[INFO] minecraft - [STDOUT]: ","");
+    assert.equal(workerReady.test(early),true);
+    assert.equal(workerReady.test(early.replace("[log]","[log] [CHAT]")),false);
+    append("worker READY");
+    append(line.replace("[INFO]","{W} [INFO]"));
+    append(line+" (pending)");
+    const pending=waitLog(workerReady,2000,"transport");
+    append(line);
+    assert.equal(await pending,3);
+    const mark=log.length;
+    for (const message of ["READY activation failed: transport","did not reach READY; singleplayer is unavailable",
+            "could not start: error","unavailable; singleplayer remains worker-only"]) {
+        const from=log.length;
+        const fail=line.replace(/worker READY:.+/,"worker "+message);
+        const current=waitLog(workerReady,2000,"fresh worker",from);
+        append(fail);
+        append(line);
+        await assert.rejects(current,/26\.3-web/);
+        await assert.rejects(waitLog(workerReady,2000,"replay",from),/26\.3-web/);
+    }
+    assert.equal(logEvidence(log.slice(0,mark)).workerBootFailures.length,0);
+    assert.equal(logEvidence(log).workerBootFailures.length,4);
+    assert.deepEqual(liveBrief(logEvidence(log)).issues,{workerBootFailures:4});
+});
+
 const pass="[CHAT] Test passed. Count: 1",fail="[CHAT] Test failed";
 
 test("indexed waits consume buffered and live lines in order, including simultaneous subscribers",async()=>{

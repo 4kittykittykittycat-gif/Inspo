@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {cachedHash,digest,resolvePack,schedule,selectPacks,versionConflicts} from "./batch_plan.mjs";
 import {checkIdentity,makePacket} from "./collect_case.mjs";
 import {costReport} from "./profile_report.mjs";
-import {checkServer,executePack,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
+import {checkServer,executePack,play,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
 import {distribution} from "./evidence.mjs";
 import {includeAttempts,readAttempt} from "./attempts.mjs";
 
@@ -131,6 +131,70 @@ test("concurrency is bounded and a stop request drains only active jobs",async()
         stop=true;
     },()=>stop),2);
     await assert.rejects(schedule([],0,()=>{}));
+});
+
+test("bound expensive starts while overlapping gameplay and release each slot once",async()=>{
+    for (const cap of [1,2]) {
+        const rows=Array.from({length:14},(_,i)=>i);
+        const calls=[];
+        let boot=0,peak=0,live=0,total=0;
+        const step=()=>new Promise(resolve=>setImmediate(resolve));
+        const done=await schedule(rows,4,async (row,entered)=>{
+            calls.push(row);
+            peak=Math.max(peak,++boot);
+            total=Math.max(total,++live);
+            await step();
+            boot--;
+            entered();
+            entered();
+            for (let i=0;i<5;i++) await step();
+            live--;
+        },undefined,cap);
+        assert.deepEqual(calls,rows);
+        assert.equal(done,rows.length);
+        assert.equal(peak,cap);
+        assert.equal(total,4);
+        assert.equal(live,0);
+    }
+    for (const n of [0,3,1.1,NaN]) await assert.rejects(schedule([],2,()=>{},undefined,n),/startup-jobs/);
+});
+
+test("a stop while launches are waiting never claims a queued pack",async()=>{
+    const calls=[];
+    let stop=false;
+    const count=await schedule([1,2,3,4],3,async (id,entered)=>{
+        calls.push(id);
+        await Promise.resolve();
+        stop=true;
+        entered();
+    },()=>stop,1);
+    assert.deepEqual(calls,[1]);
+    assert.equal(count,1);
+});
+
+test("an early exception drains other workers and rechecked jobs need no signal",async()=>{
+    const calls=[];
+    await assert.rejects(schedule([1,2,3],3,async id=>{
+        calls.push(id);
+        if (id===1) throw Error("launch failed");
+    },undefined,1),/launch failed/);
+    assert.deepEqual(calls,[1,2,3]);
+});
+
+test("only the expected child releases startup and its later failure is retained",async t=>{
+    const root=mkdtempSync("build/startup-test-");
+    t.after(()=>rmSync(root,{recursive:true,force:true}));
+    const job={build:"pack-a",out:root,args:[]};
+    writeFileSync(join(root,"live_check.mjs"),`
+        console.log("world:pack-a");
+        process.send("world:pack-b");
+        process.send("world:pack-a");
+        process.exitCode=7;
+    `);
+    let count=0;
+    const code=await play(job,root,()=>count++);
+    assert.equal(count,1);
+    assert.equal(code,7);
 });
 
 test("driver and archive snapshots are deterministic and local to a batch",t=>{

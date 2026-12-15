@@ -40,6 +40,10 @@ node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix tr
   --plan scripts/mod_engine/cases/content.json --jobs 2
 ```
 
+On a CPU-limited host, try `--jobs 2 --startup-jobs 1`. The first slot starts a fresh browser and enters the world. After the settling period, the driver checks it is still in the world and signals its parent over a private Node channel. Another pack can then start while the first continues gameplay. A failure before entry also frees the startup slot. Rechecked records need no message. The limit applies only inside one invocation. Use a separate shard per host.
+
+The default startup limit is the total job count. Set it from 1 through `--jobs`. Each launch still occupies a full browser slot until completion. A scheduling message cannot supply world-entry evidence or a verdict. Timeouts, stop files, failure flags and per-pack input checks are unchanged.
+
 Each slot runs one fresh browser profile at a time. Adjust `--jobs` to local CPU and RAM. A single slot is the default. A `--stop-file PATH` lets in-flight checks finish before the queue stops. Each worker rechecks its inputs and the served game before publishing a completion record. If a different browser stops unexpectedly, existing records remain usable.
 
 The runner copies the driver files, checks each distinct dependency once per validation phase and compares the served page, release file, translator, bridge and modded module with the staged files. It hashes the whole site before and after each new completion. Each driver verifies the archives it gives to Chromium. Use `--resume` only to reuse completed runs with identical inputs. It rechecks the driver, game, cases, JARs, browser, flags and saved evidence, including failures. Use a new prefix for a retest or any change.

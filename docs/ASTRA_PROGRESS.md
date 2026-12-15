@@ -1799,6 +1799,14 @@ Local-288-spawncontrol used the identical build, archives and probe in regular t
 
 Local-284-rescue caught the old standing pose immediately after Shift. Repair, harvest and pasture now wait for a fresh server pose with both crouch fields correct before input. The same deadline covers every observation. A changed item, movement, stale tick or wrong dimension stops the action. The original failed attempt remains uncredited.
 
+## Limit simultaneous launches and verify the server transport
+
+Beta 31 runs local-290-smithy and local-291-rescue started together during a link. Neither reached server readiness. They failed at 477 and 497 seconds respectively and remain uncredited. The earlier local-289-smithy and local-284-shaping ended during a workspace reconnect with no completion marker.
+
+`run_packs.mjs --jobs 2 --startup-jobs 1` lets a second browser launch once the first has entered a world and stayed there through settling. The total slot stays occupied during gameplay and final verification. A private child message associated with that build only releases startup capacity. Tests cover duplicate releases, a launch error, a stop during queued work and an unsuccessful exit after entry.
+
+Readiness requires the page transport announcement during first entry and after reload. The old substring also matched an activation failure. A replay of 199 completion records found the announcement in all 97 awaiting or through review, including an early message before the logger started. Three failed attempts had explicit boot errors. The audit checks the original log again and keeps these failures distinct from crashes.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

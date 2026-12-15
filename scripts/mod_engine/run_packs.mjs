@@ -9,7 +9,7 @@ import {fileURLToPath} from "node:url";
 import {join,dirname,relative} from "node:path";
 import {parseArgs,isDeepStrictEqual} from "node:util";
 import {distribution,evidencePath,hashFile} from "./evidence.mjs";
-import {cachedHash,digest,resolvePack,schedule,selectPacks,versionConflicts} from "./batch_plan.mjs";
+import {cachedHash,digest,resolvePack,schedule,checkSlots,selectPacks,versionConflicts} from "./batch_plan.mjs";
 import {makePacket,checkIdentity,checkFiles} from "./collect_case.mjs";
 import {liveBrief} from "./live_log.mjs";
 
@@ -133,12 +133,17 @@ export function selectRun(job,previous) {
     return existsSync(previous.out+"/batch-result.json") ? previous : job;
 }
 
-async function play(job,directory) {
+export async function play(job,directory,entered) {
     const fd=openSync(job.out+"/driver.log","wx");
     const runner=join(directory,"live_check.mjs");
     try {
         return await new Promise((accept,fail)=>{
-            const proc=spawn(process.execPath,[runner,"--brief",...job.args],{stdio:["ignore",fd,fd]});
+            const stdio=["ignore",fd,fd];
+            if (entered) stdio.push("ipc");
+            const proc=spawn(process.execPath,[runner,"--brief",...job.args],{stdio});
+            if (entered) proc.on("message",message=>{
+                if (message==="world:"+job.build) entered();
+            });
             proc.once("error",fail);
             proc.once("close",(code,signal)=>signal ? fail(Error("Browser exited with "+signal)) : accept(code));
         });
@@ -153,7 +158,7 @@ export async function executePack(job,key,context,run=play) {
     }
     mkdirSync(job.out);
     store(job.out+"/batch-input.json",{job,key,conditions:context.conditions});
-    const code=await run(job,directory);
+    const code=await run(job,directory,context.entered);
     const {packet,observations,report}=makePacket(job,site,corpus,hashes);
     if (code!==0) observations.flags.push("driver");
     const status=observations.flags.length ? "failed" : "review";
@@ -174,11 +179,13 @@ export async function executePack(job,key,context,run=play) {
 
 async function main() {
     const {values:args}=parseArgs({options:{
-        ...Object.fromEntries(["plan","site","url","prefix","jobs","shard","stop-file","settle","reuse-from"].map(k=>[k,{type:"string"}])),
+        ...Object.fromEntries(["plan","site","url","prefix","jobs","startup-jobs","shard","stop-file","settle","reuse-from"].map(k=>[k,{type:"string"}])),
         resume:{type:"boolean"},"plan-only":{type:"boolean"},timings:{type:"string"}
     }});
     const {plan,url,prefix,site:dir,shard,resume}=args;
-    const jobs=Number(args.jobs || 1),settle=Number(args.settle || 5);
+    const jobs=Number(args.jobs ?? 1),settle=Number(args.settle || 5);
+    const startups=Number(args["startup-jobs"] ?? jobs);
+    checkSlots(jobs,startups);
     if (!plan || !prefix || !dir || !url || !Number.isSafeInteger(settle) || settle<5)
         throw Error("Supply --plan --site --url --prefix. Settle for at least 5 seconds.");
     const history=args.timings?read(args.timings):undefined;
@@ -203,7 +210,7 @@ async function main() {
     const site=distribution(dir,hashes);
     await checkServer(url,site,hashes);
     const unique=new Set(packs.flatMap(p=>p.slugs));
-    console.log(packs.length,"packs,",unique.size,"targets,",jobs,"slots, site",site.sha256);
+    console.log(packs.length,"packs,",unique.size,"targets,",jobs,"slots,",startups,"simultaneous starts, site",site.sha256);
     if (args["plan-only"]) {
         for (const job of packs) {
             validateInputs(job);
@@ -218,7 +225,7 @@ async function main() {
         const version=execFileSync(browser,["--version"],{encoding:"utf8",timeout:20000}).trim();
         const env=Object.fromEntries(["CHROME_FLAGS","WORLD_MS","TITLE_MS","LIBGL_ALWAYS_SOFTWARE",
             "GALLIUM_DRIVER","LP_NUM_THREADS"].map(k=>[k,process.env[k]]));
-        const inputs={site,driver:freezeDriver(directory),corpus:hashFile(lockPath),index:hashFile(indexPath),
+        const inputs={site,...(startups<jobs?{jobs,startups}:{}),driver:freezeDriver(directory),corpus:hashFile(lockPath),index:hashFile(indexPath),
             runtime:process.version,browser,version,env};
         async function verify(selected) {
             const hash=cachedHash();
@@ -234,17 +241,17 @@ async function main() {
         const context={site,hashes,corpus:inputs.corpus,directory,resume,conditions:stable(inputs),verify:job=>verify([job])};
         const results=[], start=Date.now();
         const stop=()=>!!args["stop-file"] && existsSync(args["stop-file"]);
-        const done=await schedule(packs,jobs,async job=>{
+        const done=await schedule(packs,jobs,async (job,entered)=>{
             const key=stable({job,inputs});
             console.log("Starting",job.build,job.slugs.length,"targets");
-            const result=source.get(job).label===prior ? resumePack(job,key,hashes) : await executePack(job,key,context);
+            const result=source.get(job).label===prior ? resumePack(job,key,hashes) : await executePack(job,key,{...context,entered});
             results.push(result);
             console.log(result.build,result.status,result.ms,"ms",result.reused?"rechecked":"new",
                 [result.flags.join(", "),result.first].filter(Boolean).join(" | "));
-        },stop);
+        },stop,startups);
         await verify(packs);
         const elapsedMs=Date.now()-start;
-        const summary={site,prefix,shard,jobs,elapsedMs,scheduled:packs.length,done,
+        const summary={site,prefix,shard,jobs,startups,elapsedMs,scheduled:packs.length,done,
             timings:Object.fromEntries(results.filter(r=>Number.isSafeInteger(r.ms)&&r.ms>0).map(r=>[packs.find(p=>p.build===r.build).name,r.ms])),
             reviewed:0,failed:results.filter(r=>r.status==="failed").length,
             distinctTargets:new Set(results.flatMap(r=>r.slugs)).size,results};

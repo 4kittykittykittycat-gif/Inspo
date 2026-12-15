@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import {eventEvidence, isDataOnly, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+import {eventEvidence, isDataOnly, loaderEvidence, logEvidence, stoppedSession, workerReady} from "./loader_evidence.mjs";
 import {observeRuntime,runtimeMessage} from "./runtime_events.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
@@ -651,7 +651,7 @@ try {
 	phase("boot", t);
 	await finishProfiling();
 	// With mods the server's worker is ready a while after the title screen.
-	await waitLog(/worker READY/, Number(process.env.TITLE_MS || 240000), "the server worker");
+	await waitLog(workerReady, titleMs, "the server worker");
 	phase("serverReady", t);
 	if (eventListeners) result.bootListeners = await captureEvents(await serverForProfile());
 	await sleep(3000);
@@ -697,6 +697,9 @@ try {
 	await captureLoaders();
 	if (registryCheck && !result.registryCheck) throw Error("Missing server registry inspection");
 	if (!await ev(inWorld)) throw new Error("Left world during the settling period");
+	// The parent may now start another browser. This is only a scheduling
+	// signal. The current driver still has to complete all gameplay checks.
+	if (process.connected) process.send("world:"+result.check.build);
 	if (factories) result.factories = await ev("("+checkFactories+")()");
 	if (migrations) result.migrations = await ev("("+checkMigrations+")("+JSON.stringify(migrations)+")",120000);
 	await shot("world");
@@ -766,7 +769,7 @@ try {
 				await send("Page.reload");
 				const timeout = Number(process.env.TITLE_MS || 240000);
 				await waitLog(/ screen=TitleScreen overlay=- /,timeout,"reloaded title screen",mark);
-				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
+				await waitLog(workerReady,timeout,"reloaded worker",mark);
 			};
 			const driver = {ev,chat,ask,query,prepareRecipe,sendCommands,waitReply:replies.waitReply,count,key,chord,click,move,typeText,shot,canvasShot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:worldTimeout,scroll,wheel:wheel ? scroll : null,workbenchConversion};
@@ -899,7 +902,7 @@ try {
 		throw Error("Client and server numeric registries differ");
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
 		!result.entityFailures.length && !result.serializationFailures.length && !result.hookFailures.length && !result.loopFailures.length &&
-		!result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
+		!result.workerBootFailures.length && !result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
 		(result.server.packFailureCallbacks===undefined || result.server.packFailureCallbacks===0) &&
@@ -933,7 +936,7 @@ try {
 			code = 1;
 		}
 	}
-	if (result.errors || result.workerCrashes.length || result.meshFailures.length || result.packFailures.length || result.dropped.length ||
+	if (result.errors || result.workerBootFailures.length || result.workerCrashes.length || result.meshFailures.length || result.packFailures.length || result.dropped.length ||
 			result.entityFailures.length || result.serializationFailures.length || result.hookFailures.length || result.loopFailures.length ||
 			result.unresolvedMixins.length || result.shaderFailures.length) {
 		result.ok = false;

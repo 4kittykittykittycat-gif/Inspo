@@ -127,11 +127,39 @@ export function cachedHash() {
     };
 }
 
-export async function schedule(rows,jobs,run,stopped=()=>false) {
+export function checkSlots(jobs,startups) {
     if (!Number.isSafeInteger(jobs) || jobs<1) throw Error("Expected a positive number of jobs");
-    let next=0;
+    if (!Number.isSafeInteger(startups) || startups<1 || startups>jobs)
+        throw Error("Expected --startup-jobs between 1 and --jobs");
+}
+
+// Charging a slot until world entry keeps concurrent browser launches,
+// class transforms and initial generation separate from lighter play.
+// No time estimate or message from the game can complete a pack.
+export async function schedule(rows,jobs,run,stopped=()=>false,startups=jobs) {
+    checkSlots(jobs,startups);
+    let next=0,free=startups;
+    const waiting=[];
     const worker=async()=>{
-        while (next<rows.length && !stopped()) await run(rows[next++]);
+        while (next<rows.length) {
+            if (free) free--;
+            else await new Promise(resume=>waiting.push(resume));
+            let held=true;
+            const release=()=>{
+                if (!held) return;
+                held=false;
+                if (waiting.length) waiting.shift()();
+                else free++;
+            };
+            try {
+                // A slot may come back after the last launch or a stop.
+                if (next>=rows.length || stopped()) return;
+                await run(rows[next++],startups<jobs ? release : undefined);
+            } finally {
+                // Failed, interrupted and rechecked jobs need no IPC.
+                release();
+            }
+        }
     };
     // Preserve other in-flight reports even on an infrastructure exception.
     const settled=await Promise.allSettled(Array.from({length:Math.min(jobs,rows.length)},worker));
