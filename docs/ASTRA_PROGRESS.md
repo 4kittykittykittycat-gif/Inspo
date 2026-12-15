@@ -1747,6 +1747,12 @@ On `local-280-movement` the reference check found 12 of 17 exact names. The new 
 
 `local-280-settings` changed Initial Zoom from 4× to 3× but never returned to the list. The screenshot showed Done after Save Changes. The driver now checks the committed value and captures that state before clicking Done. The run also reported twelve WebP image errors and receives no credit. The same missing ImageReaderSpi class reproduced outside gameplay. All 21 focused input, setting and action tests passed.
 
+## Beta 30 joinery and Beta 31 tools
+
+On Beta 30, local-281-joinery brings the campaign to 99 verified from 114 reviewed on distribution 8aa26187. Both doors changed on one click and reset on the next. Opposite diagonal properties appeared on the fence, wall and window pairs and cleared on separation. Each axe and pickaxe hit removed just the targeted half of a doubled slab. The two recipes yielded four blocks of borderless glass and one flower pot cluster for placement. All six entities returned with the original UUIDs, names and renderers. The Graveyard and Mutant Monsters remain partial. The current Balm handler was sampled under its new generated name.
+
+On Beta 31, local-280-tools brings distribution 419a492e to 7 verified from 8 reviewed. The control pickaxe removed one block, the crafted hammer removed nine, and the wand switched modes three times on both sides before placing nine planks from a stack of twelve. The run included all 13 requested handler samples. These totals belong to separate distributions.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
