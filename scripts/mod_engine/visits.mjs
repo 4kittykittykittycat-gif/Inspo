@@ -84,11 +84,54 @@ async function pieceView(driver,visit) {
     return clearView(matches,matches.map((_,i)=>blocks.slice(i*8,i*8+8)));
 }
 
+// Compare the server's terrain samples with the client's cache and renderer
+// without requesting chunks. A mesh can be absent in a loaded chunk. Empty
+// columns and missing server samples are separate from either condition.
+export function renderNeighborhood(points,probe,r=globalThis.__minecraftEngineSite.engine.runtime) {
+    const mc="net/minecraft/client/Minecraft";
+    const client=r.invokeStatic(mc,"getInstance","()L"+mc+";",[]);
+    const level=r.getField(client,mc,"level","Lnet/minecraft/client/multiplayer/ClientLevel;");
+    const cache=r.invokeVirtual(level,"getChunkSource","()Lnet/minecraft/client/multiplayer/ClientChunkCache;",[]);
+    return points.map(p=>{
+        const loaded=!!r.invokeVirtual(cache,"hasChunk","(II)Z",[p.cx,p.cz]);
+        return {...p,loaded,layers:loaded && p.at ? probe(...p.at,r).layers : null};
+    });
+}
+
+export function nearbyColumns(chunks,[x,,z],dimension) {
+    const index=new Map(chunks.filter(c=>c.dimension===dimension).map(c=>[c.x+","+c.z,c]));
+    const points=[];
+    for (let cx=(x>>4)-2;cx<=(x>>4)+2;cx++) for (let cz=(z>>4)-2;cz<=(z>>4)+2;cz++) {
+        const c=index.get(cx+","+cz);
+        const empty=c && /^minecraft:(?:air|cave_air|void_air)$/.test(c.surface);
+        if (!c) points.push({cx,cz,pending:true});
+        else if (empty) points.push({cx,cz,empty:true});
+        else points.push({cx,cz,at:surfaceBlock(c),id:c.surface});
+    }
+    return points;
+}
+
+async function surveyRenderer(driver,focus,dimension) {
+    const points=nearbyColumns(generatedWorld(driver.log).chunks,focus,dimension);
+    const samples=await driver.ev("("+renderNeighborhood+")("+JSON.stringify(points)+","+placementProbe+")");
+    if (!Array.isArray(samples) || samples.length!==points.length || samples.some((s,i)=>
+        s.cx!==points[i].cx || s.cz!==points[i].cz || typeof s.loaded!=="boolean" ||
+        (s.loaded && points[i].at ? typeof s.layers!=="boolean" : s.layers!==null)))
+        throw Error("Incomplete camera neighborhood");
+    return samples;
+}
+
 // A valid surface at the target does not imply the camera is above it.
 // Cliffs and trees can put a spectator inside a neighboring block. Probe
 // both the eye column and the first six blocks of the downward sightline.
-export function surfaceCameras([x,,z],height) {
-    return [[16,9,60],[24,9,70],[24,0,90],[40,0,90]].map(([rise,back,pitch])=>{
+export function surfaceCameras([x,,z],height,neighbors=[]) {
+    const options=[[16,9,60],[24,9,70],[24,0,90],[40,0,90]];
+    // On a steep slope, keep the same elevation above the subject and
+    // center the camera closer to vertical. Choose before the first frame.
+    const heights=neighbors.flatMap(p=>p.at?[p.at[1]]:[]);
+    if (heights.length===4 && Math.max(...heights)-Math.min(...heights)>=8)
+        options.unshift([16,4,76]);
+    return options.map(([rise,back,pitch])=>{
         const y=height+rise;
         const checks=[[x,y+2,z-back],[x,y+1,z-back],[x,y,z-back]];
         for (let down=1;down<=6;down++) {
@@ -108,7 +151,8 @@ export function cameraReadings(options,blocks) {
 }
 
 async function openCamera(driver,focus,height,visit) {
-    const options=surfaceCameras(focus,height);
+    visit.cameraTerrain=viewPoints(generatedWorld(driver.log),focus,visit.dimension);
+    const options=surfaceCameras(focus,height,visit.cameraTerrain);
     const cells=options.flatMap(o=>o.checks.map(at=>({at})));
     const observed=await driver.ev("("+clientBlocks+")("+JSON.stringify(cells)+")");
     visit.cameras=cameraReadings(options,observed);
@@ -359,7 +403,10 @@ export async function visitWorld(driver, targets, results, templates) {
         await key("F1","F1",112);
         await sleep(800);
         if (surface) {
+            visit.rendererBefore=await surveyRenderer(driver,focus,dimension);
             await captureSurface(driver,"visit-"+results.length,visit.overviewFrames={});
+            if (visit.overviewFrames.frames.some(frame=>!frame.clear))
+                visit.rendererAfter=await surveyRenderer(driver,focus,dimension);
             if (!visit.overviewFrames.complete) unresolved.push("check terrain image at "+query);
         } else await shot("visit-" + results.length);
         if (visit.comparisons) {

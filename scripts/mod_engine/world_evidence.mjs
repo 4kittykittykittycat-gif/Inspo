@@ -2,6 +2,7 @@
 // recorded independently on both sides. A callback cannot prove placement.
 export function generatedWorld(lines) {
     const chunks = new Map(), starts = new Map(), piecesByStart = new Map(), links = new Map();
+    const layouts = new Map();
     const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
     const invalid = [], ticking = [], uses = [];
     for (const line of lines) {
@@ -17,7 +18,7 @@ export function generatedWorld(lines) {
             else uses.push({side,dimension,tick,hand,item,at,face});
             continue;
         }
-        const match = line.match(/\{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE|WEBCRAFT_LINKS|WEBCRAFT_TICKING) (.+)$/);
+        const match = line.match(/^\d+(?:\.\d+)? \[(?:log|info)\] \{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?(WEBCRAFT_CHUNK|WEBCRAFT_START|WEBCRAFT_PIECE|WEBCRAFT_LINKS|WEBCRAFT_LAYOUT|WEBCRAFT_TICKING) (.+)$/);
         if (!match) continue;
         const [dimension,cx,cz,key,...tail] = match[2].trim().split(/\s+/);
         const x = Number(cx), z = Number(cz);
@@ -47,6 +48,20 @@ export function generatedWorld(lines) {
                 continue;
             }
             chunks.set(position, {dimension, x, z, biome:key, height:Number(height), surface});
+        } else if (match[1] === "WEBCRAFT_LAYOUT") {
+            const [named,pieces,...fields]=tail;
+            const entries=fields.map(field=>field.split("="));
+            const start=position+" "+key;
+            const positive=v=>/^[1-9]\d*$/.test(v) && Number.isSafeInteger(Number(v));
+            if (!positive(named) || !positive(pieces) || Number(named)>Number(pieces) ||
+                entries.some(row=>row.length!==2 || !id.test(row[0]) || !positive(row[1])) ||
+                new Set(entries.map(row=>row[0])).size!==entries.length ||
+                entries.reduce((n,row)=>n+Number(row[1]),0)!==Number(named) || layouts.has(start)) {
+                invalid.push(line);
+                continue;
+            }
+            layouts.set(start,{named:Number(named),pieces:Number(pieces),
+                counts:Object.fromEntries(entries.map(([name,count])=>[name,Number(count)]))});
         } else if (match[1] === "WEBCRAFT_LINKS") {
             const [template,...counts] = tail;
             const [total,resolved,populated] = counts.map(Number);
@@ -87,6 +102,15 @@ export function generatedWorld(lines) {
         const start = starts.get(key);
         if (start?.templates?.[0]?.template !== link.template) invalid.push("Unmatched connectors for " + key);
         else start.connectors = link;
+    }
+    // Diagnostic inventory only. Counts must never turn into block samples.
+    for (const [key,layout] of layouts) {
+        const start=starts.get(key);
+        const remaining={...layout.counts};
+        if (start?.pieces!==layout.pieces || !start.templates?.length ||
+                start.templates.some(({template})=>!(remaining[template]-- > 0)))
+            invalid.push("Unmatched template counts for " + key);
+        else start.layout=layout;
     }
     const generated = [...chunks.values()];
     return {

@@ -1,5 +1,6 @@
 package webcraft.test;
 
+import java.util.LinkedHashMap;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -110,9 +111,9 @@ public final class WorldProbe implements ModInitializer {
             // comparisons to NBT in the supplied archives. Never fetch or
             // place templates here. A list of pieces alone proves no blocks.
             int count = 0;
+            var templates = new LinkedHashMap<String,Integer>();
             for (var piece : start.getPieces()) {
                 if (piece instanceof PoolElementStructurePiece pool && pool.getElement() instanceof SinglePoolElement element) {
-                    var origin = pool.getPosition();
                     String location;
                     try {
                         location = element.getTemplateLocation().toString();
@@ -122,9 +123,12 @@ public final class WorldProbe implements ModInitializer {
                         System.out.println("WEBCRAFT_PIECE " + where + " " + key + " unavailable " + e);
                         continue;
                     }
+                    templates.put(location, templates.getOrDefault(location, 0) + 1);
+                    if (++count > 12) continue;
+                    var origin = pool.getPosition();
                     System.out.println("WEBCRAFT_PIECE " + where + " " + key + " " + location
                         + " " + pool.getRotation().name() + " " + origin.getX() + " " + origin.getY() + " " + origin.getZ());
-                    if (count == 0) {
+                    if (count == 1) {
                         // Use an independent RNG. Consuming the world's random
                         // stream here would change the generation being tested.
                         var links = element.getShuffledJigsawBlocks(level.getStructureTemplateManager(),
@@ -142,8 +146,18 @@ public final class WorldProbe implements ModInitializer {
                         System.out.println("WEBCRAFT_LINKS " + where + " " + key + " " + location + " "
                             + links.size() + " " + resolved + " " + populated);
                     }
-                    if (++count == 12) break;
                 }
+            }
+            // Include the tail of large villages for diagnostics without
+            // resolving or placing any extra templates. Only the original
+            // transform samples above can be used to verify actual blocks.
+            if (count > 0) {
+                var line = new StringBuilder("WEBCRAFT_LAYOUT ").append(where).append(' ')
+                    .append(key).append(' ').append(count).append(' ').append(start.getPieces().size());
+                for (var entry : templates.entrySet()) {
+                    line.append(' ').append(entry.getKey()).append('=').append(entry.getValue());
+                }
+                System.out.println(line);
             }
         }
     }

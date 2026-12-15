@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface} from "./surface_frame.mjs";
-import {cameraReadings,surfaceCameras} from "./visits.mjs";
+import {cameraReadings,nearbyColumns,renderNeighborhood,surfaceCameras} from "./visits.mjs";
 
 const w=256,h=128;
 
@@ -72,4 +72,40 @@ test("after a gap require two clear views and reject clear samples beyond the de
     assert.deepEqual(record.frames.map(f=>f.clear),[false,true,false,true,true]);
     assert.equal(await captureSurface({...driver,ev:async()=>{ms+=30001;return {tiles:100,largest:0};}},
         "detail-2",{},()=>ms),false);
+});
+
+test("steep terrain gets one fixed downward view before capture",()=>{
+    const slope=[111,117,102,104].map(y=>({at:[0,y,0]}));
+    const views=surfaceCameras([-497,111,-486],111,slope);
+    assert.deepEqual(views[0].feet,[-497,127,-490]);
+    assert.equal(views[0].pitch,76);
+    assert.deepEqual(views.slice(1),surfaceCameras([-497,111,-486],111));
+    assert.equal(surfaceCameras([-497,111,-486],111,slope.slice(0,-1))[0].pitch,60);
+    assert.equal(surfaceCameras([0,64,0],64,[62,68,62,62].map(y=>({at:[0,y,0]})))[0].pitch,60);
+    const blocked=Array(45).fill("minecraft:air").with(2,"minecraft:stone");
+    assert.equal(cameraReadings(views,blocked).find(c=>c.clear).pitch,60);
+});
+
+test("client cache and renderer distinguish unloaded, unknown and empty terrain",()=>{
+    const dimension="test:overworld";
+    const chunk=(x,surface="test:clay")=>({dimension,x,z:-1,height:90,surface});
+    const points=nearbyColumns([chunk(-3),chunk(-2),chunk(-1),chunk(0,"minecraft:air"),
+        {...chunk(1),dimension:"test:void"}],[-1,90,-1],dimension);
+    assert.equal(points.length,25);
+    const calls=[];
+    const r={invokeStatic:()=>({}),getField:()=>({}),invokeVirtual:(_,k,desc,args)=>{
+        if (k==="getChunkSource") return {};
+        assert.equal(k,"hasChunk");
+        return args[0]!==-3;
+    }};
+    const output=renderNeighborhood(points,(x,y,z,runtime)=>{
+        assert.equal(runtime,r);
+        calls.push([x,y,z]);
+        return {layers:x===-8};
+    },r).filter(c=>c.cz===-1);
+    assert.deepEqual(calls,[[-24,90,-8],[-8,90,-8]]);
+    assert.deepEqual(output.map(c=>c.layers),[null,false,true,null,null]);
+    assert.equal(output[0].loaded,false);
+    assert.equal(output[3].empty,true);
+    assert.equal(output[4].pending,true);
 });

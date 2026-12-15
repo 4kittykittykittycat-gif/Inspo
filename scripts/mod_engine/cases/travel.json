@@ -18,7 +18,7 @@
       ],
       "options": {
         "item": "minecraft:stick",
-        "world-probe": "build/world-probe-1.8.jar",
+        "world-probe": "build/world-probe-1.10.jar",
         "profile-join": true,
         "menus": "scripts/mod_engine/cases/exploration.json",
         "route": "scripts/mod_engine/cases/route.json",
@@ -40,7 +40,7 @@
       "options": {
         "play": true,
         "menus": "scripts/mod_engine/cases/highlands.json",
-        "world-probe": "build/world-probe-1.8.jar",
+        "world-probe": "build/world-probe-1.10.jar",
         "templates": "build/terrain-index.json",
         "visit": "biome=terralith:forested_highlands,structure=nova_structures:wild_ruin,structure=towns_and_towers:village_ocean,structure=towns_and_towers:village_forest",
         "wait-ticking": true,
@@ -62,7 +62,7 @@
         "villages-and-pillages"
       ],
       "options": {
-        "world-probe": "build/world-probe-1.8.jar",
+        "world-probe": "build/world-probe-1.10.jar",
         "item": "minecraft:stick",
         "templates": "build/overworld-index.json",
         "visit": "structure=#structory:all_structory_structures,structure=#structory_towers:any_tower,structure=explorations:campsite,structure=trek:overworld/medium/claw_pillager,structure=explorify:tavern,structure=#adorabuild_structures:any_structure,structure=ati_structures:villager_inn,structure=joshie:village_ocean,structure=#villagesandpillages:village_witch",
@@ -88,7 +88,7 @@
       ],
       "options": {
         "item": "minecraft:stick",
-        "world-probe": "build/world-probe-1.8.jar",
+        "world-probe": "build/world-probe-1.10.jar",
         "profile-join": true,
         "profile-server": true,
         "profile-startup": true,
@@ -113,7 +113,7 @@
       "options": {
         "profile-us": 6500,
         "item": "minecraft:stick",
-        "world-probe": "build/world-probe-1.8.jar",
+        "world-probe": "build/world-probe-1.10.jar",
         "profile-join": true,
         "profile-server": true,
         "templates": "build/realms-index.json",

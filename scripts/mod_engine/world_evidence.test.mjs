@@ -2,6 +2,34 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {generatedWorld,locateResult} from "./world_evidence.mjs";
 
+test("village layout counts include unsampled pieces and never substitute for block evidence",()=>{
+    const prefix="16.0 [log] {W} ";
+    const key=" minecraft:overworld -36 -25 example:village ";
+    const start=prefix+"WEBCRAFT_START"+key+"132 -674 62 -470 -469 141 -325";
+    const piece=prefix+"WEBCRAFT_PIECE"+key+"test:house NONE -561 100 -387";
+    const row=prefix+"WEBCRAFT_LAYOUT"+key;
+    const good="131 132 test:house=121 test:lamp=10";
+    const result=generatedWorld([start,piece,row+good]);
+    assert.deepEqual(result.invalid,[]);
+    const [village]=result.structures;
+    assert.deepEqual(village.layout,{named:131,pieces:132,counts:{"test:house":121,"test:lamp":10}});
+    assert.equal(village.templates.length,1);
+    assert.equal(village.templates[0].template,"test:house");
+    for (const bad of ["131 132 test:house=10","131 130 test:house=131","131 132 test:house=131 test:lamp=0",
+            "131 132 test:lamp=131","1 20 test:house=1","2 132 test:house=1 test:house=1",
+            "1 132 test:house=1=1","x 132 test:house=1","1 132 house=1","1 132 test:house=1.0"]) {
+        const report=generatedWorld([start,piece,row+bad]);
+        assert.equal(report.invalid.length,1,bad);
+        assert.equal(report.structures[0].layout,undefined);
+    }
+    for (const events of [[row+good],[start,row+good],[start,piece,row+good,row+good]])
+        assert.ok(generatedWorld(events).invalid.length);
+    for(const spoof of ["[CHAT] "+row+good,row.replace("{W} ","")+good]) {
+        const report=generatedWorld([start,piece,spoof]);
+        assert.equal(report.structures[0].layout,undefined);
+    }
+});
+
 test("chunk status is a time series separate from generation and server assertions",()=>{
     const prefix="22.8 [log] {W} WEBCRAFT_TICKING minecraft:overworld 0 -3 ";
     const output=generatedWorld([prefix+"80 MISSING false true",prefix+"160 FULL true true",

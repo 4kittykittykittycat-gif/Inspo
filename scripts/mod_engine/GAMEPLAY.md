@@ -68,7 +68,7 @@ Each of the 500 rows gets a list of attempt labels. Look up elapsed time, flags,
 
 ### Prepare the travel pack inputs
 
-With the locked corpus and observer in place, generate the reference samples for all five packs in `cases/travel.json`. Use the same local client and game libraries as the staged site. The Java reader runs the official data fixer separately from Webcraft.
+Build the observer as `build/world-probe-1.10.jar`. With the locked corpus in place, generate the reference samples for all five packs in `cases/travel.json`. Use the same local client and game libraries as the staged site. The Java reader runs the official data fixer separately from Webcraft.
 
 ```sh
 plan=scripts/mod_engine/cases/travel.json
@@ -191,6 +191,26 @@ World Probe 1.8 reports the actual random spread spacing and separation in the s
 In dimensions with a ceiling the harness looks for a view below the roof. Empty columns at the edge of an island supply no terrain evidence. When the search finds only empty columns it records a failure and continues the remaining visits.
 
 After travel, the survey waits up to `WORLD_MS` for all 25 client samples, the server's center column and, for a structure, the matching generated start. The report records missing samples as the chunks arrive. A late response fails the survey. A surface visit checks the eye position and the first six blocks of the sightline before moving the camera. Inspect both the full view and any close view, even if all mesh checks passed. A flat region covering at least one percent of the frame can indicate a gap. The driver saves suspect frames, waits for two consecutive clear images within the capture budget and records each attempt. A clear frame alone cannot establish correct rendering.
+
+The survey records 25 nearby columns around the camera before a surface overview. When the image contains a large contiguous flat region it repeats those observations after the capture sequence. The readings distinguish a missing generated column, an empty column, a missing client chunk and an unbuilt mesh. When all four nearby samples are present and their elevations differ by at least eight blocks, the camera first tries a steeper angle at the same height. It stays fixed for the entire sequence. The 120-second limit, required clear images and block tests still apply.
+
+### Diagnose skipped structure entities
+
+World Probe 1.10 emits `WEBCRAFT_LAYOUT` for every generated start with named single-template pieces, including those after the twelfth sample. Each layout reports the named and total piece counts. Names and frequencies are useful for tracing suspect data. Only observed transforms, block matches, server assertions and images can support a gameplay review.
+
+Compare the archived structures with the game and the compact converter in one JDK 25 process. The temporary package name keeps the port class separate from the official classes in the signed client. The registry controls decode a pig and reject a missing identifier. Only missing or blank IDs are compared. Each converter receives a fresh copy of the complete structure. JARs from the corpus are read as ZIP data and never added to the class path.
+
+```sh
+set -eu
+d="$PWD/build/structure-entities"
+cp="$MC_JAR:$GAME_LIBS/*"
+mkdir -p "$d/compare"
+sed 's/^package net.minecraft.util.datafix;$/package webcraft.probe;/' target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java > "$d/DataFixers.java"
+javac -proc:none -cp "$cp" -d "$d/compare" "$d/DataFixers.java" scripts/mod_engine/probe/StructureEntityIds.java
+(cd "$d" && java -Xmx1500m -XX:ActiveProcessorCount=2 -cp "$d/compare:$cp" StructureEntityIds results.tsv ../mod-corpus/jars/*.jar)
+```
+
+In `build/structure-entities/results.tsv` each row contains the archive, template, data version, entity index, game ID and unresolved flag, followed by the port ID and unresolved flag. Matching unresolved IDs diagnose a data problem. They do not grant a pass or suppress a server warning.
 
 ### HUD and tooltip checks
 

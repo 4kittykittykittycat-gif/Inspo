@@ -958,6 +958,14 @@ An unemployed villager took the Oceanographer job. One click replaced a water bu
 
 Use `campaign.mjs --site build/site --attempts` with the plan and output arguments to inventory completed packets. One synchronous audit shares the site hashes and the checksums already validated for feature reviews. The next audit rereads the files. Six completed packets on this distribution covered 59 distinct targets, 157 screenshots and 18 profiles. Three packs failed. No pack-level outcome assigns a verdict to any individual mod. The audit took 5.23 seconds on this host with a warm file cache. On site 50 a separate audit found 14 packets and 72 distinct targets. Its 35 verified remain separate. The 294 Node tests and the composition, world mod, WebGPU, SIMD, JVM and runtime checks passed.
 
+## Structure diagnostics after local-186
+
+During the failed ruin view the observer also reported a 132-piece village in sparse jungle. The locked archive contains a one-column torch decoration in that village's pool with an empty entity compound. Only the first 12 piece transforms were recorded. This makes the decoration a candidate, without establishing how many of the ten warnings came from it. The observer now retains counts for all named single-template pieces. The transform and independent block requirements remain separate.
+
+The JDK 25 probe read 16,432 templates containing 12,028 top-level entities in the 517 archives. Twenty records across five archives lacked entity IDs. Both the official data fixer and the compact port left all 20 unresolved when decoded using the game's registries. The positive control resolved a pig and the empty control failed. See [the comparison commands](../scripts/mod_engine/GAMEPLAY.md#diagnose-skipped-structure-entities). No game data or Java mod was changed.
+
+World Probe 1.10 compiled and all five travel plans validated. The camera now records a five-by-five neighborhood of generated columns, client cache state and mesh status before the overview and again after a gap. When the four nearest surfaces differ in elevation by at least eight blocks, it first tries 76 degrees instead of 60 from the same height. This choice is made before capture and stays fixed. All 30 terrain, template and frame tests passed. The failed run gets no credit and the new observer needs its own live test.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
