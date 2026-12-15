@@ -82,7 +82,12 @@ test("the close biome survey keeps the confirmed crest centered and both edges u
                 Math.round(90+16*(Math.cos(a)*dx+Math.sin(a)*dz)),8+16*dz]});
         const focus=[8,90,8],original=hillsideCameras(focus,90,columns);
         const [view,...rest]=hillsideCameras(focus,90,columns,true);
-        assert.deepEqual(rest,original);
+        assert.deepEqual(rest.slice(-2),original);
+        for (const v of rest.slice(0,-2)) {
+            assert.ok(v.pitch>original[0].pitch && v.pitch+35<90);
+            assert.ok(Math.sin(a-v.yaw*Math.PI/180)>.98);
+            assert.deepEqual(v.checks.at(-1),[8,91,8]);
+        }
         const {pitch,yaw,checks,feet:[x,y,z]}=view;
         assert.ok(pitch>35 && pitch+35<90 && Math.sin(a-yaw*Math.PI/180)>.98);
         const d=(y+.62-90)/Math.tan(pitch*Math.PI/180);
@@ -91,6 +96,19 @@ test("the close biome survey keeps the confirmed crest centered and both edges u
         assert.ok(Math.abs(z+Math.cos(yaw*Math.PI/180)*d-8)<1e-8);
         assert.deepEqual(checks.at(-1),[8,91,8]);
     }
+});
+
+test("a snowbank at the close margin still allows a steep centered view",()=>{
+    const heights=[114,123,110,129,127,119,134,138,119];
+    const columns=heights.map((height,i)=>({cx:142+Math.floor(i/3),cz:-80+i%3,at:[0,height,0]}));
+    const options=hillsideCameras([2296,127,-1256],127,columns,true).map(cameraMargin);
+    const readings=cameraReadings(options,options.flatMap(v=>v.checks.map(([x,y,z])=>
+        x>=2296 && x<=2298 && y===128 && z===-1258 ? "minecraft:snow" : "minecraft:air")));
+    assert.equal(readings[0].clear,false);
+    const view=readings.find(v=>v.clear);
+    assert.deepEqual(view.feet,[2292,133,-1253]);
+    assert.ok(view.pitch>52 && view.pitch<55);
+    assert.ok(view.checks.some(([x,y,z])=>x===2296 && y===128 && z===-1256));
 });
 
 test("a cliff view faces the observed block from downhill and requires an open sightline",()=>{

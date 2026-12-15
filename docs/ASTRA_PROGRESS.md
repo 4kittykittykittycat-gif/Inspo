@@ -1771,6 +1771,12 @@ Beta 31 distribution 419a492e now has 32 verified from 35 reviewed. Local-280-ki
 
 The first Beta 31 gallery run mounted the paintings, reopened the world and collected the first one. The next inventory assertion incorrectly expected zero paintings. The verifier now expects the previous collections before each break and one more afterward. Independent fixture counts reject both a missing painting and an extra one. All four gallery tests passed. The interrupted attempt receives no credit.
 
+## Armor stands and steep survey views on Beta 31
+
+[Armor Statues](../scripts/mod_engine/reviews/statue-local-284.json) passed with Puzzles Lib, Forge Config API Port and Fabric API. The player equipped a stand after enabling its arms. The same UUID and shovel returned after closing and reopening the world. The player retrieved the shovel and turned the arms off again. Both screen openings and both style messages were recorded. All four passed the audit, bringing this distribution to 33 verified out of 36 reviewed. The best single build remains Beta 30 with 99 verified.
+
+The valley recording remains a failure. A snowbank blocked the close camera margin. The wider view left a strip of sky in the top corner through 13 captures. The camera now probes a steeper sightline at the same height before falling back to the wider views. The full air margin, ground target and image checks still apply. All 24 surface tests passed, including the recorded obstruction and compass sweeps.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

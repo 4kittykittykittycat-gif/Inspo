@@ -330,7 +330,13 @@ export function hillsideCameras([x,y,z],height,columns,close=false) {
     const length=Math.hypot(east,south);
     const views=[[6,6],[8,7]];
     if (close) {
-        const d=Math.hypot(Math.round(3.6*east/length),Math.round(3.6*south/length));
+        const distance=back=>Math.hypot(Math.round(back*east/length),Math.round(back*south/length));
+        // When the near margin meets the slope, try a steeper sightline
+        // from the original six-block height. Keep both frame edges uphill
+        // after rounding the camera to a block center.
+        const middle=distance(5);
+        if (middle<distance(6) && Math.atan2(6.62,middle)*180/Math.PI<55) views.unshift([6,5]);
+        const d=distance(3.6);
         // Integer rounding can turn the 4-block view past the vertical
         // at the bottom edge. Use the next safe baseline in that case.
         views.unshift(Math.atan2(4.62,d)*180/Math.PI<55 ? [4,3.6] : [5,4.4]);
