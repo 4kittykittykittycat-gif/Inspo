@@ -1530,6 +1530,12 @@ Site `d54d430575feef3bfd9d035bca5d105177cebffa1807842a1d16f9fb567f1a36` retains 
 
 The beta 28 `local-271-flight` return was followed by a fatal landing. The marker was present twice, the player crossed below the world and returned at Y 384, but server health was zero on landing. The earlier half-heart landing on beta 27 does not establish support here.
 
+## December 15 — Merchant and mining controls on beta 28
+
+The same `405cc6bb` tree now has 37 unique verified targets across 41 reviewed. All nine targets in `local-272-settlement` passed. The starting kit included nine bread, a wooden sword, boots and a shield. Eating one loaf changed hunger from 13 to 18 and eight loaves remained after rejoin. Granville adopted the oceanographer profession. One reroll replaced the sea pickle and fish food offers. Five emeralds bought a water bucket through the separate trading post. The same UUID, name, profession, five XP, one use, zero remaining emeralds and bucket survived the second reload.
+
+In `local-271-vein` four survival trials collected 1, 1, 5 and 1 diamonds. Every trial used one hit. Holding Y with the enchanted tool removed exactly five connected ores, cost five durability and left the detached ore alone. Releasing Y restored single-block mining. Four targets passed. Fabric Language Kotlin stays partial. Its nested standard library defined 209 client and 227 server classes and executed sequences and continuations, but its outer language adapter had no loaded classes.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -1,0 +1,162 @@
+{
+  "build": "local-271-vein",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-271-vein/vein-create.jpg": "b6ef43ea3bd26ca6939356717edda26757fb8be6be67e9588f4974cb8fffff65",
+    "build/pack-local-271-vein/vein-experimental.jpg": "1e2cb5c6a6cd1c46fcfd5d387ebd94beff6113f29f4206f9766422d2bf04920e",
+    "build/pack-local-271-vein/vein-interactions-methods.json": "f48cef8b8dfc124ae0aa8764a436d79c8c657ba2ec8a8f79b174028ed2030af4",
+    "build/pack-local-271-vein/vein-interactions.cpuprofile": "f7317b306aa144a6565c30598e1b749fe46478e9074531480912c2310ef2ee4b",
+    "build/pack-local-271-vein/vein-inventory.jpg": "bdc645d589a24f4d9fbaa98ef095198cdf6f9f533be08c03e7858d66d2ffae4e",
+    "build/pack-local-271-vein/vein-join-methods.json": "57a27358cc45d4f1e0a12ca266312d1db76a602f094772d8599db1b2b638e95f",
+    "build/pack-local-271-vein/vein-join.cpuprofile": "d5b457eb5fe7243b3faaabc36db17157c4b65055292d1d2e53aa3cf9e539c5db",
+    "build/pack-local-271-vein/vein-server-methods.json": "47c9e2761558b2835301fd1597a4cabe74ae14ae713bddf312ab23fa8595e589",
+    "build/pack-local-271-vein/vein-server.cpuprofile": "8dd35e8a9d782fe2ff972b12bb7e9e41a2d70655a3e93dc74311c077c144dae0",
+    "build/pack-local-271-vein/vein-serverPlay-methods.json": "b10cd3535312061e05cf33ee0779b7ab864fb3ab17ac5d09ab3aaa2b729a71e1",
+    "build/pack-local-271-vein/vein-serverPlay.cpuprofile": "b84f643bddac2c0032938cd3253c41144daa1ec10a0ccd5b8b5e5e021871d17a",
+    "build/pack-local-271-vein/vein-superflat.jpg": "41d8db6fed16b7fa9678679b3ca57ec5c596a8aa52b86ffa15e493a7d53f58cd",
+    "build/pack-local-271-vein/vein-title.jpg": "8e4cac12cf6dcb8f9ec32ddc1b714502edab9a922cf60cc91e535ad64653eb65",
+    "build/pack-local-271-vein/vein-vein-1-after.jpg": "89a902767490ebc274191819a5b77e8293d8b4d4263efaff1b5b0467ed008515",
+    "build/pack-local-271-vein/vein-vein-1-before.jpg": "eccd5f7ffbf6c6df69844af56bdb94e0db74bfabe7640f21ecd5bf9c4e775f3b",
+    "build/pack-local-271-vein/vein-vein-2-after.jpg": "9ac7ec4b969c9ac44144452f519677a385705afa4f6e7fc93e0b5fde466a535c",
+    "build/pack-local-271-vein/vein-vein-2-before.jpg": "3dbf2792a0a9d1d5e637727cd746aef87bb9483adc9507d63225074fd1396a59",
+    "build/pack-local-271-vein/vein-vein-3-after.jpg": "a04c13cf5e1b758a0a8a89b241711e807bfdcd1ab7661815170f18f9bb73c219",
+    "build/pack-local-271-vein/vein-vein-3-before.jpg": "e8ff586a36e5434e2422bb0ebb314852f3e3457490741372953cf20c5523bd37",
+    "build/pack-local-271-vein/vein-vein-4-after.jpg": "30bbfb79cf38633649a584e65656e97f0a6ec5d13a5b6fa0acbfaf042e44057c",
+    "build/pack-local-271-vein/vein-vein-4-before.jpg": "8a92bc9f364c9fc7e9b566e2160cebb1d4be7672ab0944fd77867ce9e70d7fa6",
+    "build/pack-local-271-vein/vein-world.jpg": "17d33ed327c3b29c0a054f4ab24cbc56a3c1743f54a7330b851635acc4ba253a",
+    "build/pack-local-271-vein/vein.json": "5c868d914e9ad90929f30ed6c4a23b1dd2190ea383c3ee4565a3487545d9f6ac",
+    "build/pack-local-271-vein/vein.log": "edcc989ba41d4f69720e041efef4362fcfa66dc6d7cb42abd25284d516d80836"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-271-vein",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "vein": {
+      "binding": "key.veinminer_client.hold",
+      "enchantment": "veinminer_enchantment:veinminer"
+    },
+    "superflat": true
+  },
+  "targets": {
+    "veinminer": {
+      "evidence": "build/pack-local-271-vein/vein.json",
+      "observation": "One survival hit with Y held and the enchanted pick removed exactly the five connected diamond ores. Both sides agreed on all nine cells, the detached ore remained, and the pick gained five damage. Walking the floor collected all five diamonds, increasing the total from two to seven with no loose diamonds. Each of the three controls broke one ore.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "de/miraculixx/veinminer/event/VeinMinerEvent.onBlockBreakBefore",
+        "de/miraculixx/veinminer/Veinminer.onInitialize$lambda$2",
+        "de/miraculixx/veinminer/event/VeinMinerEvent.veinmine",
+        "de/miraculixx/veinminer/pattern/Veinmining.veinmine"
+      ]
+    },
+    "veinminer-client": {
+      "evidence": "build/pack-local-271-vein/vein.json",
+      "observation": "The physical Y hold binding sent a key change. Four one-hit trials with the same target gave one, one, five and one diamonds. Releasing Y after the successful vein stopped area mining even with the enchantment. Both the client key path and renderer ran during the trials.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/miraculixx/veinminerClient/KeyBindManager.tick",
+        "de/miraculixx/veinminerClient/KeyBindManager.checkBlockTarget",
+        "de/miraculixx/veinminerClient/network/NetworkManager.sendKeyPress",
+        "de/miraculixx/veinminerClient/KeyBindManager.setPressed",
+        "de/miraculixx/veinminerClient/render/BlockHighlightingRenderer.render"
+      ]
+    },
+    "veinminer-enchantment": {
+      "evidence": "build/pack-local-271-vein/vein.json",
+      "observation": "The generated enchantment pack loaded and the server and held-item data both showed level one. Holding Y with an ordinary pick broke one diamond ore and used one durability, then the same key with the enchanted pick broke five and used five durability. Two released-key trials on enchanted picks broke one each.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "de/miraculixx/veinminer/config/EnchantmentPackSource.loadPacks",
+        "de/miraculixx/veinminer/Veinminer.onInitialize$lambda$4",
+        "de/miraculixx/veinminer/EnchantmentPack.generate",
+        "de/miraculixx/veinminer/EnchantmentPack.write"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-271-vein/vein.json",
+      "observation": "Play networking delivered the physical hold and release changes during four survival block breaks. The before-block-break callbacks ran on the server, with the exact five-cell change only for the enabled enchanted trial.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-events-interaction-v0"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking.send"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/player/FabricEvent$Invoker$55.beforeBlockBreak",
+        "net/fabricmc/fabric/api/event/player/FabricEvent$Loop$56.beforeBlockBreak",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ]
+    },
+    "fabric-language-kotlin": {
+      "evidence": "build/pack-local-271-vein/vein.json",
+      "observation": "The bundled standard library defined 209 client and 227 server classes. The server ran Kotlin sequences and continuations during live mining. The loader recorded zero classes for the outer adapter, so its language adapter is unverified.",
+      "stages": {
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "serverPlayMethods": [
+        "kotlin/sequences/SequenceBuilderIterator.hasNext",
+        "kotlin/coroutines/jvm/internal/BaseContinuationImpl.resumeWith"
+      ]
+    }
+  }
+}

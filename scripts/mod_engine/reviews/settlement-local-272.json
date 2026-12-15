@@ -1,0 +1,386 @@
+{
+  "build": "local-272-settlement",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-272-settlement/settlement-ate-starter.jpg": "9e7ccbf41377dcc23b509b6f41c317f5663910e20f0d550d5f3b9d4ece8067b2",
+    "build/pack-local-272-settlement/settlement-create.jpg": "f497c49a1f6fcb250870c68611c21266feb3d29eb5bd3fc4557eaa281516e292",
+    "build/pack-local-272-settlement/settlement-eating-starter.jpg": "a38a3e62291de5d867026deb779e10eb0176d5db21efaaf57962a27394acbdb3",
+    "build/pack-local-272-settlement/settlement-hungry-starter.jpg": "061eabe551d2f3422279b9e72e0d55fc28619b9438c37cadeeed7944ae3d7786",
+    "build/pack-local-272-settlement/settlement-interactions-methods.json": "d732d7cfa05b7cd4886b0232b20891d652a51173b9c5389bf47d600ad29d78ca",
+    "build/pack-local-272-settlement/settlement-interactions.cpuprofile": "a19299eb14ca0400a632a85e3359e1f72e1494d15b79049da3f62d39605eb62a",
+    "build/pack-local-272-settlement/settlement-inventory.jpg": "fd9a9ade956d48bf1341e1f614e33ee39a3cabdbe5f196e166daa49065f45070",
+    "build/pack-local-272-settlement/settlement-join-methods.json": "dc66464d404cef58dbfead3680e3bd99714ba77865cfee2d427539c4e15b4208",
+    "build/pack-local-272-settlement/settlement-join.cpuprofile": "9911b335af4184dfa238ac845296cbac07b17e4485107879582a24d8c8f0ebf4",
+    "build/pack-local-272-settlement/settlement-market-direct.jpg": "9c989ee98b2b3b67d4806253e8b27f0188f2d5b9b3484703ce1b2d74f7d4993f",
+    "build/pack-local-272-settlement/settlement-market-open.jpg": "e4a80b0c684727c87d3447b732d205d28c70f17e1b201b6029da823993fb368c",
+    "build/pack-local-272-settlement/settlement-market-preview.jpg": "e73ec1f05a45f3f7c9e46a90a91106bce92f2d7c0bd09590ec143afaf14e9af7",
+    "build/pack-local-272-settlement/settlement-market-refreshed.jpg": "a61fbdb653c307979b7dded122fdf1f691a346f015e18bbbffeb07c69ff2bbf4",
+    "build/pack-local-272-settlement/settlement-market-restored.jpg": "8323d9d5d7e2e4c0a1384daf081ff707fe9d97f16ba26abc6bd09c1c8fc1faeb",
+    "build/pack-local-272-settlement/settlement-market-taken.jpg": "025787e85dbb1b814cd1d5f65aa01660b36bc9fff9c2a88e7b4c74a1611a08fa",
+    "build/pack-local-272-settlement/settlement-pause.jpg": "37047b5532ddde266c3177939ea9432b44a4bc49efa43c48d186ef5b3c894df4",
+    "build/pack-local-272-settlement/settlement-reopened.jpg": "1ecd5c561c829406147e61e093a6fc962e5b8c0b9c0389440ea152efc00b541f",
+    "build/pack-local-272-settlement/settlement-saved.jpg": "1404230e022da9f156cfeff7c0101c42342a59c154f6f1f934c620c8ce6b41f8",
+    "build/pack-local-272-settlement/settlement-server-methods.json": "3669a038536d60dc9c3780004cf9ef5dae526dfc9cc9c5ddae970f1c0afe642d",
+    "build/pack-local-272-settlement/settlement-server.cpuprofile": "7d9df2a4313208409e7257b256ac235aa18ff49ded0457cf5c10184124d3bc5a",
+    "build/pack-local-272-settlement/settlement-serverPlay-methods.json": "251a5410f6d0100178a2e65ada6abd1db0f2e9ce5ffaced7f8308988380393e6",
+    "build/pack-local-272-settlement/settlement-serverPlay.cpuprofile": "dc55ac4a4d4f08bb7f42909d2e14afbdb7381c9a20a8a84c3bd1509f115a29a6",
+    "build/pack-local-272-settlement/settlement-starter-join.jpg": "b9e2f92ef1349b640b4267d13bd4ad4df87fe9c16baabd5a3204cf36c2dc5e32",
+    "build/pack-local-272-settlement/settlement-starter-pause.jpg": "0601bdba90f820650f7ecb88263e6360ed1a7297654e64e3604d76966b15a1bd",
+    "build/pack-local-272-settlement/settlement-starter-reopened.jpg": "97b3059795fab7ed9f8644accac61580ba0d9c2ef2ddca5809841fc7b38d5828",
+    "build/pack-local-272-settlement/settlement-starter-restored.jpg": "75ccf91c5415bbef64b1558783b66ed07e2b32dd01fa3871d6a702c797e8c5a6",
+    "build/pack-local-272-settlement/settlement-starter-saved.jpg": "e7c0bb6524f6c1ef224b88cfb8b2426909bf0b63cb895ddaa66a0de431aa2771",
+    "build/pack-local-272-settlement/settlement-starter-world-list.jpg": "c4980573288a66d67a06a74bfd76ac6e2bb2738b3319a49a85d3c7a5596d7a0f",
+    "build/pack-local-272-settlement/settlement-superflat.jpg": "7e9c0c5312d0dd6f830773c411858f145f403c8b252682498b981e9e61754347",
+    "build/pack-local-272-settlement/settlement-title.jpg": "020bd9225a4b9d18e25c922d2384e94e7477343afcebeadf02928208684581f7",
+    "build/pack-local-272-settlement/settlement-world-list.jpg": "5c8e28ee69ecd33247aa4fcd8c4d66c3af899e4e442a80412639c2836a06d350",
+    "build/pack-local-272-settlement/settlement-world.jpg": "14427bddc4aaaafb0962014b87711d51726083d463027f17650f00d433a65b11",
+    "build/pack-local-272-settlement/settlement.json": "9bdadc6280a62c339320efb7e243aa8abe997c7122a35fbc3fbb9a75c9094a3f",
+    "build/pack-local-272-settlement/settlement.log": "17a0c2161e9f86f617760513de71b60fd91e189940f00e277b59f2132f86f5f3"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-272-settlement",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "market": {
+      "job": "villagersplus:oceanographer_table",
+      "profession": "villagersplus:oceanographer",
+      "offers": [
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 3
+          },
+          "result": {
+            "id": "minecraft:sea_pickle",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 5
+          },
+          "result": {
+            "id": "minecraft:water_bucket",
+            "count": 1
+          },
+          "xp": 5
+        },
+        {
+          "cost": {
+            "id": "minecraft:seagrass",
+            "count": 4
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:kelp",
+            "count": 8
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 2
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:fish_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:diet_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:calm_food",
+            "count": 1
+          },
+          "xp": 2
+        }
+      ],
+      "post": {
+        "block": "tradingpost:trading_post",
+        "screen": "TradingPostScreen"
+      },
+      "refresh": "CycleTradesButton",
+      "named": true
+    },
+    "superflat": true,
+    "waitTicking": true,
+    "scenario": "73f9bcdb1b9f4e6aa747249aa8ac1f6137295c0113a14d0ba5adb6f0434937d2",
+    "starter": {
+      "food": "minecraft:bread",
+      "quantity": 9,
+      "slot": 1,
+      "equipment": {
+        "hotbar.0": "minecraft:wooden_sword",
+        "armor.feet": "minecraft:leather_boots",
+        "weapon.offhand": "minecraft:shield"
+      }
+    }
+  },
+  "targets": {
+    "starter-kit": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "The first survival inventory showed nine bread in the second hotbar slot, a wooden sword in the first, equipped leather boots and an offhand shield. The only probe grant was a stick. Right-click eating raised food from 13 to 18. Rejoining kept eight bread and all gear in place without another kit. Both inventory screens and server slot counts agree.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "com/serilum/starterkit_common_fabric/functions/StarterGearFunctions.lambda$initStarterKitHandle$0",
+        "com/serilum/starterkit_common_fabric/functions/StarterGearFunctions.giveStarterKit",
+        "com/serilum/starterkit_common_fabric/functions/StarterDataFunctions.writeTrackingMapToJsonFile"
+      ],
+      "methods": [
+        "com/serilum/starterkit_common_fabric/networking/packets/ToClientSelectFirstSlotPacket.handle",
+        "com/serilum/starterkit_common_fabric/functions/StarterClientFunctions.selectFirstSlot"
+      ],
+      "serverPlayMethods": [
+        "com/serilum/starterkit_common_fabric/functions/StarterDataFunctions.readTrackingJsonFile",
+        "com/serilum/starterkit_common_fabric/functions/StarterDataFunctions.init"
+      ]
+    },
+    "villager-names-serilum": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "A fresh unemployed villager summoned without a name became the oceanographer Granville. The live custom name and the server selector agreed before trading and after rejoining. Granville retained the same UUID and five XP from the completed trade.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/serilum/villagernames_common_fabric/events/VillagerEvent.onSpawn",
+        "com/serilum/villagernames/ModFabric.lambda$loadEvents$0",
+        "com/serilum/villagernames_common_fabric/util/Util.shouldBeNamed",
+        "com/serilum/villagernames/ModFabric.lambda$loadEvents$1"
+      ]
+    },
+    "collective": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "The common event path ran on the first join, both restarts and the unnamed villager spawn. Two dependent mods used it in the same world. The starting inventory survived consumption and rejoin without a second grant, and the merchant kept his assigned name across the trade and restart.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "com/natamus/collective/CollectiveFabric.lambda$onInitialize$5",
+        "com/natamus/collective/CollectiveFabric.lambda$onInitialize$0"
+      ],
+      "serverPlayMethods": [
+        "com/natamus/collective/CollectiveFabric.lambda$onInitialize$0",
+        "com/natamus/collective/CollectiveFabric.lambda$onInitialize$4",
+        "com/natamus/collective/CollectiveFabric.lambda$onInitialize$5"
+      ]
+    },
+    "villagersplus": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "The previously unemployed villager adopted the oceanographer profession after the player placed its table. A refreshed offer sold a water bucket for five emeralds. The player retained the bucket, the merchant gained five XP and the offer showed one use after reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/lion/villagersplus/blockentities/OceanographerTableBlockEntity.clientTick"
+      ],
+      "serverPlayMethods": [
+        "com/lion/villagersplus/init/VPVillagerProfessions.lambda$static$6",
+        "com/lion/villagersplus/util/StructurePoolAddition.registerJigsaws",
+        "com/lion/villagersplus/blocks/OceanographerTableBlock.newBlockEntity"
+      ]
+    },
+    "trade-cycling": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "The first offers sold a sea pickle and fish food. One Cycle Trades click delivered one cycle packet. The refreshed list offered a water bucket for five emeralds. The player used that offer through the trading post and it stayed used on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.extractContents",
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.onPress"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/FabricTradeCyclingMod.lambda$registerPacket$0",
+        "de/maxhenkel/tradecycling/TradeCyclingMod.onCycleTrades"
+      ]
+    },
+    "trading-post": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "Placed the post in survival, opened its own screen and selected the new oceanographer exchange through the clickable row. The preview and withdrawal showed a water bucket, and the server confirmed all five emeralds spent, one result retained and the underlying merchant credited across rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.extractRenderState",
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.mouseClicked"
+      ],
+      "serverPlayMethods": [
+        "fuzs/tradingpost/common/world/level/block/TradingPostBlock.useWithoutItem",
+        "fuzs/tradingpost/common/world/inventory/TradingPostMenu.stillValid"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "The shared configuration and client event paths ran together with the server message sender while using the trading post. Its menu allowed purchase of the rerolled offer and the restored merchant and inventory agreed on the transaction.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl.lambda$bake$0",
+        "fuzs/puzzleslib/common/impl/config/ConfigDataHolderImpl.onModConfig",
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl$FabricConfigDataHolderImpl.onModConfig"
+      ],
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/event/v1/data/MutableFloat.fromEvent",
+        "fuzs/puzzleslib/common/api/event/v1/data/MutableFloat.fromValue",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$2.handleInvocation"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast",
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.lambda$broadcast$1",
+        "fuzs/puzzleslib/common/api/network/v4/PlayerSet.lambda$ofPlayer$0",
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.lambda$broadcast$0"
+      ],
+      "methods": [
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$1.handleInvocation"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "Server setup loaded configurations and subsequent joins synchronized the pending files. The client receiver and tracker applied the synchronized configuration during play. The dependent trading post functioned after the initial rejoin and completed the trade across a second restart.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting",
+        "net/neoforged/fml/config/ConfigTracker.loadConfigs",
+        "net/neoforged/fml/config/ConfigTracker.lambda$loadConfigs$0"
+      ],
+      "interactionMethods": [
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.lambda$receiveSyncedConfig$0",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerMessages$0"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting",
+        "net/neoforged/fml/config/ConfigTracker.loadConfigs",
+        "net/neoforged/fml/config/ConfigTracker.openConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-272-settlement/settlement.json",
+      "observation": "Client and server networking handled two rejoins, configuration synchronization and live transactions. A reroll changed the available offers, the trading post completed the new exchange and independent inventory, entity and menu checks agreed on reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle",
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.handle",
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.receive"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle",
+        "net/fabricmc/fabric/impl/networking/server/ServerConfigurationNetworkAddon.handle",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$33.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$37.onEndTick"
+      ]
+    }
+  }
+}
