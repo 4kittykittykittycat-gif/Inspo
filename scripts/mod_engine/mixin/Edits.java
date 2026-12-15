@@ -64,6 +64,9 @@ final class Edits {
 				if (same(before, insns)) {
 					continue;
 				}
+				if (CallbackOptimizer.fold(node, method, before, insns, keys)) {
+					continue;
+				}
 				remember(places, index);
 			}
 			changed.add(method);

@@ -93,6 +93,19 @@ node scripts/mod_engine/probe/check_factories.mjs --site build/site
 
 This loads the staged class pack and call table, instantiates the real Wasm GC module and invokes both generic factory overloads before game startup. The callbacks must preserve object identity, run once and leave the formatter in the calling runtime. An explicit transfer then checks all 12 decimal symbol properties supported by TeaVM, changes the source separator and checks the independent copy in the formatter. The returned symbols must format the same grouped decimal in translated Java. Pass `--translator FILE` to compare another compatible translator. For the same check in the running client add `--check-factories` to `live_check.mjs`.
 
+### Verify Mixin callback optimization
+
+Run the ASM fixture with the same Mixin libraries used by `prepare.py`. It checks the resulting Java class with the JVM verifier, keeps both branches of the original handler and rejects unsafe edits.
+
+```bash
+mkdir -p build/check-callback
+javac --release 21 -proc:none -cp "$MIXIN_LIBS/*" -d build/check-callback \
+  scripts/mod_engine/mixin/*.java scripts/mod_engine/probe/CallbackOptimizerCheck.java
+java -Xverify:all -cp "build/check-callback:$MIXIN_LIBS/*" net.minecraft.client.web.mixin.CallbackOptimizerCheck
+```
+
+The optimizer runs after Sponge validates and applies the injections. For static methods returning references, it can remove the cost of constructing and invoking a private callback if the selected path only evaluates constant guards and returns. The host reads the current Fabric Loader development flag. Uncertain guards, effects on the selected path and other changes to the instruction sequence keep the injection. Every successful fold logs the handler and target. The engine's method access policy applies unchanged.
+
 ### Check mod worker startup
 
 The integrated server can report two completed startup steps while the client waits. The first follows the download and decoding of the engine parts. The second follows class loading. Only the normal READY message connects the transport. An idle worker still gets 180 seconds. Replays, out-of-order messages and progress after the deadline earn no extra time.

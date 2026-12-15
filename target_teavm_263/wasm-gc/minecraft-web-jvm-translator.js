@@ -75956,6 +75956,13 @@ rt._registerServiceProvider("org.spongepowered.asm.service.IMixinServiceBootstra
 rt._registerServiceProvider("org.spongepowered.asm.service.IGlobalPropertyService",service+"$Properties",MIXIN_LIB);
 rt._resolveClassNoInit(HN);
 rt.addMethod(HN,"classBytes","(Ljava/lang/String;)[B",function(n){const b=classBytes(n);return b?signed(b):null;});
+rt.addMethod(HN,"developmentMode","()I",function(){
+const loader="net/fabricmc/loader/api/FabricLoader",ci="org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
+if(!ready||!rt.nativeClasses.has(loader)||targets.has(loader)||targets.has("net/fabricmc/loader/impl/FabricLoaderImpl")||
+targets.has(ci)||targets.has(ci+"Returnable"))return -1;
+const instance=rt.invokeStatic(loader,"getInstance","()L"+loader+";",_EA);
+const mode=rt.invokeInterface(instance,loader,"isDevelopmentEnvironment","()Z",_EA);
+return mode===0||mode===false?0:mode===1||mode===true?1:-1;});
 rt.addMethod(HN,"officialBytes","(Ljava/lang/String;)[B",function(n){const b=portOf(n)===null?null:EM.officialBytes(n);return b?signed(b):null;});
 rt.addMethod(HN,"changed","(Ljava/lang/String;)[Ljava/lang/String;",function(n){
 const p=portOf(n);

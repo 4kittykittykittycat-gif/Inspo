@@ -918,11 +918,21 @@ Local-183 Town stopped in the translated tag loader after 5,122 loop edges in 89
 
 ## Winter and world creation diagnostics
 
-[Local-185 Seasons](../scripts/mod_engine/reviews/seasons-local-185.json) ran eight targets for 562 seconds on site 50. Five are new to this distribution, including the two library integrations. The signed reviews now cover **35 verified of 500**, leaving 460 for the goal. Use `--plan scripts/mod_engine/cases/controls.json` to reproduce the winter test and the workstation test in fresh worlds.
+[Local-185 Seasons](../scripts/mod_engine/reviews/seasons-local-185.json) ran eight targets for 562 seconds on site 50. Five are new to this distribution, including Kiwi. The signed reviews now cover **35 verified of 500**, leaving 460 for the goal. Use `--plan scripts/mod_engine/cases/controls.json` to reproduce the winter test and the workstation test in fresh worlds.
 
 In mid-autumn, mid-summer and mid-winter, the season queries agreed with the HUD. The client and server reported summer sensor powers of 0, 6 and 0 at (-4, 220, 2). The lamp stayed lit through the first save. Unlike the earlier autumn run, the snow layer on the bottom oak slab at (-4, 220, 1) stayed in place through a second save and reconnect. The client profile recorded the block item placement hooks. One of the 100 initially clear columns under a leaf canopy acquired snow during winter precipitation. Both sides confirmed grass, snow, three air blocks and persistent leaves at (5, 220, 4). The test does not check remote cosmetic downloads.
 
 The town run exposed a gap between startup and join profiles. Use `--profile-create` to isolate client registry, data pack and tag loading while the world creation menu opens. A translated loop abort is now terminal for the driver. The original 89,970 ms overrun would have stopped that wait around second 664 instead of waiting for a screen that never opened. Both batch collection and the independent audit rescan the log for these failures, including old reports. Rechecked all local site 50 evidence under that rule. No runtime changes here.
+
+## Production callbacks and survival harvest on site 51
+
+The [local-187 Harvest review](../scripts/mod_engine/reviews/harvest-local-187.json) covers five of 500 targets on the new distribution `64dcf3c7bcb6cf3795d569a83470c37db13feead1cb60438d00fe73d58c4a09f`. The earlier 35 on site 50 are separate. Use `--plan scripts/mod_engine/cases/harvest-pack.json` with the same archives, seed and world probe. The 574-second run produced eight wheat, one ordinary log, six crouched logs and a replanted sapling in survival. The client and server profiles captured both libraries in the interaction paths. All 35,723 block state IDs agreed at entry and exit. There were no rejected edits, unresolved Mixins or runtime errors. The other targets using the same dependency need their own functional tests.
+
+The new compiler pass runs after Sponge validates and applies the injections. It recognizes static methods returning references and a freshly allocated callback passed only to a new private static handler. For a straight-line entry with the entire original body intact, the pass traces the active path of the handler. Only constant tests, a stable Fabric Loader mode check, unconditional jumps and a return qualify. A read of the callback, a field access, a call with unknown effects, an exception handler or an uncertain environment leaves the injection in place. The merged method is unchanged. No access rule or failure check changed.
+
+With the original mod archive, JDK 25 and Sponge, production mode removed the 17-instruction prefix. Development mode kept the full body, including the active branch. The browser logged one fold in the production run. All 25 ASM checks passed, including JVM verification of the optimized class. The staged distribution matched all 4,435 JDK checks in both modes, all Unicode comparisons and both class packs. The patch, world, translator, SIMD, WebGPU and runtime checks passed.
+
+The only shared files changed here are the translator and `webcraft-version.json` for 26.3.3-beta.13. Rebuild the Mixin pack with the matching translator. The linked Wasm was unchanged.
 
 ## Integration
 
