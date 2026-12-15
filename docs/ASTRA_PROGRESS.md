@@ -1267,6 +1267,10 @@ The mining case compares single hits with and without the hold key and enchantme
 
 The two doors opened and closed together. The angled fence, wall and glass connections had opposite flags, rendered and separated. The four top and bottom slab tests recovered eight halves. GeckoLib animation evaluation, server ticks and configuration synchronization appeared in the recordings. The Graveyard and Mutant Monsters remain partial until broader gameplay demonstrates structures, boss behavior and distinct creature abilities. The eight site 59 verdicts and historical best of 75 on site 34 are separate.
 
+## December 15 — Measured keyboard effects
+
+[View 245](../scripts/mod_engine/reviews/view-local-245.json) passed four of five reviews. Two overlap joinery, so site 61 is now at **15 verified out of 18 reviewed**. In 276 seconds the game went from 70 degrees to 17.575 degrees and back with a physical Z hold. The in-game key menu changed only the brightness action from G to J. Measured gamma went from 0.5 to 15 and back to 0.5 as the shaded wall brightened and dimmed. Input, client tick, server event and configuration save methods were sampled. Konkrete loaded alongside Just Zoom, but the recordings did not isolate direct Konkrete activity. It remains partial.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
