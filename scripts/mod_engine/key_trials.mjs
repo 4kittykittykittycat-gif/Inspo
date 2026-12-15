@@ -1,5 +1,6 @@
 // Read a real in-game binding, then drive Chrome's keyboard. The probe does
 // not set an option, move the camera, manufacture key state or run a handler.
+import {assignKey,confirmAssignment} from "./key_options.mjs";
 import {preparePlatform} from "./menus.mjs";
 import {travelLoaded} from "./visits.mjs";
 import {waitForClient} from "./workbench.mjs";
@@ -11,7 +12,8 @@ export function readInputs(data) {
         if (!trial || !["zoom","gamma","screen"].includes(trial.kind) ||
             typeof trial.binding!=="string" || !/^[a-zA-Z0-9_.:/-]+$/.test(trial.binding) ||
             names.has(trial.binding) || typeof trial.toggle!=="boolean" ||
-            Object.keys(trial).some(k=>!["kind","binding","toggle","screen"].includes(k)))
+            ("assign" in trial && (typeof trial.assign!=="string" || !/^[A-Z]$/.test(trial.assign))) ||
+            Object.keys(trial).some(k=>!["kind","binding","toggle","screen","assign"].includes(k)))
             throw Error("Invalid key trial");
         if (trial.kind==="screen" ? !trial.toggle || typeof trial.screen!=="string" ||
             !/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(trial.screen) : Object.hasOwn(trial,"screen"))
@@ -115,13 +117,25 @@ export async function checkInputs(driver,cases,record) {
     await waitForClient([x,y+1,z+6],"minecraft:target",driver.waitEv);
     await travelLoaded(driver,x,y,z,0);
     await driver.sleep(850);
-    const mappings=await driver.ev("("+readBindings+")()");
+    const read="("+readBindings+")()";
+    let mappings=await driver.ev(read);
     record.mappingCount=mappings.length;
     record.bindings=mappings;
     record.trials=[];
     for(const [i,spec] of cases.entries()) {
         const row={...spec};
         record.trials.push(row);
+        if (spec.assign) {
+            const code="key.keyboard."+spec.assign.toLowerCase();
+            if (mappings.filter(m=>m.name===spec.binding).length!==1 ||
+                mappings.some(m=>!m.unbound && m.code===code)) throw Error("Binding missing or requested key already used");
+            const rebind=row.rebind={};
+            await assignKey(driver,spec.binding,spec.assign,i+1,rebind);
+            const changed=rebind.bindings=await driver.ev(read);
+            if (!confirmAssignment(mappings,changed,spec.binding,spec.assign))
+                throw Error("Other bindings changed or requested key not set");
+            mappings=changed;
+        }
         row.letter=physicalKey(mappings,spec.binding);
         await runInput(driver,spec,row,i+1);
         if (!await driver.ask(`entity @s[gamemode=survival,x=${x+.5},y=${y},z=${z+.5},distance=..0.1]`) ||

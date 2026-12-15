@@ -113,18 +113,18 @@ export function viewingPosition(center,position) {
     return [x+dx*scale,y-1,z+dz*scale].map(v=>Number(v.toFixed(4)));
 }
 
-// A swimmer can cross a pen while the command is in flight. Let the
+// An animal can cross a pen while the command is in flight. Let the
 // integrated server use its current position, then check the live client
 // hit result on successive frames. Never move the animal itself.
-export async function targetSwimmer(driver,player,animal,inspect,frames=6) {
+export async function targetMovingAnimal(driver,player,animal,inspect,frames=6) {
     if (!Number.isInteger(frames) || frames<6 || frames>24) throw Error("Invalid targeting window");
     validateAnimal(animal);
     const [x,y,z]=player;
     // The last anchor controls the target only. Without the first one
-    // the server aims from our feet and looks above a small swimmer.
+    // the server aims from our feet and looks above a small animal.
     await driver.chat("/execute anchored eyes run tp @s "+player.join(" ")+" facing entity "+animal.uuid+" eyes");
     await driver.waitEv(`(p=>p && Math.hypot(p.x-(${x}),p.y-(${y}),p.z-(${z}))<0.06)(EaglerMods.getState().player)`,
-        20000,"arrive beside swimming animal");
+        20000,"arrive beside moving animal");
     const mob=await driver.ev(`(async()=>{
         for(let frame=0;frame<${frames};frame++){
             await new Promise(done=>requestAnimationFrame(done));
@@ -230,17 +230,20 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
     const aiming=async (entry,initial)=>{
         const deadline=Date.now()+Math.min(worldMs,60000);
         let frames=6;
-        for (let i=0;i<(entry.water?24:7);i++) {
+        for (let i=0;i<24;i++) {
             const animal=await ev(snapshot(entry));
             validateAnimal(animal,initial);
             const player=viewingPosition(entry.center,animal.position);
             entry.view=player;
-            if (entry.water) {
-                const hit=await targetSwimmer(driver,player,animal,snapshot(entry),frames);
-                (entry.swimmerViews??=[]).push({player,frames,from:animal.position,to:hit.position,
+            // An animal that moved between the sampled position and the
+            // turn needs tracking on dry land as well. Keep the centred
+            // portrait on the first attempt with a stationary subject.
+            if (entry.water || i>0) {
+                const hit=await targetMovingAnimal(driver,player,animal,snapshot(entry),frames);
+                (entry[entry.water?"swimmerViews":"trackingViews"]??=[]).push({player,frames,from:animal.position,to:hit.position,
                     ticks:hit.ticks,uuid:hit.uuid,targeted:hit.targeted});
                 if (hit.targeted) return hit;
-                // A startled swimmer can cross the whole pen during the
+                // A startled animal can cross the whole pen during the
                 // camera round trip. Hold the view through its next turn
                 // instead of continuously chasing its previous position.
                 if (Date.now()>=deadline) break;

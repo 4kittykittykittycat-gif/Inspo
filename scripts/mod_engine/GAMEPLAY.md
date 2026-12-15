@@ -369,6 +369,14 @@ Use `--key-trials scripts/mod_engine/cases/view.json` with Just Zoom, Konkrete, 
 
 Each input requires three images and three measurements. Holding zoom must reduce camera FOV by at least a quarter and releasing must restore it within 0.05 degrees. The brightness toggle must increase gamma by at least one and then return it to the original value. Screen trials specify a class and check that Escape returns to gameplay. The driver measures again after the transition, checks the player's survival position and target block on the server, and never writes the measured options. The report checks the bindings, transitions, observations and images again. Inspect all three views before awarding a verdict.
 
+When a default key conflicts, use an explicit `assign` letter as in `cases/view-rebound.json`. The test clicks through Options, Controls and Key Binds, finds the named row, selects the change button and presses an unused letter in the private test profile. The audit requires all other key mappings to remain unchanged. The normal physical input and gameplay checks still apply.
+
+### Merged experience and pickup
+
+Use `--xp-orbs` with Clumps on a fresh world. The survival player observes a glass chamber from ten blocks away. The driver checks an empty chamber, summons an orb worth two, and only adds a second worth three after both sides confirm the single orb. There must be exactly one orb worth five. The server must report one entry for each original denomination in the merged data.
+
+After saving and reopening the world, the orb must retain its UUID, value and both entries. The player then moves into the chamber. The orb must disappear on both sides, the total must rise from zero to five and the client bar must show five sevenths of level zero. The report records a frame, the client observations, the server conditions and replies for each phase. Review the frames, the save sequence and the interaction profile before deciding the verdict.
+
 ### Distinct End portal eyes
 
 Run End Remastered (`endrem`) with `--portal scripts/mod_engine/cases/portal.json --world-probe build/world-probe-1.13.jar`. This case uses a separate save because the rejected item must remain in the selected hand across a disconnect. Run with the same profile and registry evidence as other packs.
@@ -754,7 +762,7 @@ For an expected omission, include a positive `fields.id` assertion and list top-
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, keyboard trials, signals, handling, stations, item uses, canopy, crops, harvesting, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, signals, handling, stations, item uses, canopy, crops, harvesting, experience orbs, keyboard trials, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

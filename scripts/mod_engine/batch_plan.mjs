@@ -5,12 +5,12 @@ import {basename,join} from "node:path";
 import {createHash} from "node:crypto";
 import {hashFile} from "./evidence.mjs";
 
-const switches = new Set(("play storage wheel profile-startup profile-create profile-join profile-interactions profile-server "+
+const switches = new Set(("play storage wheel xp-orbs profile-startup profile-create profile-join profile-interactions profile-server "+
     "profile-server-play split-server-profile inspector-pipe share-save event-listeners check-factories superflat experimental-world canopy display wait-ticking").split(" "));
 const values = new Set("visit place-template dismiss-screen profile-us item face-storage workbench-conversion".split(" "));
 const files = new Set(("world-probe migrations templates template-jar generated-blocks recipes uses pairs slabs signals handling "+
     "crops harvest entities armor tools stations market landscape route scenario menus terminal portal key-trials").split(" "));
-const actions = new Set(("play storage migrations visit place-template generated-blocks recipes uses pairs slabs signals handling "+
+const actions = new Set(("play storage xp-orbs migrations visit place-template generated-blocks recipes uses pairs slabs signals handling "+
     "crops harvest entities armor display stations market landscape route scenario menus face-storage terminal canopy portal key-trials").split(" "));
 const safe = s=>typeof s==="string" && /^[a-z0-9][a-z0-9._-]{0,72}$/.test(s);
 const object = v=>v && typeof v==="object" && !Array.isArray(v);

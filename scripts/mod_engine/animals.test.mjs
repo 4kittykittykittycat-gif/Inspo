@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {checkPen,entityProbe,lookAt,penComplete,penPositions,readEntities,validateAnimal,variantCondition,
-    targetSwimmer,viewingPosition,walkSample,walkWithAnimal} from "./animals.mjs";
+    targetMovingAnimal,viewingPosition,walkSample,walkWithAnimal} from "./animals.mjs";
 
 test("distinct seven-block pens fill the spawn chunk first and stay near the player",()=>{
     for (const origin of [[9,220,72],[-1,220,-17],[0,220,0],[-24,220,39]]) {
@@ -71,7 +71,7 @@ test("a mobile animal stays within survival reach even from the far pen corner",
 const animal={id:"example:cub",uuid:"00000000-0000-4000-b000-000000000000",entity:"sample/Cub",
     renderer:"sample/Fur",alive:true,health:20,invisible:false,name:"Visitor1",ticks:42,walk:1};
 
-test("swimmers are targeted from eye to eye by UUID on fresh frames without moving them",async()=>{
+test("moving animals are targeted from eye to eye by UUID on fresh frames without moving them",async()=>{
     const player=[-4.5,220,-3], aimed={...animal,targeted:true};
     let frames=0;
     const driver={
@@ -81,19 +81,19 @@ test("swimmers are targeted from eye to eye by UUID on fresh frames without movi
         ev:expr=>runInNewContext(expr,{requestAnimationFrame:done=>{++frames;done();},
             inspect:()=>frames===1 || frames===4 ? aimed : animal})
     };
-    assert.equal(await targetSwimmer(driver,player,animal,"inspect()"),aimed);
+    assert.equal(await targetMovingAnimal(driver,player,animal,"inspect()"),aimed);
     assert.equal(frames,4);
-    assert.equal(await targetSwimmer(driver,player,animal,"inspect()"),animal);
+    assert.equal(await targetMovingAnimal(driver,player,animal,"inspect()"),animal);
     assert.equal(frames,10);
     const fast={...driver,ev:expr=>runInNewContext(expr,{
         requestAnimationFrame:done=>{++frames;done();},inspect:()=>frames===23 ? aimed : animal})};
-    assert.equal(await targetSwimmer(fast,player,animal,"inspect()",18),aimed);
+    assert.equal(await targetMovingAnimal(fast,player,animal,"inspect()",18),aimed);
     assert.equal(frames,23);
-    await assert.rejects(targetSwimmer(fast,player,animal,"inspect()",25),/targeting window/);
-    await assert.rejects(targetSwimmer(fast,player,animal,"inspect()",6.5),/targeting window/);
-    await assert.rejects(targetSwimmer({...driver,ev:()=>({...aimed,uuid:animal.uuid.replace("4","3")})},
+    await assert.rejects(targetMovingAnimal(fast,player,animal,"inspect()",25),/targeting window/);
+    await assert.rejects(targetMovingAnimal(fast,player,animal,"inspect()",6.5),/targeting window/);
+    await assert.rejects(targetMovingAnimal({...driver,ev:()=>({...aimed,uuid:animal.uuid.replace("4","3")})},
         player,animal,"inspect()"),/changed/);
-    await assert.rejects(targetSwimmer(driver,player,{...animal,uuid:"@e"},"inspect()"),/Missing/);
+    await assert.rejects(targetMovingAnimal(driver,player,{...animal,uuid:"@e"},"inspect()"),/Missing/);
 });
 
 test("walk checks require displacement, animation progress and a server observation",async()=>{

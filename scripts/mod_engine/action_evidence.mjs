@@ -4,8 +4,10 @@ import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
 import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
 import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
 import {confirmInsert,portalPlan,readPortal} from "./portal.mjs";
+import {confirmAssignment} from "./key_options.mjs";
 import {physicalKey,readInputs,viewTransition} from "./key_trials.mjs";
 import {matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
+import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
 import {planeAgrees} from "./area_tools.mjs";
 
 const identifier=value=>typeof value==="string" && value.includes(":");
@@ -295,12 +297,21 @@ function auditPortal(observe,spec,run) {
 function auditInput(observe,spec,run,trial,i) {
     const {row,need,image}=observe(i);
     row.binding=spec?.binding;
-    const {before,active,restored,confirmed,letter,...data}=trial || {};
+    const {before,active,restored,confirmed,letter,rebind,...data}=trial || {};
     need(!!spec && same(spec,data),"requested key trial");
     try {
         readInputs([spec]);
-        need(count(run.mappingCount) && run.mappingCount===run.bindings.length &&
-            physicalKey(run.bindings,spec.binding)===letter,"unique binding");
+        let bindings=run.bindings;
+        for (const prior of run.trials.slice(0,i-1)) if (prior.rebind) bindings=prior.rebind.bindings;
+        if (spec.assign) {
+            image("binding-"+i+"-before");
+            image("binding-"+i+"-after");
+            need(rebind?.selected?.selected===spec.binding && !!rebind.path?.at(-1)?.point &&
+                confirmAssignment(bindings,rebind.bindings,spec.binding,spec.assign),"key assignment");
+            bindings=rebind?.bindings;
+        } else need(!rebind,"unexpected remap");
+        need(count(run.mappingCount) && run.mappingCount===bindings.length &&
+            physicalKey(bindings,spec.binding)===letter,"unique binding");
         need(viewTransition(spec,before,before,false),"before");
         need(viewTransition(spec,before,active,true),"active");
         need(viewTransition(spec,before,restored,false),"restored");
@@ -360,7 +371,27 @@ function harvestEvidence(observe,spec,run,ticking) {
     return rows;
 }
 
-const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest"];
+function auditOrbs(observe,run) {
+    const {row,need,image}=observe(1);
+    if (!Array.isArray(run?.platform) || run.platform.length!==3 || !run.platform.every(Number.isSafeInteger)) {
+        need(false,"XP platform");
+        return row;
+    }
+    const [x,y,z]=run.platform,center=[x+.5,y,z+10.5];
+    need(same(run.center,center),"orb cell");
+    need(run.reopened===true && run.disconnected===true && typeof run.world==="string" && !!run.world,"orb save");
+    for (const phase of orbPhases) {
+        const entry=run[phase];
+        need(same(entry?.conditions,orbQueries(center,phase)) && orbReplies(entry?.replies,phase),phase+" server");
+        need(matchesOrbs(entry?.client,phase,center,run.merged?.client?.orbs?.[0]?.id),phase+" client");
+        image("orbs-"+phase);
+    }
+    for (const name of ["pause","saved","world-list","reopened"]) image("orbs-"+name);
+    row.xp=run.collected?.client?.xp;
+    return row;
+}
+
+const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -378,7 +409,8 @@ export function inspectActions(report,shots) {
     const keyTrials=steps(check.keyTrials,actions?.keyTrials?.trials,(spec,r,i)=>
         auditInput(observe,spec,actions?.keyTrials,r,i));
     const harvest=harvestEvidence(observe,check.harvest,actions?.harvest,check.waitTicking);
-    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest},indexed=new Set();
+    const xpOrbs=check.xpOrbs || actions?.xpOrbs ? [auditOrbs(observe,actions?.xpOrbs)] : [];
+    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

@@ -1241,6 +1241,12 @@ The 238 apiary run located a beekeeper hut but logged three invalid block attach
 
 Nature's Compass found Forested Highlands at 1681,1430 and retained the HUD result through a save. The server and client agreed on a separate nearby biome sample and exposed clay. A half-turned wild ruin matched 12 of 12 samples. The ocean ship matched 64 of 64 and the forest meeting point matched 13 of 15. All three structures passed six server checks apiece. The live run also exercised the cartographer template, a generated crafter and placement and removal of oak planks. Visual inspection covered both views of each structure. Neither the preflight nor the anchor coordinates contributed a pass.
 
+## December 15 — Configuration and interaction checks
+
+[Configuration 244](../scripts/mod_engine/reviews/config-local-244.json) adds three reviewed targets on site 59, bringing that build to eight. The 566-second run exercised the MaLiLib settings screen, a persisted favorite in the world list, a page reload and real time advancement at twice the normal rate on both sides. No shader errors were recorded. A single early correction to the client's clock was retained in the report.
+
+The other three runs from this batch failed. A default brightness key conflicted with other actions, a building tool did not enter mode one, and a moving crow evaded the name tag. The last pack also reported shader compilation errors. The driver now supports a real key change through the controls screen and can track a moving animal on dry land by its existing UUID. Each actual interaction still requires the crosshair hit and the server result. The XP check records individual and combined values, identity through a world save and final payment to the player. These changes passed the focused tests and the 397-test Node suite. The new cases need live review.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

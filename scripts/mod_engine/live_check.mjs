@@ -24,6 +24,7 @@ import {liveLog,liveBrief} from "./live_log.mjs";
 import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_checks.mjs";
 import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
+import {collectOrbs} from "./orbs.mjs";
 import {readHarvest,harvest} from "./harvest.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readCrops,growCrops} from "./crops.mjs";
@@ -108,6 +109,7 @@ const slabs=slabFile ? readSlabs(JSON.parse(readFileSync(slabFile,"utf8"))) : []
 const portalFile=opt("portal","");
 if (args.includes("--portal") && (!portalFile || !worldProbe)) throw Error("--portal needs a case file and --world-probe");
 const portal=portalFile ? readPortal(JSON.parse(readFileSync(portalFile,"utf8"))) : undefined;
+const xpOrbs=args.includes("--xp-orbs");
 const inputFile=opt("key-trials","");
 if (args.includes("--key-trials") && !inputFile) throw Error("--key-trials needs a case file");
 const keyTrials=inputFile ? readInputs(JSON.parse(readFileSync(inputFile,"utf8"))) : undefined;
@@ -171,7 +173,7 @@ if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && 
     throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
     armor.length || toolCases.length || harvesting || display || pairs.length || slabs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
-    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials);
+    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
 if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
@@ -267,7 +269,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     armor:armor.length ? armor : undefined,
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
@@ -683,7 +685,7 @@ try {
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
 			const driver = {ev,chat,ask,query,sendCommands,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
-				inWorld,worldMs:worldTimeout,wheel:wheel ? scroll : null,workbenchConversion};
+				inWorld,worldMs:worldTimeout,scroll,wheel:wheel ? scroll : null,workbenchConversion};
 			const checks={
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
@@ -694,7 +696,6 @@ try {
 				pairs:pairs.length && (()=>checkPairs(driver,pairs,steps.pairs=[])),
 				slabs:slabs.length && (()=>checkSlabs(driver,slabs,steps.slabs=[])),
 				portal:portal && (()=>testPortal(driver,portal,steps.portal={})),
-				keyTrials:keyTrials && (()=>checkInputs(driver,keyTrials,steps.keyTrials={})),
 				signals:signals && (()=>checkSignals(driver,signals,steps.signals={})),
 				handling:handling && (()=>handlingCases(driver,handling,steps.handling=[])),
 				stations:stations.length && ((d=driver)=>runStations(d,stations,steps.stations={})),
@@ -703,6 +704,8 @@ try {
 				canopy:canopy && (()=>checkCanopy(driver,steps.canopy={})),
 				crops:crops.length && ((d=driver)=>growCrops(d,crops,steps.crops={})),
 				harvest:harvesting && (()=>harvest(driver,harvesting,steps.harvest={},waitTicking)),
+				xpOrbs:xpOrbs && (()=>collectOrbs(driver,steps.xpOrbs={})),
+				keyTrials:keyTrials && (()=>checkInputs(driver,keyTrials,steps.keyTrials={})),
 				faceStorage:faceBlock && ((d=driver)=>faceStorage(d,faceBlock,steps.faceStorage={})),
 				terminal:terminal && ((d=driver)=>terminalStorage(d,terminal,steps.terminal={})),
 				entities:entities.length && ((d=driver)=>animalCases(d,entities,steps.entities={},waitTicking)),
