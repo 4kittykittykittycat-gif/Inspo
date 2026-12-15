@@ -8,7 +8,8 @@ import {confirmAssignment} from "./key_options.mjs";
 import {physicalKey,readInputs,viewTransition} from "./key_trials.mjs";
 import {matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
 import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
-import {planeAgrees} from "./area_tools.mjs";
+import {veinTrials,verifyVeinRow} from "./vein.mjs";
+import {plane,planeAgrees} from "./area_tools.mjs";
 
 const identifier=value=>typeof value==="string" && value.includes(":");
 const count=value=>Number.isSafeInteger(value) && value>=0;
@@ -391,7 +392,33 @@ function auditOrbs(observe,run) {
     return row;
 }
 
-const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs"];
+function auditVein(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    try {
+        const trials=veinTrials(spec);
+        if (!Array.isArray(run?.platform) || run.platform.length!==3 || !run.platform.every(Number.isSafeInteger)) {
+            need(false,"vein platform");
+            return row;
+        }
+        const [x,y,z]=run.platform,cells=plane(run.platform,3);
+        need(same(run.cells,cells) && same(run.guard,[x+3,y+1,z+3]),"mining cells");
+        need(run.letter===physicalKey(run.bindings,spec.binding),"vein binding");
+        need(Array.isArray(run.trials) && run.trials.length===trials.length && count(run.initial),"mining controls");
+        let stock=run.initial;
+        for (const [i,trial] of trials.entries()) {
+            const label="vein-"+(i+1);
+            need(verifyVeinRow(run.trials?.[i],cells,spec,trial,stock),label+" input, blocks, durability and drops");
+            image(label+"-before");
+            image(label+"-after");
+            stock+=trial.cost;
+        }
+    } catch (error) {
+        need(false,"vein evidence "+error.message);
+    }
+    return row;
+}
+
+const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -410,7 +437,8 @@ export function inspectActions(report,shots) {
         auditInput(observe,spec,actions?.keyTrials,r,i));
     const harvest=harvestEvidence(observe,check.harvest,actions?.harvest,check.waitTicking);
     const xpOrbs=check.xpOrbs || actions?.xpOrbs ? [auditOrbs(observe,actions?.xpOrbs)] : [];
-    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs},indexed=new Set();
+    const vein=check.vein || actions?.vein ? [auditVein(observe,check.vein,actions?.vein)] : [];
+    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

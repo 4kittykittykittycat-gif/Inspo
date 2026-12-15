@@ -25,6 +25,7 @@ import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_
 import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {collectOrbs} from "./orbs.mjs";
+import {mineVein,veinTrials} from "./vein.mjs";
 import {readHarvest,harvest} from "./harvest.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readCrops,growCrops} from "./crops.mjs";
@@ -109,6 +110,10 @@ const slabs=slabFile ? readSlabs(JSON.parse(readFileSync(slabFile,"utf8"))) : []
 const portalFile=opt("portal","");
 if (args.includes("--portal") && (!portalFile || !worldProbe)) throw Error("--portal needs a case file and --world-probe");
 const portal=portalFile ? readPortal(JSON.parse(readFileSync(portalFile,"utf8"))) : undefined;
+const veinFile=opt("vein","");
+if (args.includes("--vein") && !veinFile) throw Error("--vein needs a case file");
+const vein=veinFile ? JSON.parse(readFileSync(veinFile,"utf8")) : undefined;
+if (veinFile) veinTrials(vein);
 const xpOrbs=args.includes("--xp-orbs");
 const inputFile=opt("key-trials","");
 if (args.includes("--key-trials") && !inputFile) throw Error("--key-trials needs a case file");
@@ -173,7 +178,7 @@ if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && 
     throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
     armor.length || toolCases.length || harvesting || display || pairs.length || slabs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
-    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs);
+    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
 if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
@@ -269,7 +274,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     armor:armor.length ? armor : undefined,
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,xpOrbs:xpOrbs || undefined,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
@@ -705,6 +710,7 @@ try {
 				crops:crops.length && ((d=driver)=>growCrops(d,crops,steps.crops={})),
 				harvest:harvesting && (()=>harvest(driver,harvesting,steps.harvest={},waitTicking)),
 				xpOrbs:xpOrbs && (()=>collectOrbs(driver,steps.xpOrbs={})),
+				vein:vein && (()=>mineVein(driver,vein,steps.vein={})),
 				keyTrials:keyTrials && (()=>checkInputs(driver,keyTrials,steps.keyTrials={})),
 				faceStorage:faceBlock && ((d=driver)=>faceStorage(d,faceBlock,steps.faceStorage={})),
 				terminal:terminal && ((d=driver)=>terminalStorage(d,terminal,steps.terminal={})),

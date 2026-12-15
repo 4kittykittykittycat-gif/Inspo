@@ -165,6 +165,19 @@ The player crafts both items, retrieves the actual outputs through inventory cli
 
 Each plane uses nine independent client readings and nine ordered server conditions. The server conditions can travel in the same browser call. A missing or extra reply invalidates that group. A deadline remains a failure even when a later diagnostic reads the expected state. Review all before and after frames and the full log for the action being claimed.
 
+## Isolate the mining key and enchantment
+
+With Veinminer, Veinminer Client and Veinminer Enchantment, pass `--vein scripts/mod_engine/cases/vein.json`. The test reads the actual letter assigned to the hold key. Four trials each target just the centre ore of a five-block vein with a fresh diamond pickaxe in survival.
+
+| Hold key | Enchanted | Expected diamonds and damage |
+| --- | --- | --- |
+| Released | Yes | 1 |
+| Held | No | 1 |
+| Held | Yes | 5 |
+| Released again | Yes | 1 |
+
+The two stone blocks and a separate ore stay intact. The driver checks the client wall and all nine server block conditions before and after each single hit. It records the held item, a before and after image, the survival drops and durability. Review the client preview, the active callbacks on both sides and all four rows. Removing the enchantment field describes the key-only mechanic in packs without an enchantment requirement. That test cannot establish enchantment support.
+
 ## Check survival harvesting
 
 Run the crop and tree checks in the same fresh profile. Build the read-only World Probe 1.11 as `build/world-probe-1.11.jar` for this case. It records the server player's pose every 20 ticks and observes block attacks on both sides without changing the result. Each cut requires the expected main hand, player position, Shift state and crouching pose before input. The client and server must then record the attack on the same trunk in that stance. The harness releases the mouse on the first local change and holds the stance until the server reports the break. A read-only listener in a phase before the default block break callbacks records the tick, stance, axe and block even when another mod cancels the event. A missing or different observation fails the test. Choose a unique prefix.
@@ -762,7 +775,7 @@ For an expected omission, include a positive `fields.id` assertion and list top-
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, signals, handling, stations, item uses, canopy, crops, harvesting, experience orbs, keyboard trials, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, signals, handling, stations, item uses, canopy, crops, harvesting, experience orbs, vein mining, keyboard trials, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface,skyRegions} from "./surface_frame.mjs";
-import {cameraReadings,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
+import {cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
     selectDetails,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
 
 const w=256,h=128;
@@ -236,4 +236,29 @@ test("wait for neighboring chunks without requesting any or capturing partial fr
     assert.equal(brief.length,1);
     assert.equal(brief[0].missing.length,5);
     await assert.rejects(waitForColumns({...driver,ev:async()=>points},[-1,81,16],[]),/Incomplete/);
+});
+
+
+test("underground overview needs a visible matched block in a server-checked piece",async()=>{
+    const stone="minecraft:stone",air="minecraft:cave_air";
+    const samples=[-18,-12,-9].map(x=>({at:[x,-52,47],id:stone}));
+    const piece={samples,observed:[stone,air,stone],confirmed:[samples[0]],sufficient:true,serverCheck:{count:6}};
+    const columns=[...Array(4).fill(air),...Array(14).fill(stone),...Array(18).fill(air)];
+    const survey=(blocks=columns,accepted=true)=>{
+        const results=[blocks,Array(48).fill(air)];
+        return {ev:()=>results.shift(),ask:cmd=>{
+            assert.equal(cmd,"block -9 -52 47 minecraft:stone");
+            return accepted;
+        }};
+    };
+    const v=await caveOverview(survey(),[piece]);
+    assert.deepEqual(v.at,[-9,-52,47]);
+    assert.deepEqual(v.feet,[-9,-35,47]);
+    assert.equal(v.air,24);
+    assert.equal(v.confirmed,true);
+    for (const bad of [{sufficient:false},{serverCheck:null},{confirmed:[]},{observed:[air,air,air]}])
+        assert.equal(await caveOverview({},[{...piece,...bad}]),undefined);
+    assert.equal(await caveOverview(survey(Array(36).fill(stone)),[piece]),undefined);
+    await assert.rejects(caveOverview(survey([]),[piece]),/Incomplete/);
+    await assert.rejects(caveOverview(survey(columns,false),[piece]),/changed on server/);
 });

@@ -150,6 +150,31 @@ export function selectDetails(options,blocks) {
     return rankDetails(visible,rings);
 }
 
+// A matched structure may be many sections below WORLD_SURFACE. Survey
+// only samples belonging to a successful piece. Keep the original focus
+// renderer check and require this second target on the server too.
+export async function caveOverview(driver,comparisons) {
+    const samples=comparisons.flatMap(c=>c.sufficient && c.serverCheck && c.confirmed?.length ?
+        c.samples.filter((s,i)=>s.id===c.observed?.[i] && !/^minecraft:(air|void_air|cave_air)$/.test(s.id)) : []);
+    if (!samples.length) return;
+    const depth=18;
+    const above=samples.flatMap(({at:[x,y,z]})=>
+        Array.from({length:depth},(_,i)=>({at:[x,y+1+i,z]})));
+    const scan=async points=>driver.ev(`(${clientBlocks})(${JSON.stringify(points)})`);
+    const blocks=await scan(above);
+    if (blocks.length!==above.length) throw Error("Incomplete cave clearance survey");
+    const candidates=samples.map((sample,i)=>
+        clearView([sample],[blocks.slice(i*depth,(i+1)*depth)])).filter(Boolean);
+    if (!candidates.length) return;
+    const ring=await scan(candidates.flatMap(detailRing));
+    // Stable ordering prevents resampling the scene until a frame passes.
+    const view=rankDetails(candidates,ring).sort((a,b)=>
+        b.gap-a.gap || b.air-a.air)[0];
+    if (!await driver.ask("block "+view.at.join(" ")+" "+view.id))
+        throw Error("Cave overview block changed on server");
+    return {...view,confirmed:true};
+}
+
 async function pieceView(driver,visit) {
     const matches = visit.comparisons.flatMap(c=>c.confirmed);
     if (!matches.length) return;
@@ -362,7 +387,11 @@ async function closeView(driver,visit,label,surface) {
         (EaglerMods.getState().player,${view.feet[0]+0.5},${view.feet[1]},${view.feet[2]+0.5})`,
         30000,"close view of " + view.id);
     if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
-    if (view.offset && !await driver.ask("block "+view.at.join(" ")+" "+view.id))
+    if (visit.underground) {
+        await driver.waitEv(`(${placementProbe})(${view.at.join(",")}).layers`,30000,"underground detail section");
+        view.layers=true;
+    }
+    if ((view.offset || visit.underground) && !await driver.ask("block "+view.at.join(" ")+" "+view.id))
         throw Error("Server detail block changed");
     await driver.sleep(2200);
     if (surface) await captureSurface(driver,label,visit.detailFrames={});
@@ -568,7 +597,16 @@ export async function visitWorld(driver, targets, results, templates) {
         const aboveGround = dimension==="minecraft:overworld" && focus[1]>=center.height-16;
         const surface = aboveGround && !visit.interior && !voidCenter;
         const surfaceView = kind==="structure" && aboveGround;
-        visit.view = visit.interior ? await travelLoaded(driver,...visit.interior.feet,68) :
+        if (dimension==="minecraft:overworld" && !ceiling && !aboveGround && visit.comparisons) {
+            visit.underground=await caveOverview(driver,visit.comparisons);
+            if (!visit.underground) {
+                unresolved.push("no clear underground overview at "+query);
+                await shot("obstructed-"+results.length);
+                continue;
+            }
+        }
+        const inside=visit.interior || visit.underground;
+        visit.view = inside ? await travelLoaded(driver,...inside.feet,68) :
             surface ? await openCamera(driver,focus,height,visit) :
             await travelLoaded(driver,focus[0],height+16,focus[2]-9,60);
         if (!visit.view) {
@@ -579,7 +617,7 @@ export async function visitWorld(driver, targets, results, templates) {
         const renderEnd = Date.now()+Math.min(worldMs,surfaceView?120000:40000);
         do {
             if (surfaceView) visit.surroundings = viewPoints(generatedWorld(log),focus,dimension);
-            const neighbors = visit.interior ? [] : surfaceView ? visit.surroundings.filter(s=>s.at) :
+            const neighbors = visit.underground ? [visit.underground] : visit.interior ? [] : surfaceView ? visit.surroundings.filter(s=>s.at) :
                 (visit.ground || []).filter(s=>s.id===s.observed);
             const checks = [focus,...neighbors.map(s=>s.at)];
             const [render,...sections] = await ev(`(${JSON.stringify(checks)}).map(p=>(${placementProbe})(...p))`);
@@ -589,6 +627,7 @@ export async function visitWorld(driver, targets, results, templates) {
             await sleep(1000);
         } while (Date.now()<renderEnd);
         if (!visit.render.layers) unresolved.push("render section at " + query);
+        if (visit.underground && !visit.underground.layers) unresolved.push("underground camera section at "+query);
         if (visit.surroundings?.some(s=>!s.empty && !s.layers)) unresolved.push("surrounding terrain at " + query);
         await sleep(2200);
         await key("F1","F1",112);

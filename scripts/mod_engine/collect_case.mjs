@@ -29,6 +29,7 @@ export function checkIdentity(report,expected) {
             !!c.inspectorPipe!==!!expected.args?.includes("--inspector-pipe") ||
             !!c.sharedSave!==!!expected.args?.includes("--share-save") ||
             !!c.portal!==!!expected.args?.includes("--portal") ||
+            !!c.vein!==!!expected.args?.includes("--vein") ||
             !!c.xpOrbs!==!!expected.args?.includes("--xp-orbs") ||
             !!c.keyTrials!==!!expected.args?.includes("--key-trials") ||
             !!c.slabs!==!!expected.args?.includes("--slabs") || !isDeepStrictEqual(c.probe,probe))
@@ -64,7 +65,7 @@ export function makePacket(expected,site,corpus,hashes) {
     if (!report.enteredWorld || report.site?.mode!=="engine" || !report.interactions?.returned ||
             !report.interactions?.received || report.interactions.failures?.length) flags.push("gameplay");
     if (!shots.length) flags.push("images");
-    const verifiedActions=["slabs","sharedSave","portal","keyTrials","harvest","xpOrbs"];
+    const verifiedActions=["slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein"];
     if (verifiedActions.some(name=>report.check[name])) {
         const audit=inspectActions(report,shots);
         for (const name of verifiedActions) {

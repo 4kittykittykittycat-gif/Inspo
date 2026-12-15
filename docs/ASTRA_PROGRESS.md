@@ -1255,6 +1255,12 @@ The old bake had 219 pipelines and 250 lookup keys. The new bake has 228 pipelin
 
 Site 61 is `38aee12ac1de3b7287e5302c03984bbb701782f5af146e5cc97dd9170facdbe4`. Stage with the site 57 engine and the refreshed bake, `--no-minify --no-precompress --no-relays`. A first staging run on site 60 minified 11 of 13 scripts. The unminified site keeps the harness independent of minifier timeouts. Both have identical translator, bridge, class pack, engine table, Fabric API, Mixin pack and game Wasm bytes to site 59. Direct and fiber parity on these engine inputs matched all 4,458 checks each. Composition, JVM, runtime, world mod, WebGPU, SIMD and 397 Node checks passed. The same 15-target joinery pack reached 187 lazy shader compilations and one cached pipeline with no shader errors, compared with three missing keys and 36 error lines previously. Full gameplay review is separate.
 
+## December 15 — Digsite camera and mining controls
+
+Digsite 241 reached an ancient city at −720,432. The structure's centre piece matched 60 of 64 samples, but the overview showed a forest at camera height 128. The selected template block was at Y −51, and the required render section was absent. The run failed. For deep overworld structures the camera now surveys open columns above matches from a server-checked piece. The overview needs an additional server-confirmed block, the original render section and visible geometry near the camera. The detail still needs its own image and a server check. None of the terrain is replaced. The separate mist run found neither requested structure and logged invalid resource paths. It also failed.
+
+The mining case compares single hits with and without the hold key and enchantment and repeats the released-key control. The review rechecks the inputs, contact point, all nine initial and final blocks, the separate ore, item cost, survival drops and images. The focused mining and terrain suites passed 42 and 57 checks respectively. Neither suite awards gameplay credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
