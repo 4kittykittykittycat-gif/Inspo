@@ -150,13 +150,14 @@ test("pair captures require two placements from the crafted stack and one surviv
     for (const bad of [{count:1},{pair:1},{place:false},{toggle:{property:"open",before:"false",after:"true"}}])
         assert.throws(()=>readRecipes([{...input,...bad}]),/pair/);
     const station={position:[1,220,-1],test:[1,220,0]};
-    const simulate=async (second=0,missing=false)=>{
+    const simulate=async (second=0,missing=false,height=.5)=>{
         const report={...readRecipes([input])[0],outputSlot:5,after:2};
         const actions=[],shots=[],commands=[],counts=[1,second];
         const driver={
             chat:async cmd=>commands.push(cmd),key:async()=>{},sleep:async()=>{},shot:async s=>shots.push(s),
             ev:async expression=>expression.includes("selectionBoxes") ?
-                {eye:[1.5,221.62,-.5],centers:[[.5,.5,.5]]} : true,
+                {eye:expression.endsWith("([2,220,0])") ? [2.25,221.62,-1.5] : [1.5,221.62,-.5],
+                    centers:[[.5,height,.5]]} : true,
             press:async key=>actions.push(key),waitEv:async()=>true,
             ask:async test=>!(missing && actions.length===3 && test==="block 1 220 0 test:pane")
         };
@@ -164,11 +165,15 @@ test("pair captures require two placements from the crafted stack and one surviv
         assert.deepEqual(actions,["right","right","left","left"]);
         assert.deepEqual(shots,["built-3","pair-3","single-3","removed-3"]);
         assert.deepEqual(report.neighbor.at,[2,220,0]);
+        const view=report.neighbor.hit.view;
+        assert.deepEqual(view.center,[.5,height,.5]);
+        assert.ok(Math.abs(view.pitch-Math.atan2(1.62-height,Math.hypot(.25,2))*180/Math.PI)<1e-6);
         assert.equal(report.neighbor.removed,true);
         assert.equal(report.removed,true);
         assert.ok(commands.every(s=>/^\/(tp|gamemode) /.test(s)));
     };
     await simulate();
+    await simulate(0,false,1/32);
     await assert.rejects(simulate(1),/consume second/);
     await assert.rejects(simulate(0,true),/removing neighbor/);
 });

@@ -155,13 +155,17 @@ Use `--profile-create` to capture the client from the single-player click to the
 
 Use `--profile-join` to include client work like ingredient and recipe registration that happens after the title screen. This captures a separate `-join.cpuprofile` from the Create World click until the player appears in the world or the check fails. You can enable both profiles on the same run.
 
-The default interval is 2,000 microseconds. Use `--profile-us 6000` on long generation runs to reduce sampling and export costs. Short calls may then go unsampled and cannot be claimed from the trace. Reports record the requested interval for each profile. The four-minute timeout for exporting a profile applies only to `Profiler.stop`.
+The default interval is 2,000 microseconds. Use `--profile-us 6000` on long generation runs to reduce sampling and export costs. Short calls may then go unsampled and cannot be claimed from the trace. Reports record the requested interval for each profile. A profile export gets four minutes, including a paired restart if requested. Ordinary inspector calls keep their original limit.
 
 Use `--profile-server` for the integrated server during that same interval. It can run alongside the client profile. The driver locates the live server VM, samples it and looks up the method labels in that worker. Profiles and labels from different VMs are independent. For a review with a `serverMethods` list, include both the `-server.cpuprofile` and `-server-methods.json` digests. The auditor rejects a method seen only on the client. The samples can establish that a library ran during a feature test. The feature still needs separate gameplay evidence.
 
 Use `--profile-interactions` to sample the client from the first inventory check through the last requested interaction. Record `interactionMethods` with digests of `-interactions.cpuprofile` and `-interactions-methods.json`. An attributed method must occur on a sampled stack in that interval. This option requires interactions in one page lifetime because reloading resets the method labels.
 
 Add `--profile-server-play` to capture the server during interactions. A review can require `serverPlayMethods` with the corresponding `-serverPlay.cpuprofile` and `-serverPlay-methods.json` digests. Keep the profiles from each VM and interval together. An entry sample cannot prove the trade code ran later. A profile that fails to finish is unavailable for attribution.
+
+For large server recordings, use `--split-server-profile` with either or both server options. Keep the same sampling interval. The driver requests a stop and immediate restart every 10,000 sample intervals or 60 seconds, whichever comes first. The first recording keeps its filename. Later recordings add `-part-2`, `-part-3` and so on before each extension or `-methods.json`. Hash every part and its labels. Keep each tree separate because node IDs restart.
+
+The report contains the actual time bounds and sample count of every part. Observations show the total time between recordings in `hotspots.betweenUs`. A large export can delay the next recording. The auditor checks the ranges, labels and totals before using a method from that phase. A gap supplies no samples. A failed export fails the run.
 
 ### Villager jobs and commerce
 
@@ -317,7 +321,7 @@ The crafting, armor, container and station checks wait for the game to highlight
 
 For a 3×3 grid set `table` to true. The driver builds a station, opens it with a right click and moves the ingredients from the main inventory. Set `place` to true to place one crafted block in survival, check both copies of the block and its cost, and break it in creative. For a stateful block, add `"toggle":{"property":"open","before":"false","after":"true"}` to require two right clicks with the expected server transitions. A conflicting preview fails the run. With an empty cursor the driver closes the menu, verifies the count stayed unchanged and continues testing the remaining recipes.
 
-Use `"pair":true` on a placement recipe yielding two or more full blocks to check connections. The player places two neighbors from the crafted stack and breaks one. Compare the `pair` and `single` captures at the same camera position. Check the visible shared edge and the restored border before claiming connected texture support.
+Use `"pair":true` on a placement recipe yielding two or more blocks to check connections. The player places two neighbors from the crafted stack and breaks one. The player aims at the second block’s selection shape from the comparison position. Compare the `pair` and `single` captures at the same camera position. Check the visible shared edge and the restored border before claiming connected texture support.
 
 To target a placed block the driver reads its outline at the test position. It aims at the center of a solid part and checks the actual crosshair hit before sending mouse input. It reads the shape again after a toggle or game mode change. A ray through a gap between steps or through an open doorway cannot authorize the next click.
 

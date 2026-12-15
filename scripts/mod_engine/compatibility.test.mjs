@@ -171,7 +171,24 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     assert.equal(audit().summary.verified,1);
     claim.serverMethods = ["example/Helper.apply"];
     assert.throws(audit,/Method absent/);
+    const split={...both,check:{...both.check,splitServerProfile:true},serverProfile:{
+        intervalUs:5000,partMs:50000,samples:2,translatedMethods:2,
+        parts:[{startTime:0,endTime:40000,samples:1,translatedMethods:1},
+            {startTime:41000,endTime:48000,samples:1,translatedMethods:1}]}};
+    attach(path,split);
+    claim.serverMethods=["example/Loader.reload","example/Loader.finish"];
+    attach("build/pack-server.cpuprofile",{...profile,startTime:0,endTime:40000,timeDeltas:[3000]});
+    const part="build/pack-server-part-2";
+    assert.throws(audit,/Missing recording/);
+    attach(part+".cpuprofile",{samples:[1],nodes:[{id:1,callFrame:{functionName:"jvm__3"}}],
+        startTime:41000,endTime:48000,timeDeltas:[2000]});
+    assert.throws(audit,/Missing recording/);
+    attach(part+"-methods.json",{jvm__3:"example/Loader.finish"});
+    assert.equal(audit().summary.verified,1);
+    claim.serverMethods.push("example/Helper.apply");
+    assert.throws(audit,/Method absent/);
     delete claim.serverMethods;
+    attach(path,both);
     claim.interactionMethods = ["example/Hud.render"];
     assert.throws(audit,/Missing interactions profile/);
     const play = {...profiled,check:{...profiled.check,profileInteractions:true},interactionsProfile:{samples:1,translatedMethods:1}};

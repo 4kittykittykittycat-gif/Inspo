@@ -5,7 +5,8 @@ import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
 import {auditFiles} from "./evidence.mjs";
-import {checkMerged,checkModules,sampledMethods} from "./runtime_proof.mjs";
+import {checkMerged,checkModules} from "./runtime_proof.mjs";
+import {readRecording} from "./recording_evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
 
 const read = path => JSON.parse(readFileSync(path, "utf8"));
@@ -134,11 +135,13 @@ function assess(args,sites) {
                     methods.some(m=>typeof m!=="string" || !m.trim()))
                 throw Error("Missing "+side+" profile evidence for " + slug);
             if (!profiles.has(path)) {
-                const profile = JSON.parse(reports.get(path));
-                if (profile.samples.length !== info.samples ||
-                        Object.keys(names).length !== info.translatedMethods)
-                    throw Error("Profile metadata changed for " + slug);
-                profiles.set(path,sampledMethods(profile,names));
+                const split=!!run.check.splitServerProfile && (side==="server" || side==="serverPlay");
+                const readPart=file=>{
+                    if (!Object.hasOwn(manifest,file) || !reports.has(file)) throw Error("Missing recording "+file);
+                    return file.endsWith(".cpuprofile") ? JSON.parse(reports.get(file)) : reports.get(file);
+                };
+                const {counts}=readRecording(prefix,info,readPart,{split,error:"Profile metadata changed for "+slug});
+                profiles.set(path,counts);
             }
             for (const method of methods)
                 if (!profiles.get(path).has(method)) throw Error("Method absent from samples " + method);

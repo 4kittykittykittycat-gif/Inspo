@@ -1016,6 +1016,14 @@ The driver now matches pending waits on arrival of each page or worker message. 
 
 Both local-195-apiary and local-199-apiary entered a world but lost the browser connection while collecting profiles. Only the join profile survived that phase. Neither attempt earns any passes. NEON remained at 6de5024 on the latest fetch.
 
+## Server recordings and the Terrain repeat
+
+[Local-198 Terrain](../scripts/mod_engine/reviews/terrain-local-198.json) verified all five targets on site 52. The ship matched all 64 block samples, the ruin all 12 and the forest village 13 of 15. Both differences were gravel where the template had grass. All six server conditions passed at each structure. The first forest image had a large gap. Both additional frames were clear. The Highlands location, saved compass, frame UUID, attachment and contents survived their checks. Earlier partial observations remain in the site aggregate of 29 verified and eight partial across 13 attempts. Six attempts failed.
+
+Local-200 Apiary captured **30,493 server samples across four parts**, plus 11,179 across two play parts. The first two exports totaled about 140 MiB. Together they would exceed Node’s default 128 MiB WebSocket payload limit. The earlier disconnects had no close code, so their cause remains unconfirmed. The measured gaps between parts totaled 14.71 and 0.55 seconds respectively. All six recordings replayed through the collector. Part boundaries, distinct method labels and non-overlap are checked separately from sample attribution. Disposable page and worker tests also rechecked real error and rejection events during profiling.
+
+Apiary crafted and placed a birch beehive and two carpet tiles, then failed the neighboring tile crosshair assertion. The old pitch missed the 1/16-block selection shape. The driver now measures the outline at the comparison position, then checks the target on both clicks using the same angles. No credit from the interrupted run. NEON remains at 6de5024.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

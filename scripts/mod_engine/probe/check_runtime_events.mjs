@@ -7,6 +7,8 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import {observeRuntime,runtimeMessage} from "../runtime_events.mjs";
+import {recordCPU} from "../recording.mjs";
+import {readRecording} from "../recording_evidence.mjs";
 import {exceptionFixture} from "./throwable_fixture.mjs";
 
 function exercise() {
@@ -30,7 +32,7 @@ function exercise() {
         return {frames,stack:example.stack,ms};
     }
     setTimeout(()=>nested(80,()=>{throw new Error("uncaught");}),10);
-    setTimeout(()=>nested(80,()=>{Promise.reject(new Error("rejected"));}),20);
+    globalThis.fireRejection=()=>setTimeout(()=>nested(80,()=>{Promise.reject(new Error("rejected"));}),20);
     return nested(80,trial);
 }
 
@@ -90,6 +92,13 @@ try {
             const {ms,frames,stack}=await evaluate(req,"("+exercise+")()\n//# sourceURL=observation.js");
             const {profile}=await req("Profiler.stop");
             await req("Profiler.disable");
+            // Worker delivery of an uncaught timer and an unhandled promise
+            // can race. Trigger the latter only after observing the former.
+            for (let i=0;i<100 && events.filter(e=>e.realm===session).length<5;i++) await delay(50);
+            const beforeRejection=events.filter(e=>e.realm===session);
+            assert.equal(beforeRejection.length,5);
+            assert.match(beforeRejection.at(-1).row.text,/UNCAUGHT Error: uncaught/);
+            await evaluate(req,"globalThis.fireRejection()");
             for (let i=0;i<100 && events.filter(e=>e.realm===session).length<6;i++) await delay(50);
             const records=events.filter(e=>e.realm===session).map(e=>e.row);
             assert.equal(records.length,6);
@@ -105,6 +114,20 @@ try {
         const original=await run();
         assert.equal(await observeRuntime(req),8);
         assert.deepEqual(await run(),original);
+        const files=new Map();
+        const finish=await recordCPU({request:req,intervalUs:1000,partMs:100,
+            save:(suffix,data)=>files.set("probe"+suffix,data)});
+        for(let i=0;i<4;i++) {
+            await evaluate(req,`(()=>{const end=performance.now()+100;let count=0;
+                while(performance.now()<end){fixture.create();count++}return count})()`);
+            await delay(70);
+        }
+        const info=await finish();
+        assert.ok(info.parts.length>=2,"missing rollover");
+        const {counts,timing}=readRecording("probe",info,key=>files.get(key),{split:true});
+        assert.ok(counts.get("example/Source.create")>0,"compiled creator not sampled");
+        console.log(session?"worker":"page","parts",info.parts.length,"samples",info.samples,
+            "between recordings",timing.betweenUs,"us");
     }
     console.log("RUNTIME_EVENTS_PASS");
 } finally {

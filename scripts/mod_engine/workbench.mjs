@@ -41,7 +41,7 @@ export function aligned(p,x,y,z,yaw,pitch) {
         Math.min(turn,360-turn)<0.05;
 }
 
-export async function aim(driver,position,yaw,pitch,at) {
+async function alignCamera(driver,position,yaw,pitch) {
     const {chat,waitEv,ev,ask} = driver;
     const [x,y,z] = position;
     const view=`(${aligned})(EaglerMods.getState().player,${x+.5},${y},${z+.5},${yaw},${pitch})`;
@@ -54,7 +54,12 @@ export async function aim(driver,position,yaw,pitch,at) {
         if (!await ask(`entity @s[x=${x+.5},y=${y},z=${z+.5},distance=..0.25]`))
             throw Error("Server did not confirm aim position");
     }
-    return waitEv(view+` && ((hit)=>hit.target?.join(",")==="${at.join(",")}" && hit)((${placementProbe})(${at.join(",")}))`,
+    return view;
+}
+
+export async function aim(driver,position,yaw,pitch,at) {
+    const view=await alignCamera(driver,position,yaw,pitch);
+    return driver.waitEv(view+` && ((hit)=>hit.target?.join(",")==="${at.join(",")}" && hit)((${placementProbe})(${at.join(",")}))`,
         20000,"crosshair on " + at);
 }
 
@@ -161,7 +166,10 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
         next.remaining = await total();
         if (next.remaining !== report.afterUse-1) throw Error("Pair did not consume second "+output);
         await key("9","Digit9",57);
-        next.hit = await aim(driver,next.view,0,29,next.at);
+        // Measure the outline from the comparison position. A fixed
+        // pitch can overshoot thin blocks and hit the floor behind them.
+        await alignCamera(driver,next.view,0,29);
+        next.hit = await aimAtShape(driver,next.view,next.at);
         await waitEv(`(${placementProbe})(${next.at.join(",")}).layers`,45000,"rendered neighbor section");
         await key("F1","F1",112);
         try {
@@ -189,7 +197,8 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
         if (!await ask("entity @s[gamemode=creative]")) throw Error("Failed to switch to creative");
         if (report.pair) {
             const next=report.neighbor;
-            next.removalHit=await aim(driver,next.view,0,29,next.at);
+            const {yaw,pitch}=next.hit.view;
+            next.removalHit=await aim(driver,next.view,yaw.toFixed(5),pitch.toFixed(5),next.at);
             await press("left",150);
             next.removed=await ask("block "+next.at.join(" ")+" minecraft:air");
             if (!next.removed || !await is(output)) throw Error("Unexpected result removing neighbor");
@@ -200,7 +209,7 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
                 await sleep(1800);
                 await shot("single-"+sequence);
             } finally { await key("F1","F1",112); }
-            await aim(driver,position,0,48,test);
+            await alignCamera(driver,position,0,48);
         }
         report.removalHit = await aimAtShape(driver,position,test);
         await press("left",150);

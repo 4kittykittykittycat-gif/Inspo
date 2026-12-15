@@ -4,8 +4,7 @@ import {readdirSync,readFileSync,lstatSync} from "node:fs";
 import {isDeepStrictEqual} from "node:util";
 import {hashFile,evidencePath} from "./evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
-import {sampledMethods} from "./runtime_proof.mjs";
-import {profileCost} from "./profile_cost.mjs";
+import {readRecording} from "./recording_evidence.mjs";
 
 const stages = [
     ["startup","profile","profileStartup"],
@@ -78,13 +77,10 @@ export function makePacket(expected,site,corpus,hashes) {
             flags.push(key+" profile");
             continue;
         }
-        const trace = read(path+".cpuprofile");
-        const names = read(path+"-methods.json");
-        if (trace.samples.length!==info.samples || Object.keys(names).length!==info.translatedMethods)
-            throw Error("Mismatched recording "+path);
-        const counts = sampledMethods(trace,names);
+        const split=!!report.check.splitServerProfile && (key==="server" || key==="serverPlay");
+        const {counts,timing}=readRecording(path,info,read,{split,cost:true});
         profiles[key] = {samples:info.samples,methods:Object.fromEntries([...counts].sort((a,b)=>b[1]-a[1]))};
-        if (trace.timeDeltas) profiles[key].hotspots = profileCost(trace,names);
+        if (timing) profiles[key].hotspots = timing;
     }
     // Include the full structured interactions and warning list. Never treat
     // sampled code or a screenshot alone as a reviewed outcome.

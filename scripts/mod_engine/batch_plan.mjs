@@ -6,7 +6,7 @@ import {createHash} from "node:crypto";
 import {hashFile} from "./evidence.mjs";
 
 const switches = new Set(("play storage wheel profile-startup profile-create profile-join profile-interactions profile-server "+
-    "profile-server-play event-listeners check-factories superflat experimental-world canopy display wait-ticking").split(" "));
+    "profile-server-play split-server-profile event-listeners check-factories superflat experimental-world canopy display wait-ticking").split(" "));
 const values = new Set("visit place-template dismiss-screen profile-us item face-storage".split(" "));
 const files = new Set(("world-probe migrations templates template-jar generated-blocks recipes uses pairs signals handling "+
     "crops harvest entities armor tools stations market landscape route scenario menus terminal").split(" "));

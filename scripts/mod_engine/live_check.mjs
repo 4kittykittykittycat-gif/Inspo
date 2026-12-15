@@ -18,6 +18,7 @@ import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton,hoverSlot,pressButton,withModifiers} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
+import {recordCPU} from "./recording.mjs";
 import {liveLog} from "./live_log.mjs";
 import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_checks.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
@@ -60,6 +61,8 @@ const profileJoin = args.includes("--profile-join");
 const profileInteractions = args.includes("--profile-interactions");
 const profileServer = args.includes("--profile-server");
 const profileServerPlay = args.includes("--profile-server-play");
+const splitServerProfile = args.includes("--split-server-profile");
+if (splitServerProfile && !profileServer && !profileServerPlay) throw Error("No server profile to split");
 const profileInterval = Number(opt("profile-us", 2000));
 if (!Number.isInteger(profileInterval) || profileInterval < 1000 || profileInterval > 100000)
     throw Error("--profile-us requires a sampling interval from 1000 to 100000 microseconds");
@@ -230,7 +233,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileCreate:profileCreate || undefined,
     profileInteractions:profileInteractions || undefined,
-    profileServerPlay:profileServerPlay || undefined,
+    profileServerPlay:profileServerPlay || undefined,splitServerProfile:splitServerProfile || undefined,
     factories:factories || undefined,migrations,
     profileServer:profileServer || undefined,registryCheck:registryCheck || undefined,
     eventListeners:eventListeners || undefined,
@@ -485,30 +488,17 @@ try {
 	// What the game itself notes once Java mods are switched on: the real page starts the mod engine on it.
 	await ev(`localStorage.setItem("minecraft.webmods.hasJavaMods", "1")`);
 	async function startProfile(label,session=sessionId) {
-		const request=(method,params)=>raw(method,params,session);
-		await request("Profiler.enable");
-		await request("Profiler.setSamplingInterval",{interval:profileInterval});
-		await request("Profiler.start");
-		finishProfiles.push(async () => {
-			// Serializing long world generation traces can exceed the normal
-			// CDP timeout. Only the profile export gets the larger allowance.
-			const {profile} = await raw("Profiler.stop",{},session,240000);
-			await request("Profiler.disable");
-			const base = join(outDir, runName + "-" + label);
-			writeFileSync(base + ".cpuprofile", JSON.stringify(profile));
-			// Keep the original V8 names in the profile. A separate table lets
-			// tools distinguish real Java methods from JS helpers and Wasm.
-			const ids = [...new Set(profile.nodes.map(n=>n.callFrame.functionName).filter(n=>/^jvm__\d+$/.test(n)))];
-			// Method labels are local to the VM that compiled them. Look them up
-			// in the profiled session, including on the integrated server.
-			const lookup=await request("Runtime.evaluate",{returnByValue:true,
-				expression:`Object.fromEntries(${JSON.stringify(ids)}.map(tag=>
-					[tag,globalThis.EaglerJvmTranslator?.compiledMethodName?.(tag)]))`});
-			if (lookup.exceptionDetails) throw Error("Profile label lookup failed "+lookup.exceptionDetails.text);
-			const names=lookup.result.value;
-			writeFileSync(base + "-methods.json",JSON.stringify(names));
-			result[label==="startup"?"profile":label+"Profile"] = {
-				intervalUs:profileInterval,samples:profile.samples.length,translatedMethods:Object.keys(names).length};
+		const base=join(outDir,runName+"-"+label);
+		// Bound each server export to roughly 10,000 samples or one minute.
+		const split=splitServerProfile && (label==="server" || label==="serverPlay");
+		const finish=await recordCPU({
+			intervalUs:profileInterval,
+			partMs:split ? Math.min(60000,profileInterval*10) : 0,
+			request:(method,params,ms)=>raw(method,params,session,ms),
+			save:(suffix,data)=>writeFileSync(base+suffix,JSON.stringify(data))
+		});
+		finishProfiles.push(async()=>{
+			result[label==="startup"?"profile":label+"Profile"]=await finish();
 		});
 	}
 	async function serverForProfile() {
