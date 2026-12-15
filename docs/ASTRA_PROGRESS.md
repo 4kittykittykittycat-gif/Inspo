@@ -1696,6 +1696,12 @@ Local-277-terrain verified all five targets. The compass kept Forested Highlands
 
 Added an optional settings step to the existing key trials. It searches the mod list, chooses a single result, opens its configuration, changes a numeric slider, saves, reopens and repeats the original camera measurement with the same key. Both releases must restore the original view. The audit requires the observed zoom factor to match the displayed setting each time. Twenty-three focused tests passed. No new gameplay claim comes from adding this scenario.
 
+## December 15 — Farm replay and key timing
+
+Local-276-farm verified ten targets on beta 30. The station and trough retained their inputs across reload. The adult cows consumed two of three wheat and the calf joined them. The piglin consumed the one gold ingot and the player withdrew a fire charge. The separate crop, tree and slab controls passed, with all 49 requested methods present in the correct phases. This brings the combined result to 88 verified among 100 reviewed.
+
+Local-278-athletics failed at the first tool mode. The mode selector distinguishes a tap from a hold four HUD ticks after it first sees the held key. The old observer could miss early ticks while waiting for Chrome's keydown reply. That run did not record the press length, so the cause remains unconfirmed. The driver now arms the observer before input and records the key, times and ticks for every cycle. It still requires each client stack transition and each independent server check. The follow-up movement case can run independently. All 27 focused tests passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

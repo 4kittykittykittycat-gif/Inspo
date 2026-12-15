@@ -30,7 +30,7 @@ import {atStop,jumpPeak,motionPlan,movementStops,obstacleChecks,stopCondition} f
 import {veinTrials,verifyVeinRow} from "./vein.mjs";
 import {pairLayout,pairReplies,readPairs} from "./pairs.mjs";
 import {inputSlot} from "./inventory_moves.mjs";
-import {plane,planeAgrees,readTools,toolMode} from "./area_tools.mjs";
+import {observedTap,plane,planeAgrees,readTools,toolMode} from "./area_tools.mjs";
 
 const blocksMatch=(obs,ids)=>!obs?.clientTimeout && same(obs?.expected,ids) &&
     planeAgrees(obs.blocks,ids,obs.replies);
@@ -640,7 +640,7 @@ function auditPair(observe,spec,out,i,recorded) {
     return row;
 }
 
-function auditTools(observe,plan,run,recipes) {
+function auditTools(observe,plan,run,recipes,toolPresses) {
     let specs;
     try {
         // readTools adds "crafted" to normalized plans. Recheck the original
@@ -676,6 +676,9 @@ function auditTools(observe,plan,run,recipes) {
         need(valid && out.hit?.face==="NORTH" && same(out.hit.target,run.wall[4]),"center block and face");
         if (spec.cycle) {
             const {steps:n,field}=spec.cycle;
+            if (toolPresses || out.presses!==undefined)
+                need(Array.isArray(out.presses) && out.presses.length===n &&
+                    out.presses.every(t=>observedTap(t,"Key"+spec.cycle.key.toUpperCase())),"observed key presses");
             need(Array.isArray(out.modes) && out.modes.length===n &&
                 out.modes.every((m,j)=>m?.item===spec.item &&
                     toolMode(field,j+1).test(m.components?.["minecraft:custom_data"])),"ordered modes");
@@ -841,7 +844,7 @@ export function inspectActions(report,shots) {
     const faceStorage=check.faceBlock || actions?.faceStorage ? [drawerReview(observe,check,actions?.faceStorage)] : [];
     const terminal=check.terminal || actions?.terminal ? [terminalReview(observe,check,actions?.terminal)] : [];
     const pairs=steps(check.pairs,actions?.pairs,(spec,out,i)=>auditPair(observe,spec,out,i,check.pairReads));
-    const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
+    const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes,check.toolPresses) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
     const rows={stations,market,statue,gallery,shaping,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();

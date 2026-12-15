@@ -309,6 +309,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     wheel:wheel || undefined,faceBlock:faceBlock || undefined,faceItem,terminal,
     storageReplies:faceBlock || terminal ? true : undefined,
     tools:toolCases.length ? toolCases : undefined,
+    toolPresses:toolCases.some(t=>t.cycle) || undefined,
     workbenchConversion:workbenchConversion || undefined,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,

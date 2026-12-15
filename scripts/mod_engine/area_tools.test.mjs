@@ -1,29 +1,46 @@
 import test from "node:test";
 import {inspectActions} from "./action_evidence.mjs";
 import assert from "node:assert/strict";
-import {runInNewContext} from "node:vm";
-import {selectMode,nextInputTick,checkPlane,plane,planeAgrees,readTools,toolMove} from "./area_tools.mjs";
+import {createContext,runInContext} from "node:vm";
+import {selectMode,observedTap,checkPlane,plane,planeAgrees,readTools,toolMove} from "./area_tools.mjs";
 
-test("a mode press spans one observed client tick before release and has two independent checks",async()=>{
-    const action={item:"test:wand",cycle:{key:"v",field:"mode",steps:3}},events=[];
-    let active,step=0;
+function testPage() {
+    const listeners=new Map(), callbacks=new Set();
+    let timeout,clock=0;
+    const context=createContext({
+        performance:{now:()=>++clock},
+        addEventListener(name,fn){ assert.ok(!listeners.has(name)); listeners.set(name,fn); },
+        removeEventListener(name,fn){ assert.equal(listeners.get(name),fn);listeners.delete(name); },
+        EaglerMods:{onTick(fn){ callbacks.add(fn); return ()=>callbacks.delete(fn); }},
+        setTimeout(fn){timeout=fn;return 1;},clearTimeout(id){assert.equal(id,1);timeout=null;}
+    });
+    return {ev:expr=>runInContext(expr,context),timeout:()=>timeout(),
+        key:(type,extra)=>listeners.get(type)({code:"KeyV",isTrusted:true,...extra}),
+        tick:n=>{for (const fn of callbacks) fn({},n);},
+        clean(){assert.equal(listeners.size+callbacks.size,0);assert.equal(timeout,null);assert.ok(!context.__webcraftTickPress);}
+    };
+}
+test("arm before dispatch so even ticks ahead of the first protocol reply are observed",async()=>{
+    const page=testPage(),events=[];
+    const action={item:"test:wand",cycle:{key:"v",field:"mode",steps:3}};
+    let step=0;
     const driver={
+        ev:page.ev,
         chord:async(keys,run,settle)=>{
             assert.deepEqual(keys,["V"]);
             assert.equal(settle,false);
-            try {
-                events.push("press");
-                const tick=run();
-                assert.equal(typeof active,"function");
-                active({},++step);
-                assert.equal(await tick,step);
-            } finally { events.push("release"); }
+            page.tick(1);
+            events.push("press");
+            page.key("keydown");
+            page.tick(++step+10);
+            events.push("tick");
+            await run();
+            page.key("keyup");
+            events.push("release");
+            page.tick(20);
         },
-        ev:expr=>runInNewContext(expr,{setTimeout,clearTimeout,EaglerMods:{
-            onTick(fn){ active=fn; return ()=>{active=null;events.push("tick");}; }
-        }}),
         waitEv:async(expr,limit,label)=>{
-            assert.equal(active,null);
+            page.clean();
             assert.equal(label,"client tool mode "+step);
             events.push("client");
             return {item:action.item,components:{"minecraft:custom_data":"{mode:"+step+"}"}};
@@ -36,21 +53,50 @@ test("a mode press spans one observed client tick before release and has two ind
     };
     await selectMode(driver,action);
     assert.equal(action.modes.length,3);
+    assert.deepEqual(action.presses.map(t=>[t.first,t.last,t.ticks]),[[11,11,1],[12,12,1],[13,13,1]]);
     assert.deepEqual(events,Array(3).fill(["press","tick","release","client","server"]).flat());
     step=0;
     await assert.rejects(selectMode({...driver,ask:async()=>false},action),/Server did not select/);
     assert.equal(step,1);
     assert.deepEqual(action.modes,[]);
+    assert.equal(action.presses.length,1);
 });
 
-test("a missing tick removes its observer and fails without a second key press",async()=>{
-    let released=0;
-    const observe=runInNewContext("("+nextInputTick+")()",{
-        EaglerMods:{onTick(){return ()=>released++;}},
-        setTimeout:fn=>{queueMicrotask(fn);}
-    });
-    await assert.rejects(observe,/No client tick/);
-    assert.equal(released,1);
+test("missing, synthetic, repeated and unrelated keys do not count and leave no observers",async()=>{
+    for (const e of [null,{isTrusted:false},{repeat:true},{code:"KeyO"}]) {
+        const page=testPage();
+        const entry={cycle:{key:"v",steps:1}};
+        await assert.rejects(selectMode({ev:page.ev,chord:async(_,run)=>{
+            if (e) page.key("keydown",e);
+            page.tick(1);
+            const check=run();
+            page.timeout();
+            await check;
+        }},entry),/No client tick/);
+        assert.deepEqual(entry.modes,[]);
+        page.clean();
+    }
+});
+
+test("several ticks within a single press are retained and transport failures release the observer",async()=>{
+    const page=testPage();
+    const entry={cycle:{key:"v",steps:1}};
+    await assert.rejects(selectMode({ev:page.ev,chord:async(_,run)=>{
+        page.key("keydown");
+        for(let i=6;i<12;i++) page.tick(i);
+        await run();
+        page.key("keyup");
+        throw Error("transport");
+    }},entry),/transport/);
+    const trace=entry.presses[0];
+    assert.equal(trace.ticks,6);
+    assert.equal(trace.first,6);
+    assert.equal(trace.last,11);
+    assert.ok(observedTap(trace,"KeyV"));
+    assert.ok(!observedTap(trace,"KeyO"));
+    for (const patch of [{ticks:0},{up:null},{down:5},{first:12},{last:0}])
+        assert.ok(!observedTap({...trace,...patch},"KeyV"));
+    page.clean();
 });
 
 test("diagnostics preserve client and server disagreement and never forgive a late snapshot",async()=>{
@@ -133,15 +179,19 @@ test("the compact audit checks the control, both crafts and every wall observati
                 item:tools[1].item,components:{"minecraft:custom_data":"{mode:"+mode+"}"}}))}
     ];
     const images=[1,2,3].flatMap(i=>["before","after"].map(k=>"t-tool-"+i+"-"+k+".jpg"));
-    const gaps=(rows=results,shots=images)=>inspectActions({name:"t",check:{tools},
+    const gaps=(rows=results,shots=images,toolPresses=false)=>inspectActions({name:"t",check:{tools,toolPresses},
         interactions:{recipes,tools:{platform,wall,front,results:rows}}},shots).tools.flatMap(r=>r.gaps);
     assert.deepEqual(gaps(),[]);
     assert.ok(gaps(results,images.slice(1)).length);
+    assert.ok(gaps(results,images,true).includes("observed key presses"));
+    results[2].presses=[1,2,3].map(i=>({code:"KeyV",ticks:1,down:i*100,up:i*100+10,first:i,last:i}));
+    assert.deepEqual(gaps(results,images,true),[]);
     for (const damage of [
         r=>r.shift(),r=>r.push(r[0]),r=>r[0].wallAfter=samples("air"),r=>r[1].source++,
         r=>r[1].hit.face="UP",r=>r[1].wallBefore.blocks.pop(),r=>r[1].wallAfter.replies[8]="[CHAT] Test failed",
         r=>r[2].frontBefore.clientTimeout="timeout",r=>r[2].frontAfter.expected[0]="minecraft:stone",
-        r=>r[2].wallAfter.blocks[0]="minecraft:air",r=>r[2].modes.reverse(),r=>r[2].after++
+        r=>r[2].wallAfter.blocks[0]="minecraft:air",r=>r[2].modes.reverse(),r=>r[2].after++,
+        r=>r[2].presses.pop(),r=>r[2].presses[1].ticks=0,r=>r[2].presses[1].code="KeyK"
     ]) {
         const copy=structuredClone(results);
         damage(copy);

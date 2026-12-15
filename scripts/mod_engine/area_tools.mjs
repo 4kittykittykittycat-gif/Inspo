@@ -24,20 +24,52 @@ export function readTools(data) {
     });
 }
 
-// Polling mods need a key to span a tick. A fixed delay may release it
-// before any ticks, or turn a tap into a long hold on a busy renderer.
-export function nextInputTick() {
-    return new Promise((resolve,reject)=>{
-        const off=EaglerMods.onTick((state,tick)=>{
-            clearTimeout(timer);
-            off();
-            resolve(tick);
-        });
-        const timer=setTimeout(()=>{
-            off();
-            reject(Error("No client tick during key press"));
-        },5000);
+// Install the observer *before* dispatch. On a busy renderer a protocol
+// round trip after keydown can miss the first tick and turn a tap into a
+// long press. Ignore unrelated input and ticks that precede the real event.
+export function armTickPress(code) {
+    if (globalThis.__webcraftTickPress) throw Error("Overlapping key press");
+    const trace={code,ticks:0,down:null,up:null,first:null,last:null};
+    let signal,done=false;
+    const ready=new Promise(resolve=>{ signal=resolve; });
+    function start(e) {
+        if (e.isTrusted && e.code===code && !e.repeat && trace.down===null) trace.down=performance.now();
+    }
+    function end(e) {
+        if (e.isTrusted && e.code===code && trace.down!==null && trace.up===null) trace.up=performance.now();
+    }
+    const off=EaglerMods.onTick((_,tick)=>{
+        if (trace.down===null || trace.up!==null) return;
+        trace.ticks++;
+        trace.last=tick;
+        if (trace.ticks===1) {
+            trace.first=tick;
+            signal(true);
+        }
     });
+    function finish() {
+        if (!done) {
+            done=true;
+            clearTimeout(timer);
+            removeEventListener("keydown",start,true);
+            removeEventListener("keyup",end,true);
+            off();
+            signal(false);
+        }
+        delete globalThis.__webcraftTickPress;
+        return trace;
+    }
+    addEventListener("keydown",start,true);
+    addEventListener("keyup",end,true);
+    const timer=setTimeout(finish,6500);
+    globalThis.__webcraftTickPress={ready,finish};
+    return true;
+}
+
+export function observedTap(trace,code) {
+    return !!trace && trace.code===code && Number.isFinite(trace.down) && Number.isFinite(trace.up) &&
+        trace.up>=trace.down && Number.isInteger(trace.ticks) && trace.ticks>0 &&
+        Number.isInteger(trace.first) && Number.isInteger(trace.last) && trace.last>=trace.first;
 }
 
 export function toolMode(field,index) {
@@ -49,8 +81,21 @@ export async function selectMode({chord,ev,waitEv,ask,sleep},entry) {
     const code=letter.toUpperCase();
     const custom="minecraft:custom_data";
     entry.modes=[];
+    entry.presses=[];
     for (let i=1;i<=steps;i++) {
-        await chord([code],()=>ev("("+nextInputTick+")()",6500),false);
+        const physical="Key"+code;
+        await ev("("+armTickPress+")("+JSON.stringify(physical)+")");
+        let trace;
+        try {
+            await chord([code],async()=>{
+                if (!await ev("globalThis.__webcraftTickPress?.ready",7000))
+                    throw Error("No client tick during key press");
+            },false);
+        } finally {
+            trace=await ev("globalThis.__webcraftTickPress?.finish() ?? null");
+            entry.presses.push(trace);
+        }
+        if (!observedTap(trace,physical)) throw Error("Incomplete tool input "+i);
         const matches=toolMode(field,i);
         const stack=await waitEv(`(s=>s?.item===${JSON.stringify(entry.item)} &&
             ${matches}.test(s.components["${custom}"]) && s)((${selectedComponents})(["${custom}"]))`,
