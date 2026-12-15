@@ -1,0 +1,601 @@
+{
+  "build": "local-221-outfitter",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-56",
+    "files": 5146,
+    "sha256": "6b2f6babe6a19ded3ee63c6159836dc0ffde62be8eb29ebc3514468a369597ad"
+  },
+  "files": {
+    "build/site-astra-56/minecraft-web-jvm-translator.js": "178a45eaac9feeb70c6a91433451d9780dd8a45f42f2534833f675706866c82e",
+    "build/site-astra-56/wasm-gc/classes263m.wasm": "8ce8dec1fdc1bbb40ea86293a0ea04eec9947059a7cb7f6c548becfd89066b26",
+    "build/pack-local-221-outfitter/outfitter-armor-before.jpg": "11d9464f2985bf3df073ad992266f7fa83a04478fb9a06f7c9878558dda1f75d",
+    "build/pack-local-221-outfitter/outfitter-armor-chest.jpg": "9ffff7b498273785c6ad6b2dbb1162743aa828ae064a7a6e0da9103809c56ca3",
+    "build/pack-local-221-outfitter/outfitter-armor-equipped.jpg": "36dc9c726ca772da74426f9745277841149491738478083a129fc1ea971d0a71",
+    "build/pack-local-221-outfitter/outfitter-armor-feet.jpg": "8a4cf83bf0961a17478f0fd69d87f71404f6b14724d07e5201e8c1dca43196b8",
+    "build/pack-local-221-outfitter/outfitter-armor-head.jpg": "140153ac91511400864519dc24d5e6f6cb38aa9101cdd7f13563314d6c524be6",
+    "build/pack-local-221-outfitter/outfitter-armor-hud.jpg": "1aaf40337f7fc33d98f271995a536d7c64540d18fe44b1c54d1bd25ffc4d6033",
+    "build/pack-local-221-outfitter/outfitter-armor-legs.jpg": "f355096a8f1ca2c73247941ac43afbc44ac9c3c36670a969a6e209b0d069f73b",
+    "build/pack-local-221-outfitter/outfitter-armor-restored.jpg": "94a2367daafdf02b3e46bbe2903de9536f65730407114e589f14bbc6f96f9549",
+    "build/pack-local-221-outfitter/outfitter-crafted-1.jpg": "7557b5a3b2255c4ab31a7aa6e558a26a711ce9281fc4088d102323c24daf8ca9",
+    "build/pack-local-221-outfitter/outfitter-crafted-2.jpg": "8051c638c54a24b91747cae32cbf7f3697ce0e0f67ab8398a67a60ca24fdd86e",
+    "build/pack-local-221-outfitter/outfitter-crafted-3.jpg": "e9775b6407b2eddcc862fc3f5f431552d7def58a261f104468e5f9bea9d706c3",
+    "build/pack-local-221-outfitter/outfitter-crafted-4.jpg": "f13804db7e94393131d11cc7b43604953fa5981b9ac2b87c5a24d477f8d3ff92",
+    "build/pack-local-221-outfitter/outfitter-create-methods.json": "4ca9a909b2a4ecba8b20f971a3bede1c430d894b774b8fd3ee845c77215abb5e",
+    "build/pack-local-221-outfitter/outfitter-create.cpuprofile": "a6b659fa33a11774cc2c1f3f41b20e6bec4f7755c6076a00e7d0c53299231410",
+    "build/pack-local-221-outfitter/outfitter-create.jpg": "d5b7cea8e8eec73430fb157d3865163984c80fe167b74d61706664d6b5b0634a",
+    "build/pack-local-221-outfitter/outfitter-crop-1-collected.jpg": "d0cba3b55ce24a0da73eeb417d57823abfbdde3e0d5181fedbfe66ce002e3e19",
+    "build/pack-local-221-outfitter/outfitter-crop-1-planted.jpg": "77e4c07a2cf538400ce40dbb7157fc2978cb5cba4c636141b5010b9c379ccf19",
+    "build/pack-local-221-outfitter/outfitter-crop-1-replanted.jpg": "162a956f573124f1a9cdbd0d44f6b9a457d7224ea1478e1236bcc72500e6a185",
+    "build/pack-local-221-outfitter/outfitter-crop-1-ripe.jpg": "d8f121a839ca4230ee205c35013761cf1a048601668b337b7f876f330a43b2a6",
+    "build/pack-local-221-outfitter/outfitter-crop-2-collected.jpg": "5683a25c3535456632dda21801f0302bfbaaef1b28c2028568a4f2aea231629e",
+    "build/pack-local-221-outfitter/outfitter-crop-2-pause.jpg": "185c9af2e208a677abe669ad4e6fd116ab4cf68a0965623c39390b86da1ca194",
+    "build/pack-local-221-outfitter/outfitter-crop-2-planted.jpg": "6539f98d6eee987c1e1ffc33765ac5109848b0e1072b6b0eef7c1eea7b552fce",
+    "build/pack-local-221-outfitter/outfitter-crop-2-reopened.jpg": "f1d2c9a9caf29cebee1a2899135402c74b45aa5585494a78d03b731cd82f7887",
+    "build/pack-local-221-outfitter/outfitter-crop-2-replanted.jpg": "83d4da4e3bfe6566f2a88fa93857617a8d37f3afd9968ef49ef51fd2259dc2cb",
+    "build/pack-local-221-outfitter/outfitter-crop-2-ripe.jpg": "f985ab78797ade35f3e211eab3ed0e8193029163dcb6c592ce222ba1c6c3f59e",
+    "build/pack-local-221-outfitter/outfitter-crop-2-saved.jpg": "7df0107a6b0ee80f036862b4aa462cedfbebe2f8f3b0caf5486b96eae245b721",
+    "build/pack-local-221-outfitter/outfitter-crop-2-world-list.jpg": "5b39338ba81198f0d91bec89f6320c766dde49fb122e01cd83b0b6abd4ec299a",
+    "build/pack-local-221-outfitter/outfitter-display-active.jpg": "10edcd487b490fdb5724a54fe0eff49f368268535dcf597d5b9d28f5e937824b",
+    "build/pack-local-221-outfitter/outfitter-display-cleared.jpg": "f7bba010281e6fbcdff5dda7171486878839f7d7115b7b774d55bda39b4586cb",
+    "build/pack-local-221-outfitter/outfitter-display-control.jpg": "6453806109b249fc743a0f95afb1626bc0fde133e078b2ec9cd242028220caed",
+    "build/pack-local-221-outfitter/outfitter-display-later.jpg": "1cd9d212e2eed7a34d3cb2c6efbfb2c261170bffbaea5f830cca8880e8a98ac4",
+    "build/pack-local-221-outfitter/outfitter-held-1.jpg": "a3758ea318e12903e0263223fbae65f51e60a25dc25191f24ca2825c03313cc2",
+    "build/pack-local-221-outfitter/outfitter-held-2.jpg": "2678829cd57ec0104996f624d767af994366014afc49123c82fe0340900c0500",
+    "build/pack-local-221-outfitter/outfitter-held-3.jpg": "cd9cb31a7b904a9ff1e728f1e8b347a994d3d2044318e396ff4e431d1295eb58",
+    "build/pack-local-221-outfitter/outfitter-held-4.jpg": "1024b61daee2f972b591b07cfcc0709360b0fb453e4646f13b33cdd77f019262",
+    "build/pack-local-221-outfitter/outfitter-held-5.jpg": "114cc613c2f102746ba71aa1b1fc2778c71a7aa842391630d2a24ff432a2818c",
+    "build/pack-local-221-outfitter/outfitter-interactions-methods.json": "cdbca9ecfdf0acb0d1fc8847d6c44a82f03b00fdd677e3dc245f669770d08ee2",
+    "build/pack-local-221-outfitter/outfitter-interactions.cpuprofile": "702ead412f8d89a02e4a0ad80ac1a2f12c5cdff452163e02e92518e51ac609bf",
+    "build/pack-local-221-outfitter/outfitter-inventory.jpg": "debd11dd4a2917fc17d00dbaee9b8ecab6e336d6bdc967a025cf813e3b7b0a11",
+    "build/pack-local-221-outfitter/outfitter-join-methods.json": "cfaae2c874dd86d5fef5512472b3adb118019f40b91fef74fae3eac92c035176",
+    "build/pack-local-221-outfitter/outfitter-join.cpuprofile": "467627c4c149a1ade640942cfe8b94321a63ef3bf4f47f7bb8c099a5822b45c9",
+    "build/pack-local-221-outfitter/outfitter-pause.jpg": "4ac9a9580b6205e0bc05540e19e1436492c54349dc8c2d2108aab7d414b21a18",
+    "build/pack-local-221-outfitter/outfitter-recipe-1.jpg": "15d03597a52f32909178b71ecba95b17241dc567231168b85f1facfdd7e23cc5",
+    "build/pack-local-221-outfitter/outfitter-recipe-2.jpg": "d093872a4704064750f741d0c420d4d961473a144f593896225577bd0e74a6ec",
+    "build/pack-local-221-outfitter/outfitter-recipe-3.jpg": "8dd8170ba6aa64825e0024217e36efc12f66b807f576b7ac976df04325f96d3d",
+    "build/pack-local-221-outfitter/outfitter-recipe-4.jpg": "9a7eb9989269efb16ad087f03b75b712af55b4edade7db19a550db3e5cf88c75",
+    "build/pack-local-221-outfitter/outfitter-reopened.jpg": "266e571abc78777c4ce6d3ef969892df158c711d88af5c1bc35ccc0c9aaa83ad",
+    "build/pack-local-221-outfitter/outfitter-saved.jpg": "ed04b05f7c332abfbe2a0a8b809c5f0d6865686d63e00c160030994918abfd53",
+    "build/pack-local-221-outfitter/outfitter-shift-1.jpg": "62fc8facdc24e3211ddf856bb18f43e9c4b14abc0fd2f3eb2cd7beaf45a7529b",
+    "build/pack-local-221-outfitter/outfitter-shift-2.jpg": "32909306e59c9fe4b918dc68ca16045102fde348e37cb98ab281d213df3e93cb",
+    "build/pack-local-221-outfitter/outfitter-shift-3.jpg": "144f8ad6e3aecc0582256d5096184209d241048fbb0699aceec9af8b3decef9d",
+    "build/pack-local-221-outfitter/outfitter-shift-4.jpg": "6a09f5e32eb6775374595ee869d69220efae7fad050bb686d19d2ff03e10c87e",
+    "build/pack-local-221-outfitter/outfitter-shift-5.jpg": "2b6857b3afab32b0c84dcf75a585fa148bd3556a213ea2a175824aa13fc761d5",
+    "build/pack-local-221-outfitter/outfitter-superflat.jpg": "6ee5def81c9693e6ca07057f1494d080dc0d86b41d14bf1f4dde03015404266e",
+    "build/pack-local-221-outfitter/outfitter-title.jpg": "157d1eae8e68e84661f0ef2d033920609fc90ac79dedb4891ea77912f23f184d",
+    "build/pack-local-221-outfitter/outfitter-tooltip-1.jpg": "c0c24ab607cb6d63dbba3a57cd5eeac98f4445d4dff21a69cb0bf1e0e8abac44",
+    "build/pack-local-221-outfitter/outfitter-tooltip-2.jpg": "a4c0b9485981eafafaedb61571f9bf56f88dba0c79fa1a0a5dbcf47a5df2cb4f",
+    "build/pack-local-221-outfitter/outfitter-tooltip-3.jpg": "bab82cec262f097c8e8157763cadb52277a060ca155f01f6ea20fab880d790f3",
+    "build/pack-local-221-outfitter/outfitter-tooltip-4.jpg": "433c049c9839af4025adea1c0173956da7e7a60572e2001ccf05a2575d3d4402",
+    "build/pack-local-221-outfitter/outfitter-tooltip-5.jpg": "8e9599fa8c0e76d51bc6ad87a827d3811b4a548e7c2992b65f9f5eb88bdd5dca",
+    "build/pack-local-221-outfitter/outfitter-world-list.jpg": "c084d56a0550dd6ca6e321632d6d0902fb11bf720ab00c0c6172168737714745",
+    "build/pack-local-221-outfitter/outfitter-world.jpg": "e1cbcb87bc87c02447eb8f267992457f3206050ea6b598e45e4805c505275b91",
+    "build/pack-local-221-outfitter/outfitter.json": "ecd185da02cea5dd468d6c5dfa11930c6fc5b4bbfe5fe58a1251f3669eb61f92",
+    "build/pack-local-221-outfitter/outfitter.log": "7615d8e38c8e8598d3d70c1e195ffadba5fef120db0881a1cdfad3037771a09e"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8319/?webgl&seed=8675309",
+    "build": "local-221-outfitter",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.12.jar",
+      "sha256": "2b83ae8c2bf60434828560b63143a9b16faf7dad0ed657a1a72dc33d9faaf223"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "ubesdelight:leaf_feast"
+        ],
+        "output": "ubesdelight:leaf_feast_cooked_rice_half",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          "ubesdelight:ube",
+          "minecraft:wheat",
+          "minecraft:wheat"
+        ],
+        "output": "ubesdelight:cookie_ube",
+        "count": 8,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          null,
+          "minecraft:bone"
+        ],
+        "output": "immersive_armors:bone_helmet",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      }
+    ],
+    "profileJoin": true,
+    "profileCreate": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "canvas": true,
+    "crops": [
+      {
+        "soil": "minecraft:soul_sand",
+        "seed": "minecraft:nether_wart",
+        "block": "minecraft:nether_wart",
+        "produce": "minecraft:nether_wart",
+        "mature": 3,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": false
+      },
+      {
+        "soil": "minecraft:farmland",
+        "seed": "ubesdelight:garlic",
+        "block": "ubesdelight:garlic_crop",
+        "produce": "ubesdelight:garlic",
+        "mature": 7,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": true
+      }
+    ],
+    "armor": [
+      {
+        "slot": "head",
+        "item": "immersive_armors:bone_helmet",
+        "crafted": true
+      },
+      {
+        "slot": "chest",
+        "item": "advancednetherite:netherite_diamond_chestplate",
+        "crafted": false
+      },
+      {
+        "slot": "legs",
+        "item": "dragonloot:dragon_leggings",
+        "crafted": false
+      },
+      {
+        "slot": "feet",
+        "item": "minecraft:iron_boots",
+        "crafted": false
+      }
+    ],
+    "display": true,
+    "superflat": true
+  },
+  "targets": {
+    "durability-tooltip": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The diamond pickaxe carried 913 damage according to the server and inventory. Hovering it showed Durability 648 / 1561 with a colored remainder. The client sampled both the event handler and style formatter.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/supermartijn642/durabilitytooltip/DurabilityTooltipClient.onItemTooltip",
+        "com/supermartijn642/durabilitytooltip/TooltipStyle.appendTooltip"
+      ]
+    },
+    "appleskin": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The bread stack of three showed food and saturation icons in the inventory tooltip. The client sampled the overlay drawing the food tooltip and the yellow saturation indicators at the hunger bar.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "squeek/appleskin/client/TooltipOverlayHandler$FoodOverlay.extractImage",
+        "squeek/appleskin/client/HUDOverlayHandler.drawSaturationOverlay"
+      ]
+    },
+    "shulkerboxtooltip": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The unmodified tooltip reported two stacks. Holding Shift expanded a box with seven lapis and three apples, matching the two stack counts verified by the server. Hovering left the contents intact.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/misterpemodder/shulkerboxtooltip/impl/provider/ShulkerBoxPreviewProvider.addTooltip",
+        "com/misterpemodder/shulkerboxtooltip/impl/provider/InventoryAwarePreviewProvider.getInventory"
+      ]
+    },
+    "held-item-info": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Selecting the shulker box displayed Lapis Lazuli x 7 and Apple x 3 above the hotbar. Switching to the book replaced that list with Unbreaking II. The server confirmed both selections and the components.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/a5b84/helditeminfo/ContainerContentAppender.appendContainerContent",
+        "io/github/a5b84/helditeminfo/Appenders.appendEnchantments"
+      ]
+    },
+    "legendary-tooltips": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The book and egg both received ornate gold tooltip frames. The pickaxe tooltip used a different border and a rendered tool model beside its title.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/legendarytooltips/tooltip/TooltipDecor.drawBorder",
+        "com/anthonyhilyard/legendarytooltips/tooltip/ItemModelComponent.extractImage"
+      ]
+    },
+    "enchantment-descriptions": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The server confirmed a book with stored Unbreaking II. Its tooltip displayed the added explanation 'The tool loses durability slower.' with and without Shift. Description lookup and insertion both ran.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/darkhax/enchdesc/common/impl/EnchantmentDescriptionsMod.getDescription",
+        "net/darkhax/enchdesc/common/impl/EnchantmentDescriptionsMod.insertDescriptions"
+      ]
+    },
+    "item-borders": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "After filling the hotbar the enchanted book had a cyan slot border and the dragon egg had a magenta one. Adjacent ordinary items had neither. The same colors appeared in the inventory with the cursor elsewhere.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/itemborders/ItemBorders.renderBorder",
+        "com/anthonyhilyard/itemborders/config/ItemBordersConfig.getBorderColorForItem"
+      ]
+    },
+    "prism-lib": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Item Borders used the library's item color lookup during the live inventory checks. The enchanted book and dragon egg rendered with separate cyan and magenta outlines matching their name colors. Ordinary bread and the box stayed uncolored.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/prism/item/ItemColors.getColorForItem",
+        "com/anthonyhilyard/itemborders/config/ItemBordersConfig.getBorderColorForItem"
+      ]
+    },
+    "iceberg": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The client gathered tooltip components and rendered a detailed item model for the pickaxe in a decorated tooltip. The server initializer ran and both registry comparisons agreed. The tool and title were visible beside the custom durability line.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/iceberg/util/Tooltips.gatherTooltipComponents",
+        "com/anthonyhilyard/iceberg/renderer/CustomItemRenderer.renderDetailModelIntoGUI"
+      ]
+    },
+    "status-effect-bars": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Speed II decreased from 2,392 to 2,306 ticks. The cyan bar beneath the effect icon shortened across the pickaxe, bread and egg tooltip captures. Its renderer ran and both bar and icon disappeared after clearing the effect.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/a5b84/statuseffectbars/StatusEffectBarRenderer.render"
+      ]
+    },
+    "statuseffecttimer": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The active HUD showed II above 1m for Speed II at 2,306 ticks. The same corner was clear before application and after clearing. The timer overlay was sampled during gameplay.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "se/icus/mag/statuseffecttimer/StatusEffectTimerRenderer.drawStatusEffectOverlay"
+      ]
+    },
+    "inventoryhudplus": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The client called the overlay and key binding handlers. Its update information failed to parse on joining. A persistent inventory panel needs an independent visual check.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "dlovin/inventoryhud/gui/overlays/InventoryOverlay.render",
+        "dlovin/inventoryhud/fabric/keybinds/FabricKeyEvents.keyBindsEvents"
+      ]
+    },
+    "tool-stats": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Destroy speed and tooltip code ran, but the pickaxe screenshots only show combat stats and remaining durability. The mining speed or enchantability lines still need a distinct check.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/darkhax/toolstats/common/ToolStatsCommon.displayTooltipInfo",
+        "net/darkhax/toolstats/common/ToolStatsCommon.getDestroySpeed"
+      ]
+    },
+    "prickle": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Both initializers completed. The update check returned 503 on both sides and there was no configuration edit or readback.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The client loaded its classes and ran the declared entrypoint. This pack did not open and change a configuration screen.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "supermartijn642s-config-lib": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Both sides initialized and the durability tooltip was visible. Changing and reloading a setting still needs a test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The survival crafting grid converted a cabbage crate to nine cabbage. The player took all nine and also used cooked rice from this mod in a second mod's meal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ubes-delight": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Crafting produced a cooked rice half leaf feast and eight ube cookies. Two bone meal applications grew garlic to age seven. The flowering plant survived reopening, yielded two garlic and reset to zero.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "Empty-hand use reset both nether wart and garlic to zero while random ticks were disabled. The server and client confirmed pickups of one wart and two garlic. The profile includes completeHarvest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.completeHarvest"
+      ]
+    },
+    "universal-bone-meal": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "In survival with random ticks off, three uses took the stack from 16 to 13 and brought nether wart from age zero to three. The client processed the growth particle packet and the server confirmed maturity before harvest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/universalbonemeal/common/handler/UseBoneMealHandler.onUseBoneMeal",
+        "fuzs/universalbonemeal/common/network/ClientboundGrowthParticlesMessage$1.accept"
+      ]
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The library dispatched cancellable interaction events and the harvest listener ran in the same profile. The player's empty-hand inputs replanted both ripe crops and produced collectible drops.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ]
+    },
+    "immersive-armors": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The player crafted a bone helmet from five bones, took it and equipped that exact output from slot 18. Armor increased from zero to one, the helmet appeared on the avatar and remained equipped on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "immersive_armors/client/OverlayRenderer.renderOverlay"
+      ]
+    },
+    "advanced-netherite": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The Netherite-Diamond Chestplate showed nine armor points and 752 durability. Equipping it raised the player’s armor from one to ten. The same chestplate was rendered and equipped after reconnect.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/autovw/advancednetherite/common/item/AdvancedArmorItem.appendHoverText"
+      ]
+    },
+    "dragonloot": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The Dragon Scale Leggings tooltip showed nine armor points. Equipping them raised server armor from 10 to 19. The avatar wore the leggings again on reload with all four slots occupied and total armor of 21.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The event factory and network payload handler ran during farming. The client tested the fertilizer target and processed the custom growth particle packet while the server applied growth and charged for every use.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory.invokeFast",
+        "fuzs/puzzleslib/fabric/impl/core/context/PayloadTypesContextFabricImpl.lambda$register$0",
+        "fuzs/universalbonemeal/common/network/ClientboundGrowthParticlesMessage$1.accept"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "During the reloads the client loaded configuration, looked up values and built config entries for the port's settings. The dependent fertilizer and armor systems ran with those settings across the survival session.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/config/ForgeConfigApiPortConfig.loadFrom",
+        "fuzs/forgeconfigapiport/fabric/impl/config/ForgeConfigApiPortConfig.getConfigValue",
+        "fuzs/forgeconfigapiport/fabric/impl/config/ModConfigValues.buildConfigEntry"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-221-outfitter/outfitter.json",
+      "observation": "The client processed registry synchronization, rebuilt the state ID map and rejoined twice during the armor and crop tests. Both sides agreed on 40,775 block states, 2,073 items, 1,462 blocks and 163 entity types.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/registry/sync/trackers/StateIdTracker.recalcStateMap",
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ]
+    }
+  }
+}

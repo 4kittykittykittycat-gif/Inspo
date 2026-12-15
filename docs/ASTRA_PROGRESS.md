@@ -1139,6 +1139,12 @@ Local-231 added five unique verified targets on site 56. The digest audit now gi
 
 Two failed packs illustrate the remaining risk. Local-221 Apiary got the correct trade result back on reload but queried the merchant while the server was still reporting a missing chunk. Local-222 Study recovered all ten armor points after nine crafting trials but left a dedicated initialization callback unplaced. Neither attempt earned credit.
 
+## Outfitter on beta 18
+
+The 27-target local-221 Outfitter run verified 22 targets after two separate saves. Five remain partial. The update request for Inventory HUD failed again, Prickle received two 503 responses, Tool Stats lacked a distinctive tooltip, and two configuration libraries still need a settings round trip. The review covers four crafts, restored armor of 21, five held items, effect bars and timer, the shulker preview, the enchanted book, and two crop cycles. Three applications matured nether wart. Garlic stayed at age seven across the second reload with random ticks disabled. The harvest returned two garlic.
+
+With Field, Tank and Emporium, site 56 now has 48 verified, eight partial and 447 to go. Every verdict refers to a complete review on the same distribution.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
