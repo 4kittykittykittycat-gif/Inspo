@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {selectionBoxes,aimAngles,aimAtShape,selectInput,aim,aligned,waitForClient} from "./workbench.mjs";
+import {selectionBoxes,aimAngles,aimAtShape,selectInput,aim,aligned,waitForClient,prepareWorkbench} from "./workbench.mjs";
 
 test("waiting for generated pen floors keeps the client block assertion and a finite deadline",async()=>{
     for (const timeout of [undefined,60000]) {
@@ -17,6 +17,27 @@ test("waiting for generated pen floors keeps the client block assertion and a fi
 });
 
 const at=[6,220,73], eye=[6.5,221.62,72.5];
+
+test("a workbench needs rendered floor sections on both sides of chunk boundaries",async()=>{
+    const commands=[];
+    const driver={ev:async s=>s.includes("Math.floor") ? [15,-1] : true,
+        chat:async s=>commands.push(s),ask:async()=>true,sleep:async()=>{},click:async()=>{},worldMs:900000,
+        waitEv:async(s,ms,what)=>{
+            if (what!=="workbench floor meshes") return;
+            assert.equal(ms,120000);
+            assert.match(s,/^\[\[15,219,-2\],\[15,219,-1\],\[15,219,0\],\[16,219,0\]\]\.every/);
+            assert.match(s,/hasRenderableLayers/);
+            throw Error("missing mesh");
+        }};
+    const report={};
+    await assert.rejects(prepareWorkbench(driver,report),/missing mesh/);
+    assert.ok(!commands.some(s=>s.startsWith("/setblock")));
+    assert.equal(report.floorReady,undefined);
+    driver.waitEv=async()=>{};
+    const station=await prepareWorkbench(driver,report);
+    assert.deepEqual(station.station,[15,220,-2]);
+    assert.equal(report.floorReady.floor.length,4);
+});
 const steps=[[.5,.21,.25],[.5,.72,.78]];
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} differs from ${b}`);
 

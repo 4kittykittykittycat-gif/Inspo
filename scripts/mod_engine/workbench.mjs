@@ -9,6 +9,13 @@ export async function prepareWorkbench(driver,report) {
     const {chat,ask,waitEv} = driver;
     await preparePlatform(driver,report);
     const [x,y,z] = report.platform;
+    // The client may know all the floor block IDs while the renderer
+    // still has no geometry. Check the work area before any recipe input.
+    const floor=[[x,y-1,z-1],[x,y-1,z],[x,y-1,z+1],[x+1,y-1,z+1]];
+    const start=Date.now();
+    await waitEv(`${JSON.stringify(floor)}.every(p=>(${placementProbe})(...p).layers)`,
+        Math.min(driver.worldMs,120000),"workbench floor meshes");
+    report.floorReady={floor,ms:Date.now()-start};
     report.station = [x,y,z-1];
     const at = report.station.join(" ");
     await chat("/setblock " + at + " minecraft:crafting_table");

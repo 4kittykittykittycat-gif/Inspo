@@ -1043,6 +1043,14 @@ Local-202 Seabed reproduced the underwater ruin with a counterclockwise quarter 
 
 The audit after the two runs covered 39 distinct attempted targets on the identical distribution. It records **22 verified and five partial**, 473 short of the goal. The profiler can now index sampled methods by live module in each phase. It uses existing class definitions and does not resolve a class by sampling it. A merged name match is a lead for review. Repeated names and unassigned frames count only in the original profile. Neither the index nor the runtime probe changes acceptance.
 
+## Pasture on site 53
+
+[Pasture](../scripts/mod_engine/reviews/pasture-local-203.json) took 1,164.8 seconds in a three-browser run. All nine targets passed. With two overlapping dependencies the combined count is **29 verified and five partial** on site 53, 466 short of the goal. The three disconnects exercised the covered slab, loaded barrel and livestock. The ten tagged animals included two separately registered capybaras. They all retained their UUIDs. Snapshots showed the two capybaras and a squirrel changing position with independent server checks. The sit vehicle appeared and disappeared around a real mount and dismount.
+
+Biolith's MultiNoiseBiomeSource failed against the port's modified method bodies. After the fallback to original bodies, both loaders reported the two resolver handlers, the entry injection and three accessors merged. No unresolved or dropped Mixins remained. This flat-world test does not establish that Biolith changes natural terrain. The client and server agreed on all 51,552 states and 236 entity types.
+
+Local-204 Apiary failed on the pen floor during heavy server lag. Future workbench cases wait for the rendered floor across the four sides of the work area, including adjacent chunk sections, before placing anything. The wait has its own deadline and leaves the placement and interaction checks intact. The failed attempt earns no credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
