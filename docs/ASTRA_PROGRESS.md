@@ -1335,6 +1335,15 @@ The plain jump in `local-254-movement` showed only three samples because the obs
 
 The new first-join test checks equipment slots on both sides, food consumption and exact inventory after a restart. An optional merchant check requires the same live villager to keep a server-confirmed custom name across a completed trade and reload. Both have independent evidence checks. Terminal waits now use separate limits for boot and shell commands and keep the last readable display on error. These driver changes add no compatibility credit on their own and do not affect NEON's runtime files.
 
+## December 15 — Beta 24 trading and orb persistence
+
+The same beta 24 site now has 17 verified, two partial and 478 still required. The nine reviews for `local-258-settlement` and four for `local-253-experience` added ten unique passes. Both packets passed digest validation and had zero missing action checks. No verdict from a different distribution contributes.
+
+- The first survival inventory held a sword, nine bread, leather boots and a shield. Eating raised food from 10 to 15. The second join showed eight bread and the same gear. The only test grant before this check was a stick.
+- The oceanographer Colton kept his UUID and assigned name. A reroll made fish food available. The trading post took four emeralds and gave one fish food. On the next join the offer had one use, the merchant had two XP and the result was still in the inventory. The post used an empty payment slot.
+- A two-point orb and a three-point orb became a single five-point entity. It kept its UUID over a save, disappeared on pickup and gave the player exactly five XP. The pickup overlay displayed a green orb with “5x Experience Orb”. The sampled configuration holder is the one the renderer reads.
+- `local-253-computer` failed at a blank terminal after the computer had been crafted and placed. No terminal credit. The server bridge and Java waits are under separate investigation.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
