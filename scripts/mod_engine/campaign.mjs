@@ -1,6 +1,6 @@
 // One row per locked target. A complete reviewed run is the unit of evidence.
 // No stage can be filled in using another run's partial results.
-import {assessBatch} from "./compatibility.mjs";
+import {assessBatch,assessmentSession} from "./compatibility.mjs";
 import {evidencePath,siteSnapshot} from "./evidence.mjs";
 import {attemptsForSite,includeAttempts,readAttempt} from "./attempts.mjs";
 import {readFileSync,readdirSync,writeFileSync} from "node:fs";
@@ -109,12 +109,7 @@ export function reviewSelection(requested,reports) {
     });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const {values:args} = parseArgs({options:{
-        ...Object.fromEntries(["plans","reviews","out","live","build","site"].map(k=>[k,{type:"string"}])),
-        "verify-evidence":{type:"boolean"},attempts:{type:"boolean"},
-        "check-pack":{type:"string",multiple:true},"reports-dir":{type:"string"}
-    }});
+function runCampaign(args,assess) {
     if (!args.out || !args.plans || (!!args.live !== !!args.build))
         throw Error("Supply --plans and --out. For a single-target sweep also supply --live and --build.");
     const {plans,live,build} = args;
@@ -141,7 +136,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         inputs.push({plans,build:review.build,reviews:review,"verify-evidence":!!site || args["verify-evidence"]});
         runs.push({source,site:review.site});
     }
-    const [planning,...reports] = assessBatch(inputs,sites);
+    const [planning,...reports] = assess(inputs,sites);
     const summary = summarize(planning,runs.map((run,i)=>({...run,report:reports[i]})));
     if (site) {
         summary.scope={site,otherReviews:records.length-selected.length,recheckedReviews:selected.length};
@@ -175,4 +170,33 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     writeFileSync(args.out,JSON.stringify(summary,null,2)+"\n");
     console.log(summary.summary);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    const {values:args} = parseArgs({options:{
+        ...Object.fromEntries(["plans","reviews","out","live","build","site"].map(k=>[k,{type:"string"}])),
+        "verify-evidence":{type:"boolean"},attempts:{type:"boolean"},
+        session:{type:"boolean"},"check-pack":{type:"string",multiple:true},"reports-dir":{type:"string"}
+    }});
+    if (!args.session) runCampaign(args,assessBatch);
+    else {
+        if (!args.site || !args.plans || !args.out || args.live || args.build || args["check-pack"])
+            throw Error("Use --session with --site, --plans and --out. Supply pack names on stdin.");
+        const {createInterface}=await import("node:readline");
+        const lock=new URL("corpus-26.3.lock.json",import.meta.url);
+        const original=readFileSync(lock);
+        const assess=assessmentSession();
+        const lines=createInterface({input:process.stdin,crlfDelay:Infinity});
+        for await (const line of lines) {
+            const requested=JSON.parse(line);
+            if (!Array.isArray(requested) || requested.some(v=>typeof v!=="string"))
+                throw Error("Expected a JSON array of build names");
+            if (!readFileSync(lock).equals(original)) throw Error("Corpus changed. Restart the audit.");
+            const start=performance.now(),cpu=process.cpuUsage();
+            runCampaign({...args,"check-pack":requested},assess);
+            const used=process.cpuUsage(cpu);
+            console.log("Audit completed in",Math.round(performance.now()-start),"ms using",
+                Math.round((used.user+used.system)/1000),"ms of CPU time");
+        }
+    }
 }

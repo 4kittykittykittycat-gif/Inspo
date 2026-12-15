@@ -125,6 +125,15 @@ node scripts/mod_engine/campaign.mjs --plans build/plan-check/corpus-report.json
   --reports-dir build --out build/gameplay-report.json
 ```
 
+For repeated reviews of a running batch, use one foreground process. Enter a JSON array of completed build names for each audit. Send EOF to finish.
+
+```sh
+node scripts/mod_engine/campaign.mjs --session --plans build/plan-check/corpus-report.json \
+  --site build/site --reports-dir build --out build/gameplay-report.json
+```
+
+For example, the first line could be `["local-275-artisan"]` and the second `["local-276-outfitter"]`. Each line requests another complete campaign audit, including the newly requested raw pack checks. Every request rehashes the full site and the files in each selected review. Only the previous request’s sampled method counts can be reused, and only after the build, site, corpus and complete evidence manifest match. Logs, stage claims and verdicts are checked again. No cache is written to disk. Restart the process after changing the audit code or the corpus. A failed request ends the session. Only use the report after the matching completion message.
+
 Each requested build needs a successful completion record, the original packet with only the target decisions added and a fully audited review for every scheduled target. Include partial decisions where appropriate. A wrong distribution, missing target or changed source fails before writing the reports. The optional `--reports-dir` writes the same `compatibility-BUILD.json` files as individual audits in an existing directory. Add `--attempts` to include all completed attempts too. The process reuses checked hashes in memory for this invocation only.
 
 Use a current plan and a complete staged tree. The optional `--attempts` switch includes completed `build/pack-*/batch-result.json` bundles for that distribution. It rechecks the original packet, report, log, test identities, hashes, profiles and images against the local files. It also rescans logs for failures detected by newer checks. A mismatched local artifact stops the report. An incomplete run with no marker is left alone.

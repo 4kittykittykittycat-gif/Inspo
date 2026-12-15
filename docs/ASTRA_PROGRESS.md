@@ -1761,6 +1761,12 @@ The exploration run in local-282 brings distribution 419a492e to 18 verified fro
 
 The normal-world comparison in local-283-spawncontrol consumed both spawn eggs and name tags. The pig came back on reload. The slime then knocked the player from (23, 220, 78) to (25, 220, 81). The worker kept reporting the player's new chunk (1, 5) while the harness waited for (1, 4). This attempt cannot establish persistence. Protected trials now place the first four pens, walls included, inside the starting chunk. The test covers all 1,024 combinations of X and Z from -16 to 15. Arrival, survival, full ticking, UUID, saved name, mesh, aim, resistance removal and both sides' observations are still required. The 22 targeted tests and the 527-test suite passed.
 
+## Repeated raw audits and Beta 31 kitchen
+
+A foreground `campaign.mjs --session` request hashes every staged and evidence file again. It reuses in-memory method counts only when the full file manifest and distribution match. The report, warnings, claims, phase eligibility and requested raw bundles are checked on each request. No verdicts are cached. The first Beta 30 audit took 82.1 s and 37.2 CPU seconds. Two repeats took 11.3 and 15.9 s, using 5.3 and 6.4 CPU seconds. Both the 99-verified campaign and local-281-joinery report matched the independent one-shot outputs byte for byte. Negative checks cover changed samples, metadata, labels, logs, claims and staged bytes. A five-way canvas benchmark gave no consistent speed improvement, so capture is unchanged.
+
+Beta 31 distribution 419a492e now has 32 verified from 35 reviewed. Local-280-kitchen sampled all 66 requested methods. The burger raised food from 10 to 18 and saturation from zero to 12.8. The chef traded nine ropes for an emerald. The offer use, seven amethyst shards and three prismarine crystals survived a shared reload. The distant cabinet retained three lapis. Five cable models and a separate hopper model reported particle references. The two Friends and Foes targets remain partial pending broader creature and hut evidence.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

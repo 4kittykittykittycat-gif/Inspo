@@ -62,7 +62,7 @@ export function siteSnapshot(root,sites) {
     return sites.get(root);
 }
 
-export function auditFiles(review,sites=new Map()) {
+export function auditFiles(review,sites=new Map(),counted) {
     const reports = new Map();
     if (!review.files || !Object.keys(review.files).length) throw Error("Missing evidence manifest");
     let cached,checked;
@@ -82,7 +82,10 @@ export function auditFiles(review,sites=new Map()) {
         const json = path.endsWith(".json"), trace = path.endsWith(".cpuprofile");
         // Parse only bytes whose hash was just checked. The same staged
         // engine can appear in dozens of reviews in this synchronous batch.
-        const data = json || trace ? readFileSync(path) : null;
+        // A previously counted trace still needs its full SHA-256 check,
+        // but identical bytes need no second in-memory copy or JSON tree.
+        const stream=trace && counted?.has(path.replace(/-part-\d+\.cpuprofile$/, ".cpuprofile"));
+        const data = json || trace && !stream ? readFileSync(path) : null;
         const actual = data ? createHash("sha256").update(data).digest("hex")
             : cached?.get(path) ?? hashFile(path,buffer);
         if (actual !== digest) throw Error("Evidence changed " + path);
@@ -94,7 +97,7 @@ export function auditFiles(review,sites=new Map()) {
             if (review.check && record.check && !isDeepStrictEqual(review.check,record.check))
                 throw Error("Check settings changed " + path);
             reports.set(path,record);
-        } else if (trace) reports.set(path,data);
+        } else if (trace && !stream) reports.set(path,data);
     }
     return reports;
 }

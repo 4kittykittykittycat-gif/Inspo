@@ -1,4 +1,6 @@
 import {test} from "node:test";
+import {assessBatch,assessmentSession} from "./compatibility.mjs";
+import {distribution} from "./evidence.mjs";
 import assert from "node:assert/strict";
 import {mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync} from "node:fs";
 import {createHash} from "node:crypto";
@@ -168,6 +170,59 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     const joinTree={...profile,nodes:[{...profile.nodes[0],children:[2]},{id:2,callFrame:{functionName:"jvm__2"}}]};
     attach(raw,joinTree);
     assert.equal(audit().summary.verified,1);
+    // Reusing derived counts is safe only while all original inputs match.
+    // Re-score the claims, reread warnings and verify the full site each time.
+    const cwd=process.cwd();
+    try {
+        process.chdir(dir);
+        const root="build/session";
+        mkdirSync(root+"/wasm-gc",{recursive:true});
+        const bridge=root+"/minecraft-web-jvm-translator.js";
+        writeFileSync(bridge,"first");
+        writeFileSync(root+"/wasm-gc/classes263m.wasm","fixture");
+        const hashes=new Map(),site=distribution(root,hashes);
+        const reviews=structuredClone(review);
+        reviews.site=site;
+        Object.assign(reviews.files,Object.fromEntries(hashes));
+        const input={plans,build:"test",reviews,"verify-evidence":true};
+        const session=assessmentSession();
+        const check=()=>session([input])[0];
+        const baseline=assessBatch([input])[0];
+        assert.deepEqual(check(),baseline);
+        assert.deepEqual(check(),baseline);
+        const requested=reviews.targets[slug].methods;
+        requested.push("example/Helper.reset");
+        assert.throws(check,/Method absent/);
+        requested.pop();
+        writeFileSync("build/pack.log",loss);
+        assert.throws(check,/Unclean run/);
+        writeFileSync("build/pack.log","");
+        writeFileSync(bridge,"other");
+        assert.throws(check,/Staged distribution changed/);
+        writeFileSync(bridge,"first");
+        const swap=(file,value)=> {
+            const data=JSON.stringify(value);
+            writeFileSync(file,data);
+            reviews.files[file]=createHash("sha256").update(data).digest("hex");
+        };
+        writeFileSync(raw,JSON.stringify({...joinTree,samples:[2]}));
+        assert.throws(check,/Evidence changed.*cpuprofile/);
+        // A sample in reset still includes its caller apply. Reverse the
+        // call edge to move apply off the sampled stack completely.
+        swap(raw,{...joinTree,samples:[2]});
+        assert.deepEqual(check(),baseline);
+        swap(raw,{samples:[2],nodes:[profile.nodes[0],{...joinTree.nodes[1],children:[1]}]});
+        assert.throws(check,/Method absent/);
+        swap(raw,joinTree);
+        const names="build/pack-join-methods.json",original=JSON.parse(readFileSync(names));
+        swap(names,{...original,jvm__1:"example/Helper.other"});
+        assert.throws(check,/Method absent/);
+        swap(names,original);
+        swap(path,{...profiled,joinProfile:{...profiled.joinProfile,samples:2}});
+        assert.throws(check,/Profile metadata changed/);
+        swap(path,profiled);
+        assert.deepEqual(check(),baseline);
+    } finally { process.chdir(cwd); }
     claim.serverMethods = ["example/Loader.reload"];
     assert.throws(audit,/Missing server profile/);
     const both = {...profiled,check:{...profiled.check,profileServer:true},serverProfile:{samples:1,translatedMethods:1}};

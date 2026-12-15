@@ -35,7 +35,20 @@ export function assessBatch(inputs,sites = new Map()) {
     return inputs.map(args=>assess(args,sites));
 }
 
-function assess(args,sites) {
+// Keep only the previous batch's derived method counts in this process.
+// A new request always gets a fresh site snapshot and rehashes all evidence.
+// The caller cannot supply counts, and verdicts and log checks are never saved.
+export function assessmentSession() {
+    let previous=new Map();
+    return (inputs,sites=new Map())=>{
+        const next=new Map();
+        const results=inputs.map(args=>assess(args,sites,{previous,next}));
+        previous=next;
+        return results;
+    };
+}
+
+function assess(args,sites,session) {
     if (args["verify-evidence"] && !args.reviews) throw Error("--verify-evidence requires --reviews");
     if ((args.live || args.reviews) && !args.build)
         throw Error("Supply --build for live runs or reviews");
@@ -98,7 +111,8 @@ function assess(args,sites) {
     }
     // A review is a human decision. These checks only validate provenance and
     // reject claims which conflict with the corresponding live run.
-    const profiles = new Map(), failures = new Map();
+    let profiles = new Map();
+    const failures = new Map();
     function auditReview(reports,review,row,manifest) {
         const run = reports.get(review.evidence);
         const slug = row.slug;
@@ -185,7 +199,16 @@ function assess(args,sites) {
         const reviews = typeof args.reviews==="string" ? read(args.reviews) : args.reviews;
         if (reviews.build !== args.build || reviews.corpus !== corpus)
             throw Error("Review build or corpus mismatch");
-        const reports = args["verify-evidence"] ? auditFiles(reviews,sites) : null;
+        // Bind counts to every trace, method map, split-part report, build
+        // and site. Only use them after rehashing this entire manifest.
+        const key=session && args["verify-evidence"] && reviews.site &&
+            JSON.stringify([corpus,reviews.build,reviews.site,reviews.files]);
+        const previous=key && session.previous.get(key);
+        const reports=args["verify-evidence"] ? auditFiles(reviews,sites,previous || undefined) : null;
+        if (key) {
+            profiles=new Map(previous);
+            session.next.set(key,profiles);
+        }
         for (const [slug, review] of Object.entries(reviews.targets)) {
             const row = rows.get(slug);
             if (!row || !review.evidence?.trim() || !review.observation?.trim())
