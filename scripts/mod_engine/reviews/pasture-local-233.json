@@ -1,0 +1,338 @@
+{
+  "build": "local-233-pasture",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-57",
+    "files": 5146,
+    "sha256": "a77c9d8e96b5c75d1d55025b0c064d34f2b948afeef9ded019804ad8166d2736"
+  },
+  "files": {
+    "build/site-astra-57/minecraft-web-jvm-translator.js": "838e0d2c82f3a001c034be1b9eee5f872dbd22fdba0e750f006f030b5578218c",
+    "build/site-astra-57/wasm-gc/classes263m.wasm": "22f5774d25926044825a1e4868467aff685b6cee85cfa9139365c57e5074c33a",
+    "build/pack-local-233-pasture/pasture-animal-1-named.jpg": "5410bf5696a8a7e9ed8155233c72b41df8360102d4d3a8a8c267494568576bdb",
+    "build/pack-local-233-pasture/pasture-animal-1-restored.jpg": "2e58163ef8c52b10a4397ca9f84dc573b5a1a7ec9dd5a3356aedbff28a73237a",
+    "build/pack-local-233-pasture/pasture-animal-1.jpg": "1cd4f30a76f44e1adfb7faed0aa03cbe9ef5c777765cc8129ef990137a761fda",
+    "build/pack-local-233-pasture/pasture-animal-10-named.jpg": "ba27d64c2de26d23a9b586daf04886e1f56a72ed30bb96f8a4e0ad592212f6a8",
+    "build/pack-local-233-pasture/pasture-animal-10-restored.jpg": "2d38f5c29a423bf0c8dbc3a67a8b1667ec7c8f97434f74eebda25c80a6e079fe",
+    "build/pack-local-233-pasture/pasture-animal-10.jpg": "b3b8657906cf82c3b1392786bc4378df7dff3b6a4d4c0b81447924846471cdc1",
+    "build/pack-local-233-pasture/pasture-animal-2-named.jpg": "506059250fff01df939fc581330a580b13f277762e6688eb6e2dcd544fa32b04",
+    "build/pack-local-233-pasture/pasture-animal-2-restored.jpg": "154797d2d79ab10eea6e94e29ae766ddcf0f67dfb187116a531566657970fe16",
+    "build/pack-local-233-pasture/pasture-animal-2.jpg": "dcdd16014b97e4e89d40ea2659b98c709154e85ad204df9e7c93340627029a47",
+    "build/pack-local-233-pasture/pasture-animal-3-named.jpg": "a82fed32f1ab8e2f20eed23356b90ea4d1e0c588e45465003ad6d8fb21ba802a",
+    "build/pack-local-233-pasture/pasture-animal-3-restored.jpg": "45f8502dc156563032b7bede43c32166d947f188f8f67c0251d89374e29cf96c",
+    "build/pack-local-233-pasture/pasture-animal-3.jpg": "f01cc48e00478a29db161833999a8be9de520395ecc543a3ab0d6a5e3d26eea3",
+    "build/pack-local-233-pasture/pasture-animal-4-moved.jpg": "ad2b56c89f5cf8030a5f264a82dd6817d1ec8f34e663318427d3e8b5f625064b",
+    "build/pack-local-233-pasture/pasture-animal-4-named.jpg": "368edd48edfe656490a212759779fd9958dcda6c1e5d73efec25663d231be17a",
+    "build/pack-local-233-pasture/pasture-animal-4-restored.jpg": "9a36359065cbcfe84989774d8d3ccf2084b789eecf13f881ee746ac8b6a49b93",
+    "build/pack-local-233-pasture/pasture-animal-4.jpg": "f223e375f47b1b61c8fd12cafbb8e606c013a2aeb9fe0475a7607e9f05f06417",
+    "build/pack-local-233-pasture/pasture-animal-5-named.jpg": "43134c6d02fe5c5f14782ef1d6ac5b44387d2261d2fad5226767536a8f767f46",
+    "build/pack-local-233-pasture/pasture-animal-5-restored.jpg": "c122ac8f04a1a470b7b258dcc36b09937dba9367854eb628d3ea2a561bccb016",
+    "build/pack-local-233-pasture/pasture-animal-5.jpg": "006e284bccb34056e95f571f6f2e30e547bdc356d9f8d4267362a8524aa236c5",
+    "build/pack-local-233-pasture/pasture-animal-6-moved.jpg": "797d33ad6701227e4fd8c4c89e9179572f9443c6845f83982024292d72399f46",
+    "build/pack-local-233-pasture/pasture-animal-6-named.jpg": "294c2b12afa99e47bffff7fbb8e8c8fd17634f27a9b6b5e769d319da946af082",
+    "build/pack-local-233-pasture/pasture-animal-6-restored.jpg": "d38b74ae3986d6084ae135089ccca6ddb21f756d487877e0a38596d4d3f68041",
+    "build/pack-local-233-pasture/pasture-animal-6.jpg": "dfaeffad8da5b78a3db52098208d0205ef076fedbb9f2484ed74c45aea1b0596",
+    "build/pack-local-233-pasture/pasture-animal-7-named.jpg": "85f93f0f0e0d3da68511bb84e9b336b8637df75f184126af968b9ceac91df229",
+    "build/pack-local-233-pasture/pasture-animal-7-restored.jpg": "13cd0015236efee26a2fc38fb866a7e15e7cc1250444610ea51e8142372bd023",
+    "build/pack-local-233-pasture/pasture-animal-7.jpg": "962e81e6c63036cb3694fd82dd46d910c194347edb284e3831ff300bbdeba89b",
+    "build/pack-local-233-pasture/pasture-animal-8-moved.jpg": "8cfa1b7cc9c9befa6bfc605c3d222dc13131f90eeee77769df98278641598151",
+    "build/pack-local-233-pasture/pasture-animal-8-named.jpg": "17544617235a961b6d2f99591d8f13a5e65029224d12243c313b253377036151",
+    "build/pack-local-233-pasture/pasture-animal-8-restored.jpg": "c9d810f483b3ec092b08b2a60e69df591abcb3c0fa3ab1320f34767b8201551d",
+    "build/pack-local-233-pasture/pasture-animal-8.jpg": "b6ba00cb07d14d31fcf03f0c4fc6da865fff255ec54b95604af62581702de568",
+    "build/pack-local-233-pasture/pasture-animal-9-named.jpg": "fa5a42d55ee75f313c3bd989ffc0177e899d2d338ec06707956914f98a11cd49",
+    "build/pack-local-233-pasture/pasture-animal-9-restored.jpg": "d4693d828bf384f06635349a6a572f71b3d8f7fe3f417a1eacd27b9765822ddd",
+    "build/pack-local-233-pasture/pasture-animal-9.jpg": "6aaa2d9c77708e43e5f3e6b1f36e99f0867ca57ecda9f66b007dba058e6d3f6a",
+    "build/pack-local-233-pasture/pasture-create-methods.json": "f50e48c504701e9c941370e463fd1d712a25dd009e835afad627243f09bcef0c",
+    "build/pack-local-233-pasture/pasture-create.cpuprofile": "1243b83fc6a25ce4bca84c535133de1f527e6e1bdceb26e31a9763db13e83de4",
+    "build/pack-local-233-pasture/pasture-create.jpg": "2655db00b918dff80cde2739ff9c45c93cf2915aa6c28f71e89e127d36a099fe",
+    "build/pack-local-233-pasture/pasture-interactions-methods.json": "b894da167806ee4f313b7ecf0881b0ca114762f869eac92a1882c3bab093af15",
+    "build/pack-local-233-pasture/pasture-interactions.cpuprofile": "6ba9e5ddffc0f1559858aab416d48684bbed6305e90d68c9c9021c7951a8d901",
+    "build/pack-local-233-pasture/pasture-inventory.jpg": "1da4df3ae3d4ca53534717f2fbf31972bb1de09b031b3e33bd368999fa5c7d46",
+    "build/pack-local-233-pasture/pasture-join-methods.json": "4a2394ba194fff918a28444be6a74faf6a67ef089662676e8ba2f00f45118bdb",
+    "build/pack-local-233-pasture/pasture-join.cpuprofile": "c77861bc8cad93ff73d4bb8dcb23b22ba51bf60c8c2e07d05853c93390bdf3ed",
+    "build/pack-local-233-pasture/pasture-object-1-dismounted.jpg": "b3e329d8d8a7c16647237988149cf198046acabd9c09ac7efbf4e98c37621d67",
+    "build/pack-local-233-pasture/pasture-object-1-front.jpg": "0b0826640e106a4972a3560a0ac120db7e7d4ce03356e1772355020067bc60c9",
+    "build/pack-local-233-pasture/pasture-object-1-seated.jpg": "12f4ae4255d4bdbcaf7cc6448e35d87038edd4f22700ac0d50a9953429135a72",
+    "build/pack-local-233-pasture/pasture-object-2-before.jpg": "29ba9aca76bc9c8c7c58f45c85bb13f633b6044e0398d4dc89bfd4761b449d5e",
+    "build/pack-local-233-pasture/pasture-object-2-carried.jpg": "5fe6ff3b85532563d124168f1d89fc6c276ea664a3a4c7764ebb7c2911665b9d",
+    "build/pack-local-233-pasture/pasture-object-2-front.jpg": "5c9a9321919888ae450df85b6cce509b43d61e5b71b0098d8398a7f5423ed102",
+    "build/pack-local-233-pasture/pasture-object-2-placed.jpg": "f678fc475c31fa13b8fc669f6951bce559c430fad2c3d58df25b17cb4ccc036a",
+    "build/pack-local-233-pasture/pasture-object-2-restored.jpg": "022c7f04cc2be3595e5b9f36f7962b1985153bbba9b3359b6c3bb057f123594b",
+    "build/pack-local-233-pasture/pasture-pause.jpg": "0bb770dbefed83b9a0b5c905677253355d05b9fa5943a5f134af368e34701807",
+    "build/pack-local-233-pasture/pasture-reopened.jpg": "be1d08da891bcb89510a7bab90b08743958fe6e56a0811a581f830b986fff463",
+    "build/pack-local-233-pasture/pasture-saved.jpg": "17bc529593c3271e4f94f3fac502afde4cf97e3b25f5445aaed92081dc673f0f",
+    "build/pack-local-233-pasture/pasture-server-methods.json": "1bcd4a98b3038966ca925595f9ecf357ee7f0756e60b52f542b501844c132562",
+    "build/pack-local-233-pasture/pasture-server.cpuprofile": "98bd70fbfe4fd36dde5e9d2b77661817ce90e8870b42e312d9ab969c090fc160",
+    "build/pack-local-233-pasture/pasture-superflat.jpg": "f7f5eea0f8eb543c14f37c99ab4fa9aba3cd1bbb22c4af501170c36f96107215",
+    "build/pack-local-233-pasture/pasture-title.jpg": "c0a8b5ff93c84504bc1f599c76b1fca4a21c0598a26e18069c5c53bd7b6ea812",
+    "build/pack-local-233-pasture/pasture-use-1-changed.jpg": "db3122533b08035cfdd977352a47852d3fa539efff851c8e9eb4719c1d868d3e",
+    "build/pack-local-233-pasture/pasture-use-2-changed.jpg": "593aaa1e8ac4eb2f0b8cf3cbae5dedb48bf22ae974ce7cd7893a2c2a23fe21d8",
+    "build/pack-local-233-pasture/pasture-use-2-restored.jpg": "e773ddeb32ff45a32d377d416b2b5fdd8143bb241bee21f929c0d8d85d6734b0",
+    "build/pack-local-233-pasture/pasture-world-list.jpg": "37aab2a27d253966ae968c051b1d88b18f1f9b8eccc4b7ea253daaba70229732",
+    "build/pack-local-233-pasture/pasture-world.jpg": "412cb3c80af618fb59c63613fab179252f609f002c71cf3200cf608943a5a36c",
+    "build/pack-local-233-pasture/pasture.json": "9adbfcf05e4985c5a7f962c320aa680440a935ceb28b56b469d08db6db47afca",
+    "build/pack-local-233-pasture/pasture.log": "56ef1132cec900c2b9ddc26eca0a47d6e6eead403416161caf884d76844a5e10"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8320/?webgl&seed=8675309",
+    "build": "local-233-pasture",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileCreate": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "uses": [
+      {
+        "item": "minecraft:oak_slab",
+        "block": "minecraft:oak_slab",
+        "pitch": 60,
+        "consume": true,
+        "reload": false,
+        "predicate": "minecraft:oak_slab[type=bottom]"
+      },
+      {
+        "item": "minecraft:snow",
+        "block": "snowrealmagic:slab",
+        "pitch": 48,
+        "consume": true,
+        "reload": true,
+        "predicate": "snowrealmagic:slab"
+      }
+    ],
+    "handling": [
+      {
+        "block": "ecologics:azalea_slab",
+        "vehicle": "sit:entity_sit"
+      },
+      {
+        "block": "minecraft:barrel",
+        "item": "minecraft:amethyst_shard",
+        "count": 7
+      }
+    ],
+    "superflat": true,
+    "entities": [
+      {
+        "type": "minecraft:cow",
+        "egg": "minecraft:cow_spawn_egg"
+      },
+      {
+        "type": "naturalist:snake",
+        "egg": "naturalist:snake_spawn_egg"
+      },
+      {
+        "type": "naturalist:hedgehog",
+        "egg": "naturalist:hedgehog_spawn_egg"
+      },
+      {
+        "type": "naturalist:capybara",
+        "egg": "naturalist:capybara_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "naturalist:deer",
+        "egg": "naturalist:deer_spawn_egg"
+      },
+      {
+        "type": "promenade:capybara",
+        "egg": "promenade:capybara_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "promenade:duck",
+        "egg": "promenade:duck_spawn_egg"
+      },
+      {
+        "type": "ecologics:squirrel",
+        "egg": "ecologics:squirrel_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "ecologics:penguin",
+        "egg": "ecologics:penguin_spawn_egg"
+      },
+      {
+        "type": "ecologics:coconut_crab",
+        "egg": "ecologics:coconut_crab_spawn_egg"
+      }
+    ],
+    "waitTicking": true
+  },
+  "targets": {
+    "naturalist": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "I saw the snake, hedgehog, capybara and deer from their eggs with distinct models. Name tags and UUIDs survived reopening. The capybara moved in the pen on both sides, and its renderer and animation paths ran during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/crispytwig/naturalist/client/model/NaturalistEntityModel.setupAnim",
+        "com/crispytwig/naturalist/client/renderer/entity/NaturalistMobRenderer.extractRenderState",
+        "com/crispytwig/naturalist/world/entity/animal/snake/Snake.tick"
+      ]
+    },
+    "promenade": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "The Promenade capybara moved independently of the Naturalist capybara. It and the duck rendered, consumed eggs and tags and returned with the same UUIDs and labels. Biolith retried on original bodies. Both loaders show seven merged hooks on MultiNoiseBiomeSource and no unresolved Mixins.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fr/hugman/promenade/client/render/entity/model/capybara/CapybaraModel.setupAnim",
+        "fr/hugman/promenade/client/render/entity/DuckEntityRenderer.extractRenderState"
+      ]
+    },
+    "ecologics": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "The squirrel moved in the enclosure. The penguin and coconut crab used distinct models. All three accepted tags and came back alive with the same UUIDs and labels. The azalea slab also served as a seat.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "samebutdifferent/ecologics/entity/Squirrel.tick",
+        "samebutdifferent/ecologics/client/renderer/entity/CoconutCrabRenderer.extractRenderState",
+        "samebutdifferent/ecologics/client/renderer/entity/PenguinRenderer.extractRenderState"
+      ]
+    },
+    "bl4cks-sit": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "The azalea slab at -10,220,0 seated the player on sit:entity_sit at -9.5,220.5,0.5. The server confirmed the mount, the view dropped and dismount cleared the vehicle.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "bl4ckscor3/mod/sit/SitEntity.<init>"
+      ]
+    },
+    "carry-on": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "The loaded barrel appeared in the player's arms between pickup at -10,220,0 and placement at -10,220,-2. Slot zero retained seven amethyst shards after placement and after reload. The player inventory had none.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "tschipp/carryon/client/render/CarriedObjectRender.drawBlock",
+        "tschipp/carryon/common/carry/CarryOnData.getBlock"
+      ]
+    },
+    "snow-real-magic": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "A bottom oak slab took one snow layer through player use. The server confirmed snowrealmagic:slab and the client showed a white surface over the slab, including after disconnect and reopen.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "snownee/snow/Hooks.placeLayersOn",
+        "snownee/snow/client/model/SnowCoveredModel.emitQuads",
+        "snownee/snow/client/model/SRMQuadEmitter.emit"
+      ]
+    },
+    "kiwi": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "The server dispatched modules, refreshed configs and decoded data. The client received a Kiwi mod block entity update during play. SnowBlockEntity extends that base and the covered slab rendered again after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "snownee/kiwi/KiwiModules.fire",
+        "snownee/kiwi/config/KiwiConfigManager.refresh",
+        "snownee/kiwi/util/codec/ExtendedCodec.decode"
+      ],
+      "interactionMethods": [
+        "snownee/kiwi/block/entity/ModBlockEntity.onDataPacket"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "The server sent pending configs and Carry On processed its configuration lists. The client received synced configuration on the initial connection and subsequent joins. The configured carry interaction preserved the barrel's contents.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/network/configuration/SyncConfig.start"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-233-pasture/pasture.json",
+      "observation": "Registry sync applied mappings and recalculated state IDs on reconnect. Client and server agreed on 2,119 items, 1,629 blocks, 51,552 states and 236 entity types across the snow, carrying and livestock tests.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/registry/sync/trackers/StateIdTracker.recalcStateMap",
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ]
+    }
+  }
+}

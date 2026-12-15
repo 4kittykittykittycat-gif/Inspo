@@ -1171,6 +1171,12 @@ A menu slot tap queues both physical button edges in order after the game confir
 
 The time between the first inventory image and the fourth crafted stack was 102.9 seconds in local-221 Outfitter and 37.6 seconds in local-233. Ingredient reply waits accounted for 11.7 and 5.1 seconds of those times. These runs had different load and game versions. Local-233 then exposed a test collision during the shared save. A crop pickup occupied a vacated armor input slot. The armor total of 21 survived, but the empty-slot check failed, so the run has no verdict.
 
+## Amber and Pasture on beta 19
+
+Site 57 now has 11 distinct verified targets and one partial. Local-228 crafted, placed and removed BetterEnd amber and aeternium blocks. The Chorus Forest ruins matched all 26 sampled positions of the rotated ruins_3 template and the worker confirmed six. BCLib distance transforms, atmospheric fog and Fabric events ran. The original BetterEnd archive has 13 debug models with unresolved textures. Those warnings keep BetterEnd partial.
+
+Local-233 Pasture exercised seating, carrying a barrel containing seven shards, snow on a slab, and ten living animals, including two independent capybaras. Egg and tag counts, client renderers, ticking, movement of both capybaras and the squirrel, and post-reload identities checked out. All nine targets passed. The two checks of Fabric API count once. Biolith's retry against original bodies produced seven merged methods on MultiNoiseBiomeSource on both sides with no unresolved Mixins.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
