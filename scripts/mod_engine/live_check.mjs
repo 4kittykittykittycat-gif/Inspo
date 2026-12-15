@@ -701,7 +701,7 @@ try {
 				await waitLog(/ screen=TitleScreen overlay=- /,timeout,"reloaded title screen",mark);
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
-			const driver = {ev,chat,ask,query,sendCommands,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
+			const driver = {ev,chat,ask,query,sendCommands,waitReply:replies.waitReply,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:worldTimeout,scroll,wheel:wheel ? scroll : null,workbenchConversion};
 			const checks={
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),

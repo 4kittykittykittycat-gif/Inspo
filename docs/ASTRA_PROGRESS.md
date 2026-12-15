@@ -1392,6 +1392,10 @@ The player equipped the crafted bone helmet and three other pieces. Armor rose f
 
 The separate computer run started the server worker but the terminal stayed blank. Isolated task and Lua tests do not resolve that failure.
 
+## December 15 — Batch generated container reads
+
+A terrain run reached all four locations and timed out waiting for the generated crafter's block data. Its reply arrived after 37.8 seconds, beyond the 30-second limit. It remains unverified. The new reader sends the full data request and both slot counts together after confirming the block on both sides. This reduces three command submissions to one for this container. It still requires an intact data response for the exact coordinates within 30 seconds and separately audited slot replies. Other groups can include up to eight distinct slots per block. Tests cover misplaced, truncated, duplicated, late and missing replies. The live terrain replay is pending.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

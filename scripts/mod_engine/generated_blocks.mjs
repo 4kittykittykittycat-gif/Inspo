@@ -1,7 +1,7 @@
 import {travelLoaded} from "./visits.mjs";
 import {waitForClient} from "./workbench.mjs";
 import {blockData} from "./face_storage.mjs";
-import {FeatureFailure} from "./feature_checks.mjs";
+import {FeatureFailure,queryGroup,ServerReplyError} from "./feature_checks.mjs";
 import {reopenWorld} from "./storage.mjs";
 
 const id=value=>typeof value==="string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
@@ -48,6 +48,43 @@ export function readGeneratedBlocks(input) {
     return input;
 }
 
+// Query only a loaded, server-confirmed container. Get its full NBT and
+// each item count in one ordered burst. The full reply still has its own
+// 30 second ceiling. All condition replies go through the usual audit.
+export async function blockSlotSnapshot(driver,at,slots) {
+    if (!Array.isArray(at) || at.length!==3 || !at.every(Number.isSafeInteger) ||
+            !Array.isArray(slots) || slots.length<1 || slots.length>8 ||
+            !slots.every(s=>Number.isInteger(s?.slot) && s.slot>=0 && s.slot<=53 && id(s.item)) ||
+            new Set(slots.map(s=>s.slot)).size!==slots.length)
+        throw Error("Invalid block snapshot");
+    const {sendCommands,log,waitLog,waitReply}=driver;
+    const start=Date.now(),mark=log.length,where=at.join(" ");
+    const conditions=slots.map(s=>"items block "+where+" container."+s.slot+" "+s.item);
+    const reply=/\[CHAT\] .*has the following block data: /;
+    const header="[CHAT] "+at.join(", ")+" has the following block data: ";
+    let data;
+    const send=async commands=>{
+        await sendCommands(["/data get block "+where,...commands]);
+        const index=await waitLog(reply,30000,"block entity data at "+where,mark);
+        const line=log[index];
+        if (!Number.isInteger(index)||index<mark||!line?.includes(header)||
+                log.slice(mark,index).some(s=>/\[CHAT\] Test (?:failed|passed)/.test(s)))
+            throw Error("Incorrect block reply for "+where);
+        data=line.slice(line.indexOf(header)+header.length);
+        if (!data.startsWith("{") || !data.endsWith("}")) throw Error("Truncated block data at "+where);
+    };
+    const replies=await queryGroup({send,log,waitLog:waitReply},conditions,driver.worldMs);
+    if (log.slice(mark).filter(s=>reply.test(s)).length!==1)
+        throw new ServerReplyError("Ambiguous block data at "+where);
+    const counts=replies.map(line=>{
+        if (/\[CHAT\] Test failed$/.test(line)) return 0;
+        const m=line.match(/\[CHAT\] Test passed\. Count: (\d+)$/);
+        if (!m || !Number.isSafeInteger(Number(m[1]))) throw new ServerReplyError("Missing slot count at "+where);
+        return Number(m[1]);
+    });
+    return {data,counts,group:{conditions,replies,ms:Date.now()-start}};
+}
+
 export async function checkGeneratedBlocks(driver,specs,results) {
     await driver.chat("/gamemode spectator");
     if (!await driver.ask("entity @s[gamemode=spectator]")) throw Error("Expected spectator mode");
@@ -65,7 +102,10 @@ export async function checkGeneratedBlocks(driver,specs,results) {
         }
         await waitForClient(at,block,driver.waitEv,driver.worldMs);
         row.client=true;
-        row.data=await blockData(driver,at);
+        const snapshot=slots.length>0 && slots.length<=8 && driver.waitReply ?
+            await blockSlotSnapshot(driver,at,slots) : null;
+        if (snapshot) row.group=snapshot.group;
+        row.data=snapshot ? snapshot.data : await blockData(driver,at);
         for (const [path,value] of Object.entries(fields)) {
             row.fields[path]=await driver.ask(test+fieldCondition(path,value));
             if (!row.fields[path]) missing.push(block+" "+path);
@@ -82,8 +122,8 @@ export async function checkGeneratedBlocks(driver,specs,results) {
                 if (!row.absent[key]) missing.push(block+" still contains "+key);
             }
         }
-        for (const {slot,item,count} of slots) {
-            const observed=await driver.count("block "+where+" container."+slot+" "+item);
+        for (const [i,{slot,item,count}] of slots.entries()) {
+            const observed=snapshot ? snapshot.counts[i] : await driver.count("block "+where+" container."+slot+" "+item);
             row.slots.push({slot,item,count,observed});
             if (observed!==count) missing.push(block+" slot "+slot);
         }

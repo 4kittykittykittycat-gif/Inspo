@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readGeneratedBlocks,checkGeneratedBlocks,fieldCondition} from "./generated_blocks.mjs";
-import {FeatureFailure} from "./feature_checks.mjs";
+import {blockSlotSnapshot,readGeneratedBlocks,checkGeneratedBlocks,fieldCondition} from "./generated_blocks.mjs";
+import {FeatureFailure,trackReplies,ServerReplyError} from "./feature_checks.mjs";
 
 const spec={at:[-7,62,17],block:"sample:vessel",fields:{"decoration.side.id":"sample:blue"},
     slots:[{slot:2,item:"sample:gem",count:2}]};
@@ -88,4 +88,58 @@ test("a negative field query requires a readable, correctly identified block ent
     }
     await run();
     for (const fault of ["unreadable","wrong","present","returned"]) await assert.rejects(run(fault),FeatureFailure);
+});
+
+const coords=[137,-1,151],chain="minecraft:iron_chain";
+const pair=[0,2].map(slot=>({slot,item:chain,count:2}));
+const payload='{Items: [{id: "minecraft:iron_chain", Slot: 0b, count: 2}]}';
+const read="[CHAT] 137, -1, 151 has the following block data: "+payload;
+const pass="[CHAT] Test passed. Count: 2";
+function snapshotDriver(lines) {
+    const log=[read],batches=[];
+    const waitLog=async(pattern,timeout,label,mark)=>{
+        assert.ok(timeout>0);
+        const i=log.findIndex((line,i)=>i>=mark&&pattern.test(line));
+        if (i===-1) throw Error("timeout "+label);
+        return i;
+    };
+    // An old data reply must not satisfy the new request.
+    const audit=trackReplies(log,waitLog);
+    return {log,batches,waitLog,waitReply:audit.waitReply,verify:audit.verify,worldMs:5000,
+        sendCommands:async commands=>{batches.push(commands);log.push(...lines);}};
+}
+
+test("read full NBT and independent generated slots in a single audited burst",async()=>{
+    const d=snapshotDriver([read,pass,pass]);
+    const r=await blockSlotSnapshot(d,coords,pair);
+    assert.equal(r.data,payload);
+    assert.deepEqual(d.batches,[["/data get block 137 -1 151",
+        "/execute if items block 137 -1 151 container.0 minecraft:iron_chain",
+        "/execute if items block 137 -1 151 container.2 minecraft:iron_chain"]]);
+    assert.deepEqual(r.counts,[2,2]);
+    assert.deepEqual(r.group.replies,[pass,pass]);
+    assert.equal(d.verify(),2);
+    const empty=await blockSlotSnapshot(snapshotDriver([read,pass,"[CHAT] Test failed"]),coords,pair);
+    assert.deepEqual(empty.counts,[2,0]);
+});
+
+test("a block snapshot rejects late, wrong, repeated, incomplete or ambiguous observations",async()=>{
+    for (const lines of [[pass,pass],[pass,read,pass],[read,pass],[read,pass,pass,pass],
+        [read,read,pass,pass],[read,pass,"[CHAT] That position is not loaded"],
+        [read.replace("137","136"),pass,pass],[read.slice(0,-1),pass,pass],
+        [read,"[CHAT] Test passed",pass]])
+        await assert.rejects(blockSlotSnapshot(snapshotDriver(lines),coords,pair),ServerReplyError);
+    const closed=snapshotDriver([read,pass,pass]);
+    await blockSlotSnapshot(closed,coords,pair);
+    closed.log.push(pass);
+    assert.throws(closed.verify,ServerReplyError);
+});
+
+test("block snapshot commands require a bounded list of unique slots with simple item IDs",async()=>{
+    const d=snapshotDriver([]);
+    for (const slots of [[],[pair[0],pair[0]],Array.from({length:9},(_,slot)=>({slot,item:chain})),
+        [{slot:54,item:chain}],[{slot:0,item:chain+" run say unexpected"}]])
+        await assert.rejects(blockSlotSnapshot(d,coords,slots),/Invalid/);
+    await assert.rejects(blockSlotSnapshot(d,["1 run say no",1,2],pair),/Invalid/);
+    assert.equal(d.batches.length,0);
 });
