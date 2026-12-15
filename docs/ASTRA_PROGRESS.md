@@ -942,6 +942,14 @@ Local-186 Terrain recorded all 25 samples at each destination. The forested high
 
 Compiled the observer with JDK 25. Both pack inputs validated. The 291 Node tests and patch, world mod, WebGPU, SIMD, JVM and runtime checks passed. Only the test harness changed in this checkpoint.
 
+## Outfitter on site 51
+
+The [local-188 review](../scripts/mod_engine/reviews/outfitter-local-188.json) adds 19 distinct targets. Of 27 in one fresh profile, 22 passed and five remain partial. Three passed in both Harvest and Outfitter. The identical site now has **24 verified of 500**, leaving 471. The review checks observables against the original 941-second run, including two returns to the same save. It does not claim external service support. The optional Prickle update check received HTTP 503.
+
+The player took nine cabbage, a cooked rice half leaf feast, eight ube cookies and the crafted bone helmet. Server armor changed from zero to 1, 10, 19 and 21. All four equipped pieces survived reopening. With random ticks off, four bone meal uses grew nether wart and two grew garlic. The flowering garlic survived another save. Both crops reset and the player collected one wart and three garlic.
+
+The expanded shulker preview contained the seven lapis and three apples the server reported. The detailed tool tooltip showed 648 remaining out of 1,561. Both the numeric overlay and duration bar were visible in this run. Speed II at 2,249 ticks showed II and 1m. The corner was clear before and after. The persistent inventory overlay, extra mining statistics and three configuration libraries need further tests. No engine files changed for this review.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
