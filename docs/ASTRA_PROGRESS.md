@@ -1454,6 +1454,12 @@ Local-266 Flight verified three of three with a separate fall trial in survival.
 
 The site audit counts **24 unique verified targets of 500** from 29 with reviews. This excludes the duplicate Fabric API result. Beta 27 needs 471 more to reach 495.
 
+## December 15 — Configuration on beta 27
+
+All three targets passed local-266 Config. The action bar option went from true to false, the file recorded false and the screen still showed false after a full page reload. The world retained its favorite star, tooltip and identical 32-byte data. BetterDays advanced daytime by 212 over 106 client ticks and by 160 over 80 server ticks. Shader warmup finished on both loads with no shader errors.
+
+A previous server shutdown on beta 26 exceeded the loop guard while lighting work remained. This run completed shutdown, restored the world and reconnected. The loop guard is unchanged and the earlier failure is unresolved. Beta 27 now has **27 verified targets of 500**, with 468 needed to reach 495.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
