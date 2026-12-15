@@ -1,0 +1,168 @@
+{
+  "build": "local-191-harvest",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-52",
+    "files": 5146,
+    "sha256": "224397b7fb00ae1ff89ecc7a4b5d3456c3b6a9eb63b18a1437a0343f3475c39a"
+  },
+  "files": {
+    "build/site-astra-52/minecraft-web-jvm-translator.js": "9f826c6e585fa79a1d82452affde390ef4dae85e7ba576506e578c327b5ad079",
+    "build/site-astra-52/wasm-gc/classes263m.wasm": "0d012f6aed104e75112c69cdd9cc838389f574eb17ca3360f8bc91057f886a6b",
+    "build/pack-local-191-harvest/harvest-create.jpg": "4a118004a514cbb8a96cf2908e49f6ade7e86857b0e7c8a185f189cedb914616",
+    "build/pack-local-191-harvest/harvest-field-after.jpg": "4890ae1a451e4b7fb45a5c3b80fce165d9f6c67d28df0bb4f30757bfc35d4085",
+    "build/pack-local-191-harvest/harvest-field-before.jpg": "78a4acc9203010caa3014856a9a32eaf4d4e5587d6b802e6f300a356598c18f9",
+    "build/pack-local-191-harvest/harvest-interactions-methods.json": "998b02d4068f3688e68a614f6523ba6c7ea88e0ef1a121ad929683b9af2a59df",
+    "build/pack-local-191-harvest/harvest-interactions.cpuprofile": "e9b8ace973967b032500983cbcff00567d969156a4969bada5380900f09e6a3b",
+    "build/pack-local-191-harvest/harvest-inventory.jpg": "2d384f92de7f321f5625ca13a80d79c8f470b37b8d20408f436cc91be4541d2b",
+    "build/pack-local-191-harvest/harvest-join-methods.json": "3d238ea4ddc12b557d17ecc25608ffa7d217a9e7627a1aa917495eca709ec0fc",
+    "build/pack-local-191-harvest/harvest-join.cpuprofile": "20c3fe9360856ceade2ba7c5871f86d43d73b809ef2d48ea4362380dc2717568",
+    "build/pack-local-191-harvest/harvest-server-methods.json": "9320685c140f8a269c2830e32aede45b759031aea39a32a93a59a9c159971c46",
+    "build/pack-local-191-harvest/harvest-server.cpuprofile": "d2bde392eabc1d897daee4a1c14eb503cce9a5ef31c8feec7fb4d0f25f623f33",
+    "build/pack-local-191-harvest/harvest-serverPlay-methods.json": "d92ad722a3e5b91fee26e8b4611bd05f2265f9f8a98dd379b6511cef9b68cdee",
+    "build/pack-local-191-harvest/harvest-serverPlay.cpuprofile": "c2465598511f078e0feceaec21e29acc4c87ca924edae66eea8e76bb80c58e7a",
+    "build/pack-local-191-harvest/harvest-superflat.jpg": "9e751a25a943882b34f037102badd9312f0bc8ffe7154a581337a922f590f05e",
+    "build/pack-local-191-harvest/harvest-title.jpg": "b929bd63fb6996ced9f3de4b92e04bb6e53ea97bbc7388eb0582cf416065acf9",
+    "build/pack-local-191-harvest/harvest-trunk-after.jpg": "9bd85d13b939c7bb68fa6fbbcdbb6f10e03cc1ffd99d9c0e76351f44dab87552",
+    "build/pack-local-191-harvest/harvest-trunk-before.jpg": "c61ebb758b6d0a8ab80fed6154c00205a9aa7c0ba35749c9c882bf41b70956fd",
+    "build/pack-local-191-harvest/harvest-trunk-control-after.jpg": "1bf93367a6a2be12b2ee34e187be631b537478c30e64b176be6e8bb8e34ca19c",
+    "build/pack-local-191-harvest/harvest-trunk-control-before.jpg": "36a2253477bb6062c891e51a5156dbe7481aabe93d6f2029e741da9f78306324",
+    "build/pack-local-191-harvest/harvest-world.jpg": "fd04143cc20a6cb987731991cf7d8a39589457311e973026ab58d3ddbeb8a53c",
+    "build/pack-local-191-harvest/harvest.json": "70128b81b3a8fb9b69915a6f2c00a42620dd0aa9f1970a4da2144c245fd03986",
+    "build/pack-local-191-harvest/harvest.log": "00d93e600fd6b9fa05823050b61a6db739491c5cd91abc4d023238fa843ae8c1"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8315/?webgl&seed=8675309",
+    "build": "local-191-harvest",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.9.jar",
+      "sha256": "06b85dc365ea9c740e05de8a83424e50f6473f370a5bcf3697c5d42ed7feb20f"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "harvest": {
+      "field": true,
+      "tree": {
+        "crouch": true,
+        "replant": true,
+        "damage": 6
+      }
+    },
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "tree-harvester": {
+      "evidence": "build/pack-local-191-harvest/harvest.json",
+      "observation": "Both attack callbacks agreed on the axe, base log and stance. The standing cut cost one durability point and yielded one log. With crouch active, all six logs and three sampled leaves disappeared. The server confirmed a sapling at the base, six damage and seven logs in the inventory including the control.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/serilum/treeharvester_common_fabric/events/TreeCutEvents.onHarvestBreakSpeed"
+      ],
+      "serverPlayMethods": [
+        "com/serilum/treeharvester_common_fabric/events/TreeCutEvents.onTreeHarvest",
+        "com/serilum/treeharvester_common_fabric/events/LeafEvents.onWorldTick"
+      ]
+    },
+    "collective": {
+      "evidence": "build/pack-local-191-harvest/harvest.json",
+      "observation": "The destroy speed event ran during the survival cuts, along with the server's neighbor change and drop code. The first cut left five logs standing. Crouching cleared the trunk and replanted a sapling. Both player and server observations agreed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/natamus/collective/fabric/callbacks/CollectivePlayerEvents.lambda$static$7"
+      ],
+      "serverPlayMethods": [
+        "com/natamus/collective_common_fabric/functions/BlockFunctions.dropBlock",
+        "net/minecraft/server/level/ServerLevel.handler$zca000$collective$Level_updateNeighborsAt"
+      ]
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-191-harvest/harvest.json",
+      "observation": "A single survival right click with a diamond hoe reset all eight ripe wheat plants to age zero. The immature plant remained at age three. Both sides matched every stage and the player's wheat count rose from zero to eight.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.completeHarvest",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.dropStacks"
+      ]
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-191-harvest/harvest.json",
+      "observation": "Cancellable block interactions dispatched on both sides. The harvest listener executed in the same profiles and the survival plot yielded eight wheat while preserving the immature plant.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-191-harvest/harvest.json",
+      "observation": "The server built the registry map. All 35,723 block state IDs agreed at entry and after the survival checks. The server and client network handlers executed and two tree harvest attempt packets reached the client. The ordinary and crouched cuts produced different results.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap",
+        "net/fabricmc/fabric/impl/networking/server/ServerPlayNetworkAddon.receive"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.receive"
+      ]
+    }
+  }
+}

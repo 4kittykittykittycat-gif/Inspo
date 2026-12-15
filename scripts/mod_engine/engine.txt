@@ -19,6 +19,8 @@
 #               front of the first such call when F begins with <; K says where
 #   sites C M   the method M (name and descriptor) of C tells JavaScript when it reaches each call, field and new object:
 #               for a body that cannot run in JavaScript, so that what mixins put inside it still runs in its place
+#   capture C M AMowner.name(desc)ret local...   after a unique call (BM for before), pass parameters and the named
+#               live locals to injected callbacks. Unsupported edits still use the complete translated method.
 # X is a class with its nested classes, a package ending in /, or a prefix ending in *.
 #   norow X     a class left out gets no entries at all
 # A class left out that extends one of the table still gets entries for the methods it overrides, and for what an
@@ -45,6 +47,9 @@ include fastutil.txt
 start net/minecraft/client/Minecraft <java/lang/Thread.currentThread 0
 # The client's constructor cannot run in JavaScript, and libraries of mods start themselves in the middle of it.
 sites net/minecraft/client/Minecraft <init>(Lnet/minecraft/client/main/GameConfig;)V
+# The two tag list operations occur once in the bytecode but run for thousands of resources per pack reload.
+capture net/minecraft/tags/TagLoader load(Lnet/minecraft/server/packs/resources/ResourceManager;)Ljava/util/Map; BMjava/util/List.clear()V id
+capture net/minecraft/tags/TagLoader load(Lnet/minecraft/server/packs/resources/ResourceManager;)Ljava/util/Map; AMjava/util/List.forEach(Ljava/util/function/Consumer;)V id parsedContents sourceId
 start net/minecraft/client/web/WebServerMain net/minecraft/server/Bootstrap.bootStrap 1
 start net/minecraft/client/web/WebGenWorker net/minecraft/server/Bootstrap.bootStrap 2
 

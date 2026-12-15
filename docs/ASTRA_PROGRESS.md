@@ -972,6 +972,18 @@ On site 51 local-189-skyline ran for 2,731 seconds. The oak outpost and grassy a
 
 Before selecting a close-up the driver now measures 24 neighboring positions over three heights at each candidate. It prefers open sides, then vertical clearance. Only previously matched blocks are eligible. The driver records the candidates, keeps the original overview and requires the same visual and server checks. All 31 frame, template and world evidence tests passed. The camera change needs a live retest.
 
+## Tag callbacks, exception traces and Harvest on site 52
+
+Build 26.3.3-beta.14 has distribution SHA-256 `224397b7fb00ae1ff89ecc7a4b5d3456c3b6a9eb63b18a1437a0343f3475c39a`. Its first five reviewed targets are in [local-191-harvest](../scripts/mod_engine/reviews/harvest-local-191.json). This is **5/500 on site 52**, with 490 more required. The 31 on site 51 and 75 on site 34 are separate results.
+
+The client and server agreed on the axe, stance, base block and all nine sampled cells after each survival cut. Standing yielded one log and left five. Crouching cost six durability, cleared the trunk and three sampled leaves, planted a sapling and brought the inventory to seven logs. A single hoe use harvested all eight ripe wheat and preserved the ninth plant at age three. Server and client agreed on all 35,723 block state indices at entry and after the trials. Two harvest attempt packets reached the client. No hook was dropped. The engine still reported differences between port and original Mixin targets and soft class lookups in unrelated services. These reviews cover the exercised gameplay and library paths only.
+
+The engine weaver can now expose live locals at a call site. Two sites keep the tag resource loop in the compiled engine when the actual Mixin edits only add eligible handlers. The weaver resolves typed locals at the precise instruction. The translator checks the edit, arguments, control flow, protected regions and retained entry points. A mismatch keeps the full translated body. The 12-second translated loop budget is unchanged. Throwable construction retains an error snapshot with deferred formatting, including after the old 250-per-second cutoff. The trace tests exercise both locked and writable stack hooks and check replacement and refresh behavior.
+
+Local-187-town aborted after 5,122 back edges in TagLoader.load on site 51. Local-190-town on site 52 reached dynamic registries and loot tables but exceeded the 600-second creation deadline. It earned no gameplay credit. The shared changes cost 522 bytes in the Wasm module, 166 bytes in the compressed engine table and 1,458 bytes in the compressed translator compared with site 51. The class packs are unchanged.
+
+The actual engine passed the JVM bytecode verifier probe, including exception boundaries. Both JDK modes matched all 4,435 checks without deviations. Patch composition, world-mod, runtime, JVM, WebGPU, SIMD, migration and staging checks passed. The GitHub integration points are EngineWeaver, engine.txt, the translator and release metadata. The latest inspected main remains `6de5024`.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

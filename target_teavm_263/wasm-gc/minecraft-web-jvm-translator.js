@@ -5422,20 +5422,20 @@ return out;}
 // The auth vault locks Error.prepareStackTrace (call sites expose receivers), so in the page the
 // fast path turns itself off after the first refused write and the stack text is parsed instead.
 let jvmTagPrepWritable=true;
-function collectJvmFrameTags(maxJava,jsLimit){/*live-stack-v3*/
+function collectJvmFrameTags(maxJava,jsLimit,snapshot){/*live-stack-v3*/
 const EC=Error;
 const wantLimit=jsLimit>0?jsLimit:(maxJava>0?Math.max(32,maxJava*16):256);
 const prevLimit=EC.stackTraceLimit;
 const hasLimit=typeof prevLimit==="number";
 let raisedLimit=false,usedPrep=false,prevPrep;
 if(hasLimit){
-if(prevLimit<wantLimit){try{EC.stackTraceLimit=wantLimit;raisedLimit=true;}catch(_e){}}
+if(!snapshot&&prevLimit<wantLimit){try{EC.stackTraceLimit=wantLimit;raisedLimit=true;}catch(_e){}}
 if(jvmTagPrepWritable){
 prevPrep=EC.prepareStackTrace;
 try{EC.prepareStackTrace=jvmTagPrepare;usedPrep=EC.prepareStackTrace===jvmTagPrepare;}catch(_e){}
 if(!usedPrep)jvmTagPrepWritable=false;}}
 let raw=null;
-try{raw=(new EC()).stack;}catch(_e){raw=null;}
+try{raw=(snapshot||new EC()).stack;}catch(_e){raw=null;}
 if(raisedLimit){try{EC.stackTraceLimit=prevLimit;}catch(_e){}}
 if(usedPrep){try{EC.prepareStackTrace=prevPrep;}catch(_e){}}
 if(_IA(raw))return raw;
@@ -9206,20 +9206,19 @@ _reg(_JL+"StringBuffer",{
 interfaces:[_JL+"CharSequence",_JL+"Appendable",_JL+"Comparable",_SER],
 ctor:function(){this._buf="";},
 methods:sbufMethods});
-// Throwable stack traces. Construction records only which compiled frames were live; the
-// StackTraceElements are built on first getStackTrace, minus the throwable's own constructor and
-// fillInStackTrace frames, which HotSpot trims the same way.
-// The JS stack walk is the cost (roughly linear in frames), so throwables keep the innermost 48 JS
-// frames, about 12 to 24 Java frames: enough for caller lookups and crash traces. A mod that builds
-// exceptions in a hot loop gets empty traces past 250 a second instead of spending frame time.
-let thrBudgetStart=0,thrBudgetUsed=0;
+// Capture the current call sites at construction, but let V8 defer formatting
+// until Java actually inspects the exception. Codec alternatives often catch
+// thousands of parse failures without reading any of their stack traces.
+// Keep host Error objects private, out of the Java fields and serializer.
+const traces=new WeakMap();
 const thrFill=function(tw){
 if(tw._noStack===true)return;
 tw._stackTrace=null;
-const now=Date.now();
-if(now-thrBudgetStart>=1000){thrBudgetStart=now;thrBudgetUsed=0;}
-if(++thrBudgetUsed>250){tw._jvmTags=null;return;}
-tw._jvmTags=collectJvmFrameTags(0,48);
+const EC=Error,limit=EC.stackTraceLimit;
+let raised=false;
+if(typeof limit==="number"&&limit<48){try{EC.stackTraceLimit=48;raised=true;}catch(_e){}}
+try{traces.set(tw,new EC());}
+finally{if(raised){try{EC.stackTraceLimit=limit;}catch(_e){}}}
 tw._bgFrames=rt._bgActiveFiber?bgFiberJavaFrames(rt._bgActiveFiber):null;};
 // HotSpot's constructors call the virtual fillInStackTrace, so a subclass that overrides it to
 // skip the walk keeps that saving here.
@@ -9227,8 +9226,10 @@ const thrCtorFill=function(tw){_iv(tw,"fillInStackTrace","()Ljava/lang/Throwable
 const thrTrace=function(tw){
 if(tw._stackTrace)return tw._stackTrace;
 const out=[];
-const tags=tw._jvmTags;
-if(tags){
+const snapshot=traces.get(tw);
+if(snapshot){
+traces.delete(tw);
+const tags=collectJvmFrameTags(0,48,snapshot);
 const frames=jvmFramesFromTags(tags,0,tw._bgFrames||null);
 tw._bgFrames=null;
 let s=0;
@@ -9236,7 +9237,7 @@ while(s<frames.length&&(frames[s]._methodName==="<init>"||frames[s]._methodName=
 for(let i=s;i<frames.length;i++){
 const f=frames[i];
 out.push({__cls:_JL+"StackTraceElement",_className:f._className,_methodName:f._methodName,_fileName:f._file,_lineNumber:-1});}
-tw._jvmTags=null;}
+}
 tw._stackTrace=out;
 return out;};
 const thrFormat=function(tw){
@@ -9289,7 +9290,8 @@ if(arr[i]==null)throw _mEx(_NPE,"stackTrace["+i+"]");
 copy[i]=arr[i];}
 if(this._noStack===true)return;
 this._stackTrace=copy;
-this._jvmTags=null;},
+this._bgFrames=null;
+traces.delete(this);},
 "addSuppressed(Ljava/lang/Throwable;)V"(ex){
 if(ex===this)throw _mEx(_IAE,"Self-suppression not permitted");
 if(ex==null)throw _mEx(_NPE,"Cannot suppress a null exception.");
@@ -74074,7 +74076,16 @@ const name=ST[CL[ci][0]],p=counterpart(ci,k),made=keysOf(ci).get("web$made()V");
 const bits=p===null?0:methodOf(p.id).bits,back=backOf.get(ci);
 return{returns:bits>>4,other:back!==undefined&&back.has(k),maker:back!==undefined&&back.get(k)||null,partial:name==="net/minecraft/client/Minecraft"&&k.startsWith("<init>")||opts.notHere!==undefined&&opts.notHere(name,k),
 made:made!==undefined&&(methodOf(made).bits&2)!==0,blocked:(bits&11)===2,never:(bits&8)!==0||p===null&&originalOnly(name,k),
-sites:sitesOf(ci,name,k)};}
+sites:sitesOf(ci,name,k),captures:capturesOf(ci,name,k)};}
+function capturesOf(ci,name,k){
+const entries=table.captures&&table.captures[name+"."+k];
+if(!entries)return undefined;
+const target=keysOf(ci).get(k);
+if(target===undefined||(methodOf(target).bits&11)!==3)return undefined;
+for(const row of entries){
+const id=keysOf(ci).get(row[2]);
+if(id===undefined||(methodOf(id).bits&11)!==3)return undefined;}
+return entries;}
 /** The places inside a body that only the engine can run: the method it calls there and what each place is. */
 function sitesOf(ci,name,k){
 const list=table.sites===undefined?undefined:table.sites[name+"."+k];
@@ -75531,6 +75542,89 @@ out.push(0xB0);
 return{name,descriptor:desc,accessFlags:0x1002,annotations:[],code:{bytes:new Uint8Array(out),exceptionTable:table,
 maxStack:Math.max(md.code.maxStack,slot+2),maxLocals:Math.max(md.code.maxLocals,slot)}};}
 /**
+ * Lift a straight-line callback to a typed hook at the same call in the
+ * engine. The hook supplies live locals after the enclosing parameters.
+ * Any computation or write beyond loads and void calls keeps the whole
+ * method in the translator. In particular no stack value, writable local
+ * or cancellation result can cross this boundary.
+ */
+function capturedMethod(cls,old,md,x,ox,b,at,block,entry,runs,oldCp){
+const[index,key,hook,slots]=entry,cut=hook.indexOf("(");
+if(!Number.isInteger(index)||index<0||index>=ox.length-1||(key[0]!=="A"&&key[0]!=="B")||
+key.slice(1)!==siteKeyAt(oldCp,x,ox[index])||old.descriptor!==md.descriptor||cut<=0||
+(md.accessFlags&ACC_STATIC)!==0)return null;
+const desc=hook.slice(cut),d=parseMethodDescriptor(desc),source=parseMethodDescriptor(old.descriptor);
+if(d.ret!=="V"||d.params.length!==source.params.length+slots.length||d.paramSlots>=255)return null;
+const offset=new Map([[0,[0,"L"+cls.name+";"]]]);
+let pos=1;
+for(let j=0;j<d.params.length;j++){
+const type=d.params[j],first=j<source.params.length;
+if(first&&type!==source.params[j])return null;
+const n=first?pos:slots[j-source.params.length];
+if(!Number.isInteger(n)||!first&&n<=source.paramSlots||n<0||n+(isCat2Desc(type)?2:1)>old.code.maxLocals||offset.has(n))return null;
+offset.set(n,[pos,type]);
+pos+=isCat2Desc(type)?2:1;}
+// The inserted block must run inside exactly the engine call's exception
+// regions. Index handler destinations by retained instruction, not byte PC.
+const retained=[],dest=new Map();
+let i=0,j=0;
+for(const[kind,count]of runs){
+if(kind==="-")return null;
+if(kind==="=")for(let n=0;n<count;n++){
+retained[i]=j;
+dest.set(at[j++],i++);}
+else j+=count;}
+const point=at[retained[index]];
+if(i!==ox.length-1||j!==at.length-1||b[point]!==x[ox[index]]||
+key.slice(1)!==siteKeyAt(cls.cp,b,point))return null;
+const from=at[block[0]],to=at[block[1]];
+const before=old.code.exceptionTable.filter(h=>h.startPc<=ox[index]&&h.endPc>ox[index]);
+const after=md.code.exceptionTable.filter(h=>h.startPc<to&&h.endPc>from);
+if(before.length!==after.length)return null;
+for(let n=0;n<before.length;n++){
+const p=before[n],q=after[n];
+if(q.startPc>from||q.endPc<to||p.catchType!==q.catchType||ox.indexOf(p.handlerPc)!==dest.get(q.handlerPc))return null;}
+// Neither version may branch into the callback or across its boundary.
+const boundary=key[0]==="B"?index:index+1;
+for(let n=0;n<retained.length;n++){
+const op=x[ox[n]],p=at[retained[n]];
+if(op===0xAA||op===0xAB||op===0xC8||op===0xC9||op===0xA9)return null;
+if(op>=0x99&&op<=0xA8||op===0xC6||op===0xC7){
+const pc=p+s2At(b,p+1);
+const target=ox.indexOf(ox[n]+s2At(x,ox[n]+1));
+if(b[p]!==op||pc>=from&&pc<=to||target===boundary||dest.get(pc)!==target)return null;}}
+const out=[],stack=[];
+let calls=0;
+for(let k=block[0];k<block[1];k++){
+const p=at[k],op=b[p],l=localOf(b,p);
+if(l&&l[1]===0){
+const arg=offset.get(l[0]);
+if(!arg)return null;
+const[slot,type]=arg;
+const want=type==="J"?0x16:type==="F"?0x17:type==="D"?0x18:type.length>1?0x19:0x15;
+const load=op===0xC4?b[p+1]:op>=0x1A&&op<=0x2D?0x15+((op-0x1A)>>2):op;
+if(load!==want)return null;
+out.push(want,slot);
+stack.push(type);}
+else if(op===1){out.push(op);stack.push(null);}
+else if(op===0xB6||op===0xB7||op===0xB8){
+const ref=cls.cp[u2At(b,p+1)];
+if(!ref||ref.owner!==cls.name||ref.name.startsWith("<"))return null;
+const callee=parseMethodDescriptor(ref.descriptor);
+if(callee.ret!=="V"||stack.length!==callee.params.length+(op===0xB8?0:1))return null;
+if(op!==0xB8&&stack.shift()!=="L"+cls.name+";")return null;
+for(let n=0;n<stack.length;n++){
+const type=callee.params[n];
+if(stack[n]===null?type.length===1:type!==stack[n])return null;}
+stack.length=0;
+out.push(op,b[p+1],b[p+2]);
+calls++;}
+else return null;}
+if(!calls||stack.length)return null;
+out.push(0xB1);
+return{name:hook.slice(0,cut),descriptor:desc,accessFlags:0x1001,annotations:[],code:{bytes:new Uint8Array(out),
+exceptionTable:[],maxStack:md.code.maxStack,maxLocals:pos}};}
+/**
  * The code of a method with one call of the engine's own body in place of the instructions that were kept, or null
  * when that would not be the same. cls: the changed class as parsed, its constants get a few more; old: the method the
  * instructions come from; md: the method that has them now. o.returns: how many returns the engine's body counts;
@@ -75554,7 +75648,14 @@ const returns=numberOf.size;
 if(returns===0)return null;
 // The place of the engine's body between two old instructions, or -1: before a call, field or new object, behind a
 // call or field, or behind the variable a call's result went to. Counted as the engine counts them.
-const placed=[],creations=[];
+const placed=[],creations=[],captured=[];
+let captures=null;
+if(o.captures&&!o.other&&!isStatic&&!ctor&&o.oldCp){
+captures=new Map();
+for(const row of o.captures){
+const index=row[0]+(row[1][0]==="A"?1:0);
+if(captures.has(index))return null;
+captures.set(index,row);}}
 let placeAt=null,pairs=null;
 if(o.sites&&o.oldCp&&!isStatic){
 const sup=ctor?superCall(o.oldCp,x,ox):-1;
@@ -75632,6 +75733,10 @@ const block=[j,j+n];
 j+=n;
 const pair=pairs&&pairs.get(i);
 if(pair){if(i!==pair.start)creations.push(pair);}
+else if(captures&&captures.has(i)){
+const method=capturedMethod(cls,old,md,x,ox,b,at,block,captures.get(i),runs,o.oldCp);
+if(!method)return null;
+captured.push({method,calls:callsIn(cls,b,at,block)});}
 else if(i===0&&!ctor)head.push(block);
 else if(ctor&&i>0&&superCall(cls.cp,b,at.slice(0,block[0]+1))===i-1)made.push(block);
 else if(numberOf.has(i)&&!ends.has(numberOf.get(i)))ends.set(numberOf.get(i),block);
@@ -75671,7 +75776,7 @@ else if(!skip(block))return null;}
 return r;};
 const heads=fits(head,false);
 if(heads===null)return null;
-const factories=[];
+const factories=captured;
 for(const {ordinal,call,end} of creations){
 const desc=old.descriptor.slice(0,old.descriptor.indexOf(")"))+call.descriptor.slice(1,-1)+"L"+call.owner+";";
 const name=o.factory&&o.factory(ordinal,desc);
@@ -75848,7 +75953,7 @@ if(i>=0)tries.splice(i,1);
 else if(!changed.includes(k))changed.push(k);
 if(!whole.includes(k))whole.push(k);}
 const run=function(t,apart){return splitMethod(after,t.old,t.md,t.text,{returns:t.info.returns,partial:t.info.partial,other:t.info.other,made:apart,factory:t.info.sites&&t.info.sites.factory,
-sites:t.info.sites?t.info.sites.keys:undefined,oldCp:before.cp,sitesWrong:t.info.sites?t.info.sites.wrong:undefined});};
+sites:t.info.sites?t.info.sites.keys:undefined,captures:t.info.captures,oldCp:before.cp,sitesWrong:t.info.sites?t.info.sites.wrong:undefined});};
 const ctors=tries.filter(function(t){return t.old.name==="<init>"&&supers.includes(t.md);});
 let apart=ctors.length!==0&&ctors.length===supers.length&&ctors[0].info.made===true;
 if(apart){

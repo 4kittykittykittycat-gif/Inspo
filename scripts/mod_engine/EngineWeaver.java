@@ -183,6 +183,8 @@ public final class EngineWeaver {
     /** The method each of them calls at its places, by the same key: its name and descriptor. */
     final Map<String, String[]> siteHooks = new HashMap<>();
     final Map<String, List<String>> siteClasses = new HashMap<>();
+    final Map<String, List<Capture>> captures = new LinkedHashMap<>();
+    final Set<String> captureClasses = new HashSet<>();
     final Map<String, Set<String>> only = new HashMap<>();
     final Set<String> readOnly = new HashSet<>();
     final Map<String, Integer> startKinds = new HashMap<>();
@@ -242,6 +244,15 @@ public final class EngineWeaver {
                 case "mixin", "init-reader" -> {
                     (part[2].endsWith("*") ? mixinPrefixes : mixinTargets).add(part[1] + "." + part[2]);
                     mixinClasses.add(part[1]);
+                }
+                case "capture" -> {
+                    if (part.length < 5) throw new IllegalArgumentException("Missing capture locals in " + line);
+                    var list = captures.computeIfAbsent(part[1] + "." + part[2], k -> new ArrayList<>());
+                    if (list.stream().anyMatch(c -> c.anchor.equals(part[3]))) {
+                        throw new IllegalArgumentException("Duplicate capture in " + line);
+                    }
+                    list.add(new Capture(part[3], List.of(part).subList(4, part.length)));
+                    captureClasses.add(part[1]);
                 }
                 case "sites" -> {
                     // The method called at each place takes what the method itself took, then the number of the place:
@@ -775,10 +786,21 @@ public final class EngineWeaver {
                 begun.synthetic = begun.made = begun.calls = true;
             }
             // Places inside a body that JavaScript cannot run in its place, where what mixins put there runs.
-            if (!frozen && cls.program && !cls.isInterface() && siteClasses.containsKey(cls.name)) {
+            if (!frozen && cls.program && !cls.isInterface()
+                    && (siteClasses.containsKey(cls.name) || captureClasses.contains(cls.name))) {
                 ClassNode original = new ClassNode();
                 new ClassReader(cls.source.read(cls.name + ".class")).accept(original, ClassReader.SKIP_FRAMES);
-                for (String key : siteClasses.get(cls.name)) {
+                int count = 0;
+                for (MethodNode body : original.methods) {
+                    String key = cls.name + "." + body.name + body.desc;
+                    List<Capture> list = captures.get(key);
+                    if (list == null) continue;
+                    if (sites.containsKey(key) || !cls.methods.containsKey(body.name + body.desc)) {
+                        throw new IllegalStateException("Unsupported capture in " + key);
+                    }
+                    for (Capture capture : list) capture.register(cls, body, "web$capture" + count++);
+                }
+                for (String key : siteClasses.getOrDefault(cls.name, List.of())) {
                     String[] hook = siteHooks.get(key);
                     Mth site = method(cls, Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, hook[0], hook[1]);
                     site.synthetic = site.made = site.calls = true;
@@ -1235,6 +1257,96 @@ public final class EngineWeaver {
         method.maxStack++;
     }
 
+    /** A read-only view of named locals at one call. Slots belong to the unmodified method. */
+    static final class Capture {
+        final String anchor;
+        final List<String> names;
+        final List<Integer> slots = new ArrayList<>();
+        final List<Type> types = new ArrayList<>();
+        int index = -1;
+        Mth hook;
+        boolean inserted;
+
+        Capture(String anchor, List<String> names) {
+            if (!anchor.startsWith("BM") && !anchor.startsWith("AM") || names.isEmpty()
+                    || new HashSet<>(names).size() != names.size()) {
+                throw new IllegalArgumentException("Invalid capture " + anchor + " " + names);
+            }
+            this.anchor = anchor;
+            this.names = names;
+        }
+
+        private boolean matches(AbstractInsnNode insn) {
+            return insn instanceof MethodInsnNode call && !call.name.startsWith("<")
+                && anchor.substring(1).equals(siteKey(call));
+        }
+
+        // Resolve debug variable scopes on the exact class used to generate the engine.
+        // Named values are required and the hook descriptor carries their actual types.
+        void register(Cls cls, MethodNode body, String hookName) {
+            if (index >= 0 || (body.access & Opcodes.ACC_STATIC) != 0 || body.name.startsWith("<")) {
+                throw new IllegalArgumentException("Unsupported capture method " + body.name);
+            }
+            int offset = 0, at = -1;
+            for (AbstractInsnNode insn : body.instructions) {
+                if (matches(insn)) {
+                    if (index >= 0) throw new IllegalArgumentException("Ambiguous capture " + anchor);
+                    index = offset;
+                    at = body.instructions.indexOf(insn);
+                }
+                if (insn.getOpcode() >= 0) offset++;
+            }
+            if (at < 0) throw new IllegalArgumentException("Missing call for " + anchor);
+            int first = locals(body.access, body.desc);
+            StringBuilder params = new StringBuilder(body.desc.substring(0, body.desc.indexOf(')')));
+            for (String name : names) {
+                int count = 0;
+                for (var local : body.localVariables) {
+                    if (!name.equals(local.name) || local.index < first ||
+                            body.instructions.indexOf(local.start) > at || body.instructions.indexOf(local.end) <= at) continue;
+                    if (slots.contains(local.index)) throw new IllegalArgumentException("Duplicate local " + name);
+                    slots.add(local.index);
+                    types.add(Type.getType(local.desc));
+                    params.append(local.desc);
+                    count++;
+                }
+                if (count != 1) throw new IllegalArgumentException("Expected one live " + name + " at " + anchor);
+            }
+            String desc = params.append(")V").toString();
+            if (cls.methods.containsKey(hookName + desc) || locals(0, desc) > 255)
+                throw new IllegalArgumentException("Invalid capture descriptor " + hookName + desc);
+            hook = method(cls, Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, hookName, desc);
+            hook.synthetic = hook.made = hook.calls = true;
+        }
+
+        // Gather every anchor before inserting calls so offsets remain those of the input.
+        AbstractInsnNode find(MethodNode body) {
+            int at = 0;
+            for (AbstractInsnNode insn : body.instructions) {
+                if (insn.getOpcode() < 0) continue;
+                if (at++ == index && matches(insn)) return insn;
+            }
+            throw new IllegalStateException("Moved capture " + anchor);
+        }
+
+        void insert(MethodNode body, AbstractInsnNode point) {
+            var code = new InsnList();
+            code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            int slot = 1;
+            for (Type arg : Type.getArgumentTypes(body.desc)) {
+                code.add(new VarInsnNode(arg.getOpcode(Opcodes.ILOAD), slot));
+                slot += arg.getSize();
+            }
+            for (int i = 0; i < slots.size(); i++)
+                code.add(new VarInsnNode(types.get(i).getOpcode(Opcodes.ILOAD), slots.get(i)));
+            code.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, hook.owner.name, hook.name, hook.desc, false));
+            if (anchor.charAt(0) == 'B') body.instructions.insertBefore(point, code);
+            else body.instructions.insert(point, code);
+            body.maxStack += locals(0, hook.desc);
+            inserted = true;
+        }
+    }
+
     /** What a mixin can point at: a call, a field or a new object. Null for anything else. */
     static String siteKey(AbstractInsnNode insn) {
         if (insn instanceof MethodInsnNode call) {
@@ -1452,6 +1564,14 @@ public final class EngineWeaver {
         boolean game = cls.name.startsWith("net/minecraft/") || cls.name.startsWith("com/mojang/");
         boolean begun = cls.methods.containsKey(BEGUN + "()V");
         for (MethodNode method : List.copyOf(node.methods)) {
+            List<Capture> views = captures.get(cls.name + "." + method.name + method.desc);
+            if (views != null) {
+                if (cls.methods.get(method.name + method.desc).id < 0) {
+                    throw new IllegalStateException("Cannot capture an inaccessible method " + method.name);
+                }
+                var points = views.stream().map(v -> v.find(method)).toList();
+                for (int i = 0; i < views.size(); i++) views.get(i).insert(method, points.get(i));
+            }
             if (game) {
                 start(cls, method);
             }
@@ -2051,6 +2171,27 @@ public final class EngineWeaver {
             for (String key : entry.getValue()) {
                 text.append(inner);
                 quote(text, key);
+                inner = ",";
+            }
+            text.append(']');
+            comma = ",";
+        }
+        text.append("},\"captures\":{");
+        comma = "";
+        for (var entry : captures.entrySet()) {
+            text.append(comma);
+            quote(text, entry.getKey());
+            text.append(":[");
+            String inner = "";
+            for (Capture capture : entry.getValue()) {
+                if (!capture.inserted || capture.hook.id < 0 || !capture.hook.woven) {
+                    throw new IllegalStateException("Missing capture in " + entry.getKey());
+                }
+                text.append(inner).append('[').append(capture.index).append(',');
+                quote(text, capture.anchor);
+                text.append(',');
+                quote(text, capture.hook.key());
+                text.append(',').append(capture.slots).append(']');
                 inner = ",";
             }
             text.append(']');

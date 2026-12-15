@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.13",
+  "version": "26.3.3-beta.14",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.14",
+      "date": "2026-12-15",
+      "changes": [
+        "Optimized tag loading when mod callbacks read local variables",
+        "Deferred Java stack trace formatting until a mod inspects an exception",
+        "Fixed missing stack traces when mods create more than 250 exceptions per second"
+      ]
+    },
     {
       "version": "26.3.3-beta.13",
       "date": "2026-12-15",

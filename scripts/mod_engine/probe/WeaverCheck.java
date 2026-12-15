@@ -1,6 +1,10 @@
 import java.util.Map;
+import java.util.List;
 import java.util.zip.ZipFile;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Label;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -42,7 +46,106 @@ public final class WeaverCheck implements Opcodes {
         System.out.println("Virtual and interface class lookups passed");
     }
 
+    public static void exercise(boolean fail) {
+        trace.append('X');
+        if (fail) throw new IllegalStateException("callback");
+    }
+
+    static final StringBuilder trace = new StringBuilder();
+
+    public static void checkValues(Object self, long number, boolean fail, Object value, double decimal, String hook) {
+        require(self == value && decimal == 1.0 && number == 1234567890123L, "incorrect local values");
+        trace.append(hook);
+        if (fail && hook.equals("A")) throw new IllegalStateException("after");
+    }
+
+    /** Include a nonempty operand stack, wide values and a catch around the insertion point. */
+    private static void checkCaptures() throws Exception {
+        var cls = new EngineWeaver.Cls();
+        cls.name = "example/Probe";
+        var c = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
+        c.visit(V17, ACC_PUBLIC, cls.name, null, "java/lang/Object", null);
+        MethodVisitor init = c.visitMethod(ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(ALOAD, 0);
+        init.visitMethodInsn(INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        init.visitInsn(RETURN);
+        init.visitMaxs(1, 1);
+        init.visitEnd();
+        var body = new MethodNode(ACC_PUBLIC, "work", "(JZ)I", null, null);
+        Label start = new Label(), end = new Label(), handler = new Label();
+        body.visitVarInsn(ALOAD, 0);
+        body.visitVarInsn(ASTORE, 5);
+        body.visitInsn(DCONST_1);
+        body.visitVarInsn(DSTORE, 7);
+        body.visitLabel(start);
+        body.visitInsn(ICONST_3);
+        body.visitInsn(ICONST_0);
+        body.visitMethodInsn(INVOKESTATIC, "WeaverCheck", "exercise", "(Z)V", false);
+        body.visitLabel(end);
+        body.visitInsn(IRETURN);
+        body.visitLabel(handler);
+        body.visitInsn(POP);
+        body.visitInsn(ICONST_2);
+        body.visitInsn(IRETURN);
+        body.visitTryCatchBlock(start, end, handler, "java/lang/IllegalStateException");
+        body.visitLocalVariable("item", "Ljava/lang/Object;", null, start, end, 5);
+        body.visitLocalVariable("decimal", "D", null, start, end, 7);
+        body.visitMaxs(2, 9);
+
+        String call = "MWeaverCheck.exercise(Z)V";
+        var before = new EngineWeaver.Capture("B" + call, List.of("item", "decimal"));
+        var after = new EngineWeaver.Capture("A" + call, List.of("item", "decimal"));
+        for (var capture : List.of(before, after)) {
+            String name = capture == before ? "B" : "A";
+            capture.register(cls, body, name);
+            require(capture.slots.equals(List.of(5, 7)) && capture.index == 6, "wrong capture offsets");
+            require(capture.hook.desc.equals("(JZLjava/lang/Object;D)V"), "wrong capture signature");
+            MethodVisitor hook = c.visitMethod(ACC_PUBLIC, name, capture.hook.desc, null, null);
+            hook.visitCode();
+            hook.visitVarInsn(ALOAD, 0);
+            hook.visitVarInsn(LLOAD, 1);
+            hook.visitVarInsn(ILOAD, 3);
+            hook.visitVarInsn(ALOAD, 4);
+            hook.visitVarInsn(DLOAD, 5);
+            hook.visitLdcInsn(name);
+            hook.visitMethodInsn(INVOKESTATIC, "WeaverCheck", "checkValues",
+                    "(Ljava/lang/Object;JZLjava/lang/Object;DLjava/lang/String;)V", false);
+            hook.visitInsn(RETURN);
+            hook.visitMaxs(8, 7);
+            hook.visitEnd();
+        }
+        for (var invalid : List.of(new EngineWeaver.Capture("B" + call, List.of("missing")),
+                new EngineWeaver.Capture("AMWeaverCheck.other(Z)V", List.of("item")))) {
+            try {
+                invalid.register(cls, body, "bad");
+                throw new AssertionError("unresolved capture registered");
+            } catch (IllegalArgumentException expected) {
+                require(invalid.hook == null, "bad hook exposed");
+            }
+        }
+        AbstractInsnNode anchor = before.find(body);
+        require(anchor == after.find(body), "different call boundaries");
+        before.insert(body, anchor);
+        after.insert(body, anchor);
+        verify(cls.name, body);
+        body.accept(c);
+        c.visitEnd();
+        byte[] bytes = c.toByteArray();
+        Class<?> type = new ClassLoader() {
+            Class<?> define() { return defineClass("example.Probe", bytes, 0, bytes.length); }
+        }.define();
+        Object instance = type.getConstructor().newInstance();
+        var method = type.getMethod("work", long.class, boolean.class);
+        trace.setLength(0);
+        require(method.invoke(instance, 1234567890123L, false).equals(3), "changed original result");
+        require(method.invoke(instance, 1234567890123L, true).equals(2), "escaped original exception region");
+        require(trace.toString().equals("BXABXA"), "duplicated or misplaced local callback");
+        System.out.println("Local value capture, ordering and catch boundaries passed");
+    }
+
     public static void main(String[] args) throws Exception {
+        checkCaptures();
         EngineWeaver tool = new EngineWeaver();
         EngineWeaver.Cls cls = new EngineWeaver.Cls();
         cls.name = "example/Host";
@@ -101,6 +204,17 @@ public final class WeaverCheck implements Opcodes {
         System.out.println("Nested, wide and restricted construction checks passed");
         if (args.length == 1) {
             try (ZipFile jar = new ZipFile(args[0])) {
+                ClassNode tags = new ClassNode();
+                new ClassReader(jar.getInputStream(jar.getEntry("net/minecraft/tags/TagLoader.class")))
+                    .accept(tags, ClassReader.SKIP_FRAMES);
+                int captures = 0;
+                for (MethodNode m : tags.methods) if (m.name.equals("load")) {
+                    verify(tags.name, m);
+                    for (var insn : m.instructions) {
+                        if (insn instanceof MethodInsnNode invoke && invoke.name.startsWith("web$capture")) captures++;
+                    }
+                }
+                require(captures == 2, "missing or repeated tag callback sites");
                 ClassNode init = new ClassNode();
                 new ClassReader(jar.getInputStream(jar.getEntry(EngineWeaver.PKG + "ClassInitExports.class")))
                     .accept(init, ClassReader.SKIP_FRAMES);
