@@ -894,6 +894,35 @@ export function inspectActions(report,shots) {
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }
 
+function methodNames(slug,row,key) {
+    if (!row || typeof row!=="object" || Array.isArray(row)) throw Error("Invalid target for "+slug);
+    const names=row[key];
+    if (names===undefined) return [];
+    if (!Array.isArray(names) || !names.every(v=>typeof v==="string" && v) ||
+            new Set(names).size!==names.length) throw Error("Invalid method list for "+slug);
+    return names;
+}
+
+// Merge only lookup terms. The same method in two phases or on two
+// targets still needs separate evidence. Validate before deduplicating.
+export function combineReferences(reviews,corpus) {
+    const terms=Object.create(null);
+    for (const review of reviews) {
+        if (review?.corpus!==corpus || !review.targets || typeof review.targets!=="object" ||
+                Array.isArray(review.targets) || !Object.keys(review.targets).length)
+            throw Error("Use a reviewed packet from the same locked corpus");
+        for (const [slug,row] of Object.entries(review.targets)) {
+            for (const [,,,key] of profileStages) {
+                const names=methodNames(slug,row,key);
+                if (!names.length) continue;
+                const group=terms[slug]??={};
+                group[key]=[...new Set([...(group[key]??[]),...names])];
+            }
+        }
+    }
+    return terms;
+}
+
 // A prior review supplies search terms only. Check exact method names
 // in their original phases. Never copy a previous claim or its verdict.
 export function referenceSamples(slugs,profiles,reference) {
@@ -902,11 +931,7 @@ export function referenceSamples(slugs,profiles,reference) {
     for (const [slug,row] of Object.entries(reference)) {
         if (!wanted.has(slug)) continue;
         for (const [phase,,,key] of profileStages) {
-            const names=row[key];
-            if (names===undefined) continue;
-            if (!Array.isArray(names) || !names.every(v=>typeof v==="string" && v) ||
-                    new Set(names).size!==names.length) throw Error("Invalid method list for "+slug);
-            for (const method of names) {
+            for (const method of methodNames(slug,row,key)) {
                 const methods=profiles?.[phase]?.methods;
                 const samples=methods && Object.hasOwn(methods,method) ? methods[method] : undefined;
                 const item={slug,phase,method};

@@ -1,6 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {playActivity,handlerHints,briefActions,inspectActions,referenceSamples} from "./inspect_actions.mjs";
+import {playActivity,handlerHints,briefActions,inspectActions,referenceSamples,combineReferences} from "./inspect_actions.mjs";
+
+test("combine reference searches by target and phase without carrying observations",()=>{
+    const first={corpus:"lock",targets:{a:{interactionMethods:["x","y"],stages:{gameplay:"passed"},
+        observation:"old",evidence:"build/old"},b:{methods:["x"]}}};
+    const next={corpus:"lock",targets:{a:{interactionMethods:["y","z"],serverPlayMethods:["x"]},
+        b:{interactionMethods:["x"]},c:{stages:{gameplay:"passed"}}}};
+    const original=structuredClone([first,next]);
+    const terms=combineReferences([first,next,first],"lock");
+    assert.deepEqual({...terms},{a:{interactionMethods:["x","y","z"],serverPlayMethods:["x"]},
+        b:{methods:["x"],interactionMethods:["x"]}});
+    assert.deepEqual([first,next],original);
+    const r=referenceSamples(["a","b","c","d"],{interactions:{methods:{x:8,y:2}}},terms);
+    assert.equal(r.requested,6);
+    assert.equal(r.found,3);
+    assert.equal(r.missing,3);
+    assert.deepEqual(r.firstMissing,{slug:"a",phase:"interactions",method:"z"});
+    assert.deepEqual(r.withoutRequests,["c","d"]);
+    assert.ok(r.searches.some(q=>q.slug==="a" && q.phase==="serverPlay" && q.method==="x" && !q.samples));
+});
+
+test("all reference inputs need a matching lock and independently valid method lists",()=>{
+    const valid={corpus:"lock",targets:{a:{methods:["one"]}}};
+    for (const invalid of [null,{...valid,corpus:"other"},{corpus:"lock",targets:{}},
+        {corpus:"lock",targets:[]},{corpus:"lock",targets:{a:null}}])
+        assert.throws(()=>combineReferences([valid,invalid],"lock"));
+    for (const names of [["one","one"],[1],[""],null,"x"])
+        assert.throws(()=>combineReferences([valid,{corpus:"lock",targets:{a:{methods:names}}}],"lock"),/Invalid method/);
+});
 
 test("key evidence requires the active change, recovery, unambiguous key and all three views",()=>{
     const spec={kind:"zoom",binding:"example.zoom",toggle:false};

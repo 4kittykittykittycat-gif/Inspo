@@ -8,8 +8,8 @@ import {evidencePath,siteSnapshot} from "./evidence.mjs";
 import {checkMerged} from "./runtime_proof.mjs";
 import {readAttempt} from "./attempts.mjs";
 import {groupSamples} from "./recording_evidence.mjs";
-import {inspectActions,briefActions,referenceSamples} from "./action_evidence.mjs";
-export {inspectActions,briefActions,referenceSamples};
+import {inspectActions,briefActions,referenceSamples,combineReferences} from "./action_evidence.mjs";
+export {inspectActions,briefActions,referenceSamples,combineReferences};
 
 function lockedFiles(lock,run) {
     const files=new Map();
@@ -111,21 +111,19 @@ export function handlerHints(samples,lock,run,profiles) {
 
 if (process.argv[1]===fileURLToPath(import.meta.url)) {
     const {values:{site,brief,reference,activity},positionals}=parseArgs({allowPositionals:true,options:{
-        site:{type:"string"},brief:{type:"boolean"},reference:{type:"string"},activity:{type:"boolean"}}});
+        site:{type:"string"},brief:{type:"boolean"},reference:{type:"string",multiple:true},activity:{type:"boolean"}}});
     if (!site || !positionals.length) throw Error("Pass --site build/site build/pack-PREFIX-NAME [...]");
     const sites=new Map(),snapshot=siteSnapshot(site,sites);
     const bytes=readFileSync(new URL("./corpus-26.3.lock.json",import.meta.url));
     const context={site:snapshot.site,sites,lock:JSON.parse(bytes),corpus:digest(bytes)};
     const read=p=>JSON.parse(readFileSync(evidencePath(p)));
-    const prior=reference && JSON.parse(readFileSync(reference,"utf8"));
-    if (prior && (prior.corpus!==context.corpus || !prior.targets || !Object.keys(prior.targets).length))
-        throw Error("Use a reviewed packet from the same locked corpus");
+    const prior=reference && combineReferences(reference.map(path=>JSON.parse(readFileSync(path,"utf8"))),context.corpus);
     const results=positionals.map(out=>{
         const attempt=readAttempt(evidencePath(out),context);
         if (!attempt || out!=="build/pack-"+attempt.build) throw Error("Wrong distribution or run directory "+out);
         const report=read(attempt.evidence),obs=read(out+"/observations.json");
         if (!same(obs.interactions,report.interactions)) throw Error("Interaction evidence differs for "+out);
-        const samples=prior && referenceSamples(attempt.slugs,obs.profiles,prior.targets);
+        const samples=prior && referenceSamples(attempt.slugs,obs.profiles,prior);
         if (attempt.status==="review" && samples?.missing) Object.assign(samples,handlerHints(samples,context.lock,report,obs.profiles));
         return {out,attempt,missingResources:obs.missingResources,failures:report.interactions?.failures,
             runtime:report.errors || report.worldErrors || report.error ? {

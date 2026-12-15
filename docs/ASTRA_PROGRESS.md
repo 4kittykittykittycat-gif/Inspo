@@ -1865,6 +1865,12 @@ The pen and the cold cooking pot shared one save and a 32.4 second reopen. The p
 
 The locked cider recipe lists three ingredients. The original recipe wrapper counts occupied input slots and the base matcher requires that number to equal the ingredient list length. This run deliberately used only two slots for the three ingredients. Server play samples included the injected recipe check, stack matcher and pot tick. The earlier local 294 run that stopped before crafting earns no credit.
 
+## Batched profile lookups
+
+`inspect_actions.mjs` now accepts repeated `--reference` arguments from the same corpus. It validates each list before combining identical target, phase and method requests. One pass still checks the new recording, site and evidence. This does not copy observations, expand a generated handler to a different overload or transfer a verdict.
+
+In a replay on local 295 meadow, four separate lookups used 8.452 CPU seconds. Combining the kitchen reviews from local 276 and 280 with local 276 outfitter and settlement took 1.463 CPU seconds. There were 30 requests with 20 distinct keys. The detailed results matched the union of all four runs including five misses. The unchanged action checks and all other fields also matched. Separate detailed displays used 31,161 bytes, the combined display 11,423, and `--brief` 791. None of those earlier reviews supplied credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
