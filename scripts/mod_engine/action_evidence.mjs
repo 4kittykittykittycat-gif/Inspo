@@ -9,6 +9,7 @@ import {readRecovery,recoveryEvidence} from "./recovery.mjs";
 import {drawerReview,terminalReview} from "./storage_evidence.mjs";
 import {stationReview} from "./station_evidence.mjs";
 import {readStarter,starterEvidence} from "./starter.mjs";
+import {marketReview} from "./market_evidence.mjs";
 import {merchantName,tradeMatches} from "./market.mjs";
 import {exhibitEvidence,exhibitPhases} from "./exhibit.mjs";
 import {programEvidence,phases as computerPhases} from "./computer.mjs";
@@ -777,7 +778,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","gallery","shaping","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","market","gallery","shaping","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -800,6 +801,7 @@ export function inspectActions(report,shots) {
     const movement=check.movement || actions?.movement ? [auditMovement(observe,check.movement,actions?.movement)] : [];
     const starter=check.starter || actions?.scenario?.starter ?
         [startingInventory(observe,check.starter,actions?.scenario?.starter,actions?.item)] : [];
+    const market=check.market || actions?.market ? [marketReview(observe,check,actions?.market)] : [];
     const namesake=check.market?.named || actions?.market?.named ?
         [namedTrade(observe,check.market,actions?.market)] : [];
     const workshop=check.workshop || actions?.workshop ? [auditWorkshop(observe,check.workshop,actions?.workshop)] : [];
@@ -814,7 +816,7 @@ export function inspectActions(report,shots) {
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,gallery,shaping,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,market,gallery,shaping,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }
@@ -884,5 +886,6 @@ export function briefActions(packet) {
         firstIssue:attempt.error || Object.entries(attempt.issues || {})[0],
         ...(packet.runtime ? {runtime:packet.runtime} : {}),
         failures:failures?.length ?? 0,firstFailure:failures?.[0],missing:missing.length,firstMissing:missing[0],
+        ...(packet.market?.[0]?.exchange ? {exchange:packet.market[0].exchange} : {}),
         rows,gaps,firstGap,otherImages:otherImages.length};
 }

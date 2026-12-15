@@ -1668,6 +1668,10 @@ Local-276-emporium verified 25 of 27. Nineteen crafts, placements and removals c
 
 Cross-checking saved offers against the trading notes identified two stale item descriptions in the Forge Config API Port observations. Corrected local-238 to four seagrass for one emerald and local-272 to eight kelp for two emeralds. Both original packets revalidated at 25 of 27. No verdict changed. The local-152 market packet is unavailable here and was excluded from this cross-check.
 
+## December 15 — Merchant receipts in compact checks
+
+The compact audit now reports the exact exchange only after matching the first new offer, inventory, result transfer, full saved trade lists and merchant identity. All 41 related tests passed. Of ten local recordings with original data, nine passed. Local-220-emporium only reversed two offers, so the new market check rejects its reroll. Its historical Trade Cycling review was already partial. A fresh campaign pass over the original beta 30 packets confirmed four emeralds for one diet food and nine rope for one emerald, both with two XP and one use. The total remains 65 of 500. This change affects offline observation and verification only.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
