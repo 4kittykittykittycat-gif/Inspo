@@ -1650,6 +1650,10 @@ A new movement case climbs a fixed ladder twice and compares the slide with a le
 
 Added a three-size survival trial with one shared save cycle. It checks entity geometry, registry variants, UUID-bound server data and recovered items. The optional offline checker loads the exact locked JAR, matches its SHA-256 to the recorded archive and samples the original canvas frames at fixed texel centers. The selected 16×16, 48×16 and 48×48 textures decoded locally. Negative controls reject mirrored, blank and mismatched samples and altered inputs. Gameplay remains uncredited until recorded and reviewed. Changes are confined to the harness and documentation.
 
+## December 15 — Landing diagnostics
+
+The combined beta 30 rescue attempt consumed the inventory totem and later returned from below bedrock with two positive flag replies. The player died on landing, so the run earns no credit. The previous server damage observer skipped fatal hits. Optional World Probe 1.17 adds passive incoming damage and continuous descent records after crossing the build limits. Two JDK 25 compilations produced the same SHA-256 `bfa14f9c44f2616ff26154b52a97b6f4d66e2e93cfaec58eb38f7520e8aa0e75`. The flight acceptance tests are unchanged.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

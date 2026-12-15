@@ -51,6 +51,17 @@ public final class WorldProbe implements ModInitializer {
         });
         ServerChunkEvents.CHUNK_GENERATE.register(WorldProbe::generated);
         ServerTickEvents.END_LEVEL_TICK.register(WorldProbe::time);
+        // AFTER_DAMAGE does not include fatal hits. Observe the incoming
+        // amount before vanilla applies it, without vetoing any damage.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayer player && Level.OVERWORLD.equals(player.level().dimension())) {
+                System.out.println("WEBCRAFT_INCOMING " + player.level().getGameTime() + " "
+                        + player.getY() + " " + player.getHealth() + " " + source.getMsgId() + " "
+                        + amount + " " + player.fallDistance + " " + player.onGround() + " "
+                        + player.isChangingDimension() + " " + player.getInvulnerableTime());
+            }
+            return true;
+        });
         // Read the post-hit value before the next regeneration tick.
         // This listener never alters a hit or the player's effects.
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
@@ -157,9 +168,29 @@ public final class WorldProbe implements ModInitializer {
         if (!leaf) watchedLeaf = null;
     }
 
+    private static long traceUntil = -1;
+
+    // Bounded trace of the return from outside world height. This includes
+    // the descent between the high samples and the damage callback.
+    private static void descent(ServerPlayer player, long tick) {
+        var level = player.level();
+        if (player.getY() < level.getMinY() || player.getY() > level.getMaxY() + 1) {
+            traceUntil = tick + 400;
+        }
+        if (tick > traceUntil || tick < traceUntil - 400) return;
+        System.out.println("WEBCRAFT_DESCENT " + tick + " " + player.getY() + " "
+                + player.getHealth() + " " + player.fallDistance + " " + player.onGround() + " "
+                + player.isChangingDimension() + " " + player.isInWater() + " " + player.isInLava()
+                + " " + player.getAbilities().mayfly + " " + player.getAbilities().flying);
+        if (player.onGround() || player.getHealth() <= 0) traceUntil = -1;
+    }
+
     private static void time(ServerLevel level) {
         long tick = level.getGameTime();
         watchLeaf(level, tick);
+        if (Level.OVERWORLD.equals(level.dimension()) && !level.players().isEmpty()) {
+            descent(level.players().getFirst(), tick);
+        }
         // A fall can cross the entire gap below bedrock between two
         // one-second pose samples. Keep fast sampling local to extreme states.
         if ((tick & 1) == 0 && Level.OVERWORLD.equals(level.dimension()) && !level.players().isEmpty()) {
