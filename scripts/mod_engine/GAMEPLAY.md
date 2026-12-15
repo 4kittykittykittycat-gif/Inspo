@@ -115,6 +115,16 @@ node scripts/mod_engine/campaign.mjs --plans build/plan-check/corpus-report.json
   --site build/site --attempts --out build/gameplay-report.json
 ```
 
+To check several newly reviewed packs and refresh the campaign in one process, pass the build IDs from the review packets.
+
+```sh
+node scripts/mod_engine/campaign.mjs --plans build/plan-check/corpus-report.json \
+  --site build/site --check-pack local-275-artisan --check-pack local-276-outfitter \
+  --reports-dir build --out build/gameplay-report.json
+```
+
+Each requested build needs a successful completion record, the original packet with only the target decisions added and a fully audited review for every scheduled target. Include partial decisions where appropriate. A wrong distribution, missing target or changed source fails before writing the reports. The optional `--reports-dir` writes the same `compatibility-BUILD.json` files as individual audits in an existing directory. Add `--attempts` to include all completed attempts too. The process reuses checked hashes in memory for this invocation only.
+
 Use a current plan and a complete staged tree. The optional `--attempts` switch includes completed `build/pack-*/batch-result.json` bundles for that distribution. It rechecks the original packet, report, log, test identities, hashes, profiles and images against the local files. It also rescans logs for failures detected by newer checks. A mismatched local artifact stops the report. An incomplete run with no marker is left alone.
 
 Each of the 500 rows gets a list of attempt labels. Look up elapsed time, flags, profile sample counts, image count and outstanding review slugs in the top-level `attempts` array. A driver status of `review` means the original driver finished cleanly. `unreviewed` lists the members of that run still lacking feature review. The `activity` counts overlap. A mod can have a successful feature review and also participate in a different failed pack. Investigate that failure before assigning blame. Only the reviewed evidence contributes to `verdict`. The audit does not resume or rerun any jobs.

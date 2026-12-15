@@ -1626,6 +1626,12 @@ Local-275-artisan verified all five targets on beta 30. The single-site count ro
 
 Local-273-skyline on beta 28 failed four image checks across three locations. At the campsite the camera looked down from 16 above the floor but only ten above the roof. Flat terrain with a matched raised structure now gets a centered overhead candidate with room above the roof. The camera uses the original margin and clearance checks, and the independent detail view remains mandatory when available. No frame limit, pixel threshold or retry requirement changed. The rule proposed a different view at three of 27 recorded sites. Fifty surface and template tests passed. The failed pack receives no credit.
 
+## One audit for pack and campaign reports
+
+The campaign command can require several specific pack reviews and emit their full per-pack reports using the same validation as the site tally. It also rechecks each completed attempt, requires a decision for every scheduled target and compares the raw packet against the review before publishing. A partial decision remains partial. No trusted cache persists between commands.
+
+An alternating six-run comparison on beta 30 used a fixed review directory containing local-275-artisan and local-276-outfitter. The two individual 500-row reports and the combined 500-row campaign matched byte for byte in every comparison. Median CPU time fell from 6.057 to 2.221 seconds and median elapsed time from 11.275 to 5.007 seconds under concurrent gameplay load. These are audit measurements only. The 37 related tests passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

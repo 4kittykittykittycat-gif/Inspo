@@ -4,8 +4,40 @@ import {createHash} from "node:crypto";
 import {mkdirSync,mkdtempSync,renameSync,rmSync,symlinkSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {distribution,evidencePath} from "./evidence.mjs";
-import {selectReviews,siteVerdict,summarize} from "./campaign.mjs";
+import {checkedPack,reviewSelection,selectReviews,siteVerdict,summarize} from "./campaign.mjs";
 import {assessBatch} from "./compatibility.mjs";
+
+test("request exactly the reviewed packs on one site in the supplied order",()=>{
+    const reports=[{build:"a"},{build:"b"}];
+    assert.deepEqual(reviewSelection(["b","a"],reports),[1,0]);
+    assert.throws(()=>reviewSelection(["../a"],reports),/Invalid/);
+    assert.throws(()=>reviewSelection(["a","a"],reports),/duplicate/);
+    assert.throws(()=>reviewSelection(["a","c"],reports),/No review/);
+});
+
+test("a combined audit needs the exact packet and one audited decision per target",()=>{
+    const build="trial-market",evidence="build/pack-"+build+"/market.json";
+    const packet={build,files:{[evidence]:"digest"},site:{sha256:"same"},targets:{}};
+    const review={...structuredClone(packet),targets:{a:{},b:{}}};
+    const attempt={build,status:"review",flags:[],slugs:["a","b"],evidence};
+    const report={build,results:[
+        {slug:"b",status:"partial",review:{evidence,audited:true}},
+        {slug:"c",status:"untested"},
+        {slug:"a",status:"verified",review:{evidence,audited:true}}]};
+    assert.equal(checkedPack(report,review,attempt,packet),report);
+    for (const edit of [
+        r=>r.attempt=null,r=>r.attempt.flags.push("runtime"),r=>r.attempt.status="failed",
+        r=>r.attempt.build="wrong",r=>r.attempt.slugs.push("c"),r=>r.attempt.slugs.push("a"),
+        r=>r.packet.files[evidence]="other",r=>r.review.site.sha256="other",
+        r=>delete r.review.targets.b,r=>r.review.targets.c={},
+        r=>r.report.results[2].review.audited=false,r=>r.report.results[0].review.evidence="another",
+        r=>r.report.results.pop(),r=>r.report.results[0].slug="a"
+    ]) {
+        const r=structuredClone({report,review,attempt,packet});
+        edit(r);
+        assert.throws(()=>checkedPack(r.report,r.review,r.attempt,r.packet),undefined,String(edit));
+    }
+});
 
 const planning = {corpus:"lock",results:["one","two","three"].map((slug,i)=>
     ({project:"project-"+i,slug,rank:i+1,plan:"passed"}))};

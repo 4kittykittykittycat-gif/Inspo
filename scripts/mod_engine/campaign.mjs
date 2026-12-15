@@ -1,12 +1,12 @@
 // One row per locked target. A complete reviewed run is the unit of evidence.
 // No stage can be filled in using another run's partial results.
 import {assessBatch} from "./compatibility.mjs";
-import {siteSnapshot} from "./evidence.mjs";
-import {attemptsForSite,includeAttempts} from "./attempts.mjs";
+import {evidencePath,siteSnapshot} from "./evidence.mjs";
+import {attemptsForSite,includeAttempts,readAttempt} from "./attempts.mjs";
 import {readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
-import {parseArgs} from "node:util";
+import {isDeepStrictEqual as same,parseArgs} from "node:util";
 
 const priority = ["untested","verified","partial","blocked","failed"];
 
@@ -80,16 +80,49 @@ export function siteVerdict(row) {
         ...Object.fromEntries(stages.map(stage=>[stage,source?.[stage]??"untested"]))};
 }
 
+// A pack can contribute partial verdicts. Each requested report must
+// account for every scheduled target and the exact unedited source packet.
+export function checkedPack(report,review,attempt,packet) {
+    const {build}=report;
+    if (!attempt || attempt.build!==build || attempt.status!=="review" || attempt.flags.length)
+        throw Error("Missing or unsuccessful attempt "+build);
+    if (review?.build!==build || !same({...review,targets:{}},packet))
+        throw Error("Source packet differs for "+build);
+    const rows=report.results.filter(r=>r.review);
+    const expected=[...attempt.slugs].sort();
+    if (!expected.length || !review.targets || !same(expected,Object.keys(review.targets).sort()) ||
+            !same(expected,rows.map(r=>r.slug).sort()) ||
+            !rows.every(r=>r.review.audited===true && r.review.evidence===attempt.evidence))
+        throw Error("Incomplete or unrelated reviews for "+build);
+    return report;
+}
+
+export function reviewSelection(requested,reports) {
+    const seen=new Set();
+    return requested.map(build=>{
+        if (!/^[a-z0-9][a-z0-9._-]*$/.test(build) || seen.has(build))
+            throw Error("Invalid or duplicate requested pack "+build);
+        seen.add(build);
+        const i=reports.findIndex(r=>r.build===build);
+        if (i<0) throw Error("No review for requested pack on this site "+build);
+        return i;
+    });
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const {values:args} = parseArgs({options:{
         ...Object.fromEntries(["plans","reviews","out","live","build","site"].map(k=>[k,{type:"string"}])),
-        "verify-evidence":{type:"boolean"},attempts:{type:"boolean"}
+        "verify-evidence":{type:"boolean"},attempts:{type:"boolean"},
+        "check-pack":{type:"string",multiple:true},"reports-dir":{type:"string"}
     }});
     if (!args.out || !args.plans || (!!args.live !== !!args.build))
         throw Error("Supply --plans and --out. For a single-target sweep also supply --live and --build.");
     const {plans,live,build} = args;
     if (args.site && live) throw Error("Use a separate report for single-target screening");
     if (args.attempts && !args.site) throw Error("--attempts needs --site for raw revalidation");
+    const requested=args["check-pack"] || [],dest=args["reports-dir"];
+    if (requested.length && !args.site) throw Error("--check-pack needs --site for raw revalidation");
+    if (dest!==undefined && (!dest || !requested.length)) throw Error("--reports-dir needs --check-pack");
     const sites=new Map();
     const site=args.site ? siteSnapshot(args.site,sites).site : undefined;
     const inputs = [{plans}], runs = [];
@@ -113,10 +146,26 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (site) {
         summary.scope={site,otherReviews:records.length-selected.length,recheckedReviews:selected.length};
         for (const row of summary.results) row.verdict=siteVerdict(row);
-        if (args.attempts) {
+        if (args.attempts || requested.length) {
             const lock=JSON.parse(readFileSync(new URL("corpus-26.3.lock.json",import.meta.url)));
-            includeAttempts(summary,attemptsForSite({site,sites,lock,corpus:planning.corpus}));
-            console.log(summary.activity);
+            const context={site,sites,lock,corpus:planning.corpus};
+            if (args.attempts) {
+                includeAttempts(summary,attemptsForSite(context));
+                console.log(summary.activity);
+            }
+            const checked=reviewSelection(requested,reports).map(i=>{
+                const report=reports[i],out="build/pack-"+report.build;
+                const attempt=args.attempts ? summary.attempts.find(a=>a.build===report.build) :
+                    readAttempt(out,context);
+                const packet=JSON.parse(readFileSync(evidencePath(out+"/review-input.json")));
+                return checkedPack(report,selected[i].review,attempt,packet);
+            });
+            for (const report of checked) {
+                const {verified,partial,failed,blocked}=report.summary;
+                if (dest) writeFileSync(join(dest,"compatibility-"+report.build+".json"),
+                    JSON.stringify(report,null,2)+"\n");
+                console.log(report.build,verified+" verified",partial+" partial",failed+" failed",blocked+" blocked");
+            }
         }
         if (!selected.length) {
             const failed=planning.results.filter(row=>row.plan==="failed").length;
