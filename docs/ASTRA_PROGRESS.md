@@ -1177,6 +1177,12 @@ Site 57 now has 11 distinct verified targets and one partial. Local-228 crafted,
 
 Local-233 Pasture exercised seating, carrying a barrel containing seven shards, snow on a slab, and ten living animals, including two independent capybaras. Egg and tag counts, client renderers, ticking, movement of both capybaras and the squirrel, and post-reload identities checked out. All nine targets passed. The two checks of Fabric API count once. Biolith's retry against original bodies produced seven merged methods on MultiNoiseBiomeSource on both sides with no unresolved Mixins.
 
+## One reload for armor and crops on site 57
+
+Local-238 Outfitter completed in 478.6 seconds. Its 27 targets produced 21 passes and six partials, bringing the distinct site 57 total to **30 verified, seven partial**. Four survival crafts produced cabbage, a leaf feast, eight cookies and a bone helmet. With independent work areas and reserved input slots, the helmet and three other equipped pieces still provided 21 armor after one 30.6 second save, disconnect and reopen. Garlic was still mature and yielded one garlic on empty-hand replant. Both checks used the same world. All assertions before and after the save still ran.
+
+The Speed II duration fell from 2,396 to 2,330 ticks and the visible bar shortened. Recipe notifications covered the timer text on the active HUD captures. Status Effect Timer stays partial in this run. The config, update and tooltip gaps from the previous review remain. The local-233 Seasons attempt had two chunk save errors after reopening and contributes no passes.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
