@@ -31,7 +31,7 @@ node scripts/mod_engine/check_corpus.mjs --live --interact --gameplay-first --jo
 
 ## Run and review packs in parallel
 
-The content plan exercises 57 distinct targets in four packs. Build the world probe below as `build/world-probe-1.8.jar` and point the local server at the exact directory passed to `--site`. First check every input without launching Chromium.
+The content plan exercises 57 distinct targets in four packs. To reproduce the storage and configuration reviews use `cases/homestead-pack.json` in the same directory. Use `cases/visitors-pack.json` for the trough and bartering tests. Build the world probe below as `build/world-probe-1.8.jar` and point the local server at the exact directory passed to `--site`. First check every input without launching Chromium.
 
 ```sh
 node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix trial-01 \
@@ -92,6 +92,19 @@ node scripts/mod_engine/live_check.mjs --url "$url" --settle 5 \
 The player crafts both items, retrieves the actual outputs through inventory clicks and targets the center of a 3×3 wall. Only one block should break with an ordinary diamond pickaxe. The hammer must remove the entire wall with one sustained input. The wand test requires three mode changes, confirmed in both the client stack and the server's custom data. One right click must extend all nine oak planks into empty space, leave the original wall intact and reduce stock from 12 to 3.
 
 Each plane uses nine independent client readings and nine ordered server conditions. The server conditions can travel in the same browser call. A missing or extra reply invalidates that group. A deadline remains a failure even when a later diagnostic reads the expected state. Review all before and after frames and the full log for the action being claimed.
+
+## Check survival harvesting
+
+Run the crop and tree checks in the same fresh profile with the read-only world probe. Follow the preparation steps above, then choose a unique prefix.
+
+```sh
+node scripts/mod_engine/run_packs.mjs --plan scripts/mod_engine/cases/harvest-pack.json \
+  --url "$url" --site build/site --prefix harvest-01 --jobs 1
+```
+
+`--harvest scripts/mod_engine/cases/harvest.json` builds a nine-plant plot. The client and server must agree on every growth stage before and after one right click with a diamond hoe. Eight ripe plants must reset to zero and the ninth must stay at age three. The inventory must gain exactly eight wheat.
+
+The tree test compares two six-log trunks on dirt with non-persistent leaves. It uses identical fresh axes, a normal cut and a crouched cut. The control must leave five logs and three sampled leaf positions intact. The configured harvest must agree with the expected base block, upper logs, leaf samples, axe damage and number of logs picked up. Replanting depends on a real drop. Missing drops or delayed saplings fail the assertion and require investigation. Random ticks are disabled for the fixtures and restored afterward. Only combine handlers for different interactions in one attribution run.
 
 ## Feature checks
 
@@ -161,6 +174,8 @@ Pass `--landscape FILE --world-probe build/world-probe.jar` to check a known ove
 World Probe 1.8 reports the actual random spread spacing and separation in the server registry. The optional `spread` map sets expectations for these pairs. The client reads only loaded columns within the given radius in chunks. Each requested block must be at the visible surface in the specified biome, with independent block and biome checks on the server. Inspect the close views. Combine with `--visit` and a template index to check actual generation under the changed settings.
 
 In dimensions with a ceiling the harness looks for a view below the roof. Empty columns at the edge of an island supply no terrain evidence. When the search finds only empty columns it records a failure and continues the remaining visits.
+
+After travel, the survey waits up to `WORLD_MS` for all 25 client samples, the server's center column and, for a structure, the matching generated start. The report records missing samples as the chunks arrive. A late response fails the survey. A surface visit checks the eye position and the first six blocks of the sightline before moving the camera. Inspect both the full view and any close view, even if all mesh checks passed. A flat region covering at least one percent of the frame can indicate a gap. The driver saves suspect frames, waits for two consecutive clear images within the capture budget and records each attempt. A clear frame alone cannot establish correct rendering.
 
 ### HUD and tooltip checks
 
@@ -322,6 +337,8 @@ Two more storage checks work without a standard container menu.
 * Use `--face-storage storagedrawers:oak_full_drawers_1` for a single-stack drawer. The player places the block, right-clicks its front with three emeralds, saves, rejoins and left-clicks to withdraw one at a time. Each step checks both the player's inventory and the server's block entity data. The check expects an item ID and a single `Count` field while occupied.
 * Use `--terminal FILE` for a storage network. The JSON describes a terminal, adjacent connector, Java screen class and first visible storage cell in scaled GUI units relative to the menu. For example, use `{"block":"toms_storage:storage_terminal","connector":"toms_storage:inventory_connector","screen":"StorageTerminalScreen","cell":[16,26]}`. Commands set up the backing chest and connector. Only the connector touches the chest. The player places the terminal in survival and uses its screen to deposit seven amethyst shards and retrieve them after rejoining. The driver checks the cursor, player slots, client blocks and actual chest contents. Inspect the network and menu screenshots as well.
 
+For a filtered network use `--terminal scripts/mod_engine/cases/reserve.json` with the same backing chest. The player aims the configuration item at the chest and clicks a single visible control in the sidebar. The before and after images should show the reserve setting change. The server must persist the flag on the chest, keep all seven shards through a rejoin and allow exactly six to be taken. Retain the server and interaction profiles to confirm the position search, click and filtered extraction.
+
 `--visit` needs the observer. The test cross-checks the dimension, position, generated chunk and natural surface at the result of each server search. A biome needs a matching client sample and server assertion. A structure needs a valid start with a matching key and chunk or bounds. Check the actual pieces and visuals separately. The reports preserve worker errors, failed prewarm, pack recovery, dropped Mixins, shader errors and missing resources even for a run that later enters a world.
 
 Observer 1.5 also records Fabric block use callbacks, then returns PASS so that normal processing continues. The `generated.uses` array separates client and server events by process, item, hand, position and face. Callbacks only describe the attempt. A server block check and a rendered view are still required. The player chunk status includes a separate client load acknowledgement.
@@ -479,6 +496,10 @@ For checks independent of natural generation, such as crafting or container tran
 
 ### Structures and dimensions
 
+When checking an indexed structure piece, the driver sends up to six independent block predicates together after taking a single client snapshot. The comparison records the ordered conditions, the complete replies and elapsed time. A failed condition still collects mismatch diagnostics and fails even if the blocks subsequently agree. No further input is safe when the batch has a missing or extra reply.
+
+For downward Overworld views of surface structures, the driver also decodes each captured JPEG in the browser. It flags a connected region of nearly uniform 8×8 tiles covering at least one percent of the frame. This can indicate missing terrain even when neighboring meshes report geometry. The test keeps the camera stationary and retains all captures with their measurements under `overviewFrames` or `detailFrames`. After a flagged image it requires two consecutive clear views within two minutes and within `WORLD_MS`. An unresolved image fails the check. Uniform surfaces can produce false alarms and smaller holes can escape detection. Always inspect the pictures and the corresponding world data before giving credit.
+
 The template extractor counts absent palette IDs as air, following `StructureTemplate.SimplePalette.stateFor`. The index records the number as `fallbackAir` on each affected template. The driver reports the overall count and copies the individual counts into piece comparisons. These positions cannot supply a block match. If the entire palette is absent there are no usable samples, even if a state defaults to zero. With a nonempty palette the extractor requires each state to be explicit. Compile `probe/TemplateSamplesCheck.java` alongside `probe/TemplateSamples.java` on the client and library classpath to check sparse palettes.
 
 Add `--upgrade-blocks` immediately after `TemplateSamples.java` to run the 26.3 Java data fixer on a copy of the palette and connector records. It reads the template's own data version and keeps entity attachments separate. This mode includes nonempty jigsaw replacements in the sampled positions. The report marks these with `fromJigsaw` and checks matching replacements with the server first. Use the original game JAR on the Java class path for an independent reference.
@@ -543,7 +564,7 @@ The player travels in spectator mode after the visits. The driver waits for the 
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, armor, display, pairs, signals, handling, stations, item uses, canopy, crops, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, signals, handling, stations, item uses, canopy, crops, harvesting, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 
@@ -575,7 +596,7 @@ node scripts/mod_engine/live_check.mjs --url "$url" --out build/config --build c
   --slugs malilib,cherished-worlds,betterdays --world-probe build/world-probe.jar --scenario build/config-scenario.json
 ```
 
-For a persistence check, add `"reload":true` to `worldToggle`. After saving, the harness reloads the page and waits for a new worker. The first world's tooltip must retain its changed value. A hotkey can also have an `edit` object. For example, `{"point":[205,126],"file":"malilib.json","path":["Generic","enableActionbarMessages","enabled"],"expected":false}` clicks the action bar setting on this version's Generic tab. The harness checks the saved value after closing the menu, then checks again and reopens the menu when testing a full page reload. Review the two screenshots to confirm the visible setting.
+For a persistence check, add `"reload":true` to `worldToggle`. After saving, the harness reloads the page and waits for a new worker. The first world's tooltip must retain its changed value. A hotkey can also have an `edit` object. For example, `{"point":[204,126],"file":"malilib.json","path":["Generic","enableActionbarMessages","enabled"],"expected":false}` clicks the action bar setting on this version's Generic tab. The harness checks the saved value after closing the menu, then checks again and reopens the menu when testing a full page reload. Review the two screenshots to confirm the visible setting.
 
 For a world-list setting kept in a game-root NBT file, also set `"dataFile":"example.dat"` inside `worldToggle`. Only use a known test file in the disposable profile. The report records byte lengths and SHA-256 digests before and after reloading. A changed tooltip or missing file fails the scenario while still allowing checks on the reopened world's other settings.
 

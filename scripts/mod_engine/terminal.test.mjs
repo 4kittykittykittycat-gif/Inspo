@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mountTerminal,readTerminal,terminalCell} from "./terminal.mjs";
+import {readFileSync} from "node:fs";
+import {mountTerminal,readTerminal,terminalCell,reserveControl,hasReserveFlag} from "./terminal.mjs";
 
 test("mounting checks the connector under the crosshair while sneaking",async()=>{
     let sneaking=false,pressed=0,face="UP";
@@ -43,4 +44,29 @@ test("terminal cells use the actual menu origin and independent viewport scales"
     assert.throws(()=>terminalCell(menu,[18,202]));
     assert.throws(()=>terminalCell({...menu,width:80},[16,26]));
     assert.throws(()=>terminalCell({...menu,carried:{}},[16,26]));
+});
+
+test("reserve checks require a real, unambiguous server flag",()=>{
+    const flag="keep_last";
+    for (const value of ["1b","true"]) assert.ok(hasReserveFlag('{other:1b,a:{"keep_last": '+value+'}}',flag));
+    for (const data of ["{}","{keep_last:0b}","{skip:true}","{keep_last:false}","{not_keep_last:1b}"])
+        assert.equal(hasReserveFlag(data,flag),false);
+    for (const data of [null,"{keep_last:1}","{keep_last:1b,x:{keep_last:1b}}"])
+        assert.throws(()=>hasReserveFlag(data,flag));
+    const spec=JSON.parse(readFileSync(new URL("cases/reserve.json",import.meta.url)));
+    assert.equal(readTerminal(spec),spec);
+    for (const diff of [{item:"tool"},{screen:0},{field:".*"},{button:[1.5,5]},{button:[1]},{extra:true}])
+        assert.throws(()=>readTerminal({...spec,reserve:{...spec.reserve,...diff}}));
+});
+
+test("a side control needs a visible, uniquely active button even outside the slot grid",()=>{
+    const menu={width:342,height:256,area:{x:83,y:45,w:176,h:166,scale:[2.99,3]}};
+    const point=[-9,104];
+    const toggle={active:true,point:[220,444]};
+    const other={active:true,point:[220,390]};
+    assert.equal(reserveControl(menu,{buttons:[other,toggle]},point),toggle);
+    for (const buttons of [[other],[toggle,toggle],[{...toggle,active:false}]])
+        assert.throws(()=>reserveControl(menu,{buttons},point));
+    assert.throws(()=>reserveControl({...menu,carried:{}},{buttons:[toggle]},point));
+    assert.throws(()=>reserveControl(menu,{buttons:[toggle]},[-84,104]));
 });

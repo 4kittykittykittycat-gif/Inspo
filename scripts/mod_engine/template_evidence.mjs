@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import {basename} from "node:path";
 import {readFileSync} from "node:fs";
+import {ServerReplyError} from "./feature_checks.mjs";
 
 const hash = data => createHash("sha256").update(data).digest("hex");
 const id = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
@@ -168,10 +169,20 @@ export async function compareTemplates(driver, start, index, comparisons) {
 
 // Bound command volume. Review identities, processors, visual output and
 // multi-palette cases separately before giving compatibility credit.
-async function confirmBlocks({ask,ev,sleep},comparison,matches) {
-    for (const sample of matches.slice(0,6)) {
+async function confirmBlocks({ask,ev,sleep,query},comparison,matches) {
+    if (!matches.length) return;
+    // All conditions describe one client snapshot. Drain every reply
+    // before sending a diagnostic or moving on to the next piece.
+    const samples=matches.slice(0,6);
+    const conditions=samples.map(sample=>"block "+sample.at.join(" ")+" "+sample.id);
+    const start=Date.now();
+    const replies=await query(conditions);
+    comparison.serverCheck={conditions,replies,elapsed:Date.now()-start};
+    if (replies.length!==samples.length || replies.some(line=>!/\[CHAT\] Test (?:passed|failed)$/.test(line)))
+        throw new ServerReplyError("Incomplete or invalid block replies");
+    for (const [n,sample] of samples.entries()) {
         const condition = "block " + sample.at.join(" ") + " ";
-        if (!await ask(condition + sample.id)) {
+        if (!replies[n].endsWith("Test passed")) {
             const history = comparison.mismatch = {...sample, readings:[]};
             for (let i=0;i<3;i++) {
                 if (i) await sleep(1000);

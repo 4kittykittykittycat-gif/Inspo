@@ -98,13 +98,21 @@ test("template indexes are bound to the supplied archives by digest", t => {
     assert.throws(()=>readTemplates(index,[input]),/archive mismatch/);
 });
 
+const yes="[CHAT] Test passed",no="[CHAT] Test failed";
+function recordGroup(calls) {
+    return async group=>{
+        calls.push(...group);
+        return group.map(()=>yes);
+    };
+}
+
 test("pending pieces get another reading after neighboring chunks arrive",async()=>{
     const index=new Map([["test:wall",template]]);
     const both={...record,templates:[wall,{...wall,rotation:"NONE"}]};
     const output=[],commands=[],pending=[null,null,null],ready=["test:rock","test:rock","test:tile"];
     let polls=0;
     const driver={ev:async()=>++polls===1?[...pending,"test:air","test:air","test:air"]:ready,
-        sleep:async()=>{},ask:async cmd=>!!commands.push(cmd)};
+        sleep:async()=>{},query:recordGroup(commands)};
     assert.deepEqual(await compareTemplates(driver,both,index,output),[-20,62,-30]);
     assert.equal(polls,2);
     assert.equal(commands.length,3);
@@ -118,7 +126,7 @@ test("pending pieces get another reading after neighboring chunks arrive",async(
 test("client observations need independent server checks at distinct locations", async () => {
     const index = new Map([["test:wall",template]]);
     const calls = [], output = [];
-    const driver = {ev:async()=>["test:rock","test:rock","test:tile"],ask:async cmd=>!!calls.push(cmd)};
+    const driver = {ev:async()=>["test:rock","test:rock","test:tile"],query:recordGroup(calls)};
     assert.deepEqual(await compareTemplates(driver,record,index,output),[-20,62,-30]);
     assert.equal(output[0].confirmed.length,3);
     assert.equal(calls[1],"block -20 64 -30 test:tile");
@@ -127,15 +135,24 @@ test("client observations need independent server checks at distinct locations",
     assert.equal(await compareTemplates(driver,{...record,templates:[]},index,[]),null);
     assert.equal(await compareTemplates({...driver,ev:async()=>["test:rock","test:rock","test:air"]},record,index,[]),null);
     const lost=[];
-    await assert.rejects(compareTemplates({...driver,sleep:async()=>{},ask:async()=>false},record,index,lost),/disagrees/);
+    await assert.rejects(compareTemplates({...driver,sleep:async()=>{},query:async()=>[yes,no,yes],
+        ask:async()=>false},record,index,lost),/disagrees/);
+    assert.deepEqual(lost[0].serverCheck.replies,[yes,no,yes]);
+    assert.equal(lost[0].confirmed.length,1);
+    assert.equal(lost[0].mismatch.id,"test:tile");
     assert.equal(lost[0].mismatch.readings.length,3);
     const changed=[];
     let observations=0;
     await assert.rejects(compareTemplates({
         ev:async()=>++observations===1 ? driver.ev() : ["test:dirt"],
-        ask:async cmd=>cmd.endsWith("test:dirt")
+        query:async()=>[no,yes,yes],ask:async cmd=>cmd.endsWith("test:dirt")
     },record,index,changed),/disagrees/);
     assert.deepEqual(changed[0].mismatch.readings,[{client:"test:dirt",expected:false,agrees:true}]);
+    for (const replies of [[yes,yes],[yes,yes,yes,no],[yes,yes+" Count: 1",yes]]) {
+        const partial=[];
+        await assert.rejects(compareTemplates({...driver,query:async()=>replies},record,index,partial),/invalid block/);
+        assert.equal(partial[0].confirmed.length,0);
+    }
     const connectors = {template:"test:wall",total:1,resolved:1,populated:1};
     const different = new Map([["test:wall",{...template,connectors:2,palettes:1}]]);
     await assert.rejects(compareTemplates(driver,{...record,connectors},different,[]),/connector count/);

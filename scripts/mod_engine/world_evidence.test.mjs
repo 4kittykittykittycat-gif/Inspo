@@ -54,7 +54,28 @@ test("locate retains signed coordinates and resolves a tag to the found key", ()
     assert.throws(() => locateResult("[CHAT] Could not find a structure of type test:town nearby"));
 });
 
-import {parseVisits, nearbyStart, travelLoaded, surfaceBlock, surfacePoints, visitWorld, clearView, viewPoints, floorViews} from "./visits.mjs";
+import {parseVisits, nearbyStart, travelLoaded, surfaceBlock, surfacePoints, visitWorld, clearView, viewPoints, floorViews,terrainSurvey} from "./visits.mjs";
+
+const around=Array.from({length:9},(_,n)=>({key:[n%3-1,Math.floor(n/3)-1].join(","),loaded:true}));
+
+test("the entire client terrain survey must arrive before the deadline",async()=>{
+    const log=["0.1 [log] {W} WEBCRAFT_CHUNK test:world 0 0 test:hills 60 minecraft:grass_block"];
+    const complete={samples:25,pending:0,chunks:around};
+    const partial={samples:20,pending:5,chunks:around.with(2,{key:"1,-1",loaded:false})};
+    let time=0;
+    const driver={log,worldMs:120000,ev:async()=>time<94000?partial:complete,sleep:async ms=>time+=ms};
+    const found={x:8,z:8,id:"test:hills"},visit={kind:"biome",query:found.id};
+    const run=d=>terrainSurvey({...driver,...d},visit,found,"test:world",()=>time);
+    assert.equal((await run({})).sample.samples,25);
+    assert.deepEqual(visit.delivery[0].missing,["1,-1"]);
+    assert.equal(visit.delivery[0].server,1);
+    assert.equal(visit.delivery.at(-1).client,9);
+    assert.equal(visit.delivery.at(-1).elapsed,94000);
+    await assert.rejects(run({worldMs:3000,ev:async()=>partial}),/Incomplete generated/);
+    await assert.rejects(run({ev:async()=>({...complete,samples:24})}),/survey response/);
+    await assert.rejects(run({ev:async()=>({...complete,chunks:around.with(4,around[0])})}),/cache report/);
+    await assert.rejects(run({worldMs:2000,ev:async()=>{time+=2001;return complete;}}),/Incomplete generated/);
+});
 
 test("a ceiling view needs a real floor and consecutive air including headroom",()=>{
     const open=Array(5).fill("minecraft:cave_air");
@@ -72,7 +93,7 @@ test("an empty biome column is a failed observation, not a request below the bui
     const results=[],checks=[];
     const driver={log:["0.1 [log] {W} WEBCRAFT_CHUNK test:void 0 0 test:edge -1 minecraft:air"],
         worldMs:5000,waitEv:async()=>true,ev:async expr=>{
-            if (expr.includes("function sampleTerrain")) return {samples:1,pending:0,observed:[["test:edge",[8,80,8]]]};
+            if (expr.includes("function sampleTerrain")) return {samples:25,pending:0,chunks:around,observed:[["test:edge",[8,80,8]]]};
             if (expr.includes("function ceilingInfo")) return null;
             return "test:void";
         },

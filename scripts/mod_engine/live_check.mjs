@@ -19,6 +19,7 @@ import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {checkFeatures,executeCondition,queryGroup} from "./feature_checks.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
+import {readHarvest,harvest} from "./harvest.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readCrops,growCrops} from "./crops.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
@@ -96,6 +97,9 @@ const handling = handlingFile ? readHandling(JSON.parse(readFileSync(handlingFil
 const uses = usesFile ? readUses(JSON.parse(readFileSync(usesFile,"utf8"))) : [];
 const cropsFile = opt("crops","");
 const crops = cropsFile ? readCrops(JSON.parse(readFileSync(cropsFile,"utf8"))) : [];
+const harvestFile = opt("harvest","");
+if (args.includes("--harvest") && !harvestFile) throw Error("--harvest needs a case file");
+const harvesting = harvestFile ? readHarvest(JSON.parse(readFileSync(harvestFile,"utf8"))) : null;
 const entitiesFile = opt("entities", "");
 const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
 const armorFile = opt("armor","");
@@ -134,10 +138,10 @@ if (requestedItem && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(requestedItem))
     throw Error("Invalid --item identifier");
 const play = storage || args.includes("--play");
 const waitTicking = args.includes("--wait-ticking");
-if (waitTicking && (!worldProbe || (!play && !entities.length)))
-    throw Error("--wait-ticking needs --world-probe and either --play or --entities");
+if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting)))
+    throw Error("--wait-ticking needs --world-probe and --play, --entities or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || toolCases.length || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
+    armor.length || toolCases.length || harvesting || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
     migrations || market || landscape || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
@@ -225,6 +229,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     eventListeners:eventListeners || undefined,
     frames:frames || undefined,canvas:readCanvas || undefined,uses:uses.length ? uses : undefined,
     crops:crops.length ? crops : undefined,
+    harvest:harvesting || undefined,
     armor:armor.length ? armor : undefined,
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
@@ -330,6 +335,7 @@ try {
 		if (data) (result.canvasCaptures??=[]).push(name);
 		const r = data ? {data} : capture ? await capture.capture() : await screenshot();
 		writeFileSync(join(outDir,`${runName}-${name}.jpg`),Buffer.from(r.data,"base64"));
+		return r.data;
 	};
 	captureFailure = () => shot("failure");
 	const captureEvents = async session => {
@@ -666,6 +672,7 @@ try {
 				uses:uses.length && (()=>useSequence(driver,uses,steps.uses={})),
 				canopy:canopy && (()=>checkCanopy(driver,steps.canopy={})),
 				crops:crops.length && (()=>growCrops(driver,crops,steps.crops={})),
+				harvest:harvesting && (()=>harvest(driver,harvesting,steps.harvest={},waitTicking)),
 				faceStorage:faceBlock && (()=>faceStorage(driver,faceBlock,steps.faceStorage={})),
 				terminal:terminal && (()=>terminalStorage(driver,terminal,steps.terminal={})),
 				entities:entities.length && (()=>animalCases(driver,entities,steps.entities={},waitTicking)),

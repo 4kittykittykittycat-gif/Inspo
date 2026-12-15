@@ -31,7 +31,11 @@ export function sampleTerrain(x, z, radius = 32, r = globalThis.__minecraftEngin
         const at = [x + dx, y, z + dz];
         const xs = [(at[0]-2)>>4, (at[0]+2)>>4];
         const zs = [(at[2]-2)>>4, (at[2]+2)>>4];
-        if (!xs.every(cx => zs.every(cz => ready(cx, cz)))) {
+        // Visit all interpolation neighbors even after a miss. The driver
+        // records the full set of required chunks for slow-load diagnostics.
+        let complete=true;
+        for (const cx of xs) for (const cz of zs) if (!ready(cx,cz)) complete=false;
+        if (!complete) {
             pending++;
             continue;
         }
@@ -44,7 +48,9 @@ export function sampleTerrain(x, z, radius = 32, r = globalThis.__minecraftEngin
         if (!found.has(name)) found.set(name, at);
         samples++;
     }
-    return {samples, pending, observed:[...found]};
+    const chunks=[];
+    for (const [key,present] of loaded) chunks.push({key,loaded:present});
+    return {samples, pending, observed:[...found],chunks};
 }
 
 // The mod API may cache the last tick's camera angles. Inspect the actual hit

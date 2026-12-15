@@ -59,6 +59,8 @@ test("sampling never treats an absent client chunk as a biome", () => {
     seen.add("0,0");
     assert.equal(sample().samples,0);
     assert.equal(sample().pending,1);
+    assert.equal(sample().chunks.length,4);
+    assert.deepEqual(Array.from(sample().chunks.filter(c=>c.loaded),c=>c.key),["0,0"]);
     for (const x of [-1,0]) for (const z of [-1,0]) seen.add([x,z].join(","));
     const result = sample();
     assert.equal(result.samples,1);

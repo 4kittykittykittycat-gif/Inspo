@@ -1,0 +1,98 @@
+{
+  "build": "local-182-reserve",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-50",
+    "files": 5146,
+    "sha256": "c160470f7e3616051959ee571ca7bb06f89df28c9d878aeddb228815f05a2468"
+  },
+  "files": {
+    "build/site-astra-50/minecraft-web-jvm-translator.js": "30cd07ee40578688466773090c406268e824ec34b75979fd4db0745e2520509d",
+    "build/site-astra-50/wasm-gc/classes263m.wasm": "79983121a472084ae0721c76e8e390940879de2a1ac697d78ccbf4e6de0d9fde",
+    "build/pack-local-182-reserve/reserve-create.jpg": "a767c0f9ad489c96ff53be1a0101335cfb370da2d752b6a40d4d012d6e48beac",
+    "build/pack-local-182-reserve/reserve-interactions-methods.json": "9cf5905fccd6ed117e824400ee4ac0440eb39874bceb6234fb6fb947c864bc98",
+    "build/pack-local-182-reserve/reserve-interactions.cpuprofile": "898dc13208daf3203268650ba565d5ae7f8af6d716118651098b55d097cbda20",
+    "build/pack-local-182-reserve/reserve-inventory.jpg": "2caf86635d0e90225b5daf198cc13012cdc60ac208df9edc5d024354bb59416c",
+    "build/pack-local-182-reserve/reserve-reserve-before.jpg": "815e6390bcd7475f45c0a324cdb0e249b227cf0995cba5cd0600d02d7accf69f",
+    "build/pack-local-182-reserve/reserve-reserve-enabled.jpg": "5252a50b7bba79ac99806dad01ad0324598f742aa52a7921952a6dba53e2c485",
+    "build/pack-local-182-reserve/reserve-serverPlay-methods.json": "a71d97e59fc4ad176a2ac13472a2f3624f4f6507f6489eecae1ca615586d3ed1",
+    "build/pack-local-182-reserve/reserve-serverPlay.cpuprofile": "c9e3056d611ec10c58b0db641c61cb6480231309ee788c8c7b82b481f85bd5f9",
+    "build/pack-local-182-reserve/reserve-superflat.jpg": "c1afc2af10a3c812a1cbacb4fe8c0b2fab5c9cda7eead4c7ae5ea16ea35aeadf",
+    "build/pack-local-182-reserve/reserve-terminal-deposit-network.jpg": "b6f9ca0d222f81c80b68dbc3ee5cc774eb204fccb1f2f58cc855685043c1a627",
+    "build/pack-local-182-reserve/reserve-terminal-deposit-open.jpg": "738f28cf7aad18bccc1e868a725aed6993758f2288d90b6c8fd3fa90a6c2c809",
+    "build/pack-local-182-reserve/reserve-terminal-deposit-transferred.jpg": "1b46785655c5a80a6db8893cbe3a41be6c89ff7fd7713f396d1faecca72451d1",
+    "build/pack-local-182-reserve/reserve-terminal-pause.jpg": "be536bdb0efcc6e9faf39427070c4fe52da6603e2476bc1accc3ee3fdc801b46",
+    "build/pack-local-182-reserve/reserve-terminal-reopened.jpg": "109e00795134b3235e250733e9a3eff9210ea8de959e8475c36b20f434fcbaae",
+    "build/pack-local-182-reserve/reserve-terminal-saved.jpg": "d081ec4cfec9f775999585dfdafaecb3db205ad2cc82a7138fd004f47dc1687f",
+    "build/pack-local-182-reserve/reserve-terminal-withdraw-network.jpg": "701e0f0a71cfe2607c636b080745c57cfebe526b78c3dab52d8dfec1077f35a2",
+    "build/pack-local-182-reserve/reserve-terminal-withdraw-open.jpg": "83bdf4c0ec705bdcffb7d69b5ecd6e4813a6fff5c30d497adf2aa8ed4b29c479",
+    "build/pack-local-182-reserve/reserve-terminal-withdraw-transferred.jpg": "b8a6a9ce62d3708d672901d733518f7a21f638523067a308b7eaa48f96cc34d5",
+    "build/pack-local-182-reserve/reserve-terminal-world-list.jpg": "366f7f1a419ae933e36fdb96e14dcb0a512182de5a1a5c42a0ed2df665db3516",
+    "build/pack-local-182-reserve/reserve-title.jpg": "3f8c485fdde726fc370888e3cb2d1a3b0960eab87fc51629b2e683bd7757e8af",
+    "build/pack-local-182-reserve/reserve-world.jpg": "fe8ee35f4101ae8ed3932789682a5b5c5fc4eb53306a722448ed570263fbf77c",
+    "build/pack-local-182-reserve/reserve.json": "3d48aa3e6b022fd02f98e3e88d93c18d4fad7b4c5ecd2f74bc300b859bb1d8f7",
+    "build/pack-local-182-reserve/reserve.log": "550123ae7147e97a6bc16772a1efc75ef9166c44cd476a2f8ca00c2e1bf81e48"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8313/?webgl&seed=8675309",
+    "build": "local-182-reserve",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [],
+    "terminal": {
+      "block": "toms_storage:storage_terminal",
+      "connector": "toms_storage:inventory_connector",
+      "screen": "StorageTerminalScreen",
+      "cell": [
+        16,
+        26
+      ],
+      "reserve": {
+        "item": "toms_storage:inventory_configurator",
+        "screen": "InventoryConfiguratorScreen",
+        "button": [
+          -9,
+          104
+        ],
+        "field": "keep_last"
+      }
+    },
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true
+  },
+  "targets": {
+    "toms-storage": {
+      "evidence": "build/pack-local-182-reserve/reserve.json",
+      "observation": "The inventory configurator switched the chest at (7, 220, -7) to Keep last item in slot. Its keep_last flag was set on the server and persisted after rejoining. The terminal showed six available out of seven shards and transferred exactly six. The final server counts were one in the chest and six on the player.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/tom/storagemod/item/InventoryConfiguratorItem.action",
+        "com/tom/storagemod/inventory/BlockFilter.findBlockFilterAt",
+        "com/tom/storagemod/inventory/PlatformFilteredInventoryAccess$FilteringStorageView.extract"
+      ],
+      "interactionMethods": [
+        "com/tom/storagemod/screen/InventoryConfiguratorScreen.extractRenderState",
+        "com/tom/storagemod/screen/InventoryConfiguratorScreen.mouseClicked"
+      ]
+    }
+  }
+}

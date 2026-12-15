@@ -1,5 +1,6 @@
 import {placementProbe,sampleTerrain,travelTarget} from "./travel.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
+import {captureSurface} from "./surface_frame.mjs";
 import {generatedWorld,locateResult} from "./world_evidence.mjs";
 import {BlockMismatch,clientBlocks,compareTemplates,sampleOverlaps} from "./template_evidence.mjs";
 
@@ -83,7 +84,46 @@ async function pieceView(driver,visit) {
     return clearView(matches,matches.map((_,i)=>blocks.slice(i*8,i*8+8)));
 }
 
-async function closeView(driver,visit,label) {
+// A valid surface at the target does not imply the camera is above it.
+// Cliffs and trees can put a spectator inside a neighboring block. Probe
+// both the eye column and the first six blocks of the downward sightline.
+export function surfaceCameras([x,,z],height) {
+    return [[16,9,60],[24,9,70],[24,0,90],[40,0,90]].map(([rise,back,pitch])=>{
+        const y=height+rise;
+        const checks=[[x,y+2,z-back],[x,y+1,z-back],[x,y,z-back]];
+        for (let down=1;down<=6;down++) {
+            const dz=Math.floor(0.5+(down+1.12)/Math.tan(pitch*Math.PI/180));
+            checks.push([x,y-down,z-back+dz]);
+        }
+        return {feet:[x,y,z-back],pitch,checks};
+    });
+}
+
+export function cameraReadings(options,blocks) {
+    if (blocks.length!==options.length*9) throw Error("Incomplete camera survey");
+    return options.map(({feet,pitch,checks},index)=>{
+        const ids=blocks.slice(index*9,(index+1)*9);
+        return {feet,pitch,checks,ids,clear:ids.every(id=>/^minecraft:(?:air|cave_air|void_air)$/.test(id))};
+    });
+}
+
+async function openCamera(driver,focus,height,visit) {
+    const options=surfaceCameras(focus,height);
+    const cells=options.flatMap(o=>o.checks.map(at=>({at})));
+    const observed=await driver.ev("("+clientBlocks+")("+JSON.stringify(cells)+")");
+    visit.cameras=cameraReadings(options,observed);
+    const best=visit.cameras.find(o=>o.clear);
+    if (!best) return null;
+    const pos=await travelLoaded(driver,...best.feet,best.pitch);
+    const target=travelTarget(...pos);
+    await driver.waitEv(`((p,x,y,z,pitch)=>p && Math.hypot(p.x-x,p.y-y,p.z-z)<0.25 &&
+        Math.abs(p.pitch-pitch)<0.05)(EaglerMods.getState().player,${pos[0]+0.5},${pos[1]},${pos[2]+0.5},${best.pitch})`,
+        30000,"surface camera position");
+    if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
+    return pos;
+}
+
+async function closeView(driver,visit,label,surface) {
     const view = visit.interior || await pieceView(driver,visit);
     if (!view) return;
     visit.closeView = view;
@@ -94,7 +134,8 @@ async function closeView(driver,visit,label) {
         30000,"close view of " + view.id);
     if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
     await driver.sleep(2200);
-    await driver.shot(label);
+    if (surface) await captureSurface(driver,label,visit.detailFrames={});
+    else await driver.shot(label);
 }
 
 // WORLD_SURFACE in a dimension with a ceiling can be solid bedrock. The
@@ -155,6 +196,54 @@ async function checkSurfaces(driver, samples, visit) {
     return sample.at;
 }
 
+// The server can tick the destination before a single chunk reaches the
+// client. Track the actual cache, not the spectator position or an empty
+// fallback chunk. Require the complete 5x5 survey within one world budget.
+export async function terrainSurvey(driver,visit,found,dimension,now=Date.now) {
+    const {x,z}=found;
+    const start=now(),end=start+driver.worldMs;
+    const history=visit.delivery=[];
+    const required=new Set();
+    for (let cx=(x-18)>>4;cx<=((x+18)>>4);cx++) {
+        for (let cz=(z-18)>>4;cz<=((z+18)>>4);cz++) required.add(cx+","+cz);
+    }
+    const script=`(${sampleTerrain})(${x},${z},16,undefined,${found.y ?? 80})`;
+    let lastKey,center,sample,structure;
+    do {
+        const events=generatedWorld(driver.log);
+        center=events.chunks.find(c=>c.dimension===dimension && c.x===(x>>4) && c.z===(z>>4));
+        if (visit.kind==="structure") structure=nearbyStart(events,found,dimension);
+        sample=await driver.ev(script);
+        if (!sample || !Number.isSafeInteger(sample.samples) || !Number.isSafeInteger(sample.pending) ||
+                sample.samples<0 || sample.pending<0 || sample.samples+sample.pending!==25)
+            throw Error("Incomplete terrain survey response");
+        const elapsed=now()-start;
+        if (!Array.isArray(sample.chunks) || sample.chunks.length!==required.size ||
+                sample.chunks.some(c=>!required.has(c.key) || typeof c.loaded!=="boolean") ||
+                new Set(sample.chunks.map(c=>c.key)).size!==required.size)
+            throw Error("Incomplete terrain cache report");
+        const generated=new Set(events.chunks.filter(c=>c.dimension===dimension &&
+            required.has(c.x+","+c.z)).map(c=>c.x+","+c.z));
+        const missing=sample.chunks.filter(c=>!c.loaded).map(c=>c.key);
+        const progress={server:generated.size,client:required.size-missing.length,missing,
+            pending:sample.pending,start:!!structure,center:!!center};
+        const key=JSON.stringify(progress);
+        if (lastKey!==key || elapsed-history.at(-1).elapsed>=15000) {
+            history.push({elapsed,...progress});
+            lastKey=key;
+        }
+        visit.terrain=sample;
+        visit.center=center;
+        if (now()>end) break;
+        if (center && !sample.pending && !missing.length && (visit.kind==="biome" || structure))
+            return {center,sample,structure};
+        const remaining=end-now();
+        if (remaining<=0) break;
+        await driver.sleep(Math.min(1000,remaining));
+    } while (now()<end);
+    throw Error("Incomplete generated terrain at "+visit.query+" after "+(now()-start)+"ms");
+}
+
 // Locate is a search, not proof of generation. Travel to the result, wait for
 // real chunks, then compare the client biome or a generated structure start.
 export async function visitWorld(driver, targets, results, templates) {
@@ -190,21 +279,9 @@ export async function visitWorld(driver, targets, results, templates) {
         if (!query.startsWith("#") && found.id !== query) throw Error("Unexpected locate result for " + query);
         const {x,z} = found;
         visit.loaded = await travelLoaded(driver,x,found.y ?? 100,z,85);
-        const end = Date.now() + 90000;
-        let center, sample, structure;
         const dimension = await ev("EaglerMods.getState().dimension");
         visit.dimension = dimension;
-        do {
-            const events = generatedWorld(log);
-            center = events.chunks.find(c => c.dimension === dimension && c.x === (x>>4) && c.z === (z>>4));
-            if (kind === "structure") structure = nearbyStart(events,found,dimension);
-            sample = await ev(`(${sampleTerrain})(${x},${z},16,undefined,${found.y ?? 80})`);
-            if (sample.samples && !sample.pending && center && (kind === "biome" || structure)) break;
-            await sleep(1000);
-        } while (Date.now() < end);
-        visit.center = center;
-        visit.terrain = sample;
-        if (!center || !sample.samples) throw Error("Missing generated terrain at " + query);
+        const {center,sample,structure}=await terrainSurvey(driver,visit,found,dimension);
         if (kind === "biome") {
             const match = sample.observed.find(([id]) => id === found.id);
             if (!match) throw Error("Located biome missing from client samples at " + query);
@@ -253,9 +330,17 @@ export async function visitWorld(driver, targets, results, templates) {
         }
         visit.renderAt = focus;
         const height = Math.max(center.height,focus[1]);
+        const aboveGround = dimension==="minecraft:overworld" && focus[1]>=center.height-16;
+        const surface = aboveGround && !visit.interior && !voidCenter;
+        const surfaceView = kind==="structure" && aboveGround;
         visit.view = visit.interior ? await travelLoaded(driver,...visit.interior.feet,68) :
+            surface ? await openCamera(driver,focus,height,visit) :
             await travelLoaded(driver,focus[0],height+16,focus[2]-9,60);
-        const surfaceView = kind==="structure" && dimension==="minecraft:overworld" && focus[1]>=center.height-16;
+        if (!visit.view) {
+            unresolved.push("no unobstructed camera at "+query);
+            await shot("obstructed-"+results.length);
+            continue;
+        }
         const renderEnd = Date.now()+Math.min(worldMs,surfaceView?120000:40000);
         do {
             if (surfaceView) visit.surroundings = viewPoints(generatedWorld(log),focus,dimension);
@@ -273,9 +358,13 @@ export async function visitWorld(driver, targets, results, templates) {
         await sleep(2200);
         await key("F1","F1",112);
         await sleep(800);
-        await shot("visit-" + results.length);
+        if (surface) {
+            await captureSurface(driver,"visit-"+results.length,visit.overviewFrames={});
+            if (!visit.overviewFrames.complete) unresolved.push("check terrain image at "+query);
+        } else await shot("visit-" + results.length);
         if (visit.comparisons) {
-            await closeView(driver,visit,"detail-" + results.length);
+            await closeView(driver,visit,"detail-" + results.length,surfaceView);
+            if (visit.detailFrames?.complete===false) unresolved.push("check detail image at "+query);
             const {structures}=generatedWorld(log);
             for (const piece of visit.comparisons)
                 piece.overlaps=sampleOverlaps(structure,structures,piece.samples);
