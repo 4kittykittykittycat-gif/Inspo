@@ -1215,6 +1215,12 @@ The beta 19 Relics pack placed eleven distinct End Remastered eyes and rejected 
 
 The log audit now checks player, world, entity and chunk save errors even at warning level on the server. Collection and retrospective reviews use the same check across the entire recorded log. It finds both failed chunks in the original Seasons test, all 16 player warnings in Relics and none in the beta 20 Seasons rerun. The checks require no change to the distribution.
 
+## Homestead on beta 19
+
+Local-238 Homestead verified all ten targets on site 57. The oak drawer, terminal and four named axolotls shared one disconnect. Server storage, network slots, entity identities, variants, movement and appearance survived reload. A separate trip to a ticking chunk retained three lapis in a placed cabinet across a second save. Opposite wheel inputs transferred exactly one lapis each way. The three crafting tests covered furniture placement and removal, unpacking cabbages and consuming the hamburger. Food rose from 13 to 20 and saturation from zero to 12.8.
+
+The 727-second run had six missing texture warnings on five other cable models and a drawer hopper. See the review for the limits of these results. The combined site 57 ledger now has 57 verified out of 77 reviewed targets. Every review is bound to that site's digest and the original profiles, logs and captures.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
