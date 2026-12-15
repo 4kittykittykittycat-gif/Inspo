@@ -1,5 +1,6 @@
 // Index current observations without assigning any target a verdict.
 import {readRecovery,recoveryEvidence} from "./recovery.mjs";
+import {stationReview} from "./station_evidence.mjs";
 import {readStarter,starterEvidence} from "./starter.mjs";
 import {merchantName,tradeMatches} from "./market.mjs";
 import {exhibitEvidence,exhibitPhases} from "./exhibit.mjs";
@@ -552,7 +553,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","recovery","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -578,7 +579,9 @@ export function inspectActions(report,shots) {
     const namesake=check.market?.named || actions?.market?.named ?
         [namedTrade(observe,check.market,actions?.market)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
-    const rows={recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
+        stationReview(observe,spec,s,i,actions.stations));
+    const rows={stations,recovery,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }
