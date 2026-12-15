@@ -38,6 +38,27 @@ test("a workbench needs rendered floor sections on both sides of chunk boundarie
     assert.deepEqual(station.station,[15,220,-2]);
     assert.equal(report.floorReady.floor.length,4);
 });
+test("an explicit table conversion needs a real empty-hand click and two matching observations",async()=>{
+    const actions=[];
+    const driver={ev:async s=>s.includes("Math.floor")?[15,-1]:true,chat:async s=>actions.push(s),
+        ask:async s=>{actions.push(s);return !s.includes("mainhand");},
+        key:async k=>actions.push("key "+k),press:async b=>actions.push("press "+b),
+        shot:async s=>actions.push(s),sleep:async()=>{},click:async()=>{},
+        worldMs:900000,inWorld:"in world",workbenchConversion:"example:bench",
+        waitEv:async(s,ms,what)=>{actions.push(what);return {target:[15,220,-2]};}};
+    const report={};
+    await prepareWorkbench(driver,report);
+    assert.deepEqual(actions.slice(-6),["items entity @s weapon.mainhand *","press right",
+        "client block example:bench","block 15 220 -2 example:bench",
+        "workbench converted without opening a screen","workbench-converted"]);
+    assert.equal(report.conversion.server,true);
+    assert.ok(!actions.some(s=>s.startsWith("/setblock") && s.includes("example:bench")));
+    const ask=driver.ask;
+    await assert.rejects(prepareWorkbench({...driver,ask:s=>s.endsWith("example:bench")?false:ask(s)},{}),
+        /Server did not confirm/);
+    await assert.rejects(prepareWorkbench({...driver,ask:async()=>true},{}),/empty hand/);
+});
+
 const steps=[[.5,.21,.25],[.5,.72,.78]];
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} differs from ${b}`);
 

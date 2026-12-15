@@ -1069,6 +1069,14 @@ The driver now tries a centered downward view from 12 blocks above steep terrain
 
 [The paired terrain scenario](../scripts/mod_engine/cases/relief.json) differs by exactly one archive. Its two inputs passed preflight with 3,539 indexed templates. [The comparison command](../scripts/mod_engine/GAMEPLAY.md#compare-two-generators) rejects inconsistent seeds, driver or probe changes, a different distribution, missing or duplicate readings and dirty runs. It produces no automatic verdict. All 50 targeted tests and the full 328-test suite passed. The new observer compiled with JDK 25. This test-only change has no effect on the staged distribution.
 
+## Workbench conversions and entity variants
+
+Local-205 Emporium reached survival but timed out waiting for a crafting menu. The use callback consumes the first click on a command-placed table to replace it. The new `--workbench-conversion` option checks the original block, an empty hand, the actual click, the replacement on both sides and the absence of a menu. Opening the station for a recipe still takes a separate click. The 27-target repeat passed input validation. A missing item texture and missing particle reference in the earlier run remain open.
+
+[The tank inputs](../scripts/mod_engine/cases/tank.json) use normal spawn eggs with a registry component. Local-211 confirmed the first axolotl’s survival egg cost, synchronized `minecraft:lucy` key, saved variant on the server and one name tag spent to name that UUID Visitor1. The post-naming camera missed the swimmer, so the run failed before save and reload. The driver now aims at the moving UUID on the server and checks fresh client hit results. It also records the water, key, name and UUID independently before saving and after rejoining. A name or renderer by itself earns no credit.
+
+The audit now retains ASM AnalyzerException messages even if the loader reports zero dropped Mixins. Local-206 Amber and Basalt both printed the exception while loading the server. Amber reached a Chorus Forest with synchronized nylium, then aborted a structure generation loop after 284,009 back-edges in 12,187 ms. Neither the runtime limits nor the gameplay requirements changed. The four affected test groups passed all 28 cases and the full suite passed 332. No new verified results on site 54.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

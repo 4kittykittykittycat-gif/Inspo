@@ -21,6 +21,23 @@ export async function prepareWorkbench(driver,report) {
     await chat("/setblock " + at + " minecraft:crafting_table");
     if (!await ask("block "+at+" minecraft:crafting_table")) throw Error("No server crafting table");
     await waitForClient(report.station,"minecraft:crafting_table",waitEv);
+    // A pack can require a one-time conversion on use. Exercise it with
+    // player input and verify the new block before supplying ingredients.
+    if (driver.workbenchConversion) {
+        const expected=driver.workbenchConversion;
+        const change=report.conversion={expected};
+        await chat("/item replace entity @s hotbar.8 with minecraft:air");
+        await driver.key("9","Digit9",57);
+        await waitEv("EaglerMods.getState().player.selectedHotbarSlot===8",20000,"empty hand slot");
+        change.hit=await aim(driver,[x,y,z],180,60,report.station);
+        if (await ask("items entity @s weapon.mainhand *")) throw Error("Expected empty hand for conversion");
+        await driver.press("right",110);
+        await waitForClient(report.station,expected,waitEv);
+        if (!(change.server=await ask("block "+at+" "+expected)))
+            throw Error("Server did not confirm workbench conversion to "+expected);
+        await waitEv(driver.inWorld,20000,"workbench converted without opening a screen");
+        await driver.shot("workbench-converted");
+    }
     return {station:report.station,position:[x,y,z],test:[x,y,z+1]};
 }
 

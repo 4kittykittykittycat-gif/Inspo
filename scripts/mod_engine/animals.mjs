@@ -10,16 +10,21 @@ export function readEntities(data) {
     const id = value => typeof value === "string" && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
     if (!Array.isArray(data) || !data.length) throw Error("Expected spawn cases");
     return data.map(entry=>{
-        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>!["type","egg","walk"].includes(k)) ||
+        if (!entry || !id(entry.type) || Object.keys(entry).some(k=>!["type","egg","walk","water","variant"].includes(k)) ||
                 (entry.walk!==undefined && typeof entry.walk!=="boolean") ||
+                (entry.water!==undefined && typeof entry.water!=="boolean") ||
                 (entry.egg !== undefined && !id(entry.egg))) throw Error("Invalid spawn case");
-        return {type:entry.type,egg:entry.egg ?? entry.type+"_spawn_egg",...(entry.walk?{walk:true}:{})};
+        const variant=entry.variant;
+        if (variant!==undefined && (!id(variant?.component) || !id(variant.id) ||
+                Object.keys(variant).length!==2)) throw Error("Invalid registry variant");
+        return {type:entry.type,egg:entry.egg ?? entry.type+"_spawn_egg",...(entry.walk?{walk:true}:{}),
+            ...(entry.water?{water:true}:{}),...(variant?{variant}:{})};
     });
 }
 
 // This observation runs in Chromium. Use the live render list and registry,
 // without spawning, ticking or moving any entity in the runtime.
-export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false) {
+export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false,component) {
     const mc="net/minecraft/client/Minecraft", entity="net/minecraft/world/entity/";
     const render="net/minecraft/client/renderer/entity/";
     const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
@@ -48,7 +53,22 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
         const target=hit && r.isInstanceOf(hit,"net/minecraft/world/phys/EntityHitResult") &&
             call(hit,"getEntity","()L"+entity+"Entity;");
         const uuid=String(call(mob,"getStringUUID","()Ljava/lang/String;"));
+        let variant;
+        if (component) {
+            const resource="net/minecraft/resources/Identifier";
+            const types=r.getStatic("net/minecraft/core/registries/BuiltInRegistries","DATA_COMPONENT_TYPE",
+                "Lnet/minecraft/core/Registry;");
+            const key=r.invokeStatic(resource,"parse","(Ljava/lang/String;)L"+resource+";",[component]);
+            const type=call(types,"getValue","(L"+resource+";)Ljava/lang/Object;",[key]);
+            if (!type) throw Error("Unregistered entity component "+component);
+            const value=call(mob,"get","(Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;",[type]);
+            if (value && !r.isInstanceOf(value,"net/minecraft/core/Holder"))
+                throw Error("Expected a registry holder for "+component);
+            variant=value ? String(r.invokeInterface(value,"net/minecraft/core/Holder","getRegisteredName",
+                "()Ljava/lang/String;",[])) : null;
+        }
         found.push({id,uuid,position:pos,height:call(mob,"getBbHeight","()F"),
+            ...(component?{variant}:{}),
             ...(group ? {baby:!!call(mob,"isBaby","()Z")} : {}),
             ticks:r.getField(mob,entity+"Entity","tickCount","I"),walk:call(walk,"position","()F"),
             health:call(mob,"getHealth","()F"),invisible:!!call(mob,"isInvisible","()Z"),
@@ -67,7 +87,7 @@ export function validateAnimal(mob,previous,name) {
         !Number.isFinite(mob.walk) || !Number.isInteger(mob.ticks))
         throw Error("Missing live entity or renderer");
     if (previous && (mob.uuid!==previous.uuid || mob.id!==previous.id ||
-            mob.entity!==previous.entity || mob.renderer!==previous.renderer))
+            mob.entity!==previous.entity || mob.renderer!==previous.renderer || mob.variant!==previous.variant))
         throw Error("Spawned animal changed");
     if (name && mob.name!==name) throw Error("Animal lost its name");
 }
@@ -91,6 +111,27 @@ export function viewingPosition(center,position) {
     if (!distance) return [x,y-1,z-2];
     const scale=1-2/distance;
     return [x+dx*scale,y-1,z+dz*scale].map(v=>Number(v.toFixed(4)));
+}
+
+// A swimmer can cross a pen while the command is in flight. Let the
+// integrated server use its current position, then check the live client
+// hit result on successive frames. Never move the animal itself.
+export async function targetSwimmer(driver,player,animal,inspect) {
+    validateAnimal(animal);
+    const [x,y,z]=player;
+    await driver.chat("/tp @s "+player.join(" ")+" facing entity "+animal.uuid+" eyes");
+    await driver.waitEv(`(p=>p && Math.hypot(p.x-(${x}),p.y-(${y}),p.z-(${z}))<0.06)(EaglerMods.getState().player)`,
+        20000,"arrive beside swimming animal");
+    const mob=await driver.ev(`(async()=>{
+        for(let frame=0;frame<6;frame++){
+            await new Promise(done=>requestAnimationFrame(done));
+            if(frame===0)continue;
+            const mob=${inspect};
+            if(mob?.targeted || frame===5)return mob;
+        }
+    })()`);
+    validateAnimal(mob,animal);
+    return mob;
 }
 
 // Neither ticking in place nor a teleport between samples proves movement.
@@ -133,7 +174,21 @@ export async function checkPen(driver,entry,waitTicking) {
     const floor=await driver.ask(`block ${x} ${y-1} ${z+1} minecraft:smooth_stone`,driver.worldMs);
     const named=await driver.ask(entry.namedSelector,driver.worldMs);
     const uuid=await driver.ask("entity "+entry.first.uuid,driver.worldMs);
-    return {active,floor,named,uuid};
+    const extra={};
+    if (entry.variant) extra.variant=await driver.ask(variantCondition(entry),driver.worldMs);
+    if (entry.water) extra.water=await driver.ask(`block ${x} ${y} ${z+1} minecraft:water`,driver.worldMs);
+    return {active,floor,named,uuid,...extra};
+}
+
+// The server serializes the registry key under VariantUtils.TAG_VARIANT.
+// Check it against the UUID, independently of the client's synced holder.
+export function variantCondition(entry) {
+    return "data entity "+entry.first.uuid+" {variant:"+JSON.stringify(entry.variant.id)+"}";
+}
+
+export function penComplete(check,entry) {
+    return check.floor===true && check.named===true && check.uuid===true &&
+        (!entry.variant || check.variant===true) && (!entry.water || check.water===true);
 }
 
 // Keep the pens close enough to remain loaded. Walk outwards in a square
@@ -156,7 +211,8 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
     const positions=penPositions(report.platform);
     const mesh=block=>waitEv(`((hit)=>hit.layers && hit)((${placementProbe})(${block.join(",")}))`,
         worldMs,"render section of pen floor");
-    const snapshot=({type,center})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+",undefined,false,true)";
+    const snapshot=({type,center,variant})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+
+        ",undefined,false,true,"+JSON.stringify(variant?.component)+")";
     const equip=async (id,components="")=>{
         await selectInput(driver,id,components);
         const quantity=()=>count("entity @s container.* "+id);
@@ -169,10 +225,16 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         };
     };
     const aiming=async (entry,initial)=>{
-        for (let i=0;i<7;i++) {
+        for (let i=0;i<(entry.water?12:7);i++) {
             const animal=await ev(snapshot(entry));
             validateAnimal(animal,initial);
             const player=viewingPosition(entry.center,animal.position);
+            entry.view=player;
+            if (entry.water) {
+                const hit=await targetSwimmer(driver,player,animal,snapshot(entry));
+                if (hit.targeted) return hit;
+                continue;
+            }
             const angles=lookAt(player,animal).map(value=>value.toFixed(3));
             const args=player.concat(angles);
             const view=`(${aligned})(EaglerMods.getState().player,${args.join(",")})`;
@@ -180,7 +242,6 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
                 await chat("/tp @s "+args.join(" "));
                 await waitEv(view,20000,"camera facing "+entry.type);
             }
-            entry.view=player;
             // A hit result can still refer to the previous frame.
             await ev("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))");
             const hit=await ev(snapshot(entry));
@@ -188,6 +249,16 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
             if (hit.targeted) return hit;
         }
         throw Error("Could not target "+entry.type);
+    };
+    const portrait=async (entry,label)=>{
+        if (entry.variant) await driver.key("F1","F1",112);
+        try {
+            const mob=await aiming(entry,entry.first);
+            await shot(label);
+            return mob;
+        } finally {
+            if (entry.variant) await driver.key("F1","F1",112);
+        }
     };
     report.animals=[];
     for (const sample of cases) {
@@ -197,7 +268,7 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         const center=[x+.5,y+1,z+1.5];
         const player=[x+.5,y,z+.5];
         const label="Visitor"+index;
-        const entry={type,egg,center,player,label};
+        const entry={...sample,center,player,label};
         report.animals.push(entry);
         const region=`type=${type},x=${x-2},y=${y},z=${z-1},dx=4,dy=3,dz=4`;
         const block=[x,y-1,z+1];
@@ -208,7 +279,11 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         await waitForClient(block,"minecraft:smooth_stone",waitEv,worldMs);
         if (!await ask("entity @s[gamemode=survival]")) throw Error("Expected survival");
         if (await ask("entity @e["+region+"]")) throw Error("Pen already occupied");
-        const eggUsed=await equip(egg);
+        const variant=entry.variant;
+        const components=variant ? "["+variant.component+"="+JSON.stringify(variant.id)+"]" : "";
+        const eggUsed=await equip(egg,components);
+        if (variant && !await ask("items entity @s weapon.mainhand "+egg+components))
+            throw Error("Missing spawn egg variant "+variant.id);
         await aim(driver,[x,y,z],0,60,block);
         entry.hit=await mesh(block);
         if (entry.hit.face!=="UP" || entry.hit.target?.join(",")!==block.join(","))
@@ -217,13 +292,21 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         entry.spawn=await ask("entity @e["+region+"]",worldMs);
         if (!entry.spawn) throw Error("No server spawn for "+type);
         entry.eggCost=await eggUsed();
+        if (entry.water) {
+            // Flood the pen only after the real egg use and survival cost
+            // check, leaving the player's head and name-tag click above water.
+            await chat(`/fill ${x-2} ${y} ${z-1} ${x+2} ${y} ${z+3} minecraft:water replace minecraft:air`);
+            await waitForClient([x,y,z+1],"minecraft:water",waitEv,worldMs);
+        }
         const inspect=snapshot(entry);
-        const first=entry.first=await waitEv(inspect,30000,"client entity "+type);
+        const initial=variant ? `(m=>m && m.variant===${JSON.stringify(variant.id)} && m)(${inspect})` : inspect;
+        const first=entry.first=await waitEv(initial,30000,"client entity "+type+(variant?" "+variant.id:""));
         validateAnimal(first);
+        if (variant && !(entry.serverVariant=await ask(variantCondition(entry),worldMs)))
+            throw Error("Wrong server spawn variant "+variant.id);
         const next=entry.next=await waitEv(`(m=>m && m.ticks>=${first.ticks+8} && m)(${inspect})`,30000,"living entity ticks");
         validateAnimal(next,first);
-        entry.aim=await aiming(entry,first);
-        await shot("animal-"+index);
+        entry.aim=await portrait(entry,"animal-"+index);
         const tagUsed=await equip("minecraft:name_tag","[minecraft:custom_name="+JSON.stringify(label)+"]");
         entry.tagTarget=await aiming(entry,first);
         await press("right",100);
@@ -232,29 +315,32 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         entry.tagCost=await tagUsed();
         entry.named=await waitEv(`(m=>m?.name===${JSON.stringify(label)} && m)(${inspect})`,30000,"synced name");
         validateAnimal(entry.named,first,label);
-        await aiming(entry,first);
+        entry.namedAim=await aiming(entry,first);
+        validateAnimal(entry.namedAim,first,label);
         await shot("animal-"+index+"-named");
         if (sample.walk) await walkWithAnimal(driver,entry,inspect,index);
     }
     const errors=[];
     for (const entry of report.animals) {
-        const {floor,named,uuid}=entry.beforeSave=await checkPen(driver,entry,waitTicking);
-        if (!floor || !named || !uuid) errors.push("Missing before saving "+entry.type);
+        entry.beforeSave=await checkPen(driver,entry,waitTicking);
+        if (!penComplete(entry.beforeSave,entry)) errors.push("Missing before saving "+entry.type);
     }
     await reopenWorld(driver,report);
     for (const [i,entry] of report.animals.entries()) {
-        const {floor,named,uuid}=entry.afterSave=await checkPen(driver,entry,waitTicking);
-        if (!floor || !named || !uuid) {
+        entry.afterSave=await checkPen(driver,entry,waitTicking);
+        if (!penComplete(entry.afterSave,entry)) {
             errors.push("Missing after saving "+entry.type);
             await shot("animal-"+(i+1)+"-missing");
             continue;
         }
-        const restored=entry.restored=await waitEv(snapshot(entry),worldMs,"reloaded animal");
+        const inspect=snapshot(entry);
+        const ready=entry.variant ? `(m=>m && m.variant===${JSON.stringify(entry.variant.id)} && m)(${inspect})` : inspect;
+        const restored=entry.restored=await waitEv(ready,worldMs,"reloaded animal");
         validateAnimal(restored,entry.first,entry.label);
         const [x,y,z]=entry.player.map(Math.floor);
         entry.restoredMesh=await mesh([x,y-1,z+1]);
-        entry.restoredAim=await aiming(entry,entry.first);
-        await shot("animal-"+(i+1)+"-restored");
+        entry.restoredAim=await portrait(entry,"animal-"+(i+1)+"-restored");
+        validateAnimal(entry.restoredAim,entry.first,entry.label);
     }
     if (errors.length) throw new FeatureFailure(errors.join(", "));
 }

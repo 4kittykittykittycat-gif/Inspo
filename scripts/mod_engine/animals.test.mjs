@@ -1,7 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {checkPen,entityProbe,lookAt,penPositions,readEntities,validateAnimal,viewingPosition,walkSample,walkWithAnimal} from "./animals.mjs";
+import {checkPen,entityProbe,lookAt,penComplete,penPositions,readEntities,validateAnimal,variantCondition,
+    targetSwimmer,viewingPosition,walkSample,walkWithAnimal} from "./animals.mjs";
 
 test("distinct seven-block pens fill the spawn chunk first and stay near the player",()=>{
     for (const origin of [[9,220,72],[-1,220,-17],[0,220,0],[-24,220,39]]) {
@@ -28,6 +29,25 @@ test("spawn cases use only resource identifiers",()=>{
         [{type:"a:b",tag:"test"}]]) assert.throws(()=>readEntities(data));
 });
 
+test("registry variants require two identifiers and cannot inject item or entity data",()=>{
+    const type="example:cub", variant={component:"example:cub/variant",id:"example:brown"};
+    const [sample]=readEntities([{type,variant,water:true}]);
+    assert.deepEqual(sample,{type,egg:"example:cub_spawn_egg",variant,water:true});
+    for (const value of [null,{...variant,more:true},{id:variant.id},{...variant,component:"tag]"},
+            {...variant,id:'example:cub"}'}])
+        assert.throws(()=>readEntities([{type,variant:value}]),/variant/);
+    assert.throws(()=>readEntities([{type,water:1}]));
+    const first={...animal,variant:variant.id};
+    assert.equal(variantCondition({first,variant}),'data entity '+first.uuid+' {variant:"example:brown"}');
+    validateAnimal({...first},first);
+    for (const change of [null,undefined,"example:tan"])
+        assert.throws(()=>validateAnimal({...first,variant:change},first),/changed/);
+    const saved={floor:true,named:true,uuid:true,water:true,variant:true};
+    assert.ok(penComplete(saved,sample));
+    for (const missing of Object.keys(saved)) for (const value of [false,undefined])
+        assert.equal(penComplete({...saved,[missing]:value},sample),false);
+});
+
 test("turn towards an animal using game yaw and pitch",()=>{
     const mob={height:1.24,position:[-3.5,220,0.5]};
     const [yaw,pitch]=lookAt([-2.5,220,.5],mob);
@@ -50,6 +70,24 @@ test("a mobile animal stays within survival reach even from the far pen corner",
 
 const animal={id:"example:cub",uuid:"00000000-0000-4000-b000-000000000000",entity:"sample/Cub",
     renderer:"sample/Fur",alive:true,health:20,invisible:false,name:"Visitor1",ticks:42,walk:1};
+
+test("swimmers are targeted by UUID on fresh frames without moving them",async()=>{
+    const player=[-4.5,220,-3], aimed={...animal,targeted:true};
+    let frames=0;
+    const driver={
+        chat:async cmd=>assert.equal(cmd,"/tp @s -4.5 220 -3 facing entity "+animal.uuid+" eyes"),
+        waitEv:async expr=>assert.ok(runInNewContext(expr,{EaglerMods:{getState:()=>({player:{x:-4.5,y:220,z:-3}})}})),
+        ev:expr=>runInNewContext(expr,{requestAnimationFrame:done=>{++frames;done();},
+            inspect:()=>frames===1 || frames===4 ? aimed : animal})
+    };
+    assert.equal(await targetSwimmer(driver,player,animal,"inspect()"),aimed);
+    assert.equal(frames,4);
+    assert.equal(await targetSwimmer(driver,player,animal,"inspect()"),animal);
+    assert.equal(frames,10);
+    await assert.rejects(targetSwimmer({...driver,ev:()=>({...aimed,uuid:animal.uuid.replace("4","3")})},
+        player,animal,"inspect()"),/changed/);
+    await assert.rejects(targetSwimmer(driver,player,{...animal,uuid:"@e"},"inspect()"),/Missing/);
+});
 
 test("walk checks require displacement, animation progress and a server observation",async()=>{
     const before={...animal,position:[-2,220,-1]};
@@ -120,6 +158,16 @@ test("the client probe distinguishes other mobs, empty pens, crosshair hits and 
     assert.equal(read(),null);
     entries.push(mob);
     validateAnimal(read(),animal,animal.name);
+    const variant=()=>probe(animal.id,[1.5,221,1.5],r,false,true,"example:coat").variant;
+    r.getStatic=()=>({getValue:null});
+    assert.throws(variant,/Unregistered/);
+    r.getStatic=()=>({getValue:{id:"example:coat"}});
+    assert.equal(variant(),null);
+    mob.get={getRegisteredName:"example:brown"};
+    assert.equal(variant(),"example:brown");
+    r.isInstanceOf=(_,type)=>!type.endsWith("/Holder");
+    assert.throws(variant,/registry holder/);
+    r.isInstanceOf=()=>true;
     assert.equal(read().targeted,true);
     client.hitResult=null;
     assert.equal(read().targeted,false);
@@ -156,4 +204,13 @@ test("pen checks wait for active chunks and retain evidence of a lost animal",as
     assert.equal(result.floor,true);
     assert.equal(result.named,false);
     assert.equal(result.uuid,false);
+    const entry={player:[-1.5,220,5.5],first:animal,namedSelector:"entity @e[name=Visitor1]",water:true,
+        variant:{component:"example:coat",id:"example:striped"}};
+    const match='data entity '+animal.uuid+' {variant:"example:striped"}';
+    for (const failed of [match,"entity "+animal.uuid,"block -2 220 6 minecraft:water",null]) {
+        driver.ask=async condition=>{events.push(condition);return condition!==failed;};
+        const checked=await checkPen(driver,entry,true);
+        assert.deepEqual(events.slice(-3),["entity "+animal.uuid,match,"block -2 220 6 minecraft:water"]);
+        assert.equal(penComplete(checked,entry),failed===null);
+    }
 });

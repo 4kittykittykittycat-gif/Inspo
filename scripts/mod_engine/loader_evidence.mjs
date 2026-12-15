@@ -144,6 +144,13 @@ export function logEvidence(lines) {
         const realm = line.includes("{W}") ? "worker " : "client ";
         const retry = line.match(/\[mods\] Mixins into (\S+) fit Mojang's bodies, not the port's/);
         if (retry) retries.add(realm + retry[1].replaceAll(".","/"));
+        // The local-variable generator can print a verifier exception and
+        // continue weaving. Zero dropped Mixins does not resolve that error.
+        if (/\[JVM\]\s+(?:Caused by: )?org[./]objectweb[./]asm[./]tree[./]analysis[./]AnalyzerException\b/.test(line)) {
+            mixinFailures.push(line);
+            unresolvedMixins.push(line);
+            continue;
+        }
         if (!/\[mod-loader\] Mixin: Mixin apply for mod \S+ failed /.test(line)) continue;
         mixinFailures.push(line);
         const target = line.match(/ -> ([a-zA-Z0-9_.$/]+):/)?.[1];

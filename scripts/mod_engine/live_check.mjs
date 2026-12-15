@@ -136,6 +136,10 @@ if (scenario?.clockRate !== undefined && !worldProbe) throw Error("clockRate req
 if (visits.length && !worldProbe) throw Error("--visit requires --world-probe for generation evidence");
 if (generatedBlocks.length && (!worldProbe || superflat)) throw Error("--generated-blocks needs normal terrain and --world-probe");
 const requestedItem = opt("item", "");
+const workbenchConversion=opt("workbench-conversion","");
+if (workbenchConversion && (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(workbenchConversion) ||
+        ["minecraft:air","minecraft:crafting_table"].includes(workbenchConversion) || !recipes.some(r=>r.table)))
+    throw Error("--workbench-conversion needs table recipes and a distinct converted block ID");
 const faceBlock = opt("face-storage","");
 const terminalFile = opt("terminal","");
 const terminal = terminalFile ? readTerminal(JSON.parse(readFileSync(terminalFile,"utf8"))) : undefined;
@@ -229,6 +233,7 @@ result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     wheel:wheel || undefined,faceBlock:faceBlock || undefined,terminal,
     tools:toolCases.length ? toolCases : undefined,
+    workbenchConversion:workbenchConversion || undefined,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileCreate:profileCreate || undefined,
@@ -654,7 +659,7 @@ try {
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
 			const driver = {ev,chat,ask,query,sendCommands,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
-				inWorld,worldMs:worldTimeout,wheel:wheel ? scroll : null};
+				inWorld,worldMs:worldTimeout,wheel:wheel ? scroll : null,workbenchConversion};
 			await checkFeatures(driver,steps,{
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),

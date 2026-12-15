@@ -1,0 +1,6 @@
+[
+  {"type":"minecraft:axolotl","water":true,"variant":{"component":"mavapi:axolotl/variant","id":"minecraft:lucy"}},
+  {"type":"minecraft:axolotl","water":true,"variant":{"component":"mavapi:axolotl/variant","id":"mavm:black"}},
+  {"type":"minecraft:axolotl","water":true,"variant":{"component":"mavapi:axolotl/variant","id":"mavm:green"}},
+  {"type":"minecraft:axolotl","water":true,"variant":{"component":"mavapi:axolotl/variant","id":"mavm:glowxolotl"}}
+]

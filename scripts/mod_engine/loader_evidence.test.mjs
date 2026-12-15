@@ -120,6 +120,16 @@ test("a retry can only account for an earlier failed Mixin in its own realm and 
     assert.equal(logEvidence([failure,retry]).unresolvedMixins.length,0);
 });
 
+test("local analysis exceptions survive a body retry and a zero dropped count",()=>{
+    const errors=["[error] {W} [JVM] org.objectweb.asm.tree.analysis.AnalyzerException: Error at instruction 104",
+        "[error] [JVM] Caused by: org/objectweb/asm/tree/analysis/AnalyzerException: invalid type"];
+    const observed=logEvidence([...errors,"[mods] Mixins into x.Target fit Mojang's bodies, not the port's",
+        "[mods] server started with 66 mod(s), mixins left out 0","[debug] registering AnalyzerException"]);
+    assert.deepEqual(observed.dropped,[]);
+    assert.deepEqual(observed.mixinFailures,errors);
+    assert.deepEqual(observed.unresolvedMixins,errors);
+});
+
 test("a translated loop abort stops screen waits even if the port keeps presenting frames",()=>{
     const lines = [
         "7.0 [warning] [EaglerJvmTranslator] loop in test.A.read()V ran 60314 ms (5122 back-edges); aborted, later runs are capped",
