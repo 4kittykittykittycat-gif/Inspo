@@ -1753,6 +1753,10 @@ On Beta 30, local-281-joinery brings the campaign to 99 verified from 114 review
 
 On Beta 31, local-280-tools brings distribution 419a492e to 7 verified from 8 reviewed. The control pickaxe removed one block, the crafted hammer removed nine, and the wand switched modes three times on both sides before placing nine planks from a stack of twelve. The run included all 13 requested handler samples. These totals belong to separate distributions.
 
+## Beta 31 exploration
+
+The exploration run in local-282 brings distribution 419a492e to 18 verified from 19 reviewed. All 23 requested method samples were present. The Orchard compass found (11, 71). After the return trip the server located Orchard at (27, 71) and both sides saw the sprout at (24, 64, 72). The other compass located a 152-piece plains village at (16, 400) in Shrubland. Each visit returned 25 of 25 terrain samples. Waystone trips settled at (11.5, 220, 71.5) and (27.5, 220, 71.5) across rejoin. The three lapis remained in the backpack through reload and returned to inventory on withdrawal. JEI showed three wheat producing bread.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
