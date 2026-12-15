@@ -74,7 +74,7 @@ public final class WebMemProbe {
 		String worldType = WebWorkerLifecycle.currentWorldType();
 		String dimension = minecraft.level == null ? "" : minecraft.level.dimension().identifier().toString();
 
-		StringBuilder out = new StringBuilder(640);
+		StringBuilder out = new StringBuilder(1024);
 		out.append("{\"frames\":").append(net.minecraft.client.web.WebMain.framesPresented())
 			.append(",\"condition\":{")
 			.append("\"renderDistance\":").append(options.renderDistance().get())

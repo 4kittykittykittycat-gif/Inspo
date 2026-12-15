@@ -15,6 +15,15 @@ public final class LinearMemory {
 		throw new UnsupportedOperationException("LinearMemory is only linked by TeaVM");
 	}
 
+	/**
+	 * Retargets an existing writable linear-memory {@link ByteBuffer} view in-place to
+	 * {@code [address, address + capacity)} in little-endian order with {@code position=0, limit=capacity, mark=-1}.
+	 * Returns {@code false} if {@code b} is not a retargetable native buffer.
+	 */
+	public static boolean retarget(ByteBuffer b, int address, int capacity) {
+		throw new UnsupportedOperationException("LinearMemory is only linked by TeaVM");
+	}
+
 	public static long address(ByteBuffer b) {
 		throw new UnsupportedOperationException("LinearMemory is only linked by TeaVM");
 	}

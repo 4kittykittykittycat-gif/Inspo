@@ -217,8 +217,11 @@ public final class WebLodEngine {
 	private static String activeDimKey = "";
 	private static int sessionEpoch;
 	private static int frameIndex;
+	private static final long MAX_EMERGENCY_UNLOAD_BUDGET_NS = 600_000L;
 	private static int lastCamChunkX = Integer.MIN_VALUE;
 	private static int lastCamChunkZ = Integer.MIN_VALUE;
+	private static int lastFullRefreshCamX = Integer.MIN_VALUE;
+	private static int lastFullRefreshCamZ = Integer.MIN_VALUE;
 	private static int lastVanillaRd = -1;
 	private static int lastLodDist = -1;
 	private static int lastVanillaMeshSeq = Integer.MIN_VALUE;
@@ -236,6 +239,7 @@ public final class WebLodEngine {
 	private static int diskIoStarvedFrames;
 	private static int lastEmergencyFlushFrame = -DISK_IO_STARVATION_FRAMES;
 	private static int emergencyUnloadCapturesThisFrame;
+	private static long emergencyUnloadNanosThisFrame;
 	private static long totalChunksCaptured;
 	private static long totalProceduralAccepted;
 	private static long totalRegionsBuilt;
@@ -1025,18 +1029,24 @@ public final class WebLodEngine {
 		}
 		final boolean lowEnd = isLowEndDevice();
 		final int maxEmergency = lowEnd ? MAX_EMERGENCY_UNLOAD_CAPTURES_LOW_END : MAX_EMERGENCY_UNLOAD_CAPTURES_DESKTOP;
-		if (emergencyUnloadCapturesThisFrame >= maxEmergency) {
+		if (emergencyUnloadCapturesThisFrame >= maxEmergency || emergencyUnloadNanosThisFrame >= MAX_EMERGENCY_UNLOAD_BUDGET_NS) {
 			return;
 		}
 		emergencyUnloadCapturesThisFrame++;
 		if (captureQueueSet != null) {
 			captureQueueSet.remove(key);
 		}
+		final long t0 = System.nanoTime();
 		try {
 			int waterDepth = lowEnd ? MAX_WATER_DEPTH_SCAN_LOW_END : MAX_WATER_DEPTH_SCAN_DESKTOP;
 			captureChunk(level, chunk, cx, cz, key, waterDepth);
 		} catch (Throwable t) {
 			recordError("unloadCapture", t);
+		} finally {
+			long dt = System.nanoTime() - t0;
+			if (dt > 0L) {
+				emergencyUnloadNanosThisFrame += dt;
+			}
 		}
 	}
 
@@ -1170,7 +1180,9 @@ public final class WebLodEngine {
 				return;
 			}
 			if (existing.proceduralGridN == 5) {
-				boolean needsUpgrade = (existing.isCompactMip1() && !useCompactMip1)
+				boolean needsUpgrade = existing.isCompactL4()
+					|| existing.isCompactMip2()
+					|| (existing.isCompactMip1() && !useCompactMip1)
 					|| (existing.isCompactMip1() && includeMat && existing.mip1SolidMat == null);
 				if (!needsUpgrade) {
 					ensureOwnerRegionIfMissing(cx, cz);
@@ -1413,6 +1425,7 @@ public final class WebLodEngine {
 		try {
 			frameIndex++;
 			emergencyUnloadCapturesThisFrame = 0;
+			emergencyUnloadNanosThisFrame = 0L;
 			ensureSettingsLoaded();
 			final boolean lowEnd = isLowEndDevice();
 			if (!autoBumpChecked) {
@@ -1456,22 +1469,27 @@ public final class WebLodEngine {
 			// Refresh live AtlasIds.BLOCKS sprite UVs (O(1) reference check; auto-detects resource pack reloads)
 			boolean atlasReloaded = atlasUvCache.refreshFromMinecraft(mc);
 
-			// 3. Update vanilla-skip masks, mip levels, atlas & shader-tag state when camera/RD/atlas/shader changes,
-			//    or refresh ONLY near regions whenever vanilla finishes compiling GPU section meshes.
+			// 3. Split state refreshes: 1-3 chunk crossings update ONLY near-vanilla skip masks (O(vanillaRd^2)),
+			//    while 4-chunk crossings, teleports, or RD/atlas/shader changes run full macro/dormant/eviction scans.
 			int curMeshSeq = CompiledSectionMesh.web263GlobalMeshSeq();
 			boolean curShaderTagged = ShaderBlockIds.active;
 			int curShaderBlockVer = ShaderBlockIds.version;
 			boolean shaderStateChanged = (curShaderTagged != lastShaderTagged) || (curShaderBlockVer != lastShaderBlockVersion);
-			boolean layoutMoved = atlasReloaded
+			boolean configChanged = atlasReloaded
 				|| shaderStateChanged
-				|| (camCx != lastCamChunkX)
-				|| (camCz != lastCamChunkZ)
 				|| (vanillaRd != lastVanillaRd)
 				|| (lodDist != lastLodDist);
-			if (layoutMoved) {
+			boolean camMoved = (camCx != lastCamChunkX) || (camCz != lastCamChunkZ);
+			boolean fullRefreshDue = configChanged
+				|| lastFullRefreshCamX == Integer.MIN_VALUE
+				|| Math.abs(camCx - lastFullRefreshCamX) >= 4
+				|| Math.abs(camCz - lastFullRefreshCamZ) >= 4;
+			if (fullRefreshDue) {
 				final int prevLodDist = lastLodDist;
 				lastCamChunkX = camCx;
 				lastCamChunkZ = camCz;
+				lastFullRefreshCamX = camCx;
+				lastFullRefreshCamZ = camCz;
 				lastVanillaRd = vanillaRd;
 				lastLodDist = lodDist;
 				lastVanillaMeshSeq = curMeshSeq;
@@ -1482,6 +1500,12 @@ public final class WebLodEngine {
 					restoreCachedRegionsInRange(camCx, camCz, lodDist);
 				}
 				refreshRegionStates(level, camCx, camCz, vanillaRd, lodDist, lowEnd, curShaderTagged, curShaderBlockVer);
+			} else if (camMoved) {
+				lastCamChunkX = camCx;
+				lastCamChunkZ = camCz;
+				lastVanillaMeshSeq = curMeshSeq;
+				lastNearMaskRefreshFrame = frameIndex;
+				refreshNearVanillaMasks(level, camCx, camCz, vanillaRd);
 			} else if (curMeshSeq != lastVanillaMeshSeq && (frameIndex - lastNearMaskRefreshFrame) >= 4) {
 				lastVanillaMeshSeq = curMeshSeq;
 				lastNearMaskRefreshFrame = frameIndex;
@@ -1666,6 +1690,9 @@ public final class WebLodEngine {
 			}
 			macroRegionMeshes.clear();
 		}
+		if (mesher != null) {
+			mesher.closeArena();
+		}
 		if (dormantRegionKeys != null) {
 			dormantRegionKeys.clear();
 		}
@@ -1704,6 +1731,8 @@ public final class WebLodEngine {
 		activeDimKey = "";
 		lastCamChunkX = Integer.MIN_VALUE;
 		lastCamChunkZ = Integer.MIN_VALUE;
+		lastFullRefreshCamX = Integer.MIN_VALUE;
+		lastFullRefreshCamZ = Integer.MIN_VALUE;
 		lastVanillaRd = -1;
 		lastLodDist = -1;
 		lastVanillaMeshSeq = Integer.MIN_VALUE;
@@ -1711,6 +1740,7 @@ public final class WebLodEngine {
 		lastShaderTagged = false;
 		lastShaderBlockVersion = -1;
 		emergencyUnloadCapturesThisFrame = 0;
+		emergencyUnloadNanosThisFrame = 0L;
 		resetLoadedChunkScan();
 		WebWorkerLodBridge.clearPendingBatches();
 		pushProceduralDisable();
@@ -1741,6 +1771,9 @@ public final class WebLodEngine {
 					it.next().close();
 				}
 				macroRegionMeshes.clear();
+			}
+			if (mesher != null) {
+				mesher.closeArena();
 			}
 			if (dormantRegionKeys != null) {
 				dormantRegionKeys.clear();
@@ -1776,6 +1809,8 @@ public final class WebLodEngine {
 		lastReqSent = false;
 		lastCamChunkX = Integer.MIN_VALUE;
 		lastCamChunkZ = Integer.MIN_VALUE;
+		lastFullRefreshCamX = Integer.MIN_VALUE;
+		lastFullRefreshCamZ = Integer.MIN_VALUE;
 		lastVanillaRd = -1;
 		lastLodDist = -1;
 		lastVanillaMeshSeq = Integer.MIN_VALUE;
@@ -1783,6 +1818,7 @@ public final class WebLodEngine {
 		lastShaderTagged = false;
 		lastShaderBlockVersion = -1;
 		emergencyUnloadCapturesThisFrame = 0;
+		emergencyUnloadNanosThisFrame = 0L;
 		resetLoadedChunkScan();
 		storage.openWorld(worldKey, dimKey);
 	}
@@ -2980,6 +3016,8 @@ public final class WebLodEngine {
 		ensureInitialized();
 		lastCamChunkX = camCx;
 		lastCamChunkZ = camCz;
+		lastFullRefreshCamX = camCx;
+		lastFullRefreshCamZ = camCz;
 		lastVanillaRd = vanillaRd;
 		lastLodDist = lodDist;
 		refreshRegionStates(null, camCx, camCz, vanillaRd, lodDist, lowEnd, false, 0);

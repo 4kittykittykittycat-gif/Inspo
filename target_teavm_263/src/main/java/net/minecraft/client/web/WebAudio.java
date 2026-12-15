@@ -30,8 +30,36 @@ public final class WebAudio {
 	private static boolean audioAvailable;
 	private static boolean contextTried;
 
-	private static final LruByteCache<String, AudioBuffer> decoded =
-		new LruByteCache<>(32L * 1024L * 1024L, WebAudio::pcmBytes);
+	private static final long DEFAULT_CACHE_BYTES = 32L * 1024L * 1024L;
+	private static final long LOW_RAM_CACHE_BYTES = 12L * 1024L * 1024L;
+
+	private static LruByteCache<String, AudioBuffer> decoded =
+		new LruByteCache<>(defaultCacheCapBytes(), WebAudio::pcmBytes);
+
+	private static long defaultCacheCapBytes() {
+		return isLowRamDevice() ? LOW_RAM_CACHE_BYTES : DEFAULT_CACHE_BYTES;
+	}
+
+	@JSBody(script = "try {"
+		+ "var n = typeof navigator !== 'undefined' ? navigator : {};"
+		+ "var mem = n.deviceMemory || 8;"
+		+ "var isCrOS = /\\bCrOS\\b/.test(n.userAgent || '');"
+		+ "return mem <= 4 || (isCrOS && mem < 8);"
+		+ "} catch (e) { return false; }")
+	private static native boolean isLowRamDevice();
+
+	public static void setLowEnd(final boolean lowEnd) {
+		long target = (lowEnd || isLowRamDevice()) ? LOW_RAM_CACHE_BYTES : DEFAULT_CACHE_BYTES;
+		if (decoded.size() == 0) {
+			decoded = new LruByteCache<>(target, WebAudio::pcmBytes);
+		} else if (target < DEFAULT_CACHE_BYTES && decoded.bytes() > target) {
+			LruByteCache<String, AudioBuffer> resized = new LruByteCache<>(target, WebAudio::pcmBytes);
+			for (Map.Entry<String, AudioBuffer> entry : decoded.asMap().entrySet()) {
+				resized.put(entry.getKey(), entry.getValue());
+			}
+			decoded = resized;
+		}
+	}
 
 	private static long pcmBytes(final AudioBuffer buffer) {
 		return (long) buffer.getLength() * buffer.getNumberOfChannels() * 4L;

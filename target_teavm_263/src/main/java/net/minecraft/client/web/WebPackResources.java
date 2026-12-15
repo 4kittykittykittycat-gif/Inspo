@@ -30,15 +30,20 @@ public class WebPackResources implements PackResources {
 	private static final String LAZY_ASSETS_INDEX = "lazy_assets.json";
 
 	private static final int STRUCT_FLAG = 0x40000000;
+	private static final int EXTRA_FLAG = 0x20000000;
 
 	private static String[] index;
 	private static int[] offsets;
 	private static int[] lengths;
 	private static Int8Array jsBundle;
+	private static Int8Array jsExtraBundle;
 	private static Int8Array jsStructBundle;
 	private static boolean audioMerged;
 	private static boolean structuresMerged;
 	private static @Nullable Map<String, String> lazyAssets;
+	private static String @Nullable [] lazySortedKeys;
+	private static String @Nullable [] lazySortedUrls;
+	private static final String[] EMPTY_STRINGS = new String[0];
 	private static final LruByteCache<String, byte[]> LAZY_CACHE =
 		new LruByteCache<>(4L * 1024L * 1024L, bytes -> bytes.length);
 
@@ -145,12 +150,16 @@ public class WebPackResources implements PackResources {
 				}
 				out.append(paths[i]);
 			}
-			for (String lazyPath : lazyAssets().keySet()) {
-				if (lazyPath.startsWith(p) && find(lazyPath) < 0) {
-					if (out.length() > 0) {
-						out.append('\n');
+			String[] lazyKeys = lazySortedKeys();
+			if (lazyKeys.length > 0) {
+				for (int i = lowerBoundIn(lazyKeys, p); i < lazyKeys.length && lazyKeys[i].startsWith(p); i++) {
+					String lazyPath = lazyKeys[i];
+					if (find(lazyPath) < 0) {
+						if (out.length() > 0) {
+							out.append('\n');
+						}
+						out.append(lazyPath);
 					}
-					out.append(lazyPath);
 				}
 			}
 			return out.toString();
@@ -215,11 +224,60 @@ public class WebPackResources implements PackResources {
 			if (jsBundle == null) {
 				System.out.println("[26.3-web] assets.bin absent; falling back to one XHR per resource");
 			}
+			if (hasEmbeddedExtra()) {
+				mergeEmbeddedExtra();
+			}
 			if (hasEmbeddedStructures()) {
 				mergeEmbeddedStructures();
 			}
 		}
 		return index;
+	}
+
+	private static void mergeEmbeddedExtra() {
+		IndexJs parsed = parseEmbeddedExtraIndex();
+		jsExtraBundle = decodeEmbeddedExtraBundle();
+		if (parsed == null || jsExtraBundle == null) {
+			return;
+		}
+		int[] eOff = parsed.getOffsets().copyToJavaArray();
+		int[] eLen = parsed.getLengths().copyToJavaArray();
+		String[] ePaths = splitLines(parsed.getJoinedPaths(), eOff.length);
+		if (ePaths.length == 0) {
+			return;
+		}
+		String[] merged = new String[index.length + ePaths.length];
+		int[] o = new int[merged.length];
+		int[] l = new int[merged.length];
+		int a = 0;
+		int b = 0;
+		int out = 0;
+		while (a < index.length || b < ePaths.length) {
+			int cmp = a == index.length ? 1 : (b == ePaths.length ? -1 : index[a].compareTo(ePaths[b]));
+			if (cmp < 0) {
+				merged[out] = index[a];
+				o[out] = offsets[a];
+				l[out] = lengths[a];
+				a++;
+			} else if (cmp > 0) {
+				merged[out] = ePaths[b];
+				o[out] = eOff[b] | EXTRA_FLAG;
+				l[out] = eLen[b];
+				b++;
+			} else {
+				// Extra asset cleanly overrides base or external entry at the same path.
+				merged[out] = ePaths[b];
+				o[out] = eOff[b] | EXTRA_FLAG;
+				l[out] = eLen[b];
+				a++;
+				b++;
+			}
+			out++;
+		}
+		index = out == merged.length ? merged : Arrays.copyOf(merged, out);
+		offsets = out == o.length ? o : Arrays.copyOf(o, out);
+		lengths = out == l.length ? l : Arrays.copyOf(l, out);
+		System.out.println("[26.3-web] extra_assets: " + ePaths.length + " assets (" + jsExtraBundle.getLength() + " bytes)");
 	}
 
 	private static void mergeEmbeddedStructures() {
@@ -441,6 +499,38 @@ public class WebPackResources implements PackResources {
 		+ "return new Int8Array(r.buffer, r.byteOffset, r.byteLength);")
 	private static native Int8Array decodeEmbeddedStructuresBundle();
 
+	@JSBody(params = {}, script = "return typeof globalThis.__minecraftExtraAssetsIndex !== 'undefined'"
+		+ " && !!globalThis.__minecraftExtraAssetsIndex && !!globalThis.__minecraftExtraAssetsRaw;")
+	private static native boolean hasEmbeddedExtra();
+
+	@JSBody(params = {}, script = "var o = globalThis.__minecraftExtraAssetsIndex;"
+		+ "globalThis.__minecraftExtraAssetsIndex = undefined;"
+		+ "if (!o) { return null; }"
+		+ "if (typeof o === 'string') { o = JSON.parse(o); }"
+		+ "var k = Object.keys(o), n = k.length, off = new Int32Array(n), len = new Int32Array(n);"
+		+ "var sorted = true, cur = 0;"
+		+ "for (var i = 0; i < n; i++) {"
+		+ "  if (i > 0 && k[i - 1] > k[i]) { sorted = false; }"
+		+ "  var e = o[k[i]];"
+		+ "  if (Array.isArray(e)) { off[i] = e[0] | 0; len[i] = e[1] | 0; }"
+		+ "  else { off[i] = cur; var l = e | 0; len[i] = l; cur += l; }"
+		+ "}"
+		+ "if (!sorted) {"
+		+ "  var ord = new Array(n); for (var j = 0; j < n; j++) { ord[j] = j; }"
+		+ "  ord.sort(function (a, b) { return k[a] < k[b] ? -1 : (k[a] > k[b] ? 1 : 0); });"
+		+ "  var sk = new Array(n), so = new Int32Array(n), sl = new Int32Array(n);"
+		+ "  for (var m = 0; m < n; m++) { var p = ord[m]; sk[m] = k[p]; so[m] = off[p]; sl[m] = len[p]; }"
+		+ "  k = sk; off = so; len = sl;"
+		+ "}"
+		+ "return { joinedPaths: k.join('\\n'), offsets: off, lengths: len };")
+	private static native IndexJs parseEmbeddedExtraIndex();
+
+	@JSBody(params = {}, script = "var r = globalThis.__minecraftExtraAssetsRaw;"
+		+ "globalThis.__minecraftExtraAssetsRaw = undefined;"
+		+ "if (!r) { return null; }"
+		+ "return new Int8Array(r.buffer, r.byteOffset, r.byteLength);")
+	private static native Int8Array decodeEmbeddedExtraBundle();
+
 	private static byte[] copyOut(Int8Array src) {
 		return src.copyToJavaArray();
 	}
@@ -512,6 +602,7 @@ public class WebPackResources implements PackResources {
 		if (WebLang.hasLazyAssets()) {
 			map = WebLang.lazyAssets();
 			lazyAssets = map;
+			buildLazySortedIndex(map);
 			return map;
 		}
 		map = new java.util.HashMap<>();
@@ -520,18 +611,53 @@ public class WebPackResources implements PackResources {
 			LazyAssetsJs parsed = parseLazyAssets(xhr.getResponseText());
 			JSArrayReader<JSString> paths = parsed.getPaths();
 			JSArrayReader<JSString> shas = parsed.getHashes();
-			for (int i = 0; i < paths.getLength(); i++) {
+			int n = paths.getLength();
+			for (int i = 0; i < n; i++) {
 				String sha1 = shas.get(i).stringValue();
 				if (sha1.length() >= 2) {
 					map.put(paths.get(i).stringValue(), "objects/" + sha1.substring(0, 2) + "/" + sha1);
 				}
 			}
+			buildLazySortedIndex(map);
 			if (!map.isEmpty()) {
 				System.out.println("[26.3-web] lazy_assets.json: " + map.size() + " lazy assets");
 			}
+		} else {
+			lazySortedKeys = EMPTY_STRINGS;
+			lazySortedUrls = EMPTY_STRINGS;
 		}
 		lazyAssets = map;
 		return map;
+	}
+
+	private static void buildLazySortedIndex(final Map<String, String> map) {
+		if (map.isEmpty()) {
+			lazySortedKeys = EMPTY_STRINGS;
+			lazySortedUrls = EMPTY_STRINGS;
+			return;
+		}
+		String[] keys = map.keySet().toArray(new String[0]);
+		Arrays.sort(keys);
+		String[] urls = new String[keys.length];
+		for (int i = 0; i < keys.length; i++) {
+			urls[i] = map.get(keys[i]);
+		}
+		lazySortedKeys = keys;
+		lazySortedUrls = urls;
+	}
+
+	private static String[] lazySortedKeys() {
+		String[] keys = lazySortedKeys;
+		if (keys == null) {
+			lazyAssets();
+			keys = lazySortedKeys;
+		}
+		return keys != null ? keys : EMPTY_STRINGS;
+	}
+
+	private static int lowerBoundIn(final String[] sorted, final String prefix) {
+		int at = Arrays.binarySearch(sorted, prefix);
+		return at >= 0 ? at : -at - 1;
 	}
 
 	private static @Nullable String lazyAssetUrl(String path) {
@@ -619,9 +745,17 @@ public class WebPackResources implements PackResources {
 		if (off < 0) {
 			return len == 0 ? NO_BYTES : fetchBytes(url(path));
 		}
+		if (len <= 0) {
+			return NO_BYTES;
+		}
 		if ((off & STRUCT_FLAG) != 0) {
 			return jsStructBundle != null
 				? copyOut(subarray(jsStructBundle, off & ~STRUCT_FLAG, len))
+				: fetchBytes(url(path));
+		}
+		if ((off & EXTRA_FLAG) != 0) {
+			return jsExtraBundle != null
+				? copyOut(subarray(jsExtraBundle, off & ~EXTRA_FLAG, len))
 				: fetchBytes(url(path));
 		}
 		return jsBundle != null
@@ -712,22 +846,26 @@ public class WebPackResources implements PackResources {
 			ensureAudioIndexed();
 		}
 		String root = type.getDirectory() + "/" + namespace + "/";
+		int rootLen = root.length();
 		String prefix = root + directory + "/";
 		String[] paths = index();
-		for (int i = lowerBound(prefix); i < paths.length && paths[i].startsWith(prefix); i++) {
-			Identifier id = Identifier.tryBuild(namespace, paths[i].substring(root.length()));
+		for (int i = lowerBoundIn(paths, prefix); i < paths.length && paths[i].startsWith(prefix); i++) {
+			Identifier id = Identifier.tryBuild(namespace, paths[i].substring(rootLen));
 			if (id != null) {
 				output.accept(id, this.supplier(i));
 			}
 		}
-		Map<String, String> lazy = lazyAssets();
-		if (!lazy.isEmpty()) {
-			for (Map.Entry<String, String> entry : lazy.entrySet()) {
-				String lazyPath = entry.getKey();
-				if (lazyPath.startsWith(prefix) && find(lazyPath) < 0) {
-					Identifier id = Identifier.tryBuild(namespace, lazyPath.substring(root.length()));
-					if (id != null) {
-						output.accept(id, lazySupplier(entry.getValue()));
+		if (type == PackType.CLIENT_RESOURCES) {
+			String[] lazyKeys = lazySortedKeys();
+			if (lazyKeys.length > 0) {
+				String[] lazyUrls = lazySortedUrls;
+				for (int i = lowerBoundIn(lazyKeys, prefix); i < lazyKeys.length && lazyKeys[i].startsWith(prefix); i++) {
+					String lazyPath = lazyKeys[i];
+					if (Arrays.binarySearch(paths, lazyPath) < 0) {
+						Identifier id = Identifier.tryBuild(namespace, lazyPath.substring(rootLen));
+						if (id != null) {
+							output.accept(id, lazySupplier(lazyUrls[i]));
+						}
 					}
 				}
 			}

@@ -42,6 +42,19 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 
 	private static final long MIN_DRAIN_NANOS = 2L * 1000000L;
 
+	private static final WebServerPump INSTANCE = new WebServerPump();
+
+	private static int cachedInWorker = -1;
+
+	private static boolean isInWorker() {
+		int v = cachedInWorker;
+		if (v < 0) {
+			v = WebWorkerTransport.inWorker() ? 1 : 0;
+			cachedInWorker = v;
+		}
+		return v == 1;
+	}
+
 	private static MinecraftServer server;
 
 	private static int churnMicros;
@@ -57,7 +70,7 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 	}
 
 	public static void install() {
-		MinecraftServer.loopHost = new WebServerPump();
+		MinecraftServer.loopHost = INSTANCE;
 		net.minecraft.server.level.ChunkMap.web263SingleThreaded = true;
 		if (net.minecraft.world.level.levelgen.structure.templatesystem.loader.TemplateSource.gzipInflater == null) {
 			net.minecraft.world.level.levelgen.structure.templatesystem.loader.TemplateSource.gzipInflater = WebInflate::gzip;
@@ -115,16 +128,20 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 			return false;
 		}
 		long now = Util.getNanos();
-		if (now >= current.getNextTickTime()) {
+		long nextTick = current.getNextTickTime();
+		if (now >= nextTick) {
 			return true;
 		}
 		try {
-			long deadline = Math.min(now + budgetNanos, current.getNextTickTime());
+			long deadline = Math.min(now + budgetNanos, nextTick);
 			if (current.drainIdleTasks(deadline)) {
 				return true;
 			}
-			org.teavm.classlib.impl.Trampoline.drainUntil(deadline);
-			return org.teavm.classlib.impl.Trampoline.hasWork();
+			if (org.teavm.classlib.impl.Trampoline.hasWork()) {
+				org.teavm.classlib.impl.Trampoline.drainUntil(deadline);
+				return org.teavm.classlib.impl.Trampoline.hasWork();
+			}
+			return false;
 		} catch (Throwable e) {
 			org.slf4j.LoggerFactory.getLogger("26.3-web").error("idle drain failed, halting integrated server", e);
 			current.halt(false);
@@ -151,15 +168,17 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 			return false;
 		}
 		MinecraftServer current = server;
-		// Not with LAN guests or multiple online players: never block other active multiplayer players.
-		boolean waiting = current != null && current.isRunning()
-			&& net.minecraft.server.Web263Lan.remoteGuests == 0
-			&& current.getPlayerList().getPlayerCount() <= 1
-			&& playerChunkMissing(current);
-		long now = System.nanoTime();
+		boolean waiting = false;
+		if (current != null && current.isRunning() && net.minecraft.server.Web263Lan.remoteGuests == 0) {
+			java.util.List<ServerPlayer> players = current.getPlayerList().getPlayers();
+			int count = players.size();
+			if (count == 1) {
+				waiting = playerChunkMissing(players.get(0));
+			}
+		}
 		if (!waiting) {
 			if (holdStart != 0L) {
-				holdNanos += now - holdStart;
+				holdNanos += System.nanoTime() - holdStart;
 				holdStart = 0L;
 			}
 			holdGaveUp = false;
@@ -168,6 +187,7 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 		if (holdGaveUp) {
 			return false;
 		}
+		long now = System.nanoTime();
 		if (holdStart == 0L) {
 			holdStart = now;
 			holds++;
@@ -184,25 +204,38 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 	// The 3x3 chunk neighborhood around the player (expanded to cover its bounding box +/- 1 block).
 	// A missing chunk is requested the way the blocking read would request it, without blocking.
 	private static boolean playerChunkMissing(final MinecraftServer current) {
+		try {
+			java.util.List<ServerPlayer> players = current.getPlayerList().getPlayers();
+			boolean missing = false;
+			for (int i = 0, n = players.size(); i < n; i++) {
+				if (playerChunkMissing(players.get(i))) {
+					missing = true;
+				}
+			}
+			return missing;
+		} catch (Throwable e) {
+			return false;
+		}
+	}
+
+	private static boolean playerChunkMissing(final ServerPlayer player) {
+		if (player == null || player.isRemoved()) {
+			return false;
+		}
 		boolean missing = false;
 		try {
-			for (ServerPlayer player : current.getPlayerList().getPlayers()) {
-				if (player.isRemoved()) {
-					continue;
-				}
-				AABB box = player.getBoundingBox();
-				ServerChunkCache chunks = player.level().getChunkSource();
-				int cx = SectionPos.blockToSectionCoord(Mth.floor(player.getX()));
-				int cz = SectionPos.blockToSectionCoord(Mth.floor(player.getZ()));
-				int x0 = Math.min(cx - 1, SectionPos.blockToSectionCoord(Mth.floor(box.minX - 1.0)));
-				int x1 = Math.max(cx + 1, SectionPos.blockToSectionCoord(Mth.floor(box.maxX + 1.0)));
-				int z0 = Math.min(cz - 1, SectionPos.blockToSectionCoord(Mth.floor(box.minZ - 1.0)));
-				int z1 = Math.max(cz + 1, SectionPos.blockToSectionCoord(Mth.floor(box.maxZ + 1.0)));
-				for (int x = x0; x <= x1; x++) {
-					for (int z = z0; z <= z1; z++) {
-						if (!chunks.web263FullOrRequest(x, z)) {
-							missing = true;
-						}
+			AABB box = player.getBoundingBox();
+			ServerChunkCache chunks = player.level().getChunkSource();
+			int cx = SectionPos.blockToSectionCoord(Mth.floor(player.getX()));
+			int cz = SectionPos.blockToSectionCoord(Mth.floor(player.getZ()));
+			int x0 = Math.min(cx - 1, SectionPos.blockToSectionCoord(Mth.floor(box.minX - 1.0)));
+			int x1 = Math.max(cx + 1, SectionPos.blockToSectionCoord(Mth.floor(box.maxX + 1.0)));
+			int z0 = Math.min(cz - 1, SectionPos.blockToSectionCoord(Mth.floor(box.minZ - 1.0)));
+			int z1 = Math.max(cz + 1, SectionPos.blockToSectionCoord(Mth.floor(box.maxZ + 1.0)));
+			for (int x = x0; x <= x1; x++) {
+				for (int z = z0; z <= z1; z++) {
+					if (!chunks.web263FullOrRequest(x, z)) {
+						missing = true;
 					}
 				}
 			}
@@ -264,22 +297,26 @@ public final class WebServerPump implements MinecraftServer.ServerLoopHost {
 			server = null;
 			return;
 		}
-		long pumpStart = System.nanoTime();
+		long now = Util.getNanos();
+		if (now < current.getNextTickTime()) {
+			return;
+		}
+		long pumpStart = now;
 		int ticks = 0;
 		try {
-			long deadline = Util.getNanos()
-				+ (WebWorkerTransport.inWorker() ? workerBudgetNanos() : CATCHUP_BUDGET_NANOS);
-			for (int i = 0; i < MAX_CATCHUP_TICKS && Util.getNanos() >= current.getNextTickTime(); i++) {
-				MinecraftServer.taskDrainBudgetNanos = Math.max(MIN_DRAIN_NANOS, deadline - Util.getNanos());
-				long tickStart = System.nanoTime();
+			long deadline = now + (isInWorker() ? workerBudgetNanos() : CATCHUP_BUDGET_NANOS);
+			for (int i = 0; i < MAX_CATCHUP_TICKS && now >= current.getNextTickTime(); i++) {
+				MinecraftServer.taskDrainBudgetNanos = Math.max(MIN_DRAIN_NANOS, deadline - now);
+				long tickStart = now;
 				current.runServerFrame(false);
-				net.minecraft.server.Web263ServerTickProbe.endTick(System.nanoTime() - tickStart);
+				now = Util.getNanos();
+				net.minecraft.server.Web263ServerTickProbe.endTick(now - tickStart);
 				ticks++;
-				if (i >= MIN_CATCHUP_TICKS - 1 && Util.getNanos() >= deadline) {
+				if (i >= MIN_CATCHUP_TICKS - 1 && now >= deadline) {
 					break;
 				}
 			}
-			int pumpMicros = (int)((System.nanoTime() - pumpStart) / 1000L);
+			int pumpMicros = (int)((now - pumpStart) / 1000L);
 			churnMicros += pumpMicros;
 			churnTicks += ticks;
 			if (pumpMicros > churnWorstMicros) {

@@ -4,7 +4,6 @@ package dev.browserport.image;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import net.minecraft.client.web.WebInflate;
@@ -95,7 +94,8 @@ public final class PngImage {
 			throw invalid("bad signature");
 		}
 		int width = 0, height = 0, depth = 0, color = -1, channels = 0, interlace = 0;
-		byte[] palette = null, transparency = null;
+		int paletteOff = -1, paletteLen = 0;
+		int transparencyOff = -1, transparencyLen = 0;
 		boolean seenData = false, endedData = false, ended = false;
 		int firstIdatOffset = -1, firstIdatLen = 0, totalCompressed = 0;
 		ExposedByteArrayOutputStream compressed = null;
@@ -128,18 +128,20 @@ public final class PngImage {
 					if (width <= 0 || height <= 0 || (long) width * height > MAX_DECODE_BYTES / 4) throw invalid("dimensions exceed decode limit");
 					break;
 				case 0x504c5445:
-					if (palette != null || transparency != null || seenData || color == 0 || color == 4
+					if (paletteOff >= 0 || transparencyOff >= 0 || seenData || color == 0 || color == 4
 							|| length == 0 || length % 3 != 0 || length > 768
 							|| color == 3 && length / 3 > 1 << depth) throw invalid("invalid palette");
-					palette = Arrays.copyOfRange(data, body, body + length);
+					paletteOff = body;
+					paletteLen = length;
 					break;
 				case 0x74524e53:
-					if (transparency != null || seenData || !(color == 0 && length == 2 || color == 2 && length == 6
-							|| color == 3 && palette != null && length > 0 && length <= palette.length / 3)) throw invalid("invalid transparency");
-					transparency = Arrays.copyOfRange(data, body, body + length);
+					if (transparencyOff >= 0 || seenData || !(color == 0 && length == 2 || color == 2 && length == 6
+							|| color == 3 && paletteOff >= 0 && length > 0 && length <= paletteLen / 3)) throw invalid("invalid transparency");
+					transparencyOff = body;
+					transparencyLen = length;
 					break;
 				case 0x49444154:
-					if (endedData || color == 3 && palette == null) throw invalid("invalid IDAT order");
+					if (endedData || color == 3 && paletteOff < 0) throw invalid("invalid IDAT order");
 					if (length > MAX_DECODE_BYTES - totalCompressed) throw invalid("compressed data exceeds decode limit");
 					seenData = true;
 					totalCompressed += length;
@@ -167,8 +169,8 @@ public final class PngImage {
 			offset = body + length + 4;
 		}
 		if (!ended) throw invalid("missing IEND");
-		int components = requestedComponents != 0 ? requestedComponents : color == 3 ? (transparency == null ? 3 : 4)
-			: channels + (transparency != null ? 1 : 0);
+		int components = requestedComponents != 0 ? requestedComponents : color == 3 ? (transparencyOff < 0 ? 3 : 4)
+			: channels + (transparencyOff >= 0 ? 1 : 0);
 		long expected = 0;
 		int firstPass = interlace == 0 ? 7 : 0, lastPass = interlace == 0 ? 8 : 7;
 		for (int pass = firstPass; pass < lastPass; pass++) {
@@ -192,7 +194,7 @@ public final class PngImage {
 		if (raw.length != expected) throw invalid("incorrect scanline data length");
 		byte[] pixels = new byte[(int) pixelBytes];
 		if (interlace == 0 && depth == 8) {
-			if (transparency == null && color == 6 && components == 4) {
+			if (transparencyOff < 0 && color == 6 && components == 4) {
 				int stride = width * 4;
 				int cursor = 0, previous = -1;
 				for (int y = 0; y < height; y++) {
@@ -204,7 +206,7 @@ public final class PngImage {
 				}
 				return new PngImage(pixels, width, height, components);
 			}
-			if (transparency == null && color == 2 && components == 4) {
+			if (transparencyOff < 0 && color == 2 && components == 4) {
 				int stride = width * 3, outStride = width * 4;
 				int cursor = 0, previous = -1;
 				for (int y = 0; y < height; y++) {
@@ -224,7 +226,7 @@ public final class PngImage {
 				}
 				return new PngImage(pixels, width, height, components);
 			}
-			if (transparency == null && color == 2 && components == 3) {
+			if (transparencyOff < 0 && color == 2 && components == 3) {
 				int stride = width * 3;
 				int cursor = 0, previous = -1;
 				for (int y = 0; y < height; y++) {
@@ -237,15 +239,15 @@ public final class PngImage {
 				return new PngImage(pixels, width, height, components);
 			}
 			if (color == 3 && components == 4) {
-				int paletteCount = palette.length / 3;
+				int paletteCount = paletteLen / 3;
 				byte[] rgbaPal = new byte[paletteCount * 4];
-				int trnsLen = transparency != null ? transparency.length : 0;
+				int trnsLen = transparencyOff >= 0 ? transparencyLen : 0;
 				for (int i = 0; i < paletteCount; i++) {
-					int p3 = i * 3, p4 = i << 2;
-					rgbaPal[p4] = palette[p3];
-					rgbaPal[p4 + 1] = palette[p3 + 1];
-					rgbaPal[p4 + 2] = palette[p3 + 2];
-					rgbaPal[p4 + 3] = i < trnsLen ? transparency[i] : (byte) 255;
+					int p3 = paletteOff + i * 3, p4 = i << 2;
+					rgbaPal[p4] = data[p3];
+					rgbaPal[p4 + 1] = data[p3 + 1];
+					rgbaPal[p4 + 2] = data[p3 + 2];
+					rgbaPal[p4 + 3] = i < trnsLen ? data[transparencyOff + i] : (byte) 255;
 				}
 				int stride = width, outStride = width * 4;
 				int cursor = 0, previous = -1;
@@ -268,7 +270,7 @@ public final class PngImage {
 				}
 				return new PngImage(pixels, width, height, components);
 			}
-			if (transparency == null && color == 4 && components == 4) {
+			if (transparencyOff < 0 && color == 4 && components == 4) {
 				int stride = width * 2, outStride = width * 4;
 				int cursor = 0, previous = -1;
 				for (int y = 0; y < height; y++) {
@@ -289,13 +291,46 @@ public final class PngImage {
 				}
 				return new PngImage(pixels, width, height, components);
 			}
+			if (transparencyOff < 0 && color == 0 && components == 4) {
+				int stride = width, outStride = width * 4;
+				int cursor = 0, previous = -1;
+				for (int y = 0; y < height; y++) {
+					int filter = raw[cursor++] & 255, line = cursor;
+					unfilter(raw, line, previous, stride, 1, filter);
+					int src = line, end = line + stride, dst = y * outStride;
+					while (src < end) {
+						byte g = raw[src++];
+						pixels[dst] = g;
+						pixels[dst + 1] = g;
+						pixels[dst + 2] = g;
+						pixels[dst + 3] = (byte) 255;
+						dst += 4;
+					}
+					previous = line;
+					cursor += stride;
+				}
+				return new PngImage(pixels, width, height, components);
+			}
+			if (transparencyOff < 0 && color == 0 && components == 1) {
+				int stride = width;
+				int cursor = 0, previous = -1;
+				for (int y = 0; y < height; y++) {
+					int filter = raw[cursor++] & 255, line = cursor;
+					unfilter(raw, line, previous, stride, 1, filter);
+					System.arraycopy(raw, line, pixels, y * stride, stride);
+					previous = line;
+					cursor += stride;
+				}
+				return new PngImage(pixels, width, height, components);
+			}
 		}
 		int cursor = 0, bpp = Math.max(1, channels * depth / 8), shift = depth == 16 ? 8 : 0;
 		int maximum = depth == 16 ? 65535 : 255;
-		int trGray = (transparency != null && color == 0) ? readShort(transparency, 0) : -1;
-		int trR = (transparency != null && color == 2) ? readShort(transparency, 0) : -1;
-		int trG = (transparency != null && color == 2) ? readShort(transparency, 2) : -1;
-		int trB = (transparency != null && color == 2) ? readShort(transparency, 4) : -1;
+		int trGray = (transparencyOff >= 0 && color == 0) ? readShort(data, transparencyOff) : -1;
+		int trR = (transparencyOff >= 0 && color == 2) ? readShort(data, transparencyOff) : -1;
+		int trG = (transparencyOff >= 0 && color == 2) ? readShort(data, transparencyOff + 2) : -1;
+		int trB = (transparencyOff >= 0 && color == 2) ? readShort(data, transparencyOff + 4) : -1;
+		int paletteCount = paletteLen / 3;
 		for (int pass = firstPass; pass < lastPass; pass++) {
 			int[] p = PASSES[pass];
 			int w = passSize(width, p[0], p[2]), h = passSize(height, p[1], p[3]);
@@ -309,11 +344,12 @@ public final class PngImage {
 					int index = x * channels;
 					int r = sample(raw, line, index, depth), g = r, b = r, a = maximum;
 					if (color == 3) {
-						if (r >= palette.length / 3) throw invalid("palette index out of range");
-						a = transparency != null && r < transparency.length ? transparency[r] & 255 : 255;
-						g = palette[r * 3 + 1] & 255;
-						b = palette[r * 3 + 2] & 255;
-						r = palette[r * 3] & 255;
+						if (r >= paletteCount) throw invalid("palette index out of range");
+						a = transparencyOff >= 0 && r < transparencyLen ? data[transparencyOff + r] & 255 : 255;
+						int pOff = paletteOff + r * 3;
+						g = data[pOff + 1] & 255;
+						b = data[pOff + 2] & 255;
+						r = data[pOff] & 255;
 					} else if (color == 0 || color == 4) {
 						if (color == 4) a = sample(raw, line, index + 1, depth);
 						else if (r == trGray) a = 0;

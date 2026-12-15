@@ -46,6 +46,7 @@ EXPECTED_WORLDGEN_EXPORTS = (
     "simd_biome_fiddle_batch",
     "simd_cull_aabb_frustum_fog",
     "simd_sort_translucent_quads",
+    "simd_sort_centroids",
     "simd_mat4_mul_batch",
     "simd_perlin_add_to_volume",
     "simd_smeared_perlin_add_to_volume",
@@ -53,6 +54,7 @@ EXPECTED_WORLDGEN_EXPORTS = (
     "wasm_xxhash32",
     "wasm_lz4_compress_block",
     "wasm_lz4_decompress_block",
+    "wasm_inflate",
     "simd_set_scratch",
 )
 

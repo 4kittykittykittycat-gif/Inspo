@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice.MappedView;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.device.DeviceInfo;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.IndexType;
@@ -32,6 +33,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.web.WebSimdKernels;
 import net.minecraft.client.web.shaderpack.ShaderPacks;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
@@ -39,15 +41,17 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.system.MemoryUtil;
 
 /**
  * Native 3D World Renderer for Webcraft's Distant-Horizons-style LOD engine.
  *
  * <p>Uses existing pre-baked {@link RenderPipelines#SOLID_TERRAIN} and
- * {@link RenderPipelines#TRANSLUCENT_TERRAIN} on BOTH WebGPU and WebGL2 with:
+ * {@link RenderPipelines#TRANSLUCENT_TERRAIN} (and their {@code *_MULTIDRAW} instanced variants
+ * when MultiDrawIndirect is supported) on BOTH WebGPU and WebGL2 with:
  * <ul>
- *   <li>A dedicated 4x4 solid-white {@code Sampler0} texture (non-zero quad UV spans so
- *       {@code sampleNearest}/{@code sampleRGSS} never hit {@code 0/0} derivatives)</li>
+ *   <li>Slab-allocated {@link WebLodMesher.LodVertexArena} buffers batched into 1
+ *       {@code drawIndexedIndirect} call per arena slab on WebGPU (with RenderBundle caching)</li>
  *   <li>Live Minecraft lightmap on {@code Sampler2} (automatic day/night/torch/weather lighting)</li>
  *   <li>Integer {@code ChunkSection.ChunkPosition} world offsets (zero far-coordinate jitter)</li>
  *   <li>A dedicated LOD {@code Fog} UBO fading smoothly to horizon sky at 60%-100% LOD distance
@@ -68,8 +72,10 @@ final class WebLodRenderer implements AutoCloseable {
 	private static final float FRUSTUM_BOB_MARGIN = 2.0F;
 	private static final float FRUSTUM_NEAR_W = 0.05F;
 	private static final int INSTANCE_STRIDE_BYTES = 16; // ivec3 origin + float vis (slot 1 instanced terrain)
+	private static final int INDIRECT_CMD_BYTES = 20;    // 5 uint32/int32 words per drawIndexedIndirect
 	private static final int UBO_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
 	private static final int INSTANCE_VB_USAGE = GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE;
+	private static final int INDIRECT_CMD_USAGE = GpuBuffer.USAGE_INDIRECT_PARAMETERS | GpuBuffer.USAGE_MAP_WRITE;
 	private static final int MAX_RING_SLICE_CACHE = 4;
 	private static final Supplier<String> DEBUG_GROUP_TERRAIN = () -> "WebLOD Terrain";
 	private static final Supplier<String> DEBUG_GROUP_WATER = () -> "WebLOD Water";
@@ -79,6 +85,7 @@ final class WebLodRenderer implements AutoCloseable {
 	private static final Supplier<String> LABEL_ATLAS_TERRAIN_UBO = () -> "WebLOD Atlas Terrain UBO";
 	private static final Supplier<String> LABEL_CHUNK_SECTIONS = () -> "WebLOD ChunkSections";
 	private static final Supplier<String> LABEL_INSTANCE_VB = () -> "WebLOD Instances";
+	private static final Supplier<String> LABEL_INDIRECT_CMDS = () -> "WebLOD Indirect Commands";
 
 	private boolean gpuInitialized;
 	private @Nullable GpuTexture grainTexture;
@@ -89,9 +96,11 @@ final class WebLodRenderer implements AutoCloseable {
 	private @Nullable MappableRingBuffer atlasTerrainUniformRing;
 	private @Nullable MappableRingBuffer sectionRing;
 	private @Nullable MappableRingBuffer instanceRing;
+	private @Nullable MappableRingBuffer indirectCmdRing;
 	private int sectionStrideBytes = 256;
 	private int sectionCapacity = 0;
 	private int instanceCapacity = 0;
+	private int indirectCmdCapacity = 0;
 	private @Nullable ProjectionMatrixBuffer fallbackProjBuffer;
 
 	// Pre-cached GpuBufferSlice tables per ring buffer (eliminates 24k-60k slice() allocs/sec at 60 FPS)
@@ -106,7 +115,7 @@ final class WebLodRenderer implements AutoCloseable {
 	private final @Nullable GpuBuffer[] cachedAtlasTerrainBufs = new GpuBuffer[MAX_RING_SLICE_CACHE];
 	private final @Nullable GpuBufferSlice[] cachedAtlasTerrainSlices = new GpuBufferSlice[MAX_RING_SLICE_CACHE];
 
-	// Dirty-check bit caches so unchanged Fog/TerrainUniform UBOs reuse current ring slice without rotate/map
+	// Dirty-check bit caches so unchanged Fog/TerrainUniform/Instance/Indirect buffers reuse current ring slice
 	private boolean fogCacheValid;
 	private final int[] lastFogBits = new int[10];
 	private @Nullable GpuBufferSlice cachedLastFogSlice;
@@ -121,6 +130,41 @@ final class WebLodRenderer implements AutoCloseable {
 	private final float[] matScratch16 = new float[16];
 	private final float[] fogUploadScratch10 = new float[10];
 
+	// Static-frame reuse caches for slot-1 instance VB and MultiDrawIndirect commands (enables WebGPU RenderBundle hits)
+	private int[] stagedInstInts = new int[512];
+	private int[] cachedInstInts = new int[512];
+	private int cachedInstIntCount;
+	private boolean cachedInstValid;
+	private @Nullable GpuBufferSlice cachedLastInstanceSlice;
+
+	private int[] stagedCmdInts = new int[1024];
+	private int[] cachedCmdInts = new int[1024];
+	private int cachedCmdIntCount;
+	private boolean cachedIndirectValid;
+	private @Nullable GpuBuffer cachedLastIndirectBuf;
+
+	// Flat zero-allocation slab batch table for MultiDrawIndirect (shared across all 4 draw buckets)
+	private WebLodMesher.LodVertexArena.Slab[] slabBatchSlabs = new WebLodMesher.LodVertexArena.Slab[32];
+	private int[] slabBatchStartDraw = new int[32];
+	private int[] slabBatchDrawCount = new int[32];
+	private int[] slabBatchQuadCount = new int[32];
+	private int slabBatchTotal;
+	private int atlasOpaqueBatchStart;
+	private int atlasOpaqueBatchCount;
+	private int grainOpaqueBatchStart;
+	private int grainOpaqueBatchCount;
+	private int grainWaterBatchStart;
+	private int grainWaterBatchCount;
+	private int atlasWaterBatchStart;
+	private int atlasWaterBatchCount;
+
+	// Scratch arrays for O(N) slab grouping inside opaque buckets
+	private WebLodMesher.LodVertexArena.Slab[] tmpSlabs = new WebLodMesher.LodVertexArena.Slab[16];
+	private int[] tmpSlabCounts = new int[16];
+	private int[] tmpSlabQuads = new int[16];
+	private int[] tmpSlabCursors = new int[16];
+	private int[] tmpRegionSlabIdx = new int[256];
+
 	// Reusable per-frame culling & draw batch state (zero allocations per frame)
 	private final Matrix4f scratchViewProj = new Matrix4f();
 	private final Matrix4f scratchLodProj = new Matrix4f();
@@ -128,6 +172,10 @@ final class WebLodRenderer implements AutoCloseable {
 	// 5 Z-independent clip planes (Left, Right, Bottom, Top, Forward/Near W) x (a, b, c, d)
 	private final float[] frustumPlanes = new float[20];
 	private final float[] fogParamsScratch = new float[6];
+	// Contiguous linear-memory scratch for 4-wide WASM-SIMD128 frustum culling of LOD regions
+	private long simdCullPtr = MemoryUtil.NULL;
+	private int simdCullCap;
+	private WebLodMesher.LodRegionMesh[] simdCandRegs = new WebLodMesher.LodRegionMesh[256];
 
 	WebLodMesher.LodRegionMesh[] visibleAtlasOpaque = new WebLodMesher.LodRegionMesh[128];
 	int[] visibleAtlasOpaqueSlots = new int[128];
@@ -154,9 +202,12 @@ final class WebLodRenderer implements AutoCloseable {
 	private @Nullable GpuBuffer preparedSectionBuffer;
 	private @Nullable GpuBufferSlice[] preparedSectionSlices;
 	private @Nullable GpuBufferSlice preparedInstanceSlice;
+	private @Nullable GpuBuffer preparedIndirectCmdBuffer;
 	private int preparedMaxIndexCount;
+	private int preparedMaxIndirectDraws = 65536;
 	private boolean preparedShaderActive;
 	private boolean preparedInstancedTerrain;
+	private boolean preparedUseIndirect;
 	private boolean opaqueReady;
 	private boolean waterReady;
 	private boolean frameReady;
@@ -347,8 +398,26 @@ final class WebLodRenderer implements AutoCloseable {
 		Arrays.fill(this.cachedInstanceBufs, null);
 		Arrays.fill(this.cachedInstanceSlices, null);
 		this.preparedInstanceSlice = null;
+		this.cachedInstValid = false;
+		this.cachedLastInstanceSlice = null;
 		this.instanceRing = new MappableRingBuffer(LABEL_INSTANCE_VB, INSTANCE_VB_USAGE, newCap * INSTANCE_STRIDE_BYTES);
 		this.instanceCapacity = newCap;
+	}
+
+	private void ensureIndirectCmdRingCapacity(final int neededDraws, final int initialSlots) {
+		int want = Math.max(initialSlots, neededDraws);
+		if (this.indirectCmdRing != null && this.indirectCmdCapacity >= want) {
+			return;
+		}
+		int newCap = Math.max(want, this.indirectCmdCapacity == 0 ? Math.max(256, initialSlots) : this.indirectCmdCapacity * 2);
+		if (this.indirectCmdRing != null) {
+			this.indirectCmdRing.close();
+		}
+		this.preparedIndirectCmdBuffer = null;
+		this.cachedIndirectValid = false;
+		this.cachedLastIndirectBuf = null;
+		this.indirectCmdRing = new MappableRingBuffer(LABEL_INDIRECT_CMDS, INDIRECT_CMD_USAGE, newCap * INDIRECT_CMD_BYTES);
+		this.indirectCmdCapacity = newCap;
 	}
 
 	static boolean matchesAndUpdateFloatBits(final int[] cache, final boolean cacheValid, final float[] values, final int count) {
@@ -557,6 +626,10 @@ final class WebLodRenderer implements AutoCloseable {
 			return 0;
 		}
 		reg.camDistSq = distSq;
+		return addVisibleRegionToBuckets(reg, requireSlices);
+	}
+
+	private int addVisibleRegionToBuckets(final WebLodMesher.LodRegionMesh reg, final boolean requireSlices) {
 		reg.frameUboSlot = -1;
 
 		// Collect ALL frustum-visible regions first without premature truncation; sortAndCapVisibleBuckets()
@@ -606,6 +679,134 @@ final class WebLodRenderer implements AutoCloseable {
 			}
 		}
 		return maxIndices;
+	}
+
+	private boolean ensureSimdCullScratch(final int count) {
+		if (!MemoryUtil.LINEAR) {
+			return false;
+		}
+		if (this.simdCandRegs.length < count) {
+			this.simdCandRegs = new WebLodMesher.LodRegionMesh[Math.max(count, this.simdCandRegs.length << 1)];
+		}
+		if (this.simdCullPtr != MemoryUtil.NULL && this.simdCullCap >= count) {
+			return true;
+		}
+		if (this.simdCullPtr != MemoryUtil.NULL) {
+			MemoryUtil.nmemFree(this.simdCullPtr);
+			this.simdCullPtr = MemoryUtil.NULL;
+			this.simdCullCap = 0;
+		}
+		int cap = Math.max(256, (count + 31) & ~31);
+		long floatBytes = (((long) cap * 4L) + 15L) & ~15L;
+		long maskBytes = ((((long) ((cap + 31) >>> 5)) * 4L) + 15L) & ~15L;
+		long totalBytes = 96L + (floatBytes * 6L) + maskBytes;
+		long ptr = MemoryUtil.nmemAlloc(totalBytes);
+		if (ptr == MemoryUtil.NULL) {
+			return false;
+		}
+		this.simdCullPtr = ptr;
+		this.simdCullCap = cap;
+		return true;
+	}
+
+	/**
+	 * 4-wide WASM-SIMD128 batched frustum culling of dense LOD regions using
+	 * {@link WebSimdKernels#cullAabbsFrustumFogLinear}. Pre-filters by horizontal {@code maxDistSq},
+	 * stages camera-relative expanded AABBs into linear SoA buffers (preserving full double->float
+	 * precision at far world coordinates), and scatters only set visibility bits into render buckets.
+	 */
+	private boolean cullDenseRegionsSimd(
+		final WebLodMesher.LodRegionMesh[] denseRegions,
+		final int denseCount,
+		final double camX,
+		final double camY,
+		final double camZ,
+		final float maxDistSq,
+		final boolean requireSlices
+	) {
+		if (denseCount < 16 || !MemoryUtil.LINEAR || !WebSimdKernels.ready() || !ensureSimdCullScratch(denseCount)) {
+			return false;
+		}
+		final long planesPtr = this.simdCullPtr;
+		final long floatStride = (((long) this.simdCullCap * 4L) + 15L) & ~15L;
+		final long minXPtr = planesPtr + 96L;
+		final long minYPtr = minXPtr + floatStride;
+		final long minZPtr = minYPtr + floatStride;
+		final long maxXPtr = minZPtr + floatStride;
+		final long maxYPtr = maxXPtr + floatStride;
+		final long maxZPtr = maxYPtr + floatStride;
+		final long maskPtr = maxZPtr + floatStride;
+
+		final WebLodMesher.LodRegionMesh[] cands = this.simdCandRegs;
+		int candCount = 0;
+		for (int i = 0; i < denseCount; i++) {
+			WebLodMesher.LodRegionMesh reg = denseRegions[i];
+			if (reg == null || !reg.hasGeometry()) {
+				continue;
+			}
+			final float regBlocks = (float) reg.regionBlocks;
+			final float minX = (float) (reg.originX - camX);
+			final float minZ = (float) (reg.originZ - camZ);
+			final float cx = minX + regBlocks * 0.5F;
+			final float cz = minZ + regBlocks * 0.5F;
+			final float distSq = cx * cx + cz * cz;
+			if (distSq > maxDistSq) {
+				continue;
+			}
+			final float minY = (float) (reg.minY - camY);
+			final float maxY = (float) (reg.maxY - camY);
+			reg.camDistSq = distSq;
+			cands[candCount] = reg;
+			final long off = (long) candCount << 2;
+			MemoryUtil.memPutFloat(minXPtr + off, minX - FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(minYPtr + off, minY - FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(minZPtr + off, minZ - FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(maxXPtr + off, minX + regBlocks + FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(maxYPtr + off, maxY + FRUSTUM_BOB_MARGIN);
+			MemoryUtil.memPutFloat(maxZPtr + off, minZ + regBlocks + FRUSTUM_BOB_MARGIN);
+			candCount++;
+		}
+		if (candCount == 0) {
+			return true;
+		}
+		// Copy 5 Z-independent clip planes + 6th always-true plane (0, 0, 0, 1) to stay Reversed-Z safe
+		final float[] p = this.frustumPlanes;
+		for (int i = 0; i < 20; i++) {
+			MemoryUtil.memPutFloat(planesPtr + ((long) i << 2), p[i]);
+		}
+		MemoryUtil.memPutFloat(planesPtr + 80L, 0.0F);
+		MemoryUtil.memPutFloat(planesPtr + 84L, 0.0F);
+		MemoryUtil.memPutFloat(planesPtr + 88L, 0.0F);
+		MemoryUtil.memPutFloat(planesPtr + 92L, 1.0F);
+
+		if (!WebSimdKernels.cullAabbsFrustumFogLinear(
+			planesPtr,
+			0.0F, 0.0F, 0.0F,
+			0.0F, 0.0F,
+			minXPtr, minYPtr, minZPtr,
+			maxXPtr, maxYPtr, maxZPtr,
+			candCount,
+			maskPtr
+		)) {
+			Arrays.fill(cands, 0, candCount, null);
+			return false;
+		}
+
+		final int wordCount = (candCount + 31) >>> 5;
+		for (int w = 0; w < wordCount; w++) {
+			int word = MemoryUtil.memGetInt(maskPtr + ((long) w << 2));
+			final int base = w << 5;
+			while (word != 0) {
+				int bit = Integer.numberOfTrailingZeros(word);
+				word &= word - 1;
+				int idx = base | bit;
+				if (idx < candCount) {
+					addVisibleRegionToBuckets(cands[idx], requireSlices);
+				}
+			}
+		}
+		Arrays.fill(cands, 0, candCount, null);
+		return true;
 	}
 
 	void sortVisibleBuckets() {
@@ -764,8 +965,19 @@ final class WebLodRenderer implements AutoCloseable {
 		this.preparedAtlasTerrainSlice = null;
 		this.preparedTerrainSlice = null;
 		this.preparedInstanceSlice = null;
+		this.preparedIndirectCmdBuffer = null;
 		this.preparedShaderActive = false;
 		this.preparedInstancedTerrain = false;
+		this.preparedUseIndirect = false;
+		this.slabBatchTotal = 0;
+		this.atlasOpaqueBatchStart = 0;
+		this.atlasOpaqueBatchCount = 0;
+		this.grainOpaqueBatchStart = 0;
+		this.grainOpaqueBatchCount = 0;
+		this.grainWaterBatchStart = 0;
+		this.grainWaterBatchCount = 0;
+		this.atlasWaterBatchStart = 0;
+		this.atlasWaterBatchCount = 0;
 
 		boolean emptyInput = denseRegions != null ? (denseCount <= 0) : (regionMap == null || regionMap.isEmpty());
 		if (cameraState == null || viewRot == null || proj == null || emptyInput) {
@@ -785,9 +997,22 @@ final class WebLodRenderer implements AutoCloseable {
 		}
 
 		final boolean shaderActive = ShaderPacks.isActive();
-		final boolean useInstanced = shaderActive && ShaderPacks.isWebGpuInstancedTerrainActive();
+		DeviceInfo devInfo = device.getDeviceInfo();
+		final int maxIndirectDraws = devInfo != null ? devInfo.limits().maxDrawIndirectDrawCount() : 0;
+		final boolean deviceSupportsIndirect = devInfo != null
+			&& maxIndirectDraws > 0
+			&& devInfo.features().nonZeroFirstInstance()
+			&& !devInfo.hintsAndWorkarounds().multiDrawIndirectHasKnownIssues();
+		final boolean hasMultidrawPipelines = deviceSupportsIndirect
+			&& RenderSystem.getCompiledPipelineNullable(RenderPipelines.SOLID_TERRAIN_MULTIDRAW) != null
+			&& RenderSystem.getCompiledPipelineNullable(RenderPipelines.TRANSLUCENT_TERRAIN_MULTIDRAW) != null;
+		final boolean useInstanced = shaderActive
+			? ShaderPacks.isWebGpuInstancedTerrainActive()
+			: hasMultidrawPipelines;
+		final boolean useIndirect = useInstanced && deviceSupportsIndirect;
 		this.preparedShaderActive = shaderActive;
 		this.preparedInstancedTerrain = useInstanced;
+		this.preparedMaxIndirectDraws = maxIndirectDraws > 0 ? maxIndirectDraws : 65536;
 
 		ensureGpuResources(device, lowEnd);
 		final int maxVisible = maxVisibleRegions(lowEnd, lodDistanceChunks);
@@ -824,8 +1049,10 @@ final class WebLodRenderer implements AutoCloseable {
 		final double camZ = camPos.z;
 
 		if (denseRegions != null) {
-			for (int i = 0; i < denseCount; i++) {
-				cullRegionIntoBuckets(denseRegions[i], camX, camY, camZ, maxDistSq, maxVisible, true);
+			if (!cullDenseRegionsSimd(denseRegions, denseCount, camX, camY, camZ, maxDistSq, true)) {
+				for (int i = 0; i < denseCount; i++) {
+					cullRegionIntoBuckets(denseRegions[i], camX, camY, camZ, maxDistSq, maxVisible, true);
+				}
 			}
 		} else {
 			ObjectIterator<WebLodMesher.LodRegionMesh> it = regionMap.values().iterator();
@@ -920,9 +1147,10 @@ final class WebLodRenderer implements AutoCloseable {
 			this.preparedAtlasSampler = atlasCache.atlasSampler;
 		}
 
-		// Batch-write all per-region (originX, 0, originZ, vis) transforms in a single map/unmap,
-		// deduplicating regions drawn in both opaque and water passes. Uses a packed 16B/region
-		// slot-1 instance VB on WebGPU instanced shaders and standard ChunkSection UBOs otherwise.
+		// Stage all per-region (originX, 0, originZ, vis) transforms, deduplicating regions drawn in
+		// both opaque and water passes. Uses a packed 16B/region slot-1 instance VB on WebGPU
+		// MultiDrawIndirect (reused with zero upload on static frames for RenderBundle hits!) and
+		// standard ChunkSection UBOs on WebGL2 / non-instanced paths.
 		int uniqueNeeded = totalOpaque;
 		for (int i = 0; i < this.visibleGrainWaterCount; i++) {
 			if (this.visibleGrainWater[i].frameUboSlot != -2) {
@@ -935,102 +1163,463 @@ final class WebLodRenderer implements AutoCloseable {
 			}
 		}
 
-		final GpuBuffer targetBuf;
-		final int stride;
 		final int maxWritable;
 		if (useInstanced) {
 			ensureInstanceRingCapacity(uniqueNeeded, initialSlots, maxVisible);
-			this.instanceRing.rotate();
-			targetBuf = this.instanceRing.currentBuffer();
-			stride = INSTANCE_STRIDE_BYTES;
 			maxWritable = Math.min(Math.max(1, uniqueNeeded), this.instanceCapacity);
 		} else {
 			ensureSectionRingCapacity(uniqueNeeded, initialSlots, maxVisible);
-			this.sectionRing.rotate();
-			targetBuf = this.sectionRing.currentBuffer();
-			stride = this.sectionStrideBytes;
 			maxWritable = Math.min(Math.max(1, uniqueNeeded), this.sectionCapacity);
 		}
-		final int mapBytes = maxWritable * stride;
+
+		int needInstInts = maxWritable * 4;
+		if (this.stagedInstInts.length < needInstInts) {
+			int next = Math.max(needInstInts, this.stagedInstInts.length << 1);
+			this.stagedInstInts = new int[next];
+		}
+		final int[] instInts = this.stagedInstInts;
+
 		int slotIdx = 0;
 		int drawnAtlasOpaque = 0;
 		int drawnGrainOpaque = 0;
 		int drawnGrainWater = 0;
 		int drawnAtlasWater = 0;
 
-		try (MappedView view = targetBuf.map(0L, mapBytes, false, true)) {
-			ByteBuffer bb = view.data();
-			for (int i = 0; i < this.visibleAtlasOpaqueCount && slotIdx < maxWritable; i++) {
-				WebLodMesher.LodRegionMesh reg = this.visibleAtlasOpaque[i];
-				float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
-				writeChunkSectionSlot(bb, slotIdx * stride, reg.originX, 0, reg.originZ, vis);
-				reg.frameUboSlot = slotIdx;
-				this.visibleAtlasOpaqueSlots[i] = slotIdx++;
-				drawnAtlasOpaque++;
-			}
-			for (int i = 0; i < this.visibleGrainOpaqueCount && slotIdx < maxWritable; i++) {
-				WebLodMesher.LodRegionMesh reg = this.visibleGrainOpaque[i];
-				float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
-				writeChunkSectionSlot(bb, slotIdx * stride, reg.originX, 0, reg.originZ, vis);
-				reg.frameUboSlot = slotIdx;
-				this.visibleGrainOpaqueSlots[i] = slotIdx++;
-				drawnGrainOpaque++;
-			}
-			for (int i = 0; i < this.visibleGrainWaterCount; i++) {
-				WebLodMesher.LodRegionMesh reg = this.visibleGrainWater[i];
-				if (reg.frameUboSlot >= 0) {
-					this.visibleGrainWaterSlots[drawnGrainWater] = reg.frameUboSlot;
-					this.visibleGrainWater[drawnGrainWater] = reg;
-					drawnGrainWater++;
-					continue;
-				}
-				if (slotIdx >= maxWritable) {
-					continue;
-				}
-				float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
-				writeChunkSectionSlot(bb, slotIdx * stride, reg.originX, 0, reg.originZ, vis);
-				reg.frameUboSlot = slotIdx;
-				this.visibleGrainWaterSlots[drawnGrainWater] = slotIdx++;
+		for (int i = 0; i < this.visibleAtlasOpaqueCount && slotIdx < maxWritable; i++) {
+			WebLodMesher.LodRegionMesh reg = this.visibleAtlasOpaque[i];
+			float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
+			int p = slotIdx << 2;
+			instInts[p] = reg.originX;
+			instInts[p + 1] = 0;
+			instInts[p + 2] = reg.originZ;
+			instInts[p + 3] = Float.floatToRawIntBits(vis);
+			reg.frameUboSlot = slotIdx;
+			this.visibleAtlasOpaqueSlots[i] = slotIdx++;
+			drawnAtlasOpaque++;
+		}
+		for (int i = 0; i < this.visibleGrainOpaqueCount && slotIdx < maxWritable; i++) {
+			WebLodMesher.LodRegionMesh reg = this.visibleGrainOpaque[i];
+			float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
+			int p = slotIdx << 2;
+			instInts[p] = reg.originX;
+			instInts[p + 1] = 0;
+			instInts[p + 2] = reg.originZ;
+			instInts[p + 3] = Float.floatToRawIntBits(vis);
+			reg.frameUboSlot = slotIdx;
+			this.visibleGrainOpaqueSlots[i] = slotIdx++;
+			drawnGrainOpaque++;
+		}
+		for (int i = 0; i < this.visibleGrainWaterCount; i++) {
+			WebLodMesher.LodRegionMesh reg = this.visibleGrainWater[i];
+			if (reg.frameUboSlot >= 0) {
+				this.visibleGrainWaterSlots[drawnGrainWater] = reg.frameUboSlot;
 				this.visibleGrainWater[drawnGrainWater] = reg;
 				drawnGrainWater++;
+				continue;
 			}
-			for (int i = 0; i < this.visibleAtlasWaterCount; i++) {
-				WebLodMesher.LodRegionMesh reg = this.visibleAtlasWater[i];
-				if (reg.frameUboSlot >= 0) {
-					this.visibleAtlasWaterSlots[drawnAtlasWater] = reg.frameUboSlot;
-					this.visibleAtlasWater[drawnAtlasWater] = reg;
-					drawnAtlasWater++;
-					continue;
-				}
-				if (slotIdx >= maxWritable) {
-					continue;
-				}
-				float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
-				writeChunkSectionSlot(bb, slotIdx * stride, reg.originX, 0, reg.originZ, vis);
-				reg.frameUboSlot = slotIdx;
-				this.visibleAtlasWaterSlots[drawnAtlasWater] = slotIdx++;
+			if (slotIdx >= maxWritable) {
+				continue;
+			}
+			float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
+			int p = slotIdx << 2;
+			instInts[p] = reg.originX;
+			instInts[p + 1] = 0;
+			instInts[p + 2] = reg.originZ;
+			instInts[p + 3] = Float.floatToRawIntBits(vis);
+			reg.frameUboSlot = slotIdx;
+			this.visibleGrainWaterSlots[drawnGrainWater] = slotIdx++;
+			this.visibleGrainWater[drawnGrainWater] = reg;
+			drawnGrainWater++;
+		}
+		for (int i = 0; i < this.visibleAtlasWaterCount; i++) {
+			WebLodMesher.LodRegionMesh reg = this.visibleAtlasWater[i];
+			if (reg.frameUboSlot >= 0) {
+				this.visibleAtlasWaterSlots[drawnAtlasWater] = reg.frameUboSlot;
 				this.visibleAtlasWater[drawnAtlasWater] = reg;
 				drawnAtlasWater++;
+				continue;
 			}
+			if (slotIdx >= maxWritable) {
+				continue;
+			}
+			float vis = reg.firstBuildMillis == 0L ? 1.0F : Mth.clamp((nowMillis - reg.firstBuildMillis) / FADE_IN_MILLIS, 0.05F, 1.0F);
+			int p = slotIdx << 2;
+			instInts[p] = reg.originX;
+			instInts[p + 1] = 0;
+			instInts[p + 2] = reg.originZ;
+			instInts[p + 3] = Float.floatToRawIntBits(vis);
+			reg.frameUboSlot = slotIdx;
+			this.visibleAtlasWaterSlots[drawnAtlasWater] = slotIdx++;
+			this.visibleAtlasWater[drawnAtlasWater] = reg;
+			drawnAtlasWater++;
 		}
+
 		this.visibleAtlasOpaqueCount = drawnAtlasOpaque;
 		this.visibleGrainOpaqueCount = drawnGrainOpaque;
 		this.visibleGrainWaterCount = drawnGrainWater;
 		this.visibleAtlasWaterCount = drawnAtlasWater;
 
+		final int instIntCount = slotIdx << 2;
 		if (useInstanced) {
-			this.preparedInstanceSlice = getOrCreateSingleSlice(this.cachedInstanceBufs, this.cachedInstanceSlices,
-				targetBuf, (long) this.instanceCapacity * INSTANCE_STRIDE_BYTES);
+			boolean sameInst = this.cachedInstValid
+				&& instIntCount == this.cachedInstIntCount
+				&& this.cachedLastInstanceSlice != null
+				&& !this.instanceRing.currentBuffer().isClosed()
+				&& intArrayEquals(instInts, this.cachedInstInts, instIntCount);
+			if (sameInst) {
+				this.preparedInstanceSlice = this.cachedLastInstanceSlice;
+			} else {
+				this.instanceRing.rotate();
+				GpuBuffer targetBuf = this.instanceRing.currentBuffer();
+				int mapBytes = Math.max(1, slotIdx) * INSTANCE_STRIDE_BYTES;
+				try (MappedView view = targetBuf.map(0L, mapBytes, false, true)) {
+					writePackedIntArray(view.data(), instInts, instIntCount);
+				}
+				if (this.cachedInstInts.length < instIntCount) {
+					this.cachedInstInts = new int[Math.max(instIntCount, this.cachedInstInts.length << 1)];
+				}
+				System.arraycopy(instInts, 0, this.cachedInstInts, 0, instIntCount);
+				this.cachedInstIntCount = instIntCount;
+				this.cachedLastInstanceSlice = getOrCreateSingleSlice(this.cachedInstanceBufs, this.cachedInstanceSlices,
+					targetBuf, (long) this.instanceCapacity * INSTANCE_STRIDE_BYTES);
+				this.cachedInstValid = true;
+				this.preparedInstanceSlice = this.cachedLastInstanceSlice;
+			}
 			this.preparedSectionBuffer = null;
 			this.preparedSectionSlices = null;
 		} else {
+			this.sectionRing.rotate();
+			GpuBuffer targetBuf = this.sectionRing.currentBuffer();
+			int stride = this.sectionStrideBytes;
+			int mapBytes = Math.max(1, slotIdx) * stride;
+			try (MappedView view = targetBuf.map(0L, mapBytes, false, true)) {
+				ByteBuffer bb = view.data();
+				long baseAddr = bb.hasArray() ? -1L : MemoryUtil.memLinearAddress(bb);
+				if (baseAddr >= 0L) {
+					long p = baseAddr;
+					for (int s = 0; s < slotIdx; s++) {
+						int k = s << 2;
+						MemoryUtil.memPutInt(p, instInts[k]);
+						MemoryUtil.memPutInt(p + 4L, instInts[k + 1]);
+						MemoryUtil.memPutInt(p + 8L, instInts[k + 2]);
+						MemoryUtil.memPutInt(p + 12L, instInts[k + 3]);
+						p += stride;
+					}
+				} else {
+					for (int s = 0, off = 0; s < slotIdx; s++, off += stride) {
+						int k = s << 2;
+						bb.putInt(off, instInts[k]);
+						bb.putInt(off + 4, instInts[k + 1]);
+						bb.putInt(off + 8, instInts[k + 2]);
+						bb.putInt(off + 12, instInts[k + 3]);
+					}
+				}
+			}
 			this.preparedSectionBuffer = targetBuf;
 			this.preparedSectionSlices = getOrCreateSectionSlices(targetBuf, this.sectionCapacity);
 			this.preparedInstanceSlice = null;
 		}
+
+		// Build slab-grouped MultiDrawIndirect commands (1 drawIndexedIndirect per arena slab per bucket)
+		if (useIndirect) {
+			int totalDrawsMax = drawnAtlasOpaque + drawnGrainOpaque + drawnGrainWater + drawnAtlasWater;
+			int needCmdInts = totalDrawsMax * 5;
+			if (this.stagedCmdInts.length < needCmdInts) {
+				this.stagedCmdInts = new int[Math.max(needCmdInts, this.stagedCmdInts.length << 1)];
+			}
+			int cmdDrawCursor = 0;
+			boolean slabsOk = true;
+
+			this.atlasOpaqueBatchStart = this.slabBatchTotal;
+			int nextCursor = buildOpaqueSlabBatches(this.visibleAtlasOpaque, this.visibleAtlasOpaqueSlots, drawnAtlasOpaque, cmdDrawCursor);
+			if (nextCursor < 0) {
+				slabsOk = false;
+			} else {
+				cmdDrawCursor = nextCursor;
+				this.atlasOpaqueBatchCount = this.slabBatchTotal - this.atlasOpaqueBatchStart;
+			}
+
+			if (slabsOk) {
+				this.grainOpaqueBatchStart = this.slabBatchTotal;
+				nextCursor = buildOpaqueSlabBatches(this.visibleGrainOpaque, this.visibleGrainOpaqueSlots, drawnGrainOpaque, cmdDrawCursor);
+				if (nextCursor < 0) {
+					slabsOk = false;
+				} else {
+					cmdDrawCursor = nextCursor;
+					this.grainOpaqueBatchCount = this.slabBatchTotal - this.grainOpaqueBatchStart;
+				}
+			}
+
+			if (slabsOk) {
+				this.grainWaterBatchStart = this.slabBatchTotal;
+				nextCursor = buildWaterRunBatches(this.visibleGrainWater, this.visibleGrainWaterSlots, drawnGrainWater, cmdDrawCursor);
+				if (nextCursor < 0) {
+					slabsOk = false;
+				} else {
+					cmdDrawCursor = nextCursor;
+					this.grainWaterBatchCount = this.slabBatchTotal - this.grainWaterBatchStart;
+				}
+			}
+
+			if (slabsOk) {
+				this.atlasWaterBatchStart = this.slabBatchTotal;
+				nextCursor = buildWaterRunBatches(this.visibleAtlasWater, this.visibleAtlasWaterSlots, drawnAtlasWater, cmdDrawCursor);
+				if (nextCursor < 0) {
+					slabsOk = false;
+				} else {
+					cmdDrawCursor = nextCursor;
+					this.atlasWaterBatchCount = this.slabBatchTotal - this.atlasWaterBatchStart;
+				}
+			}
+
+			if (slabsOk && cmdDrawCursor > 0) {
+				ensureIndirectCmdRingCapacity(cmdDrawCursor, initialSlots);
+				int cmdIntCount = cmdDrawCursor * 5;
+				boolean sameCmds = this.cachedIndirectValid
+					&& cmdIntCount == this.cachedCmdIntCount
+					&& this.cachedLastIndirectBuf != null
+					&& !this.cachedLastIndirectBuf.isClosed()
+					&& intArrayEquals(this.stagedCmdInts, this.cachedCmdInts, cmdIntCount);
+				if (sameCmds) {
+					this.preparedIndirectCmdBuffer = this.cachedLastIndirectBuf;
+				} else {
+					this.indirectCmdRing.rotate();
+					GpuBuffer cmdBuf = this.indirectCmdRing.currentBuffer();
+					try (MappedView view = cmdBuf.map(0L, (long) cmdDrawCursor * INDIRECT_CMD_BYTES, false, true)) {
+						writePackedIntArray(view.data(), this.stagedCmdInts, cmdIntCount);
+					}
+					if (this.cachedCmdInts.length < cmdIntCount) {
+						this.cachedCmdInts = new int[Math.max(cmdIntCount, this.cachedCmdInts.length << 1)];
+					}
+					System.arraycopy(this.stagedCmdInts, 0, this.cachedCmdInts, 0, cmdIntCount);
+					this.cachedCmdIntCount = cmdIntCount;
+					this.cachedLastIndirectBuf = cmdBuf;
+					this.cachedIndirectValid = true;
+					this.preparedIndirectCmdBuffer = cmdBuf;
+				}
+				this.preparedUseIndirect = true;
+			}
+		}
+
 		this.opaqueReady = (drawnAtlasOpaque + drawnGrainOpaque) > 0;
 		this.waterReady = (drawnGrainWater + drawnAtlasWater) > 0;
 		this.frameReady = this.opaqueReady || this.waterReady;
+	}
+
+	private static boolean intArrayEquals(final int[] a, final int[] b, final int len) {
+		if (b.length < len) {
+			return false;
+		}
+		for (int i = 0; i < len; i++) {
+			if (a[i] != b[i]) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static void writePackedIntArray(final ByteBuffer bb, final int[] src, final int intCount) {
+		if (intCount <= 0) {
+			return;
+		}
+		long baseAddr = bb.hasArray() ? -1L : MemoryUtil.memLinearAddress(bb);
+		if (baseAddr >= 0L) {
+			long p = baseAddr;
+			for (int i = 0; i < intCount; i++) {
+				MemoryUtil.memPutInt(p, src[i]);
+				p += 4L;
+			}
+		} else {
+			for (int i = 0, off = 0; i < intCount; i++, off += 4) {
+				bb.putInt(off, src[i]);
+			}
+		}
+	}
+
+	private void appendSlabBatch(
+		final WebLodMesher.LodVertexArena.Slab slab,
+		final int startDraw,
+		final int drawCount,
+		final int quadCount
+	) {
+		int idx = this.slabBatchTotal++;
+		if (idx >= this.slabBatchSlabs.length) {
+			int next = this.slabBatchSlabs.length << 1;
+			this.slabBatchSlabs = Arrays.copyOf(this.slabBatchSlabs, next);
+			this.slabBatchStartDraw = Arrays.copyOf(this.slabBatchStartDraw, next);
+			this.slabBatchDrawCount = Arrays.copyOf(this.slabBatchDrawCount, next);
+			this.slabBatchQuadCount = Arrays.copyOf(this.slabBatchQuadCount, next);
+		}
+		this.slabBatchSlabs[idx] = slab;
+		this.slabBatchStartDraw[idx] = startDraw;
+		this.slabBatchDrawCount[idx] = drawCount;
+		this.slabBatchQuadCount[idx] = quadCount;
+	}
+
+	/**
+	 * Groups opaque visible regions by arena slab in O(N) with zero allocations, preserving nearest-first
+	 * order within each slab and ordering slabs by their nearest visible region.
+	 *
+	 * @return next indirect draw index, or {@code -1} if any region lacks a valid arena slab
+	 */
+	private int buildOpaqueSlabBatches(
+		final WebLodMesher.LodRegionMesh[] regs,
+		final int[] slots,
+		final int count,
+		final int startDrawCursor
+	) {
+		if (count <= 0) {
+			return startDrawCursor;
+		}
+		if (this.tmpRegionSlabIdx.length < count) {
+			this.tmpRegionSlabIdx = new int[Math.max(count, this.tmpRegionSlabIdx.length << 1)];
+		}
+		final int[] regSlabIdx = this.tmpRegionSlabIdx;
+		int slabCount = 0;
+		int validDraws = 0;
+		for (int i = 0; i < count; i++) {
+			WebLodMesher.LodRegionMesh reg = regs[i];
+			if (reg.opaqueIndexCount <= 0) {
+				regSlabIdx[i] = -1;
+				continue;
+			}
+			WebLodMesher.LodVertexArena.Slab slab = reg.opaqueSlab;
+			if (slab == null || slab.isClosed()) {
+				Arrays.fill(this.tmpSlabs, 0, slabCount, null);
+				return -1;
+			}
+			int found = -1;
+			for (int s = 0; s < slabCount; s++) {
+				if (this.tmpSlabs[s] == slab) {
+					found = s;
+					break;
+				}
+			}
+			if (found < 0) {
+				if (slabCount >= this.tmpSlabs.length) {
+					int next = this.tmpSlabs.length << 1;
+					this.tmpSlabs = Arrays.copyOf(this.tmpSlabs, next);
+					this.tmpSlabCounts = Arrays.copyOf(this.tmpSlabCounts, next);
+					this.tmpSlabQuads = Arrays.copyOf(this.tmpSlabQuads, next);
+					this.tmpSlabCursors = Arrays.copyOf(this.tmpSlabCursors, next);
+				}
+				found = slabCount++;
+				this.tmpSlabs[found] = slab;
+				this.tmpSlabCounts[found] = 0;
+				this.tmpSlabQuads[found] = 0;
+			}
+			regSlabIdx[i] = found;
+			this.tmpSlabCounts[found]++;
+			this.tmpSlabQuads[found] += reg.opaqueQuads;
+			validDraws++;
+		}
+		if (validDraws == 0) {
+			return startDrawCursor;
+		}
+		int cursor = startDrawCursor;
+		for (int s = 0; s < slabCount; s++) {
+			int dc = this.tmpSlabCounts[s];
+			this.tmpSlabCursors[s] = cursor;
+			appendSlabBatch(this.tmpSlabs[s], cursor, dc, this.tmpSlabQuads[s]);
+			this.tmpSlabs[s] = null;
+			cursor += dc;
+		}
+		final int[] cmds = this.stagedCmdInts;
+		for (int i = 0; i < count; i++) {
+			int s = regSlabIdx[i];
+			if (s < 0) {
+				continue;
+			}
+			WebLodMesher.LodRegionMesh reg = regs[i];
+			int cmdIdx = this.tmpSlabCursors[s]++;
+			int p = cmdIdx * 5;
+			cmds[p] = reg.opaqueIndexCount;
+			cmds[p + 1] = 1;
+			cmds[p + 2] = 0;
+			cmds[p + 3] = reg.opaqueBaseVertex;
+			cmds[p + 4] = slots[i];
+		}
+		return cursor;
+	}
+
+	/**
+	 * Run-length batches back-to-front sorted translucent water regions sharing consecutive arena slabs
+	 * (preserving exact translucency draw order; typically 1 single batch because all water fits in 1 slab).
+	 */
+	private int buildWaterRunBatches(
+		final WebLodMesher.LodRegionMesh[] regs,
+		final int[] slots,
+		final int count,
+		final int startDrawCursor
+	) {
+		if (count <= 0) {
+			return startDrawCursor;
+		}
+		final int[] cmds = this.stagedCmdInts;
+		int cursor = startDrawCursor;
+		WebLodMesher.LodVertexArena.Slab curSlab = null;
+		int runStart = cursor;
+		int runDraws = 0;
+		int runQuads = 0;
+		for (int i = 0; i < count; i++) {
+			WebLodMesher.LodRegionMesh reg = regs[i];
+			if (reg.waterIndexCount <= 0) {
+				continue;
+			}
+			WebLodMesher.LodVertexArena.Slab slab = reg.waterSlab;
+			if (slab == null || slab.isClosed()) {
+				return -1;
+			}
+			if (curSlab != slab) {
+				if (curSlab != null && runDraws > 0) {
+					appendSlabBatch(curSlab, runStart, runDraws, runQuads);
+				}
+				curSlab = slab;
+				runStart = cursor;
+				runDraws = 0;
+				runQuads = 0;
+			}
+			int p = cursor * 5;
+			cmds[p] = reg.waterIndexCount;
+			cmds[p + 1] = 1;
+			cmds[p + 2] = 0;
+			cmds[p + 3] = reg.waterBaseVertex;
+			cmds[p + 4] = slots[i];
+			cursor++;
+			runDraws++;
+			runQuads += reg.waterQuads;
+		}
+		if (curSlab != null && runDraws > 0) {
+			appendSlabBatch(curSlab, runStart, runDraws, runQuads);
+		}
+		return cursor;
+	}
+
+	private int emitSlabIndirectBatches(final RenderPass renderPass, final int batchStart, final int batchCount) {
+		GpuBuffer cmdBuf = this.preparedIndirectCmdBuffer;
+		if (cmdBuf == null || batchCount <= 0) {
+			return 0;
+		}
+		final int maxChunk = Math.max(1, this.preparedMaxIndirectDraws);
+		int totalQuads = 0;
+		for (int b = batchStart, end = batchStart + batchCount; b < end; b++) {
+			WebLodMesher.LodVertexArena.Slab slab = this.slabBatchSlabs[b];
+			int remaining = this.slabBatchDrawCount[b];
+			if (slab == null || slab.isClosed() || remaining <= 0) {
+				continue;
+			}
+			renderPass.setVertexBuffer(0, slab.fullSlice);
+			long byteOff = (long) this.slabBatchStartDraw[b] * INDIRECT_CMD_BYTES;
+			while (remaining > 0) {
+				int chunk = Math.min(remaining, maxChunk);
+				long lenBytes = (long) chunk * INDIRECT_CMD_BYTES;
+				renderPass.drawIndexedIndirect(cmdBuf.slice(byteOff, lenBytes), chunk);
+				remaining -= chunk;
+				byteOff += lenBytes;
+			}
+			totalQuads += this.slabBatchQuadCount[b];
+		}
+		return totalQuads;
 	}
 
 	/**
@@ -1073,6 +1662,7 @@ final class WebLodRenderer implements AutoCloseable {
 		this.lastDrawError = null;
 
 		final boolean shaderActive = this.preparedShaderActive && ShaderPacks.isActive();
+		final boolean useIndirect = this.preparedUseIndirect && this.preparedIndirectCmdBuffer != null;
 		GpuTextureView lightmap = mc.gameRenderer.lightmap();
 		GpuSampler lightmapSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 
@@ -1106,26 +1696,31 @@ final class WebLodRenderer implements AutoCloseable {
 				renderPass.setPipeline(solidPipeline);
 				renderPass.setUniform("TerrainUniform", this.preparedAtlasTerrainSlice);
 				renderPass.setUniform("Sampler0", this.preparedAtlasView, this.preparedAtlasSampler);
-				final WebLodMesher.LodRegionMesh[] regs = this.visibleAtlasOpaque;
-				final int[] slots = this.visibleAtlasOpaqueSlots;
-				for (int i = 0, n = this.visibleAtlasOpaqueCount; i < n; i++) {
-					WebLodMesher.LodRegionMesh reg = regs[i];
-					if (reg.opaqueSlice == null || reg.opaqueIndexCount <= 0) {
-						continue;
+				if (useIndirect && this.atlasOpaqueBatchCount > 0) {
+					opaqueQuads += emitSlabIndirectBatches(renderPass, this.atlasOpaqueBatchStart, this.atlasOpaqueBatchCount);
+					atlasDrawn = this.visibleAtlasOpaqueCount;
+				} else {
+					final WebLodMesher.LodRegionMesh[] regs = this.visibleAtlasOpaque;
+					final int[] slots = this.visibleAtlasOpaqueSlots;
+					for (int i = 0, n = this.visibleAtlasOpaqueCount; i < n; i++) {
+						WebLodMesher.LodRegionMesh reg = regs[i];
+						if (reg.opaqueSlice == null || reg.opaqueIndexCount <= 0) {
+							continue;
+						}
+						int slot = slots[i];
+						renderPass.setVertexBuffer(0, reg.opaqueSlice);
+						if (useInstanced) {
+							renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, slot);
+						} else {
+							GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
+								? secSlices[slot]
+								: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
+							renderPass.setUniform("ChunkSection", secSlice);
+							renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, 0);
+						}
+						opaqueQuads += reg.opaqueQuads;
+						atlasDrawn++;
 					}
-					int slot = slots[i];
-					renderPass.setVertexBuffer(0, reg.opaqueSlice);
-					if (useInstanced) {
-						renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, slot);
-					} else {
-						GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
-							? secSlices[slot]
-							: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
-						renderPass.setUniform("ChunkSection", secSlice);
-						renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, 0);
-					}
-					opaqueQuads += reg.opaqueQuads;
-					atlasDrawn++;
 				}
 			} finally {
 				if (shaderActive) {
@@ -1143,25 +1738,29 @@ final class WebLodRenderer implements AutoCloseable {
 				renderPass.setPipeline(solidPipeline);
 				renderPass.setUniform("TerrainUniform", this.preparedTerrainSlice);
 				renderPass.setUniform("Sampler0", this.grainTextureView, this.grainSampler);
-				final WebLodMesher.LodRegionMesh[] regs = this.visibleGrainOpaque;
-				final int[] slots = this.visibleGrainOpaqueSlots;
-				for (int i = 0, n = this.visibleGrainOpaqueCount; i < n; i++) {
-					WebLodMesher.LodRegionMesh reg = regs[i];
-					if (reg.opaqueSlice == null || reg.opaqueIndexCount <= 0) {
-						continue;
+				if (useIndirect && this.grainOpaqueBatchCount > 0) {
+					opaqueQuads += emitSlabIndirectBatches(renderPass, this.grainOpaqueBatchStart, this.grainOpaqueBatchCount);
+				} else {
+					final WebLodMesher.LodRegionMesh[] regs = this.visibleGrainOpaque;
+					final int[] slots = this.visibleGrainOpaqueSlots;
+					for (int i = 0, n = this.visibleGrainOpaqueCount; i < n; i++) {
+						WebLodMesher.LodRegionMesh reg = regs[i];
+						if (reg.opaqueSlice == null || reg.opaqueIndexCount <= 0) {
+							continue;
+						}
+						int slot = slots[i];
+						renderPass.setVertexBuffer(0, reg.opaqueSlice);
+						if (useInstanced) {
+							renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, slot);
+						} else {
+							GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
+								? secSlices[slot]
+								: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
+							renderPass.setUniform("ChunkSection", secSlice);
+							renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, 0);
+						}
+						opaqueQuads += reg.opaqueQuads;
 					}
-					int slot = slots[i];
-					renderPass.setVertexBuffer(0, reg.opaqueSlice);
-					if (useInstanced) {
-						renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, slot);
-					} else {
-						GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
-							? secSlices[slot]
-							: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
-						renderPass.setUniform("ChunkSection", secSlice);
-						renderPass.drawIndexed(reg.opaqueIndexCount, 1, 0, 0, 0);
-					}
-					opaqueQuads += reg.opaqueQuads;
 				}
 			} finally {
 				if (shaderActive) {
@@ -1217,6 +1816,7 @@ final class WebLodRenderer implements AutoCloseable {
 		}
 
 		final boolean shaderActive = this.preparedShaderActive && ShaderPacks.isActive();
+		final boolean useIndirect = this.preparedUseIndirect && this.preparedIndirectCmdBuffer != null;
 		GpuTextureView lightmap = mc.gameRenderer.lightmap();
 		GpuSampler lightmapSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 
@@ -1250,25 +1850,29 @@ final class WebLodRenderer implements AutoCloseable {
 				renderPass.setPipeline(waterPipeline);
 				renderPass.setUniform("TerrainUniform", this.preparedTerrainSlice);
 				renderPass.setUniform("Sampler0", this.grainTextureView, this.grainSampler);
-				final WebLodMesher.LodRegionMesh[] regs = this.visibleGrainWater;
-				final int[] slots = this.visibleGrainWaterSlots;
-				for (int i = 0, n = this.visibleGrainWaterCount; i < n; i++) {
-					WebLodMesher.LodRegionMesh reg = regs[i];
-					if (reg.waterSlice == null || reg.waterIndexCount <= 0) {
-						continue;
+				if (useIndirect && this.grainWaterBatchCount > 0) {
+					waterQuads += emitSlabIndirectBatches(renderPass, this.grainWaterBatchStart, this.grainWaterBatchCount);
+				} else {
+					final WebLodMesher.LodRegionMesh[] regs = this.visibleGrainWater;
+					final int[] slots = this.visibleGrainWaterSlots;
+					for (int i = 0, n = this.visibleGrainWaterCount; i < n; i++) {
+						WebLodMesher.LodRegionMesh reg = regs[i];
+						if (reg.waterSlice == null || reg.waterIndexCount <= 0) {
+							continue;
+						}
+						int slot = slots[i];
+						renderPass.setVertexBuffer(0, reg.waterSlice);
+						if (useInstanced) {
+							renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, slot);
+						} else {
+							GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
+								? secSlices[slot]
+								: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
+							renderPass.setUniform("ChunkSection", secSlice);
+							renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, 0);
+						}
+						waterQuads += reg.waterQuads;
 					}
-					int slot = slots[i];
-					renderPass.setVertexBuffer(0, reg.waterSlice);
-					if (useInstanced) {
-						renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, slot);
-					} else {
-						GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
-							? secSlices[slot]
-							: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
-						renderPass.setUniform("ChunkSection", secSlice);
-						renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, 0);
-					}
-					waterQuads += reg.waterQuads;
 				}
 			} finally {
 				if (shaderActive) {
@@ -1286,25 +1890,29 @@ final class WebLodRenderer implements AutoCloseable {
 				renderPass.setPipeline(waterPipeline);
 				renderPass.setUniform("TerrainUniform", this.preparedAtlasTerrainSlice);
 				renderPass.setUniform("Sampler0", this.preparedAtlasView, this.preparedAtlasSampler);
-				final WebLodMesher.LodRegionMesh[] regs = this.visibleAtlasWater;
-				final int[] slots = this.visibleAtlasWaterSlots;
-				for (int i = 0, n = this.visibleAtlasWaterCount; i < n; i++) {
-					WebLodMesher.LodRegionMesh reg = regs[i];
-					if (reg.waterSlice == null || reg.waterIndexCount <= 0) {
-						continue;
+				if (useIndirect && this.atlasWaterBatchCount > 0) {
+					waterQuads += emitSlabIndirectBatches(renderPass, this.atlasWaterBatchStart, this.atlasWaterBatchCount);
+				} else {
+					final WebLodMesher.LodRegionMesh[] regs = this.visibleAtlasWater;
+					final int[] slots = this.visibleAtlasWaterSlots;
+					for (int i = 0, n = this.visibleAtlasWaterCount; i < n; i++) {
+						WebLodMesher.LodRegionMesh reg = regs[i];
+						if (reg.waterSlice == null || reg.waterIndexCount <= 0) {
+							continue;
+						}
+						int slot = slots[i];
+						renderPass.setVertexBuffer(0, reg.waterSlice);
+						if (useInstanced) {
+							renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, slot);
+						} else {
+							GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
+								? secSlices[slot]
+								: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
+							renderPass.setUniform("ChunkSection", secSlice);
+							renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, 0);
+						}
+						waterQuads += reg.waterQuads;
 					}
-					int slot = slots[i];
-					renderPass.setVertexBuffer(0, reg.waterSlice);
-					if (useInstanced) {
-						renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, slot);
-					} else {
-						GpuBufferSlice secSlice = (secSlices != null && slot < secSlices.length)
-							? secSlices[slot]
-							: this.preparedSectionBuffer.slice((long) slot * this.sectionStrideBytes, DynamicGpuData.CHUNK_SECTION_UBO_SIZE);
-						renderPass.setUniform("ChunkSection", secSlice);
-						renderPass.drawIndexed(reg.waterIndexCount, 1, 0, 0, 0);
-					}
-					waterQuads += reg.waterQuads;
 				}
 			} finally {
 				if (shaderActive) {
@@ -1619,6 +2227,16 @@ final class WebLodRenderer implements AutoCloseable {
 		this.waterReady = false;
 		this.preparedShaderActive = false;
 		this.preparedInstancedTerrain = false;
+		this.preparedUseIndirect = false;
+		this.slabBatchTotal = 0;
+		Arrays.fill(this.slabBatchSlabs, null);
+		Arrays.fill(this.tmpSlabs, null);
+		Arrays.fill(this.simdCandRegs, null);
+		if (this.simdCullPtr != MemoryUtil.NULL) {
+			MemoryUtil.nmemFree(this.simdCullPtr);
+			this.simdCullPtr = MemoryUtil.NULL;
+			this.simdCullCap = 0;
+		}
 		resetVisibleBuckets();
 		Arrays.fill(this.visibleAtlasOpaque, null);
 		Arrays.fill(this.visibleGrainOpaque, null);
@@ -1629,6 +2247,13 @@ final class WebLodRenderer implements AutoCloseable {
 		this.preparedSectionBuffer = null;
 		this.preparedSectionSlices = null;
 		this.preparedInstanceSlice = null;
+		this.preparedIndirectCmdBuffer = null;
+		this.cachedInstValid = false;
+		this.cachedInstIntCount = 0;
+		this.cachedLastInstanceSlice = null;
+		this.cachedIndirectValid = false;
+		this.cachedCmdIntCount = 0;
+		this.cachedLastIndirectBuf = null;
 		this.preparedFogSlice = null;
 		this.preparedTerrainSlice = null;
 		this.preparedAtlasTerrainSlice = null;
@@ -1673,6 +2298,11 @@ final class WebLodRenderer implements AutoCloseable {
 			this.instanceRing.close();
 			this.instanceRing = null;
 			this.instanceCapacity = 0;
+		}
+		if (this.indirectCmdRing != null) {
+			this.indirectCmdRing.close();
+			this.indirectCmdRing = null;
+			this.indirectCmdCapacity = 0;
 		}
 		if (this.fallbackProjBuffer != null) {
 			this.fallbackProjBuffer.close();

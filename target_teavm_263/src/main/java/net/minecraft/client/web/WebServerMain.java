@@ -116,10 +116,12 @@ public final class WebServerMain {
 			org.teavm.classlib.impl.Trampoline.setInlineDeadline(deadline);
 			hold = WebServerPump.holdForPlayerChunks();
 			if (!hold) {
-				WebWorkerNet.drainMessages();
-				WebWorkerServer.drainLan();
-				// a packet handled just now may have moved a player into a chunk that is not loaded
-				hold = WebServerPump.holdForPlayerChunks();
+				int drained = WebWorkerNet.drainMessages();
+				boolean lanActive = WebWorkerServer.drainLan();
+				if (drained > 0 || lanActive) {
+					// a packet handled just now may have moved a player into a chunk that is not loaded
+					hold = WebServerPump.holdForPlayerChunks();
+				}
 			}
 			WebGenLane.drainResults();
 			if (!hold) {
@@ -190,25 +192,24 @@ public final class WebServerMain {
 		void run();
 	}
 
-	@JSBody(params = {"cb", "ms"}, script = """
-		var s = self.__minecraftServerSchedule;
-		if (!s) {
-		    var ch = new MessageChannel();
-		    s = self.__minecraftServerSchedule = {port: ch.port2, timer: null};
-		    ch.port1.onmessage = function() { cb(); };
-		}
-		if (ms === 0) s.port.postMessage(0);
-		else s.timer = self.setTimeout(function() { s.timer = null; cb(); }, ms);
-		""")
+	@JSBody(params = {"cb", "ms"}, script = ""
+		+ "var s = self.__minecraftServerSchedule;"
+		+ "if (!s) {"
+		+ "  var ch = new MessageChannel();"
+		+ "  s = self.__minecraftServerSchedule = {port: ch.port2, timer: null, onTimer: null};"
+		+ "  ch.port1.onmessage = function() { cb(); };"
+		+ "  s.onTimer = function() { s.timer = null; cb(); };"
+		+ "}"
+		+ "if (ms === 0) { s.port.postMessage(0); }"
+		+ "else { s.timer = self.setTimeout(s.onTimer, ms); }")
 	private static native void scheduleTurn(Callback cb, int ms);
 
-	@JSBody(script = """
-		var s = self.__minecraftServerSchedule;
-		if (s && s.timer !== null) {
-		    self.clearTimeout(s.timer);
-		    s.timer = null;
-		    s.port.postMessage(0);
-		}
-		""")
+	@JSBody(script = ""
+		+ "var s = self.__minecraftServerSchedule;"
+		+ "if (s && s.timer !== null) {"
+		+ "  self.clearTimeout(s.timer);"
+		+ "  s.timer = null;"
+		+ "  s.port.postMessage(0);"
+		+ "}")
 	public static native void wake();
 }

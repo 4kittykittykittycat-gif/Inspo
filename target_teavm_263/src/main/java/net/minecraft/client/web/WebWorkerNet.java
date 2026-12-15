@@ -34,6 +34,8 @@ public final class WebWorkerNet {
 		}
 		setTimeout(BOOT_TIMEOUT_LAST_CHANCE, 0);
 	};
+	private static int cachedInWorker = -1;
+	private static final WebWorkerInbox.SliceSink ON_MESSAGE_SLICE = WebWorkerNet::onMessageSlice;
 	private static boolean pageDrainScheduled;
 	private static final long PAGE_MICROTASK_DRAIN_BUDGET_NANOS = 2_000_000L;
 	private static final TimeoutCallback PAGE_DRAIN = () -> {
@@ -48,6 +50,15 @@ public final class WebWorkerNet {
 		continuePageDrain();
 	};
 
+	private static boolean isInWorker() {
+		int v = cachedInWorker;
+		if (v < 0) {
+			v = WebWorkerTransport.inWorker() ? 1 : 0;
+			cachedInWorker = v;
+		}
+		return v == 1;
+	}
+
 	private static void continuePageDrain() {
 		if (!pageContinuationQueued && INBOUND.size() > 0) {
 			pageContinuationQueued = true;
@@ -56,9 +67,10 @@ public final class WebWorkerNet {
 	}
 
 	@JSBody(params = {"callback"}, script = "var c = window.__minecraftNetContinue;"
-		+ " if (!c) { var ch = new MessageChannel(); c = window.__minecraftNetContinue = {port: ch.port2, cb: null};"
+		+ " if (!c) { var ch = new MessageChannel(); c = window.__minecraftNetContinue = {port: ch.port2, cb: callback};"
 		+ "  ch.port1.onmessage = function() { var f = c.cb; if (f) { f(); } }; }"
-		+ " c.cb = callback; c.port.postMessage(0);")
+		+ " else if (c.cb !== callback) { c.cb = callback; }"
+		+ " c.port.postMessage(0);")
 	private static native void postContinuation(TimeoutCallback callback);
 
 	private static boolean stillWaitingForBoot() {
@@ -101,6 +113,7 @@ public final class WebWorkerNet {
 	}
 
 	private static void startPage(final String moduleUrl, final boolean embedded) {
+		cachedInWorker = 0;
 		INBOUND.clear();
 		pageDrainScheduled = false;
 		pageContinuationQueued = false;
@@ -250,6 +263,7 @@ public final class WebWorkerNet {
 	}
 
 	public static void startWorker() {
+		cachedInWorker = 1;
 		INBOUND.clear();
 		INBOUND.wakeOnOffer(WebServerMain::wake);
 		WorkerChannelRegistry.enableServer(new WorkerChannel.Transport() {
@@ -316,15 +330,21 @@ public final class WebWorkerNet {
 	private static final long PAGE_DRAIN_BUDGET_NANOS = 4_000_000L;
 
 	static int drainMessages() {
-		return drainMessagesWithBudget(WebWorkerTransport.inWorker() ? 0L : PAGE_DRAIN_BUDGET_NANOS);
+		if (INBOUND.size() == 0) {
+			return 0;
+		}
+		return drainMessagesWithBudget(isInWorker() ? 0L : PAGE_DRAIN_BUDGET_NANOS);
 	}
 
 	private static int drainMessagesWithBudget(final long budgetNanos) {
-		return INBOUND.drainSlices(WebWorkerNet::onMessageSlice, budgetNanos);
+		if (INBOUND.size() == 0) {
+			return 0;
+		}
+		return INBOUND.drainSlices(ON_MESSAGE_SLICE, budgetNanos);
 	}
 
 	private static void onMessageSlice(final String channel, final byte[] data, final int offset, final int length) {
-		if (WebWorkerTransport.CH_PACKET.equals(channel)) {
+		if (channel == WebWorkerTransport.CH_PACKET || WebWorkerTransport.CH_PACKET.equals(channel)) {
 			WorkerChannelRegistry.deliver(data, offset, length);
 			return;
 		}
@@ -333,21 +353,21 @@ public final class WebWorkerNet {
 			exact = new byte[length];
 			System.arraycopy(data, offset, exact, 0, length);
 		}
-		if (WebSavesIpc.CHANNEL.equals(channel)) {
-			if (savesInbound != null) {
-				savesInbound.post(exact);
+		if (channel == WebWorkerTransport.CH_LOD || WebWorkerTransport.CH_LOD.equals(channel)) {
+			if (lodInbound != null) {
+				lodInbound.post(exact);
 			}
-		} else if (WebLifecycleMsg.CHANNEL.equals(channel)) {
+		} else if (channel == WebLifecycleMsg.CHANNEL || WebLifecycleMsg.CHANNEL.equals(channel)) {
 			if (lifecycleInbound != null) {
 				lifecycleInbound.post(exact);
 			}
-		} else if (WebWorkerBoot.CHANNEL.equals(channel)) {
+		} else if (channel == WebSavesIpc.CHANNEL || WebSavesIpc.CHANNEL.equals(channel)) {
+			if (savesInbound != null) {
+				savesInbound.post(exact);
+			}
+		} else if (channel == WebWorkerBoot.CHANNEL || WebWorkerBoot.CHANNEL.equals(channel)) {
 			if (bootInbound != null) {
 				bootInbound.post(exact);
-			}
-		} else if (WebWorkerTransport.CH_LOD.equals(channel)) {
-			if (lodInbound != null) {
-				lodInbound.post(exact);
 			}
 		}
 	}

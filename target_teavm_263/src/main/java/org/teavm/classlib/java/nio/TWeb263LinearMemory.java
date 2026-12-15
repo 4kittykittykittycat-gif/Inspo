@@ -15,6 +15,24 @@ public final class TWeb263LinearMemory {
 		return (java.nio.ByteBuffer) (Object) buf;
 	}
 
+	public static boolean retarget(java.nio.ByteBuffer buffer, int address, int capacity) {
+		Object o = buffer;
+		if (o instanceof TByteBufferNative) {
+			TByteBufferNative b = (TByteBufferNative) o;
+			if (b.readOnly) {
+				return false;
+			}
+			b.address = Address.fromInt(address);
+			b.capacity = capacity;
+			b.position = 0;
+			b.limit = capacity;
+			b.mark = -1;
+			b.order(TByteOrder.LITTLE_ENDIAN);
+			return true;
+		}
+		return false;
+	}
+
 	public static long address(java.nio.ByteBuffer buffer) {
 		Object o = buffer;
 		if (o instanceof TByteBufferNative) {
