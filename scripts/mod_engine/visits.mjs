@@ -2,7 +2,7 @@ import {placementProbe,sampleTerrain,travelTarget} from "./travel.mjs";
 import {FeatureFailure} from "./feature_checks.mjs";
 import {captureSurface} from "./surface_frame.mjs";
 import {surveyWorld,locateResult} from "./world_evidence.mjs";
-import {BlockMismatch,clientBlocks,compareTemplates,sampleOverlaps} from "./template_evidence.mjs";
+import {BlockMismatch,clientBlocks,compareTemplates,matchedBlocks,sampleOverlaps} from "./template_evidence.mjs";
 
 export function parseVisits(value) {
     if (!value) return [];
@@ -175,14 +175,41 @@ export async function caveOverview(driver,comparisons) {
     return {...view,confirmed:true};
 }
 
-async function pieceView(driver,visit) {
-    const matches = visit.comparisons.flatMap(c=>c.confirmed);
+// Keep the original focus and server checks. Only consider additional
+// viewpoints in the same proven template piece, from its original client
+// sample. Select once from geometry, before taking any detail image.
+export function detailSources(comparisons) {
+    const checked=comparisons.filter(c=>c.sufficient && c.serverCheck && c.confirmed?.length);
+    const primary=checked.flatMap(c=>c.confirmed);
+    const keys=new Set(primary.map(s=>s.at.join(",")));
+    const extra=[];
+    for (const c of checked) for (const s of matchedBlocks(c.samples,c.observed)) {
+        const key=s.at.join(",");
+        if (keys.has(key) || /^minecraft:(?:air|void_air|cave_air)$/.test(s.id)) continue;
+        keys.add(key);
+        extra.push({at:s.at,id:s.id,additional:true});
+    }
+    // Bound the number of extra columns. Prefer upper surfaces to floors
+    // behind nearby walls. Keep the sampled order for ties.
+    return primary.concat(extra.sort((a,b)=>b.at[1]-a.at[1]).slice(0,24));
+}
+
+export async function pieceView(driver,visit) {
+    const matches=detailSources(visit.comparisons);
     if (!matches.length) return;
-    const above = matches.flatMap(({at:[x,y,z]})=>
-        Array.from({length:8},(_,i)=>({at:[x,y+i+1,z]})));
-    const blocks = await driver.ev(`(${clientBlocks})(${JSON.stringify(above)})`);
+    const above=matches.flatMap(({at:[x,y,z]})=>
+        Array.from({length:9},(_,i)=>({at:[x,y+i,z]})));
+    const blocks=await driver.ev(`(${clientBlocks})(${JSON.stringify(above)})`);
     if (blocks.length!==above.length) throw Error("Incomplete vertical detail survey");
-    const views=matches.map((s,i)=>clearView([s],[blocks.slice(i*8,i*8+8)])).filter(Boolean);
+    const views=[];
+    for (const [i,sample] of matches.entries()) {
+        if (blocks[i*9]!==sample.id) {
+            if (sample.additional) continue;
+            throw Error("Confirmed detail block changed on client");
+        }
+        const v=clearView([sample],[blocks.slice(i*9+1,(i+1)*9)]);
+        if (v) views.push(sample.additional ? {...v,additional:true} : v);
+    }
     if (!views.length) return;
     const options=detailCandidates(views);
     const ring=options.flatMap(view=>[...(view.tests||[]),...detailRing(view)]);
@@ -419,6 +446,20 @@ async function openCamera(driver,focus,height,visit) {
     return pos;
 }
 
+export async function confirmDetail(driver,view,underground) {
+    if (view.offset || underground || view.additional) {
+        const condition="block "+view.at.join(" ")+" "+view.id;
+        if (!await driver.ask(condition)) throw Error("Server detail block changed");
+        view.serverBlock=condition;
+    }
+    if (view.additional) {
+        const current=await driver.ev(`(${clientBlocks})(${JSON.stringify([{at:view.at}])})`);
+        if (current?.length!==1 || current[0]!==view.id) throw Error("Client detail block changed");
+        await driver.waitEv(`(${placementProbe})(${view.at.join(",")}).layers`,30000,"detail section");
+        view.layers=true;
+    }
+}
+
 async function closeView(driver,visit,label,surface) {
     const view = visit.interior || await pieceView(driver,visit);
     if (!view) return;
@@ -433,8 +474,7 @@ async function closeView(driver,visit,label,surface) {
         await driver.waitEv(`(${placementProbe})(${view.at.join(",")}).layers`,30000,"underground detail section");
         view.layers=true;
     }
-    if ((view.offset || visit.underground) && !await driver.ask("block "+view.at.join(" ")+" "+view.id))
-        throw Error("Server detail block changed");
+    await confirmDetail(driver,view,visit.underground);
     await driver.sleep(2200);
     if (surface) await captureSurface(driver,label,visit.detailFrames={});
     else await driver.shot(label);

@@ -1596,6 +1596,12 @@ The 19 town recipes contain 96 ingredients. The former successful path had 95 se
 
 The driver now sends setup commands with the ingredient predicates. The ninth ingredient pushes the output count into its own request. Each move after the first waits for the preceding inventory state and pointer release together. The packet retains actual cursor, grid and source stack values at every step for independent reconstruction. Script tests reject dropped or reordered steps, missed clicks and inventory drift. Field timing and gameplay still require the new driver on a real pack.
 
+## Selecting close views in narrow rooms
+
+The fortified village in `local-273-skyline` had a wall at the camera edge. Its connected uniform area exceeded the rejection limit, so the detail observation failed. The revised driver surveys more open columns from the same checked template pieces before taking the first close-up. It retains the original focus, coverage requirements, image thresholds and deadlines. Every additional selected block requires independent server, client and renderer checks. There is no second choice after a rejected image.
+
+Across 33 previous close-ups the new candidate list retained all 234 originally confirmed columns, including every previously selected subject, with 602 more client matches available for checks. This is a candidate comparison only. No historical verdict changed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

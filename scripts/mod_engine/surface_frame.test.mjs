@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface,skyRegions,measuredSurface} from "./surface_frame.mjs";
-import {edgeRotation,inspectEdge,cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
+import {detailSources,pieceView,confirmDetail,edgeRotation,inspectEdge,cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
     selectDetails,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
 
 const w=256,h=128;
@@ -234,6 +234,39 @@ test("surveyed slopes and flat terrain use a fixed downward view before capture"
     assert.equal(cameraReadings(views,blocked).find(c=>c.clear).pitch,76);
     blocked[12]=null;
     assert.equal(cameraReadings(views,blocked).find(c=>c.clear).pitch,90);
+});
+
+test("a wall can change the close-up target only within an independently checked structure piece",async()=>{
+    const first={at:[-280,65,343],id:"minecraft:spruce_planks"};
+    const roof={at:[-283,76,344],id:"minecraft:brick_stairs"};
+    const unrelated={at:[5,150,-8],id:"minecraft:gravel"};
+    const samples=[first,roof,unrelated],observed=[first.id,roof.id,"minecraft:stone"];
+    const c={samples,observed,sufficient:true,confirmed:[first],serverCheck:{conditions:["block -280 65 343 "+first.id]}};
+    const comparisons=[c,{...c,serverCheck:null},{...c,sufficient:false},{...c,confirmed:[]}];
+    const sources=detailSources(comparisons);
+    assert.deepEqual(sources,[first,{...roof,additional:true}]);
+    assert.deepEqual(detailSources([{...c,observed:[first.id,null,null]}]),[first]);
+    assert.deepEqual(detailSources([{...c,serverCheck:null}]),[]);
+    const many=Array.from({length:40},(_,i)=>({id:"minecraft:glass",at:[9,i,9]}));
+    assert.equal(detailSources([{...c,samples:many,observed:many.map(v=>v.id)}]).length,25);
+    const air="minecraft:air";
+    const column=[first.id,...Array(4).fill(air),...Array(4).fill("minecraft:stone"),roof.id,...Array(8).fill(air)];
+    const visit={comparisons};
+    const calls=[column,[...Array(24+4*(4+24)).fill("minecraft:glass"),...Array(24+4*(8+24)).fill(air)]];
+    const result=await pieceView({ev:async()=>calls.shift()},visit);
+    assert.ok(result.additional);
+    assert.deepEqual(result.at,roof.at);
+    assert.equal(result.air,24);
+    assert.equal(c.confirmed.length,1);
+    await assert.rejects(pieceView({ev:async()=>column.with(0,air)},visit),/changed on client/);
+    const check={ev:async()=>[roof.id],ask:async condition=>condition==="block -283 76 344 "+roof.id,
+        waitEv:async expr=>assert.match(expr,/\.layers$/)};
+    await assert.rejects(confirmDetail({...check,ask:async()=>false},result),/Server detail/);
+    await assert.rejects(confirmDetail({...check,ev:async()=>[air]},result),/Client detail/);
+    await assert.rejects(confirmDetail({...check,waitEv:async()=>{throw Error("no mesh");}},result),/no mesh/);
+    await confirmDetail(check,result);
+    assert.equal(result.serverBlock,"block -283 76 344 "+roof.id);
+    assert.ok(result.layers);
 });
 
 test("a close-up can step sideways only when the entire second column is clear",()=>{
