@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
-import {checkFeatures,FeatureFailure,executeCondition,ServerReplyError,queryGroup} from "./feature_checks.mjs";
+import {checkFeatures,FeatureFailure,executeCondition,ServerReplyError,queryGroup,querySeries} from "./feature_checks.mjs";
 
 test("a batch can read bounded selectors but cannot append another command",async()=>{
     for (const phase of orbPhases) {
@@ -45,6 +45,24 @@ test("pipelined server checks require a fresh reply for each command",async()=>{
     await assert.rejects(request([pass,pass,pass]),/Extra/);
     for(const invalid of [[],["/give @s test:id"],Array(10).fill(conditions[0])])
         await assert.rejects(queryGroup({},invalid,50),/Invalid/);
+});
+
+test("a series validates all reads up front and stops on a failed burst",async()=>{
+    const checks=Array(12).fill("block 1 0 1 minecraft:chest");
+    let sends=0;
+    const log=[];
+    const driver={log,send:async commands=>{
+        sends++;
+        assert.equal(commands.length,9);
+        log.push(...commands.map(()=>"[CHAT] Test passed"),"[CHAT] Test failed");
+    },waitLog:async (re,ms,condition,index)=>index};
+    for (const invalid of [[],[...checks,"/give @s sample:id"],Array(19).fill(checks[0])])
+        await assert.rejects(querySeries(driver,invalid,5000),/Invalid/);
+    assert.equal(sends,0);
+    await assert.rejects(querySeries(driver,checks,0),/deadline/);
+    assert.equal(sends,0);
+    await assert.rejects(querySeries(driver,checks,5000),/Extra server/);
+    assert.equal(sends,1);
 });
 
 test("a syntax error cannot borrow a later condition result or spend the world timeout",async()=>{

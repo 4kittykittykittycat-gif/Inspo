@@ -45,6 +45,34 @@ test("the browser probes read the game's camera, gamma, controls and screen",()=
     assert.equal(physicalKey(bindings(runtime),zoom.binding),"Z");
 });
 
+test("wait for the configured zoom endpoint on both trials, then verify it again",async()=>{
+    for (const [factor,midpoint] of [[4,18.049291610717773],[3,24.177568435668945]]) {
+        const camera={getFov:70};
+        const runtime={invokeStatic:()=>({gameRenderer:{mainCamera:camera}}),getField:(o,c,k)=>o[k],invokeVirtual:(o,k)=>o[k]};
+        const context={__minecraftEngineSite:{engine:{runtime}}};
+        async function trial(after) {
+            const row={letter:"Z"};
+            await runInput({inWorld:"playing",ev:async expr=>expr==="playing" || runInNewContext(expr,context),
+                chord:async (_,held)=>{try {await held();} finally {camera.getFov=70;}},
+                waitEv:async expr=>{
+                    if (camera.getFov===70 && row.active===undefined) {
+                        camera.getFov=midpoint;
+                        assert.equal(runInNewContext(expr,context),false);
+                        camera.getFov=70/factor;
+                    }
+                    assert.equal(runInNewContext(expr,context),true);
+                },
+                sleep:async()=>{if (camera.getFov!==70) camera.getFov=after;},
+                shot:async()=>{}},zoom,row,1,factor);
+            return row;
+        }
+        const row=await trial(70/factor);
+        assert.equal(row.active,70/factor);
+        assert.equal(row.restored,70);
+        await assert.rejects(trial(midpoint),/Unstable zoom active/);
+    }
+});
+
 test("a held change must still be visible after easing and revert on release",async()=>{
     const run=async measured=>{
         const results=[],row={letter:"Z"};

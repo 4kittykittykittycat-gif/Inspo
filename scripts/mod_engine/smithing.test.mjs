@@ -2,11 +2,30 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readSmithing,smithView,smithState,smithSteps,smithQueries,smithingEvidence} from "./smithing.mjs";
+import {querySeries} from "./feature_checks.mjs";
 import {inspectActions} from "./action_evidence.mjs";
 
 const spec=readSmithing(JSON.parse(readFileSync(new URL("./cases/glow.json",import.meta.url))));
 const base={id:spec.base,count:1},ink={id:spec.addition,count:1},lit={...base,flag:true};
 const reply=n=>"[CHAT] Test "+(n===true?"passed":n?"passed. Count: "+n:"failed");
+
+test("run every smithing check through the browser query path, including the saved flag",async()=>{
+    const netherite={base:"a:chest",addition:"a:ingot",template:"a:pattern",output:"a:upgraded",slot:"chest"};
+    for (const trial of [spec,netherite]) for (const stage of ["initial","crafted","equipped","restored","removed"]) {
+        const {checks,counts}=smithQueries(trial,[8,220,-9],stage);
+        const sent=[],log=[];
+        const results=await querySeries({log,send:async commands=>{
+            assert.ok(commands.length<=9);
+            const start=log.length;
+            sent.push(...commands);
+            log.push(...counts.slice(start,start+commands.length).map(reply));
+        },waitLog:async (pattern,left,condition,index)=>index},checks,30000);
+        assert.ok(checks.length>9);
+        assert.deepEqual(sent,checks.map(c=>"/execute if "+c));
+        assert.deepEqual(results,counts.map(reply));
+    }
+    assert.throws(()=>readSmithing({...spec,flag:"example:"+"a".repeat(220)}),/Invalid server query/);
+});
 
 test("require a distinct output or a precise flag, and safe item predicates",()=>{
     const {flag,...unchanged}=spec;

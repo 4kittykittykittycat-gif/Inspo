@@ -36,8 +36,8 @@ export function trackReplies(log,waitLog) {
 
 // Keep every ordinary /execute if reply. A burst is valid only for
 // independent reads with no other commands or game input in flight.
-export async function queryGroup({send,log,waitLog},conditions,timeout) {
-    if (!Array.isArray(conditions) || !conditions.length || conditions.length>9 ||
+export function validateQueries(conditions,limit=18) {
+    if (!Array.isArray(conditions) || !conditions.length || conditions.length>limit ||
             !conditions.every(c=>typeof c==="string" && c.length<=244 && (
                 /^(block|items entity @s) [^\r\n]+$/.test(c) ||
                 /^data entity [a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12} \{ShowArms:[01]b\}$/.test(c) ||
@@ -47,6 +47,25 @@ export async function queryGroup({send,log,waitLog},conditions,timeout) {
                 /^entity @e\[tag=[a-z0-9_]+,nbt=\{last_hurt_by_(?:player|mob):\[I;-?\d+(?:,-?\d+){3}\]\}\]$/.test(c) ||
                 /^entity @[es]\[[\w.+,:={}"-]+\]$/.test(c))))
         throw Error("Invalid server query group");
+}
+
+// A single observation can need more than one burst. Validate every query
+// before sending the first one and share a single deadline across bursts.
+export async function querySeries(driver,conditions,timeout) {
+    if (conditions?.length<=9) return queryGroup(driver,conditions,timeout);
+    validateQueries(conditions);
+    const deadline=Date.now()+timeout;
+    const lines=[];
+    for (let i=0;i<conditions.length;i+=9) {
+        const remaining=deadline-Date.now();
+        if (remaining<=0) throw new ServerReplyError("Server query series deadline expired");
+        lines.push(...await queryGroup(driver,conditions.slice(i,i+9),remaining));
+    }
+    return lines;
+}
+
+export async function queryGroup({send,log,waitLog},conditions,timeout) {
+    validateQueries(conditions,9);
     const until=Date.now()+timeout;
     let mark=log.length;
     const lines=[];

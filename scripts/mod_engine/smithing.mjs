@@ -1,6 +1,7 @@
 // Use the real smithing result slot. The item ID may stay the same, so
 // check the selected custom data flag on the client and server separately.
 import {isDeepStrictEqual as same} from "node:util";
+import {validateQueries} from "./feature_checks.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {playerView} from "./handling.mjs";
 import {preparePlatform} from "./menus.mjs";
@@ -18,6 +19,8 @@ export function readSmithing(spec) {
         new Set(inputs).size!==inputs.length || output===addition || output===template ||
         (flag!==undefined && !id(flag)) || (base===output && !flag))
         throw Error("Expected distinct smithing inputs and a verifiable equipment change");
+    // Include long negative coordinates before spending a world launch.
+    for (const stage of stages) validateQueries(smithQueries(spec,[-29999984,-64,-29999984],stage).checks);
     return spec;
 }
 

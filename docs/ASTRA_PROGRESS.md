@@ -1827,6 +1827,12 @@ The sender records each mod startup phase completion. WebWorkerBoot validates it
 
 Compared with beta 31 the translator, bridge and modded Wasm together grew by 3,033 bytes at gzip level 6 (+4,965, −1,742, −190). The engine class pack is unchanged. All staged files together grew by 14,067 bytes uncompressed. No engine timing claim follows from the image checks.
 
+## Timing and grouped server queries
+
+Local 293 settings ran the Java WebP reader in the browser. The images appeared and changed in the preview. The menu saved and reopened the slider at 3×, but the 650 ms camera samples were 18.049° and 24.178° at a 70° baseline. They failed both the 4× and 3× comparisons. When a factor is known, the key trial now waits for that angle within the original deadline before the delayed second check. Both readings must agree to within 0.05°. No credit for the earlier run.
+
+Smithing needed ten checks in a single stage. Local 293 stopped at the nine-command limit. Dry runs now validate the actual smithing queries. Longer sets are split into bursts of at most nine under one deadline, retaining every reply in order. Tests cover all five stages of the glow recipe and a three-input upgrade, including duplicate replies and invalid late commands. Two missing gateway vertex shader variants still block a clean run. Local 293 meadow also failed during camera tracking on rejoin. The server was still ticking when the browser evaluation timed out.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -67,28 +67,33 @@ export function measureView(kind,r=globalThis.__minecraftEngineSite.engine.runti
     return screen ? r._getClassName(screen).split("/").pop() : null;
 }
 
-export function viewTransition(spec,before,now,active) {
+export function viewTransition(spec,before,now,active,factor) {
     if (spec.kind==="screen")
         return before===null && (active ? now===spec.screen : now===null);
     if (!Number.isFinite(before) || !Number.isFinite(now)) return false;
-    if (spec.kind==="zoom")
-        return before>=30 && before<=120 && now>0 && (active ? now<=before*.75 : Math.abs(now-before)<.05);
+    if (spec.kind==="zoom") {
+        if (before<30 || before>120 || now<=0) return false;
+        if (!active) return Math.abs(now-before)<.05;
+        // A configuration test knows both endpoints. A frame partway
+        // through a transition can already meet the generic zoom test.
+        return now<=before*.75 && (factor===undefined || Math.abs(before/factor-now)<.05);
+    }
     return spec.kind==="gamma" && before>=0 && (active ? now>=before+1 : Math.abs(now-before)<1e-6);
 }
 
-export async function runInput(driver,spec,row,index) {
+export async function runInput(driver,spec,row,index,factor) {
     const {ev,key,chord,waitEv,shot,sleep,inWorld}=driver;
     const expr="("+measureView+")("+JSON.stringify(spec.kind)+")";
     const name="input-"+index;
     const press=()=>key(row.letter.toLowerCase(),"Key"+row.letter,row.letter.charCodeAt(0));
     const observed=async active=>{
         const stage=active?"active":"restored";
-        await waitEv("("+viewTransition+")("+JSON.stringify(spec)+","+JSON.stringify(row.before)+","+expr+","+active+")",
+        await waitEv("("+viewTransition+")("+JSON.stringify(spec)+","+JSON.stringify(row.before)+","+expr+","+active+","+JSON.stringify(factor)+")",
             16000,spec.binding+" "+stage);
         // Check again after easing, a transient animation is not enough.
         await sleep(650);
         const value=row[stage]=await ev(expr);
-        if (!viewTransition(spec,row.before,value,active)) throw Error("Unstable "+spec.kind+" "+stage);
+        if (!viewTransition(spec,row.before,value,active,factor)) throw Error("Unstable "+spec.kind+" "+stage);
         if (!(active && spec.kind==="screen") && !await ev(inWorld)) throw Error("Lost world during "+name);
         await shot(name+"-"+stage);
     };
@@ -141,11 +146,11 @@ export async function checkInputs(driver,cases,record) {
         row.letter=physicalKey(mappings,spec.binding);
         const prior=record.trials[i-1];
         if (spec.settings && prior?.kind!=="zoom") throw Error("Settings need a preceding zoom measurement");
-        await runInput(driver,spec,row,i+1);
+        await runInput(driver,spec,row,i+1,cases[i+1]?.settings?.initial);
         if (spec.settings) {
             if (physicalKey(mappings,prior.binding)!==prior.letter) throw Error("Zoom binding changed");
             const retest=row.configuration.retest={letter:prior.letter};
-            await runInput(driver,cases[i-1],retest,(i+1)+"-configured");
+            await runInput(driver,cases[i-1],retest,(i+1)+"-configured",row.configuration.reopened.pending);
             if (!settingEvidence(spec.settings,row.configuration,prior))
                 throw Error("Saved option did not match the measured view");
         }
