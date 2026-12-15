@@ -19,7 +19,7 @@ export function readEntities(data) {
 
 // This observation runs in Chromium. Use the live render list and registry,
 // without spawning, ticking or moving any entity in the runtime.
-export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false) {
+export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false) {
     const mc="net/minecraft/client/Minecraft", entity="net/minecraft/world/entity/";
     const render="net/minecraft/client/renderer/entity/";
     const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
@@ -33,8 +33,9 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
         const mob=it(iterator,"next","()Ljava/lang/Object;");
         if (!r.isInstanceOf(mob,entity+"LivingEntity")) continue;
         const pos=["getX","getY","getZ"].map(n=>call(mob,n,"()D"));
-        // Only the interior of the pen belongs to this observation.
-        if (!pos.every((x,i)=>Math.abs(x-center[i])<2.5)) continue;
+        // Pens have four clear blocks above the floor. A flying mob's
+        // feet can be more than 2.5 blocks above the reference point.
+        if (!pos.every((x,i)=>pen && i===1 ? x>=center[1]-1 && x<center[1]+3 : Math.abs(x-center[i])<2.5)) continue;
         const type=call(mob,"getType","()L"+entity+"EntityType;");
         const key=r.invokeStatic(entity+"EntityType","getKey","(L"+entity+"EntityType;)Lnet/minecraft/resources/Identifier;",[type]);
         if (String(call(key,"toString","()Ljava/lang/String;"))!==id) continue;
@@ -155,7 +156,7 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
     const positions=penPositions(report.platform);
     const mesh=block=>waitEv(`((hit)=>hit.layers && hit)((${placementProbe})(${block.join(",")}))`,
         worldMs,"render section of pen floor");
-    const snapshot=({type,center})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+")";
+    const snapshot=({type,center})=>"("+entityProbe+")("+JSON.stringify(type)+","+JSON.stringify(center)+",undefined,false,true)";
     const equip=async (id,components="")=>{
         await selectInput(driver,id,components);
         const quantity=()=>count("entity @s container.* "+id);
@@ -198,7 +199,7 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         const label="Visitor"+index;
         const entry={type,egg,center,player,label};
         report.animals.push(entry);
-        const region="type="+type+",x="+center[0]+",y="+center[1]+",z="+center[2]+",distance=..4";
+        const region=`type=${type},x=${x-2},y=${y},z=${z-1},dx=4,dy=3,dz=4`;
         const block=[x,y-1,z+1];
         await chat(`/fill ${x-3} ${y-1} ${z-2} ${x+3} ${y+4} ${z+4} minecraft:glass hollow`);
         await chat(`/fill ${x-2} ${y-1} ${z-1} ${x+2} ${y-1} ${z+3} minecraft:smooth_stone`);

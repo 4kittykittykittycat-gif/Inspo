@@ -125,6 +125,14 @@ test("the client probe distinguishes other mobs, empty pens, crosshair hits and 
     assert.equal(read().targeted,false);
     entries.push(mob);
     assert.throws(read,/Ambiguous spawn/);
+    const pen=()=>probe(animal.id,[1.5,221,1.5],r,false,true);
+    entries=[{...mob,getY:223.5,getX:3.7,getZ:-.75}];
+    assert.equal(read(),null);
+    validateAnimal(pen(),animal,animal.name);
+    for (const pos of [{getY:224},{getY:219.99},{getX:4},{getZ:-1}]) {
+        entries=[{...mob,...pos}];
+        assert.equal(pen(),null);
+    }
 });
 
 test("pen checks wait for active chunks and retain evidence of a lost animal",async()=>{

@@ -1,0 +1,22 @@
+[
+  {
+    "at": [
+      137,
+      -1,
+      151
+    ],
+    "block": "minecraft:crafter",
+    "slots": [
+      {
+        "slot": 0,
+        "item": "minecraft:iron_chain",
+        "count": 2
+      },
+      {
+        "slot": 2,
+        "item": "minecraft:iron_chain",
+        "count": 2
+      }
+    ]
+  }
+]

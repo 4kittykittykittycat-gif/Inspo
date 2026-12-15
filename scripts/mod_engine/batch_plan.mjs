@@ -9,7 +9,7 @@ const switches = new Set(("play storage wheel profile-startup profile-join profi
     "profile-server-play event-listeners check-factories superflat experimental-world canopy display wait-ticking").split(" "));
 const values = new Set("visit place-template dismiss-screen profile-us item face-storage".split(" "));
 const files = new Set(("world-probe migrations templates template-jar generated-blocks recipes uses pairs signals handling "+
-    "crops entities armor stations market landscape route scenario menus terminal").split(" "));
+    "crops entities armor tools stations market landscape route scenario menus terminal").split(" "));
 const actions = new Set(("play storage migrations visit place-template generated-blocks recipes uses pairs signals handling "+
     "crops entities armor display stations market landscape route scenario menus face-storage terminal canopy").split(" "));
 const safe = s=>typeof s==="string" && /^[a-z0-9][a-z0-9._-]{0,72}$/.test(s);

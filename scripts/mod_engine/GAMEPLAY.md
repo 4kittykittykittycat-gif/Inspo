@@ -55,6 +55,44 @@ node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix tr
 
 In each `build/pack-PREFIX-NAME` directory inspect `observations.json`, the original log, screenshots and method samples. `review` means the pack awaits human review. Even a clean run earns zero automatic credit. The draft `review-input.json` records hashes and leaves target decisions empty. Complete it per feature using the review rules below, retain the raw evidence locally, and validate with `campaign.mjs --verify-evidence`. Never promote a dependency just because its consumer worked.
 
+### Prepare the travel pack inputs
+
+With the locked corpus and observer in place, generate the reference samples for all five packs in `cases/travel.json`. Use the same local client and game libraries as the staged site. The Java reader runs the official data fixer separately from Webcraft.
+
+```sh
+plan=scripts/mod_engine/cases/travel.json
+python3 scripts/mod_engine/probe/template_cases.py --jar "$MC_JAR" --libraries "$GAME_LIBS" \
+  --plan "$plan" --upgrade-blocks
+node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix visits-01 \
+  --plan "$plan" --plan-only
+node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix visits-01 \
+  --plan "$plan" --jobs 2
+```
+
+`--plan-only` runs the driver's real parsers and cross-checks the source archives in a temporary directory. It starts no browser and writes no gameplay evidence. The template reader records the game, library, JDK, extractor, archive and index fingerprints in `build/*.sources.json`. Matching files allow reuse of the same reference data. Use a new output filename in a copy of the plan if an input changes. Keep these generated files local.
+
+The terrain and overworld inputs include fixed block positions for seed 8675309. Verify the loaded structure, transformed samples, block entity contents, visuals and logs for each claim. Check both components and the destination of a compass search. A valid plan does not imply a successful interaction.
+
+## Compare crafted area tools with ordinary mining
+
+Generate the two recipe cases directly from the locked inputs, then run the tool actions in a fresh survival world. Use a unique label and point `$url` at the matched stage.
+
+```sh
+python3 scripts/mod_engine/probe/recipe_cases.py \
+  --case just-hammers justhammers:diamond_hammer craft \
+  --case building-wands wands:diamond_wand craft --out build/hammerwand.json
+node scripts/mod_engine/live_check.mjs --url "$url" --settle 5 \
+  --out build/pack-tools-01 --build tools-01 --name tools \
+  --slugs just-hammers,building-wands,fabric-api,cloth-config \
+  --registry-check --frame-capture --canvas-capture --world-probe build/world-probe-1.8.jar \
+  --superflat --item minecraft:stick --profile-interactions --profile-server-play --profile-us 4000 \
+  --recipes build/hammerwand.json --tools scripts/mod_engine/cases/tools.json
+```
+
+The player crafts both items, retrieves the actual outputs through inventory clicks and targets the center of a 3×3 wall. Only one block should break with an ordinary diamond pickaxe. The hammer must remove the entire wall with one sustained input. The wand test requires three mode changes, confirmed in both the client stack and the server's custom data. One right click must extend all nine oak planks into empty space, leave the original wall intact and reduce stock from 12 to 3.
+
+Each plane uses nine independent client readings and nine ordered server conditions. The server conditions can travel in the same browser call. A missing or extra reply invalidates that group. A deadline remains a failure even when a later diagnostic reads the expected state. Review all before and after frames and the full log for the action being claimed.
+
 ## Feature checks
 
 Use `--migrations FILE` after installing a mod with saved-data upgrades. The driver tests the installed client fixer after world entry. Each row supplies an input ID, an exact expected ID and source and target data versions. Include a control before the version boundary. The item path uses a fresh NBT stack. The structure path uses a single-state palette through the native updater. Neither edits the world. Keep the actual in-world feature checks for each mod.

@@ -41,6 +41,20 @@ export function freezeDriver(destination,verify=false) {
     return stable([...copied].sort());
 }
 
+// Use the actual driver parsers, including cross-option rules and source
+// archive checks. Keep prepared JARs out of the final run directory.
+export function validateInputs(job) {
+    const temp=mkdtempSync("build/validate-");
+    try {
+        const raw=execFileSync(process.execPath,[root+"/live_check.mjs","--validate-inputs","--out",temp,...job.args],
+            {encoding:"utf8",stdio:["ignore","pipe","pipe"],maxBuffer:4*1024*1024});
+        const result=JSON.parse(raw);
+        if (result.name!==job.name || !isDeepStrictEqual(result.archives,job.archives) ||
+                !isDeepStrictEqual(result.probe,job.probe))
+            throw Error("Driver inputs differ for "+job.name);
+    } finally { rmSync(temp,{recursive:true,force:true}); }
+}
+
 export async function checkServer(url,site,hashes) {
     const origin=new URL(url);
     if (origin.protocol!=="http:" || !["127.0.0.1","localhost","[::1]"].includes(origin.hostname) ||
@@ -157,7 +171,10 @@ async function main() {
     const unique=new Set(packs.flatMap(p=>p.slugs));
     console.log(packs.length,"packs,",unique.size,"targets,",jobs,"slots, site",site.sha256);
     if (args["plan-only"]) {
-        for (const job of packs) console.log(job.name,job.slugs.length,job.build);
+        for (const job of packs) {
+            validateInputs(job);
+            console.log(job.name,job.slugs.length,job.build,"inputs checked");
+        }
         return;
     }
     const directory=mkdtempSync("build/pack-driver-");

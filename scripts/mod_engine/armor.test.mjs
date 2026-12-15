@@ -1,7 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {armorValue,confirmArmor,equipmentPlan,inputSlot,readArmor,waitArmorClick,wearing} from "./armor.mjs";
+import {inputSlot,waitSlotClick} from "./inventory_moves.mjs";
+import {armorValue,confirmArmor,equipmentPlan,readArmor,wearing} from "./armor.mjs";
 
 const item="example:cap";
 const head={slot:"head",item};
@@ -56,11 +57,11 @@ test("check the cursor and both ends of an equipment transfer",async()=>{
     const worn={carried:null,slots:[{...from,stack:null},{...dest,stack:from.stack}]};
     const steps=[menu(),cursor,cursor,worn];
     for (const pickup of [true,false])
-        await waitArmorClick(async()=>steps.shift(),async()=>{},from,dest,pickup);
+        await waitSlotClick(async()=>steps.shift(),async()=>{},from,dest,pickup);
     assert.equal(steps.length,0);
     for (const wrong of [{...cursor,slots:[dest]},{...cursor,carried:{id:"example:other",count:1}},
             {...worn,slots:[worn.slots[0],{...dest,stack:{id:item,count:2}}]}])
-        await assert.rejects(waitArmorClick(async()=>wrong,async()=>{},from,dest,true),/slots changed|Unexpected stack/);
+        await assert.rejects(waitSlotClick(async()=>wrong,async()=>{},from,dest,true),/slots changed|Unexpected stack/);
 });
 
 test("the browser reads the player's actual armor value",()=>{

@@ -94,13 +94,20 @@ export async function craftRecipes(driver,recipes,observations) {
             await chat("/item replace entity @s hotbar.8 with minecraft:air");
             if (eat || place) await chat("/item replace entity @s hotbar.5 with minecraft:air");
         }
+        const commands=[],conditions=[];
         for (const [i,id] of grid.entries()) {
             if (!id) continue;
             const slot = table ? "inventory."+i : "hotbar."+(i+1);
-            await chat("/item replace entity @s " + slot + " with " + id);
-            if (!await ask("items entity @s " + slot + " " + id))
-                throw Error("Missing server ingredient " + id);
+            commands.push("/item replace entity @s " + slot + " with " + id);
+            conditions.push("items entity @s " + slot + " " + id);
         }
+        await driver.sendCommands(commands);
+        const startQuery=Date.now();
+        const replies=await driver.query(conditions);
+        report.ingredientChecks={conditions,replies,ms:Date.now()-startQuery};
+        for (const [i,condition] of conditions.entries())
+            if (!/\[CHAT\] Test passed\. Count: 1$/.test(replies[i]))
+                throw Error("Expected one server ingredient for "+condition);
         report.before = await total();
         if (table) await openWorkbench(driver,station,report);
         else {

@@ -4,7 +4,7 @@ import {existsSync,mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,readd
 import {join} from "node:path";
 import {cachedHash,digest,resolvePack,schedule,selectPacks} from "./batch_plan.mjs";
 import {checkIdentity,makePacket} from "./collect_case.mjs";
-import {executePack,freezeDriver,resumePack,selectRun} from "./run_packs.mjs";
+import {executePack,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
 import {distribution} from "./evidence.mjs";
 
 const pack={name:"a",slugs:["one","two"],options:{display:true}};
@@ -42,6 +42,19 @@ test("pack planning validates every target and isolates driver arguments",()=>{
     assert.throws(()=>resolvePack({...pack,slugs:["unlocked"]},ctx));
     assert.throws(()=>resolvePack(pack,{...ctx,hash:()=>"corrupt"}));
     assert.throws(()=>resolvePack(pack,{...ctx,corpus:{targets:{}}}));
+});
+
+test("preflight runs real case parsers without starting Chrome or reserving output paths",t=>{
+    const dir=tmp(t),jar=join(dir,"fixture.jar"),caseFile=join(dir,"case.json"),out=join(dir,"run");
+    writeFileSync(jar,"fixture");
+    writeFileSync(caseFile,JSON.stringify([{grid:["a:b"],output:"a:c"}]));
+    const job={name:"first",archives:{"fixture.jar":digest("fixture")},args:["--name","first","--slugs",jar,
+        "--chrome","missing-browser","--out",out,"--recipes",caseFile]};
+    validateInputs(job);
+    assert.throws(()=>validateInputs({...job,archives:{}}),/Driver inputs differ/);
+    writeFileSync(caseFile,JSON.stringify([{grid:["a:b"],output:"a:b"}]));
+    assert.throws(()=>validateInputs(job),/Invalid crafting test/);
+    assert.equal(existsSync(out),false);
 });
 
 test("timings spread long jobs across shards and never remove unmeasured jobs",()=>{

@@ -17,7 +17,8 @@ import {readScenario,runScenario} from "./scenario.mjs";
 import {screenProbe,experimentalWorldButton,hoverSlot,pressButton} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
-import {checkFeatures,executeCondition} from "./feature_checks.mjs";
+import {checkFeatures,executeCondition,queryGroup} from "./feature_checks.mjs";
+import {readTools,useTools} from "./area_tools.mjs";
 import {readUses,useSequence} from "./uses.mjs";
 import {readCrops,growCrops} from "./crops.mjs";
 import {readEntities,animalCases} from "./animals.mjs";
@@ -98,6 +99,11 @@ const crops = cropsFile ? readCrops(JSON.parse(readFileSync(cropsFile,"utf8"))) 
 const entitiesFile = opt("entities", "");
 const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
 const armorFile = opt("armor","");
+const toolsFile = opt("tools","");
+if (args.includes("--tools") && !toolsFile) throw Error("--tools needs a case file");
+const toolCases = toolsFile ? readTools(JSON.parse(readFileSync(toolsFile,"utf8"))) : [];
+if (toolCases.some(c=>recipes.filter(r=>r.output===c.item && r.count===1 && !r.place && !r.eat).length!==1))
+    throw Error("--tools requires a matching single-output craft for each tool");
 const display = args.includes("--display");
 const armor = armorFile ? readArmor(JSON.parse(readFileSync(armorFile,"utf8"))) : [];
 const stationsFile = opt("stations","");
@@ -131,7 +137,7 @@ const waitTicking = args.includes("--wait-ticking");
 if (waitTicking && (!worldProbe || (!play && !entities.length)))
     throw Error("--wait-ticking needs --world-probe and either --play or --entities");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
-    armor.length || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
+    armor.length || toolCases.length || display || pairs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
     migrations || market || landscape || placedTemplate || faceBlock || terminal);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
@@ -197,6 +203,10 @@ if (worldProbe) {
 	probe = {file:basename(path),sha256:createHash("sha256").update(readFileSync(path)).digest("hex")};
 	jars.push(path);
 }
+if (args.includes("--validate-inputs")) {
+    writeFileSync(1,JSON.stringify({name:runName,archives:Object.fromEntries(archives),probe}));
+    process.exit(0);
+}
 const profile = mkdtempSync(join(scratch, "chrome-live-"));
 const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--headless=new",
 	"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--window-size=1024,900",
@@ -205,6 +215,7 @@ const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false,
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
     wheel:wheel || undefined,faceBlock:faceBlock || undefined,terminal,
+    tools:toolCases.length ? toolCases : undefined,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileInteractions:profileInteractions || undefined,
@@ -621,6 +632,8 @@ try {
 			const execute = (condition, timeout = worldTimeout) =>
 				executeCondition({chat,log,waitLog},condition,timeout);
 			const ask = async (condition, timeout) => (await execute(condition, timeout)).includes("Test passed");
+			const sendCommands = commands => ev(JSON.stringify(commands)+".forEach(c=>EaglerMods.sendChat(c))");
+			const query = conditions => queryGroup({send:sendCommands,log,waitLog},conditions,worldTimeout);
 			const count = async condition => {
 				const line = await execute("items " + condition);
 				if (line.includes("Test failed")) return 0;
@@ -636,12 +649,13 @@ try {
 				await waitLog(/ screen=TitleScreen overlay=- /,timeout,"reloaded title screen",mark);
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
-			const driver = {ev,chat,ask,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
+			const driver = {ev,chat,ask,query,sendCommands,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:worldTimeout,wheel:wheel ? scroll : null};
 			await checkFeatures(driver,steps,{
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
+				tools:toolCases.length && (()=>useTools(driver,toolCases,steps.recipes,steps.tools={})),
 				armor:armor.length && (()=>equipArmor(driver,armor,steps.recipes || [],steps.armor={})),
 				display:display && (()=>checkDisplay(driver,steps.display={})),
 				pairs:pairs.length && (()=>checkPairs(driver,pairs,steps.pairs=[])),

@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkFeatures,FeatureFailure,executeCondition,ServerReplyError} from "./feature_checks.mjs";
+import {checkFeatures,FeatureFailure,executeCondition,ServerReplyError,queryGroup} from "./feature_checks.mjs";
+
+test("pipelined server checks require a fresh reply for each command",async()=>{
+    const pass="[CHAT] Test passed. Count: 1",fail="[CHAT] Test failed";
+    const conditions=["block 0 1 2 minecraft:air","items entity @s hotbar.1 test:brick"];
+    const log=[pass,pass];
+    const request=async replies=>queryGroup({log,
+        send:async commands=>{
+            assert.deepEqual(commands,conditions.map(s=>"/execute if "+s));
+            log.push("unrelated",...replies);
+        },
+        waitLog:async(re,ms,condition,mark)=>{
+            assert.ok(ms>0 && ms<=5000);
+            const i=log.findIndex((v,i)=>i>=mark && re.test(v));
+            if (i<0) throw Error("missing "+condition);
+            return i;
+        }
+    },conditions,5000);
+    assert.deepEqual(await request([pass,"unrelated",fail]),[pass,fail]);
+    assert.deepEqual(await request([pass,pass]),[pass,pass]);
+    await assert.rejects(request([pass]),ServerReplyError);
+    await assert.rejects(request([pass,"[CHAT] That position is not loaded"]),ServerReplyError);
+    await assert.rejects(request([pass,pass,pass]),/Extra/);
+    for(const invalid of [[],["/give @s test:id"],Array(10).fill(conditions[0])])
+        await assert.rejects(queryGroup({},invalid,50),/Invalid/);
+});
 
 test("an unanswered command stops subsequent assertions that share its reply format",async()=>{
     const log=["[CHAT] Test passed"],commands=[];

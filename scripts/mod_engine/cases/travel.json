@@ -1,0 +1,125 @@
+{
+  "packs": [
+    {
+      "name": "exploration",
+      "slugs": [
+        "biomes-o-plenty",
+        "waystones",
+        "travelersbackpack",
+        "explorers-compass",
+        "natures-compass",
+        "jei",
+        "balm",
+        "glitchcore",
+        "terrablender",
+        "mezzconfig",
+        "forge-config-api-port",
+        "fabric-api"
+      ],
+      "options": {
+        "item": "minecraft:stick",
+        "world-probe": "build/world-probe-1.8.jar",
+        "profile-join": true,
+        "menus": "scripts/mod_engine/cases/exploration.json",
+        "route": "scripts/mod_engine/cases/route.json",
+        "visit": "biome=biomesoplenty:orchard,structure=minecraft:village_plains",
+        "templates": "build/vanilla-index.json",
+        "template-jar": "@client",
+        "profile-interactions": true
+      }
+    },
+    {
+      "name": "terrain",
+      "slugs": [
+        "terralith",
+        "towns-and-towers",
+        "dungeons-and-taverns",
+        "natures-compass",
+        "lithostitched"
+      ],
+      "options": {
+        "play": true,
+        "menus": "scripts/mod_engine/cases/highlands.json",
+        "world-probe": "build/world-probe-1.8.jar",
+        "templates": "build/terrain-index.json",
+        "visit": "biome=terralith:forested_highlands,structure=nova_structures:wild_ruin,structure=towns_and_towers:village_ocean,structure=towns_and_towers:village_forest",
+        "wait-ticking": true,
+        "place-template": "kaisyn:village/sparse_jungle_polynesian/houses/sparse_jungle_cartographer_and_library_1",
+        "generated-blocks": "scripts/mod_engine/cases/crafter.json"
+      }
+    },
+    {
+      "name": "overworld",
+      "slugs": [
+        "trek",
+        "explorify",
+        "structory-towers",
+        "structory",
+        "adorabuild-structures",
+        "explorations",
+        "tidal-towns",
+        "ati-structures-vanilla-edition",
+        "villages-and-pillages"
+      ],
+      "options": {
+        "world-probe": "build/world-probe-1.8.jar",
+        "item": "minecraft:stick",
+        "templates": "build/overworld-index.json",
+        "visit": "structure=#structory:all_structory_structures,structure=#structory_towers:any_tower,structure=explorations:campsite,structure=trek:overworld/medium/claw_pillager,structure=explorify:tavern,structure=#adorabuild_structures:any_structure,structure=ati_structures:villager_inn,structure=joshie:village_ocean,structure=#villagesandpillages:village_witch",
+        "generated-blocks": "scripts/mod_engine/cases/pots.json"
+      }
+    },
+    {
+      "name": "skyline",
+      "slugs": [
+        "repurposed-structures-fabric",
+        "moogs-voyager-structures",
+        "mss-moogs-soaring-structures",
+        "ct-overhaul-village",
+        "formations-overworld",
+        "better-archeology",
+        "fabric-api",
+        "moogs-structure-lib",
+        "lithostitched",
+        "formations",
+        "architectury-api",
+        "resourceful-config",
+        "midnightlib"
+      ],
+      "options": {
+        "item": "minecraft:stick",
+        "world-probe": "build/world-probe-1.8.jar",
+        "profile-join": true,
+        "profile-server": true,
+        "profile-startup": true,
+        "templates": "build/skyline-index.json",
+        "visit": "structure=#ctov:small_village,structure=#repurposed_structures:collections/outposts,structure=mvs:campsite,structure=mss:arena,structure=betterarcheology:archeologist_camp_grassy,structure=formationsoverworld:campsite",
+        "experimental-world": true,
+        "profile-us": 6500
+      }
+    },
+    {
+      "name": "realms",
+      "slugs": [
+        "incendium",
+        "formations-nether",
+        "mes-moogs-end-structures",
+        "nullscape",
+        "mns-moogs-nether-structures",
+        "moogs-structure-lib",
+        "formations",
+        "fabric-api"
+      ],
+      "options": {
+        "profile-us": 6500,
+        "item": "minecraft:stick",
+        "world-probe": "build/world-probe-1.8.jar",
+        "profile-join": true,
+        "profile-server": true,
+        "templates": "build/realms-index.json",
+        "visit": "dimension=minecraft:the_nether,biome=#incendium:all_incendium_biomes,structure=incendium:pipeline,structure=#moogs_structures:no_basalt,structure=formationsnether:blackstone_remnant,dimension=minecraft:the_end,structure=nullscape:crashed_ship,biome=#nullscape:all_nullscape_biomes,structure=#mes:on_mega_ship_maps",
+        "experimental-world": true
+      }
+    }
+  ]
+}

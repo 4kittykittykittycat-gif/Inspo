@@ -846,6 +846,12 @@ Staging accepts `build.py site --mod-engine DIR`. The packager checks the staged
 
 The shared files for this change are `build.py`, `scripts/make_offline.py`, `WebMods.java` and release metadata. When integrating NEON's offline cache work, preserve deferred plain compilation, select the engine after installing the worker runtime and keep the mod payloads independent of the plain module cache. The optional builder still uses an explicitly configured URL. Offline pages skip the implicit localhost probe.
 
+## Regenerating cases and checking tools
+
+The new travel plan exercises five groups, including the End and Nether visits. `probe/template_cases.py` generated 17,070 reference structures in five indexes from the locked archives and reference client. The first extraction took about 230 seconds while the engines were linking. Rechecking the inputs and cached files took 0.95 seconds. This comparison measures preparation on one host. Every browser run still generates a world and checks its own structure starts and actual block states.
+
+The driver's preflight parsed all five travel packs, all four content packs and the tool cases. In the driver, independent read-only block and ingredient conditions can share a browser call. Every condition needs an ordered server reply. Invalid counts, extra replies and timeouts fail the group. The survival tool cases check a one-block pickaxe control, a crafted hammer and a crafted wand with replicated mode changes. The checks are described in [GAMEPLAY.md](../scripts/mod_engine/GAMEPLAY.md#compare-crafted-area-tools-with-ordinary-mining). There is no new gameplay credit from preflight or unit tests.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -101,6 +101,11 @@ test("conflicting previews are never taken or credited, and later recipes still 
     }
     const counts = [0,0,0,1];
     const driver = {ev:async()=>snapshots.shift(), chat:async()=>{}, ask:async()=>true,
+        sendCommands:async commands=>assert.deepEqual(commands,["/item replace entity @s hotbar.1 with test:brick"]),
+        query:async conditions=>{
+            assert.deepEqual(conditions,["items entity @s hotbar.1 test:brick"]);
+            return ["[CHAT] Test passed. Count: 1"];
+        },
         count:async()=>counts.shift(),key:async k=>keys.push(k), click:async(...p)=>clicks.push(p),
         move:async()=>{},shot:async()=>{},waitEv:async()=>true,sleep:async()=>t.mock.timers.tick(16000)};
     await assert.rejects(craftRecipes(driver,inputs,observations),/test:slab, got 1 other:slab/);
