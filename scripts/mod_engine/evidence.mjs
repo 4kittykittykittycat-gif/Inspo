@@ -1,5 +1,6 @@
+import {logEvidence} from "./loader_evidence.mjs";
 import {createHash} from "node:crypto";
-import {closeSync,lstatSync,openSync,readdirSync,readFileSync,readSync} from "node:fs";
+import {closeSync,existsSync,lstatSync,openSync,readdirSync,readFileSync,readSync} from "node:fs";
 import {join,relative,sep} from "node:path";
 import {isDeepStrictEqual} from "node:util";
 
@@ -100,4 +101,19 @@ export function auditFiles(review,sites=new Map(),counted) {
         } else if (trace && !stream) reports.set(path,data);
     }
     return reports;
+}
+
+// Recheck old harness reports without rewriting their original verdict.
+// Warning samples are truncated, so use the full log whenever available.
+export function runtimeFailures(run, path) {
+    const log = path.replace(/\.json$/, ".log");
+    const evidence = logEvidence(log !== path && existsSync(log)
+        ? readFileSync(log,"utf8").split("\n") : (run.warnSamples || []).map(([line]) => line));
+    const failures = {};
+    for (const key of ["entityFailures","serializationFailures","hookFailures","meshFailures","workerCrashes","packFailures",
+            "dropped","unresolvedMixins","shaderFailures","loopFailures"]) {
+        const count = Math.max(run[key]?.length || 0, evidence[key].length);
+        if (count) failures[key] = count;
+    }
+    return Object.keys(failures).length ? failures : null;
 }

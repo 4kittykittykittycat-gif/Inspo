@@ -1,0 +1,201 @@
+{
+  "build": "local-277-habitat",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-69",
+    "files": 5146,
+    "sha256": "8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879"
+  },
+  "files": {
+    "build/site-astra-69/minecraft-web-jvm-translator.js": "97960e190ab42003bc631dc049dd7475a5436621a03964ff0efff81a48cb2427",
+    "build/site-astra-69/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-277-habitat/habitat-create.jpg": "16114c045102a079884a8144466d7c8d64d21d1400e54cb923e359ffd5bc8ca7",
+    "build/pack-local-277-habitat/habitat-habitat-adult.jpg": "3fc0e5c1ebeda51ba21bed9fe5b4a5f6a6beff02fae6139308c4eede9fc2dd4a",
+    "build/pack-local-277-habitat/habitat-habitat-blocked.jpg": "b12a402c3044a57ec9cea77a01ba67bc970c244c1b8a141613eb4f2ab5eb3b60",
+    "build/pack-local-277-habitat/habitat-habitat-control.jpg": "9c6eaf06cd73217f075b0ff86fc9c3bebe46b98255dae4cf7b40e72b504d3ecd",
+    "build/pack-local-277-habitat/habitat-habitat-offspring.jpg": "4067ed1931f7b7c620466a2da160be1277ff32d934dfa89ba13379357c27cfe1",
+    "build/pack-local-277-habitat/habitat-habitat-pause.jpg": "13550bd1a58beef249da133098981638839f2d80b6a3dcd62682aa11397070ee",
+    "build/pack-local-277-habitat/habitat-habitat-reopened.jpg": "35c6455a0b02bc440e96a0255b3eba7871707166f35b13c7e54247b5058f89be",
+    "build/pack-local-277-habitat/habitat-habitat-restored.jpg": "40e49781a22a245fe2e0ac28c53a4cb761fa33efdf090bcb1d94ca7808b01c26",
+    "build/pack-local-277-habitat/habitat-habitat-saved.jpg": "116633e2d7e4a285646a233e614f4e30cff43fd8ef32083126802441c9e3f1ac",
+    "build/pack-local-277-habitat/habitat-habitat-world-list.jpg": "33c6d1b378f4b8036eaeb3286bf5fcfb9ca4d03c5c395792ed499f93e84ea14c",
+    "build/pack-local-277-habitat/habitat-interactions-methods.json": "193df6a585df08eff5bc484aff2ca0701325c384568a4863db1031f65bb5c856",
+    "build/pack-local-277-habitat/habitat-interactions.cpuprofile": "9942900324ce9081a33c3eebe4f01f5a70a9229ae24a15d7e48aa198951c45c1",
+    "build/pack-local-277-habitat/habitat-inventory.jpg": "593259335b41c5bab66cf16b71cac334dce1819c885053b00ec728db30bc8231",
+    "build/pack-local-277-habitat/habitat-join-methods.json": "0e11c4526d765edb2e9f008c60f89f03334dda991cd5dc20542751cd4eb491bc",
+    "build/pack-local-277-habitat/habitat-join.cpuprofile": "a144fb060034978c6710b44409e175aff56910cb43d4c90345a60eb0ba3fcbf5",
+    "build/pack-local-277-habitat/habitat-server-methods.json": "71235174068aca60f28ef819288bd6190ea5431764fdcffd01c921d22a9668f6",
+    "build/pack-local-277-habitat/habitat-server.cpuprofile": "31892639e1c6a63c3601c1b6f3c721e613e5e2f9c566045b53b398d0fa9c7e63",
+    "build/pack-local-277-habitat/habitat-serverPlay-methods.json": "880f96be5d04d696f62a4ccf391c5ad403e30169632be242df8ed45ce8f1b819",
+    "build/pack-local-277-habitat/habitat-serverPlay.cpuprofile": "0e0f283d88813517ae1325e45cab33844d18cefb469797cd9ac98268190cbf20",
+    "build/pack-local-277-habitat/habitat-superflat.jpg": "95e3d3e3d4469bb2504cafd3786d725415e16bdcc24676e2dd3edac795a7638c",
+    "build/pack-local-277-habitat/habitat-title.jpg": "83c5595b35d20981285fb398c6382dfd5ed2fb6404b8cb10e7e2f7c808dc0570",
+    "build/pack-local-277-habitat/habitat-world.jpg": "c1ff4af2eaaa2528fbfdebf40032e8f1ae13d33f5dab7ad639f766f0afc40aa9",
+    "build/pack-local-277-habitat/habitat.json": "e6a4d1eeca88b7b7aea7cfbbf94a1023f7634fed60ec3b9b20ae38f2f028f53d",
+    "build/pack-local-277-habitat/habitat.log": "71f746f72cc109d0b162364f2031b157ab428725948720985fbd3afd29f2d3e7"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8332/?webgl&seed=8675309",
+    "build": "local-277-habitat",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "canvas": true,
+    "habitat": {
+      "parent": "minecraft:skeleton",
+      "child": "tinyskeletons:baby_skeleton",
+      "blocked": "minecraft:slime",
+      "control": "minecraft:pig"
+    },
+    "superflat": true
+  },
+  "targets": {
+    "tiny-skeletons": {
+      "evidence": "build/pack-local-277-habitat/habitat.json",
+      "observation": "In survival, using the skeleton egg on the adult produced a distinct 0.98-block baby beside the 1.99-block parent. The offspring handler, AI and renderer ran. Both skeletons and the control pig reappeared with their original UUIDs after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/tinyskeletons/common/world/entity/monster/skeleton/BabySkeleton.aiStep",
+        "fuzs/tinyskeletons/common/client/renderer/entity/BabySkeletonRenderer.extractRenderState",
+        "fuzs/tinyskeletons/common/world/entity/monster/skeleton/BabySkeleton.<init>",
+        "fuzs/tinyskeletons/common/handler/SkeletonSpawningHandler.onUseEntity"
+      ],
+      "serverPlayMethods": [
+        "fuzs/tinyskeletons/common/world/entity/monster/skeleton/BabySkeleton.aiStep",
+        "fuzs/tinyskeletons/common/handler/SkeletonSpawningHandler.onUseEntity",
+        "fuzs/tinyskeletons/common/handler/SkeletonSpawningHandler.spawnOffspring",
+        "fuzs/tinyskeletons/common/world/entity/monster/skeleton/BabySkeleton.<init>",
+        "fuzs/tinyskeletons/common/world/entity/monster/skeleton/BabySkeleton.reassessWeaponGoal"
+      ]
+    },
+    "superflat-world-no-slimes": {
+      "evidence": "build/pack-local-277-habitat/habitat.json",
+      "observation": "On superflat, the slime egg was consumed on the top face but produced no slime immediately, after 27 ticks or after reload. A pig egg worked on that same face. With the same archives in the regular world, both eggs spawned their respective mobs. The player named them and both UUIDs persisted. No slime callback sample is claimed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "spawnControl": {
+        "build": "local-288-spawncontrol",
+        "sha256": "6730067603b0c50f31dd1f036afe0acdedacd2be764ad168940dcf580dfa3bfb"
+      }
+    },
+    "collective": {
+      "evidence": "build/pack-local-277-habitat/habitat.json",
+      "observation": "Collective dispatched world ticks while both egg controls ran. In the flat world its dependent spawn rule suppressed the slime and left the pig and skeleton offspring intact. The regular-world control retained the named slime and pig.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/natamus/collective/CollectiveFabric.lambda$onInitialize$4",
+        "com/natamus/collective_common_fabric/events/CollectiveEvents.onWorldTick",
+        "com/natamus/collective/CollectiveFabric.lambda$onInitialize$5"
+      ],
+      "spawnControl": {
+        "build": "local-288-spawncontrol",
+        "sha256": "6730067603b0c50f31dd1f036afe0acdedacd2be764ad168940dcf580dfa3bfb"
+      }
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-277-habitat/habitat.json",
+      "observation": "The library dispatched entity interactions on both sides. Using a skeleton egg on the adult ran the registered handler and created the persistent baby, with its own client model and UUID.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventInvokers.lambda$registerEventHandlers$11",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$2.handleInvocation"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventInvokers.lambda$registerEventHandlers$11",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$2.handleInvocation",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$1.handleInvocation"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-277-habitat/habitat.json",
+      "observation": "The server loaded forgeconfigapiport.toml and ran its pending config handler. The client read config values and recognized the modded server on both logins. Shutdown occurred between the two connections.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerEventHandlers$2",
+        "fuzs/forgeconfigapiport/fabric/impl/config/ForgeConfigApiPortConfig.load",
+        "fuzs/forgeconfigapiport/fabric/impl/config/ForgeConfigApiPortConfig.getConfigValue",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.handleClientLoginSuccess"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStopped"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-277-habitat/habitat.json",
+      "observation": "Both connections negotiated the Fabric protocol and completed registry synchronization. Tick events and networking ran while the player spawned the skeleton offspring and pig, then saw those same entities on return.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/networking/AbstractNetworkAddon.handleDisconnect",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$37.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$33.onEndTick",
+        "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking.canSend"
+      ],
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ]
+    }
+  }
+}

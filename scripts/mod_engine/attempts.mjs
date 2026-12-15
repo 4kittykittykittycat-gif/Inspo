@@ -2,9 +2,8 @@
 // failed. Neither a clean driver exit nor a method sample awards any credit.
 import {existsSync,readFileSync,readdirSync} from "node:fs";
 import {isDeepStrictEqual} from "node:util";
-import {evidencePath,siteSnapshot} from "./evidence.mjs";
+import {evidencePath,runtimeFailures,siteSnapshot} from "./evidence.mjs";
 import {resumePack} from "./run_packs.mjs";
-import {runtimeFailures} from "./compatibility.mjs";
 
 const read=path=>JSON.parse(readFileSync(evidencePath(path)));
 const hex=/^[a-f0-9]{64}$/;

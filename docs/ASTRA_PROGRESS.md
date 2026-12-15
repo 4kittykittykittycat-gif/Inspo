@@ -1787,6 +1787,12 @@ The locked primary archives contain smithing recipes in 16 targets. The new case
 
 The gallery's six projected texture comparisons scored 0.99972 to 0.99978 against the locked PNGs. Two other attempts failed. In the fall trial the server reported ground contact at Y −52.846 before the landing packet at Y −54 on the next tick. The player died. During terrain generation the translated structure pool search exceeded the 12-second loop budget by 97 ms. The limit still applies.
 
+## Beta 30 spawn comparison
+
+[Local-277-habitat](../scripts/mod_engine/reviews/habitat-local-277.json) raises the Beta 30 audit to 101 verified from 116 reviewed on 8aa26187. The skeleton egg produced a distinct offspring beside the adult in survival. The smaller skeleton rendered and both UUIDs returned on reload. The pig appeared on the enclosure floor. Using a slime egg on the same surface consumed the egg with no slime immediately, 27 ticks later or upon reentry.
+
+Local-288-spawncontrol used the identical build, archives and probe in regular terrain. Both pig and slime spawned and kept their UUIDs on reload. The control manifest digest in the review binds the raw recordings. Rechecking requires both runs. These six targets include four that already passed other packs. No extra credit is assigned for the control or for other distributions.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

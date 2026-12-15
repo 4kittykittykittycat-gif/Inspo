@@ -738,6 +738,8 @@ Use `--superflat --world-probe build/world-probe-1.15.jar --habitat scripts/mod_
 
 The next two eggs use the same floor block. Both clicks must consume a single egg. The blocked species must be absent immediately and after at least 20 more client ticks of the same resident. The positive control must spawn. Server counts and UUID lookups, the client render list and a full world reload must agree on exactly one adult, one offspring and one control. Review all captures and the event evidence before claiming a mod. A missing entity alone gives no credit.
 
+For a comparison across world types, repeat with `--entities scripts/mod_engine/cases/protected-pens.json --wait-ticking` in a normal world. Keep the site, URL, ordered target list, exact archives and probe identical. Set `spawnControl` on the relevant review entries to the control build name and the SHA-256 of its `batch-result.json`, as in [this review](reviews/habitat-local-277.json). The audit opens and validates the independent recording again. It checks for varied terrain, two distinct spawns from the same egg types used in the flat world, consumption, and restoration of each UUID. All stages and sampled methods for the primary run still come from its own recording.
+
 ### Editable armor stands
 
 Use `--superflat --world-probe build/world-probe-1.15.jar --statue scripts/mod_engine/cases/statue.json` with Armor Statues and its dependencies. The driver supplies an armor stand and a wooden shovel. It places the stand, waits for server-confirmed crouching with an empty hand and opens the editor by right-clicking. It selects the style tab in the running UI and requires a unique active Show Arms widget.

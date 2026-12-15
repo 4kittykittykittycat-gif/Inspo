@@ -4,27 +4,14 @@ import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
-import {auditFiles} from "./evidence.mjs";
+import {auditFiles,runtimeFailures} from "./evidence.mjs";
 import {checkMerged,checkModules} from "./runtime_proof.mjs";
 import {profileStages,readRecording} from "./recording_evidence.mjs";
 import {actionProblems} from "./action_evidence.mjs";
-import {logEvidence} from "./loader_evidence.mjs";
+import {auditSpawnControl} from "./spawn_control.mjs";
+export {runtimeFailures};
 
 const read = path => JSON.parse(readFileSync(path, "utf8"));
-// Recheck old harness reports without rewriting their original verdict.
-// Warning samples are truncated, so use the full log whenever available.
-export function runtimeFailures(run, path) {
-    const log = path.replace(/\.json$/, ".log");
-    const evidence = logEvidence(log !== path && existsSync(log)
-        ? readFileSync(log,"utf8").split("\n") : (run.warnSamples || []).map(([line]) => line));
-    const failures = {};
-    for (const key of ["entityFailures","serializationFailures","hookFailures","meshFailures","workerCrashes","packFailures",
-            "dropped","unresolvedMixins","shaderFailures","loopFailures"]) {
-        const count = Math.max(run[key]?.length || 0, evidence[key].length);
-        if (count) failures[key] = count;
-    }
-    return Object.keys(failures).length ? failures : null;
-}
 const lock = readFileSync(new URL("corpus-26.3.lock.json", import.meta.url));
 const corpus = createHash("sha256").update(lock).digest("hex");
 const {targets, files} = JSON.parse(lock);
@@ -209,6 +196,7 @@ function assess(args,sites,session) {
             profiles=new Map(previous);
             session.next.set(key,profiles);
         }
+        const controls=new Set();
         for (const [slug, review] of Object.entries(reviews.targets)) {
             const row = rows.get(slug);
             if (!row || !review.evidence?.trim() || !review.observation?.trim())
@@ -221,9 +209,19 @@ function assess(args,sites,session) {
                     throw Error("Review contradicts failed " + key + " for " + slug);
                 row[key] = value;
             }
-            if (reports) auditReview(reports,review,row,reviews.files);
+            if (reports) {
+                auditReview(reports,review,row,reviews.files);
+                if (review.spawnControl!==undefined) {
+                    const pair=JSON.stringify([review.evidence,review.spawnControl]);
+                    if (!controls.has(pair)) {
+                        auditSpawnControl(review.spawnControl,reports.get(review.evidence),
+                            {site:reviews.site,sites,corpus,lock:{targets,files}});
+                        controls.add(pair);
+                    }
+                }
+            }
             row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports,
-                modules:review.modules,merged:review.merged};
+                modules:review.modules,merged:review.merged,spawnControl:review.spawnControl};
             for (const [,,,field] of profileStages)
                 if (review[field]!==undefined) row.review[field]=review[field];
             const values = stages.map(k => row[k]);
