@@ -1313,6 +1313,16 @@ I replayed the slopes (2,771 lines) and skyline (9,519 lines) logs at 96 equally
 
 Unexpected world prompts now fail at the screen with an image and title. The opt-in experimental prompt still requires the exact title and buttons. In local-252 the game accepted the generated enchantment. The first two single-block controls passed. The third trial cleared the five ores for five durability, left the guard and two stone blocks and showed scattered drops. Only three diamonds were collected, so the attempt failed. The retry checks survival positions and cumulative inventory on the way to each drop, and rejects loose diamonds before or after the trial. All 415 tests passed. No gameplay credit yet.
 
+## December 15 — Beta 24 builds Java method handles from argument lists
+
+Local-249 stopped at world open with a Java RuntimeException caused by a call to an absent JS helper. The list overload of MethodHandles.dropArguments now calls the actual List.toArray method. Both overloads validate positions, nulls, parameter kinds and slot limits. Identity and constant handles retain their signatures. Inserted and bound arguments undergo reference or primitive checks. Positional folds and return filters combine handles with the specified types, including void combiners.
+
+On the initial 16 checks the old implementation agreed with JDK 25 once per mode. The new version agrees on all 41 cases, including negative tests, copied lists, nested operations, wide slots and actual invocations. For a quick check run `node scripts/jdk_parity_selfcheck.mjs --only HandleSuite --both --strict`. Focused runs compile the selected suites and entry points plus shared sources. Full parity still builds every available suite.
+
+The list signature and method name were present in four classes across the CC: Tweaked, Fabric API and Distant Horizons archives, including nested JARs. Their dependency closure covers 402 locked plans. Three more classes in WorldEdit contained the array form. These are candidates for exercising the code path, not a failure count.
+
+Site 63 is `1f9ce08a90c8eeb82c8dff9052f7ef5ab59fdf967c2b1a41ad484adf2bc4144d` with the site 62 engine. Local-253 joined the previously failing computer world. This is still short of functional proof. Strict direct and fiber parity both matched 4,499 observations. The JVM, WebGPU, SIMD, world mods, composition, runtime, Node and packed class checks passed. The two uncompressed JavaScript files grew by 4,375 bytes together. Shared change outside the translator and bridge is the release entry.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

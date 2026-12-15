@@ -4672,6 +4672,10 @@ function inferMethodHandleDesc(mh){
 if(!mh)return "()Ljava/lang/Object;";
 if(mh._methodType&&mh._methodType._descriptor)return mh._methodType._descriptor;
 if(mh._descriptor)return mh._descriptor;
+if(mh._reflectFieldSet||mh._reflectFieldGet){
+var field=mh._reflectFieldSet||mh._reflectFieldGet;
+var receiver=(field._accessFlags&8)?"":"L"+field._owner+";";
+return "("+receiver+(mh._reflectFieldSet?field._descriptor+")V":")"+field._descriptor);}
 if(mh._reflectCtor){
 var cp=parseInvokeDesc(mh._reflectCtor._descriptor||"()V");
 var ownerD="L"+String(mh._reflectCtor._owner||_JL+"Object")+";";
@@ -4757,6 +4761,8 @@ rt.registerNativeClass(_JL+"invoke/MethodHandle",{
 methods:{
 "type()Ljava/lang/invoke/MethodType;"(){
 return makeMethodTypeObj(inferMethodHandleDesc(this));},
+"bindTo(Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(value){
+return makeInsertArgsHandle(this,0,[value],true);},
 "asType(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(newType){
 return{
 __cls:_JL+"invoke/MethodHandle",
@@ -4818,21 +4824,75 @@ var c=rt._makeReflectCtor(cn0,{name:"<init>",descriptor:desc,accessFlags:0x0001,
 var cp=parseInvokeDesc(desc);
 var ctorMt=makeMethodTypeObj("("+cp.params.join("")+")L"+cn0+";");
 return{__cls:_JL+"invoke/MethodHandle",_reflectCtor:c,_boundArgs:[],_methodType:ctorMt};}}});
-function makeDropArgsHandle(target,pos,dropDescs){
-var tDesc=inferMethodHandleDesc(target);
-var tp=parseInvokeDesc(tDesc);
-var newParams=tp.params.slice();
-var pIdx=Math.max(0,Math.min(toInt(pos),newParams.length));
-Array.prototype.splice.apply(newParams,[pIdx,0].concat(dropDescs));
-var dropCount=dropDescs.length;
-return{
-__cls:_JL+"invoke/MethodHandle",
-_methodType:makeMethodTypeObj("("+newParams.join("")+")"+tp.ret),
-_boundArgs:[],
-_jsFn(){
-var arr=Array.prototype.slice.call(arguments);
-arr.splice(pIdx,dropCount);
-return invokeMhObj(target,arr,tp.ret);}};}
+function handleSignature(target){
+if(!target)throw rt.makeException(_JL+"NullPointerException");
+return parseInvokeDesc(inferMethodHandleDesc(target));}
+function adaptedHandle(params,ret,fn){
+return{__cls:_JL+"invoke/MethodHandle",_descriptor:"("+params.join("")+")"+ret,_boundArgs:[],_jsFn:fn};}
+var wideningTypes={Boolean:"Z",Byte:"BSIJFD",Short:"SIJFD",Character:"CIJFD",Integer:"IJFD",Long:"JFD",Float:"FD",Double:"D"};
+function boundValue(type,value){
+if(type.length===1){
+if(value==null)throw rt.makeException(_JL+"NullPointerException");
+var cls=value.__cls||"",simple=cls.startsWith(_JL)?cls.slice(_JL.length):"";
+var allowed=wideningTypes[simple];
+if(typeof allowed!=="string"||!allowed.includes(type))
+throw rt.makeException(_JL+"ClassCastException","Cannot bind "+cls+" to "+type);
+return rt._adaptValue(value,"Ljava/lang/Object;",type);}
+var name=type[0]==="L"?type.slice(1,-1):type;
+if(value!=null&&!rt.isInstanceOf(value,name))
+throw rt.makeException(_JL+"ClassCastException","Cannot bind to "+type);
+return value;}
+function makeInsertArgsHandle(target,pos,values,bindFirst){
+var tp=handleSignature(target);
+if(!values)throw rt.makeException(_JL+"NullPointerException");
+if(pos<0||pos+values.length>tp.params.length||bindFirst&&tp.params[0].length===1)
+throw rt.makeException(_JL+"IllegalArgumentException","Invalid bound parameters");
+if(!values.length)return target;
+var fixed=new Array(values.length);
+for(var i=0;i<values.length;i++)fixed[i]=boundValue(tp.params[pos+i],values[i]);
+var params=tp.params.slice(0,pos).concat(tp.params.slice(pos+fixed.length));
+return adaptedHandle(params,tp.ret,function(){
+var args=new Array(arguments.length+fixed.length),i=0,j=0;
+for(;i<pos;i++)args[i]=arguments[i];
+for(;j<fixed.length;j++)args[i+j]=fixed[j];
+for(;i<arguments.length;i++)args[i+j]=arguments[i];
+return invokeMhObj(target,args,tp.ret);});}
+function makeFoldHandle(target,pos,combiner){
+var tp=handleSignature(target),cp=handleSignature(combiner);
+var skip=cp.ret==="V"?0:1;
+if(pos<0||pos+skip+cp.params.length>tp.params.length||skip&&tp.params[pos]!==cp.ret||
+cp.params.some((d,i)=>d!==tp.params[pos+skip+i]))
+throw rt.makeException(_JL+"IllegalArgumentException","Incompatible fold parameters");
+var params=tp.params.slice();
+if(skip)params.splice(pos,1);
+return adaptedHandle(params,tp.ret,function(){
+var args=Array.prototype.slice.call(arguments);
+var value=invokeMhObj(combiner,args.slice(pos,pos+cp.params.length),cp.ret);
+if(skip)args.splice(pos,0,value);
+return invokeMhObj(target,args,tp.ret);});}
+function makeDropArgsHandle(target,pos,types){
+if(!target||!types)throw rt.makeException(_JL+"NullPointerException");
+var tp=parseInvokeDesc(inferMethodHandleDesc(target));
+var pIdx=toInt(pos),dropCount=types.length;
+if(pIdx<0||pIdx>tp.params.length||dropCount+tp.params.length>254)
+throw rt.makeException(_JL+"IllegalArgumentException","Invalid dropped arguments");
+if(!dropCount)return target;
+var newParams=tp.params.slice(0,pIdx);
+for(var i=0;i<dropCount;i++){
+if(types[i]==null)throw rt.makeException(_JL+"NullPointerException");
+var d=invokeClassObjToDesc(types[i]);
+if(d==="V")throw rt.makeException(_JL+"IllegalArgumentException","void parameter");
+newParams.push(d);}
+newParams=newParams.concat(tp.params.slice(pIdx));
+// A MethodHandle invocation also needs a slot for the receiver.
+if(newParams.length>127){
+var slots=newParams.length;
+for(var j=0;j<newParams.length;j++)if(newParams[j]==="J"||newParams[j]==="D")slots++;
+if(slots>254)throw rt.makeException(_JL+"IllegalArgumentException","Too many parameter slots");}
+return adaptedHandle(newParams,tp.ret,function(){
+var args=new Array(tp.params.length);
+for(var i=0;i<args.length;i++)args[i]=arguments[i<pIdx?i:i+dropCount];
+return invokeMhObj(target,args,tp.ret);});}
 rt.registerNativeClass(_JL+"invoke/MethodHandles",{
 methods:{
 "invoker(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(mt){
@@ -4854,25 +4914,23 @@ _jsFn(targetMh){
 var rest=Array.prototype.slice.call(arguments,1);
 return invokeMhObj(targetMh,rest,p.ret);}};},
 "dropArguments(Ljava/lang/invoke/MethodHandle;I[Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;"(target,pos,valueTypes){
-var ds=[];
-if(valueTypes){for(var i=0;i<valueTypes.length;i++)ds.push(invokeClassObjToDesc(valueTypes[i]));}
-return makeDropArgsHandle(target,pos,ds);},
+return makeDropArgsHandle(target,pos,unwrapArray(valueTypes));},
 "dropArguments(Ljava/lang/invoke/MethodHandle;ILjava/util/List;)Ljava/lang/invoke/MethodHandle;"(target,pos,valueList){
-var arr=valueList?ctx.toJsArray(valueList):[];
-var ds=[];
-for(var i=0;i<arr.length;i++)ds.push(invokeClassObjToDesc(arr[i]));
-return makeDropArgsHandle(target,pos,ds);},
+var arr=valueList&&rt.invokeInterface(valueList,_JU+"List","toArray","()[Ljava/lang/Object;",[]);
+return makeDropArgsHandle(target,pos,unwrapArray(arr));},
+"insertArguments(Ljava/lang/invoke/MethodHandle;I[Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(target,pos,values){
+return makeInsertArgsHandle(target,toInt(pos),unwrapArray(values),false);},
+"foldArguments(Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,combiner){
+return makeFoldHandle(target,0,combiner);},
+"foldArguments(Ljava/lang/invoke/MethodHandle;ILjava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,pos,combiner){
+return makeFoldHandle(target,toInt(pos),combiner);},
 "filterReturnValue(Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,filter){
-var tp=parseInvokeDesc(inferMethodHandleDesc(target));
-var fp=parseInvokeDesc(inferMethodHandleDesc(filter));
-return{
-__cls:_JL+"invoke/MethodHandle",
-_methodType:makeMethodTypeObj("("+tp.params.join("")+")"+fp.ret),
-_boundArgs:[],
-_jsFn(){
+var tp=handleSignature(target),fp=handleSignature(filter);
+if(tp.ret==="V"?fp.params.length!==0:fp.params.length!==1||fp.params[0]!==tp.ret)
+throw rt.makeException(_JL+"IllegalArgumentException","Incompatible return filter");
+return adaptedHandle(tp.params,fp.ret,function(){
 var res=invokeMhObj(target,Array.prototype.slice.call(arguments),tp.ret);
-var fArgs=fp.params.length===0?[]:[res];
-return invokeMhObj(filter,fArgs,fp.ret);}};},
+return invokeMhObj(filter,fp.params.length===0?[]:[res],fp.ret);});},
 "catchException(Ljava/lang/invoke/MethodHandle;Ljava/lang/Class;Ljava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,exType,handler){
 var tp=parseInvokeDesc(inferMethodHandleDesc(target));
 var hp=parseInvokeDesc(inferMethodHandleDesc(handler));

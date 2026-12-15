@@ -237,7 +237,7 @@ function prepare(work, both, fiber) {
 	const guava = findGuava();
 	const failureAccess = guava ? findFailureAccess() : null;
 	const guavaCp = guava ? [guava, ...(failureAccess ? [failureAccess] : [])] : [];
-	const src = walk(path.join(HERE, "jdk_parity", "src"), ".java");
+	let src = walk(path.join(HERE, "jdk_parity", "src"), ".java");
 	if (guava) src.push(...walk(path.join(HERE, "jdk_parity", "src_guava"), ".java"));
 	else console.log("guava 33.6.0-jre jar not found: Guava checks skipped (pass --guava <jar>)");
 	const log4j = findLog4jApi();
@@ -259,11 +259,18 @@ function prepare(work, both, fiber) {
 	const libCp = [...guavaCp, ...(log4j ? [log4j] : []), ...(loader ? [loader] : []), ...(gson ? [gson] : []), ...(fastutil ? [fastutil] : []), ...(mcJar ? [mcJar, lang3] : [])];
 	const onlyAt = process.argv.indexOf("--only");
 	const only = onlyAt >= 0 ? process.argv[onlyAt + 1].split(",") : null;
-	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
+	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", "parity.HandleSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
 		.filter((m) => !only || only.includes(m.slice("parity.".length)));
 	if (!mains.length || (only && only.some(m => !mains.includes("parity." + m))))
 		throw Error("No tests or unavailable --only suite");
 	const entries = mains.map((m) => m.replace(/Suite$/, "Entry"));
+	// A focused run only needs its entrypoints and suites. Keep all shared
+	// fixture sources and leave the full run unchanged.
+	if (only) {
+		const selected = new Set([...mains, ...entries]);
+		src = src.filter(file => !/(?:Suite|Entry)\.java$/.test(file) ||
+			selected.has("parity." + path.basename(file, ".java")));
+	}
 	// --fiber: every suite runs inside one java.lang.Thread, so the translator executes it with its
 	// background-thread interpreter instead of the compiled main-thread path; the JVM output is the same.
 	if (both || fiber) {

@@ -14602,9 +14602,15 @@ const lc=lk&&lk._lookupCls;
 const def=lc?rt.getDefinedClass(lc):null;
 return(def&&def._hiddenClassData!==undefined)?def._hiddenClassData:null;},
 "constant(Ljava/lang/Class;Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(_t,val){
-return{__cls:_JLI+"MethodHandle",_jsFn(){return val;},_boundArgs:[]};},
-"identity(Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;"(){
-return{__cls:_JLI+"MethodHandle",_jsFn(x){return x;},_boundArgs:[]};},
+if(!_t)throw _mEx(_JL+"NullPointerException");
+const d=classObjToDescriptor(_t);
+if(d==="V")throw _mEx(_JL+"IllegalArgumentException","void type");
+return{__cls:_JLI+"MethodHandle",_descriptor:"()"+d,_jsFn(){return val;},_boundArgs:[]};},
+"identity(Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;"(t){
+if(!t)throw _mEx(_JL+"NullPointerException");
+const d=classObjToDescriptor(t);
+if(d==="V")throw _mEx(_JL+"IllegalArgumentException","void type");
+return{__cls:_JLI+"MethodHandle",_descriptor:"("+d+")"+d,_jsFn(x){return x;},_boundArgs:[]};},
 "arrayElementVarHandle(Ljava/lang/Class;)Ljava/lang/invoke/VarHandle;"(arrCls){
 return{__cls:_JLI+"VarHandle",_arrayType:classObjInternalName(arrCls)};}}});
 _reg(_JU+"ServiceLoader$Provider",{
