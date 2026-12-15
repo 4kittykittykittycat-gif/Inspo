@@ -48,6 +48,14 @@ With the locked archives present, pass a target whose graph installs the world p
 node --stack-size=7500 scripts/mod_engine/probe/check_launcher.mjs --site build/site --target bclib
 ```
 
+### Check public player identity
+
+```sh
+node --stack-size=7500 scripts/mod_engine/probe/check_player_identity.mjs --site build/site
+```
+
+This test allocates two players in each staged engine without opening a session. It supplies sample UUIDs and plain names, checks both method-first and field-first reads, and verifies that the bridge returns the same public profile per player with an empty property map. It also checks that the engine exports neither the raw player profile getter nor the user getter. Use a live survival save and reload to test persistence separately.
+
 ### Measure translation coverage
 
 Run the compiler against the original Java method bodies in the locked archives. Use an unminified translator from the build you are measuring. Omitting `--translator` uses the working tree. The first run can take several minutes.

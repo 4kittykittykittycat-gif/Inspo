@@ -74442,7 +74442,10 @@ const f=c.instanceFieldDefs[i],id=c._engFields.get(f.name+"\0"+f.descriptor);
 const slot=dup.has(f.name)?f.name+"\0"+c.name+"\0"+f.descriptor:taken.has(f.name)?f.name+"\0"+c.name:f.name;
 dup.add(f.name);
 if(id===undefined||fGet[id]<0){
-const lost=c._engLost!==undefined&&!isReservedFieldKey(slot)?c._engLost.get(f.name+"\0"+f.descriptor):undefined;
+// A public, bridge-owned getter may also supply a missing field. No raw
+// engine field is exported, even to code reading a Mixin shadow directly.
+const lost=isReservedFieldKey(slot)?undefined:here.get(c.name+"."+f.name+":"+f.descriptor)||
+(c._engLost===undefined?undefined:c._engLost.get(f.name+"\0"+f.descriptor));
 if(lost===undefined)(c._engAdded||(c._engAdded=[])).push([slot,defaultValueForDesc(f.descriptor)]);
 else Object.defineProperty(p,slot,{configurable:true,enumerable:false,
 get(){const v=lost(this);Object.defineProperty(this,slot,{value:v,writable:true,configurable:true,enumerable:true});return v;},
@@ -75358,7 +75361,12 @@ const s=stub(m.id);
 return s.__direct!==undefined?s.__direct:function(r,...a){return s(r,a);};}
 const here=new Map();
 /** Gives a method an answer of JavaScript: (rt, self, ...arguments). */
-function answer(cls,key,f){here.set(cls+"."+key,compiledFn(f));}
+function answer(cls,key,f,field){
+here.set(cls+"."+key,compiledFn(f));
+if(field!==undefined){
+const pos=key.indexOf("()");
+if(pos<1||key.endsWith(")V"))throw Error("Expected a getter for "+field);
+here.set(cls+"."+field+":"+key.slice(pos+2),function(self){return f(rt,self);});}}
 /** The answer for a method of a class that is not the engine's. */
 const given=function(c,md){const f=here.size===0?undefined:here.get(c.name+"."+md.name+md.descriptor);return f===undefined?null:f;};
 const blocked=function(what){return compiledFn(function(){throw rt.makeException(_JL+"SecurityException",what+" is not for mods");});};

@@ -1221,6 +1221,14 @@ Local-238 Homestead verified all ten targets on site 57. The oak drawer, termina
 
 The 727-second run had six missing texture warnings on five other cable models and a drawer hopper. See the review for the limits of these results. The combined site 57 ledger now has 57 verified out of 77 reviewed targets. Every review is bound to that site's digest and the original profiles, logs and captures.
 
+## Public player identity on beta 21
+
+Site 59 has SHA-256 `a54d54b6920964329f7e7255732a4ab80657670ae9d44ac0cca0fa4dca5c2e05`. A separate diagnostic run on beta 20 exposed the exception behind the player save warnings. A Mixin read the player profile through a shadow field and then called `id()` on null. The engine deliberately withholds both raw profile accessors. The bridge already answers the Java getter using just the entity UUID and plain name. It can now explicitly bind the same public getter to the matching unexported instance field. No change to the engine allowlist, account APIs, Java game code, server workers or mods.
+
+The staged identity probe failed on beta 20 and passed on both sides of beta 21. Local-243 Relics used the standard observer and original seven targets. No player save warnings recurred. The handbook and instrument screens opened, all five recipes completed and 13 clicks included a rejected duplicate. Eleven saved eye IDs survived reload with the spare eye in hand. The last new eye activated all nine interior blocks. The original first-run generation of sixteen eye files still logged an error per file in both realms. The dependency graph also requested two Cloth Config versions and only the newer version was active. The pack remains failed. No compatibility credit.
+
+Both direct and fiber suites matched all 4,458 checks. Patch composition, world mods, WebGPU, SIMD kernels, class packs, runtime, 387 Node tests and the JVM checker passed. The first low-priority JVM run hit its 15-second subprocess timeout under concurrent play. A normal-priority rerun used the same limit and passed. The translator is 4,300,689 bytes, or 1,076,063 at gzip level 9. The total compressed increase across translator and bridge was 168 bytes. Release metadata changed in `webcraft-version.json`.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

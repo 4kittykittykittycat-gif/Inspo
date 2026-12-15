@@ -16505,7 +16505,7 @@ engine.answer(_MC+"Minecraft","getUser()Lnet/minecraft/client/User;",function(){
 engine.answer(_MC+"Minecraft","getProfileKeyPairManager()Lnet/minecraft/client/multiplayer/ProfileKeyPairManager;",RET_NULL);
 engine.answer(_M+"world/entity/player/Player","getGameProfile()Lcom/mojang/authlib/GameProfile;",function(r,self){
 if(!self._profile){self._profile=ctx._engineProfile(r.invokeVirtual(self,"getUUID","()Ljava/util/UUID;",[]),r.asJsString(r.invokeVirtual(self,"getPlainTextName","()Ljava/lang/String;",[])));}
-return self._profile;});}
+return self._profile;},"gameProfile");}
 function installFabricAndBrigadier(ctx){var _R=ctx.regClass,_O=ctx.makeObj,_SF=ctx.setStaticField,_ND=ctx.nativeDefs,parseIdentifier=ctx.parseIdentifier;
 var rt=ctx.rt;
 ctx.regIfaces([_F+"api/ModInitializer",_F+"api/ClientModInitializer",_F+"api/DedicatedServerModInitializer",_F+"api/Environment"]);
