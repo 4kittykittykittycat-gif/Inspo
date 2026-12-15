@@ -1660,6 +1660,14 @@ The nine-structure beta 28 run reached all nine visits but failed two overviews 
 
 A separate beta 30 configuration run verified the saved MaLiLib toggle, the Cherished Worlds star after a page reload and the doubled BetterDays clock on both sides. The clock advanced by 212 over 106 client ticks after a correction and by 160 over 80 server ticks. Local-275-config brings beta 30 to 43 verified of 51 reviewed, with 452 more needed. Beta 28 remains at 94 verified.
 
+## December 15 — Rechecked view controls, workstations and trades
+
+Beta 30 reached 65 verified targets among 76 reviewed after deduplication. Local-275-view verified four of five. Holding and releasing the zoom key changed the field of view from 70 to 17.575 degrees and back. One menu rebind moved brightness to J. Two presses changed gamma from 0.5 to 15 and back. Konkrete still lacks an isolated runtime observation.
+
+Local-276-emporium verified 25 of 27. Nineteen crafts, placements and removals completed. Four workstations and the Oceanographer shared one save cycle. The same villager kept two XP, one use of the four emeralds for one diet food exchange and zero uses of the bucket offer. The anvil returned the pickaxe at 118 damage, the infuser retained Efficiency I and the chest yielded 128 quartz. Ecologics still needs a biome and living creature trial and two Macaw’s Windows model references remain missing.
+
+Cross-checking saved offers against the trading notes identified two stale item descriptions in the Forge Config API Port observations. Corrected local-238 to four seagrass for one emerald and local-272 to eight kelp for two emeralds. Both original packets revalidated at 25 of 27. No verdict changed. The local-152 market packet is unavailable here and was excluded from this cross-check.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -1003,7 +1003,7 @@
     },
     "forge-config-api-port": {
       "evidence": "build/pack-local-238-emporium/emporium.json",
-      "observation": "The server sent pending configs and the client received them on the initial join and during play after reconnect. Puzzles Lib handled config events and the post completed a persisted trade for a water bucket.",
+      "observation": "The server sent pending configs and the client received them on the initial join and during play after reconnect. Puzzles Lib handled config events. Trading four seagrass for one emerald through the post increased merchant XP to one and the use persisted.",
       "stages": {
         "classLoading": "passed",
         "clientInit": "passed",
