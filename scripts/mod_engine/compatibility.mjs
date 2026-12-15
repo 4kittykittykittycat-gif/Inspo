@@ -17,7 +17,7 @@ function runtimeFailures(run, path) {
         ? readFileSync(log,"utf8").split("\n") : (run.warnSamples || []).map(([line]) => line));
     const failures = {};
     for (const key of ["entityFailures","serializationFailures","hookFailures","meshFailures","workerCrashes","packFailures",
-            "dropped","unresolvedMixins","shaderFailures"]) {
+            "dropped","unresolvedMixins","shaderFailures","loopFailures"]) {
         const count = Math.max(run[key]?.length || 0, evidence[key].length);
         if (count) failures[key] = count;
     }

@@ -23,7 +23,7 @@ function tmp(t) {
 }
 
 test("pack planning validates every target and isolates driver arguments",()=>{
-    const config={packs:[pack,{...pack,name:"b"},{...pack,name:"c"}],options:{"profile-us":5000}};
+    const config={packs:[pack,{...pack,name:"b"},{...pack,name:"c"}],options:{"profile-us":5000,"profile-create":true}};
     assert.deepEqual(selectPacks(config,"1/2").map(r=>r.name),["a","c"]);
     assert.deepEqual(selectPacks(config,"2/2").map(r=>r.name),["b"]);
     for (const shard of ["0/2","2/1","1/0","4/4"]) assert.throws(()=>selectPacks(config,shard));
@@ -37,7 +37,7 @@ test("pack planning validates every target and isolates driver arguments",()=>{
     assert.equal(job.name,"a");
     assert.equal(job.build,"run-a");
     assert.deepEqual(job.archives,{"one.jar":file.sha256});
-    for (const flag of ["--frame-capture","--registry-check","--canvas-capture","--display","--profile-us"])
+    for (const flag of ["--frame-capture","--registry-check","--canvas-capture","--display","--profile-us","--profile-create"])
         assert.ok(job.args.includes(flag));
     assert.throws(()=>resolvePack({...pack,slugs:["unlocked"]},ctx));
     assert.throws(()=>resolvePack(pack,{...ctx,hash:()=>"corrupt"}));
@@ -158,6 +158,27 @@ test("exact replay validates every artifact, preserves failed runs and awards no
     assert.deepEqual(failed.packet.targets,{});
     write("[log] {W} [WARN] minecraft - Failed to create mob");
     assert.ok(makePacket(job,context.site,context.corpus,context.hashes).observations.flags.includes("entityFailures"));
+});
+
+test("world creation profiles must be complete and a loop abort cannot be retried away",async t=>{
+    const {context,job,write,report}=setup(t);
+    mkdirSync(job.out);
+    report.check.profileCreate=true;
+    const collect=()=>makePacket(job,context.site,context.corpus,context.hashes).observations;
+    write();
+    assert.deepEqual(collect().flags,["create profile"]);
+    report.createProfile={samples:1,translatedMethods:1};
+    const node={id:1,callFrame:{functionName:"jvm__2"}};
+    writeFileSync(job.out+"/a-create.cpuprofile",JSON.stringify({nodes:[node],samples:[1]}));
+    writeFileSync(job.out+"/a-create-methods.json",JSON.stringify({jvm__2:"example/Loader.read"}));
+    write();
+    assert.deepEqual(collect().flags,[]);
+    assert.deepEqual(collect().profiles.create.methods,{"example/Loader.read":1});
+    write("[warning] [EaglerJvmTranslator] loop in test.Loader.read()V ran 64000 ms (4500 back-edges); aborted");
+    assert.deepEqual(collect().flags,["loopFailures"]);
+    report.createProfile.samples++;
+    write();
+    assert.throws(collect,/Mismatched recording/);
 });
 
 test("incomplete traces or registry disagreement prevent clean review packets",async t=>{

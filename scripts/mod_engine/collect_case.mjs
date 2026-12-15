@@ -8,6 +8,7 @@ import {sampledMethods} from "./runtime_proof.mjs";
 
 const stages = [
     ["startup","profile","profileStartup"],
+    ["create","createProfile","profileCreate"],
     ["join","joinProfile","profileJoin"],
     ["server","serverProfile","profileServer"],
     ["interactions","interactionsProfile","profileInteractions"],
@@ -16,7 +17,7 @@ const stages = [
 const read = path => JSON.parse(readFileSync(evidencePath(path)));
 const problems = ["inactive","loaderFailures","unverified","unhooked","left","sitesWrong",
     "dropped","unresolvedMixins","entityFailures","serializationFailures","hookFailures",
-    "workerCrashes","meshFailures","packFailures","shaderFailures"];
+    "workerCrashes","meshFailures","packFailures","shaderFailures","loopFailures"];
 
 export function checkIdentity(report,expected) {
     const {name,build,slugs,url,archives,probe,settle} = expected;

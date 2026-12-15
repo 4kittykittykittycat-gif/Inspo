@@ -128,6 +128,8 @@ Each new live run records archive SHA-256 digests. A copied corpus file must mat
 
 For a slow client initializer, add `--profile-startup`. The driver records a V8 CPU profile at 2 ms sampling intervals from navigation until the first requested screen. Use the adjacent `-methods.json` file to resolve sampled `jvm__` names to Java methods. These are client samples. Server work runs in a separate worker. Record separate build labels for profiled and unprofiled checks, and keep both files under `build/`.
 
+Use `--profile-create` to capture the client from the single-player click to the world creation screen. The `-create.cpuprofile` and `-create-methods.json` files include client data pack and tag loading. A JVM loop abort ends the wait, preserves the profile and fails the run even if rendering resumes. The profile helps diagnose loading and does not prove world entry or interaction.
+
 Use `--profile-join` to include client work like ingredient and recipe registration that happens after the title screen. This captures a separate `-join.cpuprofile` from the Create World click until the player appears in the world or the check fails. You can enable both profiles on the same run.
 
 The default interval is 2,000 microseconds. Use `--profile-us 6000` on long generation runs to reduce sampling and export costs. Short calls may then go unsampled and cannot be claimed from the trace. Reports record the requested interval for each profile. The four-minute timeout for exporting a profile applies only to `Profiler.stop`.

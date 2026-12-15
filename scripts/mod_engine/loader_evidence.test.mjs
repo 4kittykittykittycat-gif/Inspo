@@ -120,6 +120,18 @@ test("a retry can only account for an earlier failed Mixin in its own realm and 
     assert.equal(logEvidence([failure,retry]).unresolvedMixins.length,0);
 });
 
+test("a translated loop abort stops screen waits even if the port keeps presenting frames",()=>{
+    const lines = [
+        "7.0 [warning] [EaglerJvmTranslator] loop in test.A.read()V ran 60314 ms (5122 back-edges); aborted, later runs are capped",
+        "7.2 [warning] {W} [mods] An error in JavaScript reached the game Error: JVM loop time budget exceeded in test.A.read()V",
+        "7.4 [error] Caused by: java.lang.RuntimeException: JVM loop time budget exceeded in test.A.read()V"
+    ];
+    const harmless = "7.6 [info] [EaglerJvmTranslator] loop in test.A.read()V ran 10 ms (5122 back-edges)";
+    assert.ok(lines.every(stoppedSession));
+    assert.equal(stoppedSession(harmless),false);
+    assert.deepEqual(logEvidence([...lines,harmless]).loopFailures,lines);
+});
+
 test("command and state waits stop on disconnects and retain ordinary save and reopen cycles",()=>{
     for (const line of [
         "[WARN] minecraft - Client disconnected with reason: Internal Exception",

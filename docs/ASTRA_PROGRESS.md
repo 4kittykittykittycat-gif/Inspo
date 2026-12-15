@@ -916,6 +916,14 @@ Local-180 Terrain located the highlands and checked clay and leaf litter. A clif
 
 Local-183 Town stopped in the translated tag loader after 5,122 loop edges in 89,970 ms. Profile tag parsing and resource reads with the current time limit. The runtime, patches, WebGPU, SIMD and 282 harness tests passed. The translator self-check passed on rerun after one timeout under concurrent Chromium load. No changes to the served site in this checkpoint.
 
+## Winter and world creation diagnostics
+
+[Local-185 Seasons](../scripts/mod_engine/reviews/seasons-local-185.json) ran eight targets for 562 seconds on site 50. Five are new to this distribution, including the two library integrations. The signed reviews now cover **35 verified of 500**, leaving 460 for the goal. Use `--plan scripts/mod_engine/cases/controls.json` to reproduce the winter test and the workstation test in fresh worlds.
+
+In mid-autumn, mid-summer and mid-winter, the season queries agreed with the HUD. The client and server reported summer sensor powers of 0, 6 and 0 at (-4, 220, 2). The lamp stayed lit through the first save. Unlike the earlier autumn run, the snow layer on the bottom oak slab at (-4, 220, 1) stayed in place through a second save and reconnect. The client profile recorded the block item placement hooks. One of the 100 initially clear columns under a leaf canopy acquired snow during winter precipitation. Both sides confirmed grass, snow, three air blocks and persistent leaves at (5, 220, 4). The test does not check remote cosmetic downloads.
+
+The town run exposed a gap between startup and join profiles. Use `--profile-create` to isolate client registry, data pack and tag loading while the world creation menu opens. A translated loop abort is now terminal for the driver. The original 89,970 ms overrun would have stopped that wait around second 664 instead of waiting for a screen that never opened. Both batch collection and the independent audit rescan the log for these failures, including old reports. Rechecked all local site 50 evidence under that rule. No runtime changes here.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

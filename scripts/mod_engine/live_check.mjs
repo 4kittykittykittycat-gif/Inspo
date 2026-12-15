@@ -53,6 +53,7 @@ const storage = args.includes("--storage");
 const wheel = args.includes("--wheel");
 if (wheel && !storage) throw Error("--wheel requires --storage");
 const profileStartup = args.includes("--profile-startup");
+const profileCreate = args.includes("--profile-create");
 const profileJoin = args.includes("--profile-join");
 const profileInteractions = args.includes("--profile-interactions");
 const profileServer = args.includes("--profile-server");
@@ -222,6 +223,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     tools:toolCases.length ? toolCases : undefined,
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
+    profileCreate:profileCreate || undefined,
     profileInteractions:profileInteractions || undefined,
     profileServerPlay:profileServerPlay || undefined,
     factories:factories || undefined,migrations,
@@ -558,8 +560,10 @@ try {
 	t = Date.now();
 	// A fresh profile has no saves. The world list opens creation itself
 	// when its scan completes. A second queued click can land on Cancel.
+	if (profileCreate) await startProfile("create");
 	await click(512, 366);
 	await waitEv(`/CreateWorld/i.test(${SCREEN} || '')`, Number(process.env.TITLE_MS || 240000), "Create World screen");
+	if (profileCreate) await finishProfiling();
 	await sleep(500);
 	await click(512, 420); await sleep(600); // Allow Commands: ON
 	await shot("create");
@@ -766,7 +770,7 @@ try {
 	if (registryCheck && !(result.registryCheck.matched && result.finalRegistryCheck?.matched))
 		throw Error("Client and server numeric registries differ");
 	result.ok = !result.loaderFailures.length && result.site.mode === "engine" && !result.inactive.length && !result.dropped.length &&
-		!result.entityFailures.length && !result.serializationFailures.length && !result.hookFailures.length &&
+		!result.entityFailures.length && !result.serializationFailures.length && !result.hookFailures.length && !result.loopFailures.length &&
 		!result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
@@ -792,7 +796,7 @@ try {
 		}
 	}
 	if (result.errors || result.workerCrashes.length || result.meshFailures.length || result.packFailures.length || result.dropped.length ||
-			result.entityFailures.length || result.serializationFailures.length || result.hookFailures.length ||
+			result.entityFailures.length || result.serializationFailures.length || result.hookFailures.length || result.loopFailures.length ||
 			result.unresolvedMixins.length || result.shaderFailures.length) {
 		result.ok = false;
 		code = 1;

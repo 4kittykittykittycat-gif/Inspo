@@ -120,9 +120,14 @@ export function loaderEvidence(runtime) {
     });
 }
 
+// A timed-out method is capped for later invocations. Even a seemingly
+// successful screen after that abort cannot establish clean gameplay.
+const loopFailure = /\[EaglerJvmTranslator\] loop in .+ ran \d+ ms \(\d+ back-edges\); aborted|(?:Error|RuntimeException): JVM loop time budget exceeded in /;
+
 // A command acknowledgement can never arrive after a terminal disconnect.
 // Check both server log waits and client state waits against the same events.
 export function stoppedSession(line) {
+    if (loopFailure.test(line)) return true;
     return /worker did not reach READY|the mods (?:failed to|could not) start|Minecraft construction failed|worker server failed|world open failed|Client disconnected with reason:|screen=DisconnectedScreen|\[error\].*net\.minecraft\.ReportedException: Registry Loading|\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/i.test(line);
 }
 
@@ -153,6 +158,7 @@ export function logEvidence(lines) {
         // Continuation lines sometimes appear without the initial warning in old samples.
         serializationFailures:select(/\[(?:WARN|ERROR)\] minecraft - (?:\[minecraft\] )?Serialization errors:|Failed to decode value .* from field '/),
         hookFailures:select(/\[mods\] (?:A mod's hook into the start of the server did not run here|Hooks of mods into the start of the server are not in place|The start of the game's loops is not prepared for mods|Starting the mods failed)/),
+        loopFailures:select(loopFailure),
         workerCrashes:select(/\[gone\] (?:Inspector|Target)\.targetCrashed|WORKER DIED/),
         meshFailures:select(/\[26\.3-web\] mesh worker disabled, snapshot failed:/),
         packFailures:select(/\[26\.3-server\] (?:isolating incompatible|skipping incompatible|partial mod data pack recovery failed|vanilla prewarm failed|pre-warmed stem reuse failed)/),
