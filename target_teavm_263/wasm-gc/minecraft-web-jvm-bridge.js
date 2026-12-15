@@ -67890,6 +67890,11 @@ if(ctx._hudRenderFns.length===0&&!ctx._activeModScreen&&!hasRegisteredHooks(ctx,
 clearHudOverlayForCtx(ctx);}}
 if(rt&&typeof rt==="object"){
 rt.__bridgeCtx=ctx;
+// An engine worker already runs the game's Fabric tick events. Advance
+// only the work queue here, bound to this runtime rather than a global.
+rt.__stepEngineThreads=ctx._envSide==="SERVER"?function(){
+if(rt._bgThreads.length||(ctx._scheduledTasks&&ctx._scheduledTasks.length)){
+stepBgThreadsForEvent(ctx,"prepareTick");}}:null;
 ctx._modResById=new Map();
 ctx._modLazyById=new Map();
 ctx._modResOwners=new Map();

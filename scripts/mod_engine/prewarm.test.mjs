@@ -22,3 +22,23 @@ test("the worker reports only the active engine pack inputs before vanilla prewa
     assert.equal(run({...selected,runs:{},tags:true}),"?tags");
     assert.equal(run({...selected,tags:true}),"a.jar\n?tags");
 });
+
+test("the server captures its own engine thread callback and skips vanilla workers",()=>{
+    const source = readFileSync(new URL("../../target_teavm_263/src/main/java/net/minecraft/client/web/WebWorkerServer.java",
+        import.meta.url),"utf8");
+    const end = source.indexOf("private static native YieldCallback jsEngineThreadStep()");
+    const start = source.lastIndexOf("@org.teavm.jso.JSBody(script =",end);
+    assert.ok(start >= 0 && end > start);
+    const body = source.slice(start,end).match(/"(?:[^"\\]|\\.)*"/g).map(s=>JSON.parse(s)).join("");
+    const bind = new Function("self",body);
+    for (const site of [undefined,{}, {mode:"none"}, {engine:{runtime:{}}}])
+        assert.equal(bind({__minecraftEngineSite:site}),null);
+    let calls=0;
+    const worker={__minecraftEngineSite:{engine:{runtime:{__stepEngineThreads(){++calls;}}}}};
+    const run=bind(worker);
+    assert.equal(calls,0);
+    worker.__minecraftEngineSite={engine:{runtime:{__stepEngineThreads(){assert.fail();}}}};
+    run();
+    assert.equal(calls,1);
+    assert.match(source,/tickServerFast\(this, tc\);\s*} else if \(this.engineThreadStep != null\) \{\s*this.engineThreadStep\.run\(\);/);
+});

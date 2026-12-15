@@ -372,6 +372,31 @@ console.log("=== 1. Headless Worker SERVER Mode & AtomicLong 64-bit Torture ==="
   check(rt.getStatic(owner, "finished") === 1 && B.getHookEpoch() !== work &&
         !(B.getServerHookBitmask() & 1), "worker_without_listener_stops_ticks");
 
+  // The integrated engine does not load through the legacy server host.
+  // Its per-server callback must progress a yielded thread without either
+  // dispatchServerTick variant or a browser frame, then go idle again.
+  const stepEngine = rt.__stepEngineThreads;
+  const step = rt.stepBackgroundThreads;
+  let slices = 0;
+  rt.stepBackgroundThreads = function(budget) {{
+    slices++;
+    return step.call(this, budget);
+  }};
+  try {{
+    stepEngine();
+    check(slices === 0, "engine_worker_skips_idle_queue");
+    rt.invokeStatic(owner, "launch", "()V", []);
+    check(rt.getStatic(owner, "finished") === 1 && rt._bgThreads.length === 1, "engine_worker_yielded");
+    for (let i = 0; i < 12 && rt._bgThreads.length; i++) stepEngine();
+    check(slices > 0 && rt.getStatic(owner, "finished") === 2 && rt._bgThreads.length === 0,
+          "engine_worker_resumes_without_dispatch");
+    const completedSlices = slices;
+    stepEngine();
+    check(slices === completedSlices, "engine_worker_returns_to_idle");
+  }} finally {{
+    rt.stepBackgroundThreads = step;
+  }}
+
   const rep = loadFn("server_lan_mod.jar", b64u8(CFG.srvB64), {{ side: "server", host: serverHost }});
   check(rep && rep.ok !== false && (!rep.errors || rep.errors.length === 0), "worker_server_mod_loads", JSON.stringify(rep && rep.errors));
 
