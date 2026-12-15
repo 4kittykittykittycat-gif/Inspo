@@ -1,0 +1,40 @@
+{
+  "packs": [
+    {
+      "name": "homestead",
+      "slugs": [
+        "farmers-delight-refabricated",
+        "more-delight",
+        "appleskin",
+        "macaws-furniture",
+        "toms-storage",
+        "storagedrawers",
+        "mouse-tweaks"
+      ],
+      "options": {
+        "superflat": true,
+        "item": "farmersdelight:acacia_cabinet",
+        "world-probe": "build/world-probe-1.8.jar",
+        "recipes": "scripts/mod_engine/cases/homestead.json",
+        "face-storage": "storagedrawers:oak_full_drawers_1",
+        "terminal": "scripts/mod_engine/cases/terminal.json",
+        "storage": true,
+        "wheel": true,
+        "wait-ticking": true,
+        "profile-interactions": true
+      }
+    },
+    {
+      "name": "config",
+      "slugs": [
+        "malilib",
+        "cherished-worlds",
+        "betterdays"
+      ],
+      "options": {
+        "world-probe": "build/world-probe-1.8.jar",
+        "scenario": "scripts/mod_engine/cases/settings.json"
+      }
+    }
+  ]
+}

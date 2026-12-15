@@ -890,6 +890,20 @@ Crafting and placing a coffee table, unpacking a cabbage crate and crafting and 
 
 One independent TerraBlender world entry and basic interaction also passed on site 50. Screening alone earns no verified target. The first configuration run found that the toggle click missed the visible control. It retained no saved value and earned no credit. A new run uses the actual control and checks the nested boolean.
 
+## Configuration and exploration on site 50
+
+The [configuration review](../scripts/mod_engine/reviews/config-local-181.json) adds all three targets after a 687-second run. MaLiLib saved the edited nested boolean and displayed the same value on reopening. The favorite star, tooltip and all three SHA-256 checks of 32 bytes agreed across a page reload. The client advanced 238 time units over 119 ticks and the server advanced 160 over 80. Both boots compiled eight pipelines up front, then 185 in deferred warmup with one cached on demand. Neither boot logged the 24 historical shader errors.
+
+Use `--plan scripts/mod_engine/cases/homestead-pack.json` with the pack runner to repeat Homestead and the corrected configuration case in independent profiles. The scenario, recipes and terminal descriptions are byte copies of the inputs for local-179 Homestead and local-181 Config. Keep fresh labels for the new driver.
+
+[Exploration](../scripts/mod_engine/reviews/exploration-local-180.json) took 1,568 seconds and adds eleven verified targets. The recipe and inventory screens, backpack contents, waystone trip in each direction and compass search for an Orchard survived the multi-mod run. The visit showed modded vegetation with all 25 biome samples present. We confirmed clover at (8, 63, 72) and a sprout at (24, 64, 72). Client and server registry hashes agreed at entry and completion. All three joins warned that the player entered before chunk loading finished.
+
+**Village rendering remains open.** The second compass, item data and locate command all gave (16, 400). The server reported a 152-piece start. Of 32 meeting-point samples, 29 matched, with grass in place of cobblestone, a path in place of water and mossy cobblestone replacing cobblestone. The server confirmed six distinct samples including the bell. Five of the 25 surrounding client terrain readings were pending at the first deadline. All four nearby sections eventually reported renderable layers, yet both the overview and detail images showed missing terrain. Withhold Explorer's Compass credit until a complete view and an independent review. This is also relevant to the rendering and chunk delivery work in main.
+
+The site-bound audit now verifies 23 targets out of 500 and needs 472 more. These reviews and reproducibility inputs do not modify the served tree. Remote main was at `6de5024` on the latest check. No separate NEON branch was advertised.
+
+[Local-179 Visitors](../scripts/mod_engine/reviews/visitors-local-179.json) adds the feeding trough, bartering station and Puzzles Lib. Its five reviewed targets include two libraries already verified in Exploration. Three wheat and one gold ingot survived the save. Two adult cows consumed two wheat and produced a calf with a distinct UUID. One piglin traded the gold for one fire charge in slot six. The player recovered the wheat and fire charge in slots nine and ten and both block inventories ended empty. The server profile captured the library ticker and configuration lookups during the exchange. Run `--plan scripts/mod_engine/cases/visitors-pack.json` with the same probe. This brings site 50 to **26 verified, 469 more required**.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
