@@ -1,0 +1,9 @@
+{
+  "start": "StatueMenusClient$1$1",
+  "style": "StatueMenusClient$2$1",
+  "widget": "StatueStyleScreen$1",
+  "label": "Show Arms",
+  "tab": 2,
+  "total": 6,
+  "item": "minecraft:wooden_shovel"
+}

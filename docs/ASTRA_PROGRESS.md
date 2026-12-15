@@ -1672,6 +1672,12 @@ Cross-checking saved offers against the trading notes identified two stale item 
 
 The compact audit now reports the exact exchange only after matching the first new offer, inventory, result transfer, full saved trade lists and merchant identity. All 41 related tests passed. Of ten local recordings with original data, nine passed. Local-220-emporium only reversed two offers, so the new market check rejects its reroll. Its historical Trade Cycling review was already partial. A fresh campaign pass over the original beta 30 packets confirmed four emeralds for one diet food and nine rope for one emerald, both with two XP and one use. The total remains 65 of 500. This change affects offline observation and verification only.
 
+## December 15 — Animal portraits and stand editing
+
+Local-276-aquarium on beta 30 confirmed all seven named animals by UUID on both sides of a save. The lucy, black, green and glowxolotl holders matched the saved variants. The moobloom moved 0.68 blocks and the client walk cycle advanced 2.36, but the camera lost the animal in the movement photo. Friends & Foes stays partial. Four of five targets passed. The campaign now has 67 verified among 78 reviewed, with 428 more needed.
+
+New walking trials retain the original motion observation and server comparison. The driver reacquires the same displaced animal, brackets the image with two client hits and asks the server again. A new normal-world pen input will test slime spawning in the same six-archive set used on superflat. The stand trial opens the actual style screen by crouching, toggles arms, tests shovel ownership and reverts the setting after rejoining. These checks have no live credit yet. All 512 Node tests passed. No engine or distribution edits were needed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

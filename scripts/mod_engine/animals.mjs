@@ -24,7 +24,7 @@ export function readEntities(data) {
 
 // This observation runs in Chromium. Use the live render list and registry,
 // without spawning, ticking or moving any entity in the runtime.
-export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false,component,readHead=false,hanging=false) {
+export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.runtime,group=false,pen=false,component,readHead=false,hanging=false,stand=false) {
     const mc="net/minecraft/client/Minecraft", entity="net/minecraft/world/entity/";
     const render="net/minecraft/client/renderer/entity/";
     const call=(o,n,d,a=[])=>r.invokeVirtual(o,n,d,a);
@@ -68,18 +68,19 @@ export function entityProbe(id,center,r=globalThis.__minecraftEngineSite.engine.
             variant=value ? String(r.invokeInterface(value,"net/minecraft/core/Holder","getRegisteredName",
                 "()Ljava/lang/String;",[])) : null;
         }
-        let head=null;
-        if (readHead) {
+        let equipment=null;
+        if (readHead || stand) {
             const slot=entity+"EquipmentSlot";
             const stack=call(mob,"getItemBySlot","(L"+slot+";)Lnet/minecraft/world/item/ItemStack;",
-                [r.getStatic(slot,"HEAD","L"+slot+";")]);
+                [r.getStatic(slot,stand?"MAINHAND":"HEAD","L"+slot+";")]);
             if (!call(stack,"isEmpty","()Z")) {
                 const item=call(stack,"getItem","()Lnet/minecraft/world/item/Item;");
-                head={id:String(call(item,"toString","()Ljava/lang/String;")),count:call(stack,"getCount","()I")};
+                equipment={id:String(call(item,"toString","()Ljava/lang/String;")),count:call(stack,"getCount","()I")};
             }
         }
         found.push({id,uuid,position:pos,height:call(mob,"getBbHeight","()F"),
-            ...(readHead?{head}:{}),
+            ...(readHead?{head:equipment}:{}),
+            ...(stand?{arms:!!call(mob,"showArms","()Z"),hand:equipment}:{}),
             ...(component?{variant}:{}),
             ...(group ? {baby:!!call(mob,"isBaby","()Z")} : {}),
             ticks:r.getField(mob,entity+"Entity","tickCount","I"),
@@ -194,7 +195,18 @@ export function walkSample(before,after) {
         Math.hypot(after.position[0]-before.position[0],after.position[2]-before.position[2])>=0.25;
 }
 
-export async function walkWithAnimal(driver,entry,inspect,index) {
+export function walkPortrait(entry) {
+    const {named,label,motion}=entry;
+    let previous=motion.moved;
+    for (const frame of [motion.sight,motion.after]) {
+        validateAnimal(frame,named,label);
+        if (frame.targeted!==true || frame.ticks<previous.ticks || !walkSample(named,frame))
+            throw Error("Lost moving animal during photograph");
+        previous=frame;
+    }
+}
+
+export async function walkWithAnimal(driver,entry,inspect,index,aiming) {
     const {chord,waitEv,ask,worldMs,shot}=driver;
     const [x,,z]=entry.view || entry.player, before=entry.named;
     const motion=entry.motion={};
@@ -211,7 +223,15 @@ export async function walkWithAnimal(driver,entry,inspect,index) {
     const selector=`entity @e[type=${entry.type},name=${entry.label},x=${a},y=${b},z=${c},distance=0.125..6]`;
     motion.server=await ask(selector,worldMs);
     if (!motion.server) throw Error("Missing moving animal on server");
+    // Walking forward can put the camera inside the subject. Do not
+    // substitute a new motion event. Reacquire the same displaced animal
+    // and bracket the image with live hit tests and a second server check.
+    motion.sight=await aiming(entry,before);
     await shot("animal-"+index+"-moved");
+    motion.after=await driver.ev(inspect);
+    walkPortrait(entry);
+    motion.confirmed=await ask(selector,worldMs);
+    if (!motion.confirmed) throw Error("Moving animal absent after photograph");
 }
 
 // A player can finish the test several chunks away from the first pen.
@@ -382,7 +402,7 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
         entry.namedAim=await aiming(entry,first);
         validateAnimal(entry.namedAim,first,label);
         await shot("animal-"+index+"-named");
-        if (sample.walk) await walkWithAnimal(driver,entry,inspect,index);
+        if (sample.walk) await walkWithAnimal(driver,entry,inspect,index,aiming);
     }
     const errors=[];
     for (const entry of report.animals) {

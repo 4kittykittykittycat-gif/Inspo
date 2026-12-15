@@ -1,5 +1,6 @@
 // Index current observations without assigning any target a verdict.
 import {validGridSteps} from "./crafting.mjs";
+import {readStatue,statueEvidence,statuePhases} from "./statue.mjs";
 import {galleryEvidence,readGallery} from "./gallery.mjs";
 import {readShaping,shapingEvidence} from "./shaping.mjs";
 import {readHabitat,habitatEvidence} from "./habitat.mjs";
@@ -14,7 +15,7 @@ import {merchantName,tradeMatches} from "./market.mjs";
 import {exhibitEvidence,exhibitPhases} from "./exhibit.mjs";
 import {programEvidence,phases as computerPhases} from "./computer.mjs";
 import {isDeepStrictEqual as same} from "node:util";
-import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
+import {penComplete,validateAnimal,walkPortrait,walkSample} from "./animals.mjs";
 import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
 import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
 import {confirmInsert,portalPlan,readPortal} from "./portal.mjs";
@@ -142,7 +143,7 @@ function recipe(observe,expected,r,i,convert,progress) {
     return row;
 }
 
-function animal(observe,expected,r,i,ticking,arrivals) {
+function animal(observe,expected,r,i,ticking,arrivals,portraits) {
     const {row,need,image}=observe(i);
     row.type=(expected||r).type;
     row.variant=(expected||r).variant?.id;
@@ -173,9 +174,10 @@ function animal(observe,expected,r,i,ticking,arrivals) {
         need(Array.isArray(views) && views.every(exact),"camera arrivals");
         if (expected.water && Array.isArray(views)) {
             const hits=views.filter(v=>v?.targeted);
-            need(hits.length===4 && ["aim","tagTarget","namedAim","restoredAim"].every((k,j)=>
-                hits[j].ticks===r[k]?.ticks && vector(hits[j].to) && same(hits[j].to,r[k]?.position)),
-                "four swimming targets with arrival records");
+            const targets=[r.aim,r.tagTarget,r.namedAim,...(expected.walk && portraits?[r.motion?.sight]:[]),r.restoredAim];
+            need(hits.length===targets.length && targets.every((target,j)=>
+                hits[j].ticks===target?.ticks && vector(hits[j].to) && same(hits[j].to,target?.position)),
+                "swimming targets with arrival records");
         }
     }
     need(r.next?.ticks>=r.first?.ticks+8,"living ticks");
@@ -202,6 +204,11 @@ function animal(observe,expected,r,i,ticking,arrivals) {
             walkSample(r.named,moved),"server movement and client walk cycle");
         try { validateAnimal(moved,r.first,r.label); }
         catch (error) { need(false,"motion "+error.message); }
+        if (portraits || r.motion?.sight || r.motion?.after) {
+            try {walkPortrait(r);}
+            catch (error) {need(false,"motion image "+error.message);}
+            need(r.motion?.confirmed===true,"server displacement after photograph");
+        }
         image(base+"-moved");
     }
     return row;
@@ -679,6 +686,17 @@ function auditTools(observe,plan,run,recipes) {
     });
 }
 
+function auditStatue(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    try {
+        need(statueEvidence(readStatue(spec),run),"stand identities, menu edits and hand transfers");
+    } catch {need(false,"valid statue case");}
+    for (const suffix of [...statuePhases,"pause","saved","world-list","reopened"]) image("statue-"+suffix);
+    for (const name of ["change","undo"]) for (const phase of ["open","style","toggled"])
+        image("statue-"+name+"-"+phase);
+    return row;
+}
+
 function auditGallery(observe,spec,run) {
     const {row,need,image}=observe(1);
     try {
@@ -778,7 +796,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","market","gallery","shaping","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","market","statue","gallery","shaping","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -788,7 +806,7 @@ export function inspectActions(report,shots) {
     const recipes=steps(check.recipes,actions?.recipes,(expected,r,i)=>
         recipe(observe,expected,r,i,i===table+1 && check.workbenchConversion,check.recipeProgress));
     const animals=steps(check.entities,actions?.entities?.animals,(expected,r,i)=>
-        animal(observe,expected,r,i,check.waitTicking,check.cameraArrivals));
+        animal(observe,expected,r,i,check.waitTicking,check.cameraArrivals,check.walkPortraits));
     const trials=check.slabs?.flatMap(spec=>[true,false].map(upper=>({...spec,upper})));
     const slabs=steps(trials,actions?.slabs,(expected,r,i)=>slab(observe,expected,r,i));
     const sharedSave=check.sharedSave || actions?.sharedSave ? [shared(observe,check,actions)] : [];
@@ -806,6 +824,7 @@ export function inspectActions(report,shots) {
         [namedTrade(observe,check.market,actions?.market)] : [];
     const workshop=check.workshop || actions?.workshop ? [auditWorkshop(observe,check.workshop,actions?.workshop)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
+    const statue=check.statue || actions?.statue ? [auditStatue(observe,check.statue,actions?.statue)] : [];
     const gallery=check.gallery || actions?.gallery ? [auditGallery(observe,check.gallery,actions?.gallery)] : [];
     const shaping=check.shaping || actions?.shaping ? [auditShaping(observe,check.shaping,actions?.shaping,actions?.recipes)] : [];
     const habitat=check.habitat || actions?.habitat ? [auditHabitat(observe,check.habitat,actions?.habitat)] : [];
@@ -816,7 +835,7 @@ export function inspectActions(report,shots) {
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,market,gallery,shaping,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,market,statue,gallery,shaping,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

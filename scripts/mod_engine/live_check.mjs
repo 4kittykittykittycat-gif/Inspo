@@ -27,6 +27,7 @@ import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {collectOrbs} from "./orbs.mjs";
 import {readShaping,runShaping} from "./shaping.mjs";
+import {readStatue,runStatue} from "./statue.mjs";
 import {readGallery,runGallery} from "./gallery.mjs";
 import {readHabitat,runHabitat} from "./habitat.mjs";
 import {readPasture,checkPasture} from "./pasture.mjs";
@@ -134,6 +135,10 @@ if (args.includes("--shaping") && (!shapingFile || !superflat || !recipes.length
 const shaping=shapingFile ? readShaping(JSON.parse(readFileSync(shapingFile,"utf8"))) : undefined;
 if (shaping && recipes.filter(r=>r.output===shaping.tool && r.count===1 && !r.place && !r.eat).length!==1)
     throw Error("Expected a single crafted shaping tool");
+const statueFile=opt("statue","");
+if (args.includes("--statue") && (!statueFile || !superflat || !worldProbe))
+    throw Error("--statue needs a case file, --superflat and --world-probe");
+const statue=statueFile ? readStatue(JSON.parse(readFileSync(statueFile,"utf8"))) : undefined;
 const galleryFile=opt("gallery","");
 if (args.includes("--gallery") && (!galleryFile || !superflat))
     throw Error("--gallery needs a case file and --superflat");
@@ -222,7 +227,7 @@ if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && 
     throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
     armor.length || toolCases.length || harvesting || display || pairs.length || slabs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
-    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || gallery || habitat || recovery || workshop);
+    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || statue || gallery || habitat || recovery || workshop);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
 if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
@@ -321,12 +326,13 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
     pairReads:pairs.length ? true : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,gallery,habitat,shaping,recovery,workshop,xpOrbs:xpOrbs || undefined,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,statue,gallery,habitat,shaping,recovery,workshop,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
     entities:entities.length ? entities : undefined,cameraArrivals:entities.length?true:undefined,
+    walkPortraits:entities.some(e=>e.walk) || undefined,
     route,waitTicking:waitTicking || undefined,
     scenario:scenario?.sha256,starter:scenario?.starter,templates:templates?.check,placedTemplate:placedTemplate || undefined};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
@@ -774,6 +780,7 @@ try {
 				// Keep crops and both tree canopies clear of prior pens, animals
 				// and storage. Shared save platforms end at y=280.
 				harvest:harvesting && (()=>harvest({...driver,saveFloor:300},harvesting,steps.harvest={},waitTicking)),
+				statue:statue && (()=>runStatue(driver,statue,steps.statue={})),
 				gallery:gallery && (()=>runGallery(driver,gallery,steps.gallery={})),
 				habitat:habitat && (()=>runHabitat(driver,habitat,steps.habitat={})),
 				pasture:pasture && (()=>checkPasture(driver,pasture,steps.pasture={})),

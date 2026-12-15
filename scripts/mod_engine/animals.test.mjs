@@ -180,13 +180,21 @@ test("walk checks require displacement, animation progress and a server observat
             assert.equal(condition,"entity @e[type=example:cub,name=Visitor1,x=-2,y=220,z=-1,distance=0.125..6]");
             return true;
         },
+        ev:async()=>({...moved,ticks:54,targeted:true}),
         shot:async name=>assert.equal(name,"animal-1-moved")
     };
-    await walkWithAnimal(driver,entry,"animal",1);
+    const aim=async()=>({...moved,ticks:52,targeted:true});
+    await walkWithAnimal(driver,entry,"animal",1,aim);
+    assert.equal(entry.motion.confirmed,true);
     assert.equal(entry.motion.moved,moved);
     assert.equal(entry.motion.player[2],-2);
+    for (const fault of [{targeted:false},{ticks:51},{position:before.position},{name:"Other"}])
+        await assert.rejects(walkWithAnimal({...driver,ev:async()=>({...moved,ticks:54,targeted:true,...fault})},
+            entry,"animal",1,aim));
+    let i=0;
+    await assert.rejects(walkWithAnimal({...driver,ask:async()=>i++===0},entry,"animal",1,aim),/after photograph/);
     driver.ask=async()=>false;
-    await assert.rejects(walkWithAnimal(driver,entry,"animal",1),/server/);
+    await assert.rejects(walkWithAnimal(driver,entry,"animal",1,aim),/server/);
 });
 test("animal validation rejects substitutions, missing renderers and lost names after reopening",()=>{
     validateAnimal({...animal,ticks:2},animal,"Visitor1");
