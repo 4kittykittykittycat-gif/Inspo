@@ -55,6 +55,17 @@ node scripts/mod_engine/run_packs.mjs --site build/site --url "$url" --prefix tr
 
 In each `build/pack-PREFIX-NAME` directory inspect `observations.json`, the original log, screenshots and method samples. `review` means the pack awaits human review. Even a clean run earns zero automatic credit. The draft `review-input.json` records hashes and leaves target decisions empty. Complete it per feature using the review rules below, retain the raw evidence locally, and validate with `campaign.mjs --verify-evidence`. Never promote a dependency just because its consumer worked.
 
+### Review recipes and animals together
+
+The following command reads multiple completed packets from one distribution. It validates the run and file hashes and rescans the logs before indexing the observations. Keep the review index in the ignored build directory.
+
+```sh
+node scripts/mod_engine/inspect_actions.mjs --site build/site \
+  build/pack-trial-01-town build/pack-trial-01-outfitter >build/actions-trial-01.json
+```
+
+Each row refers to the frozen plan in sequence order. Recipe rows group the grid, ingredient confirmations, preview, transferred stack, server totals, placement, neighbor, state changes or food use with the relevant image names. Animal rows cover the UUID, variant, renderer, costs, movement, pens and reload. The `gaps` array identifies missing or contradictory observations, including actions never reached after an error. Other images, warnings, failed steps and overall attempt flags remain available. Review the images, module attribution, code profiles and any other features separately. This command never assigns compatibility or edits a packet.
+
 ### Audit pack attempts on a single build
 
 ```sh
@@ -573,6 +584,10 @@ Use [tank.json](cases/tank.json) with `--slugs mavapi,mavm,fabric-api --item min
 For checks independent of natural generation, such as crafting or container transfers, add `--superflat --world-probe build/world-probe-1.5.jar`. The driver selects Superflat through the World tab, takes a screenshot and requires the server to report grass at Y -61 in three separate plains chunks. An ignored preset fails the run. Keep the default terrain for structures, biomes, dimensions and natural spawns. A flat-world review gives no evidence for those features.
 
 ### Structures and dimensions
+
+After a dimension command the driver checks the destination on the client, waits for a loaded chunk and verifies the player's exact position and dimension on the server. If the pause menu appears during the load, it records the interruption and presses Escape once. Resuming needs a fresh load check. Repeated pauses fail the run.
+
+On a steep hillside the driver estimates the uphill direction from eight neighboring chunk heights. It checks the space along the view toward the original surface block before choosing a position. All cameras still require the server position, client angles and complete image checks.
 
 When checking an indexed structure piece, the driver sends up to six independent block predicates together after taking a single client snapshot. The comparison records the ordered conditions, the complete replies and elapsed time. A failed condition still collects mismatch diagnostics and fails even if the blocks subsequently agree. No further input is safe when the batch has a missing or extra reply.
 

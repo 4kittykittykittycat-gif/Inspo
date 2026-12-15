@@ -14,16 +14,27 @@ export function parseVisits(value) {
     });
 }
 
-export async function travelLoaded(driver, x,y,z,pitch) {
+export async function travelLoaded(driver, x,y,z,pitch,{yaw=0,transition}={}) {
     const {chat,ask,sleep,waitEv,worldMs} = driver;
     const target = travelTarget(x,y,z);
     const end = Date.now()+worldMs;
-    await chat(target.teleport(pitch));
+    // /execute in has already sent the player to this destination.
+    if (!transition) await chat(target.teleport(pitch,yaw));
     await waitEv(target.arrived,worldMs,"arrival in new terrain");
     // The teleport is acknowledged before the chunk reaches full status. Poll
     // within one deadline, even if the server is still generating its neighbors.
     while (Date.now() < end) {
-        if (await ask(`loaded ${x} ${y} ${z}`, Math.max(1000,end-Date.now()))) return [x,y,z];
+        const loaded=await ask(`loaded ${x} ${y} ${z}`, Math.max(1000,end-Date.now()));
+        if (transition && await driver.ev(driver.screen)==="PauseScreen") {
+            // A dimension transition can release the mouse and pause the
+            // integrated world. Commands still get replies while ticks stop.
+            if (transition.resumed) throw Error("Repeated pause during dimension change");
+            transition.resumed=true;
+            await driver.key("Escape","Escape",27);
+            await waitEv(driver.inWorld,Math.max(1000,end-Date.now()),"resume after dimension change");
+            continue;
+        }
+        if (loaded) return [x,y,z];
         await sleep(800);
     }
     throw Error("Server did not load the destination chunk");
@@ -206,26 +217,71 @@ export function surfaceCameras([x,,z],height,neighbors=[]) {
     });
 }
 
+// A cliff can put most of a downward view beyond the last rendered
+// section. Estimate the uphill direction from the eight adjacent columns
+// and look back towards the same confirmed surface block from downslope.
+export function hillsideCameras([x,y,z],height,columns) {
+    if (height!==y) return [];
+    const cx=x>>4,cz=z>>4;
+    let east=0,south=0,drop=0;
+    for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++) {
+        if (!dx && !dz) continue;
+        const point=columns.find(p=>p.cx===cx+dx && p.cz===cz+dz);
+        if (!point?.at) return [];
+        const d=point.at[1]-height;
+        drop=Math.max(drop,-d);
+        east+=dx*d;
+        south+=dz*d;
+    }
+    if (drop<12 || Math.hypot(east,south)<24) return [];
+    const scale=4/Math.hypot(east,south);
+    const dx=Math.round(east*scale),dz=Math.round(south*scale);
+    const yaw=Math.atan2(-dx,dz)*180/Math.PI;
+    return [10,8].map(rise=>{
+        const feet=[x-dx,y+rise,z-dz];
+        const pitch=Math.atan2(rise+0.62,Math.hypot(dx,dz))*180/Math.PI;
+        const checks=[feet,[feet[0],feet[1]+2,feet[2]]];
+        // Probe the cells between the spectator's eye and the top face.
+        // The last sample lies above that face, never inside the target.
+        const steps=4*(rise+1);
+        for (let n=0;n<steps;n++) {
+            const fraction=1-n/steps;
+            const at=[Math.floor(x+.5-dx*fraction),y+1+Math.floor((rise+.62)*fraction),
+                Math.floor(z+.5-dz*fraction)];
+            if (!checks.some(p=>p.every((v,i)=>v===at[i]))) checks.push(at);
+        }
+        return {feet,yaw,pitch,checks};
+    });
+}
+
 export function cameraReadings(options,blocks) {
-    if (blocks.length!==options.length*9) throw Error("Incomplete camera survey");
-    return options.map(({feet,pitch,checks},index)=>{
-        const ids=blocks.slice(index*9,(index+1)*9);
-        return {feet,pitch,checks,ids,clear:ids.every(id=>/^minecraft:(?:air|cave_air|void_air)$/.test(id))};
+    if (blocks.length!==options.reduce((n,o)=>n+o.checks.length,0)) throw Error("Incomplete camera survey");
+    let offset=0;
+    return options.map(view=>{
+        const ids=blocks.slice(offset,offset+view.checks.length);
+        offset+=ids.length;
+        return {...view,ids,clear:ids.every(id=>/^minecraft:(?:air|cave_air|void_air)$/.test(id))};
     });
 }
 
 async function openCamera(driver,focus,height,visit) {
-    visit.cameraTerrain=viewPoints(generatedWorld(driver.log),focus,visit.dimension);
-    const options=surfaceCameras(focus,height,visit.cameraTerrain);
+    const world=generatedWorld(driver.log);
+    visit.cameraTerrain=viewPoints(world,focus,visit.dimension);
+    const slopes=nearbyColumns(world.chunks,focus,visit.dimension);
+    const uphill=hillsideCameras(focus,height,slopes);
+    if (uphill.length) visit.slopes=slopes;
+    const options=[...uphill,...surfaceCameras(focus,height,visit.cameraTerrain)];
     const cells=options.flatMap(o=>o.checks.map(at=>({at})));
     const observed=await driver.ev("("+clientBlocks+")("+JSON.stringify(cells)+")");
     visit.cameras=cameraReadings(options,observed);
     const best=visit.cameras.find(o=>o.clear);
     if (!best) return null;
-    const pos=await travelLoaded(driver,...best.feet,best.pitch);
+    const yaw=best.yaw??0;
+    const pos=await travelLoaded(driver,...best.feet,best.pitch,{yaw});
     const target=travelTarget(...pos);
-    await driver.waitEv(`((p,x,y,z,pitch)=>p && Math.hypot(p.x-x,p.y-y,p.z-z)<0.25 &&
-        Math.abs(p.pitch-pitch)<0.05)(EaglerMods.getState().player,${pos[0]+0.5},${pos[1]},${pos[2]+0.5},${best.pitch})`,
+    await driver.waitEv(`((p,x,y,z,pitch,yaw)=>p && Math.hypot(p.x-x,p.y-y,p.z-z)<0.25 &&
+        Math.abs(p.pitch-pitch)<0.05 && Math.abs((p.yaw-yaw)-360*Math.round((p.yaw-yaw)/360))<0.05)
+        (EaglerMods.getState().player,${pos[0]+0.5},${pos[1]},${pos[2]+0.5},${best.pitch},${yaw})`,
         30000,"surface camera position");
     if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
     return pos;
@@ -368,7 +424,10 @@ export async function visitWorld(driver, targets, results, templates) {
             await chat("/execute in " + query + " run tp @s 8.5 120 8.5 0 85");
             await waitEv("EaglerMods.getState().dimension===" + JSON.stringify(query),worldMs,"entering " + query);
             visit.dimension = await ev("EaglerMods.getState().dimension");
-            visit.loaded = await travelLoaded(driver,8,120,8,85);
+            visit.loaded = await travelLoaded(driver,8,120,8,85,{transition:visit});
+            await waitEv(driver.inWorld,worldMs,"active destination world");
+            visit.arrived=await ask(travelTarget(8,120,8).atBlock);
+            if (!visit.arrived) throw Error("Wrong server position after dimension change");
             visit.confirmed = await ask("dimension " + query);
             if (!visit.confirmed) throw Error("Wrong server dimension for " + query);
             await shot("dimension-" + results.length);

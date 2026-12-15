@@ -2,9 +2,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface,skyRegions} from "./surface_frame.mjs";
 import {cameraReadings,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
-    selectDetails,surfaceCameras} from "./visits.mjs";
+    selectDetails,surfaceCameras,hillsideCameras} from "./visits.mjs";
 
 const w=256,h=128;
+
+test("a cliff view faces the observed block from downhill and requires an open sightline",()=>{
+    const target=[2280,123,-1256],p=[95,102,95,114,123,110,129,127,119];
+    const columns=p.map((y,i)=>({cx:141+Math.floor(i/3),cz:-80+i%3,at:[0,y,0]}));
+    const options=hillsideCameras(target,123,columns);
+    assert.equal(options.length,2);
+    for(const {feet,pitch,yaw,checks} of options) {
+        assert.ok(feet[0]<target[0] && feet[2]>target[2]);
+        const a=yaw*Math.PI/180,d=(feet[1]+.62-target[1])/Math.tan(pitch*Math.PI/180);
+        assert.ok(Math.abs(feet[0]-Math.sin(a)*d-target[0])<1e-8);
+        assert.ok(Math.abs(feet[2]+Math.cos(a)*d-target[2])<1e-8);
+        assert.ok(checks.every(p=>p[1]>target[1]));
+        assert.deepEqual(checks.at(-1),[2280,124,-1256]);
+    }
+    const air=options.flatMap(o=>o.checks.map(()=>"minecraft:air"));
+    assert.deepEqual(cameraReadings(options,air).map(o=>o.clear),[true,true]);
+    const blocked=air.with(options[0].checks.length-1,"minecraft:stone").with(-1,null);
+    assert.deepEqual(cameraReadings(options,blocked).map(o=>o.clear),[false,false]);
+    assert.deepEqual(hillsideCameras(target,123,columns.slice(1)),[]);
+    assert.deepEqual(hillsideCameras(target,124,columns),[]);
+    assert.deepEqual(hillsideCameras(target,123,columns.map(c=>({...c,at:[0,122,0]}))),[]);
+});
 
 test("avoid an obstructed or unloaded camera without replacing a single block",()=>{
     const cameras=surfaceCameras([40,63,24],65);

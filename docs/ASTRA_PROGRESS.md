@@ -1085,6 +1085,14 @@ A scan of class-file references including nested Fabric JARs found JOpt Simple i
 
 Site 55 is `5b56346bfaf4a2419f70799e9ac310bf32b28d3356749d60457b6f93be2b4cd7`. The engine class download grew from 17,781,835 to 17,815,253 bytes. No change to Wasm, the call table, patched sources, renderer or worker scheduling. Keep `jopt-simple` in the local game libraries during integration. Fresh direct and fiber JDK comparisons each passed 4,444/4,444. Both pack round trips, table, compiler, character names, collectors and migrations, runtime, patch composition, world mods, WebGPU, SIMD and translator checks passed alongside 332 Node tests. No gameplay credit carries over.
 
+## Inspecting actions together and surveying hillsides
+
+[The action index](../scripts/mod_engine/GAMEPLAY.md#review-recipes-and-animals-together) rechecks a completed packet and groups observations and screenshots by the requested actions. It reconciled 19 Town and four Outfitter recipes and ten Pasture animals, including both capybaras and the squirrel that moved on the server and advanced their client walk cycles. It retained missing work in local-205 and local-211. These historical checks make no changes to any verdict.
+
+Local-207 Valley confirmed the oak and birch villages but failed the peak image check after all seven frames showed a gap. Around the mountain all 25 sampled columns had geometry. Their heights ranged from 73 to 138. The driver now checks the uphill sightline toward the original block before the first photo. The full-resolution rejection rules still apply. A paired comparison needs new runs for both generators.
+
+Local-206 Basalt crafted and removed blocks, then switched to the Nether. A pause menu appeared after the loading screen. Server ticks stopped while commands still received negative replies. New dimension tests record a single resume, require a fresh load check, then confirm the actual player position and dimension. No interaction clicks are retried. All 337 Node tests passed. This checkpoint changes the test harness only.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

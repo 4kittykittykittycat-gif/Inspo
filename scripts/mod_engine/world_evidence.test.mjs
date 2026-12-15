@@ -120,6 +120,7 @@ test("a ceiling view needs a real floor and consecutive air including headroom",
 test("an empty biome column is a failed observation, not a request below the build limit",async()=>{
     const results=[],checks=[];
     const driver={log:["0.1 [log] {W} WEBCRAFT_CHUNK test:void 0 0 test:edge -1 minecraft:air"],
+        screen:"screen",inWorld:"active",
         worldMs:5000,waitEv:async()=>true,ev:async expr=>{
             if (expr.includes("function sampleTerrain")) return {samples:25,pending:0,chunks:around,observed:[["test:edge",[8,80,8]]]};
             if (expr.includes("function ceilingInfo")) return null;
@@ -178,15 +179,35 @@ test("connector counts must refer to a real piece and be internally consistent",
 
 test("a dimension change waits for the client, a loaded chunk and the server",async () => {
     const checks = [], results = [];
-    const driver = {log:[],chat:async()=>{},waitEv:async expr=>checks.push(expr),
+    const driver = {log:[],chat:async()=>{},waitEv:async expr=>checks.push(expr),inWorld:"active",
         worldMs:5000,ev:async()=>"test:void",ask:async cmd=>{checks.push(cmd);return true;},
         shot:async name=>checks.push(name)};
     await visitWorld(driver,parseVisits("dimension=test:void"),results);
     assert.match(checks[0],/dimension==="test:void"/);
-    assert.deepEqual(checks.slice(2),["loaded 8 120 8","dimension test:void","dimension-1"]);
+    assert.deepEqual(checks.slice(2),["loaded 8 120 8","active",
+        "entity @s[x=8.5,y=120,z=8.5,distance=..0.25]","dimension test:void","dimension-1"]);
     assert.equal(results[0].confirmed,true);
     driver.ask = async condition=>!condition.startsWith("dimension ");
     await assert.rejects(visitWorld(driver,parseVisits("dimension=test:void"),[]),/Wrong server/);
+    driver.ask=async condition=>!condition.startsWith("entity ");
+    await assert.rejects(visitWorld(driver,parseVisits("dimension=test:void"),[]),/Wrong server position/);
+});
+
+test("a transition may resume one pause and needs a fresh load check",async()=>{
+    const events=[],results=[];
+    let paused=true;
+    const driver={log:[],worldMs:5000,screen:"screen",inWorld:"active",
+        waitEv:async expr=>events.push(expr),chat:async cmd=>events.push(cmd),
+        ev:async expr=>expr==="screen" ? (paused?"PauseScreen":"") : "test:dim",
+        key:async (name,code,n)=>{events.push([name,code,n]);paused=false;},
+        ask:async cmd=>{events.push(cmd);return true;},shot:async label=>events.push(label)};
+    await visitWorld(driver,parseVisits("dimension=test:dim"),results);
+    assert.equal(results[0].resumed,true);
+    assert.equal(events.filter(e=>typeof e==="string" && e.includes("tp @s")).length,1);
+    assert.deepEqual(events.slice(4,9),["loaded 8 120 8",["Escape","Escape",27],"active","loaded 8 120 8","active"]);
+    paused=true;
+    driver.key=async()=>{};
+    await assert.rejects(visitWorld(driver,parseVisits("dimension=test:dim"),[]),/Repeated pause/);
 });
 
 test("a negative search still fails the group after collecting later visits",async()=>{
