@@ -239,6 +239,39 @@ Use `--play` to extend the inventory check. The player travels to new terrain, w
 
 The browser check uses a fresh temporary profile, installs the requested JARs in local browser storage, creates a world and checks that the player remains in it. The JSON report records active Java reports, server data packs, dropped mixins, console errors and timings. Inspect the log and screenshots for each failure. A clean start cannot establish that every recipe, input, shader, menu or interaction works.
 
+## Check a block attachment after rotating a structure
+
+An item frame stores both its entity position and its attachment block. When a generated structure produces a distance error, compare the same saved template and the observed placement transform with both data fixers. This probe reads one archive as data and uses the game codecs. No mod classes run in the JVM. The check assumes no mirror and a zero rotation pivot.
+
+Run from the repository root with a JDK 25 toolchain, an absolute client JAR path in `MC_JAR`, the library directory in `GAME_LIBS`, the patched client and a populated corpus cache. This example reproduces the three frames from the beekeeper hut in the apiary run.
+
+```bash
+(
+set -eu
+p="$PWD/build/attachment-check"
+mkdir -p "$p/port"
+game="$MC_JAR:$GAME_LIBS/*"
+src=target_teavm_263/src/main/java
+javac -proc:none --release 25 -cp "$game" -d "$p" scripts/mod_engine/probe/AttachmentPositions.java
+javac -proc:none --release 25 -cp "$game" -d "$p/port" "$src/net/minecraft/util/datafix/DataFixers.java" "$src/dev/browserport/datafix/LegacyItems.java"
+client="$PWD/build/client-26.3-patched.jar"
+archive="$PWD/build/mod-corpus/jars/3c6ba4ba36ad5c6e647a5c669c7f33a805831fcb.jar"
+cd "$p"
+for mode in vanilla port; do
+  cp="$p:$game"
+  if [ "$mode" = port ]; then cp="$p:$p/port:$client:$GAME_LIBS/*"; fi
+  java -XX:ActiveProcessorCount=2 -Xmx1800m -cp "$cp" AttachmentPositions "$mode" "$archive" \
+    data/friendsandfoes/structure/beekeeper_hut/hut/wall/wall2.nbt COUNTERCLOCKWISE_90 -120 120 767 >"$mode.log"
+  sed -n 's/^.*POSITION /POSITION /p' "$mode.log" >"$mode.txt"
+  test "$(wc -l < "$mode.txt")" = 3
+done
+cmp vanilla.txt port.txt
+cat vanilla.txt
+)
+```
+
+Each line shows the block containing the moved entity, whether its saved attachment would still be within 16 blocks, and the attachment after applying the same transform to the local block. Compare with both the server log and the code that placed the entities. This test cannot certify the mod in a native Fabric environment or earn a gameplay pass.
+
 ## Compare translator builds
 
 With a locked `--slugs` list, add `--compile 8192` to compile an evenly spaced sample of methods with bytecode. The sample records the input digest, method count, bytes and exception handlers. It does not initialize the classes or execute the generated functions. The `compileCpuMs` and `compileMs` metrics cover process CPU and elapsed time for compilation only. On Node versions with `process.threadCpuUsage`, `compileThreadMs` isolates CPU time on the calling thread. The `compile_heapUsed` delta includes live wrappers and their captured state.

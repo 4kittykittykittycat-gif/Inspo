@@ -1229,6 +1229,12 @@ The staged identity probe failed on beta 20 and passed on both sides of beta 21.
 
 Both direct and fiber suites matched all 4,458 checks. Patch composition, world mods, WebGPU, SIMD kernels, class packs, runtime, 387 Node tests and the JVM checker passed. The first low-priority JVM run hit its 15-second subprocess timeout under concurrent play. A normal-priority rerun used the same limit and passed. The translator is 4,300,689 bytes, or 1,076,063 at gzip level 9. The total compressed increase across translator and bridge was 168 bytes. Release metadata changed in `webcraft-version.json`.
 
+## December 15 — Three invalid frame positions in the apiary pack
+
+The 238 apiary run located a beekeeper hut but logged three invalid block attachments. The observed wall2 piece started at (−120, 120, 767) with a counterclockwise quarter turn. The three frame positions in the error log matched the saved attachments at X −28 through −30, Y −59, Z −14 exactly. The transformed attachments should have X −120, Y 120 and Z 765 through 767.
+
+`probe/AttachmentPositions.java` reproduced all three mismatches with identical output from the official 26.3 data fixer and the port's data fixer. The locked structure processor mixin replaces the placement path, updates Pos and removes UUID. Its entity write omits the block_pos update present in vanilla. The item frame helper changes rotation. This points to the processor path, but a full native Fabric comparison is still outstanding. No mod or game behavior was overridden. The pack remains uncredited despite the other completed actions. Reproduction steps are in the mod engine README.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
