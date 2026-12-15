@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.15",
+  "version": "26.3.3-beta.16",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.16",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed Java record comparisons running component checks in the wrong order",
+        "Fixed record keys treating strings as equal to numbers with matching text",
+        "Reduced repeated field and method lookups when mods compare or hash records"
+      ]
+    },
     {
       "version": "26.3.3-beta.15",
       "date": "2026-12-15",

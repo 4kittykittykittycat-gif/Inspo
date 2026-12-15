@@ -2951,6 +2951,37 @@ function returnArg0Direct(_rt,a0){
 return a0===undefined?null:a0;}
 function makeConstReturnDirect(val){
 return function constReturnDirect(){return val;};}
+function makeVirtualIc(owner,name,desc,caller,n,isIface){
+return{
+t:1,
+o:owner,
+n:name,
+d:desc,
+k:name+desc,
+ck:null,
+cls:"",
+isStr:false,
+fn:null,
+c1:"",f1:null,
+c2:"",f2:null,
+c3:"",f3:null,
+lSite:null,
+mm:null,
+caller,
+nArgs:n,
+isIface,
+_inList:false};}
+function makeGetFieldIcObj(ref,canDot=VALID_JS_IDENT_RE.test(ref.name)&&!isReservedFieldKey(ref.name)){
+return{
+t:4,o:ref.owner,n:ref.name,d:ref.descriptor,def:defaultValueForDesc(ref.descriptor),
+cls:"",fn:"",mode:0,get:null,
+c1:null,fn1:"",m1:0,g1:null,
+c2:null,fn2:"",m2:0,g2:null,
+c3:null,fn3:"",m3:0,g3:null,
+any:canDot?0:-1,
+_inList:false};}
+function recordComponent(rt,g,v){
+return !g?null:g.t===4?_CH.icGetField(rt,g,v):rt._invokeMethodHandle(g,[v],null,null);}
 function makeSimpleGetFieldDirect(ic){
 return function simpleGetFieldDirect(rt,a0){
 if(a0!=null&&a0.__cls===ic.cls){
@@ -3126,14 +3157,7 @@ return makeSimpleGetStaticDirect({t:3,o:ref.owner,n:ref.name,d:ref.descriptor,sf
 if(!isStatic&&n===3&&insns[0].op===0x2A&&insns[1].op===0xB4&&insns[2].op>=0xAC&&insns[2].op<=0xB0){
 const ref=cp[insns[1].idx];
 if(ref){
-return makeSimpleGetFieldDirect({
-t:4,o:ref.owner,n:ref.name,d:ref.descriptor,def:defaultValueForDesc(ref.descriptor),
-cls:"",fn:"",mode:0,get:null,
-c1:null,fn1:"",m1:0,g1:null,
-c2:null,fn2:"",m2:0,g2:null,
-c3:null,fn3:"",m3:0,g3:null,
-any:VALID_JS_IDENT_RE.test(ref.name)&&!isReservedFieldKey(ref.name)?0:-1,
-_inList:false});}}
+return makeSimpleGetFieldDirect(makeGetFieldIcObj(ref));}}
 if(!isStatic&&mDesc.params.length===1&&insns[0].op===0x2A&&decodeParamLoadSlot(insns[1])===1&&insns[2].op===0xB5){
 const isVoidSet=(n===4&&insns[3].op===0xB1);
 const isFluentSet=(n===5&&insns[3].op===0x2A&&insns[4].op===0xB0);
@@ -4510,14 +4534,7 @@ break;}
 case 0xB4:{
 const ref=cp[insn.idx];
 const canDot=VALID_JS_IDENT_RE.test(ref.name)&&!isReservedFieldKey(ref.name);
-const cid=addConst({
-t:4,o:ref.owner,n:ref.name,d:ref.descriptor,def:defaultValueForDesc(ref.descriptor),
-cls:"",fn:"",mode:0,get:null,
-c1:null,fn1:"",m1:0,g1:null,
-c2:null,fn2:"",m2:0,g2:null,
-c3:null,fn3:"",m3:0,g3:null,
-any:canDot?0:-1,
-_inList:false});
+const cid=addConst(makeGetFieldIcObj(ref,canDot));
 const icV=cid<HOIST_LIMIT?("_c"+cid):"_ic";
 if(trackEx)_bp("epc = "+pc+";");
 const fastGet=function(objVar,tmpVar){
@@ -4598,25 +4615,7 @@ const pd=parseMethodDescriptor(ref.descriptor);
 const n=pd.params.length;
 const ia=popInvokeArgs(pd.params,true);
 const canonOwner=rt.resolveClassName(ref.owner);
-const icObj={
-t:1,
-o:ref.owner,
-n:ref.name,
-d:ref.descriptor,
-k:ref.name+ref.descriptor,
-ck:null,
-cls:"",
-isStr:false,
-fn:null,
-c1:"",f1:null,
-c2:"",f2:null,
-c3:"",f3:null,
-lSite:null,
-mm:null,
-caller:cls.name,
-nArgs:n,
-isIface:op===0xB9,
-_inList:false};
+const icObj=makeVirtualIc(ref.owner,ref.name,ref.descriptor,cls.name,n,op===0xB9);
 const cid=addConst(icObj);
 const icV=cid<HOIST_LIMIT?("_c"+cid):"_ic";
 if(trackEx)_bp("epc = "+pc+";");
@@ -53365,11 +53364,16 @@ const simple=recDollar>=0?recBase.slice(recDollar+1).replace(/^\d+/,""):recBase;
 const namesRaw=bsm.args[1]&&bsm.args[1].value?String(bsm.args[1].value):"";
 const compNames=namesRaw.length>0?namesRaw.split(";"):[];
 const getters=bsm.args.slice(2);
-const compDescs=new Array(getters.length);
+// A record call site uses the same invalidatable field and virtual
+// caches as ordinary bytecode. Component values can change on each call.
+const compDescs=new Array(getters.length),calls=[];
+const eq=indy.name==="equals";
 for(let i=0;i<getters.length;i++){
 const g=getters[i];
-compDescs[i]=!g?"Ljava/lang/Object;":(g.referenceKind<=2?g.descriptor:parseMethodDescriptor(g.descriptor).ret);}
-om={simple,compNames,getters,compDescs};
+const d=compDescs[i]=!g?_LO:(g.referenceKind<=2?g.descriptor:parseMethodDescriptor(g.descriptor).ret);
+if(g&&g.referenceKind===1)getters[i]=makeGetFieldIcObj(g);
+if(d.length>1&&(eq||indy.name==="hashCode"))calls[i]=makeVirtualIc(null,indy.name,eq?_DOZ:"()I",null,eq?1:0,false);}
+om={simple,compNames,getters,compDescs,calls};
 site._omPlan=om;}
 const getters=om.getters;
 const compDescs=om.compDescs;
@@ -53379,7 +53383,7 @@ const target=args[0];
 const parts=new Array(getters.length);
 for(let i=0;i<getters.length;i++){
 const g=getters[i];
-const v=!g?null:(g.referenceKind===1?this.getField(target,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[target],null,null));
+const v=recordComponent(this,g,target);
 parts[i]=(compNames[i]||("f"+i))+"="+this.jvmToString(v,compDescs[i]);}
 return om.simple+"["+parts.join(", ")+"]";}
 if(indy.name==="equals"){
@@ -53387,11 +53391,12 @@ const a=args[0];
 const b=args[1];
 if(a===b)return 1;
 if(b==null||this._getClassName(a)!==this._getClassName(b))return 0;
-for(let i=0;i<getters.length;i++){
+// JDK ObjectMethods nests each comparison outside the preceding ones.
+for(let i=getters.length-1;i>=0;i--){
 const d=compDescs[i];
 const g=getters[i];
-const va=!g?null:(g.referenceKind===1?this.getField(a,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[a],null,null));
-const vb=!g?null:(g.referenceKind===1?this.getField(b,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[b],null,null));
+const va=recordComponent(this,g,a);
+const vb=recordComponent(this,g,b);
 if(d==="F"||d==="D"){
 if(!Object.is(va,vb))return 0;
 continue;}
@@ -53402,9 +53407,12 @@ if(va===vb)continue;
 if(d.charCodeAt(0)===91)return 0;
 if(va==null||vb==null)return 0;
 if(typeof va==="string"||va.__cls===_STR){
-if(this.asJsString(va)!==this.asJsString(vb))return 0;
+if((typeof vb!=="string"&&vb.__cls!==_STR)||this.asJsString(va)!==this.asJsString(vb))return 0;
 }else if(typeof va==="object"){
-if(!this.invokeVirtual(va,"equals",_DOZ,[vb]))return 0;
+const ic=om.calls[i];
+if(!ic||va.__proxyHandler||va.__samMethodMap){
+if(!this.invokeVirtual(va,"equals",_DOZ,[vb]))return 0;}
+else if(!(va.__cls===ic.cls&&ic.fn?ic.fn(this,va,vb):_CH.icVirt1(this,ic,va,vb)))return 0;
 }else{
 return 0;}}
 return 1;}
@@ -53414,7 +53422,7 @@ let h=0;
 for(let i=0;i<getters.length;i++){
 const d=compDescs[i];
 const g=getters[i];
-const v=!g?null:(g.referenceKind===1?this.getField(target,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[target],null,null));
+const v=recordComponent(this,g,target);
 let ch=0;
 if(d==="Z")ch=v?1231:1237;
 else if(d==="F")ch=javaFloatHashCode(v);
@@ -53425,7 +53433,10 @@ else if(v==null)ch=0;
 else if(typeof v==="string")ch=javaStringHashCode(v);
 else if(typeof v==="bigint")ch=Number(BigInt.asIntN(32,v^(BigInt.asUintN(64,v)>>32n)));
 else if(typeof v==="number")ch=v|0;
-else if(typeof v==="object")ch=this.invokeVirtual(v,"hashCode","()I",_EA)|0;
+else if(typeof v==="object"){
+const ic=om.calls[i];
+if(!ic||v.__proxyHandler||v.__samMethodMap)ch=this.invokeVirtual(v,"hashCode","()I",_EA)|0;
+else ch=(v.__cls===ic.cls&&ic.fn?ic.fn(this,v):_CH.icVirt0(this,ic,v))|0;}
 h=(Math.imul(31,h)+ch)|0;}
 return h;}}
 if(bOwner===_JL+"runtime/SwitchBootstraps"){

@@ -343,7 +343,7 @@ function compare() {
             assert.ok(name && Number.isInteger(Number(value)));
             return [name,Number(value)];
         }));
-        assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers","atomics","fields","formatting"]);
+        assert.deepEqual(Object.keys(reference),["dispatch","callbacks","collections","insertions","allocations","buffers","atomics","fields","recordKeys","formatting"]);
         const fixture=join(dir,"inputs.json");
         writeFileSync(fixture,JSON.stringify({reference,dir,count,archives,roundTrips,bridge,pack,table,compile,checkCodegen}));
         let workload;

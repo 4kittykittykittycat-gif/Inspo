@@ -173,6 +173,32 @@ public final class TranslatorProbe {
         return 31 * hash + ((Eighth)values[7]).remaining;
     }
 
+    private record Rule(String name, int revision) {}
+    private record Step(Object input, Rule rule, boolean recursive) {}
+
+    public static int recordKeys(int n) {
+        // Nested records with repeated structural comparisons and hashes.
+        // Allocate two independent sets so identity cannot decide equality.
+        Step[] left = new Step[32], right = new Step[32];
+        for (Step[] table : new Step[][] {left, right}) {
+            for (int i=0; i<table.length; i++) {
+                Object input = switch (i & 3) {
+                    case 0 -> new Rule("A", i);
+                    case 1 -> new Step(new Rule("B", i), new Rule("C", i+1), false);
+                    case 2 -> "key";
+                    default -> null;
+                };
+                table[i] = new Step(input, new Rule("rule", i % 5), (i & 2) == 0);
+            }
+        }
+        int sum = 0;
+        for (int i=0; i<n; i++) {
+            Step a = left[i & 31], b = right[(i + ((i >> 5) & 1)) & 31];
+            sum = 31*sum + (a.equals(b) ? a.hashCode() : b.hashCode());
+        }
+        return sum;
+    }
+
     public static int formatting(int n) {
         // Class transforms repeatedly format member signatures and messages.
         String[] members = {"<init>", "read", "put", "size", "compute", "café", "移動", "write"};
@@ -202,6 +228,7 @@ public final class TranslatorProbe {
         System.out.println("buffers " + buffers(n));
         System.out.println("atomics " + atomics(n));
         System.out.println("fields " + fields(n));
+        System.out.println("recordKeys " + recordKeys(n));
         System.out.println("formatting " + formatting(n));
     }
 }

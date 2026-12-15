@@ -100,6 +100,20 @@ public final class Suite {
 
 	record Named<T>(String name, T value) {}
 
+	// Observe the actual order and short-circuit behavior of ObjectMethods.
+	static final class Part {
+		static String seen;
+		final int key;
+		Part(int key) { this.key = key; }
+		@Override public int hashCode() { seen += key; return key; }
+		@Override public boolean equals(Object other) {
+			seen += key;
+			return other instanceof Part p && p.key == key;
+		}
+	}
+	record Key(Part first, Part second, Part third) {}
+	record Measures(boolean enabled, byte b, char c, short n, long id, float f, double d) {}
+
 	enum Planet {
 		MERCURY(3.303e+23, 2.4397e6), EARTH(5.976e+24, 6.37814e6) {
 			@Override String label() { return "home"; }
@@ -450,6 +464,33 @@ public final class Suite {
 			p("rec", a + " " + a.equals(b) + " " + (a.hashCode() == b.hashCode()) + " " + a.x() + " " + new Named<>("n", List.of(1)));
 			try { new Point(-2000, 0); } catch (IllegalArgumentException e) { p("rec.compact", e.getMessage()); }
 			p("rec.hash", new Point(3, 4).hashCode() + " " + new Named<>("k", 5).hashCode() + " " + Objects.hash(1, "a", null) + " " + Arrays.hashCode(new int[] {1, 2}) + " " + List.of(1, 2).hashCode() + " " + Map.of("a", 1).hashCode() + " " + Set.of(3).hashCode() + " " + Boolean.TRUE.hashCode());
+		});
+		c("record access", () -> {
+			Key key = new Key(new Part(1), new Part(2), new Part(3));
+			for (int i = 0; i <= 3; i++) {
+				Key other = new Key(new Part(i == 1 ? 11 : 1), new Part(i == 2 ? 12 : 2), new Part(i == 3 ? 13 : 3));
+				Part.seen = "";
+				p("rec.order." + i, key.equals(other) + ":" + Part.seen);
+			}
+			Part.seen = "";
+			p("rec.twice", key.hashCode() + ":" + key.hashCode() + ":" + Part.seen);
+			Named<Object> text = new Named<>("n", "4");
+			p("rec.types", text.equals(new Named<>("n", 4)) + " " + text.equals(new Named<>("n", new StringBuilder("4"))) +
+				" " + text.equals(new Named<>("n", new String("4"))));
+			int[] arr = {1};
+			Named<Object> array = new Named<>("n", arr);
+			p("rec.array", array.equals(new Named<>("n", arr)) + " " + array.equals(new Named<>("n", arr.clone())));
+			Measures base = new Measures(true, (byte)-8, 'Z', (short)-222, -723459058172L, Float.NaN, -0.0);
+			p("rec.primitives", base.hashCode() + " " + base.equals(
+				new Measures(true, (byte)-8, 'Z', (short)-222, -723459058172L, Float.NaN, 0.0)));
+			int sum = 0;
+			for (int i = 0; i < 3; i++) {
+				for (Object value : new Object[]{"k", 5, 0x10000000aL, 1.25, 2.5f, false, List.of(4), Map.of("k", 4), null}) {
+					Named<Object> first = new Named<>("k", value);
+					if (first.equals(new Named<>("k", value))) sum = 31*sum + first.hashCode();
+				}
+			}
+			p("rec.polymorphic", sum);
 		});
 		c("enums", () -> {
 			p("enum", Arrays.toString(Planet.values()) + " " + Planet.valueOf("EARTH").ordinal() + " " + Planet.EARTH.label() + " " + Planet.MERCURY.label() + " " + Planet.EARTH.getDeclaringClass().getSimpleName() + " " + Planet.EARTH.compareTo(Planet.MERCURY));

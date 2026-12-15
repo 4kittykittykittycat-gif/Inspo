@@ -1051,6 +1051,16 @@ Biolith's MultiNoiseBiomeSource failed against the port's modified method bodies
 
 Local-204 Apiary failed on the pen floor during heavy server lag. Future workbench cases wait for the rendered floor across the four sides of the work area, including adjacent chunk sections, before placing anything. The wait has its own deadline and leaves the placement and interaction checks intact. The failed attempt earns no credit.
 
+## Record keys in 26.3.3-beta.16
+
+Server profiles showed repeated record hashing in the data fixer rewrite cache. Differential tests found two correctness faults in the ObjectMethods bootstrap. The translator evaluated components in declaration order for equality, reversing JDK 25's observable short circuit. It also compared text with numbers and builders using their printed forms. The new suite reproduced five mismatches on beta.15 and matched all 511 cases on the fix. Each bootstrap site now reuses invalidatable field and virtual dispatch caches from normal bytecode. No component value or hash is memoized.
+
+A scan for the ObjectMethods constant found 6,799 top-level class entries across 293 of 517 locked archives. That covers 281 target JARs directly and 348 targets including their locked dependencies. The game archive has 2,009 matching classes. This is potential exposure. Neither use of a record nor a profile sample proves a defect in a particular target.
+
+On Node 24.22.3 with four alternating processes per variant, the JDK-checked nested record workload used a median 739.020 ms of main-thread CPU on beta.15 and 532.877 ms on beta.16, down 27.9%. Use `bench_translator.mjs --against PATH_TO_OLD_TRANSLATOR --rounds 4 --count 8192 --repeats 8 --out build/records.json`. The individual timings varied under live Chromium load. This measures record work only. The translator grew from 4,293,349 to 4,293,826 bytes, or 396 more bytes at gzip level 9. Further size reduction remains open.
+
+Site 54 is `6ba053fd05176dab23f254c574fc4f9211eb1ff7cd207b8466ab2195a6000884` and reuses the unchanged Wasm and class packs from site 53. Both direct and fiber suites passed **4,444/4,444** against the staged translator. The runtime, table, class packs, Unicode, compiler, collections, migrations, patch composition, shader, SIMD, world mods and translator checks passed alongside 323 engine tests. No earlier gameplay totals carry forward. The only shared release file in this change is `webcraft-version.json`. Remote main still ends at `6de5024`.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
