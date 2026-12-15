@@ -1,0 +1,180 @@
+{
+  "build": "local-192-terrain",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-52",
+    "files": 5146,
+    "sha256": "224397b7fb00ae1ff89ecc7a4b5d3456c3b6a9eb63b18a1437a0343f3475c39a"
+  },
+  "files": {
+    "build/site-astra-52/minecraft-web-jvm-translator.js": "9f826c6e585fa79a1d82452affde390ef4dae85e7ba576506e578c327b5ad079",
+    "build/site-astra-52/wasm-gc/classes263m.wasm": "0d012f6aed104e75112c69cdd9cc838389f574eb17ca3360f8bc91057f886a6b",
+    "build/pack-local-192-terrain/terrain-attachment-1-initial.jpg": "df69bb8dfc10c19bdfe5c8821cb0665cea5b0cef8f4eed2c2818fe29e13024ce",
+    "build/pack-local-192-terrain/terrain-attachment-1-restored.jpg": "a80fce27f0e9f9132aa74886919a859eff411310da5176ad9c691ac3dd2cf18d",
+    "build/pack-local-192-terrain/terrain-create.jpg": "cd96c984b1f4afba08e2386525f9dfc8a47c1776e032e743e3c35f3cd7424841",
+    "build/pack-local-192-terrain/terrain-detail-2.jpg": "439b3817902221671dd565c91871a107e2990bd0ae47abdda31755ce8e753395",
+    "build/pack-local-192-terrain/terrain-detail-3.jpg": "7480149662dc63ba35e842666de615e82b41f6fe8d494a4ff61d09f0144a4082",
+    "build/pack-local-192-terrain/terrain-detail-4.jpg": "ca8cfb5bb0098a41ee26b56e8ed55c2423890516d5288e4520124e4d3f9943bf",
+    "build/pack-local-192-terrain/terrain-generated-1.jpg": "7d7652693823915b57d0876817cf9092efa994bb9f2a4092d24c987881507cfe",
+    "build/pack-local-192-terrain/terrain-inventory.jpg": "4bd3bbd7d064987321e882f42dcf2d0a687aa582d16108bddb3b1e8f88fc3504",
+    "build/pack-local-192-terrain/terrain-menu-1-open.jpg": "1899b9b64efb0d9bf88837edd2fa9bc866365a6aeb9801879ad2308197b6c972",
+    "build/pack-local-192-terrain/terrain-menu-1-result.jpg": "61b9041a10bf969cc62b5d21cc66ea7a1b23f1cdd448042c1baa0595f39bba4e",
+    "build/pack-local-192-terrain/terrain-menu-1-step-1.jpg": "1899b9b64efb0d9bf88837edd2fa9bc866365a6aeb9801879ad2308197b6c972",
+    "build/pack-local-192-terrain/terrain-menu-1-step-2.jpg": "786a354eea9cadaaa20977fd0483e9a454527e2a124e34fe473a577b7a6d9e2d",
+    "build/pack-local-192-terrain/terrain-menu-1-step-3.jpg": "d920c130d006e010091009976f821cb696e9016f72d130c53b7dd7a2b8b8f7a8",
+    "build/pack-local-192-terrain/terrain-menu-1-step-4.jpg": "d920c130d006e010091009976f821cb696e9016f72d130c53b7dd7a2b8b8f7a8",
+    "build/pack-local-192-terrain/terrain-menu-1-step-5.jpg": "4afa1e66ac31aac722a63af6a114b8c9f97118be8283b72b4414be8a02b34513",
+    "build/pack-local-192-terrain/terrain-menu-1-step-6.jpg": "63fd4cb082eea643f07f00f5cef410b3b53a60218c198e4ca04bc980696f8115",
+    "build/pack-local-192-terrain/terrain-pause.jpg": "7a95e76a4045ca5bb95e143f4c2aef8043397faff6c38ad403df69d517f3a211",
+    "build/pack-local-192-terrain/terrain-placed.jpg": "bf8c46ffcb2b302ca4d57455645800aa6f74e2dffafd8957a04df5aefe6586a4",
+    "build/pack-local-192-terrain/terrain-reopened.jpg": "7baa709dd8223ffccdacfb0aefb525a3991eae58278835e685f4df70fec1c602",
+    "build/pack-local-192-terrain/terrain-saved.jpg": "f616869bec6ca4a02c9cb28d775184f206316a6bf102e46d7e6f12c3f7375130",
+    "build/pack-local-192-terrain/terrain-title.jpg": "b4e4a267866f4f5127dc9732dff06abf8df5a9029f48cd8bebaa7560a8f7b960",
+    "build/pack-local-192-terrain/terrain-visit-1.jpg": "c921a04ba7655a196dd249cfe6ad604f654ed2b265489208761bae022541f3c7",
+    "build/pack-local-192-terrain/terrain-visit-2.jpg": "090e9b367f49c27ffe316bfbba2a3f6344956dcda7aee46ab5d3550ceb12dec4",
+    "build/pack-local-192-terrain/terrain-visit-3-retry-1.jpg": "6bf969b2785d03150ec92a6ef237b74236fd664b982cd0332c501794d369f581",
+    "build/pack-local-192-terrain/terrain-visit-3-retry-2.jpg": "1bc5bb9a9c797d1ed3b09755e5b5b303e940f8611b49b6aa2afdf85c48b9d7b5",
+    "build/pack-local-192-terrain/terrain-visit-3-retry-3.jpg": "31195f488d60b47327bc03f769bc43c74c65eaaea7b5c22522df450dbccd84e1",
+    "build/pack-local-192-terrain/terrain-visit-3-retry-4.jpg": "ce9ca475b923af1c2e2b1142ec6ee3e09bf35f21471cf16bc7bc38f0eef5357e",
+    "build/pack-local-192-terrain/terrain-visit-3.jpg": "87c6fd75a938518a4a4c3decc7aa2a14613a09e06dea2b5e78642eac2a7c56ef",
+    "build/pack-local-192-terrain/terrain-visit-4-retry-1.jpg": "5c07562af86338613b7a997c34f9df4c6548c3325d1a0571188dfc51d0524016",
+    "build/pack-local-192-terrain/terrain-visit-4-retry-2.jpg": "f60d88518a699c522470fd133e727f686d4e45340d601b11d223e9fdee1d7bf4",
+    "build/pack-local-192-terrain/terrain-visit-4-retry-3.jpg": "3cf67693687bc54f42e4c58aa29ab52a2c0b7824042bd467f6f38c15764eefe4",
+    "build/pack-local-192-terrain/terrain-visit-4.jpg": "e0d780e2b9cc48a2a4513c371d586f2dd2c651fca7f358fd748d795226e1319e",
+    "build/pack-local-192-terrain/terrain-world-list.jpg": "77d31971095738e56a3dee9743e366e15cd88339d38683e02c95dde6690fe30f",
+    "build/pack-local-192-terrain/terrain-world.jpg": "0930b548410d6c913993b57d027bc0ab4becd6fe31394635a6a543133ce15c1b",
+    "build/pack-local-192-terrain/terrain.json": "439f738ba84584fcd3bc3dc461d0a8896953fde858c2ba451c369fd9125169b9",
+    "build/pack-local-192-terrain/terrain.log": "4c4fca0e1a2621840ac800d86a48bf3f2451444dfcdcd7ba237c2fc2d89cf3f2"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8315/?webgl&seed=8675309",
+    "build": "local-192-terrain",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.10.jar",
+      "sha256": "9939a4dfb3fb94f10f4ace627a40da071a92e7d9232877e35389a38afc4d3088"
+    },
+    "visits": [
+      {
+        "kind": "biome",
+        "query": "terralith:forested_highlands"
+      },
+      {
+        "kind": "structure",
+        "query": "nova_structures:wild_ruin"
+      },
+      {
+        "kind": "structure",
+        "query": "towns_and_towers:village_ocean"
+      },
+      {
+        "kind": "structure",
+        "query": "towns_and_towers:village_forest"
+      }
+    ],
+    "recipes": [],
+    "menus": "c8dd7123d3da7908d4c9e461ef93983ff4b2f7b8720978da9762ce274bf5fb99",
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "generatedBlocks": [
+      {
+        "at": [
+          137,
+          -1,
+          151
+        ],
+        "block": "minecraft:crafter",
+        "slots": [
+          {
+            "slot": 0,
+            "item": "minecraft:iron_chain",
+            "count": 2
+          },
+          {
+            "slot": 2,
+            "item": "minecraft:iron_chain",
+            "count": 2
+          }
+        ]
+      }
+    ],
+    "waitTicking": true,
+    "templates": {
+      "archives": {
+        "Terralith_26.3_v2.6.5+26.3.jar": "ad953bdd258d23b85c6e5955d14fed89a525e50c68a80ac5cd652573068d0ca4",
+        "dungeons-and-taverns-6.2.0.jar": "d499e378524e116c17f1d74315f3914b7373e30bf009fc6e71b97061d7b6bc7e",
+        "t_and_t-fabric-neoforge-1.13.13.jar": "2336815d788efc2dfcd545986cfb507c4a9dc026da1c1aaf646305f58a74155c"
+      },
+      "sha256": "4ac8013b964a7597d819f42e0692b187f52aa6455fac03ac1d6076bbc09b6c95",
+      "size": 6439
+    },
+    "placedTemplate": "kaisyn:village/sparse_jungle_polynesian/houses/sparse_jungle_cartographer_and_library_1"
+  },
+  "targets": {
+    "terralith": {
+      "evidence": "build/pack-local-192-terrain/terrain.json",
+      "observation": "The server located Forested Highlands at 18,223,19. Both sides agreed on the biome at 2,223,3 and on clay at 40,63,24. The cliff view contains a narrow sky-colored gap despite meshes in all 25 sampled columns. Visual verification remains open.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "natures-compass": {
+      "evidence": "build/pack-local-192-terrain/terrain.json",
+      "observation": "Filtered the compass menu to Forested Highlands and searched. The HUD, client and server all recorded a successful search at 16,15. The result remained on screen after saving, disconnecting and reopening. An independent server locate found the same biome two blocks east and four south.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "towns-and-towers": {
+      "evidence": "build/pack-local-192-terrain/terrain.json",
+      "observation": "Observed 46 ocean village pieces, 124 forest village pieces and six server block matches per village. The escort ship matched 64/64 samples. Forest ground matched 13/15 with gravel at the other two positions. The upward compass frame kept its UUID and location at 18,223,83 through reload. The final views still had sky-colored edges.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "dungeons-and-taverns": {
+      "evidence": "build/pack-local-192-terrain/terrain.json",
+      "observation": "The ruin matched all 12 sampled template blocks, six confirmed by the server. The generated crafter at 137,-1,151 held two iron chains in each of slots 0 and 2. A small sky-colored strip remained at the edge of the ruin overview while two outer columns lacked meshes.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "lithostitched": {
+      "evidence": "build/pack-local-192-terrain/terrain.json",
+      "observation": "The parameter list hooks merged on both sides and the world contained the requested modded biome. The pack did not collect method samples to connect this terrain to an executed library hook.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  }
+}

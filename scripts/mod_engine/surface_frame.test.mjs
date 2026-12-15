@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {flatRegions,captureSurface} from "./surface_frame.mjs";
+import {flatRegions,captureSurface,skyRegions} from "./surface_frame.mjs";
 import {cameraReadings,detailRing,nearbyColumns,rankDetails,renderNeighborhood,surfaceCameras} from "./visits.mjs";
 
 const w=256,h=128;
@@ -52,7 +52,7 @@ test("a flat image stays unresolved while retaining the initial and retry eviden
         ev:async expression=>{
             assert.match(expression,/createImageBitmap/);
             assert.match(expression,/AA==/);
-            return {tiles:1000,largest:10};
+            return {tiles:1000,sky:{largest:0},largest:10};
         },sleep:async n=>ms+=n};
     assert.equal(await captureSurface(driver,"visit-1",record,()=>ms),false);
     assert.deepEqual(seen,["visit-1","visit-1-retry-1","visit-1-retry-2"]);
@@ -66,24 +66,24 @@ test("after a gap require two clear views and reject clear samples beyond the de
     let ms=0;
     const queue=[10,0,12,0,0];
     const driver={worldMs:30000,shot:async()=>"AA==",sleep:async n=>ms+=n,
-        ev:async()=>({tiles:1000,largest:queue.shift()})};
+        ev:async()=>({tiles:1000,sky:{largest:0},largest:queue.shift()})};
     const record={};
     assert.equal(await captureSurface(driver,"detail-2",record,()=>ms),true);
     assert.deepEqual(record.frames.map(f=>f.clear),[false,true,false,true,true]);
-    assert.equal(await captureSurface({...driver,ev:async()=>{ms+=30001;return {tiles:100,largest:0};}},
+    assert.equal(await captureSurface({...driver,ev:async()=>{ms+=30001;return {tiles:100,sky:{largest:0},largest:0};}},
         "detail-2",{},()=>ms),false);
 });
 
-test("steep terrain gets one fixed downward view before capture",()=>{
+test("surveyed slopes and flat terrain use a fixed downward view before capture",()=>{
     const slope=[111,117,102,104].map(y=>({at:[0,y,0]}));
     const views=surfaceCameras([-497,111,-486],111,slope);
     assert.deepEqual(views[0].feet,[-497,127,-490]);
     assert.equal(views[0].pitch,76);
-    assert.deepEqual(views.slice(1),surfaceCameras([-497,111,-486],111));
+    assert.deepEqual(views.slice(2),surfaceCameras([-497,111,-486],111));
     assert.equal(surfaceCameras([-497,111,-486],111,slope.slice(0,-1))[0].pitch,60);
-    assert.equal(surfaceCameras([0,64,0],64,[62,68,62,62].map(y=>({at:[0,y,0]})))[0].pitch,60);
-    const blocked=Array(45).fill("minecraft:air").with(2,"minecraft:stone");
-    assert.equal(cameraReadings(views,blocked).find(c=>c.clear).pitch,60);
+    assert.equal(surfaceCameras([0,64,0],64,[62,62,62,62].map(y=>({at:[0,y,0]})))[0].pitch,76);
+    const blocked=Array(54).fill("minecraft:air").with(2,"minecraft:stone");
+    assert.equal(cameraReadings(views,blocked).find(c=>c.clear).pitch,90);
 });
 
 test("client cache and renderer distinguish unloaded, unknown and empty terrain",()=>{
@@ -124,4 +124,20 @@ test("a verified block with open sides wins over one inside the taller narrow sh
     assert.equal(next.air,22);
     assert.equal(rankDetails([room,shaft],[...open,...open])[0].id,shaft.id);
     assert.throws(()=>rankDetails([room],open.slice(1)),/Incomplete/);
+});
+
+test("a thin seam between textured columns can fit between every tile sample",async()=>{
+    const f=terrain([[91,20,94,84]]);
+    assert.equal(flatRegions(f,w,h).largest,0);
+    assert.deepEqual(skyRegions(f,w,h),{largest:192,bounds:[91,20,94,84]});
+    const split=terrain([[0,32,2,80],[w-2,32,w,80]]);
+    assert.equal(skyRegions(split,w,h).largest,96);
+    assert.equal(skyRegions(terrain([]),w,h).largest,0);
+    const record={},queue=[192,128,0,127];
+    let ms=0;
+    const driver={worldMs:20000,shot:async()=>"AA==",sleep:async n=>ms+=n,
+        ev:async()=>({tiles:1000,largest:0,sky:{largest:queue.shift()}})};
+    assert.equal(await captureSurface(driver,"visit-1",record,()=>ms),true);
+    assert.deepEqual(record.frames.map(f=>f.clear),[false,false,true,true]);
+    await assert.rejects(captureSurface({...driver,ev:async()=>({tiles:1000,largest:0})},"other",{}),/Invalid/);
 });

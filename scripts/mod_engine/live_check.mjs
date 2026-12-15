@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { basename, join, resolve } from "node:path";
 
 import {eventEvidence, isDataOnly, loaderEvidence, logEvidence, stoppedSession} from "./loader_evidence.mjs";
+import {observeRuntime,runtimeMessage} from "./runtime_events.mjs";
 import {testPlacement} from "./placement.mjs";
 import {generatedWorld} from "./world_evidence.mjs";
 import {selectSuperflat,checkSuperflat} from "./superflat.mjs";
@@ -14,7 +15,7 @@ import {parseVisits, visitWorld} from "./visits.mjs";
 import {checkGeneratedBlocks,readGeneratedBlocks} from "./generated_blocks.mjs";
 import {craftRecipes,readRecipes} from "./crafting.mjs";
 import {readScenario,runScenario} from "./scenario.mjs";
-import {screenProbe,experimentalWorldButton,hoverSlot,pressButton} from "./screen_probe.mjs";
+import {screenProbe,experimentalWorldButton,hoverSlot,pressButton,withModifiers} from "./screen_probe.mjs";
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {checkFeatures,executeCondition,queryGroup} from "./feature_checks.mjs";
@@ -264,6 +265,7 @@ try {
 	const ws = new WebSocket(version.webSocketDebuggerUrl);
 	await new Promise((ok, no) => { ws.addEventListener("open", ok); ws.addEventListener("error", no); });
 	let next = 1; const pending = new Map(); const workers = new Map();
+	const monitoring=result.inspector={workers:[]};
 	let capture;
 	ws.addEventListener("message", (ev) => {
 		const m = JSON.parse(ev.data);
@@ -271,8 +273,16 @@ try {
 		if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); if (m.error) { p.reject(new Error(m.error.message)); } else { p.resolve(m.result); } return; }
 		if (m.method === "Target.attachedToTarget" && m.params.targetInfo.type === "worker") {
 			// dedicated workers hold the integrated server: its log is where data pack and mod errors land
-			workers.set(m.params.sessionId, m.params.targetInfo.url.slice(-40));
-			const id = next++; pending.set(id, { resolve() {}, reject() {} }); ws.send(JSON.stringify({ id, method: "Runtime.enable", sessionId: m.params.sessionId }));
+			const session=m.params.sessionId;
+			workers.set(session, m.params.targetInfo.url.slice(-40));
+			observeRuntime((method,params)=>raw(method,params,session)).then(size=>{
+				monitoring.workers.push(size);
+			},err=>{
+				if (!workers.has(session) || ws.readyState!==WebSocket.OPEN) return;
+				const text="Worker observation failed: "+err.message;
+				log.push(((Date.now()-t0)/1000).toFixed(1)+" [error] "+text);
+				errors.push(text);
+			});
 			return;
 		}
 		if (m.method === "Target.detachedFromTarget") workers.delete(m.params.sessionId);
@@ -283,13 +293,10 @@ try {
 			const id = next++; pending.set(id, { resolve() {}, reject() {} }); ws.send(JSON.stringify({ id, method: "Page.handleJavaScriptDialog", params: { accept: true }, sessionId: m.sessionId }));
 			return;
 		}
-		if (m.method === "Runtime.consoleAPICalled") {
-			const text = (workers.has(m.sessionId) ? "{W} " : "") + m.params.args.map((a) => a.value !== undefined ? String(a.value) : (a.description || "")).join(" ");
-			log.push(`${((Date.now() - t0) / 1000).toFixed(1)} [${m.params.type}] ${text}`);
-			if (m.params.type === "error" || /\[ERROR\]|\[FATAL\]/.test(text)) { errors.push(text); }
-		} else if (m.method === "Runtime.exceptionThrown") {
-			const d = m.params.exceptionDetails; const text = "UNCAUGHT " + (d.exception && d.exception.description || d.text);
-			log.push(`${((Date.now() - t0) / 1000).toFixed(1)} [uncaught] ${text}`); errors.push(text);
+		const event=runtimeMessage(m,workers.has(m.sessionId));
+		if (event) {
+			log.push(`${((Date.now() - t0) / 1000).toFixed(1)} [${event.type}] ${event.text}`);
+			if (event.error) errors.push(event.text);
 		}
 	});
 	ws.addEventListener("close", () => {
@@ -312,9 +319,10 @@ try {
 	closeBrowser = () => raw("Browser.close");
 	const target = (await raw("Target.getTargets")).targetInfos.find((t) => t.type === "page");
 	const { sessionId } = await raw("Target.attachToTarget", { targetId: target.targetId, flatten: true });
-	const send = (m, p) => raw(m, p, sessionId);
+	const send = withModifiers((m, p) => raw(m, p, sessionId));
 	await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
-	await send("Runtime.enable"); await send("Page.enable"); await send("DOM.enable");
+	monitoring.page=await observeRuntime(send);
+	await send("Page.enable"); await send("DOM.enable");
 	// The page handles a dying worker quietly; the test wants to know why.
 	await send("Page.addScriptToEvaluateOnNewDocument", { source: "(function(){var W=window.Worker;window.Worker=function(u,o){var w=o===undefined?new W(u):new W(u,o);w.addEventListener('error',function(e){console.error('WORKER DIED '+String(u).slice(-40)+': '+e.message+' '+(e.filename||'')+':'+e.lineno+':'+e.colno);});return w;};window.Worker.prototype=W.prototype;})();" });
 	await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });

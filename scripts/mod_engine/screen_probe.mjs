@@ -1,3 +1,23 @@
+// DevTools takes a fresh modifier mask for every keyboard, pointer and
+// wheel event. SDL releases stale modifier keys when a mask omits them.
+export function withModifiers(send) {
+    const held=new Map();
+    const bits=new Map([["Alt",1],["Control",2],["Meta",4],["Shift",8]]);
+    return (method,event)=>{
+        if (method==="Input.dispatchKeyEvent") {
+            const bit=bits.get(event.key);
+            if (bit) {
+                if (event.type==="keyUp") held.delete(event.code);
+                else if (event.type==="rawKeyDown" || event.type==="keyDown") held.set(event.code,bit);
+            }
+        } else if (method!=="Input.dispatchMouseEvent") return send(method,event);
+        if (!held.size) return send(method,event);
+        let modifiers=event.modifiers||0;
+        for (const bit of held.values()) modifiers|=bit;
+        return send(method,{...event,modifiers});
+    };
+}
+
 // A held use key can repeat after four game ticks. For a tap, queue both
 // messages in order before waiting for either browser acknowledgement.
 export async function pressButton({send,sleep},button,hold) {

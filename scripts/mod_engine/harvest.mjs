@@ -115,7 +115,7 @@ async function field(driver,position,record) {
 // Accept only output from the observer in its own realm. In particular a
 // command echo or a chat message containing the same tokens is not evidence.
 export function cutEvent(line) {
-    const m=line.match(/^\d+(?:\.\d+)? \[(?:log|info)\] (\{W\} )?(?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?WEBCRAFT_(POSE|HIT) (.+)$/);
+    const m=line.match(/^\d+(?:\.\d+)? \[(?:log|info)\] (\{W\} )?(?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?WEBCRAFT_(POSE|HIT|BREAK) (.+)$/);
     if (!m) return;
     const side=m[1]?"server":"client",fields=m[3].trim().split(/\s+/);
     const type=m[2];
@@ -153,6 +153,13 @@ export async function observeCut({log,waitLog},position,at,entry,input) {
             throw Error("Unexpected block, tool or stance at the cut");
     }
     if (entry.attacks[0].side===entry.attacks[1].side) throw Error("Cut missing one realm");
+    // The mouse is released as soon as the prediction changes. Keep the
+    // stance held until the server processes the actual break, even on lag.
+    const server=entry.attacks.find(event=>event.side==="server");
+    const before=await waitLog(/WEBCRAFT_BREAK /,Math.max(1,deadline-Date.now()),"server break decision",mark);
+    entry.breakEvent=cutEvent(log[before]);
+    if (entry.breakEvent?.type!=="BREAK" || !matchesCut(entry.breakEvent,at,entry.crouch) ||
+            entry.breakEvent.tick<server.tick) throw Error("Unexpected server break event");
 }
 
 async function cut(driver,position,cells,entry) {

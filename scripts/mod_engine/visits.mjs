@@ -150,11 +150,11 @@ async function surveyRenderer(driver,focus,dimension) {
 // both the eye column and the first six blocks of the downward sightline.
 export function surfaceCameras([x,,z],height,neighbors=[]) {
     const options=[[16,9,60],[24,9,70],[24,0,90],[40,0,90]];
-    // On a steep slope, keep the same elevation above the subject and
-    // center the camera closer to vertical. Choose before the first frame.
-    const heights=neighbors.flatMap(p=>p.at?[p.at[1]]:[]);
-    if (heights.length===4 && Math.max(...heights)-Math.min(...heights)>=8)
-        options.unshift([16,4,76]);
+    // Even on flat ground the far corners at 60 degrees can extend past
+    // the loaded radius. Use the closer view first when all four columns
+    // are known. Choose from the sightline before taking the first frame.
+    if (neighbors.length===4 && neighbors.every(p=>p.at))
+        options.unshift([16,4,76],[16,0,90]);
     return options.map(([rise,back,pitch])=>{
         const y=height+rise;
         const checks=[[x,y+2,z-back],[x,y+1,z-back],[x,y,z-back]];

@@ -990,6 +990,18 @@ The [profile reporter](../scripts/mod_engine/profile_report.mjs) verified existi
 
 The creation screen in local-190-town appeared at 992.6 seconds, after the existing 600-second creation limit. The attached 652.5-second trace estimates 207.4 seconds of self time in a custom tag decoder, 150.4 in throwable capture and 94.4 in the lambda adapter. The new local capture callback was sampled. A faster exception path still needs testing. All 302 harness tests passed, including paired method map checks, recursive stacks, timing gaps and corrupted files.
 
+## Input state, trading and terrain on site 52
+
+The site 52 campaign now has **16 verified, 4 partial and 480 without a review**. The gap to the target is 479. The [Field](../scripts/mod_engine/reviews/field-local-196.json), [Trades](../scripts/mod_engine/reviews/trades-local-190.json) and [Terrain](../scripts/mod_engine/reviews/terrain-local-192.json) packets are independent from earlier distributions. Harvest and Field share three targets, and Trades also exercises Fabric API.
+
+In local-195-field the server saw crouch on the axe attack at tick 1907 and no crouch at the actual break on 1920. Chromium had sent a mouse event with no modifier mask. SDL releases stale keys on such an event. The driver now carries held modifiers across pointer, keyboard and wheel actions. World Probe 1.11 records the server's break decision before default handlers. Local-196-field then took one log and one durability while crouched. Standing at the next tree took six of each. Both trials used the same base coordinates, fresh axes and actual player input. The server also recorded eight hoe breaks at tick 2163. All eight ripe plants reset while the immature control kept age three.
+
+The new Oceanographer swapped its kelp and sea pickle offers for fish food and diet food on the first cycle. The player paid four emeralds for fish food through the post. The same merchant retained two XP and a single use on reload. Separate stations persisted a repaired and enchanted shovel, a pickaxe repair, a visible workbench input and 128 quartz in one slot. Client and server agreed on 48,339 block states.
+
+Nature's Compass retained a Forested Highlands result at 16,15 across reload. Both sides agreed on the biome. Six samples per structure passed server checks. The compass frame kept its UUID and orientation. The generated crafter had the expected iron chains. Inspection still found small sky-colored gaps in the four overviews. The three content targets remain partial, as does Lithostitched pending independent execution evidence. The full-resolution detector found connected patches of 491, 180, 6,216 and 1,000 pixels in those final views, while the earlier grid accepted them. It adds a rejection at 128 connected smooth blue pixels. All previous rejection rules remain in force. A positive signal can also mean a blue block. Images still require individual review.
+
+The dedicated Chromium comparison preserved the six monitored event records in each realm, Java and JS traces and sampling of compiled methods. The harness limits the duplicate inspector stack metadata to eight frames where supported. Runtime events stay enabled. All 306 tests passed. No game assets, mod code or generated worlds are included.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

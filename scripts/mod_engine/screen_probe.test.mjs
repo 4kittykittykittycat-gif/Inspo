@@ -1,7 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot,pressButton} from "./screen_probe.mjs";
+import {screenProbe,transferSlots,experimentalWorldButton,hoverSlot,pressButton,withModifiers} from "./screen_probe.mjs";
+
+test("mouse and keyboard events preserve held modifiers, including both Shift keys",async()=>{
+    const seen=[];
+    const send=withModifiers(async (method,e)=>seen.push([e.type,e.modifiers||0]));
+    const shift={key:"Shift",code:"ShiftLeft"},other={key:"Shift",code:"ShiftRight"};
+    const key=(k,type="rawKeyDown")=>send("Input.dispatchKeyEvent",{type,...k});
+    await key(shift);
+    await send("Input.dispatchMouseEvent",{type:"mouseMoved"});
+    await key({key:"w",code:"KeyW"});
+    await pressButton({send,sleep:async()=>{}},"left",0);
+    await key(other);
+    await key(shift,"keyUp");
+    await send("Input.dispatchMouseEvent",{type:"mouseWheel",modifiers:2});
+    await send("Runtime.evaluate",{type:"query"});
+    await key(other,"keyUp");
+    await pressButton({send,sleep:async()=>{}},"right",0);
+    assert.deepEqual(seen,[["rawKeyDown",8],["mouseMoved",8],["rawKeyDown",8],
+        ["mousePressed",8],["mouseReleased",8],["rawKeyDown",8],["keyUp",8],
+        ["mouseWheel",10],["query",0],["keyUp",0],["mousePressed",0],["mouseReleased",0]]);
+});
 
 test("a tap releases before the press acknowledgement and waits for both",async()=>{
     const events=[],down=Promise.withResolvers(),up=Promise.withResolvers();

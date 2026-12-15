@@ -46,9 +46,52 @@ export function flatRegions(pixels,width,height) {
     return {width,height,tiles:count,largest,bounds,total};
 }
 
+export function skyRegions(pixels,width,height) {
+    const count=width*height;
+    const candidate=new Uint8Array(count);
+    // A downward view can reveal the sky through a thin unloaded seam.
+    // Work at full resolution. An eight-pixel grid can miss the entire gap.
+    for (let p=0,i=0;p<count;p++,i+=4) {
+        const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+        if (r>=96 && g-r>=9 && b-g>=12 && b>=235) candidate[p]=1;
+    }
+    let largest=0,bounds;
+    const todo=[];
+    const add=(p,i)=>{
+        const j=p*4;
+        if (candidate[p] && Math.abs(pixels[i]-pixels[j])<=5 &&
+            Math.abs(pixels[i+1]-pixels[j+1])<=5 && Math.abs(pixels[i+2]-pixels[j+2])<=5) {
+            todo.push(p);
+            candidate[p]=0;
+        }
+    };
+    for (let p=0;p<count;p++) if (candidate[p]) {
+        candidate[p]=0;
+        todo.push(p);
+        let size=0,left=width,right=-1,top=height,bottom=-1;
+        while (todo.length) {
+            const n=todo.pop(),x=n%width,y=(n-x)/width,i=n*4;
+            size++;
+            left=Math.min(left,x);
+            top=Math.min(top,y);
+            right=Math.max(right,x);
+            bottom=Math.max(bottom,y);
+            if (x) add(n-1,i);
+            if (x+1<width) add(n+1,i);
+            if (y) add(n-width,i);
+            if (y+1<height) add(n+width,i);
+        }
+        if (size>largest) {
+            largest=size;
+            bounds=[left,top,right+1,bottom+1];
+        }
+    }
+    return {largest,bounds};
+}
+
 // Decode the *saved* JPEG in the test browser, without another read from
 // WebGL. A later paint could have completely different chunk coverage.
-export async function readSurface(jpeg,measure) {
+export async function readSurface(jpeg,measure,sky) {
     const binary=atob(jpeg),bytes=new Uint8Array(binary.length);
     for (let i=0;i<bytes.length;i++) bytes[i]=binary.charCodeAt(i);
     const image=await createImageBitmap(new Blob([bytes],{type:"image/jpeg"}));
@@ -56,7 +99,8 @@ export async function readSurface(jpeg,measure) {
         const {width,height}=image;
         const context=new OffscreenCanvas(width,height).getContext("2d");
         context.drawImage(image,0,0);
-        return measure(context.getImageData(0,0,width,height).data,width,height);
+        const pixels=context.getImageData(0,0,width,height).data;
+        return {...measure(pixels,width,height),sky:sky(pixels,width,height)};
     } finally {
         image.close();
     }
@@ -73,12 +117,15 @@ export async function captureSurface(driver,label,record,now=Date.now) {
         const name=frames.length ? label+"-retry-"+frames.length : label;
         const jpeg=await driver.shot(name);
         if (typeof jpeg!=="string" || !jpeg.length) throw Error("Missing terrain frame "+name);
-        const stats=await driver.ev("("+readSurface+")("+JSON.stringify(jpeg)+","+flatRegions+")");
+        const stats=await driver.ev("("+readSurface+")("+JSON.stringify(jpeg)+","+flatRegions+","+skyRegions+")");
         const elapsed=now()-start;
         if (!stats || !Number.isInteger(stats.tiles) || !Number.isInteger(stats.largest) ||
+                !Number.isSafeInteger(stats.sky?.largest) || stats.sky.largest<0 ||
                 stats.tiles<1 || stats.largest<0 || stats.largest>stats.tiles)
             throw Error("Invalid terrain observations");
-        const clear=stats.largest*100<stats.tiles;
+        // Reject a smooth sky patch as small as two 8x8 tiles, even
+        // when the patch is too narrow to contain any complete tile.
+        const clear=stats.largest*100<stats.tiles && stats.sky.largest<128;
         frames.push({name,elapsed,...stats,clear});
         if (elapsed>limit) break;
         if (clear && (previousClear || frames.length===1)) return record.complete=true;

@@ -2,16 +2,19 @@ package webcraft.test;
 
 import java.util.LinkedHashMap;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
@@ -41,6 +44,17 @@ public final class WorldProbe implements ModInitializer {
         });
         ServerChunkEvents.CHUNK_GENERATE.register(WorldProbe::generated);
         ServerTickEvents.END_LEVEL_TICK.register(WorldProbe::time);
+        // An attack can precede the server's break decision by many ticks.
+        // Observe before any default listener can cancel it or change the tool.
+        var phase = Identifier.parse("webcraft_world_probe:observe");
+        PlayerBlockBreakEvents.BEFORE.addPhaseOrdering(phase, Event.DEFAULT_PHASE);
+        PlayerBlockBreakEvents.BEFORE.register(phase, (level, player, pos, state, entity) -> {
+            System.out.println("WEBCRAFT_BREAK " + level.dimension().identifier() + " " + level.getGameTime() + " "
+                    + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()) + " "
+                    + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " "
+                    + player.isShiftKeyDown() + " " + player.isCrouching());
+            return true;
+        });
         AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> {
             System.out.println("WEBCRAFT_HIT " + (level.isClientSide() ? "client" : "server") + " "
                     + level.dimension().identifier() + " " + level.getGameTime() + " " + hand.name() + " "
