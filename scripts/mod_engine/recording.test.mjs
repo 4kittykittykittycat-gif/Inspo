@@ -57,6 +57,12 @@ test("unsegmented profiles preserve the original file names and result shape",as
     const read=path=>files.get(path);
     assert.equal(readRecording("server",info,read).counts.get("demo/Steps.apply"),3);
     assert.throws(()=>readRecording("server",info,read,{split:true}),/Mismatched/);
+    const key="server-methods.json",names=files.get(key);
+    files.set(key,{jvm__9:names.jvm__5});
+    assert.throws(()=>readRecording("server",info,read),/Mismatched/);
+    files.set(key,names);
+    files.get("server.cpuprofile").samples=[];
+    assert.throws(()=>readRecording("server",{...info,samples:0},read),/Mismatched/);
 });
 
 test("reject overlapping ranges, missing labels, changed times, samples or method identity",async()=>{

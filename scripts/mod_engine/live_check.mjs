@@ -19,6 +19,7 @@ import {screenProbe,experimentalWorldButton,hoverSlot,pressButton,withModifiers}
 import {readMenus,runMenus} from "./menus.mjs";
 import {canvasFrame,frameCapture} from "./frame_capture.mjs";
 import {recordCPU} from "./recording.mjs";
+import {InspectorPipe,pipeStdio,attachPage} from "./inspector_pipe.mjs";
 import {liveLog} from "./live_log.mjs";
 import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_checks.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
@@ -62,6 +63,7 @@ const profileInteractions = args.includes("--profile-interactions");
 const profileServer = args.includes("--profile-server");
 const profileServerPlay = args.includes("--profile-server-play");
 const splitServerProfile = args.includes("--split-server-profile");
+const inspectorPipe = args.includes("--inspector-pipe");
 if (splitServerProfile && !profileServer && !profileServerPlay) throw Error("No server profile to split");
 const profileInterval = Number(opt("profile-us", 2000));
 if (!Number.isInteger(profileInterval) || profileInterval < 1000 || profileInterval > 100000)
@@ -225,9 +227,9 @@ if (args.includes("--validate-inputs")) {
     process.exit(0);
 }
 const profile = mkdtempSync(join(scratch, "chrome-live-"));
-const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--headless=new",
+const chrome = spawn(chromePath, [`--user-data-dir=${profile}`, inspectorPipe?"--remote-debugging-pipe":"--remote-debugging-port=0", "--headless=new",
 	"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "--window-size=1024,900",
-	...(process.env.CHROME_FLAGS || "").split(" ").filter(Boolean), "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: "ignore" });
+	...(process.env.CHROME_FLAGS || "").split(" ").filter(Boolean), "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: inspectorPipe?pipeStdio:"ignore" });
 const result = { name: runName, slugs, jars: jars.length, phases: {}, ok: false, finished: false };
 result.archives = Object.fromEntries(archives);
 result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, play, storage, requestedItem, probe, visits, recipes,
@@ -237,6 +239,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     dismiss:dismiss || undefined,experimentalWorld:experimentalWorld || undefined,menus:menus?.sha256,
     profileStartup:profileStartup || undefined,profileJoin:profileJoin || undefined,
     profileCreate:profileCreate || undefined,
+    inspectorPipe:inspectorPipe || undefined,
     profileInteractions:profileInteractions || undefined,
     profileServerPlay:profileServerPlay || undefined,splitServerProfile:splitServerProfile || undefined,
     factories:factories || undefined,migrations,
@@ -267,14 +270,18 @@ async function finishProfiling() {
 let launchError;
 chrome.once("error", err => { launchError = err; });
 try {
-	let version = null;
-    const portFile = join(profile, "DevToolsActivePort");
-	for (let i = 0; i < 100 && !version; i++) { await sleep(150); if (launchError) throw launchError; try {
-        const port = Number(readFileSync(portFile, "utf8").split("\n")[0]);
-        version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { /* starting */ } }
-	if (!version) { throw new Error("Chrome did not open its debugging port"); }
-	const ws = new WebSocket(version.webSocketDebuggerUrl);
-	await new Promise((ok, no) => { ws.addEventListener("open", ok); ws.addEventListener("error", no); });
+	let ws;
+	if (inspectorPipe) ws=new InspectorPipe(chrome);
+	else {
+		let version = null;
+		const portFile = join(profile, "DevToolsActivePort");
+		for (let i = 0; i < 100 && !version; i++) { await sleep(150); if (launchError) throw launchError; try {
+			const port = Number(readFileSync(portFile, "utf8").split("\n")[0]);
+			version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { /* starting */ } }
+		if (!version) { throw new Error("Chrome did not open its debugging port"); }
+		ws = new WebSocket(version.webSocketDebuggerUrl);
+		await new Promise((ok, no) => { ws.addEventListener("open", ok); ws.addEventListener("error", no); });
+	}
 	let next = 1; const pending = new Map(); const workers = new Map();
 	const monitoring=result.inspector={workers:[]};
 	let capture;
@@ -311,7 +318,7 @@ try {
 		}
 	});
 	ws.addEventListener("close", event => {
-		const error=new Error("Chrome connection closed (WebSocket "+event.code+")");
+		const error=new Error(inspectorPipe?event.reason:"Chrome connection closed (WebSocket "+event.code+")");
 		closeLog(error);
 		for (const p of pending.values()) p.reject(error);
 		pending.clear();
@@ -330,8 +337,7 @@ try {
 		ws.send(JSON.stringify({ id, method, params, sessionId }));
 	});
 	closeBrowser = () => raw("Browser.close");
-	const target = (await raw("Target.getTargets")).targetInfos.find((t) => t.type === "page");
-	const { sessionId } = await raw("Target.attachToTarget", { targetId: target.targetId, flatten: true });
+	const { sessionId } = await attachPage(raw);
 	const send = withModifiers((m, p) => raw(m, p, sessionId));
 	await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
 	monitoring.page=await observeRuntime(send);

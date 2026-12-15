@@ -52,11 +52,17 @@ export function readRecording(prefix,info,read,{split=false,cost=false,error="Mi
                     last!==undefined && trace.startTime<last) invalid();
             if (last!==undefined) betweenUs+=trace.startTime-last;
             last=trace.endTime;
-            const ids=new Set(trace.nodes.map(n=>n.callFrame.functionName).filter(n=>/^jvm__\d+$/.test(n)));
-            if(ids.size!==part.translatedMethods || [...ids].some(id=>!Object.hasOwn(names,id))) invalid();
         }
+        // Continuous recordings must account for the exact translated IDs
+        // too. A stale label file can have the right number of keys.
+        const ids=new Set();
+        for (const {callFrame} of trace.nodes) {
+            const id=callFrame.functionName;
+            if (/^jvm__\d+$/.test(id)) ids.add(id);
+        }
+        if (ids.size!==part.translatedMethods) invalid();
         for(const [id,name] of Object.entries(names)) {
-            if (name!==null && (typeof name!=="string" || !name.trim())) invalid();
+            if (!ids.has(id) || name!==null && (typeof name!=="string" || !name.trim())) invalid();
             if (labels.has(id) && labels.get(id)!==name) invalid();
             labels.set(id,name);
         }
@@ -64,7 +70,7 @@ export function readRecording(prefix,info,read,{split=false,cost=false,error="Mi
         for (const [method,hits] of sampledMethods(trace,names)) counts.set(method,(counts.get(method)||0)+hits);
         if (split || cost && trace.timeDeltas) costs.push(profileCost(trace,names));
     }
-    if (samples!==info.samples || labels.size!==info.translatedMethods || split && !samples) invalid();
+    if (samples!==info.samples || labels.size!==info.translatedMethods || !samples) invalid();
     const timing=split ? {betweenUs,parts:costs} : costs[0];
     return {counts,timing};
 }

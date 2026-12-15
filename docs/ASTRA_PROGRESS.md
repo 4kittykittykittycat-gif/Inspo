@@ -1105,6 +1105,14 @@ Site 56 is `6b2f6babe6a19ded3ee63c6159836dc0ffde62be8eb29ebc3514468a369597ad`. I
 
 No live credit carries over. The latest tank attempt could not target the moving control after spawning it. Local-212 on site 55 reached the save after the workbench, trade and station actions but aborted on reopen in TagLoader.tryBuildTag at 30,928 back edges. The 12-second limit remains intact. A merged pack needs a complete replay.
 
+## Continuous Chromium recordings and targeting swimmers
+
+On local-212 the server play profile occupied 26.4 MB in 15 pieces. The first sample delays totaled 87.06 seconds and time between parts totaled 15.62 seconds. The last piece started with 11.63 seconds unobserved around a loop abort. For comparison a local six-size TagLoader test through the staged Fabric API on site 56 matched JDK 25 for duplicate entries, nested references and optional missing entries. A 32,768-entry build took 0.77 to 0.91 seconds elapsed over three trials on Node. The timings cannot establish what the browser was doing during the gap.
+
+The [inspector pipe](../scripts/mod_engine/GAMEPLAY.md#feature-checks) can collect a continuous recording in each requested phase. It requires no browser port or extra library. A disposable Chromium worker returned 135,266,314 bytes intact. The same diagnostics passed through both transports in the page and worker, including uncaught exceptions, rejected promises and translated frames. Replaying either continuous or segmented evidence now checks exact method IDs and rejects empty recordings. The 29 signed passes and five partial results on site 53 survived replay.
+
+The screenshot after local-213 showed the ceiling of the tank. The command aimed from the player's feet at the animal's eyes. The driver now anchors both ends at eye height and records the UUID, positions, tick and client hit per attempt. Each survival click still requires a fresh hit. Local-214 and local-217 stopped during a cloud session restart. Neither has a completed review packet. Both have fresh runs on site 56. All 341 Node tests passed. No engine or shared release file changed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

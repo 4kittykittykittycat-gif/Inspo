@@ -25,7 +25,8 @@ function tmp(t) {
 }
 
 test("pack planning validates every target and isolates driver arguments",()=>{
-    const config={packs:[pack,{...pack,name:"b"},{...pack,name:"c"}],options:{"profile-us":5000,"profile-create":true}};
+    const config={packs:[pack,{...pack,name:"b"},{...pack,name:"c"}],
+        options:{"profile-us":5000,"profile-create":true,"inspector-pipe":true}};
     assert.deepEqual(selectPacks(config,"1/2").map(r=>r.name),["a","c"]);
     assert.deepEqual(selectPacks(config,"2/2").map(r=>r.name),["b"]);
     for (const shard of ["0/2","2/1","1/0","4/4"]) assert.throws(()=>selectPacks(config,shard));
@@ -39,7 +40,7 @@ test("pack planning validates every target and isolates driver arguments",()=>{
     assert.equal(job.name,"a");
     assert.equal(job.build,"run-a");
     assert.deepEqual(job.archives,{"one.jar":file.sha256});
-    for (const flag of ["--frame-capture","--registry-check","--canvas-capture","--display","--profile-us","--profile-create"])
+    for (const flag of ["--frame-capture","--registry-check","--canvas-capture","--display","--profile-us","--profile-create","--inspector-pipe"])
         assert.ok(job.args.includes(flag));
     assert.throws(()=>resolvePack({...pack,slugs:["unlocked"]},ctx));
     assert.throws(()=>resolvePack(pack,{...ctx,hash:()=>"corrupt"}));
@@ -106,7 +107,7 @@ test("driver and archive snapshots are deterministic and local to a batch",t=>{
     writeFileSync(join(a,"screen_probe.mjs"),"// changed");
     assert.notEqual(freezeDriver(a,true),freezeDriver(b,true));
     const paths=readdirSync(a,{recursive:true});
-    for (const path of ["live_check.mjs","screen_probe.mjs","probe/migrations.mjs","probe/factories.mjs"])
+    for (const path of ["live_check.mjs","inspector_pipe.mjs","screen_probe.mjs","probe/migrations.mjs","probe/factories.mjs"])
         assert.ok(paths.includes(path));
     const file=join(a,"f");
     writeFileSync(file,"before");
@@ -192,6 +193,10 @@ test("exact replay validates every artifact, preserves failed runs and awards no
     assert.throws(()=>resumePack(job,"different",context.hashes));
     for (const diff of [{name:"other"},{slugs:["one"]},{archives:{}},{finished:false},{check:{}}])
         assert.throws(()=>checkIdentity({...report,...diff},job));
+    const pipe={...job,args:["--inspector-pipe"]},recording={...report,check:{...report.check,inspectorPipe:true}};
+    assert.throws(()=>checkIdentity(report,pipe));
+    assert.throws(()=>checkIdentity(recording,job));
+    checkIdentity(recording,pipe);
     writeFileSync(job.out+"/a-placed.jpg","changed");
     assert.throws(()=>resumePack(job,"key",context.hashes),/Evidence changed/);
     write("[ERROR] minecraft - Block-attached entity at invalid position",{...report,ok:false,errors:1});

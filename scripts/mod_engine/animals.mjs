@@ -119,7 +119,9 @@ export function viewingPosition(center,position) {
 export async function targetSwimmer(driver,player,animal,inspect) {
     validateAnimal(animal);
     const [x,y,z]=player;
-    await driver.chat("/tp @s "+player.join(" ")+" facing entity "+animal.uuid+" eyes");
+    // The last anchor controls the target only. Without the first one
+    // the server aims from our feet and looks above a small swimmer.
+    await driver.chat("/execute anchored eyes run tp @s "+player.join(" ")+" facing entity "+animal.uuid+" eyes");
     await driver.waitEv(`(p=>p && Math.hypot(p.x-(${x}),p.y-(${y}),p.z-(${z}))<0.06)(EaglerMods.getState().player)`,
         20000,"arrive beside swimming animal");
     const mob=await driver.ev(`(async()=>{
@@ -232,6 +234,8 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
             entry.view=player;
             if (entry.water) {
                 const hit=await targetSwimmer(driver,player,animal,snapshot(entry));
+                (entry.swimmerViews??=[]).push({player,from:animal.position,to:hit.position,
+                    ticks:hit.ticks,uuid:hit.uuid,targeted:hit.targeted});
                 if (hit.targeted) return hit;
                 continue;
             }

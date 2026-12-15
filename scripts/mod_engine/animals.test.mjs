@@ -71,11 +71,12 @@ test("a mobile animal stays within survival reach even from the far pen corner",
 const animal={id:"example:cub",uuid:"00000000-0000-4000-b000-000000000000",entity:"sample/Cub",
     renderer:"sample/Fur",alive:true,health:20,invisible:false,name:"Visitor1",ticks:42,walk:1};
 
-test("swimmers are targeted by UUID on fresh frames without moving them",async()=>{
+test("swimmers are targeted from eye to eye by UUID on fresh frames without moving them",async()=>{
     const player=[-4.5,220,-3], aimed={...animal,targeted:true};
     let frames=0;
     const driver={
-        chat:async cmd=>assert.equal(cmd,"/tp @s -4.5 220 -3 facing entity "+animal.uuid+" eyes"),
+        chat:async cmd=>assert.equal(cmd,
+            "/execute anchored eyes run tp @s -4.5 220 -3 facing entity "+animal.uuid+" eyes"),
         waitEv:async expr=>assert.ok(runInNewContext(expr,{EaglerMods:{getState:()=>({player:{x:-4.5,y:220,z:-3}})}})),
         ev:expr=>runInNewContext(expr,{requestAnimationFrame:done=>{++frames;done();},
             inspect:()=>frames===1 || frames===4 ? aimed : animal})

@@ -160,6 +160,11 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     attach(raw,profile);
     assert.throws(audit,/Missing join profile/);
     attach("build/pack-join-methods.json",{jvm__1:"example/Helper.apply",jvm__2:"example/Helper.reset"});
+    assert.throws(audit,/Profile metadata changed/);
+    // A compiled method can be present in the recorded tree without any
+    // samples passing through it. Its label alone proves no invocation.
+    const joinTree={...profile,nodes:[{...profile.nodes[0],children:[2]},{id:2,callFrame:{functionName:"jvm__2"}}]};
+    attach(raw,joinTree);
     assert.equal(audit().summary.verified,1);
     claim.serverMethods = ["example/Loader.reload"];
     assert.throws(audit,/Missing server profile/);
@@ -212,7 +217,7 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     attach(path,profiled);
     claim.methods.push("example/Helper.reset");
     assert.throws(audit,/Method absent/);
-    attach(raw,{...profile,samples:[1,1]});
+    attach(raw,{...joinTree,samples:[1,1]});
     assert.throws(audit,/Profile metadata changed/);
     delete claim.methods;
     supplied(pack);

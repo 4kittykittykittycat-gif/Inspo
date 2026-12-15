@@ -174,7 +174,16 @@ Use `--profile-interactions` to sample the client from the first inventory check
 
 Add `--profile-server-play` to capture the server during interactions. A review can require `serverPlayMethods` with the corresponding `-serverPlay.cpuprofile` and `-serverPlay-methods.json` digests. Keep the profiles from each VM and interval together. An entry sample cannot prove the trade code ran later. A profile that fails to finish is unavailable for attribution.
 
-For large server recordings, use `--split-server-profile` with either or both server options. Keep the same sampling interval. The driver requests a stop and immediate restart every 10,000 sample intervals or 60 seconds, whichever comes first. The first recording keeps its filename. Later recordings add `-part-2`, `-part-3` and so on before each extension or `-methods.json`. Hash every part and its labels. Keep each tree separate because node IDs restart.
+On local Chromium use `--inspector-pipe` for continuous recordings, especially when an individual CDP response can exceed the WebSocket payload limit. Chrome sends the page and worker messages over its child process pipes. This avoids reopening the profiler while game code is running. Keep enough memory for the entire profile and its parsed tree. An invalid, oversized or incomplete reply fails the connection. Pass `"inspector-pipe":true` in a batch plan and omit `split-server-profile` for a single recording per phase. The batch records the transport and includes the driver and flags in its reuse checks.
+
+Check both connections with disposable Chromium profiles. The second probe also verifies a 129 MiB worker reply byte for byte.
+
+```sh
+node scripts/mod_engine/probe/check_runtime_events.mjs
+node scripts/mod_engine/probe/check_runtime_events.mjs --inspector-pipe --large-reply
+```
+
+To bound peak export size, use `--split-server-profile` with either or both server options. Keep the same sampling interval. The driver requests a stop and immediate restart every 10,000 sample intervals or 60 seconds, whichever comes first. The first recording keeps its filename. Later recordings add `-part-2`, `-part-3` and so on before each extension or `-methods.json`. Hash every part and its labels. Keep each tree separate because node IDs restart.
 
 The report contains the actual time bounds and sample count of every part. Observations show the total time between recordings in `hotspots.betweenUs`. A large export can delay the next recording. The auditor checks the ranges, labels and totals before using a method from that phase. A gap supplies no samples. A failed export fails the run.
 
@@ -579,7 +588,7 @@ The driver waits for the floor's render section before using an egg and before t
 
 With `--world-probe` and `--wait-ticking`, each pen must also have active entities and an acknowledged player before inspection. The driver revisits each pen both before saving and after loading. Compare the floor, the named selector and the original UUID separately. A missing animal fails the run even when the others are present.
 
-Use [tank.json](cases/tank.json) with `--slugs mavapi,mavm,fabric-api --item minecraft:stick --entities scripts/mod_engine/cases/tank.json` to exercise the variant checks. For aquatic animals, `"water":true` adds a layer of water after the egg is used and checks the water before and after the save. For variants identified by a registry holder, set `"variant":{"component":"example:fish/variant","id":"example:blue"}`. This requires the egg component on the server, the synced key on the live client entity and the serialized `variant` on that same UUID at spawn and across reload. Inspect the corresponding images for the distinct appearances. Include a control with a known appearance in the same world.
+Use [tank.json](cases/tank.json) with `--slugs mavapi,mavm,fabric-api --item minecraft:stick --entities scripts/mod_engine/cases/tank.json` to exercise the variant checks. For aquatic animals, `"water":true` adds a layer of water after the egg is used and checks the water before and after the save. The driver aims from the player’s eyes at the swimmer’s eyes by UUID, records the attempted views and requires the client crosshair to hit the entity before using a name tag. For variants identified by a registry holder, set `"variant":{"component":"example:fish/variant","id":"example:blue"}`. This requires the egg component on the server, the synced key on the live client entity and the serialized `variant` on that same UUID at spawn and across reload. Inspect the corresponding images for the distinct appearances. Include a control with a known appearance in the same world.
 
 For checks independent of natural generation, such as crafting or container transfers, add `--superflat --world-probe build/world-probe-1.5.jar`. The driver selects Superflat through the World tab, takes a screenshot and requires the server to report grass at Y -61 in three separate plains chunks. An ignored preset fails the run. Keep the default terrain for structures, biomes, dimensions and natural spawns. A flat-world review gives no evidence for those features.
 

@@ -7,6 +7,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import {observeRuntime,runtimeMessage} from "../runtime_events.mjs";
+import {InspectorPipe,pipeStdio,attachPage} from "../inspector_pipe.mjs";
 import {recordCPU} from "../recording.mjs";
 import {readRecording} from "../recording_evidence.mjs";
 import {exceptionFixture} from "./throwable_fixture.mjs";
@@ -36,20 +37,24 @@ function exercise() {
     return nested(80,trial);
 }
 
+const pipe=process.argv.includes("--inspector-pipe");
 const dir=mkdtempSync(join(tmpdir(),"event-probe-"));
 const source=readFileSync(new URL("../../../target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js",import.meta.url),"utf8");
-const chrome=spawn(process.env.CHROME_PATH||"chromium",["--user-data-dir="+dir,"--remote-debugging-port=0",
-    "--headless=new","--disable-extensions","--no-first-run","--no-default-browser-check","--disable-gpu","about:blank"],{stdio:"ignore"});
+const chrome=spawn(process.env.CHROME_PATH||"chromium",["--user-data-dir="+dir,pipe?"--remote-debugging-pipe":"--remote-debugging-port=0",
+    "--headless=new","--disable-extensions","--no-first-run","--no-default-browser-check","--disable-gpu","about:blank"],{stdio:pipe?pipeStdio:"ignore"});
 const exit=new Promise(resolve=>chrome.once("exit",resolve));
 const deadline=setTimeout(()=>chrome.kill(),120000);
 let ws;
 try {
-    const port=join(dir,"DevToolsActivePort");
-    for (let i=0;i<150 && !existsSync(port);i++) await delay(100);
-    const origin="http://127.0.0.1:"+Number(readFileSync(port,"utf8").split("\n")[0]);
-    const page=(await (await fetch(origin+"/json/list")).json()).find(t=>t.type==="page");
-    ws=new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no;});
+    if (pipe) ws=new InspectorPipe(chrome);
+    else {
+        const port=join(dir,"DevToolsActivePort");
+        for (let i=0;i<150 && !existsSync(port);i++) await delay(100);
+        const origin="http://127.0.0.1:"+Number(readFileSync(port,"utf8").split("\n")[0]);
+        const page=(await (await fetch(origin+"/json/list")).json()).find(t=>t.type==="page");
+        ws=new WebSocket(page.webSocketDebuggerUrl);
+        await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no;});
+    }
     const pending=new Map();
     let worker,id=0;
     const request=sessionId=>(method,params={})=>new Promise((ok,no)=>{
@@ -57,8 +62,8 @@ try {
         ws.send(JSON.stringify({method,params,id,sessionId}));
     });
     const events=[];
-    ws.onclose=()=>{for (const {no} of pending.values()) no(Error("Chrome closed"));};
-    ws.onmessage=({data})=>{
+    ws.addEventListener("close",e=>{for (const {no} of pending.values()) no(Error(e.reason||"Chrome closed"));});
+    ws.addEventListener("message",({data})=>{
         const m=JSON.parse(data);
         if (m.id) {
             const {ok,no}=pending.get(m.id);
@@ -66,10 +71,11 @@ try {
             return m.error ? no(Error(m.error.message)) : ok(m.result);
         }
         if (m.method==="Target.attachedToTarget" && m.params.targetInfo.type==="worker") worker=m.params.sessionId;
-        const row=runtimeMessage(m,!!m.sessionId);
+        const row=runtimeMessage(m,!!worker && m.sessionId===worker);
         if (row) events.push({row,realm:m.sessionId});
-    };
-    const send=request();
+    });
+    const pageSession=pipe?(await attachPage(request())).sessionId:undefined;
+    const send=request(pageSession);
     await send("Target.setAutoAttach",{autoAttach:true,waitForDebuggerOnStart:false,flatten:true});
     const evaluate=async (send,expression)=>{
         const response=await send("Runtime.evaluate",{expression,returnByValue:true});
@@ -79,7 +85,15 @@ try {
     await evaluate(send,'globalThis.probeWorker=new Worker(URL.createObjectURL(new Blob(["self.onmessage=()=>{}"],{type:"application/javascript"}))); true');
     for (let i=0;i<100 && !worker;i++) await delay(100);
     assert.ok(worker,"worker not attached");
-    for (const session of [undefined,worker]) {
+    if (process.argv.includes("--large-reply")) {
+        const n=129*1024*1024;
+        const response=await evaluate(request(worker),`"begin:"+"x".repeat(${n})+":end"`);
+        assert.equal(response.length,n+10);
+        assert.ok(response.startsWith("begin:") && response.endsWith(":end"));
+        assert.equal(/[^x]/.test(response.slice(6,-4)),false);
+        console.log("Received all",response.length,"bytes from worker");
+    }
+    for (const session of [pageSession,worker]) {
         const req=request(session);
         await req("Runtime.enable");
         await evaluate(req,source+"\n;true");
@@ -108,7 +122,7 @@ try {
             assert.equal(stack.split("\n").length,49);
             assert.deepEqual(frames[0],["example.Source","create"]);
             assert.ok(profile.samples.length>0 && profile.nodes.some(n=>/^jvm__\d+$/.test(n.callFrame.functionName)));
-            console.log(session?"worker":"page",ms.toFixed(1),"ms",profile.samples.length,"samples");
+            console.log(session===worker?"worker":"page",ms.toFixed(1),"ms",profile.samples.length,"samples");
             return {frames,stack,records};
         };
         const original=await run();
@@ -127,7 +141,7 @@ try {
         assert.ok(info.parts.length>=2,"missing rollover");
         const {counts,timing}=readRecording("probe",info,key=>files.get(key),{split:true});
         assert.ok(counts.get("example/Source.create")>0,"compiled creator not sampled");
-        console.log(session?"worker":"page","parts",info.parts.length,"samples",info.samples,
+        console.log(session===worker?"worker":"page","parts",info.parts.length,"samples",info.samples,
             "between recordings",timing.betweenUs,"us");
     }
     console.log("RUNTIME_EVENTS_PASS");

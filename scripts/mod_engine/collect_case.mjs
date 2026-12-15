@@ -25,7 +25,7 @@ export function checkIdentity(report,expected) {
     if (!report.finished || report.name!==name || c?.build!==build || c.url!==url ||
             c.settle!==settle || !c.interact || !c.registryCheck || !c.canvas || !c.frames ||
             !isDeepStrictEqual(report.slugs,slugs) || !isDeepStrictEqual(report.archives,archives) ||
-            !isDeepStrictEqual(c.probe,probe))
+            !!c.inspectorPipe!==!!expected.args?.includes("--inspector-pipe") || !isDeepStrictEqual(c.probe,probe))
         throw Error("Run identity mismatch for "+build);
 }
 
