@@ -8,7 +8,7 @@ See the [26.3 gameplay handoff](GAMEPLAY.md) for the pinned corpus, pack command
 
 Use the repository's normal 26.3 build environment with the local TeaVM fork, game sources and dependency jars. Link the mod engine with `-Pweb263.modEngine=true :target_teavm_263:generateWasmGC`. This produces `classes263m.wasm` and the matching `engine-table.json`. Wait for the link to complete before preparing the packs.
 
-The following example uses JDK 25. Point `GAME_LIBS` at the directory of game library jars including Commons Compress, and `MIXIN_LIBS` at the ASM, Sponge Mixin and MixinExtras jars. The optional Fabric API must match `fabric_api.json`.
+The following example uses JDK 25. Point `GAME_LIBS` at the directory of game library jars including Commons Compress and JOpt Simple, and `MIXIN_LIBS` at the ASM, Sponge Mixin and MixinExtras jars. The optional Fabric API must match `fabric_api.json`.
 
 ```powershell
 python -I scripts/mod_engine/prepare.py --jdk $env:JAVA_HOME --jar $env:CLIENT_JAR --libraries $env:GAME_LIBS --mixin-libs $env:MIXIN_LIBS --fabric-api $env:FABRIC_API --out build/mod-engine
@@ -32,6 +32,7 @@ With JDK 25 on PATH, check both executable API behavior and the full range of ch
 node scripts/mod_engine/probe/check_compiler.mjs --pack build/site/engine/mixin-classes.wcp.gz
 node scripts/mod_engine/probe/check_names.mjs --pack build/site/engine/engine-classes.wcp.gz
 node scripts/mod_engine/probe/check_collections.mjs
+node scripts/mod_engine/probe/check_options.mjs --site build/site --libraries "$GAME_LIBS"
 node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engine-classes.wcp.gz
 node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engine-classes.wcp.gz --fiber
 ```
@@ -92,6 +93,19 @@ node scripts/mod_engine/probe/check_factories.mjs --site build/site
 ```
 
 This loads the staged class pack and call table, instantiates the real Wasm GC module and invokes both generic factory overloads before game startup. The callbacks must preserve object identity, run once and leave the formatter in the calling runtime. An explicit transfer then checks all 12 decimal symbol properties supported by TeaVM, changes the source separator and checks the independent copy in the formatter. The returned symbols must format the same grouped decimal in translated Java. Pass `--translator FILE` to compare another compatible translator. For the same check in the running client add `--check-factories` to `live_check.mjs`.
+
+### Replay Mixin verification before creating a world
+
+After preparing a trusted local scenario with the [pack runner](GAMEPLAY.md), replay one side of a pack. Each invocation reads the complete staged distribution and checks archive hashes against the lock and the local index. The optional World Probe is the locally built observer named in the plan. As with live runs, use only your own observer and trusted plans. Pre-launch code runs during loading.
+
+```sh
+node --stack-size=6200 scripts/mod_engine/probe/check_weave.mjs \
+  --site build/site --plan scripts/mod_engine/cases/content.json --pack town --side server
+```
+
+Run again with `--side client` for the client targets. Keep the process stack limit above the V8 stack size. The final JSON includes the distribution digest, inputs, elapsed time, startup and deferred targets, applied count and diagnostics. The command fails if there are no targets, incomplete transformations, restricted targets, loader errors or unresolved verifier exceptions. It does not call main, test the affected methods in play or write a gameplay verdict.
+
+The options probe above checks the argument parser's converter hierarchy, aliases, path conversion and error messages against the JDK running the game library. These classes are also needed to analyze local variables in the server launcher.
 
 ### Verify Mixin callback optimization
 

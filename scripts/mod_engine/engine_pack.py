@@ -34,7 +34,7 @@ SKIP = ("com/mojang/authlib/", "com/mojang/realmsclient/", "net/minecraft/client
         "com/mojang/jtracy/", "com/mojang/logging/")
 LIBS = ("com/google/common/", "com/google/thirdparty/", "com/google/gson/", "org/apache/commons/lang3/",
         "org/apache/commons/io/", "org/apache/commons/codec/", "org/apache/commons/compress/",
-        "com/mojang/util/", "com/mojang/brigadier/",
+        "com/mojang/util/", "com/mojang/brigadier/", "joptsimple/",
         "com/mojang/serialization/", "com/mojang/datafixers/", "it/unimi/dsi/fastutil/", "org/joml/")
 
 
@@ -220,6 +220,12 @@ def build(jar, libs, table_path, out, report=True, ported_path=None, browser_cla
     # both realms see the same class path and Fabric container at startup.
     resources = {n: jars[0].read(n) for n in jars[0].namelist()
                  if n == "version.json" or (n.startswith(("data/", "assets/")) and n.endswith(".json"))} if out else {}
+    # Use the same archive that supplied the parser. Local-variable analysis
+    # needs the converter hierarchy, and the parser reads both message bundles.
+    if out and "joptsimple/OptionParser" in others:
+        parser = others["joptsimple/OptionParser"]
+        for key in ("joptsimple/ExceptionMessages.properties", "joptsimple/HelpFormatterMessages.properties"):
+            resources[key] = parser.read(key)
     for z in jars:
         z.close()
     if not out:

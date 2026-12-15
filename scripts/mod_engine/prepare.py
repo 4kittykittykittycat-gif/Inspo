@@ -30,8 +30,9 @@ def prepare(args):
     libs = sorted(args.mixin_libs.glob("*.jar"))
     libs = [p for p in libs if p.name.startswith(("asm-", "sponge-mixin-", "mixinextras-"))]
     game_libs = sorted(args.libraries.glob("*.jar"))
-    if not any(p.name.startswith("commons-compress-") for p in game_libs):
-        raise ValueError("Missing commons-compress in the local game library directory")
+    for library in ("commons-compress", "jopt-simple"):
+        if not any(p.name.startswith(library + "-") for p in game_libs):
+            raise ValueError(f"Missing {library} in the local game library directory")
     cp = os.pathsep.join(map(str, libs))
     args.out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="mod-packs-", dir=args.out.parent) as tmp:

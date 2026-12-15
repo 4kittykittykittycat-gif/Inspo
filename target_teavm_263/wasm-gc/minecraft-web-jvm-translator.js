@@ -49933,6 +49933,9 @@ if(mid){
 const mo=getModOwned(mid);
 if(mo&&mo.lazyResources)mo.lazyResources.add(clean);}}},
 _gameResource(path){
+if(path==="joptsimple/ExceptionMessages.properties"||path==="joptsimple/HelpFormatterMessages.properties"){
+const pack=getMcClassPack(),meta=pack&&pack.dir.entries.get(path);
+return meta?extractZipEntry(pack.dir,meta,false):null;}
 if(path!=="version.json"&&!path.startsWith("assets/")&&!path.startsWith("data/"))return null;
 if(path.endsWith(".json")){
 const pack=getMcClassPack(),meta=pack&&pack.dir.entries.get(path);
@@ -73049,7 +73052,7 @@ const isJdk=function(ci){return CL[ci][3]===1;};
 /** Whether this is a class of a library the pack brings as it is (Guava, Apache Commons). Its own class file then
     runs here, as on a JVM: a stand-in would only be like it. LIBRARY_KEPT names what stays a stand-in. */
 function ownFile(name){
-if(!(name.startsWith("com/google/common/")||name.startsWith("com/google/thirdparty/")||name.startsWith("org/apache/commons/")))return false;
+if(!(name.startsWith("com/google/common/")||name.startsWith("com/google/thirdparty/")||name.startsWith("org/apache/commons/")||name.startsWith("joptsimple/")))return false;
 if(LIBRARY_KEPT.has(name)||opts.keepStandIns===true)return false;
 if(opts.classBytes)return classBytes(name)!==null;
 const pack=getMcClassPack();

@@ -1077,6 +1077,14 @@ Local-205 Emporium reached survival but timed out waiting for a crafting menu. T
 
 The audit now retains ASM AnalyzerException messages even if the loader reports zero dropped Mixins. Local-206 Amber and Basalt both printed the exception while loading the server. Amber reached a Chorus Forest with synchronized nylium, then aborted a structure generation loop after 284,009 back-edges in 12,187 ms. Neither the runtime limits nor the gameplay requirements changed. The four affected test groups passed all 28 cases and the full suite passed 332. No new verified results on site 54.
 
+## Launcher verification in 26.3.3-beta.17
+
+The local-variable generator inspecting `net.minecraft.server.Main` could not load the class files of `joptsimple.ValueConverter` or `joptsimple.util.PathConverter`. The resulting ASM error at instruction 104 appeared in both local-206 servers. The mod engine now includes the original game-library classes and two message bundles. A staged probe checked class ownership, verifier bytes, both resources, private path isolation and the JDK result for aliases, abbreviations, repeated options, paths, trailing arguments and an invalid option use.
+
+A scan of class-file references including nested Fabric JARs found JOpt Simple in seven target archives. Thirteen targets mention the server main class directly and 406 include it in the resolved set. This is exposure, not a count of affected mods. [The diagnostic replay](../scripts/mod_engine/README.md#replay-mixin-verification-before-creating-a-world) loaded the same Amber archives and observer on each build. Both transformed 266 eager and 37 deferred targets in 66 modules and reported zero drops. Site 54 failed on the verifier exception. Site 55 completed in 130 seconds without that error. These are isolated transformation checks. The world generation timeout is separate.
+
+Site 55 is `5b56346bfaf4a2419f70799e9ac310bf32b28d3356749d60457b6f93be2b4cd7`. The engine class download grew from 17,781,835 to 17,815,253 bytes. No change to Wasm, the call table, patched sources, renderer or worker scheduling. Keep `jopt-simple` in the local game libraries during integration. Fresh direct and fiber JDK comparisons each passed 4,444/4,444. Both pack round trips, table, compiler, character names, collectors and migrations, runtime, patch composition, world mods, WebGPU, SIMD and translator checks passed alongside 332 Node tests. No gameplay credit carries over.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
