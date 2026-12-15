@@ -1584,6 +1584,12 @@ The unchanged site reached 74 verified targets among 82 reviewed. `local-274-pas
 
 An independent recheck of the first 20 completed beta 28 packs covered 104 attempted targets, seven failed runs, 570 screenshots and 71 profiles. The reviewed count stayed at 74 verified and eight partial. A pack failure remains visible even if some members worked elsewhere on the site. The new habitat trial tests a survival egg interaction with an adult, a blocked spawn and a successful control on the same floor. Its observations must agree after saving. The harness and input plan are tested. No live habitat verdict yet.
 
+## Orchard and first 77 on one build
+
+The unchanged beta 28 campaign now has 77 verified targets out of 500, from 85 reviewed. The target remains 495, leaving 418. `local-274-orchard` passed all eight targets. A diamond hoe right-click reset the center wheat to age zero. Seven mature neighbors and one immature corner retained their ages. Standing and crouched axe inputs took one and six logs respectively, with matching damage and a new sapling after the crouched cut. The pickup HUD showed the wheat, two seeds and separate log counts.
+
+Rechecking the earlier `local-245-orchard` recording exposed an incorrect description of an empty hand. Its server pose records show a diamond hoe. I corrected the wording and ran full evidence verification for that review. Its eight verdicts are unchanged and belong to the earlier site only.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

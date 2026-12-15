@@ -1,0 +1,231 @@
+{
+  "build": "local-274-orchard",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-274-orchard/orchard-create.jpg": "8bd411b3845d7e27b231d3a4e1b03cfb92aab7916464e270ee1f38b62c658f18",
+    "build/pack-local-274-orchard/orchard-field-after.jpg": "ce580090b4ae6c691b9c109c9cbfa04d72f051c58e8b01137d63d8f102d62a04",
+    "build/pack-local-274-orchard/orchard-field-before.jpg": "10335de084f3e47d6bf31e9a5f1fdf65fb84581de42f023f3f2955997cb34c3f",
+    "build/pack-local-274-orchard/orchard-field-collected.jpg": "8b8b1891db32cb50deee89415ec37f148c61bc003b2f591268f2ccbd6b717ac4",
+    "build/pack-local-274-orchard/orchard-interactions-methods.json": "1bce477c1774dd2fe3b383ddebd0d100cd6cddeb8588820b52810b4f38f96d02",
+    "build/pack-local-274-orchard/orchard-interactions.cpuprofile": "cf12d15e305483b82197f08d4ddc3a3d0d17449d418f34604dbaebc6b8524cb4",
+    "build/pack-local-274-orchard/orchard-inventory.jpg": "8a51d47b8f9b3112d51d960caefbb12b1246827d0a8ea3ebdf57a8c445ad377a",
+    "build/pack-local-274-orchard/orchard-join-methods.json": "9e9754f5aa05b02c7738fc70ffe7a670a7f3cce19ee51b9e457b7cfb9a7dd22c",
+    "build/pack-local-274-orchard/orchard-join.cpuprofile": "4f8363c0c8825c608496bbb5b1f5c6cf7047ad51117ae84d45c99057c941e627",
+    "build/pack-local-274-orchard/orchard-server-methods.json": "7d4ad32d86e19585c9bfe4b0a77b7b721bdb9774b2c02ad53c3194452210deb3",
+    "build/pack-local-274-orchard/orchard-server.cpuprofile": "df6cc051af557fc42a91a28743948f26255cf0b8148fc6c02c46c07134b84ac1",
+    "build/pack-local-274-orchard/orchard-serverPlay-methods.json": "10593ae8d8085ba037bfef7304b11ed51853417f6e51890cad978a2dadf9bc79",
+    "build/pack-local-274-orchard/orchard-serverPlay.cpuprofile": "038bc15bb4cf5592220da1932a34645b2d849488fd3d1e89180b924ca87a11f7",
+    "build/pack-local-274-orchard/orchard-superflat.jpg": "d7d2ca1a26ffbbe85e951d06d3812dcbc0074119d4701b155ece45a5bfdf16f7",
+    "build/pack-local-274-orchard/orchard-title.jpg": "a3078bf1958bd9837966198c879b2c560e6b3ed26c6d8fc7b960f860f170632c",
+    "build/pack-local-274-orchard/orchard-trunk-after.jpg": "987071e9f3e30e3b25a5916d11340a7c3d1009d16a355c2bb561f0ad8e71a805",
+    "build/pack-local-274-orchard/orchard-trunk-before.jpg": "88530b3d5b23080013a47336dd2580f29bbf7563b38eed6051e287d060d68cdd",
+    "build/pack-local-274-orchard/orchard-trunk-collected.jpg": "a592caa26e332fbafe2054c75dc8a3789887755c85186e79ed58cd5fe8ff0bda",
+    "build/pack-local-274-orchard/orchard-trunk-control-after.jpg": "d1bde2a582adcab6739ea7523389f37b6182e9900084d3216745234ea45fccda",
+    "build/pack-local-274-orchard/orchard-trunk-control-before.jpg": "b8c6f11bfb4298e677c3dc2780d246b79c656100621d480186bd70fc7d6e744c",
+    "build/pack-local-274-orchard/orchard-trunk-control-collected.jpg": "76e465bc7d63c92c69a5e411561c46294fca94945a1beb71878f1402a9d9bcd0",
+    "build/pack-local-274-orchard/orchard-world.jpg": "2820d1e757e54a801ac1ab3edb309b3ac298b011b0ffdf2353b60fc747e0fbcd",
+    "build/pack-local-274-orchard/orchard.json": "dfac628650e2d01178c5f5292477035842b5d78e74aa2fe9de9005cc9f1665f0",
+    "build/pack-local-274-orchard/orchard.log": "9821c5a2746625a21102e770a70c2fed35838aa046abb1af54ecfa67706de51a"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-274-orchard",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "harvest": {
+      "field": "single",
+      "tree": {
+        "crouch": true,
+        "replant": true,
+        "damage": 6
+      }
+    },
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "tree-harvester": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "The standing control took one log and one durability point. A crouching hit took six logs, cost six durability points and replanted a sapling. Both sides recorded the matching player poses, axe hits and remaining tree blocks.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/serilum/treeharvester/ModFabric.lambda$loadEvents$1",
+        "com/serilum/treeharvester_common_fabric/events/LeafEvents.onWorldTick",
+        "com/serilum/treeharvester/ModFabric.lambda$loadEvents$4"
+      ]
+    },
+    "collective": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "Tree Harvester used the library's drop path. Server samples include BlockFunctions.dropBlock and neighbor updates. The two actual harvests collected one and six logs with matching tool wear and the crouched cut replanted.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/natamus/collective_common_fabric/functions/BlockFunctions.dropBlock",
+        "net/minecraft/server/level/ServerLevel.handler$zdc000$collective$Level_updateNeighborsAt"
+      ]
+    },
+    "harvest-with-ease": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "Right-clicking ripe wheat with a diamond hoe reset only the center of the nine crops to age zero. Seven stayed at age seven and the unripe corner stayed at age three. The player collected one wheat and the pickup panel showed two seeds as well.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "it/crystalnest/harvest_with_ease/handler/FabricHarvestHandler.handle",
+        "it/crystalnest/harvest_with_ease/handler/HarvestHandler.handle",
+        "it/crystalnest/harvest_with_ease/handler/HarvestHandler.harvest"
+      ]
+    },
+    "cobweb": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "The client's resource metadata adapter and the server's world load wrapper ran during the game. Harvest With Ease then handled the player's ripe wheat and restored the same crop at age zero.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "it/crystalnest/harvest_with_ease/handler/FabricHarvestHandler.handle",
+        "it/crystalnest/harvest_with_ease/handler/HarvestHandler.handle",
+        "it/crystalnest/harvest_with_ease/handler/HarvestHandler.harvest"
+      ],
+      "methods": [
+        "net/minecraft/server/packs/resources/ResourceMetadata.modifyReturnValue$zzg000$cobweb$modifyFromJsonStream"
+      ],
+      "serverMethods": [
+        "net/minecraft/server/WorldLoader.wrapOperation$zzn000$cobweb$wrapThenComposeAsync",
+        "net/minecraft/server/WorldLoader.wrapOperation$zzn000$cobweb$wrapThenComposeAsync$mixinextras$bridge$14"
+      ]
+    },
+    "pick-up-notifier": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "The overlay displayed one oak log after the standing cut, then six logs alongside the saplings after felling the tree. The crop pickup displayed one wheat and two seeds. The renderer and entry tick methods ran and the actual wheat and log totals agreed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/pickupnotifier/common/client/handler/DrawEntriesHandler.renderPickUpEntries",
+        "fuzs/pickupnotifier/common/client/handler/DrawEntriesHandler.onClientTick",
+        "fuzs/pickupnotifier/common/client/gui/entry/DisplayEntry.render"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "Pick Up Notifier read the library's configuration holders during the live pickup displays. Both kinds of harvest produced the expected separately counted entries. Server-side spawn and despawn hooks were also sampled.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderImpl.getHolder"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/level/NaturalSpawner.modifyReturnValue$bcj000$puzzleslib$mobsAt",
+        "net/minecraft/world/entity/Mob.handler$bch000$puzzleslib$checkDespawn"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "The server startup and pending-configuration sync and client login handlers all ran. The dependent pickup HUD read its configuration during harvest and displayed the individual item counts for both logs and wheat.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderImpl.getHolder"
+      ],
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerEventHandlers$0",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.handleClientLoginSuccess"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-274-orchard/orchard.json",
+      "observation": "Live client end ticks and server start ticks dispatched during harvesting. The server recorded the same crouched and standing hits as the client. Field, trunk, replant and item counts matched after the handlers ran.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$107.onEndTick",
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Loop$108.onEndTick"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$37.onStartTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Loop$38.onStartTick"
+      ],
+      "modules": [
+        "fabric-lifecycle-events-v1"
+      ]
+    }
+  }
+}

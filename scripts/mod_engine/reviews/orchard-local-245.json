@@ -103,7 +103,7 @@
     },
     "harvest-with-ease": {
       "evidence": "build/pack-local-245-orchard/orchard.json",
-      "observation": "An empty-hand interaction harvested mature wheat and left the selected crop replanted at age zero. Only the target changed in the test field. The server recorded one wheat and the pickup overlay showed the wheat and seeds.",
+      "observation": "A right click with a diamond hoe harvested mature wheat and left the selected crop replanted at age zero. Only the target changed in the test field. The server recorded one wheat and the pickup overlay showed the wheat and seeds.",
       "stages": {
         "classLoading": "passed",
         "clientInit": "passed",
