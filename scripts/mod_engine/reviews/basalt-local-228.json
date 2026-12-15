@@ -1,0 +1,199 @@
+{
+  "build": "local-228-basalt",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-57",
+    "files": 5146,
+    "sha256": "a77c9d8e96b5c75d1d55025b0c064d34f2b948afeef9ded019804ad8166d2736"
+  },
+  "files": {
+    "build/site-astra-57/minecraft-web-jvm-translator.js": "838e0d2c82f3a001c034be1b9eee5f872dbd22fdba0e750f006f030b5578218c",
+    "build/site-astra-57/wasm-gc/classes263m.wasm": "22f5774d25926044825a1e4868467aff685b6cee85cfa9139365c57e5074c33a",
+    "build/pack-local-228-basalt/basalt-built-1.jpg": "8f41134fab64617ba9b698c95cfc74ad8c036c60ed1980a93e0718154bf5de0d",
+    "build/pack-local-228-basalt/basalt-built-2.jpg": "8c46781378b5a7d0a7c57166dc4d29a07ce03319084a58c5d133c13cf813e38f",
+    "build/pack-local-228-basalt/basalt-crafted-1.jpg": "3c9ec0432d099250034296de4454b2dfb2e1566be552450d5d47c3f46e24d5fd",
+    "build/pack-local-228-basalt/basalt-crafted-2.jpg": "baf5246891350a30b6d88b164c7f0964b4e339a302f15c95fe896cb72ba6a550",
+    "build/pack-local-228-basalt/basalt-create.jpg": "1225919c30aef443919cfb83a53492a02faaf6d4b048dafb45cbe99c8b591a94",
+    "build/pack-local-228-basalt/basalt-detail-3.jpg": "5b9ff8e3a794dd313ac42e8a14ff0bea6477ca9fbac9b848968aec1379e5b839",
+    "build/pack-local-228-basalt/basalt-dimension-1.jpg": "107f4b36155a59040b6d2e24ac208745b6bbfb9e2b3b30401fdb307410158c09",
+    "build/pack-local-228-basalt/basalt-experimental.jpg": "96312493a4e200cfa690a539725b812518116d02f947f740d179dad966a0f99f",
+    "build/pack-local-228-basalt/basalt-interactions-methods.json": "43a6a95902e400a4d06345efc829148b7cf4c3f6acad0075d46081c9abe42256",
+    "build/pack-local-228-basalt/basalt-interactions.cpuprofile": "ca6728871790cc8d52aaac8704dd42cc554b3787d526be54a773c6c2e14f298a",
+    "build/pack-local-228-basalt/basalt-inventory.jpg": "0e4708a8180bd7bb1fba6eab465d063ff8f8e1d033242b2e4f7ed09bfe6ec2ed",
+    "build/pack-local-228-basalt/basalt-join-methods.json": "ad9b718983cbe350fc30739ebc85b12772e99e466be76ab1a50287156c3361ed",
+    "build/pack-local-228-basalt/basalt-join.cpuprofile": "9813b5dfbdfe5ab9fea34af5971fe09ece04b18124b7bf24ede8de7c0f580462",
+    "build/pack-local-228-basalt/basalt-recipe-1.jpg": "6f88697c9329fc35d1e6048da6cc868043f8534eeb8f054814f509db46d4758e",
+    "build/pack-local-228-basalt/basalt-recipe-2.jpg": "cc335049b28916e5b7c9d49ff422af7945ae8d38d0b5b3780455b4b07180471b",
+    "build/pack-local-228-basalt/basalt-removed-1.jpg": "0114afe11cbd0f522ba46882292a099b78c93ee20aa593d5c9044c1fa5019ece",
+    "build/pack-local-228-basalt/basalt-removed-2.jpg": "8b42eed7d3c459fff1504fbf282fe44d9701a162f1c5398da739700c2893c99b",
+    "build/pack-local-228-basalt/basalt-server-methods.json": "2caa2a509b947b7dc459afdc92e669cd5cac8e4ca8c15b2b5d3a37b7e6353bfd",
+    "build/pack-local-228-basalt/basalt-server.cpuprofile": "de70248ab0e7f066dbcec282002b2d4ebf65fe89cd4150a8ec30568963ff8c4a",
+    "build/pack-local-228-basalt/basalt-serverPlay-methods.json": "c4b9259b0af0a6027e8c0562a4d2050ce33e067ca32ab663b68e4257a12860cb",
+    "build/pack-local-228-basalt/basalt-serverPlay.cpuprofile": "712d0f053377bc6d83705a367802b727ccfac0336429c73770459530c4394263",
+    "build/pack-local-228-basalt/basalt-startup-methods.json": "ab8145d853dff943bfcea8f129f16385448672a5458d218294bff44d2f577c70",
+    "build/pack-local-228-basalt/basalt-startup.cpuprofile": "1bd5fe731a2ded3dcd7cb69a8907f6bcd1cd4158ace631359726ac2634ed9eda",
+    "build/pack-local-228-basalt/basalt-startup.jpg": "f31a5268dab8a4ecc11c6687785031c7f2f2bed7a4dc476365de3af1cbb5570b",
+    "build/pack-local-228-basalt/basalt-title.jpg": "24dcf6158db1132b8f1b4d5733f7137e4a716bd5f062f8ff270bbc33b0c6bea4",
+    "build/pack-local-228-basalt/basalt-visit-2.jpg": "15eaf3ae9a0baead3cff082e50e7eb692df824aa59b4412d810d44a3820479ea",
+    "build/pack-local-228-basalt/basalt-visit-3.jpg": "f3462077ec12448d7397b6d89ba8e615cc1ed6a6e2b8963b4a60d3edb5868fe6",
+    "build/pack-local-228-basalt/basalt-world.jpg": "cb00c2d8c4cceff14ee730d82c0af62962f5c355ad21a5ba166c19892e87abf8",
+    "build/pack-local-228-basalt/basalt.json": "4e55c010ab2eaac12ce111f555649ba7575ef70f654bc60eb1e2007b96e5901a",
+    "build/pack-local-228-basalt/basalt.log": "46a82cccae9dc5e89b907050ac0cc07f348b62dfec077543af0c72d444a481ea"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8320/?webgl&seed=8675309",
+    "build": "local-228-basalt",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "betternether:blue_obsidian_tile",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [
+      {
+        "kind": "dimension",
+        "query": "minecraft:the_nether"
+      },
+      {
+        "kind": "biome",
+        "query": "#betternether:biome"
+      },
+      {
+        "kind": "structure",
+        "query": "betternether:gardens"
+      }
+    ],
+    "recipes": [
+      {
+        "grid": [
+          "betternether:blue_obsidian_tile",
+          "betternether:blue_obsidian_tile",
+          null,
+          "betternether:blue_obsidian_tile",
+          "betternether:blue_obsidian_tile"
+        ],
+        "output": "betternether:blue_obsidian_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:bone_block",
+          "minecraft:bone_block",
+          null,
+          "minecraft:bone_block",
+          "minecraft:bone_block"
+        ],
+        "output": "betternether:bone_block",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "dismiss": "WelcomeScreen",
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "templates": {
+      "archives": {
+        "better-nether-26.302.2.jar": "f48c82a4f0cfea2cf95628ffb85ac926ae9c5b7f6bd9eaf6846965f55c06cd21"
+      },
+      "sha256": "98b1d53da76d417ebaac43d5cdb9f5961ce46515d71fd83f11af607ed658b565",
+      "size": 108
+    }
+  },
+  "targets": {
+    "betternether": {
+      "evidence": "build/pack-local-228-basalt/basalt.json",
+      "observation": "Crafted four blue obsidian bricks and four full bone blocks. Survival placement consumed one of each and both rendered blocks were removed. The Nether generated Magma Land and a garden with red mold, lava, mycelium and brickwork. All 42 sampled positions matched the rotated garden template on the client and the server confirmed all six independent probes.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "org/betterx/betternether/world/features/ContextFeature.place",
+        "org/betterx/betternether/world/biomes/providers/NetherGrasslandsNumericProvider.getNumber",
+        "org/betterx/betternether/world/features/NetherSurfaceFeature.place",
+        "org/betterx/betternether/world/features/NetherSurfaceFeature.generate",
+        "org/betterx/betternether/world/features/CrystalFeature.generate"
+      ],
+      "interactionMethods": [
+        "org/betterx/betternether/blocks/BlockGeyser.animateTick",
+        "org/betterx/betternether/blocks/BlockNetherMycelium.animateTick"
+      ]
+    },
+    "bclib": {
+      "evidence": "build/pack-local-228-basalt/basalt.json",
+      "observation": "The garden and Magma Land rendered with the custom atmospheric fog path active. The worker ran the region and light hooks, plant survival checks and recipe sorting during the visit. The template comparison and both crafting and placement sequences completed in that world.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "net/minecraft/client/renderer/fog/environment/AtmosphericFogEnvironment.handler$zbh000$bclib$applyBiomeFog",
+        "org/betterx/bclib/client/render/CustomFogRenderer.applyAtmosphericFog",
+        "org/betterx/bclib/config/ClientConfig.renderCustomFog"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/renderer/fog/environment/AtmosphericFogEnvironment.handler$zbh000$bclib$applyBiomeFog",
+        "org/betterx/bclib/client/render/CustomFogRenderer.applyAtmosphericFog"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/level/lighting/LayerLightSectionStorage.handler$zze000$bclib$lightFix",
+        "net/minecraft/server/level/WorldGenRegion.handler$zzm000$bclib$be_alterBlockCheck",
+        "org/betterx/bclib/blocks/BasePlantBlock.canSurvive",
+        "net/minecraft/world/item/crafting/RecipeManager.handler$zzh000$bclib$bcl_sort",
+        "org/betterx/bclib/blocks/BaseWallPlantBlock.canSurvive"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-228-basalt/basalt.json",
+      "observation": "The server configured registry synchronization and both sides agreed on 2,359 items and 1,953 blocks. The client and worker dispatched interactions and breaks while two crafted blocks were placed and removed before the dimension change.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-events-interaction-v0"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager$SyncConfigurationTask.start",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zip000$fabric-events-interaction-v0$interactBlock",
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zip000$fabric-events-interaction-v0$attackBlock"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zhi000$fabric-events-interaction-v0$interactBlock",
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zhi000$fabric-events-interaction-v0$breakBlock"
+      ]
+    }
+  }
+}

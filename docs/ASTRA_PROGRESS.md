@@ -1155,6 +1155,16 @@ The shared changes are limited to WebWorkerServer and the release feed. Two priv
 
 Both strict JDK suites matched 4,444 of 4,444 checks. The patch, world mod, JVM, WebGPU, SIMD, standalone loader, class packs, migration, collection, character names and compiler probes passed. The first full test pass included 365 Node tests. The first 13-target live run entered its world with matching registries but lost the moving target during a variant check. No gameplay verdict is inferred from these diagnostics.
 
+## Compiler coverage and Basalt on site 57
+
+The [compiler scan](../scripts/mod_engine/README.md#measure-translation-coverage) read all 517 pinned archives. It parsed all 203,896 class entries and emitted a compiled function for every one of the 1,495,074 method bodies, covering 65,035,445 input bytecodes. Shared bundled libraries count once per containing archive. Across the 500 targets alone, 471 had 914,991 Java bodies directly in the target archive. Including bundled libraries, 478 targets contained 1,407,043 Java bodies and 22 had none. All dependency graphs were free of compiler errors. Nineteen targets had native declarations that require separate runtime investigation. These counts measure compilation only.
+
+The frozen translator SHA-256 is `838e0d2c82f3a001c034be1b9eee5f872dbd22fdba0e750f006f030b5578218c`. The cold run took 711,896 ms. Rechecking the archive and cache digests took 10,404 ms and reproduced the report byte for byte, SHA-256 `2905b04e39c7eb22304de9cd22d2e5807544845cf8b8ba401e2af8109a967424`. The same counts also came from an independent scan before the directory callback change. The first scan took 1,539,231 ms while the worker link was running.
+
+[Local-228 Basalt](../scripts/mod_engine/reviews/basalt-local-228.json) verified BetterNether, BCLib and Fabric API on site 57. It crafted, placed, rendered and removed blue obsidian bricks and full bone blocks. The player entered the Nether, visited Magma Land and inspected a newly generated garden. The recorded counterclockwise quarter turn about pivot (3, 0, 4) matched all 42 client samples and six independent server block predicates. The images show the two planting beds, lava and brickwork. The storage callback completed once. No pack failure callback ran. Both registry comparisons matched and no missing resources were reported.
+
+This first reviewed pack gives site 57 three verified targets. The 48 on site 56 and the historical 75 remain separate.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
