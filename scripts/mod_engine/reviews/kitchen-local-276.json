@@ -1,0 +1,581 @@
+{
+  "build": "local-276-kitchen",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-69",
+    "files": 5146,
+    "sha256": "8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879"
+  },
+  "files": {
+    "build/site-astra-69/minecraft-web-jvm-translator.js": "97960e190ab42003bc631dc049dd7475a5436621a03964ff0efff81a48cb2427",
+    "build/site-astra-69/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-276-kitchen/kitchen-ate-3.jpg": "172d706855182d0ba2359eecdba6a572909e4291e2499cb504d23dce4a84f3c4",
+    "build/pack-local-276-kitchen/kitchen-block-screen.jpg": "605ee1d0d49c8752611a4429c70bb81ce06448553c9df0fde2bbe3b76b800d60",
+    "build/pack-local-276-kitchen/kitchen-built-1.jpg": "60bc576d6d051c0990480c35f72218ac6f87ca1f6e6fdd320b3663bc9a7593a0",
+    "build/pack-local-276-kitchen/kitchen-built-4.jpg": "bd595729c4657f128f3e0b71a87a5ff03deaf7fc0885fad73d64db8d5fd93d35",
+    "build/pack-local-276-kitchen/kitchen-built-5.jpg": "4dfe9f4dbc78faf6d9dfc3db473fb7e309c744a8272ea543785e70d90d32cdb1",
+    "build/pack-local-276-kitchen/kitchen-crafted-1.jpg": "4bf52561a468d10d0ae43d1aec2c789beba5d1894545e62860b15b4308d8a7d6",
+    "build/pack-local-276-kitchen/kitchen-crafted-2.jpg": "04fb7004647c28c1f55fa5ad98a16c664c16b51ccd37c0cd3e29a797d9061caf",
+    "build/pack-local-276-kitchen/kitchen-crafted-3.jpg": "a6850727236007a0c61add18d969f983f51736f5e1e4c95408375ea50ed01d83",
+    "build/pack-local-276-kitchen/kitchen-crafted-4.jpg": "cd4a12ecfb659c4b7ac591375e047105db559418e3da9edbcedfdddcc5ad0479",
+    "build/pack-local-276-kitchen/kitchen-crafted-5.jpg": "15fccca1bc43dbd7f1d327b957743ef9351b10ddf5865c5dbbf751e9c22b9f5f",
+    "build/pack-local-276-kitchen/kitchen-create.jpg": "ab9d77e2885f6f496afa784f57de8e69da7897e2c848ace400148d9b7fb83ab3",
+    "build/pack-local-276-kitchen/kitchen-deposited.jpg": "83ccf847cc515ce743f463923709419cebcff504eebf79e7cc9245871980766e",
+    "build/pack-local-276-kitchen/kitchen-eating-3.jpg": "784f691c8351eda9de3d669509279a08833470d82cd43f97df4c91e2ba09869c",
+    "build/pack-local-276-kitchen/kitchen-face-empty.jpg": "886a4190ae3991ccef1f1cd8eb68a62b0e07104e8172876298c4ceadefcea80f",
+    "build/pack-local-276-kitchen/kitchen-face-restored.jpg": "b04f8f54c5714752bdc724680295c79f354f56523f78590cb98b5a87cecda8f6",
+    "build/pack-local-276-kitchen/kitchen-face-stored.jpg": "b8ce80c9473fc15385fa534717a6869f169a33a7b5684b6f33f63b44445d9d61",
+    "build/pack-local-276-kitchen/kitchen-face-withdrawn.jpg": "afd7fe46ded8e252f462233df934d8063cca317c61006ee874bc0e3ccffea2f4",
+    "build/pack-local-276-kitchen/kitchen-hungry-3.jpg": "77fd6e21b94e4f382e7390e91a8152932acf257df7c2ce2f6a4fea23edaa05fd",
+    "build/pack-local-276-kitchen/kitchen-interactions-methods.json": "8b5d7f3b9a6e5d40383df9ddfbbc54290ac87e11e79901761574376696f1b082",
+    "build/pack-local-276-kitchen/kitchen-interactions.cpuprofile": "14255642d8b15d08203f2f62a44496c37a36acb001d3bb137fcd597902d3e902",
+    "build/pack-local-276-kitchen/kitchen-inventory.jpg": "02537a813a80fdc119d5cfd621d343762e984e86bdcefbdfaf382f6679e22a43",
+    "build/pack-local-276-kitchen/kitchen-join-methods.json": "d91974762bf8dac2ab24c5278222de56024d340a4eb0496b0409487b162103e6",
+    "build/pack-local-276-kitchen/kitchen-join.cpuprofile": "9979167d659bddb77e2ab87784b1102af96a93f3021ca182f10a86e2b58f8ef8",
+    "build/pack-local-276-kitchen/kitchen-market-direct.jpg": "c81b70f078181dd2595bd966ec0c2d58855ca91ac677207c0c7b3dba263e5cf6",
+    "build/pack-local-276-kitchen/kitchen-market-open.jpg": "4d2a99b798bb2ad32558c0b055e2cbef98f87ca252507e2e02eb34a419f1127b",
+    "build/pack-local-276-kitchen/kitchen-market-preview.jpg": "0744417244135a25c04b7bc6bb740b60129ac0bdc57dfa595bc44d77b9692dfa",
+    "build/pack-local-276-kitchen/kitchen-market-refreshed.jpg": "296081ff1c5305d3d8257247051c939d04782d728691436b17ece198bfe981a5",
+    "build/pack-local-276-kitchen/kitchen-market-restored.jpg": "c0b861f6c3c995bd0d7b8cfa378a23a2e78ed89c4c23fa5ee6bc8650a4949eb1",
+    "build/pack-local-276-kitchen/kitchen-market-taken.jpg": "4c512c0a585633eb616874105c3684a8570e05c1829521036986b94b9d05bd15",
+    "build/pack-local-276-kitchen/kitchen-pair-5.jpg": "ed671e86badc1b84ee052fe5a232b41e406bbaddcb019a7b0ee4adc169618be8",
+    "build/pack-local-276-kitchen/kitchen-pause.jpg": "bf6e20e3d205c4862cea07981b1acebce51d9436795334d2a3873f5cc88a4e15",
+    "build/pack-local-276-kitchen/kitchen-placed.jpg": "4a9b0f0183c429a42e1d92fc06052fc3bf7dbdf7a956f084223e1bfef9040d34",
+    "build/pack-local-276-kitchen/kitchen-recipe-1.jpg": "803c7643cf0e36eb4b86fdd57393bae785ebc2dca4dc7f28a641688e1ed507b6",
+    "build/pack-local-276-kitchen/kitchen-recipe-2.jpg": "0c5817fe996573f330addc10d47b78660a4fbe87af4dac0fdcddd240e2b3925c",
+    "build/pack-local-276-kitchen/kitchen-recipe-3.jpg": "da160bcfd60b256e024ace73ef03a47100abe96896a161dcaa9c5513cdbba72e",
+    "build/pack-local-276-kitchen/kitchen-recipe-4.jpg": "2c91bbbb8b5f6ea0aba648b50fbd99c3cf340f09a18b6b7fc1bf2b0bcaf3214a",
+    "build/pack-local-276-kitchen/kitchen-recipe-5.jpg": "fede20284693b3571a4bee7875797f16d626942fc6f0022241674b2d4589413e",
+    "build/pack-local-276-kitchen/kitchen-removed-1.jpg": "004e8e97ed09c8abc538487693d96c22361f5f953a19c923bd0985d59809ee46",
+    "build/pack-local-276-kitchen/kitchen-removed-4.jpg": "173393d6b9611a357cf0505aaf3ae364cd703fed34fd2b879cb0dc38bc7f743f",
+    "build/pack-local-276-kitchen/kitchen-removed-5.jpg": "d1f0ecfcf25f0b695337557e87174288c3ee0979e5bdae6704ef46c08d62a475",
+    "build/pack-local-276-kitchen/kitchen-reopened.jpg": "7c2a385143bd7877a4cbec2520541f229f192ef9d8f11d1d0cdbc5e0baae7eef",
+    "build/pack-local-276-kitchen/kitchen-saved.jpg": "329c885b73cfd960adfa6ccef29eada4ca01220748109c1f49640355811b3d29",
+    "build/pack-local-276-kitchen/kitchen-server-methods.json": "c99a3dd8abdeb162bd8d461962f8584df36eab4bf582126ab65f848063180311",
+    "build/pack-local-276-kitchen/kitchen-server.cpuprofile": "0297dc0372669015a75c990625263512760860294a7477d9789b1885a15672c2",
+    "build/pack-local-276-kitchen/kitchen-serverPlay-methods.json": "23f2217ccbd386bbbff2893b48de1e3b38190a2ff6d4ef6b3aee674de8cd72a9",
+    "build/pack-local-276-kitchen/kitchen-serverPlay.cpuprofile": "ad1ecd454c7173a8019f4456593e7353baa260f2e9f839923a62cd2178893fed",
+    "build/pack-local-276-kitchen/kitchen-shared-pause.jpg": "0b138a3c2ef173d9737908c5e3b8410fb0caeed0f77f5611ca1eb996fdf39105",
+    "build/pack-local-276-kitchen/kitchen-shared-reopened.jpg": "aaefdbdfc6cccdd89ae2b07e78e066d257f591de7b7344035d1a9ecd61cc1051",
+    "build/pack-local-276-kitchen/kitchen-shared-saved.jpg": "7eab8eb2ba1cfc5b4a84013b32171983312bad358d16de51143b9c44f6cf9fe6",
+    "build/pack-local-276-kitchen/kitchen-shared-world-list.jpg": "0db64515f92abf5243430faaefc9da457d8068ee0f4548c177ade4d0de13f3b0",
+    "build/pack-local-276-kitchen/kitchen-single-5.jpg": "2a70a28ed15c6278771ca02e9db329f30712df867a1073404d22c571501f1cbc",
+    "build/pack-local-276-kitchen/kitchen-storage-reopened.jpg": "302bf4c66de541113db9a890e2873160cea7a2da2733acdb65d0bf5f8f4e5f99",
+    "build/pack-local-276-kitchen/kitchen-superflat.jpg": "8b10c0b0cbeeb1bd6f64959333c03b29759661b4c1b5ccd212fdaab3f6b89287",
+    "build/pack-local-276-kitchen/kitchen-terminal-deposit-network.jpg": "b99ffbac1fe462e15ec87713754a28f8ef773145b6d4e1911b4435b9ad4c24dc",
+    "build/pack-local-276-kitchen/kitchen-terminal-deposit-open.jpg": "39ac30dade2f0de8678a995cc5911d96f61372ddb91c8210cd47106bac2c76ce",
+    "build/pack-local-276-kitchen/kitchen-terminal-deposit-transferred.jpg": "5cf5c3420bc2f7cf594ce911fbaa28889bb74c6676826a51a8f4e0bf4910eac4",
+    "build/pack-local-276-kitchen/kitchen-terminal-withdraw-network.jpg": "8a02a48585ae2978616b6fa7f0649974487beadade7ec1f02c7c31928ecb628b",
+    "build/pack-local-276-kitchen/kitchen-terminal-withdraw-open.jpg": "93c410684237a12321e06cc7a0c8435883c3a80b365d87d8b76dba35537cf76f",
+    "build/pack-local-276-kitchen/kitchen-terminal-withdraw-transferred.jpg": "9086153fc4bec4f208481704c178a04c10b203bcd15259eebe147af4dcbd1c0a",
+    "build/pack-local-276-kitchen/kitchen-title.jpg": "48b4d1cd79fefb2e9f51d9027f51c478bedbf3bfae51a4ebe45255f2bbfca2b2",
+    "build/pack-local-276-kitchen/kitchen-wheel-deposited.jpg": "55198e41fc245b8de7f137ca6ee5595b0c6ad731aeb35b6e22f1bffaf7ec70f3",
+    "build/pack-local-276-kitchen/kitchen-wheel-withdrawn.jpg": "81a5cca3b5ee201bfb659874e62aeae88b0685bd6f8da4dcea846f08ef6f30cc",
+    "build/pack-local-276-kitchen/kitchen-withdrawn.jpg": "705da73c2e3371b5adef5625eb1a664c9497cfde30998a0c6ba01f6d808bdb0a",
+    "build/pack-local-276-kitchen/kitchen-world-list.jpg": "9d09ad05586439d6f928da63c93c49a005936bd53142802d3d521f726e03ffe0",
+    "build/pack-local-276-kitchen/kitchen-world.jpg": "252f4f81e19c18fd2baaa9a315eaad6829fa53945ade8d509fb3f2e04d8c1a49",
+    "build/pack-local-276-kitchen/kitchen.json": "ed467d479f66b4c92a31e19d542544f14bab9d17aa7e89d0e6a8187e487a622a",
+    "build/pack-local-276-kitchen/kitchen.log": "6452a9297ffd36bdcb7b70a2775f79dfa764c80741aa64950123852c1a8f710c"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8332/?webgl&seed=8675309",
+    "build": "local-276-kitchen",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": true,
+    "requestedItem": "farmersdelight:acacia_cabinet",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:acacia_log",
+          null,
+          null,
+          "minecraft:acacia_fence"
+        ],
+        "output": "mcwfurnitures:acacia_coffee_table",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:bread",
+          "farmersdelight:beef_patty"
+        ],
+        "output": "moredelight:simple_hamburger",
+        "count": 1,
+        "eat": true
+      },
+      {
+        "grid": [
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:honeycomb",
+          "minecraft:honeycomb",
+          "minecraft:honeycomb",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks"
+        ],
+        "output": "friendsandfoes:birch_beehive",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "cobblefurnies:blue_poke_wool",
+          "cobblefurnies:blue_poke_wool"
+        ],
+        "output": "cobblefurnies:blue_poke_wool_carpet",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "pair": true
+      }
+    ],
+    "wheel": true,
+    "faceBlock": "storagedrawers:oak_full_drawers_1",
+    "faceItem": "minecraft:prismarine_crystals",
+    "terminal": {
+      "block": "toms_storage:storage_terminal",
+      "connector": "toms_storage:inventory_connector",
+      "screen": "StorageTerminalScreen",
+      "cell": [
+        16,
+        26
+      ]
+    },
+    "storageReplies": true,
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "market": {
+      "job": "farmersdelight:cooking_pot",
+      "profession": "chefsdelight:chef",
+      "offers": [
+        {
+          "cost": {
+            "id": "farmersdelight:rope",
+            "count": 9
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "farmersdelight:onion",
+            "count": 9
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "result": {
+            "id": "farmersdelight:mixed_salad",
+            "count": 1
+          },
+          "xp": 3
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "result": {
+            "id": "farmersdelight:bacon_and_eggs",
+            "count": 1
+          },
+          "xp": 3
+        }
+      ],
+      "post": {
+        "block": "tradingpost:trading_post",
+        "screen": "TradingPostScreen"
+      },
+      "refresh": "CycleTradesButton"
+    },
+    "sharedSave": [
+      "faceStorage",
+      "terminal",
+      "market"
+    ],
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Unpacked nine cabbages, placed an acacia cabinet in a distant ticking chunk and opened its labeled screen. The client and server agreed on the transfer of three lapis. After reopening the save all three remained in storage, the control item remained on the player, and withdrawal emptied the cabinet. The block was then broken at the original position.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "vectorwing/farmersdelight/common/block/entity/CookingPotBlockEntity.animationTick",
+        "vectorwing/farmersdelight/common/crafting/CookingPotRecipe$Serializer.fromNetwork"
+      ],
+      "serverPlayMethods": [
+        "vectorwing/farmersdelight/common/block/CabinetBlock.useWithoutItem",
+        "vectorwing/farmersdelight/common/block/entity/CookingPotBlockEntity.cookingTick"
+      ]
+    },
+    "more-delight": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "A Simple Hamburger crafted from bread and a Farmer’s Delight beef patty rendered in hand during eating. The stack emptied, food rose from 13 to 20 and saturation from 0 to 12.8.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "appleskin": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "The cabbage and Simple Hamburger tooltips showed different food and saturation previews. Sampled both tooltip rendering and the saturation HUD during the test. Eating the burger raised food to the cap and saturation by 12.8.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "squeek/appleskin/client/TooltipOverlayHandler.onItemTooltip",
+        "squeek/appleskin/client/HUDOverlayHandler.drawSaturationOverlay",
+        "squeek/appleskin/client/TooltipOverlayHandler$FoodOverlay.extractImage"
+      ]
+    },
+    "macaws-furniture": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Crafted an acacia coffee table at the workbench. Survival placement used that output and displayed the striped wooden top. Both sides confirmed its removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "toms-storage": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Opened the connected terminal and deposited seven amethyst shards. Immediately after rejoining, the server had seven in the adjacent chest and none on the player. The reopened grid showed the shards and a click returned them to the player. Five other cable models reported missing particle references.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/tom/storagemod/screen/StorageTerminalScreen.init",
+        "com/tom/storagemod/screen/AbstractStorageTerminalScreen.extractRenderState"
+      ]
+    },
+    "storagedrawers": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Three prismarine crystals appeared on the face of the oak drawer as a single item icon with the server count at three. Both persisted through the shared reload. Three front clicks left two, one and zero stored. The icon cleared. One separate hopper model reported a missing particle reference.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/jaquadro/minecraft/storagedrawers/client/renderer/BlockEntityDrawersRenderer.renderFastItem"
+      ]
+    },
+    "mouse-tweaks": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "A downward wheel event over cabinet slot 61 deposited one of three lapis. The opposite event on the same slot withdrew it. The server agreed on both inventory deltas and retained the control item.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "yalter/mousetweaks/Main.onMouseScrolled"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Registry synchronization and play networking completed on entry and on both rejoins. The cooking, trade and storage packets reached their receivers. The client and server agreed on 3,239 items, 2,739 blocks, 177 entity types and 93,209 block states after the remote cabinet reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.receivePacket",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.lambda$receivePacket$0"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager$SyncConfigurationTask.start",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient"
+      ]
+    },
+    "trading-post": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "The player placed and opened the Trading Post and selected the Chef’s rope offer. Nine ropes bought one emerald, leaving no payment stack. The same villager showed one use and two XP after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.extractRenderState",
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.mouseClicked"
+      ],
+      "serverPlayMethods": [
+        "fuzs/tradingpost/common/world/level/block/TradingPostBlock.useWithoutItem",
+        "fuzs/tradingpost/common/world/inventory/TradingPostMenu.stillValid",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.notifyTrade"
+      ]
+    },
+    "trade-cycling": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "One click and one cycle packet changed onion and mixed salad offers to rope and bacon and eggs. The rope offer was usable through the connected trading post and recorded a use on the original villager after a reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.extractContents",
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.onPress"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/FabricTradeCyclingMod.lambda$registerPacket$0",
+        "de/maxhenkel/tradecycling/TradeCyclingMod.onCycleTrades"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Client event handlers and server configuration lookups ran during the kitchen session. The server also dispatched the trading message through the library and the post completed the Chef’s exchange.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl.lambda$bake$0",
+        "fuzs/puzzleslib/common/impl/config/ConfigDataHolderImpl.onModConfig",
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl$FabricConfigDataHolderImpl.onModConfig"
+      ],
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/event/v1/data/MutableFloat.fromEvent",
+        "fuzs/puzzleslib/common/api/event/v1/data/MutableFloat.fromValue",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$2.handleInvocation",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$1.handleInvocation"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast",
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.lambda$broadcast$1",
+        "fuzs/puzzleslib/common/api/network/v4/PlayerSet.lambda$ofPlayer$0",
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.lambda$broadcast$0"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Server setup loaded configurations and both rejoins synchronized the pending files. The client receiver and tracker applied the synchronized configuration. The Chef’s transaction survived the first reload and the remote cabinet retained its contents on the second.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting",
+        "net/neoforged/fml/config/ConfigTracker.loadConfigs",
+        "net/neoforged/fml/config/ConfigTracker.lambda$loadConfigs$0"
+      ],
+      "interactionMethods": [
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.lambda$receiveSyncedConfig$0",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerMessages$0"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting",
+        "net/neoforged/fml/config/ConfigTracker.loadConfigs",
+        "net/neoforged/fml/config/ConfigTracker.openConfig"
+      ]
+    },
+    "friends-and-foes": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "The workbench consumed the birch and honeycomb recipe. The player placed and removed the birch beehive, which showed its pale wooden top. The trial did not cover a creature from this mod or a bee entering the hive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/minecraft/world/entity/LivingEntity.wrapMethod$bki000$friendsandfoes$aiStep"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/LivingEntity.wrapMethod$bba000$friendsandfoes$aiStep"
+      ]
+    },
+    "friends-and-foes-beekeeper-hut-fabric": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "The addon initialized alongside the parent mod. The birch beehive was crafted by hand. No generated beekeeper hut was located or inspected in this superflat save.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "athena-ctm": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "The blue carpet rendered with a white border around one square, a single rectangular border around two adjacent pieces and separate end trim again after removing the neighbor. ConnectedCarpetBlockModel, CtmState and the baked model emitted the joined surface.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "earth/terrarium/athena/api/client/fabric/AthenaBakedModel.emitQuads",
+        "earth/terrarium/athena/api/client/fabric/AthenaBakedModel$BakedPart.emitQuads",
+        "earth/terrarium/athena/impl/client/models/ConnectedCarpetBlockModel.getQuads",
+        "earth/terrarium/athena/api/client/utils/CtmState.from"
+      ]
+    },
+    "cobblefurnies": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "Two blue wool blocks produced three matching carpets. Placing two reduced the stack to one and joined the white trim across their shared edge. Removing the adjacent piece restored the original square border. The recipes also synchronized while reopening the save.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/lunazstudios/cobblefurnies/recipe/FurniCraftingRecipe$Serializer.lambda$static$5",
+        "com/lunazstudios/cobblefurnies/recipe/FurniRecipes.sync",
+        "com/lunazstudios/cobblefurnies/network/CFNetwork.lambda$registerPackets$2"
+      ],
+      "serverPlayMethods": [
+        "com/lunazstudios/cobblefurnies/network/CFNetwork.lambda$registerPackets$0",
+        "com/lunazstudios/cobblefurnies/recipe/FurniRecipes.onServer"
+      ]
+    },
+    "architectury-api": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "The server collected and sent packets through NetworkManager. The client packet receiver and inbound transformer handled play traffic, including the furniture recipe sync. The client received cobblefurnies:furni_recipes on the first join and both reloads.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "dev/architectury/networking/client/fabric/ClientNetworkManagerImpl$ClientPlayPayloadHandler.receive",
+        "dev/architectury/impl/NetworkAggregator.lambda$registerS2CReceiver$0",
+        "dev/architectury/networking/transformers/PacketTransformer$1.inbound",
+        "dev/architectury/impl/NetworkAggregator.lambda$registerS2CReceiver$1"
+      ],
+      "serverPlayMethods": [
+        "dev/architectury/impl/NetworkAggregator.collectPackets",
+        "dev/architectury/networking/NetworkManager.collectPackets",
+        "dev/architectury/networking/NetworkManager.sendToPlayer",
+        "dev/architectury/networking/transformers/PacketTransformer$1.outbound"
+      ]
+    },
+    "chefs-delight": {
+      "evidence": "build/pack-local-276-kitchen/kitchen.json",
+      "observation": "The cooking pot gave the villager the Chef profession. Its initial offers included mixed salad. After cycling, nine ropes bought an emerald through the post. The Chef retained one use and two XP on reopening the world.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "net/redstonegames/chefsdelight/villager/ModVillagers.lambda$registerVillagerProfession$0"
+      ]
+    }
+  }
+}

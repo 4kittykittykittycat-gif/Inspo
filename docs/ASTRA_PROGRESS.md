@@ -1632,6 +1632,14 @@ The campaign command can require several specific pack reviews and emit their fu
 
 An alternating six-run comparison on beta 30 used a fixed review directory containing local-275-artisan and local-276-outfitter. The two individual 500-row reports and the combined 500-row campaign matched byte for byte in every comparison. Median CPU time fell from 6.057 to 2.221 seconds and median elapsed time from 11.275 to 5.007 seconds under concurrent gameplay load. These are audit measurements only. The 37 related tests passed.
 
+## Mining controls and kitchen persistence
+
+The first five completed beta 30 packs cover 50 attempted targets with 155 images and 20 profiles. The audit found 40 verified targets out of 48 reviewed and one failed pack. Beta 28 remains the high mark at 94 on a single build.
+
+Local-275-mining verified seven of eight. A two-point orb and a three-point orb merged into one entity, retained its UUID on reload and paid five XP with a matching HUD notice. The four mining trials yielded one, one, five and one diamonds. The Kotlin library ran during play, but these entrypoints used the default Java declarations. This run leaves the language adapter partial.
+
+Local-276-kitchen verified 16 of 18. A chef accepted nine ropes for an emerald and kept the used offer after rejoining. The drawer held three prismarine crystals and the linked chest held seven amethyst shards. The player collected those and reopened an acacia cabinet in chunk (48,48) with all three lapis after another reload. Placing and removing a second blue carpet changed the rendered border in both directions. Five other cable models and a drawer hopper logged missing particle references. A crafted birch hive did not establish mob behavior or hut generation. Both targets stay partial. Mouse Tweaks runs on the client only.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
