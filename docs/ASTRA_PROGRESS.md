@@ -1857,6 +1857,14 @@ The first local 294 meadow attempt stopped at recipe setup with an undefined `qu
 
 The driver now imports one factory for both read-only query series and recipe setup. Only reads may be split into bursts. A real inventory setup is sent once and remains capped at nine checks. The new test sends 1, 4, 5, 8 and 9 ingredients through the live factory, checks the separate tenth predicate on a full table and rejects a repeated write. All 554 tests passed. An independent undefined-variable check located the error in the previous driver and found none in the corrected set of 224 modules.
 
+## December 15 — A shared animal pen and kitchen save
+
+[Local 295 meadow](../scripts/mod_engine/reviews/meadow-local-295.json) took 409 seconds on the unchanged Beta 32 distribution `5aa67304a734dda720dd84e36dab07525cb59b588d38c14c1b30e9687f6b95e9`. The run cleared six action rows and all requested profile checks. Four targets passed, one already counted. This brings the distribution to 11 verified from 12 reviewed, with 484 more needed. The beehive recipe and the three named animals do not establish generation of the separate beekeeper hut. Its frame issue stays open.
+
+The pen and the cold cooking pot shared one save and a 32.4 second reopen. The penguin, crab and Moobloom retained their UUIDs and names. The Moobloom moved, filled a bowl and supplied stew with 120 ticks of saturation. The player held use, went from 14 to 20 food and got back the bowl. The pot showed the original two apples in slot zero, sugar in one and bottle in seven before and after reload. A magma block supplied heat. The player took one apple cider from slot eight and the server confirmed the empty inventory.
+
+The locked cider recipe lists three ingredients. The original recipe wrapper counts occupied input slots and the base matcher requires that number to equal the ingredient list length. This run deliberately used only two slots for the three ingredients. Server play samples included the injected recipe check, stack matcher and pot tick. The earlier local 294 run that stopped before crafting earns no credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

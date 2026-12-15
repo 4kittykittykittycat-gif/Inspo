@@ -1,0 +1,281 @@
+{
+  "build": "local-295-meadow",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-71",
+    "files": 5146,
+    "sha256": "5aa67304a734dda720dd84e36dab07525cb59b588d38c14c1b30e9687f6b95e9"
+  },
+  "files": {
+    "build/site-astra-71/minecraft-web-jvm-translator.js": "baf35c3b3d8088d4019c424f54624077beb4441d96b52d864699d1e55bbce2da",
+    "build/site-astra-71/wasm-gc/classes263m.wasm": "75d3c10d95ddc01c6a9edb1a04bb6dd6ca06f3e9252fd18e2bc50bed07fef624",
+    "build/pack-local-295-meadow/meadow-animal-1-named.jpg": "d3b0f32dbcb29cb25618f43d12dfd6851db08879085422d75b4f0d8268cf22ef",
+    "build/pack-local-295-meadow/meadow-animal-1-restored.jpg": "ee5c24f0bef638a963bb96b33e8a5b89e938feefa2a5d84373698ad72a748ad2",
+    "build/pack-local-295-meadow/meadow-animal-1.jpg": "5254b170ae040cfaf96be0b62fde994496157398f52979d0fe7612ec103d904b",
+    "build/pack-local-295-meadow/meadow-animal-2-named.jpg": "8b3baaf0f60308615de3122a19c361332b9dce387e11c4508a9fa294db07a50d",
+    "build/pack-local-295-meadow/meadow-animal-2-restored.jpg": "ccf6afd576c733f3fdc98f05bc25b989b19e3176721ca6afd2fad64d136ca30e",
+    "build/pack-local-295-meadow/meadow-animal-2.jpg": "2e908b0f3e90582e6881a749941fd2705e5986d1419673928fd263304c0c477d",
+    "build/pack-local-295-meadow/meadow-animal-3-moved.jpg": "a57af9d60d73fd4246ed2dbebb604d904493b5ed86e4ba1af0f420c95588b4cb",
+    "build/pack-local-295-meadow/meadow-animal-3-named.jpg": "cbe355ea4c718ade89ce20817aec30d5b9196b364ad518317fe54096b99129a3",
+    "build/pack-local-295-meadow/meadow-animal-3-restored.jpg": "154c25abf346d136704696698278c2672d42af9ec0b1178567339883a6218fdb",
+    "build/pack-local-295-meadow/meadow-animal-3.jpg": "6ab5750fa1db6cb1ea65784b94e47683f0548314aaf825ce4ed854c9f772215f",
+    "build/pack-local-295-meadow/meadow-ate-animal-3.jpg": "d2e91e1ba487a8f1b5679f19753c68db943ed4928a1300eb4b3de15791be3684",
+    "build/pack-local-295-meadow/meadow-built-1.jpg": "2f8435dc51dfc587ee1784dd9b4cadfb0371bb2007097e3d9f84b67b4da63150",
+    "build/pack-local-295-meadow/meadow-crafted-1.jpg": "c102caaacc85dd81c3d65272eee2506c93963d2ab6977a82a5bc1b5fe0f16b9a",
+    "build/pack-local-295-meadow/meadow-create.jpg": "d7305a08808d870f239d6223779439bbac5e6095715f5cfa9137c9dde08af843",
+    "build/pack-local-295-meadow/meadow-eating-animal-3.jpg": "2a79652d0d432c5110da86e6c7b2f5621d1c8b76c0dfd543fa6cf42ac1f03401",
+    "build/pack-local-295-meadow/meadow-filled-animal-3.jpg": "f99a18cac0f9898d8a6680da572dcc88d711d9d68e7d4c9c92f64e1ed0a25a93",
+    "build/pack-local-295-meadow/meadow-hungry-animal-3.jpg": "aa43b0a940fb6966b6ef70db14c43f93d785acedf96c08564026b6a9a5f91ef8",
+    "build/pack-local-295-meadow/meadow-interactions-methods.json": "68bcc505d653b3011159bc27cd6f9e1b03e4f64b6b26d5e82a68bbe4f4a7f7bf",
+    "build/pack-local-295-meadow/meadow-interactions.cpuprofile": "fc37fcbc506e81f63592b48dc98fb7c20bc0967a73c7174c5cefd6f2a3db0353",
+    "build/pack-local-295-meadow/meadow-inventory.jpg": "321ba93400b50614a7d05db651e3fba3fe81dd3c55e98e3ef7d749d2cc41198d",
+    "build/pack-local-295-meadow/meadow-join-methods.json": "0f97ae0019e911372f65afb2f316c1c9fb1ac66abe601115eb43e00c1b734305",
+    "build/pack-local-295-meadow/meadow-join.cpuprofile": "443f0b57c9a0f1eb834bcecfe67b282e5fe732ca489b39dc619838f6ef6cad1a",
+    "build/pack-local-295-meadow/meadow-recipe-1.jpg": "f2a77ce8b3d0236ae4906332dba9f85372eec4fcc8a728058e7eaa4de0328268",
+    "build/pack-local-295-meadow/meadow-removed-1.jpg": "e2d0cde38218f50641386094c33f12a015c2e80490ee44fcb38c47e5b582e803",
+    "build/pack-local-295-meadow/meadow-server-methods.json": "3c5aa514c3c6ec1724ee167ecad6dda98bbdf674ac6e09e967f2151cf7b5a3e4",
+    "build/pack-local-295-meadow/meadow-server.cpuprofile": "88cc6aefbabc10d05557d0ba959aef722694b78788686816f96dd9cbc8f35467",
+    "build/pack-local-295-meadow/meadow-serverPlay-methods.json": "015085f286fee559155e09d96fcf79781847adb9d2ccbf9483758371ef81478b",
+    "build/pack-local-295-meadow/meadow-serverPlay.cpuprofile": "117951e35b6e641fce73a33e260d568dc236264b3de726e996907422ac890a7f",
+    "build/pack-local-295-meadow/meadow-shared-pause.jpg": "28c96cec1248842d379b700111e429307d6bc9ff1c290482b094be8bab76f9cb",
+    "build/pack-local-295-meadow/meadow-shared-reopened.jpg": "3ba66ea57f1f74d110e3f43add1792bdcda902c42c1773713a30b09fa07ec6c2",
+    "build/pack-local-295-meadow/meadow-shared-saved.jpg": "f7fb1ce0cb188ef47a802dfa2631b3bdb6dc1312902e2dc05b5eeb0287bb635a",
+    "build/pack-local-295-meadow/meadow-shared-world-list.jpg": "97424260353f3d81129d0f29f22459e5fbfe1658dc2c19b64c52e8141b516dfb",
+    "build/pack-local-295-meadow/meadow-station-1-closed.jpg": "2933949ad40ecc63d122d2f06c7e326e75f1132a739f006571ec2f43cfa50d4b",
+    "build/pack-local-295-meadow/meadow-station-1-cooked.jpg": "e3aa3b80a12487dfce90dd69fe0e61bea31795a65f8dafe189864af3b94e0cd0",
+    "build/pack-local-295-meadow/meadow-station-1-loaded.jpg": "52f651d15851f8e4476c1f236686d8e6209286105e22220ecb4f41440ea97871",
+    "build/pack-local-295-meadow/meadow-station-1-restored.jpg": "9f68f51f1c55ab8eb918e310c02249848df029a71403ec0faaf2e917e6088452",
+    "build/pack-local-295-meadow/meadow-station-1-taken.jpg": "7966ed18bb983f47097399f05fe8091e6b25ec6dae6ed9c3e836d5dda347eaec",
+    "build/pack-local-295-meadow/meadow-superflat.jpg": "0d4760122e5a3a45e0032b968eea6d4365dbe894e8d48791f250ab5c312c9fc9",
+    "build/pack-local-295-meadow/meadow-title.jpg": "43e139cf4157f0b96d9985ccbde97f293c4c5d2714bebf15620b0de2dd41feb6",
+    "build/pack-local-295-meadow/meadow-world.jpg": "eb2a825d9cf62445ef8dbaa55f5cdb37bb5d8f51073a1a2e6b65f2fed63163c4",
+    "build/pack-local-295-meadow/meadow.json": "7b93a8dbb4e9ab0b9a04f04c87ad7d180386f310d01e82a8ffa161ae9e28368c",
+    "build/pack-local-295-meadow/meadow.log": "b5d5dbd1a07d8da691e47a5ddb7f59217dd72fd805553212e7b2ff68c4a9fd08"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8334/?webgl&seed=8675309",
+    "build": "local-295-meadow",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:honeycomb",
+          "minecraft:honeycomb",
+          "minecraft:honeycomb",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks",
+          "minecraft:birch_planks"
+        ],
+        "output": "friendsandfoes:birch_beehive",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "recipeProgress": true,
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "stations": [
+      {
+        "block": "farmersdelight:cooking_pot",
+        "screen": "CookingPotScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:apple",
+            "count": 2,
+            "damage": 0
+          },
+          {
+            "index": 1,
+            "item": "minecraft:sugar",
+            "count": 1,
+            "damage": 0
+          },
+          {
+            "index": 7,
+            "item": "minecraft:glass_bottle",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "heat": {
+          "source": "minecraft:magma_block",
+          "output": {
+            "index": 8,
+            "item": "farmersdelight:apple_cider",
+            "count": 1
+          }
+        }
+      }
+    ],
+    "sharedSave": [
+      "entities",
+      "stations"
+    ],
+    "superflat": true,
+    "entities": [
+      {
+        "type": "friendsandfoes:penguin",
+        "egg": "friendsandfoes:penguin_spawn_egg"
+      },
+      {
+        "type": "friendsandfoes:crab",
+        "egg": "friendsandfoes:crab_spawn_egg"
+      },
+      {
+        "type": "friendsandfoes:moobloom",
+        "egg": "friendsandfoes:moobloom_spawn_egg",
+        "walk": true,
+        "meal": {
+          "container": "minecraft:bowl",
+          "output": "minecraft:suspicious_stew",
+          "stew": {
+            "effect": "minecraft:saturation",
+            "duration": 120
+          }
+        }
+      }
+    ],
+    "cameraArrivals": true,
+    "walkPortraits": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "friends-and-foes": {
+      "evidence": "build/pack-local-295-meadow/meadow.json",
+      "observation": "The crafting grid consumed six birch planks and three honeycomb. The player placed and broke the birch hive. A penguin, crab and Moobloom each rendered, accepted a name and retained the same UUID and name on reload. The Moobloom moved and filled a bowl with suspicious stew carrying 120 ticks of saturation. Eating raised food from 14 to 20 and returned the bowl.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/faboslav/friendsandfoes/common/client/render/entity/renderer/PenguinEntityRenderer.extractRenderState",
+        "com/faboslav/friendsandfoes/common/client/render/entity/renderer/CrabEntityRenderer.extractRenderState",
+        "com/faboslav/friendsandfoes/common/client/render/entity/renderer/MoobloomEntityRenderer.extractRenderState",
+        "com/faboslav/friendsandfoes/common/client/render/entity/feature/MoobloomFlowerFeatureRenderer.submit"
+      ],
+      "serverPlayMethods": [
+        "com/faboslav/friendsandfoes/common/entity/PenguinEntity.tick",
+        "com/faboslav/friendsandfoes/common/entity/CrabEntity.tick",
+        "com/faboslav/friendsandfoes/common/entity/MoobloomEntity.tick",
+        "com/faboslav/friendsandfoes/common/entity/MoobloomEntity.addAdditionalSaveData",
+        "com/faboslav/friendsandfoes/common/entity/MoobloomEntity.mobInteract"
+      ]
+    },
+    "friends-and-foes-beekeeper-hut-fabric": {
+      "evidence": "build/pack-local-295-meadow/meadow.json",
+      "observation": "The add-on initialized on both sides alongside the animals and the hive recipe. A superflat pen gives no evidence of hut placement or attached frames in generated terrain.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-295-meadow/meadow.json",
+      "observation": "The Cooking Pot screen and saved inventory agreed on two apples, sugar and a bottle. The cold pot retained its slots through reopening the world. Placing a magma block underneath lit the cooking indicator and produced a single apple cider in slot eight. The player took the drink and the server confirmed the transfer.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "vectorwing/farmersdelight/client/gui/CookingPotScreen.extractBackground",
+        "vectorwing/farmersdelight/client/gui/CookingPotScreen.extractTooltip",
+        "vectorwing/farmersdelight/common/block/entity/CookingPotBlockEntity.animationTick"
+      ],
+      "serverPlayMethods": [
+        "vectorwing/farmersdelight/common/block/CookingPotBlock.lambda$getTicker$0",
+        "vectorwing/farmersdelight/common/block/entity/CookingPotBlockEntity.cookingTick"
+      ]
+    },
+    "autochefs-delight": {
+      "evidence": "build/pack-local-295-meadow/meadow.json",
+      "observation": "The cider recipe lists two apple ingredients and one sugar. A single stack of two apples in slot zero and sugar in slot one survived rejoining. The base recipe requires three occupied ingredient slots. The server ran the stack matcher, consumed both apples, sugar and bottle and paid out one cider to the player.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "merged": [
+        {
+          "side": "server",
+          "mixin": "snownee/autochefsdelight/mixin/CookingPotRecipeMixin",
+          "target": "vectorwing/farmersdelight/common/crafting/CookingPotRecipe",
+          "method": "handler$zzb000$autochefsdelight$autochef$matches(Lvectorwing/farmersdelight/refabricated/inventory/RecipeWrapper;Lnet/minecraft/world/level/Level;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V"
+        }
+      ],
+      "serverMethods": [
+        "net/minecraft/server/ReloadableServerResources.handler$zzc000$autochefsdelight$autochef$updateComponentsAndStaticRegistryTags",
+        "snownee/autochefsdelight/AutochefsDelight.buildRecipeCache"
+      ],
+      "serverPlayMethods": [
+        "vectorwing/farmersdelight/common/block/entity/CookingPotBlockEntity.wrapOperation$zza000$autochefsdelight$autochef$getProcessingRecipe",
+        "vectorwing/farmersdelight/common/block/entity/CookingPotBlockEntity.handler$zza000$autochefsdelight$autochef$getMatchingRecipe",
+        "vectorwing/farmersdelight/common/crafting/CookingPotRecipe.handler$zzb000$autochefsdelight$autochef$matches",
+        "snownee/autochefsdelight/util/RecipeMatcher.findMatches",
+        "snownee/autochefsdelight/util/DummyRecipeInput.<init>"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-295-meadow/meadow.json",
+      "observation": "The server sent the synchronized registry map again on reconnect and the client applied it. Item and block registry hashes matched on entry and after the reload. The restored cooking inventory and all three named animals remained usable.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.lambda$receivePacket$0",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.receivePacket"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager$SyncConfigurationTask.start",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient"
+      ]
+    }
+  }
+}
