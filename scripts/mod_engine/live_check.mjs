@@ -26,6 +26,7 @@ import {checkFeatures,executeCondition,queryGroup,trackReplies} from "./feature_
 import {groupedChecks,saveMembers,saveCrop} from "./shared_save.mjs";
 import {readTools,useTools} from "./area_tools.mjs";
 import {collectOrbs} from "./orbs.mjs";
+import {readShaping,runShaping} from "./shaping.mjs";
 import {readHabitat,runHabitat} from "./habitat.mjs";
 import {readPasture,checkPasture} from "./pasture.mjs";
 import {readWorkshop,runWorkshop} from "./workshop.mjs";
@@ -123,6 +124,12 @@ const veinFile=opt("vein","");
 if (args.includes("--vein") && !veinFile) throw Error("--vein needs a case file");
 const vein=veinFile ? JSON.parse(readFileSync(veinFile,"utf8")) : undefined;
 if (veinFile) veinTrials(vein);
+const shapingFile=opt("shaping","");
+if (args.includes("--shaping") && (!shapingFile || !superflat || !recipes.length))
+    throw Error("--shaping needs a case file, --recipes and --superflat");
+const shaping=shapingFile ? readShaping(JSON.parse(readFileSync(shapingFile,"utf8"))) : undefined;
+if (shaping && recipes.filter(r=>r.output===shaping.tool && r.count===1 && !r.place && !r.eat).length!==1)
+    throw Error("Expected a single crafted shaping tool");
 const habitatFile=opt("habitat","");
 if (args.includes("--habitat") && (!habitatFile || !worldProbe || !superflat))
     throw Error("--habitat needs a case file, --world-probe and --superflat");
@@ -306,7 +313,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
     pairReads:pairs.length ? true : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,habitat,recovery,workshop,xpOrbs:xpOrbs || undefined,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,habitat,shaping,recovery,workshop,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
@@ -742,6 +749,7 @@ try {
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),
 				menus:menus && (()=>runMenus(driver,menus,steps.menus={})),
 				recipes:recipes.length && (()=>craftRecipes(driver,recipes,steps.recipes=[])),
+				shaping:shaping && (()=>runShaping(driver,shaping,steps.recipes,steps.shaping={})),
 				tools:toolCases.length && (()=>useTools(driver,toolCases,steps.recipes,steps.tools={})),
 				armor:armor.length && ((d=driver)=>equipArmor(d,armor,steps.recipes || [],steps.armor={})),
 				display:display && (()=>checkDisplay(driver,steps.display={})),

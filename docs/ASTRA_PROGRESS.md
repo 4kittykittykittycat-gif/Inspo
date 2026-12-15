@@ -1608,6 +1608,12 @@ Beta 28 reached **94 of 500** on one distribution. The site 67 audit through loc
 
 Beta 30 has its own count. Local-276-outfitter verified 22 of 27 targets on site 69. The player crafted and wore a bone helmet, reached 21 armor and rejoined with all four slots equipped. Speed II fell from 2,397 to 2,004 ticks. The timer became legible after the toast and disappeared on clearing the effect. Neither batch inherits credit from the other.
 
+## Shaping and adapter input checks
+
+The shaping trial follows one output of the crafting grid through a custom tool menu. It checks the carried component in survival, the contents after a rejoin, the returned stack and both placements against the server. The separate audit requires the same menu and inventory slots, intermediate choices, payment for each neighbor and 13 pictures. The driver suite passed all 488 tests. This trial still needs a live run.
+
+On beta 30, local-275-lens initialized through the declared adapter and entered a world, then reported a binding conflict. The default C key also controls the built-in zoom. The second plan assigns J through the in-game settings. The original attempt stays failed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

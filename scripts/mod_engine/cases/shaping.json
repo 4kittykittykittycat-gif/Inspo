@@ -1,0 +1,27 @@
+{
+  "tool": "rechiseled:chisel",
+  "screen": "WidgetContainerScreen",
+  "component": "rechiseled:chisel_held_stack",
+  "input": "minecraft:cobblestone",
+  "count": 4,
+  "size": [
+    260,
+    243
+  ],
+  "choices": [
+    {
+      "point": [
+        59,
+        45
+      ],
+      "output": "rechiseled:cobblestone_beams"
+    },
+    {
+      "point": [
+        236,
+        120
+      ],
+      "output": "rechiseled:cobblestone_beams_connecting"
+    }
+  ]
+}

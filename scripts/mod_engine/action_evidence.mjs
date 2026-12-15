@@ -1,5 +1,6 @@
 // Index current observations without assigning any target a verdict.
 import {validGridSteps} from "./crafting.mjs";
+import {readShaping,shapingEvidence} from "./shaping.mjs";
 import {readHabitat,habitatEvidence} from "./habitat.mjs";
 import {readPasture,passengerEvidence,herdEvidence} from "./pasture.mjs";
 import {readWorkshop,workshopEvidence} from "./workshop.mjs";
@@ -653,6 +654,18 @@ function auditTools(observe,plan,run,recipes) {
     });
 }
 
+function auditShaping(observe,spec,run,recipes) {
+    const {row,need,image}=observe(1);
+    try {
+        const trial=readShaping(spec);
+        need(shapingEvidence(trial,run,recipes),"crafted tool, menu transitions, saved contents and adjacent blocks");
+        for (let i=1;i<=trial.choices.length;i++) image("shape-choice-"+i);
+    } catch {need(false,"valid shaping trial");}
+    for (const suffix of ["loaded","pause","saved","world-list","reopened","restored","taken"]) image("shape-"+suffix);
+    for (const prefix of ["built","pair","single","removed"]) image(prefix+"-shape");
+    return row;
+}
+
 function auditHabitat(observe,spec,run) {
     const {row,need,image}=observe(1);
     try {
@@ -728,7 +741,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","shaping","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -755,6 +768,7 @@ export function inspectActions(report,shots) {
         [namedTrade(observe,check.market,actions?.market)] : [];
     const workshop=check.workshop || actions?.workshop ? [auditWorkshop(observe,check.workshop,actions?.workshop)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
+    const shaping=check.shaping || actions?.shaping ? [auditShaping(observe,check.shaping,actions?.shaping,actions?.recipes)] : [];
     const habitat=check.habitat || actions?.habitat ? [auditHabitat(observe,check.habitat,actions?.habitat)] : [];
     const pasture=check.pasture || actions?.pasture ? [auditPasture(observe,check.pasture,actions?.pasture)] : [];
     const faceStorage=check.faceBlock || actions?.faceStorage ? [drawerReview(observe,check,actions?.faceStorage)] : [];
@@ -763,7 +777,7 @@ export function inspectActions(report,shots) {
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,shaping,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

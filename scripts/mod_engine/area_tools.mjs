@@ -76,7 +76,7 @@ export function toolMove(menu,source,item) {
 }
 
 // Take the actual result from the previously recorded crafting destination.
-async function takeTool(driver,entry) {
+export async function takeTool(driver,entry) {
     const {chat,ask,click,ev,key,screen,inWorld,waitEv,sleep}=driver;
     const {item,source}=entry;
     if (!await ask("items entity @s inventory."+(source-9)+" "+item)) throw Error("Missing server tool");

@@ -419,6 +419,8 @@ Each trial places two slabs with separate clicks and checks both inventory costs
 
 ### Zoom and brightness keys
 
+The Kotlin adapter trial uses `--key-trials scripts/mod_engine/cases/lens-rebound.json`. The original `lens.json` records a conflict on C with the built-in zoom. Use the key settings screen to assign a free key in the new profile, then check the changed mapping and the full field of view sequence.
+
 Use `--key-trials scripts/mod_engine/cases/view.json` with Just Zoom, Konkrete, Full Brightness Toggle, Collective and Fabric API. The driver records the installed key map and uses physical key events while the player faces a target in survival. Missing, duplicate, unbound and conflicting letter bindings fail the trial.
 
 Each input requires three images and three measurements. Holding zoom must reduce camera FOV by at least a quarter and releasing must restore it within 0.05 degrees. The brightness toggle must increase gamma by at least one and then return it to the original value. Screen trials specify a class and check that Escape returns to gameplay. The driver measures again after the transition, checks the player's survival position and target block on the server, and never writes the measured options. The report checks the bindings, transitions, observations and images again. Inspect all three views before awarding a verdict.
@@ -690,6 +692,12 @@ The driver finds one active button of each requested class in the screen and its
 Use `--superflat --world-probe build/world-probe-1.15.jar --habitat scripts/mod_engine/cases/habitat.json` with Tiny Skeletons, Superflat World No Slimes and their locked dependencies. The driver builds a shaded enclosure in a fresh world and places a single adult as the initial target. It changes the difficulty to normal and uses a matching spawn egg on that adult in survival. A second, smaller entity must appear with the expected type, baby flag, health and renderer.
 
 The next two eggs use the same floor block. Both clicks must consume a single egg. The blocked species must be absent immediately and after at least 20 more client ticks of the same resident. The positive control must spawn. Server counts and UUID lookups, the client render list and a full world reload must agree on exactly one adult, one offspring and one control. Review all captures and the event evidence before claiming a mod. A missing entity alone gives no credit.
+
+### Shaping blocks with a crafted tool
+
+Use `--superflat --recipes scripts/mod_engine/cases/shaping-tool.json --shaping scripts/mod_engine/cases/shaping.json`. Supply the tool through the ordinary recipe grid. The shaping case specifies a screen name, its dimensions, a stored item component and menu choices in GUI coordinates. Each choice needs its own expected block ID.
+
+The player puts four loose blocks into the crafted tool, selects a variant, switches its connection mode, closes the screen and rejoins the save. Compare the held tool component before and after rejoining. Require the transformed stack in the reopened menu, remove it, and check both the cleared component and the original inventory slot. Then place two adjacent outputs and remove them one at a time. Review the close views of the preview, pair and single block for missing or incorrectly joined textures. A successful menu transition alone provides no rendering verdict.
 
 ### Grindstone and portable storage
 
