@@ -1205,6 +1205,10 @@ Local-239 Seasons verified eight targets on site 58. The summer sensor changed f
 
 The direct and fiber comparisons can share one compilation and one fresh JVM reference using `--both`. They have independent translated runtimes. Repeated labels previously overwrote four rows. Each occurrence is now compared and both executions matched **4,458 of 4,458** with strict checking. The earlier 4,444 figure counted unique labels before ten new builder tests. Patch composition, world mods, JVM, SIMD, WebGPU, class packs, runtime and Node checks passed.
 
+## A changed trade and four restored stations on site 57
+
+Local-238 Emporium had 25 verified and two partial results. This brings site 57 to **51 distinct verified**. Keep these separate from beta 20. One trade cycle replaced kelp and diet food with seagrass and calm food. Clicking the new offer at the trading post consumed four seagrass for an emerald. The same villager returned after a shared 158.9 second reload with one XP, one used exchange and the other untouched. All four stations retained their independent inventory and service results. The complete pack took 1,620 seconds alongside other runs, including 19 separate survival crafts and block tests. The two Macaw's Windows texture problems are unchanged. This pack exercised Ecologics ice bricks only. Pasture separately exercised its live animals.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
