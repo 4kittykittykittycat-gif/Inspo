@@ -5,6 +5,7 @@ import {isDeepStrictEqual} from "node:util";
 import {hashFile,evidencePath} from "./evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
 import {sampledMethods} from "./runtime_proof.mjs";
+import {profileCost} from "./profile_cost.mjs";
 
 const stages = [
     ["startup","profile","profileStartup"],
@@ -83,6 +84,7 @@ export function makePacket(expected,site,corpus,hashes) {
             throw Error("Mismatched recording "+path);
         const counts = sampledMethods(trace,names);
         profiles[key] = {samples:info.samples,methods:Object.fromEntries([...counts].sort((a,b)=>b[1]-a[1]))};
+        if (trace.timeDeltas) profiles[key].hotspots = profileCost(trace,names);
     }
     // Include the full structured interactions and warning list. Never treat
     // sampled code or a screenshot alone as a reviewed outcome.

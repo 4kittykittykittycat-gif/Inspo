@@ -2,6 +2,11 @@
 // recursively, only its outermost occurrence owns the sample. A profile
 // can contain tens of thousands of samples from a single deep stack.
 export function sampledMethods(profile,names) {
+    // Proof always uses raw, unweighted samples from translated frames.
+    return aggregateProfile(profile,frame=>/^jvm__\d+$/.test(frame.functionName) && names[frame.functionName]);
+}
+
+export function aggregateProfile(profile,key,weights,self) {
     const nodes = new Map(), parents = new Set(), counts = new Map();
     for (const node of profile.nodes) {
         if (nodes.has(node.id)) throw Error("Duplicate profile node");
@@ -11,10 +16,10 @@ export function sampledMethods(profile,names) {
             parents.add(child);
         }
     }
-    for (const id of profile.samples) {
-        const entry = nodes.get(id);
+    for (let i = 0; i < profile.samples.length; i++) {
+        const entry = nodes.get(profile.samples[i]);
         if (!entry) throw Error("Broken sample stack");
-        entry.hits++;
+        entry.hits += weights ? weights[i] : 1;
     }
     const stack = [], active = new Set();
     for (const [id,entry] of nodes) if (!parents.has(id)) stack.push(entry);
@@ -31,7 +36,8 @@ export function sampledMethods(profile,names) {
         }
         visited++;
         const {callFrame,children} = entry.node;
-        const name = /^jvm__\d+$/.test(callFrame.functionName) && names[callFrame.functionName];
+        const name = key(callFrame);
+        if (self && name && entry.hits) self.set(name,(self.get(name)||0)+entry.hits);
         if (name && !active.has(name)) {
             entry.owner = name;
             active.add(name);

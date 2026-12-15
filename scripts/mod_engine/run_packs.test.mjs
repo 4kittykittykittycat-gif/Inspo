@@ -4,6 +4,7 @@ import {existsSync,mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,readd
 import {join} from "node:path";
 import {cachedHash,digest,resolvePack,schedule,selectPacks} from "./batch_plan.mjs";
 import {checkIdentity,makePacket} from "./collect_case.mjs";
+import {costReport} from "./profile_report.mjs";
 import {executePack,freezeDriver,resumePack,selectRun,validateInputs} from "./run_packs.mjs";
 import {distribution} from "./evidence.mjs";
 import {includeAttempts,readAttempt} from "./attempts.mjs";
@@ -138,6 +139,34 @@ function setup(t) {
     };
     return {context,job,write,report};
 }
+
+test("profile timing replays only paired, hash-checked recordings and awards no gameplay",t=>{
+    const {context,job,write,report}=setup(t);
+    mkdirSync(job.out);
+    report.check.profileCreate=true;
+    report.createProfile={samples:2,translatedMethods:1};
+    write();
+    const node={id:1,callFrame:{functionName:"jvm__2"}};
+    const trace={nodes:[node],samples:[1,1],timeDeltas:[120000,2000],startTime:0,endTime:134000};
+    const profile=job.out+"/a-create.cpuprofile",methods=job.out+"/a-create-methods.json";
+    writeFileSync(profile,JSON.stringify(trace));
+    writeFileSync(methods,JSON.stringify({jvm__2:"example/Loader.read"}));
+    const {observations,packet}=makePacket(job,context.site,context.corpus,context.hashes);
+    const path=job.out+"/review-input.json";
+    writeFileSync(path,JSON.stringify(packet));
+    const [replay]=costReport([path]);
+    const saved=observations.profiles.create;
+    assert.deepEqual(replay.self,saved.hotspots.self);
+    assert.deepEqual(replay.self,[{frame:"JVM example/Loader.read",us:2000}]);
+    assert.equal(replay.site,context.site.sha256);
+    assert.deepEqual(saved.methods,{"example/Loader.read":2});
+    assert.deepEqual(packet.targets,{});
+    writeFileSync(methods,"{}");
+    assert.throws(()=>[...costReport([path])],/Evidence changed/);
+    delete packet.files[methods];
+    writeFileSync(path,JSON.stringify(packet));
+    assert.throws(()=>[...costReport([path])],/Unpaired/);
+});
 
 test("exact replay validates every artifact, preserves failed runs and awards no gameplay",async t=>{
     const {context,job,write,report}=setup(t);

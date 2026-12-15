@@ -984,6 +984,12 @@ Local-187-town aborted after 5,122 back edges in TagLoader.load on site 51. Loca
 
 The actual engine passed the JVM bytecode verifier probe, including exception boundaries. Both JDK modes matched all 4,435 checks without deviations. Patch composition, world-mod, runtime, JVM, WebGPU, SIMD, migration and staging checks passed. The GitHub integration points are EngineWeaver, engine.txt, the translator and release metadata. The latest inspected main remains `6de5024`.
 
+## Replaying timing evidence
+
+The [profile reporter](../scripts/mod_engine/profile_report.mjs) verified existing packets and replayed 50 recordings from 18 runs in 56 seconds on this host, including hash checks for the three staged distributions. It attributed 1,711,924 samples across 10,246 seconds of elapsed recordings. It set aside 387 seconds before the first samples, 170 seconds in 1,127 long gaps and the final unobserved intervals. It handled 111 backward timestamps. Elapsed intervals include idle time and concurrent recordings can overlap. These timings do not change any verdict.
+
+The creation screen in local-190-town appeared at 992.6 seconds, after the existing 600-second creation limit. The attached 652.5-second trace estimates 207.4 seconds of self time in a custom tag decoder, 150.4 in throwable capture and 94.4 in the lambda adapter. The new local capture callback was sampled. A faster exception path still needs testing. All 302 harness tests passed, including paired method map checks, recursive stacks, timing gaps and corrupted files.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

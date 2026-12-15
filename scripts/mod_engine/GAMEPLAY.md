@@ -141,6 +141,14 @@ Each new live run records archive SHA-256 digests. A copied corpus file must mat
 
 For a slow client initializer, add `--profile-startup`. The driver records a V8 CPU profile at 2 ms sampling intervals from navigation until the first requested screen. Use the adjacent `-methods.json` file to resolve sampled `jvm__` names to Java methods. These are client samples. Server work runs in a separate worker. Record separate build labels for profiled and unprofiled checks, and keep both files under `build/`.
 
+For recorded phases, `observations.json` also lists the twelve largest self and inclusive time estimates. Recompute those diagnostics across existing packets with one in-memory site hash cache per invocation.
+
+```sh
+node scripts/mod_engine/profile_report.mjs build/pack-*/review-input.json > build/profile-cost.jsonl
+```
+
+Each line identifies a build, distribution and recording. The tool checks the staged tree and packet digests before processing a recording. It attributes the interval between samples to the earlier stack. Durations are microseconds of sampled elapsed time, including idle periods. Long gaps over 100 ms and the unsampled start and end remain separate. Backward timestamps cannot count overlapping intervals twice. Recursive methods contribute only once per stack to inclusive time. Inclusive values for different frames can overlap. Use these estimates to prioritize profiling. The raw sample counts and gameplay checks alone supply the review inputs. A timing report never awards compatibility.
+
 Use `--profile-create` to capture the client from the single-player click to the world creation screen. The `-create.cpuprofile` and `-create-methods.json` files include client data pack and tag loading. A JVM loop abort ends the wait, preserves the profile and fails the run even if rendering resumes. The profile helps diagnose loading and does not prove world entry or interaction.
 
 Use `--profile-join` to include client work like ingredient and recipe registration that happens after the title screen. This captures a separate `-join.cpuprofile` from the Create World click until the player appears in the world or the check fails. You can enable both profiles on the same run.
