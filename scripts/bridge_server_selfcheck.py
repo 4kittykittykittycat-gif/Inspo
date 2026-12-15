@@ -144,6 +144,14 @@ import net.minecraft.commands.Commands;
 public class ServerLanMod implements ModInitializer {
     public static int initRuns = 0;
     public static int serverTicks = 0;
+    public static int completed = 0;
+
+    public static void launch() {
+        new Thread(() -> {
+            Thread.yield();
+            completed++;
+        }, "server-yield").start();
+    }
     public static int playerJoins = 0;
     public static int cmdExecs = 0;
     public static String atomicLongCheck = "NOT_RUN";
@@ -222,51 +230,73 @@ public class HealthyModB implements ClientModInitializer {
 }
 
 
-def compile_jar(sources: dict[str, str], mod_id: str, ep_kind: str, ep_cls: str) -> bytes:
-    with tempfile.TemporaryDirectory(prefix=f"br_{mod_id}_") as td:
-        td_p = Path(td)
-        st_s, st_c, m_s, m_c = td_p / "ss", td_p / "sc", td_p / "ms", td_p / "mc"
-        for d in (st_s, st_c, m_s, m_c):
-            d.mkdir(parents=True)
-        st_files = []
-        for rel, code in STUBS.items():
-            p = st_s / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(code, encoding="utf-8")
-            st_files.append(str(p))
-        subprocess.run([str(JAVAC_25), "--release", "21", "-d", str(st_c)] + st_files, check=True, capture_output=True)
-        m_files = []
-        for rel, code in sources.items():
-            p = m_s / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(code, encoding="utf-8")
-            m_files.append(str(p))
-        subprocess.run([str(JAVAC_25), "--release", "21", "-cp", str(st_c), "-d", str(m_c)] + m_files, check=True, capture_output=True)
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            fmj = {
-                "schemaVersion": 1,
-                "id": mod_id,
-                "version": "1.0.0",
-                "name": mod_id,
-                "environment": "*",
-                "entrypoints": {ep_kind: [ep_cls]},
-            }
-            zf.writestr("fabric.mod.json", json.dumps(fmj))
-            for cf in sorted(m_c.rglob("*.class")):
-                zf.write(cf, cf.relative_to(m_c).as_posix())
-        return buf.getvalue()
+THREAD_ONLY_SRC = {
+    "com/test/srvlan/ThreadOnly.java": r"""
+package com.test.srvlan;
+import net.fabricmc.api.ModInitializer;
+
+public class ThreadOnly implements ModInitializer {
+    public static int finished;
+    public void onInitialize() {}
+    public static void launch() {
+        new Thread(() -> {
+            Thread.yield();
+            finished++;
+        }).start();
+    }
+}
+""",
+}
+
+
+def compile_jars(fixtures: list[tuple[dict[str, str], str, str, str]]) -> list[bytes]:
+    """Compile the shared stubs once. Only package each fixture's own class files."""
+    with tempfile.TemporaryDirectory(prefix="br_server_") as td:
+        src, classes = Path(td) / "src", Path(td) / "classes"
+        classes.mkdir()
+        files = []
+        for sources in [STUBS, *(f[0] for f in fixtures)]:
+            for rel, code in sources.items():
+                path = src / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("x", encoding="utf-8") as file:
+                    file.write(code)
+                files.append(str(path))
+        subprocess.run([str(JAVAC_25), "--release", "21", "-d", str(classes), *files], check=True)
+        output = []
+        for sources, mod_id, ep_kind, ep_cls in fixtures:
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as jar:
+                fmj = {
+                    "schemaVersion": 1,
+                    "id": mod_id,
+                    "version": "1.0.0",
+                    "name": mod_id,
+                    "environment": "*",
+                    "entrypoints": {ep_kind: [ep_cls]},
+                }
+                jar.writestr("fabric.mod.json", json.dumps(fmj))
+                for rel in sorted(sources):
+                    outer = classes / Path(rel).with_suffix(".class")
+                    for cf in [outer, *sorted(outer.parent.glob(outer.stem + "$*.class"))]:
+                        jar.write(cf, cf.relative_to(classes).as_posix())
+            output.append(buf.getvalue())
+        return output
 
 
 def main() -> int:
-    srv_jar = compile_jar(SERVER_MOD_SRC, "server_lan_mod", "main", "com.test.srvlan.ServerLanMod")
-    mod_a_jar = compile_jar(ISOLATION_MOD_A_SRC, "crash_mod_a", "client", "com.test.iso.CrashModA")
-    mod_b_jar = compile_jar(ISOLATION_MOD_B_SRC, "healthy_mod_b", "client", "com.test.iso.HealthyModB")
+    srv_jar, mod_a_jar, mod_b_jar, thread_jar = compile_jars([
+        (SERVER_MOD_SRC, "server_lan_mod", "main", "com.test.srvlan.ServerLanMod"),
+        (ISOLATION_MOD_A_SRC, "crash_mod_a", "client", "com.test.iso.CrashModA"),
+        (ISOLATION_MOD_B_SRC, "healthy_mod_b", "client", "com.test.iso.HealthyModB"),
+        (THREAD_ONLY_SRC, "thread_only", "main", "com.test.srvlan.ThreadOnly"),
+    ])
 
     cfg = {
         "translator": str(TRANSLATOR_JS),
         "bridge": str(BRIDGE_JS),
         "authVault": str(AUTH_VAULT_JS) if AUTH_VAULT_JS.is_file() else "",
+        "threadB64": base64.b64encode(thread_jar).decode("ascii"),
         "srvB64": base64.b64encode(srv_jar).decode("ascii"),
         "modAB64": base64.b64encode(mod_a_jar).decode("ascii"),
         "modBB64": base64.b64encode(mod_b_jar).decode("ascii"),
@@ -330,6 +360,18 @@ console.log("=== 1. Headless Worker SERVER Mode & AtomicLong 64-bit Torture ==="
 
   const rt = typeof T.getServerRuntime === "function" ? T.getServerRuntime({{ host: serverHost }}) : T.getSharedRuntime();
   const loadFn = typeof T.loadServerJar === "function" ? T.loadServerJar : ((fn, bytes, o) => T.loadJar(fn, bytes, o));
+  const threadOnly = loadFn("thread_only.jar", b64u8(CFG.threadB64), {{ side: "server", host: serverHost }});
+  check(threadOnly && threadOnly.ok && !(B.getServerHookBitmask() & 1), "worker_no_initial_tick_hook");
+  const owner = "com/test/srvlan/ThreadOnly";
+  const noWork = B.getHookEpoch();
+  rt.invokeStatic(owner, "launch", "()V", []);
+  const work = B.getHookEpoch();
+  check(work !== noWork && (B.getServerHookBitmask() & 1), "worker_without_listener_activates_ticks");
+  for (let i = 0; i < 12 && (B.getServerHookBitmask() & 1); i++)
+    B.dispatchServerTickFast(i, i, 0, i, 0, 0, 0, 0);
+  check(rt.getStatic(owner, "finished") === 1 && B.getHookEpoch() !== work &&
+        !(B.getServerHookBitmask() & 1), "worker_without_listener_stops_ticks");
+
   const rep = loadFn("server_lan_mod.jar", b64u8(CFG.srvB64), {{ side: "server", host: serverHost }});
   check(rep && rep.ok !== false && (!rep.errors || rep.errors.length === 0), "worker_server_mod_loads", JSON.stringify(rep && rep.errors));
 
@@ -344,6 +386,30 @@ console.log("=== 1. Headless Worker SERVER Mode & AtomicLong 64-bit Torture ==="
   if (typeof B.dispatchServerTick === "function") B.dispatchServerTick(1, {{ tick: 1 }});
   if (typeof B.dispatchServerTick === "function") B.dispatchServerTick(2, {{ tick: 2 }});
   check(rt.getStatic(cls, "serverTicks") === 2, "worker_server_tick_dispatched", "ticks=" + rt.getStatic(cls, "serverTicks"));
+
+  // Use the server host API only. No browser frame, client prepareTick,
+  // blocking join or manual scheduler call can help these threads finish.
+  let tick = 2;
+  for (const fast of [false, true]) {{
+    const before = rt.getStatic(cls, "completed");
+    const tag = fast ? "fast" : "legacy";
+    const epoch = B.getHookEpoch();
+    rt.invokeStatic(cls, "launch", "()V", []);
+    check(rt.getStatic(cls, "completed") === before && rt._bgThreads.length === 1,
+        "worker_thread_yielded_" + tag);
+    const active = B.getHookEpoch();
+    check(active !== epoch && B.getHookEpoch() === active && (B.getServerHookBitmask() & 1),
+        "worker_thread_requested_ticks_" + tag);
+    for (let i = 0; i < 12 && rt._bgThreads.length; i++) {{
+      tick++;
+      if (fast) B.dispatchServerTickFast(tick, tick, 0, tick, 0, 0, 0, 0);
+      else B.dispatchServerTick(tick, {{ tick }});
+    }}
+    check(rt.getStatic(cls, "completed") === before + 1 && rt._bgThreads.length === 0,
+        "worker_thread_completed_" + tag);
+    const idle = B.getHookEpoch();
+    check(idle !== active && B.getHookEpoch() === idle, "worker_thread_idle_" + tag);
+  }}
 
   if (typeof B.dispatchServerPlayerJoin === "function") B.dispatchServerPlayerJoin({{ name: "Guest1", uuid: "00000000-0000-4000-8000-000000000002" }});
   check(rt.getStatic(cls, "playerJoins") === 1, "worker_server_player_join_dispatched", "joins=" + rt.getStatic(cls, "playerJoins"));

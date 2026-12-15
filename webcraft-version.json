@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.24",
+  "version": "26.3.3-beta.25",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.25",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed server mod threads stalling after yielding during world play.",
+        "Fixed Java conditions returning before a signal or timeout.",
+        "Fixed competing Java threads entering a lock held by another thread."
+      ]
+    },
     {
       "version": "26.3.3-beta.24",
       "date": "2026-12-15",

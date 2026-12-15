@@ -5885,7 +5885,14 @@ for(let i=0;i<params.length;i++){
 const pd=params[i];
 if(pd==="J"||pd==="D")stack.push(0,args[i]);
 else stack.push(args[i]);}}
+function removeConditionWait(w){
+if(!w.signaled){
+const i=w.queue.indexOf(w);
+if(i>=0)w.queue.splice(i,1);}}
 function bgFinishFiber(rt,fiber){
+if(fiber._conditionWait){
+removeConditionWait(fiber._conditionWait);
+fiber._conditionWait=null;}
 fiber.done=true;
 fiber.state="TERMINATED";
 fiber.frames.length=0;
@@ -14955,27 +14962,124 @@ methods:{
 "addShutdownHook(Ljava/lang/Thread;)V":_NOOP,
 "removeShutdownHook(Ljava/lang/Thread;)Z":_RET1,
 "gc()V":_NOOP}});
-// One thread runs everything here, so a lock is never waited for: what is left of it is its hold count, which
-// isHeldByCurrentThread(), isLocked() and getHoldCount() report and unlock() checks, as in the JDK.
-const lockTake=function(){this._holds=(this._holds|0)+1;};
-const lockTry=function(){this._holds=(this._holds|0)+1;return 1;};
+// Threads share a JS isolate, but a yielding Java thread can still hold
+// a lock. Park only the contender and retry the invoke after notification.
+const lockFiber=()=>rt._bgActiveFiber;
+const lockOwner=()=>lockFiber()||1;
+const ownsLock=l=>l._holds>0&&l._owner===lockOwner();
+const checkHeld=l=>{
+if(!ownsLock(l))throw _mEx(_JL+"IllegalMonitorStateException",null);};
+const interrupted=()=>{
+const f=lockFiber(),t=f&&f.threadObj||rt._mainThreadObj;
+if(t&&t._interrupted){t._interrupted=false;throw _mEx(_JL+"InterruptedException",null);}};
+const suspendLock=(f,key,ms)=>{
+f._retryInvoke=true;
+rt._bgYieldWait(key,ms>0?Math.ceil(ms):0);};
+const releaseLock=l=>{
+l._holds=0;
+l._owner=null;
+if(l._contended){
+l._contended=false;
+rt._bgNotifyObject(l._lockWait,true);}};
+const queueLength=l=>{
+if(!l._contended)return 0;
+let n=0;
+for(const f of rt._bgThreads)if(!f.done&&f.state==="WAITING"&&f.waitObj===l._lockWait)n++;
+return n;};
+const lockTimeout=(n,u)=>Number(_iv(u,"toNanos","(J)J",[n]))/1e6;
+const acquireLock=(l,interruptible,ms)=>{
+const f=lockFiber();
+if(interruptible){
+if(f&&f._lockDeadline!=null){
+ms=f._lockDeadline-rt._bgVirtualNowMs;
+f._lockDeadline=null;}
+interrupted();}
+if(l._holds>0&&l._owner!==lockOwner()){
+if(ms<=0)return 0;
+if(f&&rt._bgNativeDepth===0){
+if(ms!=null)f._lockDeadline=rt._bgVirtualNowMs+ms;
+l._contended=true;
+suspendLock(f,l._lockWait||(l._lockWait={}),ms);}
+if(!f&&!rt._bgSteppingFromMain){
+rt._bgSteppingFromMain=true;
+try{rt.stepBackgroundThreads(Math.min(ms||5,5));}finally{rt._bgSteppingFromMain=false;}}
+if(l._holds>0){
+if(ms!=null)return 0;
+throw _mEx(_JL+"IllegalStateException","Cannot suspend this call while waiting for a lock");}}
+l._owner=lockOwner();
+l._holds=(l._holds|0)+1;
+return 1;};
 const lockMethods={
 "<init>()V"(){this._holds=0;},
 "<init>(Z)V"(fair){this._holds=0;this._fair=fair?1:0;},
-"lock()V":lockTake,
-"lockInterruptibly()V":lockTake,
-"tryLock()Z":lockTry,
-"tryLock(JLjava/util/concurrent/TimeUnit;)Z":lockTry,
+"lock()V":waiting(function(){acquireLock(this,false);}),
+"lockInterruptibly()V":waiting(function(){acquireLock(this,true);}),
+"tryLock()Z"(){return acquireLock(this,false,0);},
+"tryLock(JLjava/util/concurrent/TimeUnit;)Z":waiting(function(n,u){return acquireLock(this,true,lockTimeout(n,u));}),
 "unlock()V"(){
-if(!(this._holds>0))throw _mEx(_JL+"IllegalMonitorStateException",null);
-this._holds--;},
-"newCondition()Ljava/util/concurrent/locks/Condition;"(){return{__cls:_JUC+"locks/Condition"};},
-"isHeldByCurrentThread()Z"(){return this._holds>0?1:0;},
+checkHeld(this);
+if(--this._holds===0)releaseLock(this);},
+"newCondition()Ljava/util/concurrent/locks/Condition;"(){return{__cls:_JUC+"locks/Condition",_lock:this,_waiters:[]};},
+"isHeldByCurrentThread()Z"(){return ownsLock(this)?1:0;},
 "isLocked()Z"(){return this._holds>0?1:0;},
-"getHoldCount()I"(){return this._holds|0;},
+"getHoldCount()I"(){return ownsLock(this)?this._holds|0:0;},
 "isFair()Z"(){return this._fair?1:0;},
-"hasQueuedThreads()Z":_RET0,
-"getQueueLength()I":_RET0};
+"hasQueuedThreads()Z"(){return queueLength(this)>0?1:0;},
+"getQueueLength()I"(){return queueLength(this);}};
+// A condition waiter owns a separate notification key. Signal follows
+// arrival order, independent of the scheduler's rotating execution order.
+const signalCondition=(c,all)=>{
+checkHeld(c._lock);
+const q=c._waiters;
+while(q.length){
+const w=q.shift();
+if(w.f&&(w.f.done||(w.interruptible&&w.f.threadObj&&w.f.threadObj._interrupted)))continue;
+if(w.end<=rt._bgVirtualNowMs)continue;
+w.signaled=true;
+if(w.f)rt._bgNotifyObject(w,false);
+if(!all)break;}};
+const awaitCondition=(c,interruptible,ms,nanos)=>{
+const f=lockFiber(),l=c._lock;
+let w=f&&f._conditionWait;
+if(!w){
+if(interruptible)interrupted();
+checkHeld(l);
+if(ms<=0)return nanos!==undefined?nanos:0;
+w={f,queue:c._waiters,holds:l._holds,interruptible,signaled:false,start:rt._bgVirtualNowMs,
+end:ms===undefined?Infinity:rt._bgVirtualNowMs+ms};
+c._waiters.push(w);
+releaseLock(l);
+if(f&&rt._bgNativeDepth===0)f._conditionWait=w;}
+const left=w.end-rt._bgVirtualNowMs;
+if(!w.signaled&&left>0&&!(interruptible&&f&&f.threadObj&&f.threadObj._interrupted)){
+if(f&&rt._bgNativeDepth===0)suspendLock(f,w,Number.isFinite(left)?left:0);
+// A synchronous caller cannot park its JS stack. Run pending workers
+// within the same bounded slice used for Object.wait on this path.
+if(!f&&!rt._bgSteppingFromMain&&rt._bgThreads.length){
+rt._bgSteppingFromMain=true;
+try{rt.stepBackgroundThreads(Math.min(left,5));}finally{rt._bgSteppingFromMain=false;}}
+if(!w.signaled&&Number.isFinite(left))rt._advanceSleepClock(left);}
+removeConditionWait(w);
+acquireLock(l,false);
+l._holds=w.holds;
+if(f)f._conditionWait=null;
+if(!w.signaled){
+if(interruptible)interrupted();
+if(!Number.isFinite(w.end))throw _mEx(_JL+"IllegalStateException","Cannot suspend this call on a condition");}
+if(nanos!==undefined){
+const remaining=nanos-BigInt(Math.trunc((rt._bgVirtualNowMs-w.start)*1e6));
+return !w.signaled&&remaining>0n?0n:remaining;}
+return w.signaled?1:0;};
+_reg(_JUC+"locks/Condition",{isInterface:true,methods:{
+"await()V":waiting(function(){awaitCondition(this,true);}),
+"awaitUninterruptibly()V":waiting(function(){awaitCondition(this,false);}),
+"awaitNanos(J)J":waiting(function(n){return awaitCondition(this,true,Number(n)/1e6,n);}),
+"await(JLjava/util/concurrent/TimeUnit;)Z":waiting(function(n,u){return awaitCondition(this,true,lockTimeout(n,u));}),
+"awaitUntil(Ljava/util/Date;)Z":waiting(function(d){
+const end=_iv(d,"getTime","()J",_EA);
+return awaitCondition(this,true,Number(end-_is(_JL+"System","currentTimeMillis","()J",_EA)));}),
+"signal()V"(){signalCondition(this,false);},
+"signalAll()V"(){signalCondition(this,true);}}});
 _reg(_JUC+"locks/Lock",{isInterface:true,methods:lockMethods});
 _reg(_JUC+"locks/ReentrantLock",{interfaces:[_JUC+"locks/Lock",_SER],methods:lockMethods});
 _reg(_JUC+"locks/ReadWriteLock",{isInterface:true,methods:{}});
@@ -17210,29 +17314,17 @@ regNew(_JUC+"ConcurrentSkipListSet",{
 superName:_JU+"TreeSet",
 interfaces:[_JU+"NavigableSet",_JU+"SortedSet",_JU+"Set",_COL,_ITB],
 methods:treeSetNavMethods});
-const _lockInc=function(){this._holds=(this._holds|0)+1;};
-const _tryLockFn=function(){this._holds=(this._holds|0)+1;return 1;};
 const _noopFn=function(){};
-const simpleLockMethods=withBare({
+const lockBase=rt.nativeClasses.get(_JUC+"locks/ReentrantLock").methods;
+regNew(_JUC+"locks/ReentrantReadWriteLock$ReadLock",{interfaces:[_JUC+"locks/Lock"],methods:withBare({
 "<init>()V"(){this._holds=0;},
-"lock()V":_lockInc,
-"lockInterruptibly()V":_lockInc,
-"tryLock()Z":_tryLockFn,
-"tryLock(JLjava/util/concurrent/TimeUnit;)Z":_tryLockFn,
+"lock()V"(){this._holds=(this._holds|0)+1;},
+"lockInterruptibly()V"(){this._holds=(this._holds|0)+1;},
+"tryLock()Z"(){this._holds=(this._holds|0)+1;return 1;},
+"tryLock(JLjava/util/concurrent/TimeUnit;)Z"(){this._holds=(this._holds|0)+1;return 1;},
 "unlock()V"(){if((this._holds|0)>0)this._holds--;},
-"newCondition()Ljava/util/concurrent/locks/Condition;"(){return{__cls:_JUC+"locks/Condition"};}});
-regNew(_JUC+"locks/Condition",{
-isInterface:true,
-methods:withBare({
-"await()V":_noopFn,
-"await(JLjava/util/concurrent/TimeUnit;)Z":_RET1,
-"awaitNanos(J)J"(n){return typeof n==="bigint"?n:BigInt(Math.trunc(Number(n)||0));},
-"awaitUntil(Ljava/util/Date;)Z":_RET1,
-"awaitUninterruptibly()V":_noopFn,
-"signal()V":_noopFn,
-"signalAll()V":_noopFn})});
-regNew(_JUC+"locks/ReentrantReadWriteLock$ReadLock",{interfaces:[_JUC+"locks/Lock"],methods:simpleLockMethods});
-regNew(_JUC+"locks/ReentrantReadWriteLock$WriteLock",{interfaces:[_JUC+"locks/Lock"],methods:simpleLockMethods});
+"newCondition()Ljava/util/concurrent/locks/Condition;"(){throw _mEx(_JL+"UnsupportedOperationException",null);}})});
+regNew(_JUC+"locks/ReentrantReadWriteLock$WriteLock",{interfaces:[_JUC+"locks/Lock"],methods:lockBase});
 const _rwReadLock=function(){return this._readLock||(this._readLock={__cls:_JUC+"locks/ReentrantReadWriteLock$ReadLock",_holds:0});};
 const _rwWriteLock=function(){return this._writeLock||(this._writeLock={__cls:_JUC+"locks/ReentrantReadWriteLock$WriteLock",_holds:0});};
 const _rwReadCount=function(){return this._readLock?(this._readLock._holds|0):0;};
@@ -17252,9 +17344,9 @@ this._fair=!!fair;},
 "isFair()Z"(){return this._fair?1:0;},
 "getReadLockCount()I":_rwReadCount,
 "isWriteLocked()Z":_rwWriteLocked,
-"isWriteLockedByCurrentThread()Z":_rwWriteLocked,
+"isWriteLockedByCurrentThread()Z"(){return this._writeLock&&lockBase["isHeldByCurrentThread()Z"].call(this._writeLock)?1:0;},
 "getReadHoldCount()I":_rwReadCount,
-"getWriteHoldCount()I"(){return this._writeLock?(this._writeLock._holds|0):0;}});
+"getWriteHoldCount()I"(){return this._writeLock?lockBase["getHoldCount()I"].call(this._writeLock):0;}});
 regNew(_JUC+"locks/ReentrantReadWriteLock",{interfaces:[_JUC+"locks/ReadWriteLock",_SER],methods:rwLockMethods});
 regNew(_JUC+"ReentrantReadWriteLock",{superName:_JUC+"locks/ReentrantReadWriteLock",interfaces:[_JUC+"locks/ReadWriteLock"],methods:rwLockMethods});
 const _slWrite=function(){this._writeLocked=true;this._version=(this._version||256n)+128n;return this._version;};

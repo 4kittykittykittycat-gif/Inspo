@@ -1358,6 +1358,14 @@ All ten targets in `local-253-farm` passed review on beta 24. The distribution n
 
 The station reload retained three wheat and one gold ingot. Two adult cows consumed two wheat and produced a calf. A piglin used the other station, which paid one fire charge. The player withdrew both payouts. Four slab trials recovered one slab at a time while leaving the other half intact on the first hit. Eight wheat plants changed from age seven to zero, one stayed at age three and the inventory gained eight wheat. Crouching broke one log at one durability. Standing broke six logs at six durability. There were no missing action checks in the packet.
 
+## December 15 — Server worker ticks and Java conditions in beta 25
+
+The server worker can now resume a suspended Java thread on the next server tick, including ticks with no mod listeners. It no longer waits for a counter advanced only by the client. The scheduler returns to the idle path when work finishes. Reentrant locks track the logical Java thread, and a condition wait releases and reacquires all holds. Signal, timeout, interruption and cleanup use the same cooperative queue. This does not supply native parallelism or a strict fairness guarantee.
+
+The new condition suite passed all 18 comparisons against JDK 25. All 4,517 comparisons passed separately in direct and fiber execution on staged distribution `c3f2901eaf4eb0e73651a3e31892b41b2d7e70dce078cdf2ab615a42a751cece`. The translator and bridge grew by 4,183 and 609 raw bytes. The server bridge suite passed 24 checks. The translator self-check passed with its original 15-second limit after reducing competing work. Compiling all three isolated fixture jars in one javac invocation preserved their respective contents and cut one measured run from 23.24 to 7.09 seconds.
+
+The live computer trial still timed out on a blank terminal after crafting, placing and opening the computer. No pass. The 33 verified targets on beta 24 remain separate from this distribution.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

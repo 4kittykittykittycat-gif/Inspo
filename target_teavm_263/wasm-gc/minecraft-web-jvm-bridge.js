@@ -67507,6 +67507,14 @@ var tk=due[ti];
 if(!tk.running&&!tk.future._done&&nowMs>=tk.nextRunMs){ran++;tk.run();}}
 for(var i=tasks.length-1;i>=0;i--){if(tasks[i].future._done){tasks.splice(i,1);}}
 return ran;}
+// The worker caches its hook mask across ticks. A thread may outlive
+// the hook that started it, or start without any tick callback installed.
+function serverWorkEpoch(ctx0){
+var pending=!!(ctx0.rt&&ctx0.rt._bgThreads&&ctx0.rt._bgThreads.length);
+if(pending!==!!ctx0._serverBgPending){
+ctx0._serverBgPending=pending;
+ctx0._hookEpoch=((ctx0._hookEpoch|0)+1)|0;}
+return ctx0._hookEpoch|0;}
 function stepBgThreadsForEvent(ctx0,kind){
 if(ctx0&&ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0&&(kind==="prepareTick"||kind==="frameStart")){runScheduledTasks(ctx0,false);}
 var rt0=ctx0&&ctx0.rt;
@@ -67534,6 +67542,10 @@ stepBgSlicesBounded(rt0,low?2:3,low?2.0:3.5);}else{
 try{rt0.stepBackgroundThreads(low?0.75:1.5);}catch(_eBgF){}}
 return;}
 if(kind==="prepareTick"){
+// Server workers never render a frame or advance the client join counter.
+if(ctx0._envSide==="SERVER"){
+rt0.stepBackgroundThreads(low?0.75:1.5);
+return;}
 if((ctx0._worldJoinTicks|0)<=2||ctx0._bgLastFrameStartTick===curTick||ctx0._bgLastFrameStartTick===(curTick-1)){
 return;}
 if(ctx0._lastBgStepMs>0&&(now-ctx0._lastBgStepMs)<12&&ctx0._bgLastStepTick===curTick){
@@ -68381,7 +68393,7 @@ return ext;},
 getServerHookBitmask(){
 var ctx0=activeBridgeCtx;
 if(!ctx0){return 0;}
-var ep=ctx0._hookEpoch|0;
+var ep=serverWorkEpoch(ctx0);
 if(ctx0._serverHookMaskEpoch===ep){return ctx0._serverHookMaskCached|0;}
 var mask=0;
 for(var i=0;i<SERVER_HOOK_BIT_GROUPS.length;i++){
@@ -68390,12 +68402,13 @@ for(var j=0;j<grp.length;j++){
 if(hasRegisteredHooks(ctx0,grp[j])){mask|=(1<<i);break;}}}
 if((ctx0._netC2S&&Object.keys(ctx0._netC2S).length>0)||(ctx0._netCfgC2S&&Object.keys(ctx0._netCfgC2S).length>0)){
 mask|=(1<<11);}
-if(ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0){mask|=1;}
+if(ctx0._serverBgPending||(ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0)){mask|=1;}
 ctx0._serverHookMaskCached=mask|0;
 ctx0._serverHookMaskEpoch=ep;
 return mask|0;},
 getHookEpoch(){
-return activeBridgeCtx?(activeBridgeCtx._hookEpoch|0):0;},
+var c=activeBridgeCtx;
+return !c?0:c._envSide==="SERVER"?serverWorkEpoch(c):c._hookEpoch|0;},
 hasAnyRealHooks(){
 var ctx0=activeBridgeCtx;
 if(!ctx0){return false;}
