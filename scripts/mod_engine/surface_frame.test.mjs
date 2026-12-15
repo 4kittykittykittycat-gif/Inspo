@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface} from "./surface_frame.mjs";
-import {cameraReadings,nearbyColumns,renderNeighborhood,surfaceCameras} from "./visits.mjs";
+import {cameraReadings,detailRing,nearbyColumns,rankDetails,renderNeighborhood,surfaceCameras} from "./visits.mjs";
 
 const w=256,h=128;
 
@@ -108,4 +108,20 @@ test("client cache and renderer distinguish unloaded, unknown and empty terrain"
     assert.equal(output[0].loaded,false);
     assert.equal(output[3].empty,true);
     assert.equal(output[4].pending,true);
+});
+
+test("a verified block with open sides wins over one inside the taller narrow shaft",()=>{
+    const shaft={id:"test:floor",at:[-1,64,8],feet:[-1,71,8],gap:8};
+    const room={id:"test:table",at:[-4,65,8],feet:[-4,69,8],gap:5};
+    const edges=detailRing(shaft).map(s=>s.at);
+    assert.deepEqual(edges[0],[-2,72,7]);
+    assert.equal(new Set(edges.map(point=>point.join(","))).size,24);
+    assert.ok(edges.every(([x,,z])=>x!==-1 || z!==8));
+    const open=Array(24).fill("minecraft:air");
+    const blocked=open.with(0,"minecraft:green_concrete").with(1,null);
+    const [best,next]=rankDetails([shaft,room],[...blocked,...open]);
+    assert.equal(best.id,room.id);
+    assert.equal(next.air,22);
+    assert.equal(rankDetails([room,shaft],[...open,...open])[0].id,shaft.id);
+    assert.throws(()=>rankDetails([room],open.slice(1)),/Incomplete/);
 });

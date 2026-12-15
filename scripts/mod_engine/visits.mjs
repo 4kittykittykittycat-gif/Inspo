@@ -75,13 +75,37 @@ export function clearView(samples,columns) {
     return options.sort((a,b)=>b.gap-a.gap || b.at[1]-a.at[1])[0];
 }
 
+// Prefer a clear view sideways as well as down. Keep the target a block
+// already matched on both sides, and choose the view before screenshots.
+export function detailRing({feet:[x,y,z]}) {
+    const points=[];
+    for (let dy=1;dy>=-1;dy--) for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++)
+        if (dx || dz) points.push({at:[x+dx,y+dy,z+dz]});
+    return points;
+}
+
+export function rankDetails(options,blocks) {
+    if (blocks.length!==24*options.length) throw Error("Incomplete detail survey");
+    return options.map((view,i)=>{
+        const ring=blocks.slice(i*24,i*24+24);
+        const air=ring.filter(id=>/^minecraft:(?:air|cave_air|void_air)$/.test(id)).length;
+        return {...view,ring,air};
+    }).sort((a,b)=>b.air-a.air || b.gap-a.gap || b.at[1]-a.at[1]);
+}
+
 async function pieceView(driver,visit) {
     const matches = visit.comparisons.flatMap(c=>c.confirmed);
     if (!matches.length) return;
     const above = matches.flatMap(({at:[x,y,z]})=>
         Array.from({length:8},(_,i)=>({at:[x,y+i+1,z]})));
     const blocks = await driver.ev(`(${clientBlocks})(${JSON.stringify(above)})`);
-    return clearView(matches,matches.map((_,i)=>blocks.slice(i*8,i*8+8)));
+    if (blocks.length!==above.length) throw Error("Incomplete vertical detail survey");
+    const views=matches.map((s,i)=>clearView([s],[blocks.slice(i*8,i*8+8)])).filter(Boolean);
+    if (!views.length) return;
+    const ring=views.flatMap(detailRing);
+    const sides=await driver.ev(`(${clientBlocks})(${JSON.stringify(ring)})`);
+    const ranked=visit.detailOptions=rankDetails(views,sides);
+    return ranked[0];
 }
 
 // Compare the server's terrain samples with the client's cache and renderer

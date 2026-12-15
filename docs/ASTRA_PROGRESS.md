@@ -966,6 +966,12 @@ The JDK 25 probe read 16,432 templates containing 12,028 top-level entities in t
 
 World Probe 1.10 compiled and all five travel plans validated. The camera now records a five-by-five neighborhood of generated columns, client cache state and mesh status before the overview and again after a gap. When the four nearest surfaces differ in elevation by at least eight blocks, it first tries 76 degrees instead of 60 from the same height. This choice is made before capture and stays fixed. All 30 terrain, template and frame tests passed. The failed run gets no credit and the new observer needs its own live test.
 
+## Skyline camera coverage
+
+On site 51 local-189-skyline ran for 2,731 seconds. The oak outpost and grassy archaeologist camp had clear views. The arena had 64 block matches. The small village and campsite close-ups were partly occluded despite a clear center column. A later campsite overview had a gap. A brushable block at −1994, 47, 2063 also failed serialization. All these observations stay attached to a failed attempt.
+
+Before selecting a close-up the driver now measures 24 neighboring positions over three heights at each candidate. It prefers open sides, then vertical clearance. Only previously matched blocks are eligible. The driver records the candidates, keeps the original overview and requires the same visual and server checks. All 31 frame, template and world evidence tests passed. The camera change needs a live retest.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
