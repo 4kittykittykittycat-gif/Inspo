@@ -29,6 +29,7 @@ import {collectOrbs} from "./orbs.mjs";
 import {readCutting,runCutting} from "./stonecutting.mjs";
 import {readShaping,runShaping} from "./shaping.mjs";
 import {readStatue,runStatue} from "./statue.mjs";
+import {readSmithing,runSmithing} from "./smithing.mjs";
 import {readGallery,runGallery} from "./gallery.mjs";
 import {readHabitat,runHabitat} from "./habitat.mjs";
 import {readPasture,checkPasture} from "./pasture.mjs";
@@ -144,6 +145,10 @@ const statueFile=opt("statue","");
 if (args.includes("--statue") && (!statueFile || !superflat || !worldProbe))
     throw Error("--statue needs a case file, --superflat and --world-probe");
 const statue=statueFile ? readStatue(JSON.parse(readFileSync(statueFile,"utf8"))) : undefined;
+const smithFile=opt("smithing","");
+if (args.includes("--smithing") && (!smithFile || !superflat))
+    throw Error("--smithing needs a case file and --superflat");
+const smithing=smithFile ? readSmithing(JSON.parse(readFileSync(smithFile,"utf8"))) : undefined;
 const galleryFile=opt("gallery","");
 if (args.includes("--gallery") && (!galleryFile || !superflat))
     throw Error("--gallery needs a case file and --superflat");
@@ -232,7 +237,7 @@ if (waitTicking && (!worldProbe || (!play && !entities.length && !harvesting && 
     throw Error("--wait-ticking needs --world-probe and --play, --entities, --market or --harvest");
 const features = !!(play || visits.length || generatedBlocks.length || recipes.length || uses.length || crops.length || entities.length ||
     armor.length || toolCases.length || harvesting || display || pairs.length || slabs.length || signals || canopy || handling || stations.length || route || scenario || menus ||
-    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || statue || gallery || habitat || recovery || workshop);
+    migrations || market || landscape || placedTemplate || faceBlock || terminal || portal || keyTrials || xpOrbs || vein || movement || pasture || statue || gallery || smithing || habitat || recovery || workshop);
 const interact = features || args.includes("--interact");
 if ((profileInteractions || profileServerPlay) && !interact) throw Error("Gameplay profiling requires an interaction mode");
 if ((profileInteractions || profileServerPlay) && scenario?.worldToggle?.reload)
@@ -332,7 +337,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     display:display || undefined,
     pairs:pairs.length ? pairs : undefined,
     pairReads:pairs.length ? true : undefined,
-    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,statue,gallery,habitat,shaping,stonecutting,recovery,workshop,xpOrbs:xpOrbs || undefined,
+    slabs:slabs.length ? slabs : undefined,portal,keyTrials,vein,movement,pasture,statue,gallery,smithing,habitat,shaping,stonecutting,recovery,workshop,xpOrbs:xpOrbs || undefined,
     signals,handling,canopy:canopy || undefined,
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
@@ -789,6 +794,7 @@ try {
 				harvest:harvesting && (()=>harvest({...driver,saveFloor:300},harvesting,steps.harvest={},waitTicking)),
 				statue:statue && (()=>runStatue(driver,statue,steps.statue={})),
 				gallery:gallery && (()=>runGallery(driver,gallery,steps.gallery={})),
+				smithing:smithing && (()=>runSmithing(driver,smithing,steps.smithing={})),
 				habitat:habitat && (()=>runHabitat(driver,habitat,steps.habitat={})),
 				pasture:pasture && (()=>checkPasture(driver,pasture,steps.pasture={})),
 				workshop:workshop && (()=>runWorkshop(driver,workshop,steps.workshop={})),

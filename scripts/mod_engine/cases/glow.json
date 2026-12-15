@@ -1,0 +1,7 @@
+{
+  "base": "minecraft:elytra",
+  "addition": "minecraft:glow_ink_sac",
+  "output": "minecraft:elytra",
+  "flag": "elytratrims:glow",
+  "slot": "chest"
+}

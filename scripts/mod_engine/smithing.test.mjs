@@ -1,0 +1,88 @@
+import {readFileSync} from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readSmithing,smithView,smithState,smithSteps,smithQueries,smithingEvidence} from "./smithing.mjs";
+import {inspectActions} from "./action_evidence.mjs";
+
+const spec=readSmithing(JSON.parse(readFileSync(new URL("./cases/glow.json",import.meta.url))));
+const base={id:spec.base,count:1},ink={id:spec.addition,count:1},lit={...base,flag:true};
+const reply=n=>"[CHAT] Test "+(n===true?"passed":n?"passed. Count: "+n:"failed");
+
+test("require a distinct output or a precise flag, and safe item predicates",()=>{
+    const {flag,...unchanged}=spec;
+    const netherite={base:"a:chest",addition:"a:ingot",template:"a:pattern",output:"a:upgraded",slot:"chest"};
+    assert.deepEqual(readSmithing(netherite),netherite);
+    const steps=smithSteps(netherite,"forge");
+    assert.deepEqual(steps.map(s=>s.click),[undefined,2,4,0,5,1,6,7,3]);
+    assert.deepEqual(steps[6].state.slice(4).map(v=>v.id),["a:pattern","a:chest","a:ingot","a:upgraded"]);
+    assert.ok(steps[7].state.every(s=>s===null));
+    for (const bad of [unchanged,{...spec,flag:'"bad"'},{...spec,addition:spec.base},
+        {...spec,template:"minecraft:air"},{...spec,slot:"offhand"},{...spec,extra:true}])
+        assert.throws(()=>readSmithing(bad));
+});
+
+function record(state,cursor,forge=true) {
+    const slots=state.map((stack,i)=>{
+        const player=!forge || i<4;
+        const index=forge ? player ? 22+i : i-4 : i===0 ? 30 : 6;
+        return {player,slot:forge ? player ? 27+i : i-4 : i===0 ? 30 : 38,index,stack,point:[index+30,50]};
+    });
+    return smithView({slots:slots.reverse(),carried:cursor},forge?null:1);
+}
+
+function sample() {
+    const raw=[base,ink,null,null,null,null,null,null];
+    const blank=Array(8).fill(null);
+    const forge=[
+        record(raw,null),
+        record([null,ink,...blank.slice(2)],base),
+        record([null,ink,null,null,null,base,null,null],null),
+        record([null,null,null,null,null,base,null,null],ink),
+        record([null,null,null,null,null,base,ink,lit],null),
+        record(blank,lit),
+        record([null,null,null,lit,null,null,null,null],null)
+    ];
+    const equip=[record([lit,null],null,false),record([null,null],lit,false),record([null,lit],null,false)];
+    const check=(stage,counts)=>({checks:smithQueries(spec,[10,220,-6],stage).checks,replies:counts.map(reply)});
+    const crafted=[1,true,0,0,0,0,1,0,1,1],equipped=[1,true,0,0,0,0,0,1,0,0];
+    return structuredClone({platform:[10,220,-5],hit:{target:[10,220,-6]},screen:"SmithingScreen",
+        initial:check("initial",[1,true,1,1,1,0,0,0,1,0]),forge,equip,remove:equip.slice().reverse(),
+        crafted:check("crafted",crafted),equipped:check("equipped",equipped),restored:check("restored",equipped),
+        removed:check("removed",crafted),disconnected:true,reopened:true,world:"Test",
+        view:"THIRD_PERSON_BACK",restoredView:"THIRD_PERSON_BACK",finalView:"FIRST_PERSON"});
+}
+
+test("observe every hand and slot transition, including the unchanged item ID",()=>{
+    const run=sample();
+    assert.ok(smithingEvidence(spec,run));
+    assert.ok(run.restored.checks.includes('items entity @s armor.chest minecraft:elytra[minecraft:custom_data~{"elytratrims:glow":1b}]'));
+    const read=Function("return ("+smithState+")")();
+    assert.ok(read(run.forge[4],smithSteps(spec,"forge")[4]));
+    assert.throws(()=>smithView({slots:[...run.forge[0].slots,run.forge[0].slots[1]]},null));
+    for (const change of [
+        r=>r.forge[0].slots[0].stack=lit,r=>r.forge[4].slots[7].stack=base,r=>r.forge[4].slots[5].stack=lit,
+        r=>r.forge[5].slots[6].stack=ink,r=>r.forge[5].cursor=null,r=>r.forge.pop(),
+        r=>r.forge[1].slots[1].point[0]++,r=>r.forge[2].slots[0].index=25,
+        r=>r.equip[1].cursor=base,r=>r.remove[0].slots[1].stack=base,r=>r.remove[2].slots[0].stack.count++,
+        r=>r.crafted.replies[4]=reply(1),r=>r.initial.replies[9]=reply(1),r=>r.removed.replies[8]=reply(2),
+        r=>r.restored.checks[7]="items entity @s armor.chest *",r=>r.restored.replies[7]=reply(0),
+        r=>r.reopened=false,r=>r.restoredView="FIRST_PERSON",r=>r.hit.target[0]++
+    ]) {
+        const r=sample();
+        change(r);
+        assert.equal(smithingEvidence(spec,r),false,String(change));
+    }
+});
+
+test("audit each screenshot alongside the saved component",()=>{
+    const smithing=sample(),report={name:"kit",check:{smithing:spec},interactions:{smithing}};
+    const shots="preview forge equip worn pause saved world-list reopened restored inventory-restored remove"
+        .split(" ").map(n=>"kit-smith-"+n+".jpg");
+    const audit=()=>inspectActions(report,shots).smithing[0];
+    assert.deepEqual(audit().gaps,[]);
+    assert.equal(audit().images.length,11);
+    const missing=shots.shift();
+    assert.deepEqual(audit().gaps,[missing]);
+    smithing.restored.replies[7]=reply(0);
+    assert.equal(audit().gaps.length,2);
+});

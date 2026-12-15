@@ -744,6 +744,12 @@ Use `--superflat --world-probe build/world-probe-1.15.jar --statue scripts/mod_e
 
 On the same stand the player enables arms, equips the shovel, saves, rejoins, retrieves the shovel and disables arms again. Six phases require the targeted client entity, the server's UUID-specific arm flag, the exact main-hand item and inventory totals. Inspect the editor, the shovel before and after the save, and the reset pose. Screen and widget names live in the test input.
 
+### Smithing equipment
+
+Use `--superflat --smithing scripts/mod_engine/cases/glow.json` with the mod that supplies the transformation and its locked dependencies. A case names `base`, `addition`, `output` and an armor `slot`. Supply `template` for a three-input recipe. When the item ID stays the same, supply a namespaced `flag` that must appear in the result's custom data. Keep the input slots and armor destination empty when combining checks.
+
+The driver supplies the ingredients and table. Survival clicks must load each input, expose the preview, consume all inputs, move the result through the cursor, equip it and remove it after a reload. The client reads the flag from the stack. Server predicates check the component and item counts in inventory and on the player. Review both third-person images for the expected equipment, alongside the smithing screen, inventory and save sequence. This check covers equipment recipes without leftover ingredients.
+
 ### Paintings
 
 Run `--superflat --gallery scripts/mod_engine/cases/gallery.json` with the painting archive and Fabric API. The driver prepares a wall and supplies a variant stack for each size. In survival it checks the held component, targets the support, right-clicks and requires the item to be consumed. The targeted painting must match the expected position, dimensions and registry holder. The server confirms the saved variant for the same UUID. Save once, reopen, recheck all three identities, then break each with an empty hand and count the recovered items.

@@ -1781,6 +1781,12 @@ The valley recording remains a failure. A snowbank blocked the close camera marg
 
 The [fresh gallery run](../scripts/mod_engine/reviews/gallery-local-286.json) passed both targets in 808 seconds and added one new verification. Tropical Fish, Taiga Medium and Wither Rose matched the original 16×16, 48×16 and 48×48 textures in both sets of gameplay images. The mounting positions, variants and UUIDs survived reopening. After each break, the bare wall and running counts of one, two and three showed the player collected the individual paintings. The repeat audit took 13.5 seconds including 5.2 seconds of CPU time. This distribution has 34 verified out of 37 reviewed.
 
+## Equipment transfer evidence at the smithing table
+
+The locked primary archives contain smithing recipes in 16 targets. The new case covers a transformation with no template and an unchanged item ID. The driver tracks each pointer transfer, ingredient consumption, custom data on the preview and server result, both equipped views and retrieval after loading. The case parser also supports templates. All 531 mod engine tests passed. The input plan passed for the three-target smithing pack. No gameplay verdict is assigned by these checks.
+
+The gallery's six projected texture comparisons scored 0.99972 to 0.99978 against the locked PNGs. Two other attempts failed. In the fall trial the server reported ground contact at Y −52.846 before the landing packet at Y −54 on the next tick. The player died. During terrain generation the translated structure pool search exceeded the 12-second loop budget by 97 ms. The limit still applies.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

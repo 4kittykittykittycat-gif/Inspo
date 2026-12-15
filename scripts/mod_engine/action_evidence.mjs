@@ -2,6 +2,7 @@
 import {profileStages} from "./recording_evidence.mjs";
 import {validGridSteps} from "./crafting.mjs";
 import {readStatue,statueEvidence,statuePhases} from "./statue.mjs";
+import {smithingEvidence} from "./smithing.mjs";
 import {galleryEvidence,readGallery} from "./gallery.mjs";
 import {readCutting,cuttingEvidence} from "./stonecutting.mjs";
 import {readShaping,shapingEvidence} from "./shaping.mjs";
@@ -713,6 +714,14 @@ function auditStatue(observe,spec,run) {
     return row;
 }
 
+function auditSmithing(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    need(smithingEvidence(spec,run),"smithing ingredients, slot transfers, equipment and restored data");
+    for (const suffix of ["preview","forge","equip","worn","pause","saved","world-list","reopened",
+            "restored","inventory-restored","remove"]) image("smith-"+suffix);
+    return row;
+}
+
 function auditGallery(observe,spec,run) {
     const {row,need,image}=observe(1);
     try {
@@ -829,7 +838,7 @@ function auditRecovery(observe,spec,run) {
     return row;
 }
 
-const categories=["stations","market","statue","gallery","shaping","stonecutting","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+const categories=["stations","market","statue","gallery","smithing","shaping","stonecutting","habitat","pasture","tools","pairs","faceStorage","terminal","recovery","workshop","starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -858,6 +867,7 @@ export function inspectActions(report,shots) {
     const workshop=check.workshop || actions?.workshop ? [auditWorkshop(observe,check.workshop,actions?.workshop)] : [];
     const recovery=check.recovery || actions?.recovery ? [auditRecovery(observe,check.recovery,actions?.recovery)] : [];
     const statue=check.statue || actions?.statue ? [auditStatue(observe,check.statue,actions?.statue)] : [];
+    const smithing=check.smithing || actions?.smithing ? [auditSmithing(observe,check.smithing,actions?.smithing)] : [];
     const gallery=check.gallery || actions?.gallery ? [auditGallery(observe,check.gallery,actions?.gallery)] : [];
     const stonecutting=check.stonecutting || actions?.stonecutting ? [auditCutting(observe,check,actions)] : [];
     const shaping=check.shaping || actions?.shaping ? [auditShaping(observe,check.shaping,actions?.shaping,actions?.recipes)] : [];
@@ -869,7 +879,7 @@ export function inspectActions(report,shots) {
     const tools=check.tools || actions?.tools ? auditTools(observe,check.tools,actions?.tools,actions?.recipes,check.toolPresses) : [];
     const stations=steps(check.stations,actions?.stations?.entries,(spec,s,i)=>
         stationReview(observe,spec,s,i,actions?.stations));
-    const rows={stations,market,statue,gallery,shaping,stonecutting,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const rows={stations,market,statue,gallery,smithing,shaping,stonecutting,habitat,pasture,tools,pairs,faceStorage,terminal,recovery,workshop,starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }
