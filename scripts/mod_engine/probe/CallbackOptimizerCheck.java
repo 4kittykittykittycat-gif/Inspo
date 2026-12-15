@@ -97,7 +97,39 @@ public final class CallbackOptimizerCheck {
         test.apply(false);
     }
 
+    private static void compareEdits() {
+        var owner = new ClassNode();
+        var method = new MethodNode(ACC_STATIC, "run", "()V", null, null);
+        var list = method.instructions;
+        owner.methods.add(method);
+        var first = new InsnNode(NOP);
+        var last = new InsnNode(RETURN);
+        list.add(first);
+        list.add(last);
+        var before = new Edits(owner);
+        var label = new LabelNode();
+        list.insert(first, label);
+        list.insert(label, new LineNumberNode(9, label));
+        list.insert(last, new FrameNode(F_SAME, 0, null, 0, null));
+        check(before.of(owner).length == 0);
+        // Equal opcodes with different identities are still a replacement.
+        var other = new InsnNode(NOP);
+        list.set(first, other);
+        check(before.of(owner).length == 3);
+        list.set(other, first);
+        list.remove(last);
+        check(before.of(owner).length == 3);
+        list.add(last);
+        check(before.of(owner).length == 0);
+        list.add(new InsnNode(RETURN));
+        check(before.of(owner).length == 3);
+        list.clear();
+        check(before.of(owner).length == 3);
+        check(new Edits(owner).of(owner).length == 0);
+    }
+
     public static void main(String[] args) throws ReflectiveOperationException {
+        compareEdits();
         WebMixin.host = (WebMixin.Host)Proxy.newProxyInstance(CallbackOptimizerCheck.class.getClassLoader(),
                 new Class<?>[]{WebMixin.Host.class}, (proxy, method, values) -> switch (method.getName()) {
                     case "developmentMode" -> mode;

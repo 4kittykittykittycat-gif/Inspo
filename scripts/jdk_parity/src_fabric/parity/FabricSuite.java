@@ -12,6 +12,7 @@ import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.api.metadata.version.VersionComparisonOperator;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 import net.fabricmc.loader.impl.game.minecraft.Hooks;
+import net.fabricmc.loader.impl.metadata.ModDependencyImpl;
 
 /**
  * Fabric Loader half of the differential parity suite. Mods compare versions and test dependency
@@ -139,6 +140,29 @@ public final class FabricSuite {
 			for (ModDependency.Kind k : ModDependency.Kind.values()) sb.append(k.name()).append(':').append(k.getKey()).append(k.isPositive() ? '+' : '-').append(k.isSoft() ? 's' : 'h').append(' ');
 			p("fkind", sb + "" + ModDependency.Kind.parse("breaks") + " " + ModDependency.Kind.parse("nope"));
 		});
+		c("fd.type", () -> p("fd.type", ModDependency.class.isInterface()));
+		c("fd.ranges", () -> {
+			ModDependency d = new ModDependencyImpl(ModDependency.Kind.RECOMMENDS, "lib", Arrays.asList("1.x", ">=3 <4", "1.x"));
+			p("fd.ranges", d + " " + d.getKind().isPositive() + " " + d.getModId() + " " + d.getVersionRequirements().size()
+				+ " " + (d.getVersionRequirements() == d.getVersionRequirements()) + " " + d.matches(Version.parse("1.3"))
+				+ " " + d.matches(Version.parse("2")) + " " + d.matches(Version.parse("3.1")) + " " + d.matches(Version.parse("4")));
+		});
+		c("fd.equals", () -> {
+			ModDependencyImpl x = new ModDependencyImpl(ModDependency.Kind.BREAKS, "target", Arrays.asList(">=2 <3", "=1"));
+			ModDependencyImpl y = new ModDependencyImpl(ModDependency.Kind.BREAKS, "target", Arrays.asList("1", ">=2 <3"));
+			boolean same = x.equals(y) && x.hashCode() == y.hashCode();
+			y.setKind(ModDependency.Kind.CONFLICTS);
+			p("fd.equals", same + " " + x.equals(y) + " " + y.getKind().isSoft());
+		});
+		c("fd.stream", () -> {
+			List<ModDependency> deps = Arrays.asList(
+				new ModDependencyImpl(ModDependency.Kind.SUGGESTS, "lib", Arrays.asList("*")),
+				new ModDependencyImpl(ModDependency.Kind.CONFLICTS, "other", Arrays.asList("*")));
+			p("fd.stream", deps.stream().map(ModDependency::getModId).anyMatch("lib"::equals)
+				+ " " + deps.stream().anyMatch(d -> d.getKind().isPositive() && "other".equals(d.getModId())));
+		});
+		c("fd.invalid", () -> p("fd.invalid", new ModDependencyImpl(ModDependency.Kind.BREAKS, "bad", Arrays.asList("*", ">1.x"))));
+		c("fp.unique", () -> p("fp.unique", VersionPredicate.parse(Arrays.asList("1", "=1", ">=1 <2", ">=1 <2", "*", "*")).size()));
 		c("fhooks", () -> p("fhooks", Hooks.insertBranding("vanilla") + " " + Hooks.insertBranding("forge") + " " + Hooks.FABRIC + " " + Hooks.INTERNAL_NAME));
 		c("flae", () -> {
 			Exception e = new LanguageAdapterException("bad adapter");

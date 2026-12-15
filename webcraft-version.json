@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.30",
+  "version": "26.3.3-beta.31",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.31",
+      "date": "2026-12-15",
+      "changes": [
+        "Mods can read Fabric dependencies in their original order, including optional and conflicting requirements.",
+        "Version checks now reject invalid ranges and handle repeated alternatives the same way as Fabric Loader.",
+        "Mixin loading avoids a second copy of the instructions for methods that remain unchanged."
+      ]
+    },
     {
       "version": "26.3.3-beta.30",
       "date": "2026-12-15",

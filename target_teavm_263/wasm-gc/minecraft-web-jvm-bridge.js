@@ -16793,13 +16793,6 @@ var lic=this._license;
 var arr=Array.isArray(lic)?lic.map(String):(typeof lic==="string"&&lic?[lic]:[]);
 return _O(_JU+"ArrayList",{_arr:arr});},
 getProvides(){return _O(_JU+"ArrayList",{_arr:Array.isArray(this._provides)?this._provides.map(String):[]});},
-getDependencies(){
-var out=[];
-if(this._depends&&typeof this._depends==="object"){
-var ks=Object.keys(this._depends);
-for(var i=0;i<ks.length;i++){
-out.push(_O(_F+"loader/api/metadata/ModDependency",{_modId:ks[i],_range:String(this._depends[ks[i]]||"*")}));}}
-return _O(_JU+"ArrayList",{_arr:out});},
 getIconPath(size){
 if(typeof this._icon==="string"&&this._icon){return optOfVal(ctx,this._icon);}
 if(this._icon&&typeof this._icon==="object"){
@@ -17056,7 +17049,10 @@ return resolveEntrypointContainerInstance({_spec:specStr,_resolved:false,_instan
 var BUILTIN_MODS=[
 {id:"minecraft",name:"Minecraft",version:"26.3",description:"Minecraft 26.3 Browser Edition",loader:"builtin"},
 {id:"java",name:"OpenJDK",version:"25",description:"minecraft-web In-Browser JVM",loader:"builtin"},
-{id:"fabricloader",name:"Fabric Loader",version:"0.19.5",description:"In-Browser Fabric Loader Bridge"},
+{id:"fabricloader",name:"Fabric Loader",version:"0.19.5",description:"In-Browser Fabric Loader Bridge"}];
+// Standalone bridge modules only fill gaps. A registered container owns
+// its metadata, aliases and resource paths.
+var FALLBACK_MODS=rt&&rt._engine?[]:[
 {id:"fabric",name:"Fabric API",version:"0.167.0+26.3",description:"In-Browser Fabric API Bridge"},
 {id:"fabric-api",name:"Fabric API",version:"0.167.0+26.3",description:"In-Browser Fabric API Bridge"},
 {id:"fabric-api-base",name:"Fabric API Base",version:"2.0.6",description:""},
@@ -17157,6 +17153,7 @@ _contributors:Array.isArray(m.contributors)?m.contributors:null,
 _contact:(m.contact&&typeof m.contact==="object")?m.contact:null,
 _license:m.license||null,
 _provides:Array.isArray(m.provides)?m.provides:null,
+_dependencyKeys:m._dependencyKeys||Object.keys(m),
 _depends:(m.depends&&typeof m.depends==="object")?m.depends:null,
 _breaks:(m.breaks&&typeof m.breaks==="object")?m.breaks:null,/*fabric-dep-kinds-v1*/
 _recommends:(m.recommends&&typeof m.recommends==="object")?m.recommends:null,
@@ -17182,6 +17179,7 @@ for(var t=0;t<trMods.length;t++){addMod(trMods[t]);}}
 if(emMods){
 for(var k=0;k<emMods.length;k++){
 if(emMods[k]&&emMods[k].enabled){addMod(emMods[k]);}}}
+for(var i=0;i<FALLBACK_MODS.length;i++){addMod(FALLBACK_MODS[i],true);}
 ctx._modContainerCache={list:out,byId:byId};
 ctx._modContainerCacheKey=key;
 return ctx._modContainerCache;}
@@ -25466,7 +25464,6 @@ var mc=arguments.length>=3?b:a;
 var sc=arguments.length>=3?c:b;
 return _O(_MO+"particles/ParticleType",{_overrideLimiter:ovr,_codec:mc||null,_streamCodec:sc||null});}}});
 _R(_M+"util/thread/ReentrantBlockableEventLoop",{superName:_M+"util/thread/BlockableEventLoop",methods:{"<init>"(n){this._name=toJsStr(n||"");},isSameThread:RET_TRUE,runningTask:RET_FALSE,execute(r){if(r){invokeJavaCallback(rt,r,"run","()V",[]);}}}});
-_R(_F+"loader/api/metadata/ModDependency",{isInterface:true,methods:{getModId(){return this._modId||"";},getVersionRequirements(){return makeJavaList(ctx,[]);},matches:RET_TRUE}});
 var mezzValMethods={
 get(){return this._val!==undefined?this._val:this._def;},
 getValue(){return this._val!==undefined?this._val:this._def;},

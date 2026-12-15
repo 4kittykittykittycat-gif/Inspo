@@ -1712,6 +1712,15 @@ The byte-identical beta 30 distribution now has **94 verified of 500** across 10
 
 Only review records and this log changed in this checkpoint.
 
+## Beta 31 Fabric dependencies and Mixin comparisons
+
+The translator now registers the ModDependency interface and keeps declaration order across dependency kinds. Requirements deduplicate equal predicates, invalid ranges propagate errors and repeated reads return the same unmodifiable collection. Registered containers take precedence over standalone bridge defaults. These paths serve callers that stream dependency IDs and examine positive requirements, including Moog's Structure Lib and SuperMartijn642's Core Lib. This test does not cover the full version interval API.
+
+- The new JVM comparison first found 21 ordering differences and two masked Fabric API records in 517 archives. All **2,476 declarations across 517 archives** now match the reference for the recorded operations. A separate client load matched all 22 declarations of five requested primary archives together. Neither probe grants gameplay credit.
+- Mixin edit detection streams the unchanged case without a second instruction array. All 25 optimizer checks passed. With the same V8 random seed to stabilize Mixin-generated identifiers, a client weave before and after matched all 398 transformed classes and 363 edit records byte for byte with zero dropped Mixins. CPU times varied under concurrent browser load, so there is no speed claim. The combined bridge and translator grew by 609 bytes with gzip level 9.
+- Strict direct and fiber parity each matched 4,653/4,653. The Fabric parity test file now uses LF like its entrypoint. Composition, WebGPU, SIMD, world, 28 bridge checks, 517 Node tests, class pack, engine runtime, migration, script and version checks passed. The translator self-check timed out in a 15-second subprocess at low priority and passed unchanged at normal priority.
+- Site `build/site-astra-70` has 5,146 files, SHA-256 `419a492ee063993528acb9d92930f180d833dbe4794f53ac7d991839ed2e1e57`. All gameplay counts start fresh for this distribution. Shared release metadata now reads 26.3.3-beta.31. No changes to NEON's rendering, scheduler or world generation paths.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

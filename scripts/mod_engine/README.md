@@ -153,6 +153,19 @@ Run again with `--side client` for the client targets. Keep the process stack li
 
 The options probe above checks the argument parser's converter hierarchy, aliases, path conversion and error messages against the JDK running the game library. These classes are also needed to analyze local variables in the server launcher.
 
+### Compare Fabric dependency metadata with the JVM
+
+Set `FABRIC_LOADER_JAR` to the same Loader used by the build and use JDK 25 on PATH. Use the locked archives and an unminified staged site.
+
+```sh
+node scripts/mod_engine/probe/check_dependencies.mjs --site build/site --corpus
+node --stack-size=7200 scripts/mod_engine/probe/check_dependencies.mjs --site build/site \
+  --target moogs-structure-lib --target supermartijn642s-core-lib \
+  --target leaves-be-gone --target fabric-api --target trade-cycling
+```
+
+The first command parses each primary archive independently, including different versions of the same mod. The second loads the specified targets together with their dependencies on the client. Both run a Java fixture against the original Fabric Loader and the translated metadata API. They compare declaration order across dependency kinds, raw ranges, distinct IDs, predicate counts and matches for versions 1.2.3 and 26.3. They also check repeated access and rejected writes to the dependency collection. Neither command grants gameplay credit.
+
 ### Verify Mixin callback optimization
 
 Run the ASM fixture with the same Mixin libraries used by `prepare.py`. It checks the resulting Java class with the JVM verifier, keeps both branches of the original handler and rejects unsafe edits.

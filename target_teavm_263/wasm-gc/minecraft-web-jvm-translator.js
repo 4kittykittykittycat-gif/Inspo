@@ -30843,13 +30843,31 @@ const predMethods={
 "getOperator()Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;"(){return this._op||null;},
 "getReferenceVersion()Lnet/fabricmc/loader/api/Version;"(){return this._ref||null;}};
 const predParseFn=function(s){return parsePredicate(s==null?null:_js(s));};
-const predParseAllFn=function(col){
+// Fabric parses a collection into a set. Compare terms structurally, including their operators.
+const termEq=(a,b)=>a._op===b._op&&_iv(a._ref,"equals",_DOZ,[b._ref]);
+const termHash=p=>(p._op._ordinal*31+_iv(p._ref,"hashCode","()I",_EA))|0;
+predMethods["equals(Ljava/lang/Object;)Z"]=function(o){
+if(o===this)return 1;
+if(!o||o.__cls!==this.__cls||this===anyPred)return 0;
+if(this.__cls===SINGLE)return termEq(this,o)?1:0;
+const a=this._preds,b=o._preds;
+if(a.length!==b.length)return 0;
+for(let i=0;i<a.length;i++)if(!termEq(a[i],b[i]))return 0;
+return 1;};
+predMethods["hashCode()I"]=function(){
+if(this===anyPred)return _is(_JL+"System","identityHashCode","(Ljava/lang/Object;)I",[this]);
+if(this.__cls===SINGLE)return termHash(this);
+let h=1;
+for(let i=0;i<this._preds.length;i++)h=(Math.imul(h,31)+termHash(this._preds[i]))|0;
+return h;};
+const forEachRange=function(col,f){
 if(col==null)throw _mEx(_NPE,null);
-const arr=[];
 const it=_ii(col,_COL,"iterator","()Ljava/util/Iterator;",_EA);
-while(_ii(it,_ITR,"hasNext","()Z",_EA))arr.push(_ii(it,_ITR,"next",_DO,_EA));
-if(arr.length===1)return _is(_JU+"Collections","singleton","(Ljava/lang/Object;)Ljava/util/Set;",[predParseFn(arr[0])]);
-return javaList(arr.map(predParseFn));};
+while(_ii(it,_ITR,"hasNext","()Z",_EA))f(_ii(it,_ITR,"next",_DO,_EA));};
+const predParseAllFn=function(col){
+const set=_ni(_JU+"HashSet",_EA);
+forEachRange(col,s=>_iv(set,"add",_DOZ,[predParseFn(s)]));
+return set;};
 _reg(VPI,{isInterface:true,interfaces:[_JUF+"Predicate"],staticMethods:{
 "parse(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/version/VersionPredicate;":predParseFn,
 "parse(Ljava/util/Collection;)Ljava/util/Collection;":predParseAllFn}});
@@ -30872,34 +30890,45 @@ methods:{
 "isPositive()Z"(){return this._positive?1:0;},
 "isSoft()Z"(){return this._soft?1:0;}}});
 const DEPI=FLM+"ModDependency",DEPC=FL+"impl/metadata/ModDependencyImpl";
-const depPreds=function(d){
-if(d._preds)return d._preds;
-const raw=d._rawRanges;
-const arr=[];
-for(let i=0;i<raw.length;i++){try{arr.push(parsePredicate(raw[i]));}catch(e){if(!isVpEx(e))throw e;}}
-return(d._preds=arr);};
+_reg(DEPI,{isInterface:true});
+const initDependency=function(d,kind,id,ranges){
+d._kind=kind;d._modId=id;d._rawRanges=ranges;
+d._requirements=predParseAllFn(ranges);
+return d;};
 _reg(DEPC,{interfaces:[DEPI],methods:{
+["<init>(L"+KC+";Ljava/lang/String;Ljava/util/List;)V"](k,id,rs){initDependency(this,k,_js(id),rs);},
+["setKind(L"+KC+";)V"](k){this._kind=k;},
 "getKind()Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;"(){return this._kind;},
 "getModId()Ljava/lang/String;"(){return this._modId;},
-"matches(Lnet/fabricmc/loader/api/Version;)Z"(v){const ps=depPreds(this);for(let i=0;i<ps.length;i++)if(predTest(ps[i],v))return 1;return 0;},
-"getVersionRequirements()Ljava/util/Collection;"(){return javaList(depPreds(this).slice());},
-"getVersionRequirements()Ljava/util/List;"(){return javaList(depPreds(this).slice());},
+"matches(Lnet/fabricmc/loader/api/Version;)Z"(v){
+const it=_ii(this._requirements,_COL,"iterator","()Ljava/util/Iterator;",_EA);
+while(_ii(it,_ITR,"hasNext","()Z",_EA))if(predTest(_ii(it,_ITR,"next",_DO,_EA),v))return 1;
+return 0;},
+"getVersionRequirements()Ljava/util/Collection;"(){return this._requirements;},
+"equals(Ljava/lang/Object;)Z"(o){
+return _iio(o,DEPI)&&this._kind===_ii(o,DEPI,"getKind","()L"+KC+";",_EA)&&
+this._modId===_js(_ii(o,DEPI,"getModId","()Ljava/lang/String;",_EA))&&
+_iv(this._requirements,"equals",_DOZ,[_ii(o,DEPI,"getVersionRequirements","()Ljava/util/Collection;",_EA)])?1:0;},
+"hashCode()I"(){return(Math.imul(this._kind._ordinal*31+javaStringHashCode(this._modId),257)+_iv(this._requirements,"hashCode","()I",_EA))|0;},
 "toString()Ljava/lang/String;"(){
-const ps=depPreds(this);
-let s=this._kind._key+" "+this._modId+" @[";
-for(let i=0;i<ps.length;i++){if(i)s+=" || ";s+=predStr(ps[i]);}
-return s+"]";}}});
+const raw=[];
+forEachRange(this._rawRanges,s=>raw.push(_js(s)));
+return"{"+this._kind._key+" "+this._modId+" @ ["+raw.join(" || ")+"]}";}}});
+const byKey=Object.create(null);
+for(const kind of kinds)byKey[kind._key]=kind;
 const mkDeps=function(meta){
 const out=[];
-for(let k=0;k<kinds.length;k++){
-const src=meta["_"+kinds[k]._key];
+for(const key of meta._dependencyKeys||_EA){
+const kind=byKey[key];
+if(!kind)continue;
+const src=meta["_"+key];
 if(!src||typeof src!=="object")continue;
 const ids=_OK(src);
 for(let i=0;i<ids.length;i++){
 const r=src[ids[i]];
 const ranges=Array.isArray(r)?r.map(String):[r==null?"*":String(r)];
-out.push({__cls:DEPC,_kind:kinds[k],_modId:ids[i],_rawRanges:ranges,_preds:null});}}
-return out;};
+out.push(initDependency({__cls:DEPC},kind,ids[i],javaList(ranges)));}}
+return _is(_JU+"Collections","unmodifiableCollection","(Ljava/util/Collection;)Ljava/util/Collection;",[javaList(out)]);};
 const metaVersion=function(meta){
 if(meta._fabricVer)return meta._fabricVer;
 let v;
@@ -30907,7 +30936,7 @@ try{v=parseVersion(String(meta._version||"1.0.0"),false);}catch(e){if(!isVpEx(e)
 return(meta._fabricVer=v);};
 _reg(FLM+"ModMetadata",{methods:{
 "getVersion()Lnet/fabricmc/loader/api/Version;"(){return metaVersion(this);},
-"getDependencies()Ljava/util/Collection;"(){return javaList(mkDeps(this));}}});
+"getDependencies()Ljava/util/Collection;"(){return this._fabricDeps||(this._fabricDeps=mkDeps(this));}}});
 // ObjectShare, as FabricLoaderImpl's ObjectShareImpl: "modid:key" keys, whenAvailable callbacks.
 const OSC=FL+"impl/ObjectShareImpl";
 const osKey=function(k){
@@ -54538,6 +54567,9 @@ contact:primary.displayURL?{homepage:String(primary.displayURL)}:{},
 license:String(root.license||primary.license||""),
 custom:{},
 _tomlMods:modsList};}
+// Fabric exposes dependencies in declaration order, including across kinds.
+function dependencyKeys(json){
+return json?_OK(json).filter(k=>k==="depends"||k==="recommends"||k==="suggests"||k==="conflicts"||k==="breaks"):_EA;}
 function parseModDescriptorFromZip(dir,errorsOut){
 const fmjMeta=dir.entries.get("fabric.mod.json");
 if(fmjMeta){
@@ -54947,7 +54979,7 @@ version:subVer,
 description:ij.description?String(ij.description):"",
 environment:ij.environment?String(ij.environment):"*",
 custom:ij.custom||{},
-depends:ij.depends||{},
+_dependencyKeys:dependencyKeys(ij),depends:ij.depends||{},
 breaks:ij.breaks||{},
 recommends:ij.recommends||{},
 suggests:ij.suggests||{},
@@ -55150,7 +55182,7 @@ _batchToken:options._batchToken||0,
 environment:(modJson&&modJson.environment)?String(modJson.environment):"*",
 side:loadSide,
 custom:(modJson&&modJson.custom)||{},
-depends:(modJson&&modJson.depends)||{},
+_dependencyKeys:dependencyKeys(modJson),depends:(modJson&&modJson.depends)||{},
 breaks:(modJson&&modJson.breaks)||{},
 recommends:(modJson&&modJson.recommends)||{},
 suggests:(modJson&&modJson.suggests)||{},
@@ -76709,7 +76741,7 @@ out=next;}}
 function info(m){
 const j=m.json;
 return{id:m.id,name:j.name?String(j.name):m.id,version:m.version,description:j.description?String(j.description):"",loader:String(j._loader||"fabric"),
-environment:j.environment?String(j.environment):"*",side,custom:j.custom||{},depends:j.depends||{},breaks:j.breaks||{},recommends:j.recommends||{},
+environment:j.environment?String(j.environment):"*",side,custom:j.custom||{},_dependencyKeys:dependencyKeys(j),depends:j.depends||{},breaks:j.breaks||{},recommends:j.recommends||{},
 suggests:j.suggests||{},conflicts:j.conflicts||{},icon:j.icon||null,authors:_IA(j.authors)?j.authors:[],contributors:_IA(j.contributors)?j.contributors:[],
 contact:j.contact||{},license:j.license||"",provides:_IA(j.provides)?j.provides:[],accessWidener:typeof j.accessWidener==="string"?j.accessWidener:null,
 fileName:m.file,parentModId:m.parent!==null?m.parent.id:null,nestedModIds:nestedOf(m).filter(function(n){return byId.get(n.id)===n;}).map(function(n){return n.id;}),
