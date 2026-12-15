@@ -47,6 +47,25 @@ test("pipelined server checks require a fresh reply for each command",async()=>{
         await assert.rejects(queryGroup({},invalid,50),/Invalid/);
 });
 
+test("a syntax error cannot borrow a later condition result or spend the world timeout",async()=>{
+    for (const line of ["[CHAT] Unknown item component 'example:key'","[CHAT] ...missing]<--[HERE]"]) {
+        const log=[];
+        const driver={
+            log,chat:async()=>log.push(line,"[CHAT] Test passed"),
+            send:async()=>log.push("[CHAT] Test passed",line,"[CHAT] Test passed"),
+            waitLog:async(pattern,timeout,condition,mark)=>{
+                const i=log.findIndex((s,j)=>j>=mark && pattern.test(s));
+                if (i<0) throw Error("timeout");
+                return i;
+            }
+        };
+        await assert.rejects(executeCondition(driver,"items entity @s weapon.mainhand test:x",900000),
+            e=>e instanceof ServerReplyError && e.message.includes(line));
+        await assert.rejects(queryGroup(driver,["block 0 0 1 test:a","block 1 0 2 test:b"],900000),
+            e=>e instanceof ServerReplyError && e.message.includes(line));
+    }
+});
+
 test("an unanswered command stops subsequent assertions that share its reply format",async()=>{
     const log=["[CHAT] Test passed"],commands=[];
     const driver={log,chat:async c=>commands.push(c),waitLog:async (re,ms,condition,mark)=>{
