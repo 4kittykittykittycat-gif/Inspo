@@ -1757,6 +1757,10 @@ On Beta 31, local-280-tools brings distribution 419a492e to 7 verified from 8 re
 
 The exploration run in local-282 brings distribution 419a492e to 18 verified from 19 reviewed. All 23 requested method samples were present. The Orchard compass found (11, 71). After the return trip the server located Orchard at (27, 71) and both sides saw the sprout at (24, 64, 72). The other compass located a 152-piece plains village at (16, 400) in Shrubland. Each visit returned 25 of 25 terrain samples. Waystone trips settled at (11.5, 220, 71.5) and (27.5, 220, 71.5) across rejoin. The three lapis remained in the backpack through reload and returned to inventory on withdrawal. JEI showed three wheat producing bread.
 
+## Keep the survival observer inside the monitored chunk
+
+The normal-world comparison in local-283-spawncontrol consumed both spawn eggs and name tags. The pig came back on reload. The slime then knocked the player from (23, 220, 78) to (25, 220, 81). The worker kept reporting the player's new chunk (1, 5) while the harness waited for (1, 4). This attempt cannot establish persistence. Protected trials now place the first four pens, walls included, inside the starting chunk. The test covers all 1,024 combinations of X and Z from -16 to 15. Arrival, survival, full ticking, UUID, saved name, mesh, aim, resistance removal and both sides' observations are still required. The 22 targeted tests and the 527-test suite passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

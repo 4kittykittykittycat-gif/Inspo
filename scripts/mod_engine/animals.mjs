@@ -265,6 +265,13 @@ export function penComplete(check,entry) {
         (!entry.resistance || check.resistance===true);
 }
 
+// A hit can push the observer to the opposite wall between /tp and
+// the next ticking report. Keep all four initial enclosures (including
+// the asymmetric front and back walls) within the observed chunk.
+export function penOrigin(x,z) {
+    return [(x&~15)+((x&15)<8?4:11), (z&~15)+((z&15)<7?3:10)];
+}
+
 // Keep the pens close enough to remain loaded. Walk outwards in a square
 // spiral, heading towards the centre of the spawn chunk on each axis first.
 export function* penPositions([x,y,z]) {
@@ -291,7 +298,7 @@ export async function penResistance({chat,ask,worldMs},enabled) {
 
 export async function animalCases(driver,cases,report,waitTicking=false) {
     const {ask,chat,count,ev,press,shot,waitEv,worldMs}=driver;
-    await preparePlatform(driver,report);
+    await preparePlatform(driver,report,cases[0].resistance?penOrigin:undefined);
     // Hostile spawn tests can outlast an unarmored player on a slow
     // renderer. Protection applies only to the observer, never to a mob.
     if (cases[0].resistance) report.protected=await penResistance(driver,true);

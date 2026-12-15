@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {penResistance,checkPen,entityProbe,lookAt,penComplete,penPositions,readEntities,validateAnimal,variantCondition,
+import {penOrigin,penResistance,checkPen,entityProbe,lookAt,penComplete,penPositions,readEntities,validateAnimal,variantCondition,
     targetMovingAnimal,viewingPosition,walkSample,walkWithAnimal} from "./animals.mjs";
 
 test("a protected pen requires an explicit survival observer and a verified effect transition",async()=>{
@@ -21,6 +21,18 @@ test("a protected pen requires an explicit survival observer and a verified effe
         "/effect clear @s minecraft:resistance"]);
     for (const bad of [[true],[false,false],[false,true,false],[]]) {
         await assert.rejects(penResistance({...driver,ask:async()=>bad.shift()},true),/resistance/);
+    }
+});
+
+test("protected pens keep a knocked-back observer inside the monitored chunk",()=>{
+    for (let x=-16;x<16;x++) for (let z=-16;z<16;z++) {
+        const [a,b]=penOrigin(x,z);
+        const positions=penPositions([a,220,b]);
+        for (let i=0;i<4;i++) {
+            const [px,,pz]=positions.next().value;
+            for (const side of [px-3,px+3]) assert.equal(side>>4,x>>4);
+            for (const side of [pz-2,pz+4]) assert.equal(side>>4,z>>4);
+        }
     }
 });
 

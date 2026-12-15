@@ -111,9 +111,10 @@ export function menuPoint(screen,action,viewport) {
     return [Math.round(x*viewport[0]/screen.width),Math.round(y*viewport[1]/screen.height)];
 }
 
-export async function preparePlatform(driver,results) {
+export async function preparePlatform(driver,results,align) {
     const {ev,chat,ask,click,sleep,waitEv,worldMs} = driver;
-    const [x,z] = await ev("(({x,z})=>[Math.floor(x),Math.floor(z)])(EaglerMods.getState().player)");
+    const pos = await ev("(({x,z})=>[Math.floor(x),Math.floor(z)])(EaglerMods.getState().player)");
+    const [x,z] = align ? align(...pos) : pos;
     await chat("/gamemode creative");
     // The first client inventory can open while the server is still busy
     // generating spawn. Require its acknowledgement before building here.
