@@ -1544,6 +1544,14 @@ After rechecking the evidence against the same staged files, the `405cc6bb` camp
 - All ten passed in `local-272-farm`. One crouched cut and one ordinary cut produced one and six logs with corresponding durability costs. The wheat count rose from one to nine. Four slab trials recovered each half separately. The saved trough produced a calf and one remaining wheat. The saved bartering station exchanged one ingot for a fire charge.
 - All four passed in `local-271-experience`. Two XP and three XP combined into one five-point orb. The UUID survived reload. Collection cleared the cell, raised XP to five with progress 5/7 and produced a visible pickup notice for five XP.
 
+## December 15 — Faster profile verification
+
+The recording reader now validates the parent links and walks the call tree once when both timing and proof are requested. Indexed arrays handle densely numbered Chrome nodes. Sparse identifiers use a bounded map. The two measurements keep separate counters and recursion checks. Time gaps, reversed timestamps, labels and the selection of the top timing entries cannot affect raw proof counts. A source and line label cache lasts for one recording only. Missing children, cycles, duplicate nodes, duplicate parents and malformed identifiers still fail the audit.
+
+Compared the prior and current readers in alternating order on the same decoded inputs from exploration 273, experience 271, farm 272, tank 211 and emporium 212. Twenty recordings, including four split recordings, contained 1,106,460 nodes and 828,189 samples. Ordered method counts and all timing outputs matched on every replay. Summing the median of three Node process CPU measurements per recording gave 9,210 ms before and 3,104 ms after. This excludes file IO, JSON decoding, checksums and game execution. On the 180,718-node exploration interaction profile alone the median fell from 1,792 to 620 ms.
+
+The 500-row beta 28 report with 56 reviewed targets was byte-identical after full site and evidence revalidation, SHA-256 `f61430ff8f35bbc8cc11f7cde9b7b348ab9e790b740049647313153464e96e33`. All 45 focused tests passed, including comparison with an independent parent walk on 35 shuffled forests.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

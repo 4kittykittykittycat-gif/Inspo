@@ -58,3 +58,76 @@ test("reject broken timestamps, sample references and node graphs",()=>{
         assert.throws(()=>profileCost({...trace,...diff},names));
     assert.throws(()=>profileCost(trace,names,0));
 });
+
+test("one traversal keeps proof independent of gaps, sparse IDs and display labels",()=>{
+    const counts=new Map([["app/Tag.read",3]]);
+    const samples=[2,3,4,4,4];
+    const record={...trace,endTime:1000100,samples,timeDeltas:[0,200001,1,-1,300000]};
+    const cost=profileCost(record,names,12,counts);
+    assert.equal(cost.coveredUs,1);
+    assert.deepEqual([...counts],[["app/Tag.read",8]]);
+    const remap=id=>id===1?0:id*1_000_000_000;
+    const sparse={...record,nodes:record.nodes.map(n=>({...n,id:remap(n.id),children:n.children.map(remap)})),
+        samples:samples.map(remap)};
+    const hits=new Map();
+    assert.deepEqual(profileCost(sparse,names,12,hits),cost);
+    assert.deepEqual([...hits],[...sampledMethods(record,names)]);
+    assert.deepEqual([...hits],[...sampledMethods(sparse,names)]);
+    for (const id of ["2",null,1.5,-1]) {
+        assert.throws(()=>profileCost({...record,samples:samples.with(1,id)},names,12,new Map()));
+        assert.throws(()=>profileCost({...record,nodes:[...nodes,frame(id,"other")]},names,12,new Map()));
+    }
+});
+
+test("same function on other lines, in other files and in later profiles stays distinct",()=>{
+    const frames=[0,1,2,3].map((id)=>frame(id,"visit",[],id===3?"b.mjs":"a.js?token=ignore"));
+    frames[1].callFrame.lineNumber=8;
+    const record={nodes:frames,startTime:0,endTime:100,samples:[0,1,2,3,0],timeDeltas:[1,2,4,8,16]};
+    assert.deepEqual(profileCost(record,{}).self,[
+        {frame:"JS visit b.mjs:1",us:16},{frame:"JS visit a.js:1",us:10},{frame:"JS visit a.js:9",us:4}
+    ]);
+    const fresh=new Map();
+    profileCost(trace,{...names,jvm__1:"other/New.handler"},12,fresh);
+    assert.equal(fresh.get("other/New.handler"),3);
+    assert.equal(fresh.get("app/Tag.read"),2);
+});
+
+test("shuffled profile forests agree with walking every recorded stack independently",()=>{
+    let seed=1701;
+    const random=n=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>4)%n;
+    for(let trial=0;trial<35;trial++){
+        const count=50+random(150);
+        const code=i=>trial%2?i:i*100003;
+        const tree=[],parents=[],methods={};
+        for(let i=0;i<count;i++){
+            const node=frame(code(i),"jvm__"+random(12));
+            tree.push(node);
+            methods[node.callFrame.functionName]=random(5)?"m/"+random(5):null;
+            if (i && random(8)) {
+                const parent=parents[i]=random(i);
+                tree[parent].children.push(node.id);
+            }
+        }
+        const expected=new Map(),samples=[],timeDeltas=[];
+        for (let i=0;i<400;i++) {
+            const leaf=random(count);
+            samples.push(tree[leaf].id);
+            timeDeltas.push(random(4)?random(500):120001);
+            const seen=new Set();
+            for(let j=leaf;j!==undefined;j=parents[j]) {
+                const name=methods[tree[j].callFrame.functionName];
+                if(name)seen.add(name);
+            }
+            for(const name of seen)expected.set(name,(expected.get(name)||0)+1);
+        }
+        for(let j=tree.length-1;j>0;j--) {
+            const k=random(j+1);
+            [tree[j],tree[k]]=[tree[k],tree[j]];
+        }
+        const profile={nodes:tree,samples,timeDeltas,startTime:0,endTime:60_000_000};
+        const counts=new Map();
+        profileCost(profile,methods,12,counts);
+        assert.deepEqual(counts,expected);
+        assert.deepEqual(sampledMethods(profile,methods),expected);
+    }
+});

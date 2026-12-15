@@ -67,8 +67,9 @@ export function readRecording(prefix,info,read,{split=false,cost=false,error="Mi
             labels.set(id,name);
         }
         samples+=trace.samples.length;
-        for (const [method,hits] of sampledMethods(trace,names)) counts.set(method,(counts.get(method)||0)+hits);
-        if (split || cost && trace.timeDeltas) costs.push(profileCost(trace,names));
+        if (split || cost && trace.timeDeltas) costs.push(profileCost(trace,names,12,counts));
+        else for (const [method,hits] of sampledMethods(trace,names))
+            counts.set(method,(counts.get(method)||0)+hits);
     }
     if (samples!==info.samples || labels.size!==info.translatedMethods || !samples) invalid();
     const timing=split ? {betweenUs,parts:costs} : costs[0];

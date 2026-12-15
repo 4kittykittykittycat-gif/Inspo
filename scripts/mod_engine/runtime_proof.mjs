@@ -1,57 +1,101 @@
-// Count the samples in each subtree once. When a method calls itself
-// recursively, only its outermost occurrence owns the sample. A profile
-// can contain tens of thousands of samples from a single deep stack.
+// Count each translated method once per recorded stack, even when a
+// recursive call was sampled. Raw hits never depend on elapsed time.
+function method(frame,names) {
+    return /^jvm__\d+$/.test(frame.functionName) && names[frame.functionName];
+}
 export function sampledMethods(profile,names) {
-    // Proof always uses raw, unweighted samples from translated frames.
-    return aggregateProfile(profile,frame=>/^jvm__\d+$/.test(frame.functionName) && names[frame.functionName]);
+    return aggregateProfile(profile,frame=>method(frame,names));
 }
 
-export function aggregateProfile(profile,key,weights,self) {
-    const nodes = new Map(), parents = new Set(), counts = new Map();
-    for (const node of profile.nodes) {
-        if (nodes.has(node.id)) throw Error("Duplicate profile node");
-        nodes.set(node.id,{node,hits:0});
-        for (const child of node.children || []) {
-            if (parents.has(child)) throw Error("Ambiguous profile parent");
-            parents.add(child);
+// The Chrome profiler normally numbers nodes 1..n in arbitrary order.
+// Index those IDs directly. Sparse IDs use a map bounded by the number
+// of records, never the largest ID encountered in an input file.
+function indexOf(nodes) {
+    const dense=nodes.every(({id})=>Number.isSafeInteger(id) && id>=0 && id<=nodes.length);
+    const ids=dense ? new Uint32Array(nodes.length+1) : new Map();
+    for (let i=0;i<nodes.length;i++) {
+        const id=nodes[i].id;
+        if (dense) {
+            if (ids[id]) throw Error("Duplicate profile node");
+            ids[id]=i+1;
+        } else {
+            if (!Number.isSafeInteger(id) || id<0) throw Error("Invalid profile node");
+            if (ids.has(id)) throw Error("Duplicate profile node");
+            ids.set(id,i+1);
         }
     }
-    for (let i = 0; i < profile.samples.length; i++) {
-        const entry = nodes.get(profile.samples[i]);
-        if (!entry) throw Error("Broken sample stack");
-        entry.hits += weights ? weights[i] : 1;
+    return id=>{
+        const index=dense ? (Number.isSafeInteger(id) && ids[id]) : ids.get(id);
+        if (!index) throw Error("Broken sample stack");
+        return index;
+    };
+}
+
+export function aggregateProfile({nodes,samples},key,weights,self,proof) {
+    const size=nodes.length+1, index=indexOf(nodes);
+    const parents=new Uint32Array(size), hits=new Float64Array(size);
+    const counts=new Map(), active=new Set(), owners=new Array(size);
+    // When diagnostics were requested alongside method counts, share
+    // only the graph. Keep independent metrics and recursion guards.
+    const raw=proof && new Float64Array(size);
+    const methods=proof && new Array(size), stackMethods=proof && new Set();
+    for (let i=0;i<nodes.length;i++) {
+        const children=nodes[i].children;
+        if (children===undefined) continue;
+        if (!Array.isArray(children)) throw Error("Invalid profile children");
+        for (const id of children) {
+            const child=index(id);
+            if (parents[child]) throw Error("Ambiguous profile parent");
+            parents[child]=i+1;
+        }
     }
-    const stack = [], active = new Set();
-    for (const [id,entry] of nodes) if (!parents.has(id)) stack.push(entry);
-    let visited = 0;
-    while (stack.length) {
-        const entry = stack.pop();
-        if (entry.end) {
-            if (entry.parent) entry.parent.hits += entry.hits;
-            if (entry.owner) {
-                active.delete(entry.owner);
-                if (entry.hits) counts.set(entry.owner,(counts.get(entry.owner)||0)+entry.hits);
+    for (let i=0;i<samples.length;i++) {
+        const j=index(samples[i]);
+        hits[j]+=weights ? weights[i] : 1;
+        if (proof) raw[j]++;
+    }
+    // A positive index enters a node. A negative index exits it.
+    // Unique parentage guarantees at most one stack entry per node.
+    const stack=new Int32Array(size);
+    let top=0,visited=0;
+    for (let i=1;i<size;i++) if (!parents[i]) stack[top++]=i;
+    while (top) {
+        const j=stack[--top];
+        if (j<0) {
+            const i=-j, parent=parents[i], name=owners[i];
+            hits[parent]+=hits[i];
+            if (name) {
+                active.delete(name);
+                if (hits[i]) counts.set(name,(counts.get(name)||0)+hits[i]);
+            }
+            if (proof) {
+                raw[parent]+=raw[i];
+                const owner=methods[i];
+                if (owner) {
+                    stackMethods.delete(owner);
+                    if (raw[i]) proof.counts.set(owner,(proof.counts.get(owner)||0)+raw[i]);
+                }
             }
             continue;
         }
         visited++;
-        const {callFrame,children} = entry.node;
-        const name = key(callFrame);
-        if (self && name && entry.hits) self.set(name,(self.get(name)||0)+entry.hits);
+        const {callFrame,children}=nodes[j-1], name=key(callFrame);
+        if (self && name && hits[j]) self.set(name,(self.get(name)||0)+hits[j]);
         if (name && !active.has(name)) {
-            entry.owner = name;
+            owners[j]=name;
             active.add(name);
         }
-        entry.end = true;
-        stack.push(entry);
-        for (const id of children || []) {
-            const child = nodes.get(id);
-            if (!child) throw Error("Broken sample stack");
-            child.parent = entry;
-            stack.push(child);
+        if (proof) {
+            const owner=method(callFrame,proof.names);
+            if (owner && !stackMethods.has(owner)) {
+                methods[j]=owner;
+                stackMethods.add(owner);
+            }
         }
+        stack[top++]=-j;
+        if (children) for (const id of children) stack[top++]=index(id);
     }
-    if (visited!==nodes.size) throw Error("Broken sample stack");
+    if (visited!==nodes.length) throw Error("Broken sample stack");
     return counts;
 }
 
