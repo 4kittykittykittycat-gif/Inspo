@@ -1,0 +1,9 @@
+{
+  "inventory": true,
+  "fence": true,
+  "crawl": {
+    "binding": "key.crawl",
+    "assign": "J",
+    "pose": "CRAWLING"
+  }
+}

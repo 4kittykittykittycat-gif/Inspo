@@ -8,6 +8,7 @@ import {confirmAssignment} from "./key_options.mjs";
 import {physicalKey,readInputs,viewTransition} from "./key_trials.mjs";
 import {matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
 import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
+import {atStop,jumpPeak,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
 import {veinTrials,verifyVeinRow} from "./vein.mjs";
 import {plane,planeAgrees} from "./area_tools.mjs";
 
@@ -418,7 +419,48 @@ function auditVein(observe,spec,run) {
     return row;
 }
 
-const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein"];
+function auditMovement(observe,expected,run) {
+    const {row,need,image}=observe(1);
+    try {
+        const spec=motionPlan(expected);
+        if (!Array.isArray(run?.platform) || run.platform.length!==3 || !run.platform.every(Number.isSafeInteger)) {
+            need(false,"movement platform");
+            return row;
+        }
+        const stops=movementStops(spec);
+        need(Array.isArray(run.stops) && run.stops.length===stops.length,"movement stops");
+        need(same(run.blocks,obstacleChecks(run.platform,spec)),"obstacle checks");
+        for (const [i,[name,dz,low=false,inventory=false]] of stops.entries()) {
+            const stop=run.stops?.[i];
+            need(stop?.name===name && stop.server===true && stop.condition===stopCondition(run.platform,dz) &&
+                atStop(stop.player,run.platform,dz,low,inventory),name+" position");
+            if (["standing","low","tunnel","upright"].includes(name))
+                need(stop?.player?.pose===(low?spec.crawl.pose:"STANDING"),name+" pose");
+            image("motion-"+name);
+        }
+        if (spec.fence) {
+            need(run.jumps?.length===2,"control and fence");
+            for (const [i,cross] of [false,true].entries()) {
+                const jump=run.jumps?.[i];
+                need(jump?.cross===cross && Number.isFinite(jump.peak) &&
+                    jump.peak===jumpPeak(jump.path,run.platform,cross),"jump path "+i);
+            }
+        }
+        if (spec.crawl) {
+            const {binding,assign}=spec.crawl;
+            need(run.assignment?.selected?.selected===binding && run.assignment.path?.at(-1)?.point &&
+                confirmAssignment(run.before,run.after,binding,assign) &&
+                physicalKey(run.after,binding)===assign,"crawl controls");
+            image("binding-crawl-before");
+            image("binding-crawl-after");
+        }
+    } catch(error) {
+        need(false,"motion evidence "+error.message);
+    }
+    return row;
+}
+
+const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -438,7 +480,8 @@ export function inspectActions(report,shots) {
     const harvest=harvestEvidence(observe,check.harvest,actions?.harvest,check.waitTicking);
     const xpOrbs=check.xpOrbs || actions?.xpOrbs ? [auditOrbs(observe,actions?.xpOrbs)] : [];
     const vein=check.vein || actions?.vein ? [auditVein(observe,check.vein,actions?.vein)] : [];
-    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein},indexed=new Set();
+    const movement=check.movement || actions?.movement ? [auditMovement(observe,check.movement,actions?.movement)] : [];
+    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

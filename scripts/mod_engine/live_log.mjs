@@ -48,7 +48,7 @@ export function liveBrief(result) {
         if (Array.isArray(a?.[name])) counts[name]=a[name].length;
     }
     for (const [name,items] of Object.entries({animals:a?.entities?.animals,portalUses:a?.portal?.uses,
-        veinTrials:a?.vein?.trials,keyTrials:a?.keyTrials?.trials,treeTrials:a?.harvest?.tree?.trials}))
+        motionStops:a?.movement?.stops,veinTrials:a?.vein?.trials,keyTrials:a?.keyTrials?.trials,treeTrials:a?.harvest?.tree?.trials}))
         if (Array.isArray(items)) counts[name]=items.length;
     const failures=a?.failures,step=failures?.[0];
     let first=result.error || step?.error || result.errorSamples?.[0]?.[0];

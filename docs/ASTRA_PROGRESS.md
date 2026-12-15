@@ -1271,6 +1271,12 @@ The two doors opened and closed together. The angled fence, wall and glass conne
 
 [View 245](../scripts/mod_engine/reviews/view-local-245.json) passed four of five reviews. Two overlap joinery, so site 61 is now at **15 verified out of 18 reviewed**. In 276 seconds the game went from 70 degrees to 17.575 degrees and back with a physical Z hold. The in-game key menu changed only the brightness action from G to J. Measured gamma went from 0.5 to 15 and back to 0.5 as the shaded wall brightened and dimmed. Input, client tick, server event and configuration save methods were sampled. Konkrete loaded alongside Just Zoom, but the recordings did not isolate direct Konkrete activity. It remains partial.
 
+## December 15 — Orchard and movement controls
+
+[Orchard 245](../scripts/mod_engine/reviews/orchard-local-245.json) adds four unique targets after accounting for shared libraries. Site 61 has **19 verified and three partial** after 22 reviews. The eight-target orchard pack ran for 303 seconds. A standing cut took one log and one point of durability. A crouched cut took six of each and replanted the sapling. The selected field crop returned to age zero while the neighboring plants were preserved. The pickup HUD showed the relevant log, sapling, wheat and seed counts. Three audited actions had no gaps.
+
+The movement checks record the open inventory, normal and boosted jump trajectories and a low passage, with the server independently checking each stop. The 45 focused Node checks passed. These controls have no gameplay credit pending live execution. The metro diagnostic reached the custom dimension on site 59 and recorded concrete, terracotta and stone bricks. The views did not establish a complete city or the effect of its extension, so the successful driver exit has no verdict.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
