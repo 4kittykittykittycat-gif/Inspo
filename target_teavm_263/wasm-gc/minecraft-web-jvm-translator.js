@@ -6726,7 +6726,7 @@ const rName=rt.resolveMemberAliasInHierarchy(ref.owner||rClsName,ref.name,ref.de
 if(rCls.name===_JLI+"MethodHandle"&&(rName==="invoke"||rName==="invokeExact")){
 frame.idx++;
 try{
-directResult=rt._invokeMethodHandleObj(recv,args,pd.ret);
+directResult=rt._invokeMethodHandleObj(recv,args,pd.ret,ref.descriptor,rName==="invokeExact");
 handledDirect=true;
 }catch(e){
 if(e===BG_YIELD_SIGNAL){
@@ -7112,7 +7112,7 @@ let found=null;
 if(cls.name===_JLI+"MethodHandle"&&(rName==="invoke"||rName==="invokeExact")){
 const callRetDesc=ic.d?parseMethodDescriptor(ic.d).ret:null;
 const polyFn=function(){
-return rt._invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),callRetDesc);};
+return rt._invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),callRetDesc,ic.d,rName==="invokeExact");};
 found={owner:cls,fn:polyFn,isCompiled:false};
 }else{
 found=lookupVirtualTarget(rt,cls,ic.o,ic.n,ic.d,rName,ic.isIface,ic.caller,ic.k);}
@@ -14183,7 +14183,8 @@ const arr=_oa(_JL+"Class",ps.length);
 for(let i=0;i<ps.length;i++)arr[i]=rt._classForDescriptor(ps[i]);
 return arr;},
 "toString()Ljava/lang/String;"(){return this._descriptor||"()V";}}});
-function invokeMethodHandleObj(mhObj,passedArgs,callRetDesc){
+function invokeMethodHandleObj(mhObj,passedArgs,callRetDesc,desc,exact){
+if(desc&&rt._convertHandle)mhObj=rt._convertHandle(mhObj,desc,exact);
 const bound=mhObj._boundArgs||_EA;
 const all=bound.length>0?bound.concat(passedArgs):passedArgs;
 let res=null;
@@ -14228,6 +14229,9 @@ return Number.isInteger(res)&&res>=-2147483648&&res<=2147483647
 ?_CH.boxInt(res)
 :_CH.boxDouble(res);}}}
 return res;}
+function invokeAsObjects(mh,args){
+const all=args?Array.from(args):_EA;
+return invokeMethodHandleObj(mh,all,_LO,"("+_LO.repeat(all.length)+")"+_LO,false);}
 rt._invokeMethodHandleObj=invokeMethodHandleObj;
 _reg(_JLI+"MethodHandle",{
 methods:{
@@ -14245,10 +14249,10 @@ _reflectFieldGet:this._reflectFieldGet||null,
 _reflectFieldSet:this._reflectFieldSet||null,
 _boundArgs:prev};},
 "invokeWithArguments([Ljava/lang/Object;)Ljava/lang/Object;"(args){
-return invokeMethodHandleObj(this,args?Array.from(args):[],_LO);},
+return invokeAsObjects(this,args);},
 "invokeWithArguments(Ljava/util/List;)Ljava/lang/Object;"(list){
 const arr=list?_ii(list,_JU+"List","toArray","()[Ljava/lang/Object;",_EA):[];
-return invokeMethodHandleObj(this,arr?Array.from(arr):[],_LO);},
+return invokeAsObjects(this,arr);},
 "invoke"(){
 return invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),null);},
 "invokeExact"(){
@@ -14256,11 +14260,21 @@ return invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),null);},
 "asType(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;":_RETTHIS,
 "asFixedArity()Ljava/lang/invoke/MethodHandle;":_RETTHIS,
 "asSpreader(Ljava/lang/Class;I)Ljava/lang/invoke/MethodHandle;"(arrType,arrayLength){
-const self=this,cnt=arrayLength|0;
-if(cnt<0)throw _mEx(_IAE,"bad spread length: "+cnt);
+const cnt=arrayLength|0;
+if(cnt<0||cnt>255)throw _mEx(_IAE,"bad spread length: "+cnt);
+if(!arrType)throw _mEx(_NPE,"array type");
 const tn=arrType?classObjInternalName(arrType):"[Ljava/lang/Object;";
 if(!tn.startsWith("["))throw _mEx(_IAE,"not an array type: "+tn);
-return{__cls:_JLI+"MethodHandle",_jsFn:function(){
+let self=this,desc,ret=null;
+if(rt._handleDesc){
+const source=parseMethodDescriptor(rt._handleDesc(this));
+const start=source.params.length-cnt;
+if(start<0)throw _mEx(_IAE,"too many spread arguments");
+const prefix="("+source.params.slice(0,start).join("");
+ret=source.ret;
+desc=prefix+tn+")"+ret;
+self=rt._convertHandle(this,prefix+tn.slice(1).repeat(cnt)+")"+ret,false);}
+return{__cls:_JLI+"MethodHandle",_descriptor:desc,_jsFn:function(){
 const n=arguments.length;
 if(n===0)throw _mEx(_IAE,"missing spread array argument");
 const arr=arguments[n-1];
@@ -14269,7 +14283,7 @@ else if((arr.length|0)!==cnt)throw _mEx(_IAE,"array is not of length "+cnt);
 const flat=[];
 for(let i=0;i<n-1;i++)flat.push(arguments[i]);
 if(arr)for(let i=0;i<cnt;i++)flat.push(arr[i]);
-return invokeMethodHandleObj(self,flat,null);}};}}});
+return invokeMethodHandleObj(self,flat,ret);}};}}});
 const callSiteMethods={
 "<init>(Ljava/lang/invoke/MethodHandle;)V"(target){this._target=target;},
 "<init>(Ljava/lang/invoke/MethodType;)V"(mt){this._type=mt;this._target=null;},
@@ -52624,7 +52638,7 @@ if(bvcD!==undefined){const hit=bvcD.get(bvOwner);if(hit!==undefined)return this.
 const rName=declaredOwner?this.resolveMemberAliasInHierarchy(declaredOwner,name,desc):this.resolveMemberAliasInHierarchy(clsName,name,desc);
 if(cls.name===_JLI+"MethodHandle"&&(rName==="invoke"||rName==="invokeExact")){
 const callRetDesc=desc?parseMethodDescriptor(desc).ret:null;
-return this._invokeMethodHandleObj(obj,a,callRetDesc);}
+return this._invokeMethodHandleObj(obj,a,callRetDesc,desc,rName==="invokeExact");}
 const found=this._lookupMethodHierarchy(cls,rName,desc,true,null,declaredOwner||null,false)
 ||(rName!==name?this._lookupMethodHierarchy(cls,name,desc,true,null,declaredOwner||null,false):null);
 if(found){

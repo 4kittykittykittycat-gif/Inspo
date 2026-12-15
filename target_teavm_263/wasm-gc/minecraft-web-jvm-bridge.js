@@ -882,9 +882,11 @@ if(typeof v==="bigint"){ctx.longMode.useBigInt=true;}}}
 var FS_PREFIX="eagler.jvmfs.";
 var FS_DIRS_KEY="eagler.jvmfs.__dirs__";
 function normalizePath(p){
-var s=String(p==null?"":p).replace(/\\/g,"/").trim();
-if(!s){return "/";}
-var parts=s.split("/");
+// Already normalized resource paths make repeated trips through the file APIs.
+var s=String(p==null?"":p).trim();
+if(!s||s==="/")return "/";
+if(!/(?:\\|^\.|\/[/.]|\/$)/.test(s))return s[0]==="/"?s:"/"+s;
+var parts=s.replace(/\\/g,"/").split("/");
 var out=[];
 for(var i=0;i<parts.length;i++){
 var seg=parts[i];
@@ -4764,17 +4766,8 @@ return makeMethodTypeObj(inferMethodHandleDesc(this));},
 "bindTo(Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(value){
 return makeInsertArgsHandle(this,0,[value],true);},
 "asType(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(newType){
-return{
-__cls:_JL+"invoke/MethodHandle",
-_mh:this._mh||null,
-_jsFn:this._jsFn||null,
-_isSpecial:!!this._isSpecial,
-_reflectMethod:this._reflectMethod||null,
-_reflectCtor:this._reflectCtor||null,
-_reflectFieldGet:this._reflectFieldGet||null,
-_reflectFieldSet:this._reflectFieldSet||null,
-_boundArgs:this._boundArgs?this._boundArgs.slice():[],
-_methodType:newType||makeMethodTypeObj(inferMethodHandleDesc(this))};},
+if(!newType)throw rt.makeException(_JL+"NullPointerException");
+return convertHandleType(this,newType._descriptor,false);},
 "toString()Ljava/lang/String;"(){
 return "MethodHandle"+inferMethodHandleDesc(this);}}});
 function checkLookupMethodExists(refc,name,desc,isCtor,wantStatic){
@@ -4830,6 +4823,43 @@ return parseInvokeDesc(inferMethodHandleDesc(target));}
 function adaptedHandle(params,ret,fn){
 return{__cls:_JL+"invoke/MethodHandle",_descriptor:"("+params.join("")+")"+ret,_boundArgs:[],_jsFn:fn};}
 var wideningTypes={Boolean:"Z",Byte:"BSIJFD",Short:"SIJFD",Character:"CIJFD",Integer:"IJFD",Long:"JFD",Float:"FD",Double:"D"};
+// A typed combinator calls its target with the target's own signature.
+// Retagging the outer handle would lose the primitive kind (notably Z,
+// which the VM stores as 0/1) before the next filter gets its Object.
+function handleConversion(from,to){
+if(from===to||to==="V"||from==="V")return true;
+var f=from.length===1,t=to.length===1;
+if(!f&&!t)return true;
+var ref=f?to:from;
+var name=ref[0]==="L"?ref.slice(1,-1):ref;
+for(var key in wideningTypes){
+var types=wideningTypes[key];
+if(f&&types[0]!==from||t&&!types.includes(to))continue;
+if(f&&t||rt._isAssignableFrom(_JL+key,name))return true;}
+return false;}
+function handleValue(value,from,to){
+if(to==="V")return undefined;
+if(from==="V")return to.length>1?null:to==="J"?0n:0;
+if(from===to)return value;
+if(from.length===1)return rt._adaptValue(value,from,to);
+if(to.length!==1&&rt._isAssignableFrom(from[0]==="L"?from.slice(1,-1):from,to[0]==="L"?to.slice(1,-1):to))return value;
+return boundValue(to,value);}
+rt._handleDesc=inferMethodHandleDesc;
+rt._convertHandle=convertHandleType;
+function convertHandleType(target,next,exact){
+if(!target)throw rt.makeException(_JL+"NullPointerException");
+var desc=inferMethodHandleDesc(target);
+if(desc===next)return target;
+if(exact)throw rt.makeException(_JL+"invoke/WrongMethodTypeException","Expected "+desc+" got "+next);
+if(target._lastAdapter&&target._lastAdapter._descriptor===next)return target._lastAdapter;
+var a=parseInvokeDesc(desc),b=parseInvokeDesc(next),n=a.params.length;
+if(n!==b.params.length||!handleConversion(a.ret,b.ret)||
+!a.params.every(function(d,i){return handleConversion(b.params[i],d);}))
+throw rt.makeException(_JL+"invoke/WrongMethodTypeException","Cannot convert "+desc+" to "+next);
+return target._lastAdapter=adaptedHandle(b.params,b.ret,function(){
+var args=new Array(n);
+for(var i=0;i<n;i++)args[i]=handleValue(arguments[i],b.params[i],a.params[i]);
+return handleValue(invokeMhObj(target,args,a.ret),a.ret,b.ret);});}
 function boundValue(type,value){
 if(type.length===1){
 if(value==null)throw rt.makeException(_JL+"NullPointerException");
@@ -4903,7 +4933,7 @@ _methodType:makeMethodTypeObj("(Ljava/lang/invoke/MethodHandle;"+p.params.join("
 _boundArgs:[],
 _jsFn(targetMh){
 var rest=Array.prototype.slice.call(arguments,1);
-return invokeMhObj(targetMh,rest,p.ret);}};},
+return invokeMhObj(convertHandleType(targetMh,mt._descriptor,false),rest,p.ret);}};},
 "exactInvoker(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(mt){
 var p=parseInvokeDesc(mt&&mt._descriptor);
 return{
@@ -4912,7 +4942,7 @@ _methodType:makeMethodTypeObj("(Ljava/lang/invoke/MethodHandle;"+p.params.join("
 _boundArgs:[],
 _jsFn(targetMh){
 var rest=Array.prototype.slice.call(arguments,1);
-return invokeMhObj(targetMh,rest,p.ret);}};},
+return invokeMhObj(convertHandleType(targetMh,mt._descriptor,true),rest,p.ret);}};},
 "dropArguments(Ljava/lang/invoke/MethodHandle;I[Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;"(target,pos,valueTypes){
 return makeDropArgsHandle(target,pos,unwrapArray(valueTypes));},
 "dropArguments(Ljava/lang/invoke/MethodHandle;ILjava/util/List;)Ljava/lang/invoke/MethodHandle;"(target,pos,valueList){

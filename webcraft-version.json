@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.28",
+  "version": "26.3.3-beta.29",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-15",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.29",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed some mod scripts treating false as true.",
+        "Fixed missing or incorrect values in mod callbacks that convert between Java types.",
+        "Sped up resource lookups for mods with large collections of files."
+      ]
+    },
     {
       "version": "26.3.3-beta.28",
       "date": "2026-12-15",

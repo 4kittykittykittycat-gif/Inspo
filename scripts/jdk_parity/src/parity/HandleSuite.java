@@ -25,6 +25,14 @@ public final class HandleSuite {
 
     private static String observed;
 
+    public static boolean nonempty(String s) {
+        return !s.isEmpty();
+    }
+
+    public static String reportType(Object x) {
+        return x.getClass().getName() + "=" + x;
+    }
+
     public static String bracket(String text) {
         return "[" + text + "]";
     }
@@ -68,6 +76,129 @@ public final class HandleSuite {
     }
 
     public static void run(Consumer<String> out) {
+        // A method handle may pass through several combinators before the
+        // result reaches a consumer of Object. Preserve its Java wrapper.
+        check(out, "asSelf", () -> {
+            MethodHandle mh = addition();
+            return mh == mh.asType(mh.type());
+        });
+        for (Class<?> p : List.of(boolean.class, byte.class, char.class, short.class, int.class,
+                long.class, float.class, double.class)) {
+            check(out, "asBox." + p.getName(), () -> {
+                MethodHandle mh = MethodHandles.identity(p).asType(MethodType.methodType(Object.class, p));
+                Object result;
+                if (p == boolean.class) result = (Object) mh.invokeExact(false);
+                else if (p == byte.class) result = (Object) mh.invokeExact((byte) -7);
+                else if (p == char.class) result = (Object) mh.invokeExact('Q');
+                else if (p == short.class) result = (Object) mh.invokeExact((short) -400);
+                else if (p == int.class) result = (Object) mh.invokeExact(5);
+                else if (p == long.class) result = (Object) mh.invokeExact(17L);
+                else if (p == float.class) result = (Object) mh.invokeExact(11f);
+                else result = (Object) mh.invokeExact(12d);
+                return result.getClass().getName() + "/" + result;
+            });
+        }
+        check(out, "invokeBoolean", () -> {
+            MethodHandle mh = MethodHandles.identity(boolean.class);
+            return reportType((Object) mh.invoke(false));
+        });
+        check(out, "invokeWithArgs", () -> {
+            MethodHandle mh = MethodHandles.identity(boolean.class);
+            MethodHandle adapter = MethodHandles.dropArguments(mh, 0, String.class).bindTo("x");
+            return reportType(adapter.invokeWithArguments(false));
+        });
+        check(out, "invokeWithList", () -> {
+            MethodHandle mh = MethodHandles.insertArguments(MethodHandles.identity(short.class), 0, (short) 4);
+            return reportType(mh.invokeWithArguments(List.of()));
+        });
+        check(out, "invokeNumber", () -> {
+            MethodHandle mh = MethodHandles.identity(double.class);
+            return reportType((Number) mh.invoke(1.0));
+        });
+        check(out, "invokeChar", () -> {
+            MethodHandle mh = MethodHandles.identity(char.class);
+            return reportType((Object) mh.invoke('k'));
+        });
+        check(out, "invokeVoid", () -> {
+            MethodHandle mh = find("observe", void.class, String.class);
+            return (Object) mh.invoke("ignored");
+        });
+        check(out, "invokeWiden", () -> {
+            MethodHandle mh = MethodHandles.identity(double.class);
+            return reportType((Object) mh.invoke(65));
+        });
+        check(out, "invokeWrongReturn", () -> (Object) MethodHandles.identity(int.class).invokeExact(3));
+        check(out, "invokeWrongArgument", () -> (String) bracketHandle().invokeExact((Object) "x"));
+        check(out, "invokeWrongCast", () -> (String) bracketHandle().invoke((Object) Integer.valueOf(1)));
+        check(out, "invokeWrongType", () -> (String) MethodHandles.identity(long.class).invoke(3L));
+        check(out, "invokeWrongWrapper", () -> addition().invokeWithArguments("3", 4));
+        check(out, "invokeArity", () -> addition().invokeWithArguments());
+        check(out, "invokePrimitiveAsObject", () -> (String) find("reportType", String.class, Object.class).invoke(false));
+        check(out, "invokeWithNested", () -> {
+            MethodHandle target = MethodHandles.dropArguments(MethodHandles.identity(boolean.class), 0, String.class);
+            return reportType(target.asSpreader(Object[].class, 2).invokeWithArguments((Object) new Object[]{"x", false}));
+        });
+        check(out, "invokeSpread", () -> {
+            MethodHandle mh = addition().asSpreader(Object[].class, 2);
+            return describe(mh) + "=" + (long) mh.invokeExact(new Object[]{2, 3L});
+        });
+        check(out, "invokeSpreadType", () -> describe(addition().asSpreader(String[].class, 1)));
+        check(out, "invokeExactInvoker", () -> {
+            MethodType type = MethodType.methodType(String.class, Object.class);
+            return (String) MethodHandles.exactInvoker(type).invokeExact(bracketHandle(), (Object) "x");
+        });
+        check(out, "invokeFlexibleInvoker", () -> {
+            MethodType type = MethodType.methodType(String.class, Object.class);
+            return (String) MethodHandles.invoker(type).invokeExact(bracketHandle(), (Object) "x");
+        });
+        check(out, "asFilter", () -> {
+            MethodHandle status = find("nonempty", boolean.class, String.class);
+            MethodHandle bound = MethodHandles.dropArguments(status, 0, String.class).bindTo("ignored");
+            MethodHandle boxed = bound.asType(MethodType.methodType(Object.class, String.class));
+            MethodHandle check = MethodHandles.filterReturnValue(boxed, find("reportType", String.class, Object.class));
+            return (String) check.invokeExact("") + "/" + (String) check.invokeExact("hello");
+        });
+        check(out, "asArguments", () -> {
+            MethodHandle mh = find("reportType", String.class, Object.class)
+                    .asType(MethodType.methodType(Object.class, boolean.class));
+            return (Object) mh.invokeExact(false);
+        });
+        check(out, "asVoid", () -> {
+            MethodHandle empty = find("observe", void.class, String.class);
+            int i = (int) empty.asType(MethodType.methodType(int.class, String.class)).invokeExact("int");
+            Object n = (Object) empty.asType(MethodType.methodType(Object.class, String.class)).invokeExact("ref");
+            return i + "/" + n + "/" + observed;
+        });
+        check(out, "asDiscard", () -> {
+            MethodHandle mh = bracketHandle().asType(MethodType.methodType(void.class, String.class));
+            mh.invokeExact("discard");
+            return describe(mh);
+        });
+        check(out, "asWide", () -> {
+            MethodHandle mh = addition().asType(MethodType.methodType(double.class, short.class, Number.class));
+            return (double) mh.invokeExact((short) 2, (Number) Integer.valueOf(7));
+        });
+        check(out, "asWrongArgument", () -> {
+            MethodHandle mh = bracketHandle().asType(MethodType.methodType(String.class, Object.class));
+            return (String) mh.invokeExact((Object) Integer.valueOf(5));
+        });
+        check(out, "asWrongReturn", () -> {
+            MethodHandle mh = bracketHandle().asType(MethodType.methodType(Long.class, String.class));
+            return (Long) mh.invokeExact("hello");
+        });
+        check(out, "asWrongWrapper", () -> {
+            MethodHandle mh = MethodHandles.identity(long.class).asType(MethodType.methodType(long.class, Object.class));
+            return (long) mh.invokeExact((Object) Double.valueOf(3.5));
+        });
+        check(out, "asNullUnbox", () -> {
+            MethodHandle mh = MethodHandles.identity(long.class).asType(MethodType.methodType(long.class, Long.class));
+            return (long) mh.invokeExact((Long) null);
+        });
+        check(out, "asNull", () -> describe(joiner().asType(null)));
+        check(out, "asArity", () -> describe(joiner().asType(MethodType.methodType(String.class, String.class))));
+        check(out, "asNarrow", () -> describe(addition().asType(MethodType.methodType(int.class, int.class, long.class))));
+        check(out, "asBadUnbox", () -> describe(bracketHandle().asType(MethodType.methodType(int.class, String.class))));
+        check(out, "asBadBox", () -> describe(addition().asType(MethodType.methodType(String.class, int.class, long.class))));
         check(out, "list", () -> {
             MethodHandle mh = MethodHandles.dropArguments(joiner(), 1, List.of(long.class, int[].class));
             return describe(mh) + " " + (String) mh.invokeExact("left", 91L, new int[0], "right");
