@@ -1476,6 +1476,14 @@ Local-269 View verified four targets. Z narrowed the measured view from 70 degre
 
 In local-269 Tools the first two mode changes reached both client and server. The third client change timed out. The item uses tick polling with a separate long-hold action. The driver now releases the key after observing a client tick instead of using a fixed 75 ms. The client stack and server must still independently confirm every mode before the next press. A timeout or mismatch stops the trial without retrying the key. The failed run receives no credit.
 
+## December 15 — Movement on beta 27 and the first beta 28 computer run
+
+The beta 27 movement pack `local-270-movement` recorded all 12 server stops. Inventory movement advanced 5.2 blocks. The flat jump peaked at 1.252 blocks over the floor. Forward alone stopped at the fence and the 1.538-block jump cleared it. Rebinding crawl to J allowed entry under the low ceiling, then the player stood upright beyond it. Both jumps used the full tick trace. Four targets passed and Cloth Config stayed partial. Beta 27 now has 33 unique passes across 39 reviewed targets.
+
+For scope estimates only, the 203,896 locked classes include private interface calls in 17 target archives, private overloads of `equals` called from four, and three direct calls to Guava `TypeToken.resolveType` in one archive. The lock also includes direct calls to `Thread.start` in 85 target archives. Static references establish retest priorities only.
+
+The first beta 28 `local-271-computer` run generated the file handle wrappers without the previous nil `readAll` error. The worker then hit the mod's own "Too long without yielding" timeout 18.5 seconds after starting. No credit for boot, program execution or the pack. Keep the real timeout in place when measuring translated thread throughput.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
