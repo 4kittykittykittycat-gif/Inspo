@@ -72,6 +72,8 @@ The scan verifies every top-level JAR against the lock with SHA-256. It parses a
 * Divide `compiled` by `bodies` for method coverage. The byte totals measure input bytecode. Abstract and native declarations have no Java bodies. A resource-only archive contributes zero to both sides. `graphErrors` counts targets with at least one scan error anywhere in their dependency graph.
 * Cache entries under `build/translation-cache` depend on the archive, translator, scan script and Node version. Repeated runs verify the JAR and cache digests. Use a new `--cache` directory for a fresh comparison.
 
+For a cold scan on a machine with spare cores, add `--jobs 2` (default 1). The parent verifies every locked input, shares nested archive work by SHA-256 and writes complete records. Each worker has its own compiler. Reports preserve archive order and the first failures in ZIP order regardless of worker count. For a cold versus warm comparison use the same cache directory, write different `--out` files and compare them with `cmp`. The command uses no compiler workers when all records are cached. Leave CPU headroom for any simultaneous browser runs.
+
 This measures bytecode compilation only. It does not apply Mixins, link references, check native bindings, initialize classes, execute methods or contribute to the gameplay verdicts.
 
 ### Compare translated position traversal with Java

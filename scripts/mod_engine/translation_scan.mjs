@@ -7,6 +7,7 @@ import {join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
 import vm from "node:vm";
+import {isMainThread,Worker,parentPort,workerData} from "node:worker_threads";
 
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 const fields=["classes","parsed","bodies","compiled","bytes","emittedBytes","abstract","native","noCode","errors"];
@@ -64,7 +65,9 @@ export function inspectClass(api,bytes,file) {
     return {counts,failures};
 }
 
-export function scanJar(api,bytes,readNested) {
+// Compile just this archive. Keep a marker for each nested entry so that
+// the first 16 failures still follow ZIP order when child results arrive.
+function scanLocal(api,bytes) {
     const counts=zero(),failures=[],nested=[];
     const dir=api.classDirectory(bytes);
     for (const [file,entry] of dir.entries) {
@@ -73,15 +76,67 @@ export function scanJar(api,bytes,readNested) {
             add(counts,result.counts);
             for (const row of result.failures) if (failures.length<16) failures.push(row);
         } else if (file.startsWith("META-INF/jars/") && file.endsWith(".jar")) {
-            const child=readNested(api.extractZipEntry(dir,entry));
-            nested.push({file,sha256:child.sha256});
-            for (const row of child.failures) if (failures.length<16) failures.push({...row,file:file+"!/"+row.file});
+            nested.push({file,before:failures.length,bytes:api.extractZipEntry(dir,entry)});
         }
     }
     // The compiler keeps names for active stack traces. No emitted function
     // lives past this pass, so those records can be released between JARs.
     api.compiledFnMeta.clear();
     return {counts,failures,nested};
+}
+
+function combine(local,children) {
+    const failures=[];
+    let offset=0;
+    function takeDirect(end) {
+        while (offset<end && failures.length<16) failures.push(local.failures[offset++]);
+    }
+    const nested=local.nested.map(({file,before},i)=>{
+        takeDirect(before);
+        for (const row of children[i].failures) {
+            if (failures.length===16) break;
+            failures.push({...row,file:file+"!/"+row.file});
+        }
+        return {file,sha256:children[i].sha256};
+    });
+    takeDirect(local.failures.length);
+    return {counts:local.counts,failures,nested};
+}
+
+export function scanJar(api,bytes,readNested) {
+    const local=scanLocal(api,bytes);
+    return combine(local,local.nested.map(child=>readNested(child.bytes)));
+}
+
+// One request at a time per worker. Only the parent follows nested archives,
+// checks hashes, shares in-flight results, and publishes cache records.
+function compiler(source) {
+    const worker=new Worker(new URL(import.meta.url),{
+        workerData:{source},resourceLimits:{stackSizeMb:8}
+    });
+    let pending,failed;
+    worker.on("message",result=>{
+        pending.resolve(result);
+        pending=null;
+    });
+    worker.on("error",fail);
+    worker.on("exit",code=>fail(Error("Compiler worker exited with code "+code)));
+    function fail(error) {
+        failed??=error;
+        pending?.reject(failed);
+        pending=null;
+    }
+    return {
+        scan(bytes) {
+            if (failed) throw failed;
+            if (pending) throw Error("Compiler already busy");
+            return new Promise((resolve,reject)=>{
+                pending={resolve,reject};
+                worker.postMessage(bytes);
+            });
+        },
+        close:()=>worker.terminate()
+    };
 }
 
 export function summary(records) {
@@ -94,11 +149,21 @@ export function summary(records) {
 }
 
 if (process.argv[1]===fileURLToPath(import.meta.url)) {
-    const {values:{translator,cache,out,root}}=parseArgs({options:{
+    if (!isMainThread) {
+        const api=emitter(workerData.source);
+        parentPort.on("message",bytes=>parentPort.postMessage(scanLocal(api,bytes)));
+    } else await main();
+}
+
+async function main() {
+    const {values:{translator,cache,out,root,jobs:count}}=parseArgs({options:{
+        jobs:{type:"string",default:"1"},
         translator:{type:"string",default:"target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js"},
         root:{type:"string",default:"build/mod-corpus/jars"},
         cache:{type:"string",default:"build/translation-cache"},
         out:{type:"string",default:"build/translation-report.json"}}});
+    const jobs=Number(count);
+    if (!Number.isSafeInteger(jobs) || jobs<1 || jobs>32) throw Error("--jobs must be an integer from 1 to 32");
     const raw=readFileSync(new URL("corpus-26.3.lock.json",import.meta.url)),lock=JSON.parse(raw);
     const source=readFileSync(translator,"utf8");
     const version={translator:hash(source),tool:hash(readFileSync(fileURLToPath(import.meta.url))),node:process.version};
@@ -110,42 +175,67 @@ if (process.argv[1]===fileURLToPath(import.meta.url)) {
         renameSync(temp,path);
     };
     const loaded=new Map();
-    let api,compiled=0,hits=0;
-    function visit(bytes,expected,depth=0) {
+    let compiled=0,hits=0,next=0,cancelled=false;
+    async function inspect(bytes,sha256,depth,scan) {
+        const file=join(folder,sha256+".json");
+        if (existsSync(file)) {
+            const {digest,...record}=JSON.parse(readFileSync(file));
+            if (digest!==hash(JSON.stringify(record)) || record.sha256!==sha256) throw Error("Invalid cache "+file);
+            hits++;
+            return record;
+        }
+        const local=await scan(bytes);
+        const total={...local.counts},children=[];
+        for (const child of local.nested) {
+            const record=await visit(child.bytes,undefined,depth+1,scan);
+            children.push(record);
+            add(total,record.total);
+        }
+        const record={sha256,...combine(local,children),total};
+        publish(file,{...record,digest:hash(JSON.stringify(record))});
+        compiled++;
+        return record;
+    }
+    function visit(bytes,expected,depth,scan) {
         const sha256=hash(bytes);
         if (expected!==undefined && expected!==sha256) throw Error("Locked JAR digest mismatch "+expected);
         if (depth>30) throw Error("Invalid nested archive depth");
-        if (loaded.has(sha256)) return loaded.get(sha256);
-        const file=join(folder,sha256+".json");
-        let record;
-        if (existsSync(file)) {
-            const contents=JSON.parse(readFileSync(file));
-            const {digest,...value}=contents;
-            if (digest!==hash(JSON.stringify(value)) || value.sha256!==sha256) throw Error("Invalid cache "+file);
-            record=value;
-            hits++;
-        } else {
-            api??=emitter(source);
-            const scanned=scanJar(api,bytes,child=>visit(child,undefined,depth+1));
-            const total={...scanned.counts};
-            for (const entry of scanned.nested) add(total,loaded.get(entry.sha256).total);
-            record={sha256,...scanned,total};
-            publish(file,{...record,digest:hash(JSON.stringify(record))});
-            compiled++;
-        }
-        loaded.set(sha256,record);
-        return record;
+        if (!loaded.has(sha256)) loaded.set(sha256,inspect(bytes,sha256,depth,scan));
+        return loaded.get(sha256);
     }
     const files=Object.entries(lock.files).sort((a,b)=>a[0].localeCompare(b[0]));
-    const archives={},rows=[],warnings=[];
+    const archives={},rows=[],warnings=[],completed=new Map();
     const start=Date.now();
+    async function lane() {
+        let api,worker;
+        // Warm-cache runs need neither an emitter nor a worker.
+        function scan(bytes) {
+            if (jobs===1) return scanLocal(api??=emitter(source),bytes);
+            worker??=compiler(source);
+            return worker.scan(bytes);
+        }
+        try {
+            while (!cancelled && next<files.length) {
+                const [id,f]=files[next++];
+                const bytes=readFileSync(join(root,f.sha1+".jar"));
+                const item=await visit(bytes,f.sha256,0,scan);
+                completed.set(id,item);
+                rows.push(item.total);
+                if (rows.length%25===0 || rows.length===1) console.log(JSON.stringify({
+                    done:rows.length,total:files.length,elapsedMs:Date.now()-start,compiled,hits,...summary(rows)}));
+            }
+        } catch (error) {
+            cancelled=true;
+            throw error;
+        } finally {
+            await worker?.close();
+        }
+    }
+    await Promise.all(Array.from({length:Math.min(jobs,files.length)},lane));
+    // Report order never depends on worker completion or cache hits.
     for (const [id,f] of files) {
-        const bytes=readFileSync(join(root,f.sha1+".jar"));
-        const item=archives[id]=visit(bytes,f.sha256);
-        rows.push(item.total);
+        const item=archives[id]=completed.get(id);
         if (item.total.errors) warnings.push({slug:f.slug,errors:item.total.errors,first:item.failures[0]});
-        if (rows.length%25===0 || rows.length===1) console.log(JSON.stringify({
-            done:rows.length,total:files.length,elapsedMs:Date.now()-start,compiled,hits,...summary(rows)}));
     }
     const targets=Object.values(lock.targets).map(t=>{
         const direct=t.versions.filter(v=>lock.files[v].slug===t.slug);

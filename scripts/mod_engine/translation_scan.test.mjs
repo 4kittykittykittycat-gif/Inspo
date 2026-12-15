@@ -7,17 +7,21 @@ import {tmpdir} from "node:os";
 import test from "node:test";
 import {emitter,inspectClass,scanJar,summary} from "./translation_scan.mjs";
 
+function classBytes() {
+    return Buffer.from([
+        "cafebabe000000450008","01000141","070001","010010"+Buffer.from("java/lang/Object").toString("hex"),
+        "070003","010006616e73776572","010003282949","010004436f6465",
+        "002100020004000000000001","0009000500060001","00070000000f0001000000000003102aac00000000","0000"
+    ].join(""),"hex");
+}
+
 test("the staged emitter produces a compiled method from Java 25 bytecode without invoking it",()=>{
     const source=readFileSync(new URL("../../target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js",
         import.meta.url),"utf8");
     const api=emitter(source);
     // public class A { public static int answer() { return 42; } }
     // A minimal class file with no constructor and one Code attribute.
-    const bytes=Buffer.from([
-        "cafebabe000000450008","01000141","070001","010010"+Buffer.from("java/lang/Object").toString("hex"),
-        "070003","010006616e73776572","010003282949","010004436f6465",
-        "002100020004000000000001","0009000500060001","00070000000f0001000000000003102aac00000000","0000"
-    ].join(""),"hex");
+    const bytes=classBytes();
     const {counts,failures}=inspectClass(api,bytes,"A.class");
     assert.deepEqual(failures,[]);
     assert.equal(counts.parsed,1);
@@ -117,4 +121,64 @@ sys.stdout.buffer.write(out.getvalue())`]);
     assert.match(damaged.stderr,/Invalid cache/);
     writeFileSync(join(cwd,"translator.js"),"\n",{flag:"a"});
     assert.notDeepEqual(success(0),cold);
+});
+
+test("parallel scans share nested work, preserve failure order and propagate worker errors",t=>{
+    const cwd=mkdtempSync(join(tmpdir(),"webcraft-census-"));
+    t.after(()=>rmSync(cwd,{force:true,recursive:true}));
+    copyFileSync(new URL("translation_scan.mjs",import.meta.url),join(cwd,"run.mjs"));
+    copyFileSync(new URL("../../target_teavm_263/wasm-gc/minecraft-web-jvm-translator.js",import.meta.url),
+        join(cwd,"translator.js"));
+    execFileSync("python3",["-I","-c",`
+import io, zipfile
+def make(entries):
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
+        for name,data in entries: z.writestr(name,data)
+    return out.getvalue()
+a=bytes.fromhex("${classBytes().toString("hex")}")
+child=make([("A.class",a),("bad.class",b"!")])
+for name in ["b","a"]:
+    entries=[("first.class",b"!"),("META-INF/jars/one.jar",child),
+             (name+".class",a),("second.class",b"!"),("META-INF/jars/two.jar",child)]
+    with open(name+".zip","wb") as f: f.write(make(entries+[(str(i)+".class",b"!") for i in range(20)]))
+`],{cwd});
+    const files={},targets={};
+    for (const slug of ["b","a"]) {
+        const bytes=readFileSync(join(cwd,slug+".zip"));
+        const hash=name=>createHash(name).update(bytes).digest("hex");
+        const f=files[slug]={slug,sha1:hash("sha1"),sha256:hash("sha256")};
+        writeFileSync(join(cwd,f.sha1+".jar"),bytes);
+        targets[slug]={slug,versions:[slug]};
+    }
+    writeFileSync(join(cwd,"corpus-26.3.lock.json"),JSON.stringify({targets,files}));
+    const run=(jobs,cache)=>spawnSync(process.execPath,["--stack-size=4000","run.mjs","--jobs",String(jobs),
+        "--root",".","--cache",cache,"--out","report.json","--translator","translator.js"],
+        {cwd,encoding:"utf8",timeout:30000});
+    const check=(jobs,cache,compiled,hits)=>{
+        const r=run(jobs,cache);
+        assert.equal(r.status,1,r.stderr||r.error);
+        assert.equal(r.stderr,"");
+        const stats=JSON.parse(r.stdout.trim().split("\n").at(-1));
+        assert.equal(stats.compiled,compiled);
+        assert.equal(stats.hits,hits);
+        return readFileSync(join(cwd,"report.json"),"utf8");
+    };
+    const single=check(1,"serial",3,0);
+    assert.equal(check(2,"parallel",3,0),single);
+    assert.equal(check(2,"parallel",0,2),single);
+    const {archives,warnings,all,graphErrors}=JSON.parse(single);
+    assert.deepEqual(warnings.map(w=>w.slug),["a","b"]);
+    assert.equal(all.compiled,6);
+    assert.equal(all.errors,48);
+    assert.equal(graphErrors,2);
+    assert.equal(archives.a.failures.length,16);
+    assert.deepEqual(archives.a.failures.slice(0,5).map(r=>r.file),
+        ["first.class","META-INF/jars/one.jar!/bad.class","second.class","META-INF/jars/two.jar!/bad.class","0.class"]);
+    assert.match(run(0,"serial").stderr,/--jobs/);
+    assert.match(run(1.5,"serial").stderr,/--jobs/);
+    writeFileSync(join(cwd,"translator.js"),"bad worker input");
+    const broken=run(2,"parallel");
+    assert.equal(broken.status,1);
+    assert.match(broken.stderr,/unminified staged translator/);
 });
