@@ -305,7 +305,8 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     stations:stations.length ? stations : undefined,market,landscape,sharedSave,
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
-    entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
+    entities:entities.length ? entities : undefined,cameraArrivals:entities.length?true:undefined,
+    route,waitTicking:waitTicking || undefined,
     scenario:scenario?.sha256,starter:scenario?.starter,templates:templates?.check,placedTemplate:placedTemplate || undefined};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
@@ -411,15 +412,17 @@ try {
 		await ev("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))",45000);
 	});
 	const readFrame = readCanvas && (() => ev("("+canvasFrame+")()"));
-	const shot = async name => {
-		const r = await displayedFrame(readFrame,capture,screenshot,()=>{
+	const saveFrame = async (name,read) => {
+		const r = await displayedFrame(read,capture,screenshot,()=>{
 			(result.canvasTimeouts??=[]).push(name);
 			append(`${((Date.now()-t0)/1000).toFixed(1)} [driver] Canvas timed out for ${name}, waiting for new compositor frames`);
 		});
 		if (r.canvas) (result.canvasCaptures??=[]).push(name);
 		writeFileSync(join(outDir,`${runName}-${name}.jpg`),Buffer.from(r.data,"base64"));
-		return r.data;
+		return r;
 	};
+	const shot = async name => (await saveFrame(name,readFrame)).data;
+	const canvasShot=readCanvas ? saveFrame : undefined;
 	captureFailure = () => shot("failure");
 	const captureEvents = async session => {
 		const expression = "("+eventEvidence+")(globalThis.__minecraftEngineSite.engine.runtime)";
@@ -724,7 +727,7 @@ try {
 				await waitLog(/ screen=TitleScreen overlay=- /,timeout,"reloaded title screen",mark);
 				await waitLog(/worker READY/,timeout,"reloaded worker",mark);
 			};
-			const driver = {ev,chat,ask,query,sendCommands,waitReply:replies.waitReply,count,key,chord,click,move,typeText,shot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
+			const driver = {ev,chat,ask,query,sendCommands,waitReply:replies.waitReply,count,key,chord,click,move,typeText,shot,canvasShot,waitEv,sleep,press,reloadProfile,screen:SCREEN,log,waitLog,phase,
 				inWorld,worldMs:worldTimeout,scroll,wheel:wheel ? scroll : null,workbenchConversion};
 			const checks={
 				scenario:scenario && (()=>runScenario(driver,scenario,steps.scenario={})),

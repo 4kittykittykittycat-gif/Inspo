@@ -1568,6 +1568,14 @@ The unchanged beta 28 site reached 69 distinct verified targets among 77 reviewe
 
 The new workshop case checks the vanilla grindstone preview before the book changes the recipe, all cursor and slot transitions, the exact XP charge and both saved items. Its optional inventory test follows one stack through a right-click deposit, reload and withdrawal. The observer reads the actual container component. Tests reject stale cargo, duplication, lost tool damage, wrong level costs, missing images and incomplete server replies. These cases need live evidence before credit. No game code changed.
 
+## Browser observation cost and accuracy
+
+On beta 28, `local-273-terrain` reached the ocean village and produced two clear overview frames. The second took 120,383 ms from the start, beyond the 120,000 ms budget. The visit failed. After two flagged images the observer had inspected the edge and returned to the original pose. That turn cannot earn credit. This run stays failed.
+
+A subsequent change measures each captured canvas JPEG in the same inspector request and charges slow frames against the retry delay. Compositor fallbacks still require fresh measurements of the saved frame. The deadline and two consecutive clear frames after a gap are unchanged. In Chromium, alternating the two paths on 15 terrain images produced identical JPEGs and tile and pixel measurements. Measurement and capture requests fell from 30 to 15 and outbound serialized request bytes from 4,636,021 to 80,204. Elapsed time was 8.62 vs 8.23 seconds in this replay. The byte reduction does not predict full pack speed.
+
+`local-274-kitchen` lost sight of the precise camera arrival beside the second swimming animal. The server had acknowledged the teleport. No reload credit. The driver now allows at most two repeat positioning commands within the same 20 seconds, only for a nearby player. It records exact arrivals and checks all four swimmer hits against the UUID, position and tick. No animal is moved by these commands. The shared release and engine are unchanged.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

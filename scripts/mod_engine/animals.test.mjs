@@ -106,7 +106,7 @@ test("moving animals are targeted eye to eye in one browser trip at the same pre
     assert.equal(commands,3);
     assert.equal(requests,3);
     for (const n of [25,6.5]) await assert.rejects(targetMovingAnimal(driver,player,animal,"inspect()",n),/targeting window/);
-    await assert.rejects(targetMovingAnimal({...driver,ev:()=>({...aimed,uuid:animal.uuid.replace("4","3")})},
+    await assert.rejects(targetMovingAnimal({...driver,ev:()=>({mob:{...aimed,uuid:animal.uuid.replace("4","3")}})},
         player,animal,"inspect()"),/changed/);
     await assert.rejects(targetMovingAnimal(driver,player,{...animal,uuid:"@e"},"inspect()"),/Missing/);
     await assert.rejects(targetMovingAnimal(driver,[0,0,"~"],animal,"inspect()"),/location/);
@@ -118,9 +118,39 @@ test("an out-of-tolerance camera and an old hit can never qualify",async()=>{
     await assert.rejects(targetMovingAnimal({ev:expr=>runInNewContext(expr,{
         performance:{now:()=>ms},EaglerMods:{sendChat(){},getState:()=>({player:{x:0,y:220,z:0.061}})},
         requestAnimationFrame:done=>{ms+=1000;done();},inspect:()=>{inspections++;return {...animal,targeted:true};}
-    })},[0,220,0],animal,"inspect()"),/arrive beside moving animal/);
+    })},[0,220,0],animal,"inspect()"),/arrive beside moving animal, nearest 0.0610 after 3 camera/);
     assert.equal(ms,20000);
     assert.equal(inspections,0);
+});
+
+test("a displaced camera can retry only in reach at the same spot and must arrive before inspecting",async()=>{
+    for (const offset of [.12,1.3]) {
+        const commands=[],record={};
+        let frames=0,hits=0;
+        const run=targetMovingAnimal({ev:expr=>runInNewContext(expr,{
+            performance:{now:()=>frames*500},
+            EaglerMods:{
+                sendChat:cmd=>commands.push(cmd),
+                getState:()=>({player:{x:commands.length===2?0.04:offset,y:220,z:0}})
+            },
+            requestAnimationFrame:done=>{frames++;done();},
+            inspect:()=>{hits++;return {...animal,targeted:true};}
+        })},[0,220,0],animal,"inspect()",6,record);
+        if (offset<.75) {
+            assert.ok((await run).targeted);
+            assert.equal(commands.length,2);
+            assert.equal(commands[0],commands[1]);
+            assert.equal(record.attempts,2);
+            assert.deepEqual([...record.arrived],[.04,220,0]);
+            assert.equal(frames,11);
+            assert.equal(hits,1);
+        } else {
+            await assert.rejects(run,/nearest 1.3000 after 1 camera/);
+            assert.equal(commands.length,1);
+            assert.equal(hits,0);
+            assert.equal(frames,40);
+        }
+    }
 });
 
 test("walk checks require displacement, animation progress and a server observation",async()=>{

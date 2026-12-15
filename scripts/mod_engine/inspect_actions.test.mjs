@@ -193,6 +193,16 @@ test("animals require the same variant, motion, UUID and confirmed pen on reload
         {restored:{...named,variant:"a:red"}},{restored:{...named,uuid:first.uuid.replace("4","9")}},
         {afterSave:{...saved,active:null}},{beforeSave:{...saved,variant:false}},
         {serverVariant:false},{next:first},{named:undefined},{tagTarget:null}]) assert.ok(inspect(change).length);
+    check.cameraArrivals=true;
+    const swimmerViews=[first,first,named,named].map(m=>({ticks:m.ticks,uuid:m.uuid,to:m.position,frames:6,
+        player:[0,220,1],arrived:[.059,220,1],attempts:1,targeted:true}));
+    const trial={namedAim:named,swimmerViews};
+    assert.deepEqual(inspect(trial),[]);
+    assert.ok(inspect({...trial,namedAim:first}).length);
+    assert.ok(inspect({...trial,swimmerViews:swimmerViews.slice(1)}).length);
+    for (const change of [{uuid:"wrong"},{arrived:[.06,220,1]},{arrived:undefined},{attempts:4},
+        {frames:5},{targeted:false},{ticks:24},{to:[0,0,1]}])
+        assert.ok(inspect({...trial,swimmerViews:swimmerViews.with(1,{...swimmerViews[1],...change})}).length);
 });
 
 test("a single harvest leaves the other seven ripe crops and the unripe corner alone",()=>{

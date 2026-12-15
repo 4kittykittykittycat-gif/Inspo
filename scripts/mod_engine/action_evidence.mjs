@@ -128,7 +128,7 @@ function recipe(observe,expected,r,i,convert) {
     return row;
 }
 
-function animal(observe,expected,r,i,ticking) {
+function animal(observe,expected,r,i,ticking,arrivals) {
     const {row,need,image}=observe(i);
     row.type=(expected||r).type;
     row.variant=(expected||r).variant?.id;
@@ -146,6 +146,24 @@ function animal(observe,expected,r,i,ticking) {
     need(r.spawn===true && usedOne(r.eggCost) && usedOne(r.tagCost),"egg, spawn and name tag costs");
     need(r.tagTarget?.targeted===true && r.aim?.targeted===true && r.restoredAim?.targeted===true,
         "target before naming and after reload");
+    if (arrivals) {
+        need(r.namedAim?.targeted===true,"target after naming");
+        try {validateAnimal(r.namedAim,r.first,r.label);}
+        catch (error) {need(false,"named target "+error.message);}
+        const views=(expected.water?r.swimmerViews:r.trackingViews)??[];
+        const vector=p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite);
+        const exact=v=>v && v.uuid===r.first?.uuid && vector(v.player) && vector(v.arrived) &&
+            Math.hypot(...v.player.map((n,j)=>n-v.arrived[j]))<.06 &&
+            Number.isInteger(v.attempts) && v.attempts>=1 && v.attempts<=3 &&
+            [6,18].includes(v.frames) && typeof v.targeted==="boolean";
+        need(Array.isArray(views) && views.every(exact),"camera arrivals");
+        if (expected.water && Array.isArray(views)) {
+            const hits=views.filter(v=>v?.targeted);
+            need(hits.length===4 && ["aim","tagTarget","namedAim","restoredAim"].every((k,j)=>
+                hits[j].ticks===r[k]?.ticks && vector(hits[j].to) && same(hits[j].to,r[k]?.position)),
+                "four swimming targets with arrival records");
+        }
+    }
     need(r.next?.ticks>=r.first?.ticks+8,"living ticks");
     need(r.label==="Visitor"+i,"name");
     for (const key of ["first","next","aim","tagTarget","named","restored","restoredAim"]) {
@@ -700,7 +718,7 @@ export function inspectActions(report,shots) {
     const recipes=steps(check.recipes,actions?.recipes,(expected,r,i)=>
         recipe(observe,expected,r,i,i===table+1 && check.workbenchConversion));
     const animals=steps(check.entities,actions?.entities?.animals,(expected,r,i)=>
-        animal(observe,expected,r,i,check.waitTicking));
+        animal(observe,expected,r,i,check.waitTicking,check.cameraArrivals));
     const trials=check.slabs?.flatMap(spec=>[true,false].map(upper=>({...spec,upper})));
     const slabs=steps(trials,actions?.slabs,(expected,r,i)=>slab(observe,expected,r,i));
     const sharedSave=check.sharedSave || actions?.sharedSave ? [shared(observe,check,actions)] : [];

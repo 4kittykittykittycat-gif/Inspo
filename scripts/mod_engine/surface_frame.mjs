@@ -1,3 +1,5 @@
+import {canvasFrame} from "./frame_capture.mjs";
+
 // A downward view can have missing terrain even when the sampled sections
 // each contain a mesh. Measure adjoining nearly uniform JPEG tiles in the
 // saved frame. Color alone cannot distinguish sky, void, water or a roof.
@@ -106,18 +108,38 @@ export async function readSurface(jpeg,measure,sky) {
     }
 }
 
+// Return the exact JPEG and its two measurements together. Do not send
+// the saved image back through the inspector or substitute raw pixels for
+// the JPEG. A compositor fallback must be measured independently.
+export async function measuredSurface(driver,name) {
+    const analyze=data=>"("+readSurface+")("+data+","+flatRegions+","+skyRegions+")";
+    let sample;
+    const read=async()=>{
+        sample=await driver.ev("("+canvasFrame+")().then(async data=>data?"+
+            "({data,stats:await "+analyze("data")+"}):null)");
+        return sample?.data;
+    };
+    const frame=driver.canvasShot ? await driver.canvasShot(name,read) : {data:await driver.shot(name)};
+    const jpeg=frame.data;
+    if (typeof jpeg!=="string" || !jpeg.length) throw Error("Missing terrain frame "+name);
+    if (frame.canvas) {
+        if (sample?.data!==jpeg || !sample.stats) throw Error("Mismatched terrain sample "+name);
+        return sample.stats;
+    }
+    return driver.ev(analyze(JSON.stringify(jpeg)));
+}
+
 // This is a rejection signal for downward Overworld views, never a verdict.
 // Retain every attempt. If the first frame looks incomplete, require two
 // consecutive clear frames at the same camera position before proceeding.
-export async function captureSurface(driver,label,record,now=Date.now) {
+export async function captureSurface(driver,label,record,now=Date.now,inspectEdge) {
     const start=now(),limit=Math.min(driver.worldMs,120000);
     const frames=record.frames=[];
-    let previousClear=false;
+    let previousClear=false,turned=false;
     for (;;) {
         const name=frames.length ? label+"-retry-"+frames.length : label;
-        const jpeg=await driver.shot(name);
-        if (typeof jpeg!=="string" || !jpeg.length) throw Error("Missing terrain frame "+name);
-        const stats=await driver.ev("("+readSurface+")("+JSON.stringify(jpeg)+","+flatRegions+","+skyRegions+")");
+        const began=now();
+        const stats=await measuredSurface(driver,name);
         const elapsed=now()-start;
         if (!stats || !Number.isInteger(stats.tiles) || !Number.isInteger(stats.largest) ||
                 !Number.isSafeInteger(stats.sky?.largest) || stats.sky.largest<0 ||
@@ -130,9 +152,23 @@ export async function captureSurface(driver,label,record,now=Date.now) {
         if (elapsed>limit) break;
         if (clear && (previousClear || frames.length===1)) return record.complete=true;
         previousClear=clear;
-        const delay=clear ? 1200 : Math.min(16000,1000*2**frames.length);
+        // Slow rendered frames already consume the retry interval. Keep
+        // clear images at least 1.2 seconds apart, including after a stall.
+        const cost=elapsed-(began-start);
+        const delay=clear ? 1200 : Math.max(1200,Math.min(8000,1000*2**frames.length)-cost);
         if (elapsed+delay>=limit) break;
-        await driver.sleep(delay);
+        if (!turned && inspectEdge && !clear && frames.length>1 && !frames.at(-2).clear) {
+            const move=await inspectEdge(stats,start+limit);
+            if (move) {
+                record.turn={after:name,...move};
+                turned=true;
+            }
+        }
+        // A camera inspection consumes the same retry interval. It can
+        // never buy extra time or satisfy the two-frame requirement.
+        const remaining=now()-start;
+        if (remaining>=limit) break;
+        await driver.sleep(Math.max(0,elapsed+delay-remaining));
     }
     return record.complete=false;
 }

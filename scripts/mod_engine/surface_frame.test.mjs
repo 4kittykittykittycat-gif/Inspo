@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {flatRegions,captureSurface,skyRegions} from "./surface_frame.mjs";
-import {cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
+import {flatRegions,captureSurface,skyRegions,measuredSurface} from "./surface_frame.mjs";
+import {edgeRotation,inspectEdge,cameraReadings,caveOverview,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
     selectDetails,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
 
 const w=256,h=128;
@@ -124,6 +124,88 @@ test("a flat image stays unresolved while retaining the initial and retry eviden
     assert.equal(record.complete,false);
     await assert.rejects(captureSurface({...driver,shot:async()=>""},"visit-1",{}),/Missing/);
     await assert.rejects(captureSurface({...driver,ev:async()=>({})},"visit-1",{}),/Invalid/);
+});
+
+test("an edge survey turns toward a gap once, then requires the original pose on both sides",async()=>{
+    const pose={feet:[-10,124,42],pitch:90,yaw:-80};
+    const stats={width:1024,height:768,sky:{largest:150,bounds:[900,0,1024,140]}};
+    const turn=edgeRotation(pose,stats);
+    assert.ok(turn.yaw>pose.yaw && turn.yaw<pose.yaw+90 && turn.pitch<pose.pitch);
+    assert.equal(edgeRotation(pose,{...stats,sky:{largest:255,bounds:[490,350,551,410]}}),undefined);
+    assert.equal(edgeRotation(pose,{...stats,sky:{largest:255,bounds:[-1,8,18,19]}}),undefined);
+    let elapsed=0;
+    const commands=[],tests=[];
+    const driver={chat:async c=>commands.push(c),sleep:async t=>elapsed+=t,
+        ask:async c=>{tests.push(c);return true;},waitEv:async()=>true};
+    const moved=await inspectEdge(driver,pose,stats,30000,()=>elapsed);
+    assert.deepEqual(moved,{feet:pose.feet,turn,home:{yaw:-80,pitch:90}});
+    assert.deepEqual(commands,["/tp @s ~ ~ ~ "+turn.yaw+" "+turn.pitch,"/tp @s ~ ~ ~ -80 90"]);
+    assert.equal(tests.length,2);
+    assert.equal(tests[0],tests[1]);
+    assert.equal(await inspectEdge(driver,pose,stats,9000,()=>elapsed),undefined);
+    assert.equal(commands.length,2);
+    await assert.rejects(inspectEdge({...driver,ask:async()=>false},pose,stats,30000,()=>elapsed),/Server camera/);
+});
+
+test("a turn does not extend the deadline or substitute for either clear frame",async()=>{
+    for (const cost of [3000,30001]) {
+        const record={},sizes=[200,219,211,0,0];
+        let elapsed=0,turns=0;
+        const driver={worldMs:30000,shot:async()=>"JPEG",sleep:async ms=>elapsed+=ms,
+            ev:async()=>({tiles:1000,largest:0,sky:{largest:sizes.shift()}})};
+        const survey=async (frame,until)=>{
+            ++turns;
+            assert.equal(frame.sky.largest,219);
+            assert.equal(until,30000);
+            elapsed+=cost;
+            return {feet:[0,100,0]};
+        };
+        const ok=await captureSurface(driver,"visit-2",record,()=>elapsed,survey);
+        assert.equal(turns,1);
+        assert.equal(record.turn.after,"visit-2-retry-1");
+        assert.equal(ok,cost===3000);
+        if (ok) {
+            assert.deepEqual(record.frames.map(f=>f.clear),[false,false,false,true,true]);
+            assert.deepEqual(record.frames.map(f=>f.elapsed),[0,2000,6000,14000,15200]);
+        } else assert.equal(record.frames.length,2);
+    }
+});
+
+test("canvas measurements stay bound to the saved JPEG and a fallback is measured separately",async()=>{
+    const stats={tiles:100,largest:1,sky:{largest:0}};
+    const calls=[];
+    const driver={
+        ev:async source=>{
+            calls.push(source.length);
+            if (source.includes("canvasFrame")) {
+                assert.ok(source.includes("data:")||source.includes("{data,stats:"));
+                assert.ok(source.includes("createImageBitmap"));
+                assert.doesNotThrow(()=>new Function("return "+source));
+                return {data:"AAAA",stats};
+            }
+            assert.match(source,/"BBBB"/);
+            return {...stats,largest:14};
+        },
+        canvasShot:async (name,read)=>({data:await read(),canvas:true})
+    };
+    assert.deepEqual(await measuredSurface(driver,"visit"),stats);
+    assert.equal(calls.length,1);
+    const change=async (name,read)=>{await read();return {data:"BBBB",canvas:true};};
+    await assert.rejects(measuredSurface({...driver,canvasShot:change},"visit"),/Mismatched/);
+    const fallback=async (name,read)=>{await read();return {data:"BBBB"};};
+    assert.equal((await measuredSurface({...driver,canvasShot:fallback},"detail")).largest,14);
+    assert.equal(calls.length,4);
+});
+
+test("slow captures consume retry delay without counting a late confirmation",async()=>{
+    for (const limit of [18000,17999]) {
+        let ms=0;
+        const queue=[10,10,0,0],record={};
+        const driver={worldMs:limit,shot:async()=>{ms+=3600;return "JPEG";},sleep:async n=>ms+=n,
+            ev:async()=>({tiles:1000,sky:{largest:0},largest:queue.shift()})};
+        assert.equal(await captureSurface(driver,"visit",record,()=>ms),limit===18000);
+        assert.deepEqual(record.frames.map(f=>f.elapsed),[3600,8400,13200,18000]);
+    }
 });
 
 test("after a gap require two clear views and reject clear samples beyond the deadline",async()=>{

@@ -129,31 +129,55 @@ export function viewingPosition(center,position) {
 // Keep the original position tolerance, then sample only subsequent frames.
 export async function observeMovingTarget(player,id,inspect,frames) {
     const [x,y,z]=player;
-    const deadline=performance.now()+20000;
-    EaglerMods.sendChat("/execute anchored eyes run tp @s "+player.join(" ")+" facing entity "+id+" eyes");
+    const start=performance.now(),deadline=start+20000;
+    const command="/execute anchored eyes run tp @s "+player.join(" ")+" facing entity "+id+" eyes";
+    let arrived;
+    let next=start+4000,nearest=Infinity,attempts=1;
+    EaglerMods.sendChat(command);
     for (;;) {
-        if (performance.now()>=deadline) throw Error("timeout waiting for arrive beside moving animal");
+        const now=performance.now();
+        if (now>=deadline) throw Error("timeout waiting for arrive beside moving animal, nearest "+
+            nearest.toFixed(4)+" after "+attempts+" camera command(s)");
         const p=EaglerMods.getState().player;
-        if (p && Math.hypot(p.x-x,p.y-y,p.z-z)<.06) break;
+        if (p) {
+            const distance=Math.hypot(p.x-x,p.y-y,p.z-z);
+            nearest=Math.min(nearest,distance);
+            if (distance<.06) {
+                arrived=[p.x,p.y,p.z];
+                break;
+            }
+            // A swimmer can push the player between server acknowledgement
+            // and the next frame. Only re-position a nearby player. Do not
+            // move the mob, accept a near miss or extend the deadline.
+            if (distance<=.75 && attempts<3 && now>=next) {
+                EaglerMods.sendChat(command);
+                attempts++;
+                next=now+4000;
+            }
+        }
         await new Promise(done=>requestAnimationFrame(done));
     }
     for (let frame=0;frame<frames;frame++) {
         await new Promise(done=>requestAnimationFrame(done));
         if (frame===0) continue;
         const mob=inspect();
-        if (mob?.targeted || frame===frames-1) return mob;
+        if (mob?.targeted || frame===frames-1) return {mob,arrived,attempts};
     }
 }
 
 // The server aims from eye to eye by UUID. Never move the animal itself.
-export async function targetMovingAnimal(driver,player,animal,inspect,frames=6) {
+export async function targetMovingAnimal(driver,player,animal,inspect,frames=6,record) {
     if (!Number.isInteger(frames) || frames<6 || frames>24) throw Error("Invalid targeting window");
     if (!Array.isArray(player) || player.length!==3 || !player.every(Number.isFinite))
         throw Error("Invalid player location");
     validateAnimal(animal);
-    const mob=await driver.ev("("+observeMovingTarget+")("+JSON.stringify(player)+","+
+    const {mob,arrived,attempts}=await driver.ev("("+observeMovingTarget+")("+JSON.stringify(player)+","+
         JSON.stringify(animal.uuid)+",()=>("+inspect+"),"+frames+")");
     validateAnimal(mob,animal);
+    if (!Array.isArray(arrived) || arrived.length!==3 || !arrived.every(Number.isFinite) ||
+        !(Math.hypot(...player.map((v,i)=>v-arrived[i]))<.06) ||
+        !Number.isInteger(attempts) || attempts<1 || attempts>3) throw Error("Missing exact camera arrival");
+    if (record) Object.assign(record,{arrived,attempts});
     return mob;
 }
 
@@ -259,8 +283,9 @@ export async function animalCases(driver,cases,report,waitTicking=false) {
             // turn needs tracking on dry land as well. Keep the centred
             // portrait on the first attempt with a stationary subject.
             if (entry.water || i>0) {
-                const hit=await targetMovingAnimal(driver,player,animal,snapshot(entry),frames);
-                (entry[entry.water?"swimmerViews":"trackingViews"]??=[]).push({player,frames,from:animal.position,to:hit.position,
+                const camera={};
+                const hit=await targetMovingAnimal(driver,player,animal,snapshot(entry),frames,camera);
+                (entry[entry.water?"swimmerViews":"trackingViews"]??=[]).push({player,frames,...camera,from:animal.position,to:hit.position,
                     ticks:hit.ticks,uuid:hit.uuid,targeted:hit.targeted});
                 if (hit.targeted) return hit;
                 // A startled animal can cross the whole pen during the

@@ -359,6 +359,50 @@ export async function surveyCameras(driver,options) {
     return cameraReadings(options,indices.map(i=>observed[i]));
 }
 
+// If two consecutive overview images have a hole near an edge, look
+// toward it once to request the missing sections from the normal renderer.
+// Always return to the exact original pose. The intermediate view cannot
+// count as a replacement frame.
+export function edgeRotation(view,stats) {
+    const {width:w,height:h}=stats;
+    const bounds=stats.sky?.largest>=128?stats.sky.bounds:stats.bounds;
+    if (![w,h].every(n=>Number.isSafeInteger(n)&&n>0) ||
+        !Array.isArray(bounds) || bounds.length!==4 || !bounds.every(Number.isFinite)) return;
+    const [l,t,r,b]=bounds;
+    if (l<0 || r>w || t<0 || b>h || l>=r || t>=b) return;
+    const dx=(l+r-w)/h,dy=(h-t-b)/h;
+    if (Math.hypot(dx,dy)<.35) return;
+    const rad=Math.PI/180,angle=view.pitch*rad;
+    const forward=Math.cos(angle)+dy*Math.sin(angle),down=Math.sin(angle)-dy*Math.cos(angle);
+    const yaw=(view.yaw??0)+Math.atan2(dx,forward)/rad;
+    const pitch=Math.atan2(down,Math.hypot(forward,dx))/rad;
+    if (!Number.isFinite(pitch) || !Number.isFinite(yaw)) return;
+    return {yaw,pitch};
+}
+
+async function confirmCamera(driver,pos,pitch,yaw,timeout) {
+    const target=travelTarget(...pos);
+    await driver.waitEv(`((p,x,y,z,pitch,yaw)=>p && Math.hypot(p.x-x,p.y-y,p.z-z)<0.25 &&
+        Math.abs(p.pitch-pitch)<0.05 && Math.abs((p.yaw-yaw)-360*Math.round((p.yaw-yaw)/360))<0.05)
+        (EaglerMods.getState().player,${pos[0]+0.5},${pos[1]},${pos[2]+0.5},${pitch},${yaw})`,
+        timeout,"surface camera position");
+    if (!await driver.ask(target.atBlock,timeout)) throw Error("Server camera position mismatch");
+}
+
+export async function inspectEdge(driver,view,stats,until,now=Date.now) {
+    const turn=edgeRotation(view,stats);
+    if (!turn || until-now()<10000) return;
+    const home={yaw:view.yaw??0,pitch:view.pitch};
+    const rotate=async ({yaw,pitch})=>{
+        await driver.chat("/tp @s ~ ~ ~ "+yaw+" "+pitch);
+        await confirmCamera(driver,view.feet,pitch,yaw,Math.max(1000,Math.min(10000,until-now())));
+    };
+    await rotate(turn);
+    await driver.sleep(900);
+    await rotate(home);
+    return {feet:view.feet,turn,home};
+}
+
 async function openCamera(driver,focus,height,visit) {
     const world=surveyWorld(driver.log);
     visit.cameraTerrain=viewPoints(world,focus,visit.dimension);
@@ -371,12 +415,7 @@ async function openCamera(driver,focus,height,visit) {
     if (!best) return null;
     const yaw=best.yaw??0;
     const pos=await travelLoaded(driver,...best.feet,best.pitch,{yaw});
-    const target=travelTarget(...pos);
-    await driver.waitEv(`((p,x,y,z,pitch,yaw)=>p && Math.hypot(p.x-x,p.y-y,p.z-z)<0.25 &&
-        Math.abs(p.pitch-pitch)<0.05 && Math.abs((p.yaw-yaw)-360*Math.round((p.yaw-yaw)/360))<0.05)
-        (EaglerMods.getState().player,${pos[0]+0.5},${pos[1]},${pos[2]+0.5},${best.pitch},${yaw})`,
-        30000,"surface camera position");
-    if (!await driver.ask(target.atBlock)) throw Error("Server camera position mismatch");
+    await confirmCamera(driver,pos,best.pitch,yaw,30000);
     return pos;
 }
 
@@ -638,7 +677,9 @@ export async function visitWorld(driver, targets, results, templates) {
         if (surface) {
             await waitForColumns(driver,focus,visit.cacheChecks=[]);
             visit.rendererBefore=await surveyRenderer(driver,focus,dimension);
-            await captureSurface(driver,"visit-"+results.length,visit.overviewFrames={});
+            const pose=visit.cameras.find(o=>o.clear);
+            await captureSurface(driver,"visit-"+results.length,visit.overviewFrames={},Date.now,
+                (stats,until)=>inspectEdge(driver,pose,stats,until));
             if (visit.overviewFrames.frames.some(frame=>!frame.clear))
                 visit.rendererAfter=await surveyRenderer(driver,focus,dimension);
             if (!visit.overviewFrames.complete) unresolved.push("check terrain image at "+query);
