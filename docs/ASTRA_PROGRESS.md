@@ -1414,6 +1414,10 @@ Local-264 on beta 26 saw pickaxe damage 10 → 6 and XP 5 → 3. The totem staye
 
 The action inspector now rechecks every station under `--brief`, including screen, position, payment, retained items, visitor exchanges, cursor counts, each inventory receipt, the empty block and capture coverage. The compact view keeps totals and the first gap. Full rows include quantities and slots. Replaying eight archived reports checked 28 stations without gaps. Negative tests detect a duplicated slot, missing half of a 128-item withdrawal, excessive stack sizes, wrong damage, stale menu state and missing images. These checks add no target verdicts.
 
+## December 15 — Observe the moving-animal camera within one browser request
+
+Local-264 Kitchen failed during the second swimming axolotl's name-tag check. The server acknowledged the camera teleport, but the driver timed out waiting to see that position on the client. Aiming now sends the command, checks the position on animation frames and observes the target in one browser request. A new test reproduces a one-frame arrival. The original 0.06-block tolerance, 20-second arrival bound, fresh-frame requirement and UUID and renderer checks remain. All 24 focused tests passed. The live replay remains pending.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

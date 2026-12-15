@@ -71,29 +71,56 @@ test("a mobile animal stays within survival reach even from the far pen corner",
 const animal={id:"example:cub",uuid:"00000000-0000-4000-b000-000000000000",entity:"sample/Cub",
     renderer:"sample/Fur",alive:true,health:20,invisible:false,name:"Visitor1",ticks:42,walk:1};
 
-test("moving animals are targeted from eye to eye by UUID on fresh frames without moving them",async()=>{
+test("moving animals are targeted eye to eye in one browser trip at the same precision",async()=>{
     const player=[-4.5,220,-3], aimed={...animal,targeted:true};
-    let frames=0;
+    let frames=0,requests=0,commands=0;
+    const position={x:-4.5,y:220,z:-3};
     const driver={
-        chat:async cmd=>assert.equal(cmd,
-            "/execute anchored eyes run tp @s -4.5 220 -3 facing entity "+animal.uuid+" eyes"),
-        waitEv:async expr=>assert.ok(runInNewContext(expr,{EaglerMods:{getState:()=>({player:{x:-4.5,y:220,z:-3}})}})),
-        ev:expr=>runInNewContext(expr,{requestAnimationFrame:done=>{++frames;done();},
-            inspect:()=>frames===1 || frames===4 ? aimed : animal})
+        ev:expr=>{
+            const start=frames;
+            const shot=++requests;
+            return runInNewContext(expr,{
+                performance:{now:()=>frames*10},
+                requestAnimationFrame:done=>{++frames;done();},
+                EaglerMods:{
+                    sendChat:cmd=>{
+                        ++commands;
+                        assert.equal(cmd,"/execute anchored eyes run tp @s -4.5 220 -3 facing entity "+animal.uuid+" eyes");
+                    },
+                    // The player occupies the precise location for just one frame.
+                    getState:()=>({player:frames===start+2 ? position : {...position,x:-4.42}})
+                },
+                inspect:()=> {
+                    assert.ok(frames>=start+4);
+                    return frames===start+(shot===1?6:15)?aimed:animal;
+                }
+            });
+        }
     };
     assert.equal(await targetMovingAnimal(driver,player,animal,"inspect()"),aimed);
-    assert.equal(frames,4);
+    assert.equal(frames,6);
     assert.equal(await targetMovingAnimal(driver,player,animal,"inspect()"),animal);
-    assert.equal(frames,10);
-    const fast={...driver,ev:expr=>runInNewContext(expr,{
-        requestAnimationFrame:done=>{++frames;done();},inspect:()=>frames===23 ? aimed : animal})};
-    assert.equal(await targetMovingAnimal(fast,player,animal,"inspect()",18),aimed);
-    assert.equal(frames,23);
-    await assert.rejects(targetMovingAnimal(fast,player,animal,"inspect()",25),/targeting window/);
-    await assert.rejects(targetMovingAnimal(fast,player,animal,"inspect()",6.5),/targeting window/);
+    assert.equal(frames,14);
+    assert.equal(await targetMovingAnimal(driver,player,animal,"inspect()",18),aimed);
+    assert.equal(frames,29);
+    assert.equal(commands,3);
+    assert.equal(requests,3);
+    for (const n of [25,6.5]) await assert.rejects(targetMovingAnimal(driver,player,animal,"inspect()",n),/targeting window/);
     await assert.rejects(targetMovingAnimal({...driver,ev:()=>({...aimed,uuid:animal.uuid.replace("4","3")})},
         player,animal,"inspect()"),/changed/);
     await assert.rejects(targetMovingAnimal(driver,player,{...animal,uuid:"@e"},"inspect()"),/Missing/);
+    await assert.rejects(targetMovingAnimal(driver,[0,0,"~"],animal,"inspect()"),/location/);
+    assert.equal(commands,3);
+});
+
+test("an out-of-tolerance camera and an old hit can never qualify",async()=>{
+    let ms=0,inspections=0;
+    await assert.rejects(targetMovingAnimal({ev:expr=>runInNewContext(expr,{
+        performance:{now:()=>ms},EaglerMods:{sendChat(){},getState:()=>({player:{x:0,y:220,z:0.061}})},
+        requestAnimationFrame:done=>{ms+=1000;done();},inspect:()=>{inspections++;return {...animal,targeted:true};}
+    })},[0,220,0],animal,"inspect()"),/arrive beside moving animal/);
+    assert.equal(ms,20000);
+    assert.equal(inspections,0);
 });
 
 test("walk checks require displacement, animation progress and a server observation",async()=>{

@@ -124,26 +124,35 @@ export function viewingPosition(center,position) {
     return [x+dx*scale,y-1,z+dz*scale].map(v=>Number(v.toFixed(4)));
 }
 
-// An animal can cross a pen while the command is in flight. Let the
-// integrated server use its current position, then check the live client
-// hit result on successive frames. Never move the animal itself.
+// Send the command and start observing in the same CDP request. A mob in
+// water can push the player off an arrival position between two round trips.
+// Keep the original position tolerance, then sample only subsequent frames.
+export async function observeMovingTarget(player,id,inspect,frames) {
+    const [x,y,z]=player;
+    const deadline=performance.now()+20000;
+    EaglerMods.sendChat("/execute anchored eyes run tp @s "+player.join(" ")+" facing entity "+id+" eyes");
+    for (;;) {
+        if (performance.now()>=deadline) throw Error("timeout waiting for arrive beside moving animal");
+        const p=EaglerMods.getState().player;
+        if (p && Math.hypot(p.x-x,p.y-y,p.z-z)<.06) break;
+        await new Promise(done=>requestAnimationFrame(done));
+    }
+    for (let frame=0;frame<frames;frame++) {
+        await new Promise(done=>requestAnimationFrame(done));
+        if (frame===0) continue;
+        const mob=inspect();
+        if (mob?.targeted || frame===frames-1) return mob;
+    }
+}
+
+// The server aims from eye to eye by UUID. Never move the animal itself.
 export async function targetMovingAnimal(driver,player,animal,inspect,frames=6) {
     if (!Number.isInteger(frames) || frames<6 || frames>24) throw Error("Invalid targeting window");
+    if (!Array.isArray(player) || player.length!==3 || !player.every(Number.isFinite))
+        throw Error("Invalid player location");
     validateAnimal(animal);
-    const [x,y,z]=player;
-    // The last anchor controls the target only. Without the first one
-    // the server aims from our feet and looks above a small animal.
-    await driver.chat("/execute anchored eyes run tp @s "+player.join(" ")+" facing entity "+animal.uuid+" eyes");
-    await driver.waitEv(`(p=>p && Math.hypot(p.x-(${x}),p.y-(${y}),p.z-(${z}))<0.06)(EaglerMods.getState().player)`,
-        20000,"arrive beside moving animal");
-    const mob=await driver.ev(`(async()=>{
-        for(let frame=0;frame<${frames};frame++){
-            await new Promise(done=>requestAnimationFrame(done));
-            if(frame===0)continue;
-            const mob=${inspect};
-            if(mob?.targeted || frame===${frames-1})return mob;
-        }
-    })()`);
+    const mob=await driver.ev("("+observeMovingTarget+")("+JSON.stringify(player)+","+
+        JSON.stringify(animal.uuid)+",()=>("+inspect+"),"+frames+")");
     validateAnimal(mob,animal);
     return mob;
 }
