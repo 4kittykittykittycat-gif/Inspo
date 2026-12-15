@@ -1,4 +1,5 @@
 // Index current observations without assigning any target a verdict.
+import {profileStages} from "./recording_evidence.mjs";
 import {validGridSteps} from "./crafting.mjs";
 import {readStatue,statueEvidence,statuePhases} from "./statue.mjs";
 import {galleryEvidence,readGallery} from "./gallery.mjs";
@@ -847,8 +848,7 @@ export function referenceSamples(slugs,profiles,reference) {
     let found=0;
     for (const [slug,row] of Object.entries(reference)) {
         if (!wanted.has(slug)) continue;
-        for (const [key,phase] of [["methods","join"],["serverMethods","server"],
-            ["interactionMethods","interactions"],["serverPlayMethods","serverPlay"]]) {
+        for (const [phase,,,key] of profileStages) {
             const names=row[key];
             if (names===undefined) continue;
             if (!Array.isArray(names) || !names.every(v=>typeof v==="string" && v) ||

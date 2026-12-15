@@ -2,6 +2,17 @@ import {sampledMethods} from "./runtime_proof.mjs";
 import {profileCost} from "./profile_cost.mjs";
 import {partKey} from "./recording.mjs";
 
+// Recording suffix, report property, enabling flag and the corresponding
+// method evidence field. No phase may borrow samples from another.
+export const profileStages = [
+    ["startup","profile","profileStartup","startupMethods"],
+    ["create","createProfile","profileCreate","createMethods"],
+    ["join","joinProfile","profileJoin","methods"],
+    ["server","serverProfile","profileServer","serverMethods"],
+    ["interactions","interactionsProfile","profileInteractions","interactionMethods"],
+    ["serverPlay","serverPlayProfile","profileServerPlay","serverPlayMethods"]
+];
+
 // Navigation aid only. Entry on a sampled call stack does not verify a
 // feature. V8 labels lack descriptors, so keep Mixin name matches separate
 // from the defining class and never guess between multiple merged handlers.

@@ -5,16 +5,7 @@ import {isDeepStrictEqual} from "node:util";
 import {hashFile,evidencePath} from "./evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
 import {actionProblems} from "./action_evidence.mjs";
-import {groupSamples,readRecording} from "./recording_evidence.mjs";
-
-const stages = [
-    ["startup","profile","profileStartup"],
-    ["create","createProfile","profileCreate"],
-    ["join","joinProfile","profileJoin"],
-    ["server","serverProfile","profileServer"],
-    ["interactions","interactionsProfile","profileInteractions"],
-    ["serverPlay","serverPlayProfile","profileServerPlay"]
-];
+import {groupSamples,profileStages,readRecording} from "./recording_evidence.mjs";
 const read = path => JSON.parse(readFileSync(evidencePath(path)));
 const problems = ["inactive","loaderFailures","unverified","unhooked","left","sitesWrong",
     "dropped","unresolvedMixins","entityFailures","serializationFailures","hookFailures",
@@ -98,7 +89,7 @@ export function makePacket(expected,site,corpus,hashes) {
         loaders[side] = (all || []).filter(m=>!m.parent || m.errors.length || m.missing.length || m.gaps);
     }
     const profiles = {};
-    for (const [key,property,enabled] of stages) {
+    for (const [key,property,enabled] of profileStages) {
         if (!report.check[enabled]) continue;
         const path = prefix+"-"+key, info = report[property];
         if (!info || !files[path+".cpuprofile"] || !files[path+"-methods.json"]) {

@@ -6,7 +6,7 @@ import {parseArgs} from "node:util";
 import {createHash} from "node:crypto";
 import {auditFiles} from "./evidence.mjs";
 import {checkMerged,checkModules} from "./runtime_proof.mjs";
-import {readRecording} from "./recording_evidence.mjs";
+import {profileStages,readRecording} from "./recording_evidence.mjs";
 import {actionProblems} from "./action_evidence.mjs";
 import {logEvidence} from "./loader_evidence.mjs";
 
@@ -126,12 +126,8 @@ function assess(args,sites) {
             }
         }
         const file = input.versions.map(v=>files[v]).find(f=>f.projectId === row.project);
-        for (const [side,methods,enabled,info] of [
-            ["join",review.methods,run.check.profileJoin,run.joinProfile],
-            ["interactions",review.interactionMethods,run.check.profileInteractions,run.interactionsProfile],
-            ["serverPlay",review.serverPlayMethods,run.check.profileServerPlay,run.serverPlayProfile],
-            ["server",review.serverMethods,run.check.profileServer,run.serverProfile]
-        ]) {
+        for (const [side,property,flag,field] of profileStages) {
+            const methods=review[field], enabled=run.check[flag], info=run[property];
             if (methods===undefined) continue;
             const prefix = review.evidence.replace(/\.json$/,"") + "-"+side;
             const path = prefix + ".cpuprofile";
@@ -204,8 +200,9 @@ function assess(args,sites) {
             }
             if (reports) auditReview(reports,review,row,reviews.files);
             row.review = {evidence:review.evidence, observation:review.observation,audited:!!reports,
-                modules:review.modules,merged:review.merged,methods:review.methods,serverMethods:review.serverMethods,
-                interactionMethods:review.interactionMethods,serverPlayMethods:review.serverPlayMethods};
+                modules:review.modules,merged:review.merged};
+            for (const [,,,field] of profileStages)
+                if (review[field]!==undefined) row.review[field]=review[field];
             const values = stages.map(k => row[k]);
             if (row.plan === "failed" || row.smoke === "failed" || values.includes("failed")) row.status = "failed";
             else if (values.includes("blocked")) row.status = "blocked";

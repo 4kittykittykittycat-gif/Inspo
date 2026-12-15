@@ -1684,6 +1684,14 @@ Local-276-seasons on beta 30 verified eight targets. Sensor power and the lamp f
 
 Local-278-grove verified nine. A survival axe cut an oak log with random ticks disabled. At tick 2899 the unsupported nonpersistent leaf reached distance seven. At 2905 it became air. The persistent leaf above it remained as did both supported trees. The wheat, replanting, durability and pickup checks also passed. The combined campaign reached 77 verified and 88 reviewed on one beta 30 distribution. These two records share dependencies and added ten distinct passes.
 
+## December 15 — Verify adapter startup and distant terrain
+
+The collector, compact comparison and compatibility audit now share a list of six recording phases. A review can require positive startup or world creation samples independently of joining, interaction and server work. The raw profile, translated labels, options, counts and manifest must agree. The 513 Node tests passed.
+
+Local-278-lens on beta 30 used Controls to rebind Zoomify to J. The view moved from 70 degrees to 17.5 while held and back to 70 when released. The startup trace contains 1,088 samples through the declared Kotlin adapter, with the dependent Kotlin callback and delegated configuration reads during gameplay. Three targets verified. YACL remains partial pending a configuration edit through its screen.
+
+Local-277-terrain verified all five targets. The compass kept Forested Highlands at X 14, Z 9 across the reload. The biome search, client column and surface check agreed. A rotated ruin, ocean escort and forest meeting point matched 12 of 12, 64 of 64 and 13 of 15 sampled blocks with six server confirmations per piece. A frame with a compass persisted in the placed library. Both the retries and the final views are retained. A later oak plank placement and break succeeded after travel. Beta 30 reached 83 verified among 95 reviewed on the same distribution.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

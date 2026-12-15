@@ -39,6 +39,15 @@ test("reference searches are phase-specific, count fresh positive samples and im
     assert.throws(()=>referenceSamples(["a"],profiles,{a:{methods:["f","f"]}}),/Invalid/);
 });
 
+test("adapter and world creation searches cannot use a later sample",()=>{
+    const reference={loader:{startupMethods:["build","play"],createMethods:["world","build"]}};
+    const profiles={startup:{methods:{build:7}},create:{methods:{world:2}},interactions:{methods:{play:6}}};
+    const result=referenceSamples(["loader"],profiles,reference);
+    assert.deepEqual(result.searches.map(s=>[s.phase,s.samples]),
+        [["startup",7],["startup",undefined],["create",2],["create",undefined]]);
+    assert.equal(result.missing,2);
+});
+
 test("brief view retains all counts and the first problem in each category",()=>{
     const attempt={build:"run-a",status:"failed",slugs:["a","b"],elapsedMs:1222,flags:["runtime"],issues:{x:2,y:3}};
     const packet={attempt,failures:["a","b"],missingResources:["one","two"],otherImages:["x.jpg"],

@@ -216,6 +216,18 @@ test("accounting requires reviewed evidence even after a live pass", t => {
     claim.serverPlayMethods = ["example/Hud.render"];
     assert.throws(audit,/Method absent/);
     delete claim.serverPlayMethods;
+    for (const [phase,flag,property] of [["startup","profileStartup","profile"],["create","profileCreate","createProfile"]]) {
+        const field=phase+"Methods", prefix="build/pack-"+phase;
+        claim[field]=["example/Adapter.create"];
+        assert.throws(audit,new RegExp("Missing "+phase+" profile"));
+        attach(path,{...play,check:{...play.check,[flag]:true},[property]:{samples:1,translatedMethods:1}});
+        attach(prefix+".cpuprofile",profile);
+        attach(prefix+"-methods.json",{jvm__1:"example/Adapter.create"});
+        assert.equal(audit().summary.verified,1);
+        claim[field]=["example/Hud.render"];
+        assert.throws(audit,/Method absent/);
+        delete claim[field];
+    }
     attach(path,profiled);
     claim.methods.push("example/Helper.reset");
     assert.throws(audit,/Method absent/);
