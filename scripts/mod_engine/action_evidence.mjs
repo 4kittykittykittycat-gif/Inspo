@@ -392,7 +392,7 @@ function auditInput(observe,spec,run,trial,i) {
             const prior=run.trials[i-2];
             need(settingEvidence(spec.settings,configuration,prior) &&
                 physicalKey(bindings,prior.binding)===prior.letter,"saved setting and camera");
-            for (const name of ["selection","before","changed","reopened"]) image("option-"+i+"-"+name);
+            for (const name of ["selection","before","changed","saved","reopened"]) image("option-"+i+"-"+name);
             for (const name of ["before","active","restored"]) image("input-"+i+"-configured-"+name);
         } else need(configuration===undefined,"unexpected setting edit");
     } catch { need(false,"unresolved key trial"); }
@@ -931,7 +931,7 @@ export function briefActions(packet) {
             if (row.gaps.length) firstGap??={name,sequence:row.sequence,gap:row.gaps[0]};
         }
     }
-    const {searches,...sampleSummary}=packet.samples || {};
+    const {searches,hints,...sampleSummary}=packet.samples || {};
     return {build:attempt.build,status:attempt.status,targets:attempt.slugs.length,
         ...(searches ? {samples:sampleSummary} : {}),
         seconds:Math.round(attempt.elapsedMs/1000),flags:attempt.flags,

@@ -113,6 +113,12 @@ export async function configure(driver,spec,index,out) {
     if (changed.pending===before.pending || changed.pending<2) throw Error("Ineffective option change");
     await shot(prefix+"changed");
     await click(...changed.save);
+    const saved=out.saved=await wait(s=>s.view==="settings" && s.enabled && !s.changed && s.save,
+        "committed settings with Done button");
+    if (saved.pending!==changed.pending || saved.label!==spec.option || saved.saveLabel!==before.saveLabel ||
+        saved.saveLabel===changed.saveLabel) throw Error("Unconfirmed settings save");
+    await shot(prefix+"saved");
+    await click(...saved.save);
     const returned=out.returned=await wait(list,"return to mod list");
     if (returned.selected!==spec.provider || !returned.configure) throw Error("Lost configured selection");
     await click(...returned.configure);
@@ -128,7 +134,7 @@ export async function configure(driver,spec,index,out) {
 // including the return to an unchanged baseline on release.
 export function settingEvidence(spec,out,prior) {
     if (!validSetting(spec) || !out || prior?.kind!=="zoom" || prior.confirmed!==true) return false;
-    const {initial,filtered,selected,before,changed,returned,reopened,retest}=out;
+    const {initial,filtered,selected,before,changed,saved,returned,reopened,retest}=out;
     const point=p=>Array.isArray(p) && p.length===2 && p.every(n=>Number.isInteger(n) && n>=0);
     const visible=s=>s?.view==="list" && Array.isArray(s.ids) && s.ids.includes(spec.provider);
     const narrowed=s=>visible(s) && s.ids.length===1 && s.query===spec.search && point(s.choose);
@@ -140,7 +146,10 @@ export function settingEvidence(spec,out,prior) {
     return !!(visible(initial) && initial.ids.length>=2 && initial.query==="" && point(initial.search) &&
         narrowed(filtered) && narrowed(selected) && configured(selected) && configured(returned) &&
         option(before,false) && before.pending===spec.initial && option(changed,true) && point(changed.save) &&
-        changed.pending!==spec.initial && option(reopened,false) && reopened.pending===changed.pending &&
+        changed.pending!==spec.initial && option(saved,false) && saved.pending===changed.pending &&
+        point(saved.save) && typeof saved.saveLabel==="string" && saved.saveLabel.length>0 &&
+        saved.saveLabel===before.saveLabel && typeof changed.saveLabel==="string" &&
+        changed.saveLabel.length>0 && saved.saveLabel!==changed.saveLabel && option(reopened,false) && reopened.pending===changed.pending &&
         matches(prior,spec.initial) && matches(retest,changed.pending) && retest.letter===prior.letter &&
         retest.before===prior.before && Math.abs(retest.active-prior.active)>.1);
 }

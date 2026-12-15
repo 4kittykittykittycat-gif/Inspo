@@ -108,6 +108,8 @@ Harvest rows check all nine client blocks against server confirmations, includin
 
 Before taking a surface overview, the driver checks the 25 nearby cached chunks with a bounded backoff. This read does not load terrain or move the camera. The raw report includes the missing coordinates at each poll. The ordinary image and renderer checks still apply, including when the cache check times out. Candidate camera positions also check adjacent cells near the lens, sharing one sample per distinct block in a single browser call.
 
+When an exact generated handler is absent, a completed reviewable packet may include `samples.hints`. A hint needs a unique current merge owned by the same locked primary archive, the same target and handler name apart from the generated identifier and a positive sample in the requested phase. Ambiguous overloads give no hint. Inspect the full descriptor and owner before writing a new claim. The brief report keeps `hintCount` and the first unresolved reference alongside the original miss count. Hints have no effect on scores or the exact-method checks in the campaign.
+
 ### Audit pack attempts on a single build
 
 ```sh

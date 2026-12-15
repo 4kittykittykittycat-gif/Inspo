@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {briefActions,inspectActions,referenceSamples} from "./inspect_actions.mjs";
+import {handlerHints,briefActions,inspectActions,referenceSamples} from "./inspect_actions.mjs";
 
 test("key evidence requires the active change, recovery, unambiguous key and all three views",()=>{
     const spec={kind:"zoom",binding:"example.zoom",toggle:false};
@@ -37,6 +37,43 @@ test("reference searches are phase-specific, count fresh positive samples and im
     assert.deepEqual(samples.searches[0],{slug:"a",phase:"join",method:"f",samples:5});
     assert.deepEqual(samples.searches.at(-1),{slug:"b",phase:"serverPlay",method:"h",samples:1});
     assert.throws(()=>referenceSamples(["a"],profiles,{a:{methods:["f","f"]}}),/Invalid/);
+});
+
+test("renamed handlers are separate same-owner hints and never counted as hits",()=>{
+    const file="demo.jar",target="example/Screen",slug="example";
+    const prior=target+".handler$abc000$example$init";
+    const name="handler$bde000$example$init",current=target+"."+name;
+    const merged={mixin:"demo/ScreenMixin",target,method:name+"()V"};
+    const lock={targets:{p:{slug,versions:["id"]}},files:{id:{filename:file,projectId:"p",sha256:"digest"}}};
+    const mod={file,archiveChecked:true,registered:1,missing:[],errors:[],merged:[merged]};
+    const run={archives:{[file]:"digest"},clientLoader:[mod]};
+    const profiles={interactions:{methods:{[current]:28}}};
+    const reference={[slug]:{interactionMethods:[prior,"example/Controls.missing"]}};
+    const samples=referenceSamples([slug],profiles,reference),before=structuredClone(samples);
+    const result=handlerHints(samples,lock,run,profiles);
+    assert.equal(result.hintCount,1);
+    assert.deepEqual(result.hints,[{slug,phase:"interactions",method:prior,current,samples:28,
+        merged:{...merged,side:"client"}}]);
+    assert.equal(result.firstUnresolved.method,"example/Controls.missing");
+    assert.deepEqual(samples,before);
+    const brief=briefActions({attempt:{slugs:[slug]},otherImages:[],samples:{...samples,...result}});
+    assert.equal(brief.samples.found,0);
+    assert.equal(brief.samples.missing,2);
+    assert.equal(brief.samples.hintCount,1);
+    assert.ok(!("hints" in brief.samples));
+    assert.ok(!("searches" in brief.samples));
+
+    const check=(r,p=profiles)=>assert.deepEqual(handlerHints(samples,lock,r,p),{});
+    check({...run,archives:{[file]:"changed"}});
+    check({...run,clientLoader:[],serverLoader:[mod]});
+    check({...run,clientLoader:[{...mod,file:"other.jar"}]});
+    check({...run,clientLoader:[{...mod,merged:[merged,{...merged,method:name+"(I)V"}]}]});
+    check({...run,clientLoader:[{...mod,merged:[{...merged,target:"example/Controls"}]}]});
+    check(run,{join:profiles.interactions});
+    check(run,{interactions:{methods:{[current]:0}}});
+    check(run,{interactions:{methods:{[current]:1.5}}});
+    assert.throws(()=>handlerHints(samples,lock,{...run,clientLoader:[{...mod,errors:["error"]}]},profiles),
+        /Unconfirmed merged/);
 });
 
 test("adapter and world creation searches cannot use a later sample",()=>{

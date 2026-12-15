@@ -1741,6 +1741,12 @@ In the normal-world control `local-281-spawncontrol`, a full-size slime spawned,
 
 All 524 Node tests passed without skips and both new cases passed input validation. No gameplay credit for preparation. These changes affect the harness and its case data only.
 
+## Compact review of changed Mixin names
+
+On `local-280-movement` the reference check found 12 of 17 exact names. The new diagnostic identified the same four generated names found in manual review and left the unsampled controls method unresolved. The compact JSON result used 603 characters versus 6,585 for the full result. All previous fields matched after serialization. A suggestion requires a unique merged handler in the locked primary archive on the right side and a positive sample in the right phase. The five missing exact names still count as missing. Campaign verification is unchanged.
+
+`local-280-settings` changed Initial Zoom from 4× to 3× but never returned to the list. The screenshot showed Done after Save Changes. The driver now checks the committed value and captures that state before clicking Done. The run also reported twelve WebP image errors and receives no credit. The same missing ImageReaderSpi class reproduced outside gameplay. All 21 focused input, setting and action tests passed.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

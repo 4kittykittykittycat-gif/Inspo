@@ -13,9 +13,9 @@ function fixture() {
     const filtered={view:"list",ids:[spec.provider],query:spec.search,choose:point};
     const initial={...filtered,ids:[spec.provider,"other"],query:"",search:point};
     const selected={...filtered,selected:spec.provider,configure:point};
-    const before={view:"settings",label:spec.option,pending:4,changed:false,enabled:true,slider:point};
+    const before={view:"settings",label:spec.option,pending:4,changed:false,enabled:true,slider:point,save:point,saveLabel:"Done"};
     const configuration={initial,filtered,selected,before,returned:{...selected},
-        changed:{...before,pending:7,changed:true,save:point},reopened:{...before,pending:7},
+        changed:{...before,pending:7,changed:true,save:point,saveLabel:"Save Changes"},saved:{...before,pending:7},reopened:{...before,pending:7},
         retest:{letter:"J",before:70,active:10,restored:70}};
     const keys=[zoom,menu].map(({assign,...rest})=>rest);
     const trials=[{...keys[0],letter:"J",before:70,active:17.5,restored:70,confirmed:true},
@@ -23,7 +23,7 @@ function fixture() {
     const bindings=keys.map((t,i)=>({name:t.binding,code:"key.keyboard."+(i===0?"j":"m"),unbound:false}));
     const report={name:"x",check:{keyTrials:keys},interactions:{keyTrials:{trials,bindings,mappingCount:2}}};
     const files=["1","2","2-configured"].flatMap(i=>["before","active","restored"].map(x=>"x-input-"+i+"-"+x+".jpg"));
-    for (const s of ["selection","before","changed","reopened"]) files.push("x-option-2-"+s+".jpg");
+    for (const s of ["selection","before","changed","saved","reopened"]) files.push("x-option-2-"+s+".jpg");
     return {report,files,prior:trials[0],configuration};
 }
 
@@ -32,6 +32,18 @@ test("settings capture needs an exact, bounded case and an independently seriali
     for (const patch of [{provider:""},{initial:0},{initial:3.5},{fraction:1},{fraction:-1},{extra:1},{option:null}])
         assert.throws(()=>readInputs([{...menu,settings:{...spec,...patch}}]));
     assert.throws(()=>readInputs([{...zoom,settings:spec}]));
+});
+
+test("Save Changes must finish and display the committed value before Done is clicked",()=>{
+    for (const change of [o=>delete o.saved,o=>o.saved.changed=true,o=>o.saved.pending=4,
+        o=>o.saved.save=null,o=>o.saved.saveLabel="Save Changes",o=>o.saved.enabled=false]) {
+        const {prior,configuration,report,files}=fixture();
+        change(configuration);
+        assert.ok(!settingEvidence(spec,configuration,prior));
+        assert.deepEqual(actionProblems(report,files),["keyTrials evidence"]);
+    }
+    const {report,files}=fixture();
+    assert.deepEqual(actionProblems(report,files.filter(f=>!f.endsWith("-saved.jpg"))),["keyTrials evidence"]);
 });
 
 test("a saved change needs one selected provider, agreement after reopening and a changed camera",()=>{
