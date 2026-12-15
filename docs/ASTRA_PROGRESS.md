@@ -1767,6 +1767,10 @@ A foreground `campaign.mjs --session` request hashes every staged and evidence f
 
 Beta 31 distribution 419a492e now has 32 verified from 35 reviewed. Local-280-kitchen sampled all 66 requested methods. The burger raised food from 10 to 18 and saturation from zero to 12.8. The chef traded nine ropes for an emerald. The offer use, seven amethyst shards and three prismarine crystals survived a shared reload. The distant cabinet retained three lapis. Five cable models and a separate hopper model reported particle references. The two Friends and Foes targets remain partial pending broader creature and hut evidence.
 
+## Counting paintings after a reload
+
+The first Beta 31 gallery run mounted the paintings, reopened the world and collected the first one. The next inventory assertion incorrectly expected zero paintings. The verifier now expects the previous collections before each break and one more afterward. Independent fixture counts reject both a missing painting and an extra one. All four gallery tests passed. The interrupted attempt receives no credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

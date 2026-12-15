@@ -16,8 +16,12 @@ function sample() {
         const panel={art:{...art},plot,empty:true,hit:{target:[...plot.wall],face:"NORTH",layers:true},
             gone:true,recovered:i+1};
         for (const phase of ["ready",...phases]) {
-            const {checks,counts}=galleryChecks(art,plot,phase,uuid,i+1);
-            panel[phase]={checks,replies:counts.map(reply)};
+            const {checks}=galleryChecks(art,plot,phase,uuid,i+1);
+            const counts={
+                ready:[1,true,0,1,1], mounted:[1,true,1,0,1],
+                restored:[1,true,1,i,1], collected:[1,true,0,i+1]
+            };
+            panel[phase]={checks,replies:counts[phase].map(reply)};
             if (phase==="mounted" || phase==="restored") panel[phase].entity={
                 uuid,id:"minecraft:painting",entity:"Painting",renderer:"PaintingRenderer",alive:true,invisible:false,
                 ticks:15,targeted:true,variant:art.variant,size:[art.width,art.height,1/16],position:[...plot.center]
@@ -55,6 +59,7 @@ test("every painting must have consistent client and server identity, geometry, 
     for (const mutate of [
         (p,r)=>r.reopened=false,(p,r)=>r.before=1,p=>p.empty=false,p=>p.art.variant=spec[0].variant,
         p=>p.hit.layers=false,p=>p.hit.target[2]++,p=>p.ready.checks.pop(),p=>p.mounted.replies[3]=reply(1),
+        p=>p.restored.replies[3]=reply(0),p=>p.restored.replies[3]=reply(2),
         p=>p.restored.entity.variant=spec[0].variant,p=>p.restored.entity.position[1]++,
         p=>p.mounted.entity.size[0]=1,p=>p.restored.entity.targeted=false,p=>p.mounted.entity.invisible=true,
         p=>p.restored.entity.renderer="",p=>p.restored.replies[4]=reply(0),p=>p.restored.checks[4]="data entity @s {}",

@@ -52,7 +52,10 @@ export function galleryChecks(spec,plot,phase,identity,n) {
         checks.push("data entity "+identity+' {variant:"'+spec.variant+'"}');
     } else if (!lifted) throw Error("Invalid gallery phase");
     const present=phase==="restored" || phase==="mounted";
-    return {checks,counts:[1,true,present?1:0,lifted?n:phase==="ready"?1:0,...(lifted?[]:[1])]};
+    // Every panel is mounted before the save. After rejoining, each
+    // restored photo follows collection of the previous n-1 panels.
+    const held=lifted ? n : phase==="restored" ? n-1 : phase==="ready" ? 1 : 0;
+    return {checks,counts:[1,true,present?1:0,held,...(lifted?[]:[1])]};
 }
 
 export function galleryReplies(plan,obs) {
