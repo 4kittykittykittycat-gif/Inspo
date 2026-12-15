@@ -4,6 +4,9 @@ import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
 import {aimedAtHalf,slabTrial,pickupRoute} from "./slabs.mjs";
 import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
 import {confirmInsert,portalPlan,readPortal} from "./portal.mjs";
+import {physicalKey,readInputs,viewTransition} from "./key_trials.mjs";
+import {matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
+import {planeAgrees} from "./area_tools.mjs";
 
 const identifier=value=>typeof value==="string" && value.includes(":");
 const count=value=>Number.isSafeInteger(value) && value>=0;
@@ -259,7 +262,10 @@ function auditPortal(observe,spec,run) {
             return same(part?.conditions,conditions) && part.replies?.length===conditions.length &&
                 part.replies.every(line=>/\[CHAT\] Test passed$/.test(line));
         }),key+" server");
-        need(same(sample?.client,Array(positions.length).fill(interior || true)),key+" client");
+        // clientProperty returns the observed state text including its block ID.
+        const expected=positions.map(p=>interior || "Block{"+(p.final ? spec.frame : "minecraft:end_portal_frame")+
+            "}[eye="+!!p.final+",facing="+p.facing+"]");
+        need(same(sample?.client,expected),key+" client");
     }
     for (const [key,plan] of Object.entries({initial:empty,before:partial,restored:partial,completed:frames}))
         confirm(run[key],plan,key);
@@ -286,7 +292,75 @@ function auditPortal(observe,spec,run) {
     return row;
 }
 
-const categories=["recipes","animals","slabs","sharedSave","portal"];
+function auditInput(observe,spec,run,trial,i) {
+    const {row,need,image}=observe(i);
+    row.binding=spec?.binding;
+    const {before,active,restored,confirmed,letter,...data}=trial || {};
+    need(!!spec && same(spec,data),"requested key trial");
+    try {
+        readInputs([spec]);
+        need(count(run.mappingCount) && run.mappingCount===run.bindings.length &&
+            physicalKey(run.bindings,spec.binding)===letter,"unique binding");
+        need(viewTransition(spec,before,before,false),"before");
+        need(viewTransition(spec,before,active,true),"active");
+        need(viewTransition(spec,before,restored,false),"restored");
+    } catch { need(false,"unresolved key trial"); }
+    need(confirmed===true,"survival and target");
+    for(const phase of ["before","active","restored"]) image("input-"+i+"-"+phase);
+    return Object.assign(row,{letter,before,active,restored});
+}
+
+function harvestEvidence(observe,spec,run,ticking) {
+    const rows=[];
+    const at=run?.platform;
+    const ready=Array.isArray(at) && at.length===3 && at.every(Number.isSafeInteger);
+    function check(prefix,entry,quantity,center) {
+        const {row,need,image}=observe(rows.length+1);
+        rows.push(Object.assign(row,{action:prefix,yield:entry?.after-entry?.before}));
+        need(ready && count(run.speed) && run.speed===run.restored,"platform and random ticks");
+        if (ticking) need(run?.active?.status==="ENTITY_TICKING" && run.active.entities===true &&
+            run.active.spectator===false && run.active.clientLoaded===true,"ticking");
+        need(ready && same(entry?.hit?.target,center) && entry?.hit?.layers===true,"target");
+        need(entry?.quantity===quantity && count(entry.before) && count(entry.after) &&
+            entry.after-entry.before===quantity && entry.samples?.at(-1)===entry.after &&
+            entry.samples.every((n,i,list)=>count(n) && n>=(i ? list[i-1] : entry.before)),"survival pickup");
+        for (const phase of ["before","after","collected"]) image(prefix+"-"+phase);
+        return need;
+    }
+    const blocks=(obs,ids)=>!obs?.clientTimeout && same(obs?.expected,ids) &&
+        planeAgrees(obs.blocks,ids,obs.replies);
+    if(spec?.field || run?.field) {
+        const f=run?.field,single=spec?.field==="single",cells=ready && plot(at);
+        const need=check("field",f,single ? 1 : 8,cells?.[4]);
+        need(!!spec?.field && same(f?.cells,cells) && blocks(f?.crop,Array(9).fill("minecraft:wheat")),"field");
+        for(const [stage,expected] of [["ripe",stages(true)],["replanted",stages(false,single)]]) {
+            const age=f?.[stage];
+            need(same(age?.expected,expected) && Array.isArray(age?.client) &&
+                planeAgrees(age.client.map(c=>c?.value),expected,age.replies),stage);
+        }
+    }
+    if(spec?.tree || run?.tree) {
+        const cells=ready && trees(at),base=cells?.[0],trials=run?.tree?.trials;
+        const logs=[...Array(6).fill("minecraft:oak_log"),...Array(3).fill("minecraft:oak_leaves")];
+        for(const [i,prefix] of ["trunk-control","trunk"].entries()) {
+            const trial=trials?.[i],plan=treeTrial(spec?.tree || {},i===0);
+            const need=check(prefix,trial,plan.quantity,base);
+            need(!!spec?.tree && same(run?.tree?.cells,cells) && trials?.length===2 &&
+                Object.entries(plan).every(([k,v])=>same(trial?.[k],v)),"tree plan");
+            need(blocks(trial?.beforeBlocks,logs) && blocks(trial?.afterBlocks,plan.expected),"tree blocks");
+            const valid=(e,type,side,pos)=>ready && e?.type===type && e.side===side &&
+                same(e.at,pos) && count(e.tick) && matchesCut(e,pos,plan.crouch);
+            const {pose,attacks,breakEvent}=trial || {};
+            const server=Array.isArray(attacks) && attacks.find(e=>valid(e,"HIT","server",base));
+            need(server && attacks.length===2 && attacks.some(e=>valid(e,"HIT","client",base)) &&
+                valid(pose,"POSE","server",at) && valid(breakEvent,"BREAK","server",base) &&
+                server.tick>=pose.tick && breakEvent.tick>=server.tick,"pose and break events");
+        }
+    }
+    return rows;
+}
+
+const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -301,7 +375,10 @@ export function inspectActions(report,shots) {
     const slabs=steps(trials,actions?.slabs,(expected,r,i)=>slab(observe,expected,r,i));
     const sharedSave=check.sharedSave || actions?.sharedSave ? [shared(observe,check,actions)] : [];
     const portal=check.portal || actions?.portal ? [auditPortal(observe,check.portal,actions?.portal)] : [];
-    const rows={recipes,animals,slabs,sharedSave,portal},indexed=new Set();
+    const keyTrials=steps(check.keyTrials,actions?.keyTrials?.trials,(spec,r,i)=>
+        auditInput(observe,spec,actions?.keyTrials,r,i));
+    const harvest=harvestEvidence(observe,check.harvest,actions?.harvest,check.waitTicking);
+    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

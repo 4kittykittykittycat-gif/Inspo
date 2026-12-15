@@ -98,6 +98,10 @@ Add `--brief` to `inspect_actions.mjs` for a one-line JSON display of completed 
 
 For a repeat run, add `--reference scripts/mod_engine/reviews/outfitter-local-221.json` or a different reviewed packet from the same lock. This reads the requested methods as a checklist. The summary shows how many exact names have positive samples in the corresponding phase of the current pack, the first missing request and the targets with no requests. The detailed output lists each lookup. Generated Mixin handler names can change between packs. Check any differences against the merged handler owner and current recording. The comparison never imports previous observations or scores. The final review reads the original recordings again.
 
+Harvest rows check all nine client blocks against server confirmations, including the unripe control and any untouched neighbors. Both tree trials require matching stance, attack events, break decision, axe damage, blocks and survival pickup totals. The before, after and collected frames are required for new runs. Older harvest captures may lack the last frame. Portal rows compare the exact client block and facing with server states and saved eye data.
+
+Before taking a surface overview, the driver checks the 25 nearby cached chunks with a bounded backoff. This read does not load terrain or move the camera. The raw report includes the missing coordinates at each poll. The ordinary image and renderer checks still apply, including when the cache check times out. Candidate camera positions also check adjacent cells near the lens, sharing one sample per distinct block in a single browser call.
+
 ### Audit pack attempts on a single build
 
 ```sh
@@ -344,6 +348,12 @@ The driver places both blocks in survival, checks item costs, reads the client b
 Use `--slabs scripts/mod_engine/cases/slabs.json` with KleeSlabs, Balm and Fabric API. Each entry names a slab block and a survival tool. Include only one mod that changes slab breaking in an attribution run.
 
 Each trial places two slabs with separate clicks and checks both inventory costs. The driver aims at the north face of the double slab and records the exact hit point again before mining. A top hit must leave the bottom slab. A bottom hit must leave the top slab. The client and server must agree about the remaining half and its subsequent removal. The player must collect one slab after each break. Review the frames for both orientations and tools.
+
+### Zoom and brightness keys
+
+Use `--key-trials scripts/mod_engine/cases/view.json` with Just Zoom, Konkrete, Full Brightness Toggle, Collective and Fabric API. The driver records the installed key map and uses physical key events while the player faces a target in survival. Missing, duplicate, unbound and conflicting letter bindings fail the trial.
+
+Each input requires three images and three measurements. Holding zoom must reduce camera FOV by at least a quarter and releasing must restore it within 0.05 degrees. The brightness toggle must increase gamma by at least one and then return it to the original value. Screen trials specify a class and check that Escape returns to gameplay. The driver measures again after the transition, checks the player's survival position and target block on the server, and never writes the measured options. The report checks the bindings, transitions, observations and images again. Inspect all three views before awarding a verdict.
 
 ### Distinct End portal eyes
 
@@ -730,7 +740,7 @@ For an expected omission, include a positive `fields.id` assertion and list top-
 
 The inventory and the screen opened by an item each get up to 90 seconds, bounded by `WORLD_MS`. After the server confirms a component change the driver waits for the client stack to match too. The report keeps the selected client's component values as strings alongside the server's original data response. Compare both with the rendered result.
 
-When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, signals, handling, stations, item uses, canopy, crops, harvesting, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
+When combining checks, the order is configuration, menus, crafting, area tools, armor, display, pairs, slabs, portal, keyboard trials, signals, handling, stations, item uses, canopy, crops, harvesting, face storage, terminals, entities, routes, attachments, visits, generated blocks and placement. If a group reports unsuccessful observations after returning to the world, the driver records them in `interactions.failures` and can collect the remaining independent observations. The run still fails. A disconnected player or an exception in the middle of an action stops the sequence.
 
 Component changes can require synchronous generation. Each changed-item check gets one `WORLD_MS` deadline for polling and server responses together. A negative reply permits another query while time remains. A missing reply stops the sequence because the next command would use the same chat response format.
 

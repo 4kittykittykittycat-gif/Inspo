@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {flatRegions,captureSurface,skyRegions} from "./surface_frame.mjs";
 import {cameraReadings,detailCandidates,detailRing,nearbyColumns,rankDetails,renderNeighborhood,
-    selectDetails,surfaceCameras,hillsideCameras} from "./visits.mjs";
+    selectDetails,surfaceCameras,hillsideCameras,cameraMargin,surveyCameras,waitForColumns} from "./visits.mjs";
 
 const w=256,h=128;
 
@@ -44,6 +44,31 @@ test("avoid an obstructed or unloaded camera without replacing a single block",(
     assert.equal(cameraReadings(cameras,Array(36).fill(null)).find(c=>c.clear),undefined);
     assert.throws(()=>cameraReadings(cameras,hidden.slice(1)),/Incomplete/);
 });
+test("reject a block beside the eye before capture and share samples between views",async()=>{
+    const options=surfaceCameras([40,63,24],65);
+    const views=[options[0],options[0],options[1]].map(cameraMargin);
+    const trunk=[39,82,15],blocked=trunk.join();
+    assert.ok(!options[0].checks.some(at=>at.join()===blocked));
+    const sample=async block=>{
+        let calls=0;
+        const result=await surveyCameras({ev:async expr=>{
+            calls++;
+            const cells=JSON.parse(expr.slice(expr.lastIndexOf(")([")+2,-1));
+            const ids=cells.map(c=>c.at.join());
+            assert.equal(new Set(ids).size,ids.length);
+            assert.ok(ids.length<views.flatMap(v=>v.checks).length);
+            return ids.map(k=>k===blocked ? block : "minecraft:air");
+        }},views);
+        assert.equal(calls,1);
+        assert.deepEqual(result[0],result[1]);
+        return result.map(r=>r.clear);
+    };
+    assert.deepEqual(await sample("minecraft:air"),[true,true,true]);
+    assert.deepEqual(await sample("minecraft:red_terracotta"),[false,false,true]);
+    assert.deepEqual(await sample(null),[false,false,true]);
+    await assert.rejects(surveyCameras({ev:async()=>[]},views),/Incomplete/);
+});
+
 function terrain(rectangles) {
     const frame=new Uint8Array(w*h*4);
     for (let i=0;i<frame.length;i+=4) {
@@ -186,4 +211,29 @@ test("a thin seam between textured columns can fit between every tile sample",as
     assert.equal(await captureSurface(driver,"visit-1",record,()=>ms),true);
     assert.deepEqual(record.frames.map(f=>f.clear),[false,false,true,true]);
     await assert.rejects(captureSurface({...driver,ev:async()=>({tiles:1000,largest:0})},"other",{}),/Invalid/);
+});
+
+test("wait for neighboring chunks without requesting any or capturing partial frames",async()=>{
+    const points=nearbyColumns([],[-1,81,16],"");
+    let ms=0;
+    const observations=[];
+    const driver={worldMs:10000,sleep:async n=>{ms+=n;},ev:async expr=>{
+        const cache={},client={},level={};
+        const r={invokeStatic:()=>client,getField:()=>level,invokeVirtual:(o,m,d,args)=>{
+            if(o===level && m==="getChunkSource") return cache;
+            assert.equal(o,cache);
+            assert.equal(m,"hasChunk");
+            return args[0]!==-3 || ms>=1500;
+        }};
+        return eval(expr.replace(",null)",",null,r)"));
+    }};
+    await waitForColumns(driver,[-1,81,16],observations,()=>ms);
+    assert.deepEqual(observations.map(o=>[o.elapsed,o.missing.length]),[[0,5],[500,5],[1500,0]]);
+    assert.deepEqual(observations[0].missing[0],[-3,-1]);
+    ms=0;
+    const brief=[];
+    await waitForColumns({...driver,worldMs:400},[-1,81,16],brief,()=>ms);
+    assert.equal(brief.length,1);
+    assert.equal(brief[0].missing.length,5);
+    await assert.rejects(waitForColumns({...driver,ev:async()=>points},[-1,81,16],[]),/Incomplete/);
 });

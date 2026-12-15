@@ -54,7 +54,8 @@ test("audit all frame transitions, duplicate, rejoin, center and screenshots aga
             const conditions=rows.splice(0,9);
             server.push({conditions,replies:conditions.map(()=>"1.2 [log] [CHAT] Test passed")});
         }
-        return {server,client:list.map(()=>id || true)};
+        return {server,client:list.map(({initial,final},i)=>id ||
+            (i<filled?final:initial).replace(/^(.+?)\[(.+?)\].*$/,"Block{$1}[$2]"))};
     }
     const air=()=>snapshot(center,0,"minecraft:air");
     const uses=[...frames.slice(0,11),{...frames.at(-1),item:frames[0].item},frames.at(-1)].map((f,i)=>{
@@ -75,7 +76,7 @@ test("audit all frame transitions, duplicate, rejoin, center and screenshots aga
     };
     assert.deepEqual(inspect().portal[0].gaps,[]);
     for(const mutate of [p=>p.before.server[1].conditions.pop(),p=>p.uses[0].events.pop(),
-        p=>p.uses[11].after=0,p=>p.uses[11].state.client[0]=false,p=>p.uses[12].item=spec.items[0],
+        p=>p.initial.client[0]=true,p=>p.restored.client.reverse(),p=>p.uses[11].after=0,p=>p.uses[11].state.client[0]=false,p=>p.uses[12].item=spec.items[0],
         p=>p.restored.server[0].replies[0]="[CHAT] Test failed",p=>p.activeChunk.entities=false,
         p=>p.closed.client[1]="minecraft:end_portal",p=>p.portal.client.pop(),p=>p.reopened=false,
         p=>p.uses.pop(),p=>p.completed.server=[]]){

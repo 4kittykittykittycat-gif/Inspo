@@ -2,6 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {briefActions,inspectActions,referenceSamples} from "./inspect_actions.mjs";
 
+test("key evidence requires the active change, recovery, unambiguous key and all three views",()=>{
+    const spec={kind:"zoom",binding:"example.zoom",toggle:false};
+    const trial={...spec,before:70,active:30,restored:70,letter:"Z",confirmed:true};
+    const run={mappingCount:1,bindings:[{name:spec.binding,code:"key.keyboard.z",unbound:false}],trials:[trial]};
+    const report={name:"demo",check:{keyTrials:[spec]},interactions:{keyTrials:run}};
+    const shots=["before","active","restored"].map(k=>"demo-input-1-"+k+".jpg");
+    const audit=()=>inspectActions(report,shots).keyTrials[0].gaps;
+    assert.deepEqual(audit(),[]);
+    trial.active=68;
+    trial.restored=30;
+    trial.confirmed=false;
+    run.bindings.push({...run.bindings[0],name:"example.other"});
+    run.mappingCount++;
+    shots.pop();
+    assert.deepEqual(audit(),["unresolved key trial","survival and target","demo-input-1-restored.jpg"]);
+    run.bindings.pop();
+    run.mappingCount--;
+    assert.deepEqual(audit().slice(0,2),["active","restored"]);
+    run.trials=[];
+    assert.ok(audit().includes("requested key trial"));
+});
+
 test("reference searches are phase-specific, count fresh positive samples and import no verdicts",()=>{
     const profiles={join:{methods:{f:5,g:2}},serverPlay:{methods:{h:1}},server:{methods:{i:0,j:"2"}}};
     const reference={a:{methods:["f"],interactionMethods:["g"],stages:{gameplay:"passed"}},
@@ -171,4 +193,25 @@ test("animals require the same variant, motion, UUID and confirmed pen on reload
         {restored:{...named,variant:"a:red"}},{restored:{...named,uuid:first.uuid.replace("4","9")}},
         {afterSave:{...saved,active:null}},{beforeSave:{...saved,variant:false}},
         {serverVariant:false},{next:first},{named:undefined},{tagTarget:null}]) assert.ok(inspect(change).length);
+});
+
+test("a single harvest leaves the other seven ripe crops and the unripe corner alone",()=>{
+    const replies=Array(9).fill("1 [log] [INFO] minecraft - [System] [CHAT] Test passed");
+    const ages=expected=>({expected,client:expected.map(value=>({value})),replies});
+    const field={cells:Array.from({length:9},(_,i)=>[i%3-1,220,2+Math.floor(i/3)]),
+        before:0,quantity:1,after:1,samples:[0,1],hit:{target:[0,220,3],layers:true},
+        crop:{expected:Array(9).fill("minecraft:wheat"),blocks:Array(9).fill("minecraft:wheat"),replies},
+        ripe:ages([7,7,7,7,7,7,7,7,3]),replanted:ages([7,7,7,7,0,7,7,7,3])};
+    const report={name:"demo",check:{harvest:{field:"single"}},
+        interactions:{harvest:{platform:[0,220,0],speed:3,restored:3,field}}};
+    const shots=["before","after","collected"].map(k=>"demo-field-"+k+".jpg");
+    const gaps=()=>inspectActions(report,shots).harvest[0].gaps;
+    assert.deepEqual(gaps(),[]);
+    field.replanted.client[8].value=0;
+    assert.deepEqual(gaps(),["replanted"]);
+    field.after=8;
+    shots.pop();
+    assert.deepEqual(gaps(),["survival pickup","demo-field-collected.jpg","replanted"]);
+    report.check.harvest.tree={crouch:true,replant:true,damage:6};
+    assert.equal(inspectActions(report,shots).harvest.filter(r=>r.gaps.length).length,3);
 });

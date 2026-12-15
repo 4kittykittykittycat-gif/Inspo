@@ -29,6 +29,7 @@ export function checkIdentity(report,expected) {
             !!c.inspectorPipe!==!!expected.args?.includes("--inspector-pipe") ||
             !!c.sharedSave!==!!expected.args?.includes("--share-save") ||
             !!c.portal!==!!expected.args?.includes("--portal") ||
+            !!c.keyTrials!==!!expected.args?.includes("--key-trials") ||
             !!c.slabs!==!!expected.args?.includes("--slabs") || !isDeepStrictEqual(c.probe,probe))
         throw Error("Run identity mismatch for "+build);
 }
@@ -62,9 +63,10 @@ export function makePacket(expected,site,corpus,hashes) {
     if (!report.enteredWorld || report.site?.mode!=="engine" || !report.interactions?.returned ||
             !report.interactions?.received || report.interactions.failures?.length) flags.push("gameplay");
     if (!shots.length) flags.push("images");
-    if (report.check.sharedSave || report.check.slabs || report.check.portal) {
+    const verifiedActions=["slabs","sharedSave","portal","keyTrials","harvest"];
+    if (verifiedActions.some(name=>report.check[name])) {
         const audit=inspectActions(report,shots);
-        for (const name of ["slabs","sharedSave","portal"]) {
+        for (const name of verifiedActions) {
             if ((report.check[name] && !audit[name].length) || audit[name].some(r=>r.gaps.length))
                 flags.push(name+" evidence");
         }

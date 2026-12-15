@@ -110,6 +110,7 @@ async function field(driver,position,record,single) {
     await sleep(800);
     await shot("field-after");
     await pickup(driver,wheat,[4,0,2,8,6,4].map(i=>cells[i]),record);
+    await shot("field-collected");
 }
 
 // Accept only output from the observer in its own realm. In particular a
@@ -185,6 +186,7 @@ async function cut(driver,position,cells,entry) {
     await driver.shot(prefix+"-after");
     const [x,y,z]=at;
     await pickup(driver,wood,[[x,y,z-1],[x-1,y,z],[x+1,y,z],[x,y,z+1]],entry);
+    await driver.shot(prefix+"-collected");
 }
 
 async function forest(driver,position,tree,record) {

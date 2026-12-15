@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "zoom",
+    "binding": "justzoom.keybinds.keybind.zoom",
+    "toggle": false
+  },
+  {
+    "kind": "gamma",
+    "binding": "fullbrightnesstoggle.key.togglebrightness",
+    "toggle": true
+  }
+]

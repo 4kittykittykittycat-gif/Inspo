@@ -179,6 +179,26 @@ export function nearbyColumns(chunks,[x,,z],dimension) {
     return points;
 }
 
+// Reading cached columns is much cheaper than repeatedly encoding the
+// entire screen while neighboring chunks are still arriving. Never request
+// a chunk. The time limit only ends this pre-check. All image checks follow.
+export async function waitForColumns(driver,focus,observations,now=Date.now) {
+    const points=nearbyColumns([],focus,"").map(({cx,cz})=>({cx,cz}));
+    const expr="("+renderNeighborhood+")("+JSON.stringify(points)+",null)";
+    const start=now(),limit=Math.min(driver.worldMs,90000);
+    for (let delay=500;;delay=Math.min(5000,delay*2)) {
+        const samples=await driver.ev(expr);
+        if (!Array.isArray(samples) || samples.length!==points.length || samples.some((s,i)=>
+            s?.cx!==points[i].cx || s.cz!==points[i].cz || typeof s.loaded!=="boolean"))
+            throw Error("Incomplete chunk cache observations");
+        const missing=samples.filter(p=>!p.loaded).map(p=>[p.cx,p.cz]);
+        const elapsed=now()-start;
+        observations.push({elapsed,missing});
+        if (!missing.length || elapsed+delay>=limit) return;
+        await driver.sleep(delay);
+    }
+}
+
 async function surveyRenderer(driver,focus,dimension) {
     const points=nearbyColumns(generatedWorld(driver.log).chunks,focus,dimension);
     const samples=await driver.ev("("+renderNeighborhood+")("+JSON.stringify(points)+","+placementProbe+")");
@@ -264,6 +284,39 @@ export function cameraReadings(options,blocks) {
     });
 }
 
+// The center ray can be clear while a neighboring trunk or cliff covers
+// the edge of the lens. Check the near field before choosing a viewpoint.
+// Keep all original sightline cells, including the low ones near the target.
+export function cameraMargin(view) {
+    const [x,y,z]=view.feet,cells=new Map();
+    const include=at=>cells.set(at.join(","),at);
+    for (const at of view.checks) include(at);
+    for (let h=y+2;h>=y-4;--h) {
+        const row=view.checks.filter(p=>p[1]===h);
+        const radius=h>=y?1:2;
+        for (const [a,,b] of row.length?row:[[x,h,z]]) {
+            for (let dx=-radius;dx<=radius;dx++) for (let dz=-radius;dz<=radius;dz++)
+                include([a+dx,h,b+dz]);
+        }
+    }
+    return {...view,checks:[...cells.values()]};
+}
+
+// Multiple candidate views often occupy the same column. Read each cell
+// once in one browser evaluation and retain every result for each view.
+export async function surveyCameras(driver,options) {
+    const cells=[],known=new Map();
+    const indices=options.flatMap(view=>view.checks.map(at=>{
+        const key=at.join(",");
+        if (!known.has(key)) known.set(key,cells.push({at})-1);
+        return known.get(key);
+    }));
+    const observed=await driver.ev("("+clientBlocks+")("+JSON.stringify(cells)+")");
+    if (!Array.isArray(observed) || observed.length!==cells.length)
+        throw Error("Incomplete camera observations");
+    return cameraReadings(options,indices.map(i=>observed[i]));
+}
+
 async function openCamera(driver,focus,height,visit) {
     const world=generatedWorld(driver.log);
     visit.cameraTerrain=viewPoints(world,focus,visit.dimension);
@@ -271,9 +324,7 @@ async function openCamera(driver,focus,height,visit) {
     const uphill=hillsideCameras(focus,height,slopes);
     if (uphill.length) visit.slopes=slopes;
     const options=[...uphill,...surfaceCameras(focus,height,visit.cameraTerrain)];
-    const cells=options.flatMap(o=>o.checks.map(at=>({at})));
-    const observed=await driver.ev("("+clientBlocks+")("+JSON.stringify(cells)+")");
-    visit.cameras=cameraReadings(options,observed);
+    visit.cameras=await surveyCameras(driver,options.map(cameraMargin));
     const best=visit.cameras.find(o=>o.clear);
     if (!best) return null;
     const yaw=best.yaw??0;
@@ -528,6 +579,7 @@ export async function visitWorld(driver, targets, results, templates) {
         await key("F1","F1",112);
         await sleep(800);
         if (surface) {
+            await waitForColumns(driver,focus,visit.cacheChecks=[]);
             visit.rendererBefore=await surveyRenderer(driver,focus,dimension);
             await captureSurface(driver,"visit-"+results.length,visit.overviewFrames={});
             if (visit.overviewFrames.frames.some(frame=>!frame.clear))
