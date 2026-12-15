@@ -1145,6 +1145,16 @@ The 27-target local-221 Outfitter run verified 22 targets after two separate sav
 
 With Field, Tank and Emporium, site 56 now has 48 verified, eight partial and 447 to go. Every verdict refers to a complete review on the same distribution.
 
+## Server startup on 26.3.3-beta.19
+
+Site 57 has fingerprint `a77c9d8e96b5c75d1d55025b0c064d34f2b948afeef9ded019804ad8166d2736`. It is the fixed candidate for the next campaign. Its unminified translator is 4,299,566 bytes and 1,075,619 bytes under gzip level 9, an increase of 1,518 compressed bytes from site 56. The previous distribution keeps its own 48 verdicts.
+
+Three locked dependency graphs use the storage and error handlers that local-219 could not place. Another five use the server directory handler that stopped local-222. The translator validates the transformed launcher instructions and runs the actual handlers. It recognizes the directory argument reaching the services factory, chains the storage expressions in order and identifies the exception handler around pack configuration and world loading. Unsupported local reads, unrelated warnings, removed instructions and wrong signatures remain visible. The directory callback runs after bootstrap without opening a desktop path.
+
+The shared changes are limited to WebWorkerServer and the release feed. Two private worker calls expose world storage and pack startup errors. The worker closes storage on a failed callback. Ordinary world creation must exercise any installed storage hook. The error hook has a separate counter and a successful session may never trigger it. The locked BCLib graph preserved the original exception identity and nested cause in the linked diagnostic. The 626 linker warnings matched the previous link by sorted text.
+
+Both strict JDK suites matched 4,444 of 4,444 checks. The patch, world mod, JVM, WebGPU, SIMD, standalone loader, class packs, migration, collection, character names and compiler probes passed. The first full test pass included 365 Node tests. The first 13-target live run entered its world with matching registries but lost the moving target during a variant check. No gameplay verdict is inferred from these diagnostics.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

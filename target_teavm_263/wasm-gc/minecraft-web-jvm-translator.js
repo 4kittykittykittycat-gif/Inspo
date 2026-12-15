@@ -77234,11 +77234,15 @@ rt._engine.answer(W,K,startWorker);
 return before.length+after.length;}
 // The worker's entry point starts mods after Bootstrap.bootStrap, at the
 // same boundary as the server launcher. Keep just the instructions Mixin
-// inserted between bootstrap and settings. Separate callbacks after the
+// inserted between bootstrap and settings or just before construction
+// of the launcher's server directory. Separate callbacks after the
 // Services assignment run when the worker has its own offline Services.
-// No launcher, CLI, service or file setup runs here.
+// Opening storage and reporting a pack load failure have their own worker
+// dispatch points. No launcher, CLI, service or file setup runs here.
 const SERVER_MAIN=_MC+"server/Main",MAIN_KEY="main([Ljava/lang/String;)V";
 const SERVER_SERVICES="L"+_MC+"server/Services;";
+const STORAGE_SOURCE=_MC+"world/level/storage/LevelStorageSource",WORLD_ACCESS="L"+STORAGE_SOURCE+"$LevelStorageAccess;";
+const PACK_ERROR="Ljava/lang/Exception;";
 function workerEntry(c,edits,hooks){
 const md=c.methodDefs[MAIN_KEY];
 if(!md||!md.code||!(md.accessFlags&ACC_STATIC)||edits.length%3!==0)throw Error("Invalid server launcher");
@@ -77249,10 +77253,10 @@ for(let i=0;i<edits.length;i+=3)if(edits[i]===MAIN_KEY&&edits[i+1]===MAIN_KEY)te
 if(!at||!text)throw Error("Cannot locate the server launcher injections");
 const ci="org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
 const factory="M"+_MC+"server/Services.create(Lcom/mojang/authlib/services/MinecraftServicesDiscoveryService;Ljava/io/File;)"+SERVER_SERVICES;
-const accept=function(start,end,slot){
+const accept=function(start,end,slot,type){
 const vars=new Set([0]);
 if(slot>0)vars.add(slot);
-const callback="L"+ci+";"+(slot>0?SERVER_SERVICES:"")+")V";
+const callback="L"+ci+";"+(slot>0?type:"")+")V";
 let calls=0;
 for(let k=start;k<end;k++){
 const p=at[k],op=b[p],l=localOf(b,p);
@@ -77284,9 +77288,62 @@ const target=c.methodDefs[call.name+call.descriptor];
 if(!target||!(target.accessFlags&ACC_STATIC))return false;
 calls++;}
 return calls>0;};
+const localRef=function(i,store){
+const p=at[i],op=b[p]===0xC4?b[p+1]:b[p];
+if(store?op===0x3A||op>=0x4B&&op<=0x4E:op===0x19||op>=0x2A&&op<=0x2D){
+const slot=localOf(b,p)[0];
+if(slot>0&&slot<md.code.maxLocals)return slot;}
+return -1;};
+// The worker has no CLI. A callback before constructing the server's
+// root directory can use the empty arguments and its CallbackInfo, never
+// the desktop path, OptionSet, or unfinished File on the operand stack.
+// Require the exact value flow into the subsequent Services factory.
+const beforeDirectory=function(start,end){
+if(start<6||end+5>=at.length-1)return false;
+const dir=localRef(end+1,true),p=at[start-1];
+return dir>0&&localRef(end+4,false)===dir&&b[at[end+5]]===0xB8&&siteKeyAt(cp,b,at[end+5])===factory&&
+b[at[end]]===0xB7&&siteKeyAt(cp,b,at[end])==="Mjava/io/File.<init>(Ljava/lang/String;)V"&&
+b[p]===0xC0&&cp[u2At(b,p+1)]?.name===_STR&&b[at[start-2]]===0xB6&&
+siteKeyAt(cp,b,at[start-2])==="Mjoptsimple/OptionSet.valueOf(Ljoptsimple/OptionSpec;)Ljava/lang/Object;"&&
+localRef(start-3,false)>0&&localRef(start-4,false)>0&&b[at[start-5]]===0x59&&
+siteKeyAt(cp,b,at[start-6])==="Njava/io/File";};
+// Only a chain of static (access)->access expressions directly between
+// the factory and its assignment. Keep the output of each for the next.
+const accessCalls=function(start,end){
+if(start<1||b[at[start-1]]!==0xB6||localRef(end,true)<1||
+siteKeyAt(cp,b,at[start-1])!=="M"+STORAGE_SOURCE+".validateAndCreateAccess(Ljava/lang/String;)"+WORLD_ACCESS)return null;
+const calls=[];
+for(let i=start;i<end;i++){
+const p=at[i],ref=b[p]===0xB8&&cp[u2At(b,p+1)];
+if(!ref||ref.owner!==SERVER_MAIN||!ref.name.startsWith("modifyExpressionValue$")||
+ref.descriptor!=="("+WORLD_ACCESS+")"+WORLD_ACCESS)return null;
+const target=c.methodDefs[ref.name+ref.descriptor];
+if(!target||!(target.accessFlags&ACC_STATIC))return null;
+calls.push(ref);}
+return calls;};
+// The launcher's warning consumes LOGGER, a message, and the original
+// exception. Require the catch to cover pack configuration and a WorldStem
+// result so unrelated warning handlers cannot be relocated here.
+const errorLocal=function(start,end){
+if(start<4||b[at[end]]!==0xB9||b[at[end+1]]!==0xB1||
+siteKeyAt(cp,b,at[end])!=="Morg/slf4j/Logger.warn(Ljava/lang/String;Ljava/lang/Throwable;)V"||
+b[at[start-3]]!==0xB2||siteKeyAt(cp,b,at[start-3])!=="F"+SERVER_MAIN+".LOGGER:Lorg/slf4j/Logger;")return -1;
+const p=at[start-2],msg=b[p]===0x12?cp[b[p+1]]:b[p]===0x13?cp[u2At(b,p+1)]:null;
+const slot=localRef(start-4,true);
+if(!msg||msg.tag!==8||slot<1||localRef(start-1,false)!==slot)return -1;
+for(const h of md.code.exceptionTable){
+if(h.handlerPc!==at[start-4]||h.catchType!=="java/lang/Exception")continue;
+let config=false;
+for(let i=at.indexOf(h.startPc);i>=0&&i<start-4&&at[i]<h.endPc;i++){
+const p=at[i],ref=cp[u2At(b,p+1)];
+if(b[p]===0xB8&&ref&&ref.owner===SERVER_MAIN&&ref.name==="loadOrCreateConfig"&&
+ref.descriptor.endsWith(")L"+_MC+"server/WorldLoader$InitConfig;"))config=true;
+if(config&&b[p]===0xC0&&ref&&ref.name===_MC+"server/WorldStem")return slot;}}
+return -1;};
 // A cancellation returns from main. Leave a zero below each callback's
 // operands so an early return reports cancellation instead of falling through.
-const early=[0x03],late=[0x03],placed=[];
+const early=[0x03],late=[0x03],failure=[0x03],placed=[];
+let access=null;
 let k=0,phase=0,slot=-1;
 for(const [op,n]of editRuns(text)){
 if(!Number.isSafeInteger(n)||n<=0)throw Error("Invalid server launcher edit length");
@@ -77298,17 +77355,27 @@ const end=k+n;
 if(end>=at.length)throw Error("Invalid launcher edit range");
 if(op==="+"){
 const what=callsIn(c,b,at,[k,end]);
-if((phase!==1&&slot<1)||!accept(k,end,slot)){
+const chain=phase===2&&!access&&accessCalls(k,end);
+if(chain){
+access=chain;
+placed.push([key,what]);
+k=end;
+slot=-1;
+continue;}
+const error=phase===2&&failure.length===1?errorLocal(k,end):-1;
+if(error>0)slot=error;
+if((phase!==1&&slot<1&&!(phase===2&&beforeDirectory(k,end)))||!accept(k,end,slot,error>0?PACK_ERROR:SERVER_SERVICES)){
 hooks.left.push([key,what]);
 k=end;
 slot=-1;
 continue;}
-const out=slot>0?late:early;
+const out=error>0?failure:slot>0?late:early;
 // Store the method's second argument in the original local. All copied
 // instructions retain their lengths, including short branches.
 if(slot>0&&out.length===1){
 out.push(0x2B);
-for(let p=at[k-1];p<at[k];p++)out.push(b[p]);}
+const i=error>0?k-4:k-1;
+for(let p=at[i];p<at[i+1];p++)out.push(b[p]);}
 for(;k<end;k++){
 const p=at[k];
 if(b[p]===0xB1)out.push(0xAC);
@@ -77320,9 +77387,7 @@ for(;k<end;k++){
 const ref=siteKeyAt(cp,b,at[k]);
 if(ref==="M"+_MC+"server/Bootstrap.bootStrap()V")phase=1;
 if(ref==="N"+_MC+"server/dedicated/DedicatedServerSettings"&&phase===1)phase=2;}
-if(phase===2&&n>=2&&siteKeyAt(cp,b,at[end-2])===factory){
-const p=at[end-1],store=b[p]===0xC4?b[p+1]:b[p];
-if(store===0x3A||store>=0x4B&&store<=0x4E)slot=localOf(b,p)[0];}
+if(phase===2&&n>=2&&siteKeyAt(cp,b,at[end-2])===factory)slot=localRef(end-1,true);
 }else throw Error("Invalid server launcher edits");}
 if(k!==at.length-1||phase!==2)throw Error("Missing server bootstrap or settings boundary");
 if(!placed.length)return null;
@@ -77332,7 +77397,8 @@ if(out.length===1)return null;
 out.push(0x57,0x04,0xAC);
 return{name,descriptor:"([Ljava/lang/String;"+extra+")Z",accessFlags:ACC_STATIC|0x1000,annotations:[],
 code:{bytes:new Uint8Array(out),exceptionTable:[],maxStack:md.code.maxStack+1,maxLocals:md.code.maxLocals}};};
-return{early:make(early,"web$bootstrap",""),late:make(late,"web$services",SERVER_SERVICES)};}
+return{early:make(early,"web$bootstrap",""),late:make(late,"web$services",SERVER_SERVICES),
+access,failure:make(failure,"web$packFailure",PACK_ERROR)};}
 function startWorkerMods(rt,mixins){
 if(!mixins||!mixins.targets.has(SERVER_MAIN))return;
 const c=rt._resolveClassNoInit(SERVER_MAIN);
@@ -77342,9 +77408,25 @@ if(!entry)return;
 rt._ensureInitialized(c);
 const args=rt._newObjectArray(_STR,0);
 if(entry.early&&!rt.compileMethod(c,entry.early)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");
+const worker=_MC+"client/web/WebWorkerServer",hooks=rt._engine.mixins,counts=hooks.bytecodeOnly;
+if(entry.access){
+const key="worldAccess("+WORLD_ACCESS+")"+WORLD_ACCESS,hit=worker+"."+key;
+counts[hit]=0;
+rt._engine.replace(worker,key,function(r,self,value){
+for(const call of entry.access)value=r.invokeStatic(SERVER_MAIN,call.name,call.descriptor,[value]);
+if(value!=null)counts[hit]++;
+return value;});}
+if(entry.failure){
+const run=rt.compileMethod(c,entry.failure);
+// An exceptional path need not run in a healthy world. Record it
+// separately and preserve the failure even if the mod cancels main.
+hooks.packFailures=0;
+rt._engine.replace(worker,"packLoadFailure("+PACK_ERROR+")"+PACK_ERROR,function(r,self,error){
+run(r,[args,error]);
+hooks.packFailures++;
+return error;});}
 if(!entry.late)return;
 const run=rt.compileMethod(c,entry.late),key=SERVER_MAIN+"."+entry.late.name+entry.late.descriptor;
-const counts=rt._engine.mixins.bytecodeOnly;
 counts[key]=0;
 rt._workerServices=function(server){
 const services=rt.invokeVirtual(server,"services","()"+SERVER_SERVICES,_EA);

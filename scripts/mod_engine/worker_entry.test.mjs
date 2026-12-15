@@ -73,6 +73,46 @@ function fixture({cancel=false,fail=false}={}) {
     return {rt,seen,c,cp,bytes,mixins,hooks:rt._engine.mixins,run:()=>ctx.launch(rt,mixins)};
 }
 
+function withDirectory({load=24,arg=0x2a}={}) {
+    const f=fixture(),{c,cp,bytes,mixins}=f;
+    const disco="com/mojang/authlib/services/MinecraftServicesDiscoveryService";
+    cp.push({tag:7,name:"java/io/File"},
+        {tag:10,owner:"joptsimple/OptionSet",name:"valueOf",descriptor:"(Ljoptsimple/OptionSpec;)Ljava/lang/Object;"},
+        {tag:7,name:"java/lang/String"},
+        {tag:10,owner:"java/io/File",name:"<init>",descriptor:"(Ljava/lang/String;)V"},
+        {tag:9,owner:"java/net/Proxy",name:"NO_PROXY",descriptor:"Ljava/net/Proxy;"},
+        {tag:10,owner:disco,name:"create",descriptor:"(Ljava/net/Proxy;)L"+disco+";"},
+        {tag:10,owner:"net/minecraft/server/Services",name:"create",
+            descriptor:"(L"+disco+";Ljava/io/File;)Lnet/minecraft/server/Services;"});
+    c.methodDefs[key].code.bytes=Uint8Array.of(...bytes.slice(0,-1),
+        0xbb,0,11,0x59,0x19,18,0x19,11,0xb6,0,12,0xc0,0,13,
+        arg,1,0xb8,0,8,
+        0xb7,0,14,0x3a,24,0xb2,0,15,0xb8,0,16,0x19,load,0xb8,0,17,0x3a,25,0xb1);
+    mixins.launcher[2]="=1+2=1+16=8+3=8";
+    return f;
+}
+
+test("run argument-only handlers at the server directory boundary with no desktop setup",()=>{
+    const f=withDirectory();
+    f.run();
+    assert.deepEqual(f.seen,["first","second","last","last"]);
+    assert.equal(f.hooks.left.length,0);
+    assert.equal(f.hooks.placed.length,3);
+});
+
+test("a different path, factory, cast, constructor or captured desktop local remains unplaced",()=>{
+    for (const f of [withDirectory({load:23}),withDirectory({arg:0x2b}),
+        ...[11,12,13,14,17].map(i=>{
+            const test=withDirectory();
+            test.cp[i].name="other";
+            return test;
+        })]) {
+        f.run();
+        assert.deepEqual(f.seen,["first","second","last"]);
+        assert.equal(f.hooks.left.length,1);
+    }
+});
+
 function withServices({load=25,store=0x3a,factory="create",fail=false}={}) {
     const f=fixture(),{rt,c,cp,bytes,mixins,seen}=f;
     const services="net/minecraft/server/Services",type="L"+services+";";
@@ -198,4 +238,145 @@ test("missing transforms, anchors or instruction counts fail explicitly",()=>{
     f.mixins.targets.clear();
     f.run();
     assert.deepEqual(f.seen,[]);
+});
+
+const worker="net/minecraft/client/web/WebWorkerServer";
+const source="net/minecraft/world/level/storage/LevelStorageSource";
+const access="L"+source+"$LevelStorageAccess;", error="Ljava/lang/Exception;";
+const shape=t=>"("+t+")"+t;
+const warning="(Ljava/lang/String;Ljava/lang/Throwable;)V";
+
+function withWorld({cancel=false,fail="",change=()=>{}}={}) {
+    const f=fixture(),{rt,c,cp,bytes,mixins,seen}=f,code=c.methodDefs[key].code;
+    const handlers=new Map();
+    rt._engine.replace=(who,key,fn)=>{
+        assert.equal(who,worker);
+        assert.equal(handlers.has(key),false);
+        handlers.set(key,value=>fn(rt,null,value));
+    };
+    const on=(name,descriptor,fn)=>{
+        cp.push({tag:10,owner,name,descriptor});
+        c.methodDefs[name+descriptor]={name,descriptor,accessFlags:10,code:null};
+        c.methods[name+descriptor]=fn;
+    };
+    cp.push({tag:10,owner:source,name:"validateAndCreateAccess",descriptor:"(Ljava/lang/String;)"+access});
+    on("modifyExpressionValue$open",shape(access),value=>{
+        if (fail==="open") throw Error("open failed");
+        seen.push(["opened",value]);
+        return value.next;
+    });
+    on("modifyExpressionValue$record",shape(access),value=>{
+        seen.push(["recorded",value]);
+        return value;
+    });
+    const pack="("+args+"L"+callback+";"+error+")V";
+    cp.push({tag:10,owner,name:"loadOrCreateConfig",descriptor:"()Lnet/minecraft/server/WorldLoader$InitConfig;"},
+        {tag:7,name:"net/minecraft/server/WorldStem"},
+        {tag:9,owner,name:"LOGGER",descriptor:"Lorg/slf4j/Logger;"});
+    on("handler$pack",pack,(array,ci,value)=>{
+        assert.equal(array.length,0);
+        assert.equal(ci.canCancel,1);
+        seen.push(["pack",value]);
+        if (fail==="pack") throw Error("pack failed");
+        ci.cancelled=cancel;
+    });
+    cp.push({tag:11,owner:"org/slf4j/Logger",name:"warn",descriptor:warning});
+    const opening=[...bytes.slice(0,-1),0xb6,0,11,0xb8,0,12,0xb8,0,13,0x3a,30];
+    const config=[0xb8,0,14,0xc0,0,15,0x3a,34];
+    code.bytes=Uint8Array.of(...opening,...config,0xa7,0,49,
+        0x3a,35,0xb2,0,16,0x13,0,4,0x19,35,   // catch, LOGGER, string, exception
+        0xbb,0,3,0x59,0x13,0,4,4,0xb7,0,5,
+        0x3a,40,0x2a,0x19,40,0x19,35,0xb8,0,17,
+        0x19,40,0xb6,0,7,0x99,0,4,0xb1,       // cancel
+        0xb9,0,18,3,0,0xb1,0xb1);
+    const endPc=opening.length+config.length;
+    code.maxStack=7;
+    assert.equal(endPc+code.bytes[endPc+2],code.bytes.length-1);
+    const h={startPc:opening.length,endPc,handlerPc:endPc+3,catchType:"java/lang/Exception"};
+    code.exceptionTable=[h];
+    mixins.launcher[2]="=1+2=1+16=3+2=9+14=3";
+    change({cp,h,b:code.bytes,p:h.handlerPc});
+    return {...f,handlers,open:value=>handlers.get("worldAccess"+shape(access))(value),
+        report:value=>handlers.get("packLoadFailure"+shape(error))(value)};
+}
+
+test("worker applies chained storage expressions exactly once per open and only at the real boundary",()=>{
+    const f=withWorld();
+    f.run();
+    assert.equal(f.hooks.left.length,0);
+    assert.equal(f.handlers.size,2);
+    assert.deepEqual(f.seen,["first","second","last"]);
+    assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[0]);
+    for (const world of [1,2]) {
+        const value={world,next:{world}};
+        assert.equal(f.open(value),value.next);
+        assert.deepEqual(f.seen.slice(-2),[["opened",value],["recorded",value.next]]);
+        assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[world]);
+    }
+    assert.equal(f.hooks.packFailures,0);
+});
+
+test("a pack callback sees the caught exception and cannot turn startup failure into success",()=>{
+    for (const cancel of [false,true]) {
+        const f=withWorld({cancel});
+        f.run();
+        const e=f.rt.makeException("java/lang/Exception","bad pack");
+        assert.equal(f.report(e),e);
+        assert.equal(f.seen.at(-1)[0],"pack");
+        assert.equal(f.seen.at(-1)[1],e);
+        assert.equal(f.hooks.packFailures,1);
+        assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[0]);
+    }
+});
+
+test("launcher errors propagate without credit for a failed or empty dispatch",()=>{
+    for (const fail of ["open","pack"]) {
+        const f=withWorld({fail});
+        f.run();
+        assert.throws(()=>fail==="open"?f.open({}):f.report({}),new RegExp(fail+" failed"));
+        assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[0]);
+        assert.equal(f.hooks.packFailures,0);
+    }
+    const f=withWorld();
+    f.run();
+    assert.equal(f.open({next:null}),null);
+    assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[0]);
+});
+
+test("storage expressions reject a different source, store, handler type, owner or partial chain",()=>{
+    for (const change of [
+        ({cp})=>{cp[11].name="different";},
+        ({cp})=>{cp[12].descriptor="()V";},
+        ({cp})=>{cp[13].owner="fixture/Other";},
+        ({cp})=>{cp[13].name="handler$other";},
+        ({b,h})=>{b[h.startPc-2]=0x36;}
+    ]) {
+        const f=withWorld({change});
+        f.run();
+        assert.equal(f.hooks.left.length,1);
+        assert.equal(f.handlers.has("worldAccess"+shape(access)),false);
+        assert.equal(f.handlers.size,1);
+    }
+});
+
+test("unrelated warnings, wrong catch ranges, incorrect locals and non-pack errors stay unplaced",()=>{
+    for (const change of [
+        ({h})=>{h.catchType="java/io/IOException";},
+        ({h})=>{h.startPc+=3;},
+        ({h})=>{h.endPc=h.startPc+3;},
+        ({h})=>{h.handlerPc++;},
+        ({cp})=>{cp[14].name="other";},
+        ({cp})=>{cp[15].name="other/Stem";},
+        ({cp})=>{cp[16].owner="other/Logger";},
+        ({cp})=>{cp[18].name="error";},
+        ({b,p})=>{b[p+1]=34;},
+        ({b,p})=>{b[p+9]=34;},
+        ({b,p})=>{b[p+27]=34;}
+    ]) {
+        const f=withWorld({change});
+        f.run();
+        assert.equal(f.hooks.left.length,1,String(change));
+        assert.equal(f.handlers.has("packLoadFailure"+shape(error)),false);
+        assert.equal(f.handlers.size,1);
+    }
 });

@@ -466,6 +466,8 @@ mixin com/mojang/brigadier/context/ContextChain runExecutable
 # The server in its worker is the port's own class. What mods hook into the start of the official server classes
 # (DedicatedServer.initServer) is run around this one.
 mixin net/minecraft/client/web/WebWorkerServer initServer
+mixin net/minecraft/client/web/WebWorkerServer worldAccess
+mixin net/minecraft/client/web/WebWorkerServer packLoadFailure
 include jdk_functions.txt
 include opened.txt
 include mixins.txt

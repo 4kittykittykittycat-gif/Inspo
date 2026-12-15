@@ -368,6 +368,17 @@ public final class WebWorkerServer extends MinecraftServer {
 		}
 	}
 
+	// Dispatch points for server launcher injections. The worker has no CLI
+	// or dedicated-server Main stack. Only the current world's storage and
+	// the exception from an unsuccessful pack load cross these boundaries.
+	private static LevelStorageSource.LevelStorageAccess worldAccess(final LevelStorageSource.LevelStorageAccess access) {
+		return access;
+	}
+
+	private static Exception packLoadFailure(final Exception failure) {
+		return failure;
+	}
+
 	private static PendingOpen prepareOpen(final WebLifecycleMsg.OpenSpec spec) throws Exception {
 		if (current != null || pendingOpen != null) {
 			throw new IllegalStateException("a world is already open in this worker");
@@ -379,7 +390,14 @@ public final class WebWorkerServer extends MinecraftServer {
 				+ "\". Nothing was changed: please create the world again");
 		}
 		LevelStorageSource levelSource = LevelStorageSource.createDefault(Path.of(WebSaves.SAVES));
-		LevelStorageSource.LevelStorageAccess access = levelSource.createAccess(spec.levelId);
+		final LevelStorageSource.LevelStorageAccess opened = levelSource.createAccess(spec.levelId);
+		final LevelStorageSource.LevelStorageAccess access;
+		try {
+			access = java.util.Objects.requireNonNull(worldAccess(opened), "Missing world storage");
+		} catch (Throwable failure) {
+			opened.safeClose();
+			throw failure;
+		}
 		if (!spec.packNames.isEmpty()) {
 			try {
 				String dir = access.getLevelPath(net.minecraft.world.level.storage.LevelResource.DATAPACK_DIR)
@@ -414,8 +432,11 @@ public final class WebWorkerServer extends MinecraftServer {
 		try {
 			stem = spec.create ? createStem(access, spec, packRepository) : openStem(access, spec, packRepository);
 		} catch (Exception e) {
-			access.safeClose();
-			throw e;
+			try {
+				throw packLoadFailure(e);
+			} finally {
+				access.safeClose();
+			}
 		}
 		try {
 			java.nio.file.Path worldModsPath = access.getLevelPath(net.minecraft.world.level.storage.LevelResource.ROOT)

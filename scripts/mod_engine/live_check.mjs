@@ -736,7 +736,7 @@ try {
 				if (!mx) return null;
 				const mods = r._modLoader?.mods || [];
 				return {unhooked:mx.unhooked, left:mx.left, sitesWrong:mx.sitesWrong,
-					bytecodeOnly:mx.bytecodeOnly || {}, runs:Object.keys(site.runs || {}),
+					bytecodeOnly:mx.bytecodeOnly || {}, packFailureCallbacks:mx.packFailures, runs:Object.keys(site.runs || {}),
 					failed:mods.filter(m => m.errors.length).map(m => [m.id, String(m.errors[0])])};
 			}+")()"}, session);
 		} catch (e) {
@@ -779,6 +779,7 @@ try {
 		!result.workerCrashes.length && !result.meshFailures.length && !result.packFailures.length && !result.shaderFailures.length &&
 		!result.unhooked.length && !result.unverified.length && !result.left.length &&
 		!result.sitesWrong.length && !result.server.unhooked.length && !result.server.left.length &&
+		(result.server.packFailureCallbacks===undefined || result.server.packFailureCallbacks===0) &&
 		!result.server.sitesWrong.length && !result.server.failed.length && !errors.length && await ev(inWorld);
 	code = result.ok ? 0 : 1;
 } catch (e) {

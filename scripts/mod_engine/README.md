@@ -39,6 +39,14 @@ node scripts/jdk_parity_selfcheck.mjs --strict --mc-pack build/site/engine/engin
 
 The probe scripts accept `--translator PATH` to test a specific unminified build. The compiler and character probes also read the ZIP files from `prepare.py`. The name reference is SHA-256 over the UTF-8 JDK name or an empty string for each code point from 0 to 0x10FFFF inclusive, with one LF after each entry.
 
+### Check server startup callbacks
+
+With the locked archives present, pass a target whose graph installs the world pack failure handler. This diagnostic boots the actual staged worker runtime and dispatches a Java exception and a second exception wrapping it through the linked callback. It requires the original objects and cause to survive, no failed mod entrypoints and no unplaced callbacks. It does not start a gameplay world.
+
+```sh
+node --stack-size=7500 scripts/mod_engine/probe/check_launcher.mjs --site build/site --target bclib
+```
+
 ### Measure translation coverage
 
 Run the compiler against the original Java method bodies in the locked archives. Use an unminified translator from the build you are measuring. Omitting `--translator` uses the working tree. The first run can take several minutes.
