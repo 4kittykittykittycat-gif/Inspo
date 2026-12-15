@@ -18,7 +18,7 @@ import {saveMembers,saveFloor,saveCrop} from "./shared_save.mjs";
 import {confirmInsert,portalPlan,readPortal} from "./portal.mjs";
 import {confirmAssignment} from "./key_options.mjs";
 import {physicalKey,readInputs,viewTransition} from "./key_trials.mjs";
-import {matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
+import {decayDelay,leafPlot,matchesCut,plot,stages,trees,treeTrial} from "./harvest.mjs";
 import {matchesOrbs,orbPhases,orbQueries,orbReplies} from "./orbs.mjs";
 import {atStop,jumpPeak,motionPlan,movementStops,obstacleChecks,stopCondition} from "./movement.mjs";
 import {veinTrials,verifyVeinRow} from "./vein.mjs";
@@ -405,6 +405,15 @@ function harvestEvidence(observe,spec,run,ticking) {
                 planeAgrees(age.client.map(c=>c?.value),expected,age.replies),stage);
         }
     }
+    function checkCut(need,trial,base,crouch) {
+        const valid=(e,type,side,pos)=>ready && e?.type===type && e.side===side &&
+            same(e.at,pos) && count(e.tick) && matchesCut(e,pos,crouch);
+        const {pose,attacks,breakEvent}=trial || {};
+        const server=Array.isArray(attacks) && attacks.find(e=>valid(e,"HIT","server",base));
+        need(server && attacks.length===2 && attacks.some(e=>valid(e,"HIT","client",base)) &&
+            valid(pose,"POSE","server",at) && valid(breakEvent,"BREAK","server",base) &&
+            server.tick>=pose.tick && breakEvent.tick>=server.tick,"pose and break events");
+    }
     if(spec?.tree || run?.tree) {
         const cells=ready && trees(at),base=cells?.[0],trials=run?.tree?.trials;
         const logs=[...Array(6).fill("minecraft:oak_log"),...Array(3).fill("minecraft:oak_leaves")];
@@ -414,14 +423,22 @@ function harvestEvidence(observe,spec,run,ticking) {
             need(!!spec?.tree && same(run?.tree?.cells,cells) && trials?.length===2 &&
                 Object.entries(plan).every(([k,v])=>same(trial?.[k],v)),"tree plan");
             need(blocksMatch(trial?.beforeBlocks,logs) && blocksMatch(trial?.afterBlocks,plan.expected),"tree blocks");
-            const valid=(e,type,side,pos)=>ready && e?.type===type && e.side===side &&
-                same(e.at,pos) && count(e.tick) && matchesCut(e,pos,plan.crouch);
-            const {pose,attacks,breakEvent}=trial || {};
-            const server=Array.isArray(attacks) && attacks.find(e=>valid(e,"HIT","server",base));
-            need(server && attacks.length===2 && attacks.some(e=>valid(e,"HIT","client",base)) &&
-                valid(pose,"POSE","server",at) && valid(breakEvent,"BREAK","server",base) &&
-                server.tick>=pose.tick && breakEvent.tick>=server.tick,"pose and break events");
+            checkCut(need,trial,base,plan.crouch);
         }
+    }
+    if (spec?.decay || run?.decay) {
+        const trial=run?.decay,prior=ready && leafPlot(at,false),after=ready && leafPlot(at,true);
+        const base=prior?.cells?.[0],need=check("decay",trial,1,base);
+        need(spec?.decay===true && ready && same(trial?.cells,prior.cells) && trial?.crouch===false &&
+            trial.speed===0 && trial.endSpeed===0,"decay plan and zero random ticks");
+        for (const [name,plan] of [["prior",prior],["final",after]]) {
+            const obs=trial?.[name];
+            need(ready && blocksMatch(obs,plan.ids) && same(obs?.states,plan.states),name+" supports and persistent leaves");
+        }
+        checkCut(need,trial,base,false);
+        try {
+            need(decayDelay(trial.lines,trial.breakEvent.tick,prior.cells[1])===trial.delay,"observed decay delay");
+        } catch {need(false,"continuous decay trace");}
     }
     return rows;
 }

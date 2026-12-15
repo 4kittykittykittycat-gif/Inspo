@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -65,6 +66,14 @@ public final class WorldProbe implements ModInitializer {
         var phase = Identifier.parse("webcraft_world_probe:observe");
         PlayerBlockBreakEvents.BEFORE.addPhaseOrdering(phase, Event.DEFAULT_PHASE);
         PlayerBlockBreakEvents.BEFORE.register(phase, (level, player, pos, state, entity) -> {
+            if (level instanceof ServerLevel server && Level.OVERWORLD.equals(level.dimension())) {
+                var above = pos.above();
+                var chunk = server.getChunkSource().getChunkNow(above.getX() >> 4, above.getZ() >> 4);
+                if (chunk != null && chunk.getBlockState(above).getBlock() instanceof LeavesBlock) {
+                    watchedLeaf = above.immutable();
+                    breakTick = level.getGameTime();
+                }
+            }
             System.out.println("WEBCRAFT_BREAK " + level.dimension().identifier() + " " + level.getGameTime() + " "
                     + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()) + " "
                     + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " "
@@ -126,8 +135,31 @@ public final class WorldProbe implements ModInitializer {
         }
     }
 
+    private static BlockPos watchedLeaf;
+    private static long breakTick;
+
+    // Record every tick until the first air block, without loading a chunk
+    // or consuming game randomness. The caller checks for missed ticks.
+    private static void watchLeaf(ServerLevel level, long tick) {
+        if (watchedLeaf == null || !Level.OVERWORLD.equals(level.dimension())) return;
+        var pos = watchedLeaf;
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (tick < breakTick || tick - breakTick > 40 || chunk == null) {
+            watchedLeaf = null;
+            return;
+        }
+        var state = chunk.getBlockState(pos);
+        boolean leaf = state.getBlock() instanceof LeavesBlock;
+        System.out.println("WEBCRAFT_LEAF " + breakTick + " " + tick + " " + pos.getX() + " "
+                + pos.getY() + " " + pos.getZ() + " " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " "
+                + (leaf ? state.getValue(LeavesBlock.DISTANCE) : 0) + " "
+                + (leaf && state.getValue(LeavesBlock.PERSISTENT)));
+        if (!leaf) watchedLeaf = null;
+    }
+
     private static void time(ServerLevel level) {
         long tick = level.getGameTime();
+        watchLeaf(level, tick);
         // A fall can cross the entire gap below bedrock between two
         // one-second pose samples. Keep fast sampling local to extreme states.
         if ((tick & 1) == 0 && Level.OVERWORLD.equals(level.dimension()) && !level.players().isEmpty()) {

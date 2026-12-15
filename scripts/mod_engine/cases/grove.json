@@ -1,0 +1,9 @@
+{
+  "field": "single",
+  "tree": {
+    "crouch": true,
+    "replant": true,
+    "damage": 6
+  },
+  "decay": true
+}

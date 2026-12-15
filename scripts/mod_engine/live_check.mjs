@@ -160,7 +160,7 @@ const crops = cropsFile ? readCrops(JSON.parse(readFileSync(cropsFile,"utf8"))) 
 const harvestFile = opt("harvest","");
 if (args.includes("--harvest") && !harvestFile) throw Error("--harvest needs a case file");
 const harvesting = harvestFile ? readHarvest(JSON.parse(readFileSync(harvestFile,"utf8"))) : null;
-if (harvesting?.tree && !worldProbe) throw Error("Tree harvesting requires --world-probe with pose observations");
+if ((harvesting?.tree || harvesting?.decay) && !worldProbe) throw Error("Tree harvesting requires --world-probe with pose observations");
 const entitiesFile = opt("entities", "");
 const entities = entitiesFile ? readEntities(JSON.parse(readFileSync(entitiesFile,"utf8"))) : [];
 const armorFile = opt("armor","");

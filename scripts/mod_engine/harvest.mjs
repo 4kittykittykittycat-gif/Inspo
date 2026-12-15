@@ -11,7 +11,9 @@ import {waitForTicking} from "./placement.mjs";
 const wheat="minecraft:wheat",wood="minecraft:oak_log",leaves="minecraft:oak_leaves";
 const air="minecraft:air",sapling="minecraft:oak_sapling",axe="minecraft:diamond_axe";
 export function readHarvest(data) {
-    if (!data || !(data.field || data.tree) || Object.keys(data).some(k=>!["field","tree"].includes(k)) ||
+    if (!data || !(data.field || data.tree || data.decay) ||
+            Object.keys(data).some(k=>!["field","tree","decay"].includes(k)) ||
+            ("decay" in data && data.decay!==true) ||
             ("field" in data && data.field!==true && data.field!=="single")) throw Error("Expected a harvest case");
     if ("tree" in data) {
         const t=data.tree;
@@ -213,6 +215,98 @@ async function forest(driver,position,tree,record) {
     }
 }
 
+// Three disconnected columns. Only the center log is cut. The upper
+// leaf is persistent, the lower leaf depends on its distance to the log.
+export function leafPlot([x,y,z],removed) {
+    const cells=[],ids=[],states=[];
+    for (const dx of [0,-2,2]) {
+        const cut=removed && dx===0;
+        for (let h=0;h<3;h++) {
+            cells.push([x+dx,y+h,z+3]);
+            const block=cut && h<2 ? air : h===0 ? wood : leaves;
+            ids.push(block);
+            states.push(block!==leaves ? block :
+                block+"[distance="+(cut?7:h)+",persistent="+(h===2)+"]");
+        }
+    }
+    return {cells,ids,states};
+}
+
+export function leafTick(line) {
+    const m=/^\d+(?:\.\d+)? \[(?:log|info)\] \{W\} (?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?WEBCRAFT_LEAF (\d+) (\d+) (-?\d+) (-?\d+) (-?\d+) ([a-z0-9._-]+:[a-z0-9._/-]+) ([0-7]) (true|false)$/.exec(line);
+    if (!m) throw Error("Invalid server leaf tick");
+    const [start,tick,...at]=m.slice(1,6).map(Number);
+    if (![start,tick,...at].every(Number.isSafeInteger)) throw Error("Invalid leaf time or location");
+    return {start,tick,at,block:m[6],distance:Number(m[7]),persistent:m[8]==="true"};
+}
+
+// Measure from the first unsupported tick, after distance propagation.
+// A leaf disappearing immediately during felling must fail this check.
+export function decayDelay(lines,start,at) {
+    if (!Array.isArray(lines) || !lines.length || lines.length>41 || !Number.isSafeInteger(start) ||
+            start<0 || !Array.isArray(at) || at.length!==3) throw Error("Missing leaf trace");
+    let unsupported,previous;
+    for (const [i,line] of lines.entries()) {
+        const sample=leafTick(line);
+        const {tick,block,distance,persistent}=sample;
+        if (sample.start!==start || !sample.at.every((n,j)=>n===at[j]) || persistent ||
+                tick>start+40 || (i===0 ? tick<start || tick>start+1 : tick!==previous+1))
+            throw Error("Leaf trace does not follow this cut");
+        previous=tick;
+        if (block===air && distance===0 && i===lines.length-1 && unsupported!==undefined) {
+            const delay=tick-unsupported;
+            if (delay>=5 && delay<=20) return delay;
+        }
+        if (block!==leaves || !distance || (unsupported!==undefined && distance!==7))
+            throw Error("Unexpected change above the cut");
+        if (distance===7) unsupported??=tick;
+    }
+    throw Error("Missing delayed decay");
+}
+
+async function leafDecay(driver,position,entry) {
+    const {chat,ask,press,waitEv,waitLog,log,shot}=driver;
+    const [x,y,z]=position,prior=leafPlot(position,false),after=leafPlot(position,true);
+    const cells=entry.cells=prior.cells;
+    const [base,leaf]=cells;
+    entry.quantity=1;
+    entry.crouch=false;
+    await chat("/tp @s "+(x+.5)+" "+y+" "+(z+.5)+" 0 0");
+    await chat("/fill "+[x-3,y,z+1,x+3,y+8,z+6,air].join(" "));
+    for (let i=0;i<cells.length;i+=3) {
+        for (const j of [0,1,2])
+            await chat("/setblock "+cells[i+j].join(" ")+" "+prior.states[i+j]);
+    }
+    await selectInput(driver,axe);
+    await checkPlane(driver,cells,prior.ids,entry.prior={},prior.states);
+    if (!await ask("items entity @s weapon.mainhand "+axe+"[minecraft:damage=0]"))
+        throw Error("Decay control requires an unused axe");
+    entry.before=await stock(driver,wood);
+    entry.speed=await randomTicks(driver);
+    if (entry.speed!==0) throw Error("Random ticks enabled before cutting");
+    await showTarget(driver,position,base,21,entry,"decay");
+    const read="("+clientBlocks+")("+JSON.stringify([{at:base}]) + ")[0]";
+    let mark=log.length;
+    await observeCut(driver,position,base,entry,()=>press("left",()=>waitEv(read+'==="minecraft:air"',20000,"cut support")));
+    const deadline=Date.now()+30000;
+    entry.lines=[];
+    for (let i=0;i<=40;i++) {
+        const index=await waitLog(/WEBCRAFT_LEAF /,Math.max(1,deadline-Date.now()),"leaf after cut",mark);
+        mark=index+1;
+        entry.lines.push(log[index]);
+        const sample=leafTick(log[index]);
+        if (sample.block!==leaves || sample.tick>=entry.breakEvent.tick+40) break;
+    }
+    entry.delay=decayDelay(entry.lines,entry.breakEvent.tick,leaf);
+    await checkPlane(driver,cells,after.ids,entry.final={},after.states);
+    entry.endSpeed=await randomTicks(driver);
+    if (entry.endSpeed!==0 || !await ask("items entity @s weapon.mainhand "+axe+"[minecraft:damage=1]"))
+        throw Error("Tick rule or tool cost changed during decay");
+    await shot("decay-after");
+    await pickup(driver,wood,[base],entry);
+    await shot("decay-collected");
+}
+
 export async function harvest(driver,tests,report,waitTicking=false) {
     await preparePlatform(driver,report);
     const [x,y,z]=report.platform;
@@ -224,6 +318,7 @@ export async function harvest(driver,tests,report,waitTicking=false) {
     try {
         if (tests.field) await field(driver,report.platform,report.field={},tests.field==="single");
         if (tests.tree) await forest(driver,report.platform,tests.tree,report.tree={});
+        if (tests.decay) await leafDecay(driver,report.platform,report.decay={});
     } finally {
         report.restored=await randomTicks(driver,speed);
     }

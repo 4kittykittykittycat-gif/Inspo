@@ -1614,6 +1614,12 @@ The shaping trial follows one output of the crafting grid through a custom tool 
 
 On beta 30, local-275-lens initialized through the declared adapter and entered a world, then reported a binding conflict. The default C key also controls the built-in zoom. The second plan assigns J through the in-game settings. The original attempt stays failed.
 
+## Leaf distance after a survival cut
+
+World Probe 1.16 samples the leaf above a cut in an already cached chunk for at most 40 ticks. The grove trial holds random tick speed at zero. It measures from the first observed distance of seven, rejects missing ticks and checks that the upper persistent leaf and both intact columns survive. Server queries test all nine states, including distance and persistence, in one group before and another after the cut.
+
+Two observer builds matched at SHA-256 `c5a5036d346bcdd375b27e8e34d059f5f35782960d4c0545affa1ca9a5d488c7`. The 26 related tests passed. Rechecking the previous 22 beta 28 packs retained 94 verified targets. Six new pack plans validated their inputs, including the grove. The new decay case has no verdict yet.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

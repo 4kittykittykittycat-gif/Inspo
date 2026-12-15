@@ -104,7 +104,12 @@ export function planeAgrees(blocks,expected,replies) {
         expected.every((id,n)=>blocks[n]===id && /\[CHAT\] Test passed$/.test(replies[n]));
 }
 
-export async function checkPlane({waitEv,ev,query},cells,expected,record) {
+export async function checkPlane({waitEv,ev,query},cells,expected,record,states=expected) {
+    if (states!==expected) {
+        if (states.length!==9 || !states.every((s,i)=>s===expected[i] ||
+                s.startsWith(expected[i]+"[") && s.endsWith("]"))) throw Error("Mismatched block properties");
+        record.states=states;
+    }
     const sample=JSON.stringify(cells.map(at=>({at})));
     const ids=`(${clientBlocks})(${sample})`;
     const matches=`(v=>v.length===9 && v.every((id,i)=>id===${JSON.stringify(expected)}[i]) && v)(${ids})`;
@@ -119,7 +124,7 @@ export async function checkPlane({waitEv,ev,query},cells,expected,record) {
         record.blocks=await ev(ids);
     }
     const start=Date.now();
-    record.replies=await query(cells.map((at,i)=>"block "+at.join(" ")+" "+expected[i]));
+    record.replies=await query(cells.map((at,i)=>"block "+at.join(" ")+" "+states[i]));
     record.queryMs=Date.now()-start;
     if (record.clientTimeout || !planeAgrees(record.blocks,expected,record.replies))
         throw Error(record.clientTimeout || "Area tools disagree with server");

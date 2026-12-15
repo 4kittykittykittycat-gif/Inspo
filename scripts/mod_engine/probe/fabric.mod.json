@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "webcraft_world_probe",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "name": "Webcraft World Probe",
   "description": "Records terrain inputs, generated chunks, server events, interactions, structure pieces and clocks for local gameplay tests.",
   "environment": "*",
