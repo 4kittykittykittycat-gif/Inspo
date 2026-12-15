@@ -95,14 +95,16 @@ Each plane uses nine independent client readings and nine ordered server conditi
 
 ## Check survival harvesting
 
-Run the crop and tree checks in the same fresh profile with the read-only world probe. Follow the preparation steps above, then choose a unique prefix.
+Run the crop and tree checks in the same fresh profile. Build the read-only World Probe 1.9 as `build/world-probe-1.9.jar` for this case. It records the server player's pose every 20 ticks and observes block attacks on both sides without changing the result. Each cut requires the expected main hand, player position, Shift state and crouching pose before input. The client and server must then record the attack on the same trunk in that stance. Choose a unique prefix.
 
 ```sh
 node scripts/mod_engine/run_packs.mjs --plan scripts/mod_engine/cases/harvest-pack.json \
   --url "$url" --site build/site --prefix harvest-01 --jobs 1
 ```
 
-`--harvest scripts/mod_engine/cases/harvest.json` builds a nine-plant plot. The client and server must agree on every growth stage before and after one right click with a diamond hoe. Eight ripe plants must reset to zero and the ninth must stay at age three. The inventory must gain exactly eight wheat.
+Both packs build a nine-plant plot. The client and server must agree on every growth stage before and after one right click with a diamond hoe. Eight ripe plants must reset to zero and the ninth must stay at age three. The inventory must gain exactly eight wheat.
+
+The packs run in separate worlds. `harvest.json` expects a crouched harvest and a replacement sapling. `field.json` expects a standing harvest and an empty base. To reproduce the earlier 1.8 evidence without pose telemetry, use the plan, probe and driver from commit 75300c4.
 
 The tree test compares two six-log trunks on dirt with non-persistent leaves. It uses identical fresh axes, a normal cut and a crouched cut. The control must leave five logs and three sampled leaf positions intact. The configured harvest must agree with the expected base block, upper logs, leaf samples, axe damage and number of logs picked up. Replanting depends on a real drop. Missing drops or delayed saplings fail the assertion and require investigation. Random ticks are disabled for the fixtures and restored afterward. Only combine handlers for different interactions in one attribution run.
 

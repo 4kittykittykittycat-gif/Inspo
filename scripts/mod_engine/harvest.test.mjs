@@ -1,10 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {readHarvest,checkYield,plot,trees,treeTrial,stages,confirmAges} from "./harvest.mjs";
+import {readHarvest,checkYield,plot,trees,treeTrial,stages,confirmAges,cutEvent,observeCut} from "./harvest.mjs";
 
 const cases=JSON.parse(readFileSync(new URL("cases/harvest.json",import.meta.url)));
 const pos=[-3,220,12];
+
+test("tree cuts require a fresh server stance and a matching attack on both sides",async()=>{
+    const pose="30.1 [log] {W} WEBCRAFT_POSE minecraft:overworld 100 minecraft:diamond_axe -3 220 12 true true";
+    const hit="30.2 [log] [JVM] WEBCRAFT_HIT client minecraft:overworld 99 MAIN_HAND minecraft:diamond_axe -3 220 15 true true";
+    const other="30.4 [log] {W} WEBCRAFT_HIT server minecraft:overworld 103 MAIN_HAND minecraft:diamond_axe -3 220 15 true true";
+    const run=async(p,a,b)=>{
+        const log=[pose,hit,other],entry={crouch:true};
+        const waitLog=async(pattern,ms,label,start)=>{
+            if (label.includes("pose")) log.push(p);
+            const i=log.findIndex((s,i)=>i>=start && pattern.test(s));
+            if (i<0) throw Error("timeout");
+            return i;
+        };
+        await observeCut({log,waitLog},pos,trees(pos)[0],entry,async()=>log.push(a,b));
+        return entry;
+    };
+    const entry=await run(pose,hit,other);
+    assert.deepEqual(entry.attacks.map(v=>v.side),["client","server"]);
+    assert.equal(entry.pose.tick,100);
+    assert.equal((await run(pose,other,hit)).attacks[0].tick,103);
+    for(const p of [pose.replace("true true","true false"),pose.replace("12 true","13 true"),
+            pose.replace("{W} ",""),pose.replace("POSE","CHAT] WEBCRAFT_POSE")])
+        await assert.rejects(run(p,hit,other));
+    for (const b of [hit,other.replace("103","89"),other.replace("MAIN_HAND","OFF_HAND"),
+            other.replace("103","oops"),other.replace("axe","pickaxe"),other.replace("true","false"),
+            other.replace("{W} ",""),other.replace("15 true","14 true"),other.replace("true","maybe")])
+        await assert.rejects(run(pose,hit,b));
+    assert.equal(cutEvent("0.0 [log] [CHAT] WEBCRAFT_HIT client"),undefined);
+});
 
 test("harvest cases reject incomplete expectations and unknown flags",()=>{
     assert.equal(readHarvest(cases),cases);

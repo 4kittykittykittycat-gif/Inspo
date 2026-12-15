@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
@@ -39,6 +40,14 @@ public final class WorldProbe implements ModInitializer {
         });
         ServerChunkEvents.CHUNK_GENERATE.register(WorldProbe::generated);
         ServerTickEvents.END_LEVEL_TICK.register(WorldProbe::time);
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> {
+            System.out.println("WEBCRAFT_HIT " + (level.isClientSide() ? "client" : "server") + " "
+                    + level.dimension().identifier() + " " + level.getGameTime() + " " + hand.name() + " "
+                    + BuiltInRegistries.ITEM.getKey(player.getItemInHand(hand).getItem()) + " "
+                    + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " "
+                    + player.isShiftKeyDown() + " " + player.isCrouching());
+            return InteractionResult.PASS;
+        });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             System.out.println("WEBCRAFT_INTERACT " + (level.isClientSide() ? "client" : "server") + " "
                 + level.dimension().identifier() + " " + level.getGameTime() + " " + hand.name() + " "
@@ -57,6 +66,14 @@ public final class WorldProbe implements ModInitializer {
 
     private static void time(ServerLevel level) {
         long tick = level.getGameTime();
+        if (tick % 20 == 0 && !level.players().isEmpty()) {
+            var local = level.players().getFirst();
+            var feet = local.blockPosition();
+            System.out.println("WEBCRAFT_POSE " + level.dimension().identifier() + " " + tick + " "
+                    + BuiltInRegistries.ITEM.getKey(local.getMainHandItem().getItem()) + " "
+                    + feet.getX() + " " + feet.getY() + " " + feet.getZ() + " "
+                    + local.isShiftKeyDown() + " " + local.isCrouching());
+        }
         if (tick % 40 == 0 && Level.OVERWORLD.equals(level.dimension())) {
             System.out.println("WEBCRAFT_TIME " + tick + " " + level.getDefaultClockTime());
         }

@@ -934,6 +934,14 @@ With the original mod archive, JDK 25 and Sponge, production mode removed the 17
 
 The only shared files changed here are the translator and `webcraft-version.json` for 26.3.3-beta.13. Rebuild the Mixin pack with the matching translator. The linked Wasm was unchanged.
 
+## Tree controls and terrain follow-up on site 51
+
+Local-188 Field harvested the wheat, but the crouched control lost the rest of its trunk instead of leaving five logs. The client and server checks both failed. The previous log did not establish the stance at the instant of the attack. World Probe 1.9 now observes the player's position, main hand, Shift state and crouching pose on the server. The driver requires the same tool and stance in both attack callbacks at the selected block. The observer returns PASS. It never changes the player, drops or blocks. The two cases in `cases/harvest-pack.json` use separate profiles and opposite control stances. Commit 75300c4 retains the earlier 1.8 protocol for local-187.
+
+Local-186 Terrain recorded all 25 samples at each destination. The forested highlands check succeeded and the ocean ship matched all 64 block samples. The forest meeting point matched 13 of 15. The ruin matched 37 of 40, but the overview still had a gap at the deadline. Ten server warnings reported skipped entities with invalid IDs during this visit. The subsequent generated block, placement and removal steps ran and the server confirmed both changes at (905, 220, 920). The pack failed. Neither run adds to the five verified on site 51.
+
+Compiled the observer with JDK 25. Both pack inputs validated. The 291 Node tests and patch, world mod, WebGPU, SIMD, JVM and runtime checks passed. Only the test harness changed in this checkpoint.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

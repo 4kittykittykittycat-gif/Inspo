@@ -112,6 +112,49 @@ async function field(driver,position,record) {
     await pickup(driver,wheat,[4,0,2,8,6,4].map(i=>cells[i]),record);
 }
 
+// Accept only output from the observer in its own realm. In particular a
+// command echo or a chat message containing the same tokens is not evidence.
+export function cutEvent(line) {
+    const m=line.match(/^\d+(?:\.\d+)? \[(?:log|info)\] (\{W\} )?(?:\[INFO\] minecraft - \[STDOUT\]: |\[JVM\] )?WEBCRAFT_(POSE|HIT) (.+)$/);
+    if (!m) return;
+    const side=m[1]?"server":"client",fields=m[3].trim().split(/\s+/);
+    const type=m[2];
+    if (type==="HIT" ? fields.shift()!==side : side!=="server") throw Error("Wrong realm for "+type);
+    const dimension=fields.shift(),tick=Number(fields.shift());
+    const hand=type==="HIT"?fields.shift():"MAIN_HAND";
+    const item=fields.shift(),at=fields.splice(0,3).map(Number);
+    if (at.length!==3 || ![tick,...at].every(Number.isSafeInteger) || tick<0 ||
+            fields.length!==2 || !fields.every(s=>s==="true" || s==="false") ||
+            ![dimension,item].every(s=>/^[a-z0-9._-]+:[a-z0-9._/-]+$/.test(s)) ||
+            !["MAIN_HAND","OFF_HAND"].includes(hand)) throw Error("Invalid "+type+" event");
+    return {type,side,dimension,tick,hand,item,at,shift:fields[0]==="true",crouch:fields[1]==="true"};
+}
+
+export function matchesCut(event,at,crouch) {
+    return event?.dimension==="minecraft:overworld" && event.item===axe && event.hand==="MAIN_HAND" &&
+        event.at.every((v,i)=>v===at[i]) && event.shift===crouch && event.crouch===crouch;
+}
+
+export async function observeCut({log,waitLog},position,at,entry,input) {
+    const start=log.length;
+    const pose=await waitLog(/WEBCRAFT_POSE /,30000,"server pose before cutting",start);
+    entry.pose=cutEvent(log[pose]);
+    if (entry.pose?.type!=="POSE" || !matchesCut(entry.pose,position,entry.crouch)) throw Error("Server stance before cut differed");
+    const mark=log.length;
+    await input();
+    entry.attacks=[];
+    let index=mark;
+    const deadline=Date.now()+30000;
+    for (let i=0;i<2;i++) {
+        index=await waitLog(/WEBCRAFT_HIT /,Math.max(1,deadline-Date.now()),"client and server cut observations",index);
+        const hit=cutEvent(log[index++]);
+        entry.attacks.push(hit);
+        if (hit?.type!=="HIT" || !matchesCut(hit,at,entry.crouch) || (hit.side==="server" && hit.tick<entry.pose.tick))
+            throw Error("Unexpected block, tool or stance at the cut");
+    }
+    if (entry.attacks[0].side===entry.attacks[1].side) throw Error("Cut missing one realm");
+}
+
 async function cut(driver,position,cells,entry) {
     const {waitEv,press,chord}=driver;
     const [at]=cells;
@@ -123,7 +166,7 @@ async function cut(driver,position,cells,entry) {
     const prefix=entry.control?"trunk-control":"trunk";
     const action=async()=>{
         await showTarget(driver,position,at,entry.crouch ? 16 : 21,entry,prefix);
-        await input();
+        await observeCut(driver,position,at,entry,input);
     };
     if (entry.crouch) await chord(["Shift"],action);
     else await action();
