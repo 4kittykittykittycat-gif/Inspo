@@ -1,0 +1,89 @@
+{
+  "job": "villagersplus:oceanographer_table",
+  "profession": "villagersplus:oceanographer",
+  "offers": [
+    {
+      "cost": {
+        "id": "minecraft:emerald",
+        "count": 3
+      },
+      "result": {
+        "id": "minecraft:sea_pickle",
+        "count": 1
+      },
+      "xp": 1
+    },
+    {
+      "cost": {
+        "id": "minecraft:emerald",
+        "count": 5
+      },
+      "result": {
+        "id": "minecraft:water_bucket",
+        "count": 1
+      },
+      "xp": 5
+    },
+    {
+      "cost": {
+        "id": "minecraft:seagrass",
+        "count": 4
+      },
+      "result": {
+        "id": "minecraft:emerald",
+        "count": 1
+      },
+      "xp": 1
+    },
+    {
+      "cost": {
+        "id": "minecraft:kelp",
+        "count": 8
+      },
+      "result": {
+        "id": "minecraft:emerald",
+        "count": 2
+      },
+      "xp": 1
+    },
+    {
+      "cost": {
+        "id": "minecraft:emerald",
+        "count": 4
+      },
+      "result": {
+        "id": "villagersplus:fish_food",
+        "count": 1
+      },
+      "xp": 2
+    },
+    {
+      "cost": {
+        "id": "minecraft:emerald",
+        "count": 4
+      },
+      "result": {
+        "id": "villagersplus:diet_food",
+        "count": 1
+      },
+      "xp": 2
+    },
+    {
+      "cost": {
+        "id": "minecraft:emerald",
+        "count": 4
+      },
+      "result": {
+        "id": "villagersplus:calm_food",
+        "count": 1
+      },
+      "xp": 2
+    }
+  ],
+  "post": {
+    "block": "tradingpost:trading_post",
+    "screen": "TradingPostScreen"
+  },
+  "refresh": "CycleTradesButton",
+  "named": true
+}

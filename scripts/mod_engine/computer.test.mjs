@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {readRecipes} from "./crafting.mjs";
-import {computerId,programEvidence,shellReady,terminalLines} from "./computer.mjs";
+import {computerId,programEvidence,shellReady,terminalLines,waitTerminal} from "./computer.mjs";
 
 const [spec]=JSON.parse(readFileSync(new URL("cases/computer.json",import.meta.url)));
 const types=spec.computer;
@@ -13,6 +13,28 @@ test("programming requires a single crafted and placed computer with known scree
     for (const bad of [{table:false},{count:2},{place:false},{pair:true},{computer:null},
             {computer:{...types,extra:"bad"}},{computer:{...types,terminal:"bad.class"}}])
         assert.throws(()=>readRecipes([{...spec,...bad}]));
+});
+
+test("terminal deadlines retain the failed command and last display without a fallback pass",async()=>{
+    const text=["CraftOS 1.9","> label get","Error",">"];
+    const report={};
+    const driver={worldMs:900000,screen:"'ComputerScreen'",waitEv:async(expr,ms)=>{
+        assert.match(expr,/label get/);
+        assert.equal(ms,30000);
+        throw Error("original timeout");
+    },ev:async(expr,ms)=>{
+        assert.equal(ms,5000);
+        return {screen:"ComputerScreen",lines:text};
+    }};
+    await assert.rejects(waitTerminal(driver,"read()",report,"label get","label"),/original timeout/);
+    assert.deepEqual(report.incomplete,{command:"label get",timeout:30000,screen:"ComputerScreen",lines:text});
+    driver.waitEv=async(expr,ms)=>{assert.equal(ms,120000); throw Error("boot failed")};
+    driver.ev=async()=>{throw Error("context lost")};
+    await assert.rejects(waitTerminal(driver,"read()",report),/boot failed/);
+    assert.equal(report.incomplete.readError,"context lost");
+    driver.worldMs=4200;
+    driver.waitEv=async(expr,ms)=>{assert.equal(ms,4200);return text};
+    assert.equal(await waitTerminal(driver,"read()",{}),text);
 });
 
 test("read terminal text only from the specified screen",()=>{

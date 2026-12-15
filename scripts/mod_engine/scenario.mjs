@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {checkStarter,readStarter} from "./starter.mjs";
 import {screenProbe} from "./screen_probe.mjs";
 import {openWorldList,reopenWorld} from "./storage.mjs";
 
@@ -12,9 +13,10 @@ const point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite
 
 export function readScenario(source) {
     const spec = JSON.parse(source);
-    if (!object(spec) || Object.keys(spec).some(k => !["clockRate","files","hotkeys","worldToggle"].includes(k)))
+    if (!object(spec) || Object.keys(spec).some(k => !["clockRate","files","hotkeys","worldToggle","starter"].includes(k)))
         throw Error("Unknown scenario setting");
-    const {clockRate, files={}, hotkeys=[], worldToggle} = spec;
+    const {clockRate, files={}, hotkeys=[], worldToggle, starter} = spec;
+    if (starter!==undefined) readStarter(starter);
     if (!object(files) || Object.entries(files).some(([key,v]) =>
         !configName(key) || !string(v) || Buffer.byteLength(v) > 8388608))
         throw Error("Use small, local test configuration files");
@@ -33,8 +35,8 @@ export function readScenario(source) {
             worldToggle.dataFile !== undefined && (!worldToggle.reload || !dataName(worldToggle.dataFile)) ||
             !string(worldToggle.before) || !string(worldToggle.after) || worldToggle.before === worldToggle.after))
         throw Error("Expected a world toggle with distinct tooltips and a GUI offset");
-    if (!worldToggle && !hotkeys.length && clockRate === undefined) throw Error("No scenario checks requested");
-    return {clockRate,files,hotkeys,worldToggle,sha256:createHash("sha256").update(source).digest("hex")};
+    if (!starter && !worldToggle && !hotkeys.length && clockRate === undefined) throw Error("No scenario checks requested");
+    return {clockRate,files,hotkeys,worldToggle,...(starter?{starter}:{}),sha256:createHash("sha256").update(source).digest("hex")};
 }
 
 export function serverTimes(lines) {
@@ -179,6 +181,7 @@ export async function runScenario(driver,spec,results) {
             }
         }
     }
+    if (spec.starter) await checkStarter(driver,spec.starter,results.starter={});
     if (spec.clockRate !== undefined) {
         const clock = results.clock = {};
         await attempt(clock,()=>measureClock(driver,spec.clockRate,clock));

@@ -1329,6 +1329,12 @@ Distribution `1f9ce08a90c8eeb82c8dff9052f7ef5ab59fdf967c2b1a41ad484adf2bc4144d` 
 
 The plain jump in `local-254-movement` showed only three samples because the observer started after key release. The driver now samples from before Space goes down until landing, independent of command latency. The original peak, crossing, sample count and landing rules still apply. The harness and parity utility tests passed 416/416. A new movement run is required. No shared runtime changes in this checkpoint.
 
+## December 15 — Seven verified on beta 24
+
+`local-257-movement` passed a fresh review on the same distribution as the mining run. A plain jump peaked at 1.252 blocks. The fence stopped ordinary forward movement at Z 8.075. Pressing Space reached 1.538 and crossed at 1.500. With the inventory open the player moved from Z 7.5 to 12.7 and stayed there on close. Assigning J changed Crawl from unbound to a working control. Standing stopped short, crawling reached Z 10.7 inside the tunnel and eye height returned from 0.50 to 1.62 on standing again. Client and server agreed on all 12 stops. InvMove, Jump Over Fences and Crawl add three unique targets. Fabric API was also present in the mining run. Cloth Config received partial credit only. Seven verified and two partial leave 488 more required for 495.
+
+The new first-join test checks equipment slots on both sides, food consumption and exact inventory after a restart. An optional merchant check requires the same live villager to keep a server-confirmed custom name across a completed trade and reload. Both have independent evidence checks. Terminal waits now use separate limits for boot and shell commands and keep the last readable display on error. These driver changes add no compatibility credit on their own and do not affect NEON's runtime files.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

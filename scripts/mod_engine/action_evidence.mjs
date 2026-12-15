@@ -1,4 +1,6 @@
 // Index current observations without assigning any target a verdict.
+import {readStarter,starterEvidence} from "./starter.mjs";
+import {merchantName,tradeMatches} from "./market.mjs";
 import {programEvidence,phases as computerPhases} from "./computer.mjs";
 import {isDeepStrictEqual as same} from "node:util";
 import {penComplete,validateAnimal,walkSample} from "./animals.mjs";
@@ -469,7 +471,52 @@ function auditMovement(observe,expected,run) {
     return row;
 }
 
-const categories=["recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
+function startingInventory(observe,spec,run,item) {
+    const {row,need,image}=observe(1);
+    try {
+        readStarter(spec);
+        need(!!item && item!==spec.food && !Object.values(spec.equipment).includes(item),"separate inventory probe");
+        need(starterEvidence(spec,run),"server and inventory slots, eating and persistence");
+    } catch {
+        need(false,"starting inventory specification");
+    }
+    row.food=[run?.foodBefore,run?.foodAfter];
+    row.counts=[run?.join?.total,run?.remaining,run?.restored?.total];
+    for (const suffix of ["starter-join","hungry-starter","ate-starter","starter-pause","starter-saved",
+            "starter-world-list","starter-reopened","starter-restored"]) image(suffix);
+    if (run?.duringUse) image("eating-starter");
+    return row;
+}
+
+function namedTrade(observe,spec,run) {
+    const {row,need,image}=observe(1);
+    const a=run?.named,b=run?.rejoin?.named;
+    need(spec?.named===true,"named merchant requested");
+    try {
+        validateAnimal(run.first);
+        validateAnimal(a.mob,run.first,merchantName(a.mob));
+        validateAnimal(b.mob,run.first,merchantName(a.mob));
+        row.name=merchantName(a.mob);
+        const [x,y,z]=run.platform;
+        const region="type=minecraft:villager,x="+(x+.5)+",y="+y+",z="+(z+2.5)+",distance=..0.8";
+        const selector="entity @e["+region+",name="+JSON.stringify(row.name)+"]";
+        need([a,b].every(v=>v.server===true && v.name===row.name && v.selector===selector),
+            "server name before and after trade");
+        const t=run.selected;
+        need(spec.offers.some(o=>tradeMatches(t,o,0)) && run.beforeSave?.matched && run.afterSave?.matched &&
+            run.remainingPayment===0 && run.received===t.result.count && run.rejoin?.remainingPayment===0 &&
+            run.rejoin?.received===t.result.count && run.rejoin?.professionAndXp &&
+            run.restored?.rows?.some(o=>tradeMatches(o,t,1)) && run.restored?.xp===t.xp,
+            "trade usage, XP and inventory");
+        need(run.disconnected && run.reopened && run.world,"rejoined market");
+    } catch {
+        need(false,"same live merchant and offer");
+    }
+    for (const suffix of ["direct","open","preview","taken","restored"]) image("market-"+suffix);
+    return row;
+}
+
+const categories=["starter","namedTrade","recipes","animals","slabs","sharedSave","portal","keyTrials","harvest","xpOrbs","vein","movement"];
 
 export function inspectActions(report,shots) {
     const names=new Set(shots);
@@ -490,7 +537,11 @@ export function inspectActions(report,shots) {
     const xpOrbs=check.xpOrbs || actions?.xpOrbs ? [auditOrbs(observe,actions?.xpOrbs)] : [];
     const vein=check.vein || actions?.vein ? [auditVein(observe,check.vein,actions?.vein)] : [];
     const movement=check.movement || actions?.movement ? [auditMovement(observe,check.movement,actions?.movement)] : [];
-    const rows={recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
+    const starter=check.starter || actions?.scenario?.starter ?
+        [startingInventory(observe,check.starter,actions?.scenario?.starter,actions?.item)] : [];
+    const namesake=check.market?.named || actions?.market?.named ?
+        [namedTrade(observe,check.market,actions?.market)] : [];
+    const rows={starter,namedTrade:namesake,recipes,animals,slabs,sharedSave,portal,keyTrials,harvest,xpOrbs,vein,movement},indexed=new Set();
     for (const key of categories) for (const row of rows[key]) for(const file of row.images) indexed.add(file);
     return {...rows,otherImages:shots.filter(file=>!indexed.has(file))};
 }

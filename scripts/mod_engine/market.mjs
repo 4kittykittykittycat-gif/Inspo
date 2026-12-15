@@ -12,7 +12,7 @@ const stack=s=>s && id(s.id) && Number.isInteger(s.count) && s.count>0 && s.coun
     Object.keys(s).length===2;
 const same=(a,b)=>a?.id===b?.id && a?.count===b?.count;
 
-export function readMarket({job,profession,offers,post,refresh,...rest}) {
+export function readMarket({job,profession,offers,post,refresh,named,...rest}) {
     if (!id(job) || !id(profession) || profession==="minecraft:none" || Object.keys(rest).length ||
         !Array.isArray(offers) || !offers.length || !offers.every(row=>row &&
             stack(row.cost) && stack(row.result) && row.cost.id!==row.result.id &&
@@ -21,7 +21,8 @@ export function readMarket({job,profession,offers,post,refresh,...rest}) {
     if (post!==undefined && (!post || !id(post.block) || !name(post.screen) ||
             post.block===job || Object.keys(post).length!==2)) throw Error("Invalid trading station");
     if (refresh!==undefined && !name(refresh)) throw Error("Invalid refresh button");
-    return {job,profession,offers,post,refresh};
+    if (named!==undefined && named!==true) throw Error("Invalid merchant name requirement");
+    return {job,profession,offers,post,refresh,...(named?{named}:{})};
 }
 
 export function tradeMatches(actual,expected,uses=0) {
@@ -86,6 +87,21 @@ export async function rejoinMerchant(driver,report,view,waitTicking) {
     restored.present=await driver.ask("entity "+report.first.uuid);
     if (!restored.present) throw Error("Server missing restored villager");
     return restored;
+}
+
+export async function paymentSlot(ask) {
+    for (let i=1;i<=5;i++) {
+        const slot="hotbar."+i;
+        if (!await ask("items entity @s "+slot+" *")) return slot;
+    }
+    throw Error("No empty payment slot");
+}
+
+export function merchantName(mob) {
+    const s=mob?.name;
+    if (typeof s!=="string" || !s.trim() || s.length>128 || /[\x00-\x1f\x7f]/.test(s))
+        throw Error("Missing or invalid custom merchant name");
+    return s;
 }
 
 export async function checkMarket(driver,spec,report,waitTicking=false) {
@@ -175,6 +191,15 @@ export async function checkMarket(driver,spec,report,waitTicking=false) {
         validateAnimal(mob,report.first);
         return {...await open("MerchantScreen",mob),mob};
     };
+    const named=async previous=>{
+        const mob=await waitEv("((v)=>v?.name&&v)("+view+")",15000,"custom villager name");
+        validateAnimal(mob,report.first,previous?.name);
+        const name=merchantName(mob);
+        const selector="entity @e["+region+",name="+JSON.stringify(name)+"]";
+        const server=await ask(selector);
+        if (!server) throw Error("Server did not confirm the merchant name");
+        return {mob,name,selector,server};
+    };
     report.direct=await direct();
     const trades=noviceOffers(report.direct,spec.offers);
     let selected=trades[0];
@@ -197,6 +222,7 @@ export async function checkMarket(driver,spec,report,waitTicking=false) {
         await shot("market-refreshed");
     }
     await close();
+    if (spec.named) report.named=await named();
     report.selected=selected;
     const {cost,result}=selected;
     // Villagers can reset uses at their workstation during the working
@@ -216,9 +242,9 @@ export async function checkMarket(driver,spec,report,waitTicking=false) {
         return {line,matched:await ask("data "+owner+path)};
     };
     const total=item=>count("entity @s container.* "+item.id);
-    if (await total(cost) || await total(result) || await ask("items entity @s hotbar.1 *"))
-        throw Error("Trade needs unused inventory items and an empty payment slot");
-    await chat("/item replace entity @s hotbar.1 with "+cost.id+" "+cost.count);
+    if (await total(cost) || await total(result)) throw Error("Trade needs unused inventory items");
+    report.paymentSlot=await paymentSlot(ask);
+    await chat("/item replace entity @s "+report.paymentSlot+" with "+cost.id+" "+cost.count);
     if (await total(cost)!==cost.count) throw Error("Wrong payment count");
     if (spec.post) {
         const pos=[x+1,y,z];
@@ -248,6 +274,7 @@ export async function checkMarket(driver,spec,report,waitTicking=false) {
     report.beforeSave=await used();
     await reopenWorld(driver,report);
     const rejoined=await rejoinMerchant(driver,report,view,waitTicking);
+    if (spec.named) rejoined.named=await named(report.named);
     rejoined.remainingPayment=await total(cost);
     rejoined.received=await total(result);
     rejoined.professionAndXp=await ask(profession(spec.profession,selected.xp));

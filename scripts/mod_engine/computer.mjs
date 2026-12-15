@@ -71,13 +71,33 @@ export function programEvidence(report,at) {
     });
 }
 
+// A world load may take many minutes. These checks start after the player
+// has already crafted, placed and opened the block in a ticking world.
+export async function waitTerminal(driver,read,report,command,reply) {
+    const {waitEv,worldMs,ev,screen}=driver;
+    const timeout=Math.min(worldMs,command?30000:120000);
+    const expression="((v)=>("+shellReady+")(v,"+JSON.stringify(command)+","+
+        JSON.stringify(reply)+") && v)("+read+")";
+    try {
+        return await waitEv(expression,timeout,"terminal "+(command||"boot"));
+    } catch (error) {
+        const pending=report.incomplete={command:command||null,timeout};
+        try {
+            const state=await ev("({screen:("+screen+"),lines:("+read+")})",5000);
+            Object.assign(pending,state);
+        } catch (diagnostic) {
+            pending.readError=String(diagnostic.message || diagnostic);
+        }
+        throw error;
+    }
+}
+
 export async function programComputer(driver,types,station,block,report,n) {
-    const {key,press,chat,ask,waitEv,sleep,shot,inWorld,typeText,worldMs}=driver;
+    const {key,press,chat,ask,waitEv,sleep,shot,inWorld,typeText}=driver;
     const {test,position}=station,[x,y,z]=test;
     const light=[x,y+1,z],where=light.join(" ");
     const read="("+terminalLines+")("+JSON.stringify(types)+")";
-    const lines=(command,reply)=>waitEv("((v)=>("+shellReady+")(v,"+
-        JSON.stringify(command)+","+JSON.stringify(reply)+") && v)("+read+")",worldMs,"terminal "+(command||"boot"));
+    const lines=(command,reply)=>waitTerminal(driver,read,report,command,reply);
     const data=async entry=>{
         entry.data=await blockData(driver,test);
         const id=computerId(entry.data);

@@ -185,7 +185,7 @@ The player collects scattered drops across the floor in survival. The check reco
 Use `--movement scripts/mod_engine/cases/movement.json` with InvMove, Jump Over Fences, Crawl and their dependencies. Each entry can be exercised separately. No selected feature can be skipped during a run.
 
 - Inventory movement must begin and end against known positions with the inventory still open. Closing the screen must leave the player at the second position.
-- Fence movement starts with a normal jump on a flat lane. In the next trial, the player must stop against the fence without jumping, then cross above its collision shape and land on the other side. Both frame traces and the intact fence are required.
+- Fence movement starts with a normal jump on a flat lane. In the next trial, the player must stop against the fence without jumping, then cross above its collision shape and land on the other side. Frame sampling starts in the page before pressing Space so key release cannot hide the peak. Both frame traces and the intact fence are required.
 - Crawling uses the key settings screen to bind a free letter. The standing control must stop at a one-block passage. The live pose and eye height must change, the player must reach the stop inside the passage, and releasing and leaving must restore standing height. The roof stays in place.
 
 The driver records each stop with a client sample, an exact server position condition in survival and a screenshot. Only the starting teleports and the course setup use commands for movement. The trials themselves use keyboard events.
@@ -267,6 +267,12 @@ The report contains the actual time bounds and sample count of every part. Obser
 New recordings also list the defining modules of class names in the profile. When the profiler stops, the driver walks classes already defined in that VM and compares both owner and source archive against the loader's file and class entry. In `observations.json` each phase with this information has a `byModule` list sorted by its largest method sample count. A nested library keeps its own ID and parent. The raw method counts remain available even for unassigned frames.
 
 A `mergedName` marks a name shared with one recorded merged handler. Overloads cannot be distinguished in this profile format. Ambiguous merged names stay unassigned. Use this index to find relevant stacks, then inspect the handler signature, loader, exact phase, actions and outcomes. An index entry does not award a pass or substitute for a review.
+
+### First-join inventory
+
+Use `--scenario scripts/mod_engine/cases/starting-inventory.json --item minecraft:stick` in a fresh survival world. The ordinary inventory probe must use an item distinct from every configured starting item. The driver checks the exact food stack and equipment in the inventory screen and on the server, selects the food using a number key, creates hunger, and uses the held item. It requires a one-item decrease and a food increase, then saves, disconnects and verifies the remaining stack and gear on the next join. A second grant, wrong slot or missing item leaves a gap. Run this check before any other action that changes the inventory.
+
+Combine it with `--market scripts/mod_engine/cases/named-market.json` to check a villager summoned without a supplied name. With `named` enabled, a nonempty custom name must appear on the client, match the server selector in the isolated stall and survive a real trade and a rejoin on the same villager UUID. The driver checks for an empty payment slot to avoid replacing starting supplies. The original offer, experience, payment and result checks still apply.
 
 ### Villager jobs and commerce
 
@@ -469,6 +475,8 @@ The harness runs mouse, keyboard and chat input in a fresh Chromium profile. Set
 For `--recipes FILE` pass an array of 2×2 survival recipes, with hotbar ingredients placed by command. Each `grid` uses row order with null gaps. The driver clicks the real crafting slots, checks the preview and collects the output. It verifies the change in server counts. Use `"eat": true` for a single serving to also verify consumption and hunger.
 
 Use `--recipes scripts/mod_engine/cases/computer.json` with CC: Tweaked and Fabric API for a programmable block. The player crafts and places the computer, then types into its terminal to assign a label and switch a lamp on and off. After a save and reconnect the player asks the computer for its label. The case names the screen and text classes for read-only line inspection. All commands run through the keyboard. The test requires fresh prompts, new replies, the same server computer ID and label, and client and server agreement on the lamp before and after each transition. Review the paired screen and lamp captures for all four stages, as well as placement, crafting, removal and the world reload.
+
+After opening a computer, the driver allows at most two minutes for a boot prompt and 30 seconds per command. A timeout fails the run and records the pending command, screen and terminal text when the display is still readable.
 
 The crafting, armor, container and station checks wait for the game to highlight the requested slot before clicking it. Each click is sent once. For crafting the driver verifies the cursor, each ingredient source and the entire grid after pickup and deposit. The report records the ingredients still present at preview time. A timeout during a move leaves that recipe unverified.
 

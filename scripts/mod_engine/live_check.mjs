@@ -162,6 +162,9 @@ if (scenario?.clockRate !== undefined && !worldProbe) throw Error("clockRate req
 if (visits.length && !worldProbe) throw Error("--visit requires --world-probe for generation evidence");
 if (generatedBlocks.length && (!worldProbe || superflat)) throw Error("--generated-blocks needs normal terrain and --world-probe");
 const requestedItem = opt("item", "");
+if (scenario?.starter && (!requestedItem ||
+        [scenario.starter.food,...Object.values(scenario.starter.equipment)].includes(requestedItem)))
+    throw Error("Starting inventory checks need an unrelated --item");
 const workbenchConversion=opt("workbench-conversion","");
 if (workbenchConversion && (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(workbenchConversion) ||
         ["minecraft:air","minecraft:crafting_table"].includes(workbenchConversion) || !recipes.some(r=>r.table)))
@@ -284,7 +287,7 @@ result.check = {url, build:opt("build", ""), settle:settle / 1000, interact, pla
     generatedBlocks:generatedBlocks.length ? generatedBlocks : undefined,
     superflat:superflat || undefined,
     entities:entities.length ? entities : undefined,route,waitTicking:waitTicking || undefined,
-    scenario:scenario?.sha256,templates:templates?.check,placedTemplate:placedTemplate || undefined};
+    scenario:scenario?.sha256,starter:scenario?.starter,templates:templates?.check,placedTemplate:placedTemplate || undefined};
 // What there is so far goes to disk now and then: a run that is stopped from outside leaves its log.
 const flush = setInterval(() => { try { writeFileSync(join(outDir, runName + ".log"), log.join("\n")); writeFileSync(join(outDir, runName + ".json"), JSON.stringify(result, null, 1)); } catch { /* next time */ } }, 15000);
 let code = 1;
