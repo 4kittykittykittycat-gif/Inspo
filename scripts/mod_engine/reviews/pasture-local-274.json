@@ -1,0 +1,306 @@
+{
+  "build": "local-274-pasture",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-274-pasture/pasture-animal-1-moved.jpg": "e7385566f70c544e76d4f45826aabcc103f52dfe63fbb94dbd9ba409bce76cb0",
+    "build/pack-local-274-pasture/pasture-animal-1-named.jpg": "eb3b40caa1becb65aae9dbabc83e2158d02dbb373e763e0472c10a46f412c276",
+    "build/pack-local-274-pasture/pasture-animal-1-restored.jpg": "08569bb051d5230fb0be8d514d9ede360879bb18de2e9089c19dd13e1c28e3e4",
+    "build/pack-local-274-pasture/pasture-animal-1.jpg": "0a33ad1be08fef4fe5b48e35e01adb5d2ae4ac70c5c07245c19e01db961b35ff",
+    "build/pack-local-274-pasture/pasture-crafted-1.jpg": "9dd871137d945b0bca18552b359483f690f88b534b965f3d40906e287be4fa2f",
+    "build/pack-local-274-pasture/pasture-crafted-2.jpg": "3c25b701659cc8ffe5bf215960074cab63a293cfe7f8d8b782196b3df70f3bcf",
+    "build/pack-local-274-pasture/pasture-create.jpg": "3027175bb349d2226fa1f4bdc58903b0bc5c86333040cdf0f607619201917cf0",
+    "build/pack-local-274-pasture/pasture-herd-after.jpg": "85f7380af281fb16a1386ba13304a4c672523ad086d3fe237e3a60d2674a6773",
+    "build/pack-local-274-pasture/pasture-herd-before.jpg": "ce35db66bdf74f83c729857aa4a37b78907bbf17b99381d28c4031c188f20473",
+    "build/pack-local-274-pasture/pasture-herd-grass.jpg": "a5baae5544ce9432f9753c1b16f723275cf702b1d72505a9d3f671e0a5741340",
+    "build/pack-local-274-pasture/pasture-interactions-methods.json": "d14e625ab1c2d78bd1c23f3a95838cf18f1ccbd0e878d9dd9ac3457e5664c93a",
+    "build/pack-local-274-pasture/pasture-interactions.cpuprofile": "ed0e98b05a6a79c7ecab57ce5b8809363f2d6b53d730bb4b167e588db1954fc8",
+    "build/pack-local-274-pasture/pasture-inventory.jpg": "ece7c89426c5229bf72320dfc310d8ac9ed98affd2058df0f54cd081bb9cf960",
+    "build/pack-local-274-pasture/pasture-join-methods.json": "f08425d6ba3e34c6f87b6de6ec94f957fb2fd9bf4c7025fb32f4a8d7d3d33e1a",
+    "build/pack-local-274-pasture/pasture-join.cpuprofile": "1c280e8a97d9f3a87c4823f3f2ac1c53b11969f11bddd6089d397233aed9abd6",
+    "build/pack-local-274-pasture/pasture-menu-1-open.jpg": "929e887f5a270c84c873a216f03052636b604dda4abb2df5cdd2d0009b717c6c",
+    "build/pack-local-274-pasture/pasture-menu-1-result.jpg": "bcdb8b9474bba6924a85dd05a7b2b0d0cfebc90bf807ec024dabca92b34897df",
+    "build/pack-local-274-pasture/pasture-menu-1-step-1.jpg": "781c5c5c32c8bc2de2ad5574ca55cd3d7d389b7d00371b09fb453f3f98ae43a4",
+    "build/pack-local-274-pasture/pasture-menu-2-open.jpg": "14edeb9ac2abad877468fef0dd2c6106012747e764dd76c9f98acfc9feb8be94",
+    "build/pack-local-274-pasture/pasture-menu-2-result.jpg": "46336a8de6ede9af81ebe6e535e52925197d6663b785f9589fe9d00e8658717e",
+    "build/pack-local-274-pasture/pasture-menu-2-step-1.jpg": "5f5569119eb8b16fecec431fddc600a70b7ee0247db10f647a90904b585289d1",
+    "build/pack-local-274-pasture/pasture-menu-2-step-2.jpg": "87b9c95e0922a21abf0ae26a98034b6e2e3107f74a55926deb3b49284a852448",
+    "build/pack-local-274-pasture/pasture-passenger-control.jpg": "c162cff8db60dd65db90aafdc9005f896869ed6fbf8282e5b7bc1f8e3d6cdedd",
+    "build/pack-local-274-pasture/pasture-passenger-initial.jpg": "e6939c9688766509120b2f89d47080e02a801dc2fc155e022b1c7f72c52ba8b1",
+    "build/pack-local-274-pasture/pasture-passenger-pause.jpg": "52eae8bed9e3272e3bf517119a90650e79c3f4b85e321a5361b5652bccc880a4",
+    "build/pack-local-274-pasture/pasture-passenger-released.jpg": "42d1194c9bfa78f464ef2277a0acf24c33c4be0e64a290f6da7f05783ad6a938",
+    "build/pack-local-274-pasture/pasture-passenger-reopened.jpg": "7081a148484215bdabc08b73a3cf2a7ab4b7afb351bd3fe888d2f8fdfd048531",
+    "build/pack-local-274-pasture/pasture-passenger-restored.jpg": "0a2f31a8db37714922b7ac3ff25caca1afc010d52e4980164375e35b145d5c53",
+    "build/pack-local-274-pasture/pasture-passenger-saved.jpg": "71e59d1e0fa158c9d57a06998bf6f1a4b7d90b4e7c2ebd0b35d209f53e750781",
+    "build/pack-local-274-pasture/pasture-passenger-world-list.jpg": "478a38caba62c070fcc7e19c2c429d4ef2b30c604cad44817454dc40eb2c2668",
+    "build/pack-local-274-pasture/pasture-pause.jpg": "4625ef502039836104f98a9e819245d1b472a136aca1422002a705ba7b93cf3b",
+    "build/pack-local-274-pasture/pasture-recipe-1.jpg": "341c3b1c105806c9af4f6d4ded35911a7f3d27536947a6aa209d9ce12e81622f",
+    "build/pack-local-274-pasture/pasture-recipe-2.jpg": "dc90147230f79a96e8d8839e16c9e040f69c7a1a4611045d38ea1db63fef4663",
+    "build/pack-local-274-pasture/pasture-reopened.jpg": "458d85e2e55ac26750edc795c6402130197eae7947fc37bd9a50455b30c2aa59",
+    "build/pack-local-274-pasture/pasture-saved.jpg": "d438b6f0cf009e7a1c77d408a0d6aa4541aa6f2c711669bc83f594694b7ced43",
+    "build/pack-local-274-pasture/pasture-server-methods.json": "02c7bdd75bcb2f90aee96182f3b05577b361ae6c8cc5b594c5cae595d569f6f1",
+    "build/pack-local-274-pasture/pasture-server.cpuprofile": "6794ca7183edfce83d8a76117c71dd760f463a2574d5eb7ff60ac6e7e7f736e5",
+    "build/pack-local-274-pasture/pasture-serverPlay-methods.json": "7829141a89eacedcde483217d717cc9f81514098596aadcbe5a66d82676f2d14",
+    "build/pack-local-274-pasture/pasture-serverPlay.cpuprofile": "0c4625f0c8c566a8566bfb4ccf61512b66171adde70a0e7bee92307156697949",
+    "build/pack-local-274-pasture/pasture-superflat.jpg": "9ec462804334312ffa83a207c02100e4636b2ffa5b2895dea4d78501c4082637",
+    "build/pack-local-274-pasture/pasture-title.jpg": "73f09217da6f97ded6ce5eac4518e827705d8e1466573b6c1f12ad61f847772d",
+    "build/pack-local-274-pasture/pasture-world-list.jpg": "d68ec6f353775afa7224b9ad9e03905ac46b2f03ea7d3714a4bc2234b52e5b23",
+    "build/pack-local-274-pasture/pasture-world.jpg": "1244fa7b72b2055f2761a4b208ebd146ec9bb5634776e25728509ee4734be8e7",
+    "build/pack-local-274-pasture/pasture.json": "c3b9555354dbe433b5d8c49be1fd3b048039171c65a79540d0fb7429bdfdea6b",
+    "build/pack-local-274-pasture/pasture.log": "58cdf65296ba975c5d331244eee65ad21c444ab57b9f4e8836a2fa8e2970592a"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-274-pasture",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:book",
+          "minecraft:ender_eye",
+          "adventurez:orc_skin"
+        ],
+        "output": "adventurez:handbook",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          null,
+          null,
+          "minecraft:bone",
+          null,
+          "minecraft:stick",
+          null,
+          "minecraft:stick"
+        ],
+        "output": "immersive_melodies:flute",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      }
+    ],
+    "experimentalWorld": true,
+    "menus": "0c4fd1d376f79230f78f4aabbf2a294051cae71bab128f9f7ceed267a4ffcbe1",
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "pasture": {
+      "passenger": true,
+      "herd": true
+    },
+    "superflat": true,
+    "entities": [
+      {
+        "type": "adventurez:deer",
+        "egg": "adventurez:spawn_deer",
+        "walk": true
+      }
+    ],
+    "waitTicking": true
+  },
+  "targets": {
+    "dismount-entity": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "A normal empty-hand use left the chicken riding its minecart. Crouched use separated the same two UUIDs. Both remained separate in the client and on the server after rejoining. The player never mounted the cart.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/serilum/dismountentity/ModFabric.lambda$loadEvents$0"
+      ]
+    },
+    "collective": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "The player interaction hook ran on the client and the library dispatched an entity event on the server. In the dependent dismount test only crouched use removed the chicken. The identifiers persisted across reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/natamus/collective_common_fabric/events/CollectiveClientEvents.onClientTick",
+        "net/minecraft/world/entity/player/Player.localvar$zdf000$collective$Player_interactOn_0"
+      ],
+      "serverPlayMethods": [
+        "com/natamus/collective_common_fabric/events/CollectiveEvents.onWorldTick",
+        "com/natamus/collective/fabric/callbacks/CollectiveEntityEvents.lambda$static$1"
+      ]
+    },
+    "herdspanic": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "When the first sheep took one point of damage, the unhurt neighboring sheep acquired the same attacker and moved 2.51 blocks. Both sheep recorded the player's UUID as the attacking entity. Only the struck sheep also recorded direct player damage. The undamaged cow control stayed in place. The panic goal handler ran on the server.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/ai/goal/PanicGoal.handler$bbh000$herdspanic$isInDangerMixin"
+      ]
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "The client loaded its classes and ran the declared entrypoint. This pack did not open and change a configuration screen.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "cut-through": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "The crosshair hit short grass on its own. With a sheep behind the same grass the client targeted the sheep. An empty-hand hit damaged only that animal and left the grass intact. The pick hook and helper ran during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/player/LocalPlayer.modify$zfh000$cutthrough$pick",
+        "fuzs/cutthrough/common/client/helper/GameRendererPickHelper.pick",
+        "net/minecraft/client/player/LocalPlayer.modifyReturnValue$zfh000$cutthrough$pick$1"
+      ]
+    },
+    "adventurez": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "The player crafted the handbook and opened its instructions. A survival egg and name tag produced a named, rendered deer. Its walk cycle advanced during a 0.84-block move and the server confirmed displacement. The same named deer and renderer returned after reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/adventurez/entity/model/DeerModel.setupAnim",
+        "net/adventurez/entity/render/DeerRenderer.createRenderState",
+        "net/adventurez/entity/render/AdventureAgeableMobRenderer.extractRenderState"
+      ],
+      "serverPlayMethods": [
+        "net/adventurez/init/LootInit.modifyLootTable"
+      ]
+    },
+    "immersive-melodies": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "After crafting a flute, the player opened the song selector and selected 1st turks march. The held flute on both sides recorded the MIDI file, playing state and start time 1744. The server handled a melody request and the client ran the melody progress, playback and audibility checks. Audio output was muted.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "immersive_melodies/item/InstrumentItem.inventoryClientTick",
+        "immersive_melodies/item/InstrumentItem.isPlaying",
+        "immersive_melodies/client/sound/SoundManagerImpl.audible",
+        "immersive_melodies/client/MelodyProgress.tick"
+      ],
+      "serverPlayMethods": [
+        "immersive_melodies/network/c2s/MelodyRequest.handle",
+        "immersive_melodies/resources/ServerMelodyManager.getMelody"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "The port sent pending configurations during the two gameplay reloads. The client processed the login configuration and read settings used by the pick helper. The grass targeting trial still worked after the first reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerEventHandlers$2",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.handleClientLoginSuccess"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "The configuration registry, holder and backing data supplied live client settings. The dependent targeting test changed from grass to the sheep behind it without breaking the plant. The server also ran the library's entity tick hook.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderRegistry.get",
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderImpl.getHolder",
+        "fuzs/puzzleslib/common/impl/config/ConfigDataHolderImpl.getConfig"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/server/level/ServerLevel.handler$bel000$puzzleslib$tickNonPassenger"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-274-pasture/pasture.json",
+      "observation": "The client reapplied registry mappings through two save and rejoin cycles. Client and server agreed on 1,744 items, 1,289 blocks, 199 entity types and 35,736 block states. The named deer and released passenger both survived their respective reloads.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.lambda$receivePacket$0"
+      ],
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ]
+    }
+  }
+}

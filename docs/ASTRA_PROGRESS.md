@@ -1576,6 +1576,10 @@ A subsequent change measures each captured canvas JPEG in the same inspector req
 
 `local-274-kitchen` lost sight of the precise camera arrival beside the second swimming animal. The server had acknowledged the teleport. No reload credit. The driver now allows at most two repeat positioning commands within the same 20 seconds, only for a nearby player. It records exact arrivals and checks all four swimmer hits against the UUID, position and tick. No animal is moved by these commands. The shared release and engine are unchanged.
 
+## Beta 28 pasture
+
+The unchanged site reached 74 verified targets among 82 reviewed. `local-274-pasture` demonstrated nine of ten. The rider and cart separated only on crouched use and were still separate after reopening. A sheep lost one health point through intact short grass. Another sheep acquired the same attacker, stayed unharmed and moved 2.51 blocks. The cow control did neither. The player also crafted the adventure guide and flute. The server handled a requested song, held-item playback state agreed at tick 1744 and the client ran the playback progress code. The browser was muted. A named deer walked, animated and retained its UUID on a second reload. Cloth Config is partial here because no setting was edited. The report retains failures and incomplete reviews separately.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
