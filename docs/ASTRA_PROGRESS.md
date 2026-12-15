@@ -1879,6 +1879,10 @@ Two captures produced the same five registrations and two shader sources. All 46
 
 Site 72 with the expanded bake is `e5906565b5bd41f17b74a6ad9a4c3826e83d44c30f746114f8cfc9bc120c645a`. The live client deferred 189 pipelines after eight eager compiles. Local 298 smithy compiled 188 and found one cached on demand, compared with 184, one cached and four failures previously. This verifies warmup only. The new site starts separate gameplay accounting. Rechecking the 517 archived inputs reproduced the site 71 translation report in 14.35 seconds. Both JDK modes matched 4,680 of 4,680 checks. Patch composition, world, bridge, JVM, WebGPU, SIMD, packed classes, metadata, runtime, migrations and all 560 harness tests passed. Main remained at `7852f0e` on the 23:00 UTC fetch.
 
+## December 15 — Glowing wings on Beta 33
+
+[Local 298](../scripts/mod_engine/reviews/smithy-local-298.json) used the extended shader bake. Survival smithing consumed the elytra and ink sac and produced the Glowing result. The server confirmed the flag on the equipped item after reload and on return to inventory. No missing resources or shader failures were reported. Chat obscured part of the equipped view and the recording lacks a paired plain view. Elytra Trims stays partial. Kotlin code ran, but the language adapter was unproven. Only Fabric API passed here, with real network and registry synchronization in both sessions. The audit counted 1/500 for this distribution only.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
