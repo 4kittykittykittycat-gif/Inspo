@@ -61315,23 +61315,6 @@ getActualProgress(){return Math.fround(1.0);},
 isDone:RET_TRUE,
 checkExceptions:NOOP_FN}});
 if(rt&&typeof rt.registerNativeClass==="function"){
-var wrGetDataElems=function(x,y,w,h,outData){
-var ix=toInt(x),iy=toInt(y),iw=Math.max(0,toInt(w)),ih=Math.max(0,toInt(h));
-var pw=this._width|0,ph=this._height|0,px=this._pixels;
-var nPix=iw*ih;
-if(outData&&outData instanceof Int8Array){
-var bi=0;
-for(var j=0;j<ih;j++){for(var i=0;i<iw;i++){
-var argb=(px&&iy+j>=0&&iy+j<ph&&ix+i>=0&&ix+i<pw)?(px[(iy+j)*pw+(ix+i)]|0):0;
-if(bi+3<outData.length){outData[bi++]=(argb>>>16)&0xff;outData[bi++]=(argb>>>8)&0xff;outData[bi++]=argb&0xff;outData[bi++]=(argb>>>24)&0xff;}}}
-return outData;}
-var out=(outData&&outData instanceof Int32Array)?outData:new Int32Array(nPix);
-out.__cls="[I";
-var k=0;
-for(var j2=0;j2<ih;j2++){for(var i2=0;i2<iw;i2++){
-out[k++]=(px&&iy+j2>=0&&iy+j2<ph&&ix+i2>=0&&ix+i2<pw)?(px[(iy+j2)*pw+(ix+i2)]|0):0;}}
-return out;};
-rt.registerNativeClass("java/awt/image/WritableRaster",{methods:{getDataElements:wrGetDataElems,"getDataElements(IIIILjava/lang/Object;)Ljava/lang/Object;":wrGetDataElems}});
 rt.registerNativeClass("java/awt/Dimension",{
 fields:{width:0,height:0},
 methods:{
@@ -61341,86 +61324,7 @@ methods:{
 getWidth(){return this.width|0;},"getWidth()D"(){return this.width|0;},
 getHeight(){return this.height|0;},"getHeight()D"(){return this.height|0;},
 setSize(w,h){this.width=toInt(w);this.height=toInt(h);}}});
-rt.registerNativeClass("java/awt/Rectangle",{
-superName:"java/awt/geom/Rectangle2D",interfaces:["java/io/Serializable","java/lang/Cloneable"],
-methods:{
-setLocation(x,y){this.x=toInt(x);this.y=toInt(y);},
-"setLocation(II)V"(x,y){this.x=toInt(x);this.y=toInt(y);},
-setSize(w,h){this.width=toInt(w);this.height=toInt(h);},
-"setSize(II)V"(w,h){this.width=toInt(w);this.height=toInt(h);},
-getSize(){return{__cls:"java/awt/Dimension",width:this.width|0,height:this.height|0};},
-"getSize()Ljava/awt/Dimension;"(){return{__cls:"java/awt/Dimension",width:this.width|0,height:this.height|0};}}});
-rt.registerNativeClass("javax/imageio/ImageReader",{methods:{isSeekForwardOnly:RET_FALSE,"isSeekForwardOnly()Z":RET_ZERO}});
-rt.registerNativeClass("javax/imageio/ImageIO",{staticMethods:{scanForPlugins:NOOP_FN,"scanForPlugins()V":NOOP_FN}});
-rt.registerNativeClass("javax/imageio/spi/IIOServiceProvider",{methods:{"<init>":NOOP_FN}});
-rt.registerNativeClass("javax/imageio/spi/ImageReaderWriterSpi",{superName:"javax/imageio/spi/IIOServiceProvider",methods:{"<init>":NOOP_FN}});
-rt.registerNativeClass("javax/imageio/spi/ImageReaderSpi",{superName:"javax/imageio/spi/ImageReaderWriterSpi",methods:{"<init>":NOOP_FN,
-createReaderInstance(){return rt.invokeVirtual(this,"createReaderInstance","(Ljava/lang/Object;)Ljavax/imageio/ImageReader;",[null]);},
-"createReaderInstance()Ljavax/imageio/ImageReader;"(){return rt.invokeVirtual(this,"createReaderInstance","(Ljava/lang/Object;)Ljavax/imageio/ImageReader;",[null]);}}});
-var parseWebpDims=function(b){
-if(!b||b.length<20){return{w:1,h:1};}
-if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50){
-var tag=String.fromCharCode(b[12],b[13],b[14],b[15]);
-if(tag==="VP8X"&&b.length>=30){
-var wx=((b[24]|(b[25]<<8)|(b[26]<<16))+1)|0;
-var hx=((b[27]|(b[28]<<8)|(b[29]<<16))+1)|0;
-if(wx>0&&hx>0&&wx<=4096&&hx<=4096){return{w:wx,h:hx};}}
-if(tag==="VP8L"&&b.length>=25&&b[20]===0x2f){
-var bits=(b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24))>>>0;
-var wl=((bits&0x3fff)+1)|0,hl=(((bits>>>14)&0x3fff)+1)|0;
-if(wl>0&&hl>0&&wl<=4096&&hl<=4096){return{w:wl,h:hl};}}
-if(tag==="VP8 "&&b.length>=30&&b[23]===0x9d&&b[24]===0x01&&b[25]===0x2a){
-var w8=((b[26]|(b[27]<<8))&0x3fff)|0,h8=((b[28]|(b[29]<<8))&0x3fff)|0;
-if(w8>0&&h8>0&&w8<=4096&&h8<=4096){return{w:w8,h:h8};}}}
-return{w:1,h:1};};
-var webpSetInp=function(inp){
-this._input=inp||null;
-var raw=null;
-if(inp&&typeof inp==="object"){
-if(inp._bytes&&inp._bytes.length){raw=inp._bytes;}
-else if(inp._data&&inp._data.length){raw=inp._data;}
-else if(inp._buf&&inp._buf.length){raw=inp._buf;}
-else if(typeof inp.read==="function"){
-var hdr=new Int8Array(32);hdr.__cls="[B";
-var n=rt.invokeVirtual(inp,"read","([B)I",[hdr])|0;
-if(n>0){raw=new Uint8Array(hdr.buffer,0,n);}
-if(typeof inp.seek==="function"){rt.invokeVirtual(inp,"seek","(J)V",[makeLong(ctx,0)]);}}}
-var d=parseWebpDims(raw);
-this._w=d.w;this._h=d.h;
-var rect={__cls:"java/awt/Rectangle",x:0,y:0,width:d.w,height:d.h};
-var af={__cls:"com/twelvemonkeys/imageio/plugins/webp/AnimationFrame",duration:100,bounds:rect};
-this.frames=makeJavaList(ctx,[af]);};
-var webpReadImg=function(){
-var w=(this._w>0&&this._w<=4096)?this._w:1,h=(this._h>0&&this._h<=4096)?this._h:1;
-var px=new Int32Array(w*h);px.__cls="[I";
-return{__cls:"java/awt/image/BufferedImage",_width:w,_height:h,_type:2,_pixels:px};};
-rt.registerNativeClass("com/twelvemonkeys/imageio/plugins/webp/AnimationFrame",{
-fields:{duration:100,bounds:null},methods:{"<init>":NOOP_FN}});
-rt.registerNativeClass("com/twelvemonkeys/imageio/plugins/webp/WebPImageReader",{
-superName:"javax/imageio/ImageReader",
-fields:{frames:null},
-methods:{
-"<init>":NOOP_FN,
-setInput:webpSetInp,"setInput(Ljava/lang/Object;)V":webpSetInp,"setInput(Ljava/lang/Object;Z)V":webpSetInp,"setInput(Ljava/lang/Object;ZZ)V":webpSetInp,
-getInput(){return this._input||null;},
-getFormatName(){return "webp";},
-getMinIndex:RET_ZERO,
-isSeekForwardOnly:RET_FALSE,"isSeekForwardOnly()Z":RET_ZERO,
-getNumImages(){return 1;},"getNumImages(Z)I"(){return 1;},
-getWidth(){return(this._w>0?this._w:1)|0;},"getWidth(I)I"(){return(this._w>0?this._w:1)|0;},
-getHeight(){return(this._h>0?this._h:1)|0;},"getHeight(I)I"(){return(this._h>0?this._h:1)|0;},
-getDefaultReadParam(){return{__cls:"javax/imageio/ImageReadParam"};},
-read:webpReadImg,"read(I)Ljava/awt/image/BufferedImage;":webpReadImg,"read(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;":webpReadImg,
-getImageMetadata:RET_NULL,getStreamMetadata:RET_NULL,
-reset(){this._input=null;},dispose(){this._input=null;this._disposed=true;}}});
-var mkWebpReader=function(){return{__cls:"com/twelvemonkeys/imageio/plugins/webp/WebPImageReader",_format:"webp",_w:1,_h:1,_input:null,frames:makeJavaList(ctx,[])};};
-rt.registerNativeClass("com/twelvemonkeys/imageio/plugins/webp/WebPImageReaderSpi",{
-superName:"javax/imageio/spi/ImageReaderSpi",
-methods:{
-"<init>":NOOP_FN,
-createReaderInstance:mkWebpReader,
-"createReaderInstance()Ljavax/imageio/ImageReader;":mkWebpReader,
-"createReaderInstance(Ljava/lang/Object;)Ljavax/imageio/ImageReader;":mkWebpReader}});}
+}
 _R(_MS+"packs/resources/IoSupplier",{
 isInterface:true,
 methods:{get(){return typeof this._fn==="function"?this._fn():null;}}});

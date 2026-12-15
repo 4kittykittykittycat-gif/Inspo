@@ -1819,6 +1819,14 @@ The [meadow](../scripts/mod_engine/cases/meadow.json) test asks a named animal f
 
 The previous item frame mismatch at the generated beekeeper hut in local-238-apiary is still unresolved. A superflat animal and crafting test cannot settle that structure case.
 
+## 2026-12-15 · Beta 32 image readers and server progress
+
+Site `5aa67304a734dda720dd84e36dab07525cb59b588d38c14c1b30e9687f6b95e9` has 5,146 files. The translator now calls the real Java image reader factory through its SPI and exposes image streams, reader events, raster views, byte and integer pixel layouts, alpha and sRGB conversions. Removed a bridge path that returned blank images. Other color profiles still need support. The four original Zoomify WebP previews decoded through the bundled Java readers in the staged runtime matched JDK 25 byte for byte across 6,972,420 pixels. Direct and fiber parity each matched 4,680/4,680 including the new image suite. All 517 archives matched on 2,476 dependency declarations. Packed classes, runtime, migrations, patch composition, translator, shader, SIMD, worker and harness checks passed.
+
+The sender records each mod startup phase completion. WebWorkerBoot validates its order, timestamp and deadline even when the client is busy. The original 180 s limit still applies per phase. Local 287 settings reached READY in 274.5 s with intervals of 114.9, 144.8 and 14.8 s. IndexedDB timed out in that run, so it has no gameplay credit. The best previous single-site score remains 101/500.
+
+Compared with beta 31 the translator, bridge and modded Wasm together grew by 3,033 bytes at gzip level 6 (+4,965, −1,742, −190). The engine class pack is unchanged. All staged files together grew by 14,067 bytes uncompressed. No engine timing claim follows from the image checks.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
@@ -1827,7 +1835,7 @@ Both branches touch WebSaves.java. Preserve NEON’s lazy restore and keep the l
 
 Reviewed NEON again through de264dd. The pipelined database requests still feed RestoreSession.accept. Preserve the new batching and the inbox pacing changes when testing with packs.
 
-In WebWorkerNet.java keep the new last-progress check in finishBootTimeout and the shared WebWorkerBoot.TIMEOUT_MS at startup alongside NEON's packet pacing. The extra two-byte BOOT messages are produced by the translator only on a mod worker. No changes to the network message queue or to READY semantics.
+In WebWorkerNet.java keep the new last-progress check in finishBootTimeout and the shared WebWorkerBoot.TIMEOUT_MS at startup alongside NEON's packet pacing. The translator sends eight-byte BOOT progress messages from the mod worker. Deploy the translator and WebWorkerBoot receiver together. No changes to the network message queue or to READY semantics.
 
 Both branches modify Web263MeshOffload.java. Keep NEON’s scheduling and buffer changes. The state table limit belongs in reset, idOf and define, which still share their original logic through de264dd. The protocol and worker are unchanged.
 

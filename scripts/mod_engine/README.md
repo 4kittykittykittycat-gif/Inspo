@@ -153,6 +153,21 @@ Run again with `--side client` for the client targets. Keep the process stack li
 
 The options probe above checks the argument parser's converter hierarchy, aliases, path conversion and error messages against the JDK running the game library. These classes are also needed to analyze local variables in the server launcher.
 
+### Compare an ImageIO reader with JDK 25
+
+Use the unminified staged engine and the locked corpus. Choose only trusted reader libraries for the JVM reference. Each `--library` names a nested file in the reader archive. The tool checks the archive digests, keeps the reference class path separate from the game and passes the original image bytes to both readers.
+
+```sh
+ulimit -s 18000
+node --stack-size=7200 scripts/mod_engine/probe/check_images.mjs --site build/site \
+    --reader yacl --provider com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi \
+    --library common-image-3.12.0.jar --library common-io-3.12.0.jar --library common-lang-3.12.0.jar \
+    --library imageio-core-3.12.0.jar --library imageio-metadata-3.12.0.jar --library imageio-webp-3.12.0.jar \
+    --assets zoomify --suffix .webp
+```
+
+The comparison requires at least one file and one frame per file. It checks every frame's dimensions, image type and all ARGB values, including color channels under zero alpha. Check the actual preview controls separately in a live pack.
+
 ### Compare Fabric dependency metadata with the JVM
 
 Set `FABRIC_LOADER_JAR` to the same Loader used by the build and use JDK 25 on PATH. Use the locked archives and an unminified staged site.
@@ -181,7 +196,7 @@ The optimizer runs after Sponge validates and applies the injections. For static
 
 ### Check mod worker startup
 
-The integrated server can report two completed startup steps while the client waits. The first follows the download and decoding of the engine parts. The second follows class loading. Only the normal READY message connects the transport. An idle worker still gets 180 seconds. Replays, out-of-order messages and progress after the deadline earn no extra time.
+The integrated server can report two completed startup steps while the client waits. The first follows the download and decoding of the engine parts. The second follows class loading. Both include the worker's completion time so that a busy page can process queued messages without crediting the delivery delay as progress. Only the normal READY message connects the transport. An idle worker still gets 180 seconds. Replays, out-of-order messages and progress after the deadline earn no extra time.
 
 Run the controller check on a simulated clock and the loader check with a local worker fixture.
 

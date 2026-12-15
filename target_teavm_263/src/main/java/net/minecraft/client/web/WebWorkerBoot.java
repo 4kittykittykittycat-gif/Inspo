@@ -50,17 +50,26 @@ public final class WebWorkerBoot {
 	}
 
 	public int receive(final byte[] message) {
-		return receive(message, System.nanoTime());
+		return receive(message, System.nanoTime(), System.currentTimeMillis());
 	}
 
-	int receive(final byte[] message, long nowNanos) {
+	int receive(final byte[] message, long nowNanos, long nowMillis) {
 		if (!this.waiting || message == null || message.length < 1) {
 			return IGNORE;
 		}
-		if (message[0] == MOD_PROGRESS && message.length == 2 && this.phase < MOD_PHASES
-				&& message[1] == this.phase + 1 && remainingMillis(nowNanos) > 0) {
+		if (message[0] == MOD_PROGRESS) {
+			if (message.length != 8 || this.phase >= MOD_PHASES || message[1] != this.phase + 1) return IGNORE;
+			// The page may be blocked on client registration while the worker
+			// loads. Charge delivery latency against the NEXT interval. Only
+			// compare wall clocks to recover the age of a queued message.
+			long sent = 0;
+			for (int i = 7; i >= 2; --i) sent = (sent << 8) | (message[i] & 255);
+			long age = nowMillis - sent;
+			if (sent == 0 || age < 0 || age >= (MOD_PHASES + 1L) * TIMEOUT_MS) return IGNORE;
+			long completed = nowNanos - age * 1_000_000L;
+			if (completed - this.lastProgress < 0 || remainingMillis(completed) == 0) return IGNORE;
 			++this.phase;
-			this.lastProgress = nowNanos;
+			this.lastProgress = completed;
 			return IGNORE;
 		}
 		if (message[0] == READY) {

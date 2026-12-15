@@ -22105,27 +22105,149 @@ SrcOver:{__cls:"java/awt/AlphaComposite",_rule:3,_alpha:1.0}},
 staticMethods:{
 "getInstance(I)Ljava/awt/AlphaComposite;"(r){return{__cls:"java/awt/AlphaComposite",_rule:r|0,_alpha:1.0};},
 "getInstance(IF)Ljava/awt/AlphaComposite;"(r,a){return{__cls:"java/awt/AlphaComposite",_rule:r|0,_alpha:Math.fround(a)};}}});
-regNew("java/awt/image/DataBufferInt",{
-methods:{
-"getData()[I"(){return this._pixels;},
-"getSize()I"(){return this._pixels?this._pixels.length:0;}}});
-regNew("java/awt/image/WritableRaster",{
-methods:{
-"getWidth()I"(){return this._width|0;},
-"getHeight()I"(){return this._height|0;},
-"getDataBuffer()Ljava/awt/image/DataBuffer;"(){return{__cls:"java/awt/image/DataBufferInt",_pixels:this._pixels};},
-"getPixels(IIII[I)[I"(x,y,w,h,dst){
-const out=dst||new Int32Array(w*h*4);
-out.__cls="[I";
+// Packed images share one int per pixel. Interleaved images share the
+// original byte storage (including stride and band order) with child views.
+const _awtImg="java/awt/image/",_db=_awtImg+"DataBuffer",_wr=_awtImg+"WritableRaster",_ras=_awtImg+"Raster";
+const _rasterError=()=>{throw _mEx(_awtImg+"RasterFormatException","Invalid raster layout");};
+const _pixelError=()=>{throw _mEx(_JL+"ArrayIndexOutOfBoundsException","Coordinate out of bounds");};
+function _pixelArray(size,type){
+if(size<0||size>67108864)_rasterError();
+const pixels=type===3?new Int32Array(size):new Int8Array(size);
+pixels.__cls=type===3?"[I":"[B";
+return pixels;}
+function _buffer(data,size,type,offset=0){
+if(!data||offset<0||size<0||size+offset>data.length)_rasterError();
+return{__cls:_db+(type===3?"Int":"Byte"),_pixels:data,_size:size,_type:type,_offset:offset};}
+regNew(_awtImg+"RasterFormatException",{superName:_JL+"RuntimeException"});
+regNew(_db,{staticFields:{TYPE_BYTE:0,TYPE_USHORT:1,TYPE_SHORT:2,TYPE_INT:3,TYPE_FLOAT:4,TYPE_DOUBLE:5},methods:{
+"getDataType()I"(){return this._type;},
+"getSize()I"(){return this._size;},
+"getOffset()I"(){return this._offset;},
+"getNumBanks()I":_RET1,
+"getElem(I)I"(i){const v=this._pixels[this._offset+i];if(v===undefined)_pixelError();return this._type===0?v&255:v;},
+"setElem(II)V"(i,v){i+=this._offset;if(i<0||i>=this._pixels.length)_pixelError();this._pixels[i]=v;}}});
+for(const t of [0,3]){
+const a=t===3?"[I":"[B";
+regNew(_db+(t===3?"Int":"Byte"),{superName:_db,methods:{
+"<init>(I)V"(n){_OA(this,_buffer(_pixelArray(n,t),n,t));},
+["<init>("+a+"I)V"](v,n){_OA(this,_buffer(v,n,t));},
+["<init>("+a+"II)V"](v,n,o){_OA(this,_buffer(v,n,t,o));},
+["getData()"+a](){return this._pixels;}}});}
+function _raster(data,t,w,h,stride,step,bands,p){
+const packed=t===3;
+if(!packed&&t!==0)throw _mEx(_IAE,"Unsupported data type");
+if(!(w>0&&h>0&&w*h<=16777216&&step>0&&stride>0&&bands&&bands.length))_rasterError();
+let last=0;
+for(const b of bands){
+if(!packed&&b<0)_rasterError();
+if(!packed&&b>last)last=b;}
+const count=stride*(h-1)+step*(w-1)+last+1;
+if(!data)data=_buffer(_pixelArray(count,t),count,t);
+if(data._type!==t||count>data._size)_rasterError();
+return{__cls:_wr,_width:w,_height:h,_pixels:data._pixels,_buffer:data,_step:step,_stride:stride,
+_bands:Array.from(bands),_off:data._offset,_x:p?p.x:0,_y:p?p.y:0,_packed:packed};}
+function _position(r,x,y){
+x-=r._x;y-=r._y;
+if(x<0||y<0||x>=r._width||y>=r._height)_pixelError();
+return r._off+y*r._stride+x*r._step;}
+function _sample(r,i,b){
+const band=r._bands[b];
+if(band===undefined)_pixelError();
+return r._packed?(r._pixels[i]&band)>>>(31-Math.clz32(band&-band)):r._pixels[i+band]&255;}
+function _putSample(r,i,b,v){
+const band=r._bands[b];
+if(band===undefined)_pixelError();
+if(r._packed)r._pixels[i]=(r._pixels[i]&~band)|((v<<(31-Math.clz32(band&-band)))&band);
+else r._pixels[i+band]=v;}
+function _childRaster(x,y,w,h,tx,ty,bands){
+if(w<=0||h<=0||x<this._x||y<this._y||x+w>this._x+this._width||y+h>this._y+this._height)_rasterError();
+return{...this,_off:_position(this,x,y),_x:tx,_y:ty,_width:w,_height:h,
+_bands:bands?Array.from(bands,b=>{if(b<0||b>=this._bands.length)_pixelError();return this._bands[b];}):this._bands};}
+function _rasterPixels(r,x,y,w,h,data,elements,write){
+const raw=elements&&r._packed,n=raw?1:r._bands.length;
+if(x<r._x||y<r._y||w<0||h<0||x+w>r._x+r._width||y+h>r._y+r._height)_pixelError();
+if(!data&&!write)data=_pixelArray(n*w*h,elements?r._buffer._type:3);
+if(!data||data.length<n*w*h)_pixelError();
 let k=0;
-for(let j=0;j<h;j++){
-for(let i=0;i<w;i++){
-const argb=this._pixels[(y+j)*this._width+(x+i)]|0;
-out[k++]=(argb>>>16)&0xFF;
-out[k++]=(argb>>>8)&0xFF;
-out[k++]=argb&0xFF;
-out[k++]=(argb>>>24)&0xFF;}}
-return out;}}});
+for(let row=0;row<h;row++){
+let i=r._off+(y+row-r._y)*r._stride+(x-r._x)*r._step;
+for(let col=0;col<w;col++,i+=r._step){
+if(raw){if(write)r._pixels[i]=data[k++];else data[k++]=r._pixels[i];}
+else for(let b=0;b<n;b++){
+if(write)_putSample(r,i,b,data[k++]);else data[k++]=_sample(r,i,b);}}}
+return data;}
+function _pasteRaster(dx,dy,src){
+const x0=Math.max(this._x,src._x+dx),y0=Math.max(this._y,src._y+dy);
+const x1=Math.min(this._x+this._width,src._x+dx+src._width),y1=Math.min(this._y+this._height,src._y+dy+src._height);
+if(x1<=x0||y1<=y0)return;
+const w=x1-x0;
+let line=null;
+for(let y=y0;y<y1;y++){
+line=_rasterPixels(src,x0-dx,y-dy,w,1,line,false,false);
+_rasterPixels(this,x0,y,w,1,line,false,true);}}
+function _byteRaster(data,t,w,h,s,d,b,p){
+if(t!==0)throw _mEx(_IAE,"Expected byte data");
+return _raster(data,t,w,h,s,d,b,p);}
+function _intRaster(data,t,w,h,s,b,p){
+if(t!==3)throw _mEx(_IAE,"Expected integer data");
+return _raster(data,t,w,h,s,1,b,p);}
+const _sampleModel=_awtImg+"SampleModel";
+function _rasterModel(r,width=r._width,height=r._height){
+return{_width:width,_height:height,__cls:_awtImg+(r._packed?"SinglePixelPacked":"PixelInterleaved")+"SampleModel",_r:r};}
+regNew(_sampleModel,{methods:{
+"getWidth()I"(){return this._width;},
+"getHeight()I"(){return this._height;},
+"getNumBands()I"(){return this._r._bands.length;},
+"getNumDataElements()I"(){return this._r._packed?1:this._r._bands.length;},
+"getDataType()I"(){return this._r._buffer._type;},
+"getTransferType()I"(){return this._r._buffer._type;},
+"getSampleSize()[I"(){
+const a=_pixelArray(this._r._bands.length,3);
+for(let i=0;i<a.length;i++)a[i]=_iv(this,"getSampleSize","(I)I",[i]);
+return a;},
+"getSampleSize(I)I"(i){if(!this._r._packed)return 8;
+let mask=this._r._bands[i],n=0;while(mask){n+=mask&1;mask>>>=1;}return n;}}});
+function _rasterBands(){
+const a=Int32Array.from(this._r._bands);a.__cls="[I";return a;}
+function _scanline(){return this._r._stride;}
+regNew(_awtImg+"SinglePixelPackedSampleModel",{superName:_sampleModel,methods:{
+"getBitMasks()[I":_rasterBands,"getScanlineStride()I":_scanline}});
+regNew(_awtImg+"ComponentSampleModel",{superName:_sampleModel,methods:{
+"getBandOffsets()[I":_rasterBands,"getScanlineStride()I":_scanline,"getPixelStride()I"(){return this._r._step;}}});
+regNew(_awtImg+"PixelInterleavedSampleModel",{superName:_awtImg+"ComponentSampleModel"});
+regNew(_ras,{staticMethods:{
+"createInterleavedRaster(IIIILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(t,w,h,n,p){
+if(n<=0||n>65536)_rasterError();
+return _byteRaster(null,t,w,h,n*w,n,Array.from({length:n},(_,i)=>i),p);},
+"createInterleavedRaster(IIIII[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(t,w,h,s,d,b,p){return _byteRaster(null,t,w,h,s,d,b,p);},
+"createInterleavedRaster(Ljava/awt/image/DataBuffer;IIII[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(buf,w,h,s,d,b,p){return _byteRaster(buf,buf._type,w,h,s,d,b,p);},
+"createPackedRaster(III[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(t,w,h,b,p){return _intRaster(null,t,w,h,w,b,p);},
+"createPackedRaster(Ljava/awt/image/DataBuffer;III[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(buf,w,h,s,b,p){return _intRaster(buf,buf._type,w,h,s,b,p);}},
+methods:{
+"getWidth()I"(){return this._width;},
+"getHeight()I"(){return this._height;},
+"getNumBands()I"(){return this._bands.length;},
+"getNumDataElements()I"(){return this._packed?1:this._bands.length;},
+"getTransferType()I"(){return this._buffer._type;},
+"getBounds()Ljava/awt/Rectangle;"(){return _mkRect(this._x,this._y,this._width,this._height);},
+"getSampleModel()Ljava/awt/image/SampleModel;"(){return _rasterModel(this);},
+"getDataBuffer()Ljava/awt/image/DataBuffer;"(){return this._buffer;},
+"getMinX()I"(){return this._x;},"getMinY()I"(){return this._y;},
+"createChild(IIIIII[I)Ljava/awt/image/Raster;":_childRaster,
+"getSample(III)I"(x,y,b){return _sample(this,_position(this,x,y),b);},
+"getPixel(II[I)[I"(x,y,a){return _rasterPixels(this,x,y,1,1,a,false,false);},
+"getPixels(IIII[I)[I"(x,y,w,h,a){return _rasterPixels(this,x,y,w,h,a,false,false);},
+"getDataElements(IILjava/lang/Object;)Ljava/lang/Object;"(x,y,a){return _rasterPixels(this,x,y,1,1,a,true,false);},
+"getDataElements(IIIILjava/lang/Object;)Ljava/lang/Object;"(x,y,w,h,a){return _rasterPixels(this,x,y,w,h,a,true,false);}}});
+regNew(_wr,{superName:_ras,methods:{
+"createWritableChild(IIIIII[I)Ljava/awt/image/WritableRaster;":_childRaster,
+"setSample(IIII)V"(x,y,b,v){_putSample(this,_position(this,x,y),b,v);},
+"setPixel(II[I)V"(x,y,a){_rasterPixels(this,x,y,1,1,a,false,true);},
+"setPixels(IIII[I)V"(x,y,w,h,a){_rasterPixels(this,x,y,w,h,a,false,true);},
+"setDataElements(IILjava/lang/Object;)V"(x,y,a){_rasterPixels(this,x,y,1,1,a,true,true);},
+"setDataElements(IIIILjava/lang/Object;)V"(x,y,w,h,a){_rasterPixels(this,x,y,w,h,a,true,true);},
+"setRect(IILjava/awt/image/Raster;)V":_pasteRaster,
+"setRect(Ljava/awt/image/Raster;)V"(other){_pasteRaster.call(this,0,0,other);}}});
 const g2dBlit=function(dstImg,srcImg,dx1,dy1,dx2,dy2,sx1,sy1,sx2,sy2){
 if(!dstImg||!dstImg._pixels||!srcImg||!srcImg._pixels)return;
 const dw=dstImg._width|0,dh=dstImg._height|0;
@@ -22143,17 +22265,17 @@ const dx=dx1+i;
 if(dx<0||dx>=dw)continue;
 const sx=sx1+Math.floor((i*srcW)/dstW);
 if(sx<0||sx>=sw)continue;
-const sp=srcImg._pixels[sy*sw+sx];
+const sp=_readArgb(srcImg,sx,sy);
 const sa=(sp>>>24)&0xFF;
 if(sa===0)continue;
-if(sa===255){dstImg._pixels[dy*dw+dx]=sp;continue;}
-const dp=dstImg._pixels[dy*dw+dx];
+if(sa===255){_writeArgb(dstImg,dx,dy,sp);continue;}
+const dp=_readArgb(dstImg,dx,dy);
 const inv=255-sa;
 const r=((((sp>>>16)&0xFF)*sa)+(((dp>>>16)&0xFF)*inv))>>>8;
 const g=((((sp>>>8)&0xFF)*sa)+(((dp>>>8)&0xFF)*inv))>>>8;
 const b=(((sp&0xFF)*sa)+((dp&0xFF)*inv))>>>8;
 const a=Math.min(255,sa+((((dp>>>24)&0xFF)*inv)>>>8));
-dstImg._pixels[dy*dw+dx]=((a<<24)|(r<<16)|(g<<8)|b)|0;}}};
+_writeArgb(dstImg,dx,dy,(a<<24)|(r<<16)|(g<<8)|b);}}};
 const g2dMethods={
 "setColor(Ljava/awt/Color;)V"(c){this._argb=c?(c._argb|0):(0xFF000000|0);},
 "getColor()Ljava/awt/Color;"(){return{__cls:"java/awt/Color",_argb:this._argb===undefined?(0xFF000000|0):(this._argb|0)};},
@@ -22170,16 +22292,14 @@ const col=this._argb===undefined?(0xFF000000|0):(this._argb|0);
 const x0=Math.max(0,(x|0)+(this._tx|0)),y0=Math.max(0,(y|0)+(this._ty|0));
 const x1=Math.min(img._width,x0+(w|0)),y1=Math.min(img._height,y0+(h|0));
 for(let py=y0;py<y1;py++){
-const row=py*img._width;
-for(let px=x0;px<x1;px++)img._pixels[row+px]=col;}},
+for(let px=x0;px<x1;px++)_writeArgb(img,px,py,col);}},
 "clearRect(IIII)V"(x,y,w,h){
 const img=this._img;
 if(!img||!img._pixels)return;
 const x0=Math.max(0,(x|0)+(this._tx|0)),y0=Math.max(0,(y|0)+(this._ty|0));
 const x1=Math.min(img._width,x0+(w|0)),y1=Math.min(img._height,y0+(h|0));
 for(let py=y0;py<y1;py++){
-const row=py*img._width;
-for(let px=x0;px<x1;px++)img._pixels[row+px]=0;}},
+for(let px=x0;px<x1;px++)_writeArgb(img,px,py,0);}},
 "drawRect(IIII)V":_NOOP,
 "drawLine(IIII)V":_NOOP,
 "drawString(Ljava/lang/String;II)V":_NOOP,
@@ -22201,68 +22321,173 @@ return 1;},
 "dispose()V":_NOOP};
 regNew("java/awt/Graphics",{methods:g2dMethods});
 regNew("java/awt/Graphics2D",{superName:"java/awt/Graphics",methods:g2dMethods});
-const makeBufferedImage=function(w,h,type,pixels){
-const iw=Math.max(1,w|0),ih=Math.max(1,h|0);
-const px=pixels instanceof Int32Array?pixels:new Int32Array(iw*ih);
-px.__cls="[I";
-return{__cls:"java/awt/image/BufferedImage",_width:iw,_height:ih,_type:(type|0)||2,_pixels:px};};
+const _colorSpace="java/awt/color/ColorSpace",_spaces=new Map();
+function _getSpace(id){
+if(!_spaces.has(id)){
+// CS_sRGB, CS_CIEXYZ, CS_PYCC, CS_GRAY and CS_LINEAR_RGB
+const type=[5,0,3,6,5][id-1000];
+if(type===undefined)throw _mEx(_IAE,"Unknown color space");
+_spaces.set(id,{__cls:_colorSpace,_id:id,_type:type});}
+return _spaces.get(id);}
+regNew(_colorSpace,{staticMethods:{"getInstance(I)Ljava/awt/color/ColorSpace;":_getSpace},methods:{
+"getType()I"(){return this._type;},
+"getNumComponents()I"(){return this._type===6?1:3;},
+"isCS_sRGB()Z"(){return this._id===1000?1:0;}}});
+const _cm=_awtImg+"ColorModel",_imageSpec="javax/imageio/ImageTypeSpecifier";
+function _imageAlpha(t){return t===2||t===3||t===6||t===7;}
+function _imagePre(t){return t===3||t===7;}
+function _colorModel(t){
+return{__cls:_awtImg+(t<5?"Direct":"Component")+"ColorModel",_type:t};}
+regNew(_cm,{methods:{
+"getColorSpace()Ljava/awt/color/ColorSpace;"(){return _getSpace(this._type===10||this._type===11?1003:1000);},
+"hasAlpha()Z"(){return _imageAlpha(this._type)?1:0;},
+"isAlphaPremultiplied()Z"(){return _imagePre(this._type)?1:0;},
+"getTransparency()I"(){return _imageAlpha(this._type)?3:1;},
+"getPixelSize()I"(){return _imageAlpha(this._type)?32:24;},
+"getNumComponents()I"(){return _imageAlpha(this._type)?4:3;},
+"getNumColorComponents()I"(){return 3;},
+"getTransferType()I"(){return this._type<5?3:0;}}});
+regNew(_awtImg+"PackedColorModel",{superName:_cm});
+regNew(_awtImg+"DirectColorModel",{superName:_awtImg+"PackedColorModel"});
+regNew(_awtImg+"ComponentColorModel",{superName:_cm});
+regNew(_imageSpec,{staticMethods:{
+"createFromBufferedImageType(I)Ljavax/imageio/ImageTypeSpecifier;"(t){
+if(t<=0||t>13)throw _mEx(_IAE,"Invalid buffered image type");
+return{__cls:_imageSpec,_type:t};}},
+methods:{
+"getBufferedImageType()I"(){return this._type;},
+"getNumBands()I"(){return _imageAlpha(this._type)?4:3;},
+"getNumComponents()I"(){return _imageAlpha(this._type)?4:3;},
+"getSampleModel()Ljava/awt/image/SampleModel;"(){
+return this._model||(this._model=_rasterModel(makeBufferedImage(1,1,this._type)._raster));},
+"getSampleModel(II)Ljava/awt/image/SampleModel;"(w,h){
+if(!(w>0&&h>0&&w*h<=2147483647))throw _mEx(_IAE,"Invalid dimensions");
+const model=_iv(this,"getSampleModel","()Ljava/awt/image/SampleModel;",_EA),r=model._r;
+return _rasterModel({...r,_stride:r._step*w},w,h);},
+"getColorModel()Ljava/awt/image/ColorModel;"(){return _colorModel(this._type);},
+"createBufferedImage(II)Ljava/awt/image/BufferedImage;"(w,h){return makeBufferedImage(w,h,this._type);}}});
+const _opError=message=>{throw _mEx(_awtImg+"ImagingOpException",message);};
+regNew(_awtImg+"BufferedImageOp",{isInterface:true});
+regNew(_awtImg+"RasterOp",{isInterface:true});
+regNew(_awtImg+"ImagingOpException",{superName:_JL+"RuntimeException"});
+// Java image readers also load this class to initialize color management.
+// Only the standard sRGB path is available without an ICC transform.
+function _checkRGB(op){
+if(op._profiles||op._source&&op._source._id!==1000||op._dest&&op._dest._id!==1000)
+_opError("Unsupported color profile transform");}
+function _convertImage(src,dest){
+_checkRGB(this);
+if(!src)throw _mEx(_NPE);
+if(src._type>7||dest&&dest._type>7)_opError("Unsupported color space");
+const w=src._width,h=src._height;
+if(!dest){
+if(!this._dest)throw _mEx(_IAE,"Destination color space is undefined");
+dest=makeBufferedImage(w,h,_imageAlpha(src._type)?6:5);}
+if(w!==dest._width||h!==dest._height)throw _mEx(_IAE,"Mismatched image dimensions");
+for(let y=0;y<h;y++)for(let x=0;x<w;x++)_writeArgb(dest,x,y,_readArgb(src,x,y));
+return dest;}
+regNew(_awtImg+"ColorConvertOp",{interfaces:[_awtImg+"BufferedImageOp",_awtImg+"RasterOp"],methods:{
+"<init>(Ljava/awt/RenderingHints;)V"(hints){this._hints=hints;},
+"<init>(Ljava/awt/color/ColorSpace;Ljava/awt/RenderingHints;)V"(dest,hints){
+if(!dest)throw _mEx(_NPE);this._dest=dest;this._hints=hints;},
+"<init>(Ljava/awt/color/ColorSpace;Ljava/awt/color/ColorSpace;Ljava/awt/RenderingHints;)V"(source,dest,hints){
+if(!source||!dest)throw _mEx(_NPE);this._source=source;this._dest=dest;this._hints=hints;},
+"<init>([Ljava/awt/color/ICC_Profile;Ljava/awt/RenderingHints;)V"(profiles,hints){
+if(!profiles)throw _mEx(_NPE);this._profiles=_iioCopy(profiles);this._hints=hints;},
+"getRenderingHints()Ljava/awt/RenderingHints;"(){return this._hints||null;},
+"getICC_Profiles()[Ljava/awt/color/ICC_Profile;"(){return _iioCopy(this._profiles);},
+"filter(Ljava/awt/image/BufferedImage;Ljava/awt/image/BufferedImage;)Ljava/awt/image/BufferedImage;":_convertImage,
+"filter(Ljava/awt/image/Raster;Ljava/awt/image/WritableRaster;)Ljava/awt/image/WritableRaster;"(src,dst){
+_checkRGB(this);
+if(!this._source||!this._dest||src._bands.length!==3)throw _mEx(_IAE,"Missing RGB color spaces or bands");
+const w=src._width,h=src._height;
+if(!dst)dst=_raster(null,0,w,h,w*3,3,[0,1,2],{x:src._x,y:src._y});
+if(w!==dst._width||h!==dst._height||dst._bands.length!==3)throw _mEx(_IAE,"Mismatched rasters");
+_pasteRaster.call(dst,dst._x-src._x,dst._y-src._y,src);
+return dst;}}});
+function _readArgb(img,x,y){
+const r=img._raster,i=_position(r,x,y),t=img._type,p=r._pixels;
+if(t===2)return p[i];
+if(t===1)return p[i]|0xff000000;
+if(t===4)return 0xff000000|((p[i]&255)<<16)|(p[i]&65280)|((p[i]>>>16)&255);
+if(t===5)return 0xff000000|((p[i+2]&255)<<16)|((p[i+1]&255)<<8)|(p[i]&255);
+let v=t===3||t>7?p[i]:(p[i]<<24)|((p[i+3]&255)<<16)|((p[i+2]&255)<<8)|(p[i+1]&255);
+if(!_imagePre(t))return v;
+const a=v>>>24;
+if(!a)return 0;
+return(a<<24)|(Math.round(((v>>>16)&255)*255/a)<<16)|(Math.round(((v>>>8)&255)*255/a)<<8)|Math.round((v&255)*255/a);}
+function _writeArgb(img,x,y,v){
+const r=img._raster,i=_position(r,x,y),t=img._type,p=r._pixels;
+if(t===2||t>7){p[i]=v;return;}
+if(t===1){p[i]=v&0xffffff;return;}
+const a=v>>>24;
+let red=(v>>>16)&255,green=(v>>>8)&255,blue=v&255;
+if(_imagePre(t)){
+red=Math.round(red*a/255);green=Math.round(green*a/255);blue=Math.round(blue*a/255);}
+if(t===3)p[i]=(a<<24)|(red<<16)|(green<<8)|blue;
+else if(t===4)p[i]=(blue<<16)|(green<<8)|red;
+else{
+if(t!==5)p[i]=a;
+const j=t===5?i:i+1;
+p[j]=blue;p[j+1]=green;p[j+2]=red;}}
+function _imageArgb(img){
+const r=img._raster;
+if(img._type===2&&r._off===0&&r._stride===img._width)return img._pixels;
+const out=new Int32Array(img._width*img._height);
+for(let y=0,k=0;y<img._height;y++)for(let x=0;x<img._width;x++)out[k++]=_readArgb(img,x,y);
+return out;}
+function _initImage(img,w,h,t,pixels,raster){
+if(w<=0||h<=0||w*h>16777216||t<1||t>13)throw _mEx(_IAE,"Invalid image dimensions or type");
+if(!raster){
+if(t>=5&&t<=7){
+const n=t===5?3:4;
+raster=_raster(null,0,w,h,n*w,n,n===3?[2,1,0]:[3,2,1,0]);}
+else{
+const masks=t===4?[255,65280,16711680]:[16711680,65280,255];
+if(_imageAlpha(t)||t>7)masks.push(-16777216);
+if(pixels)pixels.__cls="[I";
+raster=_raster(pixels?_buffer(pixels,w*h,3):null,3,w,h,w,1,masks);}}
+img._width=w;img._height=h;img._type=t;img._pixels=raster._pixels;img._raster=raster;
+return img;}
+function makeBufferedImage(w,h,t,pixels,raster){return _initImage({__cls:_awtImg+"BufferedImage"},w,h,t,pixels,raster);}
 regNew("java/awt/image/BufferedImage",{
 superName:"java/awt/Image",
 interfaces:["java/awt/image/WritableRenderedImage","java/awt/image/RenderedImage"],
 staticFields:{TYPE_INT_RGB:1,TYPE_INT_ARGB:2,TYPE_INT_ARGB_PRE:3,TYPE_INT_BGR:4,TYPE_3BYTE_BGR:5,TYPE_4BYTE_ABGR:6,TYPE_4BYTE_ABGR_PRE:7,TYPE_BYTE_GRAY:10,TYPE_BYTE_INDEXED:13},
 methods:{
-"<init>(III)V"(w,h,t){
-this._width=Math.max(1,w|0);
-this._height=Math.max(1,h|0);
-this._type=(t|0)||2;
-this._pixels=new Int32Array(this._width*this._height);
-this._pixels.__cls="[I";},
+"<init>(III)V"(w,h,t){_initImage(this,w,h,t);},
 "getWidth()I"(){return this._width|0;},
 "getWidth(Ljava/awt/image/ImageObserver;)I"(){return this._width|0;},
 "getHeight()I"(){return this._height|0;},
 "getHeight(Ljava/awt/image/ImageObserver;)I"(){return this._height|0;},
 "getType()I"(){return this._type|0;},
-"getRGB(II)I"(x,y){
-const ix=x|0,iy=y|0;
-if(!this._pixels||ix<0||iy<0||ix>=this._width||iy>=this._height)return 0;
-return this._pixels[iy*this._width+ix]|0;},
-"getRGB(IIII[III)[I"(sx,sy,w,h,rgbArr,off,scansize){
-const iw=w|0,ih=h|0,o=off|0,scan=(scansize|0)||iw;
-const out=rgbArr||new Int32Array(o+ih*scan);
-out.__cls="[I";
-for(let j=0;j<ih;j++){
-const py=(sy|0)+j;
-for(let i=0;i<iw;i++){
-const px=(sx|0)+i;
-const v=(this._pixels&&px>=0&&py>=0&&px<this._width&&py<this._height)?(this._pixels[py*this._width+px]|0):0;
-out[o+j*scan+i]=v;}}
-return out;},
-"setRGB(III)V"(x,y,rgb){
-const ix=x|0,iy=y|0;
-if(this._pixels&&ix>=0&&iy>=0&&ix<this._width&&iy<this._height){
-this._pixels[iy*this._width+ix]=rgb|0;}},
-"setRGB(IIII[III)V"(sx,sy,w,h,rgbArr,off,scansize){
-if(!this._pixels||!rgbArr)return;
-const iw=w|0,ih=h|0,o=off|0,scan=(scansize|0)||iw;
-for(let j=0;j<ih;j++){
-const py=(sy|0)+j;
-if(py<0||py>=this._height)continue;
-for(let i=0;i<iw;i++){
-const px=(sx|0)+i;
-if(px>=0&&px<this._width)this._pixels[py*this._width+px]=rgbArr[o+j*scan+i]|0;}}},
+"getRGB(II)I"(x,y){return _readArgb(this,x,y);},
+"getRGB(IIII[III)[I"(x,y,w,h,a,o,s){
+if(!a)a=_pixelArray(o+h*s,3);
+for(let row=0;row<h;row++,o+=s)for(let i=0;i<w;i++){
+if(o+i<0||o+i>=a.length)_pixelError();
+a[o+i]=_readArgb(this,x+i,y+row);}
+return a;},
+"setRGB(III)V"(x,y,v){_writeArgb(this,x,y,v);},
+"setRGB(IIII[III)V"(x,y,w,h,a,o,s){
+if(!a)throw _mEx(_NPE);
+for(let row=0;row<h;row++,o+=s)for(let i=0;i<w;i++){
+if(o+i<0||o+i>=a.length)_pixelError();
+_writeArgb(this,x+i,y+row,a[o+i]);}},
 "getSubimage(IIII)Ljava/awt/image/BufferedImage;"(x,y,w,h){
-const sub=makeBufferedImage(w,h,this._type);
-for(let j=0;j<sub._height;j++){
-const py=(y|0)+j;
-if(py<0||py>=this._height)continue;
-for(let i=0;i<sub._width;i++){
-const px=(x|0)+i;
-if(px>=0&&px<this._width)sub._pixels[j*sub._width+i]=this._pixels[py*this._width+px];}}
-return sub;},
+return makeBufferedImage(w,h,this._type,null,_childRaster.call(this._raster,x,y,w,h,0,0,null));},
+"getColorModel()Ljava/awt/image/ColorModel;"(){return this._model||(this._model=_colorModel(this._type));},
+"isAlphaPremultiplied()Z"(){return _imagePre(this._type)?1:0;},
+"getWritableTile(II)Ljava/awt/image/WritableRaster;"(x,y){if(x||y)_pixelError();return this._raster;},
+"getAlphaRaster()Ljava/awt/image/WritableRaster;"(){return _imageAlpha(this._type)?_childRaster.call(this._raster,0,0,this._width,this._height,0,0,[3]):null;},
+"getSampleModel()Ljava/awt/image/SampleModel;"(){return _rasterModel(this._raster);},
+"getRaster()Ljava/awt/image/WritableRaster;"(){return this._raster;},
+"getData()Ljava/awt/image/Raster;"(){
+const dest=makeBufferedImage(this._width,this._height,this._type)._raster;
+_pasteRaster.call(dest,0,0,this._raster);
+return dest;},
 "createGraphics()Ljava/awt/Graphics2D;"(){return{__cls:"java/awt/Graphics2D",_img:this,_argb:0xFF000000|0,_tx:0,_ty:0,_sx:1,_sy:1};},
 "getGraphics()Ljava/awt/Graphics;"(){return{__cls:"java/awt/Graphics2D",_img:this,_argb:0xFF000000|0,_tx:0,_ty:0,_sx:1,_sy:1};},
-"getRaster()Ljava/awt/image/WritableRaster;"(){return{__cls:"java/awt/image/WritableRaster",_width:this._width,_height:this._height,_pixels:this._pixels};},
-"getData()Ljava/awt/image/Raster;"(){return{__cls:"java/awt/image/WritableRaster",_width:this._width,_height:this._height,_pixels:this._pixels};},
 "flush()V":_NOOP}});
 const detectImageHeader=function(b){
 if(!b||b.length<8)return null;
@@ -22274,67 +22499,6 @@ const w=((b[16]<<24)|(b[17]<<16)|(b[18]<<8)|b[19])>>>0;
 const h=((b[20]<<24)|(b[21]<<16)|(b[22]<<8)|b[23])>>>0;
 if(w>0&&h>0&&w<=65536&&h<=65536)return{format:"png",width:w,height:h};
 return null;}
-// GIF: GIF87a / GIF89a
-if(b.length>=10&&b[0]===0x47&&b[1]===0x49&&b[2]===0x46&&b[3]===0x38
-&&(b[4]===0x37||b[4]===0x39)&&b[5]===0x61){
-const w=b[6]|(b[7]<<8),h=b[8]|(b[9]<<8);
-if(w>0&&h>0)return{format:"gif",width:w,height:h};
-return null;}
-// JPEG: FF D8 ... SOF marker
-if(b.length>=4&&b[0]===0xFF&&b[1]===0xD8){
-let pos=2;
-while(pos+1<b.length){
-if(b[pos]!==0xFF)break;
-while(pos<b.length&&b[pos]===0xFF)pos++;
-if(pos>=b.length)break;
-const m=b[pos++];
-if(m===0xD9||m===0xDA)break;
-if(m===0x00||m===0x01||(m>=0xD0&&m<=0xD8))continue;
-if(pos+1>=b.length)break;
-const segLen=(b[pos]<<8)|b[pos+1];
-if(segLen<2||pos+segLen>b.length)break;
-if(((m>=0xC0&&m<=0xC3)||(m>=0xC5&&m<=0xC7)||(m>=0xC9&&m<=0xCB)||(m>=0xCD&&m<=0xCF))&&segLen>=7){
-const h=(b[pos+3]<<8)|b[pos+4],w=(b[pos+5]<<8)|b[pos+6];
-if(w>0&&h>0)return{format:"JPEG",width:w,height:h};
-break;}
-pos+=segLen;}
-return null;}
-// WebP: RIFF....WEBP (VP8 / VP8L / VP8X)
-if(b.length>=16&&b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46
-&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50){
-const c0=b[12],c1=b[13],c2=b[14],c3=b[15];
-if(c0===0x56&&c1===0x50&&c2===0x38&&c3===0x20&&b.length>=30&&b[23]===0x9D&&b[24]===0x01&&b[25]===0x2A){
-const w=(b[26]|(b[27]<<8))&0x3FFF,h=(b[28]|(b[29]<<8))&0x3FFF;
-if(w>0&&h>0)return{format:"webp",width:w,height:h};}
-else if(c0===0x56&&c1===0x50&&c2===0x38&&c3===0x4C&&b.length>=25&&b[20]===0x2F){
-const bits=(b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24))>>>0;
-const w=(bits&0x3FFF)+1,h=((bits>>>14)&0x3FFF)+1;
-if(w>0&&h>0)return{format:"webp",width:w,height:h};}
-else if(c0===0x56&&c1===0x50&&c2===0x38&&c3===0x58&&b.length>=30){
-const w=(b[24]|(b[25]<<8)|(b[26]<<16))+1,h=(b[27]|(b[28]<<8)|(b[29]<<16))+1;
-if(w>0&&h>0)return{format:"webp",width:w,height:h};}
-return null;}
-// BMP: BM
-if(b.length>=26&&b[0]===0x42&&b[1]===0x4D){
-const w=(b[18]|(b[19]<<8)|(b[20]<<16)|(b[21]<<24))|0;
-const h=Math.abs((b[22]|(b[23]<<8)|(b[24]<<16)|(b[25]<<24))|0);
-if(w>0&&h>0&&w<=65536&&h<=65536)return{format:"bmp",width:w,height:h};}
-return null;};
-const normalizeIioFormat=function(kind,raw){
-const s=String(raw||"").trim().toLowerCase();
-if(kind==="mime"){
-if(s==="image/png")return"png";
-if(s==="image/jpeg"||s==="image/jpg")return"JPEG";
-if(s==="image/gif")return"gif";
-if(s==="image/webp")return"webp";
-if(s==="image/bmp"||s==="image/x-ms-bmp")return"bmp";
-return null;}
-const k=kind==="suffix"?s.replace(/^\.+/,""):s;
-if(k==="png")return"png";
-if(k==="jpg"||k==="jpeg")return"JPEG";
-if(k==="gif")return"gif";
-if(k==="webp")return"webp";
-if(k==="bmp")return"bmp";
 return null;};
 const extractIioBytes=function(inp){
 if(inp==null)return null;
@@ -22354,14 +22518,22 @@ if(_iio(inp,_JI+"RandomAccessFile")&&inp._bytes instanceof Uint8Array)return inp
 if(inp._bytes instanceof Uint8Array)return inp._bytes;
 if(inp._data instanceof Uint8Array)return inp._data;
 return null;};
-const decodeBytesToBufferedImage=function(b){
-if(!b||b.length===0)return null;
+const decodeBytesToBufferedImage=function(b,input){
+if(!b||!b.length)return null;
+if(detectImageHeader(b)){
 const png=phase3DecodePngToArgb(b);
-if(png)return makeBufferedImage(png.width,png.height,2,png.pixels);
-const hdr=detectImageHeader(b);
-if(hdr&&hdr.width>0&&hdr.height>0&&hdr.width<=16384&&hdr.height<=16384&&hdr.width*hdr.height<=16777216){
-return makeBufferedImage(hdr.width,hdr.height,2);}
-return makeBufferedImage(1,1,2);};
+if(!png)throw _mEx("javax/imageio/IIOException","Cannot decode PNG data");
+return makeBufferedImage(png.width,png.height,2,png.pixels);}
+if(!_iioRegSingleton._providers.length)return null;
+const stream=input||makeImageInputStream(b);
+for(const p of _iioRegSingleton._providers){
+if(!_readerMatches(p,null,stream))continue;
+const reader=_readerFor(p);
+try{
+_readerInput.call(reader,stream,1,1);
+return _iv(reader,"read","(I)Ljava/awt/image/BufferedImage;",[0]);
+}finally{_iv(reader,"dispose","()V",_EA);}}
+return null;};
 let imageIoUseCache=true;
 regNew("javax/imageio/IIOException",{
 superName:_JI+"IOException",
@@ -22557,18 +22729,105 @@ methods:withBare({
 "getScreenDevices()[Ljava/awt/GraphicsDevice;"(){return _oa("java/awt/GraphicsDevice",0);},
 "getDefaultScreenDevice()Ljava/awt/GraphicsDevice;"(){throw _mEx("java/awt/HeadlessException","Headless");},
 "registerFont(Ljava/awt/Font;)Z":_RET1})});
+const _point="java/awt/Point";
+regNew("java/awt/geom/Point2D",{interfaces:[_JL+"Cloneable"]});
+regNew("java/awt/Shape",{isInterface:true});
+regNew("java/awt/geom/RectangularShape",{interfaces:["java/awt/Shape",_JL+"Cloneable"]});
+regNew("java/awt/geom/Rectangle2D",{superName:"java/awt/geom/RectangularShape"});
+regNew(_point,{superName:"java/awt/geom/Point2D",interfaces:[_JI+"Serializable"],methods:{
+"<init>()V"(){this.x=0;this.y=0;},
+"<init>(II)V"(x,y){this.x=x;this.y=y;},
+"<init>(Ljava/awt/Point;)V"(p){this.x=p.x;this.y=p.y;},
+"getX()D"(){return this.x;},"getY()D"(){return this.y;},
+"setLocation(II)V"(x,y){this.x=x;this.y=y;},
+"translate(II)V"(x,y){this.x+=x;this.y+=y;}}});
 regNew("javax/imageio/IIOParam",{
 methods:withBare({
 "<init>()V":_NOOP,
-"setSourceRegion(Ljava/awt/Rectangle;)V"(r){this._sourceRegion=r||null;},
-"getSourceRegion()Ljava/awt/Rectangle;"(){return this._sourceRegion||null;},
-"setSourceSubsampling(IIII)V"(xs,ys,xo,yo){this._xSub=xs|0;this._ySub=ys|0;this._xOff=xo|0;this._yOff=yo|0;}})});
+"setSourceRegion(Ljava/awt/Rectangle;)V"(r){
+if(r&&(r.x<0||r.y<0||r.width<1||r.height<1))throw _mEx(_IAE,"Invalid source region");
+if(r&&(r.width<=this._xOff||r.height<=this._yOff))throw _mEx(_JL+"IllegalStateException","Empty region");
+this._sourceRegion=r?_mkRect(r.x,r.y,r.width,r.height):null;},
+"getSourceRegion()Ljava/awt/Rectangle;"(){const r=this._sourceRegion;return r?_mkRect(r.x,r.y,r.width,r.height):null;},
+"setSourceSubsampling(IIII)V"(xs,ys,xo,yo){
+if(xs<=0||ys<=0||xo<0||yo<0||xo>=xs||yo>=ys)throw _mEx(_IAE,"Invalid subsampling");
+const r=this._sourceRegion;
+if(r&&(r.width<=xo||r.height<=yo))throw _mEx(_JL+"IllegalStateException","Empty region");
+this._xSub=xs;this._ySub=ys;this._xOff=xo;this._yOff=yo;},
+"getSourceXSubsampling()I"(){return this._xSub||1;},
+"getSourceYSubsampling()I"(){return this._ySub||1;},
+"getSubsamplingXOffset()I"(){return this._xOff||0;},
+"getSubsamplingYOffset()I"(){return this._yOff||0;},
+"getDestinationOffset()Ljava/awt/Point;"(){return{__cls:_point,x:this._destX||0,y:this._destY||0};},
+"setDestinationOffset(Ljava/awt/Point;)V"(p){if(!p)throw _mEx(_IAE,"destinationOffset == null");this._destX=p.x;this._destY=p.y;}})});
 regNew("javax/imageio/ImageReadParam",{
 superName:"javax/imageio/IIOParam",
 methods:withBare({
 "<init>()V":_NOOP,
 "setDestination(Ljava/awt/image/BufferedImage;)V"(img){this._dest=img||null;},
 "getDestination()Ljava/awt/image/BufferedImage;"(){return this._dest||null;}})});
+// Provider methods dispatch virtually: the decoder and frame selection
+// are implemented by the ImageReader subclass in the loaded archive.
+const _readerSpi="javax/imageio/spi/ImageReaderSpi",_rwSpi="javax/imageio/spi/ImageReaderWriterSpi",
+_iioSpi="javax/imageio/spi/IIOServiceProvider",_reader="javax/imageio/ImageReader";
+function _iioCopy(a){
+if(!a)return null;
+const copy=a.slice();copy.__cls=a.__cls;return copy;}
+function _iioInit(vendor,version,names,ext,mime,plugin,inputs,writers){
+if(arguments.length>0&&(!vendor||!version||!names||!names.length||!plugin||!inputs||!inputs.length))throw _mEx(_IAE,"Invalid provider");
+this.vendorName=vendor;this.version=version;this.names=_iioCopy(names);this.suffixes=_iioCopy(ext);
+this.MIMETypes=_iioCopy(mime);this.pluginClassName=plugin;this.inputTypes=_iioCopy(inputs);
+this.writerSpiNames=_iioCopy(writers);}
+regNew(_iioSpi,{methods:{
+"getVendorName()Ljava/lang/String;"(){return this.vendorName;},
+"getVersion()Ljava/lang/String;"(){return this.version;}}});
+regNew(_rwSpi,{superName:_iioSpi,methods:{
+"getFormatNames()[Ljava/lang/String;"(){return _iioCopy(this.names);},
+"getFileSuffixes()[Ljava/lang/String;"(){return _iioCopy(this.suffixes);},
+"getMIMETypes()[Ljava/lang/String;"(){return _iioCopy(this.MIMETypes);},
+"getPluginClassName()Ljava/lang/String;"(){return this.pluginClassName;}}});
+regNew(_readerSpi,{superName:_rwSpi,methods:{
+"<init>":_iioInit,
+"getInputTypes()[Ljava/lang/Class;"(){return _iioCopy(this.inputTypes);},
+"getImageWriterSpiNames()[Ljava/lang/String;"(){return _iioCopy(this.writerSpiNames);},
+"createReaderInstance()Ljavax/imageio/ImageReader;"(){
+return _iv(this,"createReaderInstance","(Ljava/lang/Object;)Ljavax/imageio/ImageReader;",[null]);}}});
+const _iioEvents="javax/imageio/event/",_progressListener=_iioEvents+"IIOReadProgressListener",_warningListener=_iioEvents+"IIOReadWarningListener";
+regNew(_JU+"EventListener",{isInterface:true});
+for(const name of [_progressListener,_warningListener,_iioEvents+"IIOWriteProgressListener"])
+regNew(name,{isInterface:true,interfaces:["java/util/EventListener"]});
+const _listeners={};
+for(const kind of ["Progress","Warning"]){
+const suffix="IIORead"+kind+"Listener",slot="_iio"+kind,desc="(L"+_iioEvents+suffix+";)V";
+_listeners["add"+suffix+desc]=function(l){if(l)(this[slot]||(this[slot]=[])).push(l);};
+_listeners["remove"+suffix+desc]=function(l){
+const ls=this[slot],i=ls?ls.indexOf(l):-1;
+if(i>=0)ls.splice(i,1);};
+_listeners["removeAll"+suffix+"s()V"]=function(){this[slot]=null;};}
+for(const [name,args] of [["imageStarted","I"],["imageProgress","F"],["imageComplete",""],
+["readAborted",""],["sequenceStarted","I"],["sequenceComplete",""],["thumbnailStarted","II"],
+["thumbnailProgress","F"],["thumbnailComplete",""]]){
+const key="process"+name[0].toUpperCase()+name.slice(1)+"("+args+")V";
+_listeners[key]=function(...values){
+if(this._iioProgress)for(const l of this._iioProgress)
+_ii(l,_progressListener,name,"(Ljavax/imageio/ImageReader;"+args+")V",[this,...values]);};}
+function _irRegion(p,w,h,dst,src,out){
+if(!src||!out)throw _mEx(_IAE,"Missing region");
+const r=p&&p._sourceRegion,xs=p&&p._xSub||1,ys=p&&p._ySub||1;
+let x=r?r.x:0,y=r?r.y:0,dx=p&&p._destX||0,dy=p&&p._destY||0;
+const right=r?Math.min(w,x+r.width):w,bottom=r?Math.min(h,y+r.height):h;
+x+=(p&&p._xOff||0)+Math.max(0,-dx)*xs;
+y+=(p&&p._yOff||0)+Math.max(0,-dy)*ys;
+dx=Math.max(0,dx);dy=Math.max(0,dy);
+let sw=right-x,sh=bottom-y,dw=Math.ceil(sw/xs),dh=Math.ceil(sh/ys);
+if(dst){
+const ex=Math.max(0,dx+dw-dst._width),ey=Math.max(0,dy+dh-dst._height);
+sw-=ex*xs;sh-=ey*ys;dw-=ex;dh-=ey;}
+if(sw<=0||sh<=0||dw<=0||dh<=0)throw _mEx(_IAE,"Empty region");
+_OA(src,{x,y,width:sw,height:sh});
+_OA(out,{x:dx,y:dy,width:dw,height:dh});}
+function _readerInput(inp,forward,ignore){
+return _iv(this,"setInput","(Ljava/lang/Object;ZZ)V",[inp,forward||0,ignore||0]);}
 const _irSetInput=function(inp){
 this._input=inp!=null?inp:null;
 this._bytes=inp!=null?extractIioBytes(inp):null;
@@ -22582,43 +22841,91 @@ _irCheckReady(this,idx);
 const png=this._bytes?phase3DecodePngToArgb(this._bytes):null;
 let img;
 if(png)img=makeBufferedImage(png.width,png.height,2,png.pixels);
-else if(this._meta.width>0&&this._meta.height>0&&this._meta.width<=16384&&this._meta.height<=16384&&this._meta.width*this._meta.height<=16777216){
-img=makeBufferedImage(this._meta.width,this._meta.height,2);}
-else throw _mEx("javax/imageio/IIOException","Image dimensions out of bounds");
+else throw _mEx("javax/imageio/IIOException","No decoder for image data");
 const r=param&&param._sourceRegion;
 if(r){
 const rx=r.x!=null?r.x:(r._x||0),ry=r.y!=null?r.y:(r._y||0);
 const rw=r.width!=null?r.width:(r._width||img._width),rh=r.height!=null?r.height:(r._height||img._height);
 if(rw>0&&rh>0)img=_iv(img,"getSubimage","(IIII)Ljava/awt/image/BufferedImage;",[rx|0,ry|0,rw|0,rh|0]);}
 return img;};
-regNew("javax/imageio/ImageReader",{
+regNew(_reader,{
+staticMethods:{"computeRegions(Ljavax/imageio/ImageReadParam;IILjava/awt/image/BufferedImage;Ljava/awt/Rectangle;Ljava/awt/Rectangle;)V":_irRegion},
 methods:withBare({
-"setInput(Ljava/lang/Object;)V"(inp){_irSetInput.call(this,inp);},
-"setInput(Ljava/lang/Object;Z)V"(inp){_irSetInput.call(this,inp);},
-"setInput(Ljava/lang/Object;ZZ)V"(inp){_irSetInput.call(this,inp);},
+..._listeners,
+"<init>(Ljavax/imageio/spi/ImageReaderSpi;)V"(provider){this.originatingProvider=provider;},
+"getOriginatingProvider()Ljavax/imageio/spi/ImageReaderSpi;"(){return this.originatingProvider||null;},
+"isSeekForwardOnly()Z"(){return this.seekForwardOnly||0;},
+"isIgnoringMetadata()Z"(){return this.ignoreMetadata||0;},
+"abort()V"(){this._abort=1;},
+"clearAbortRequest()V"(){this._abort=0;},
+"abortRequested()Z"(){return this._abort||0;},
+"processWarningOccurred(Ljava/lang/String;)V"(msg){
+if(this._iioWarning){
+if(msg==null)throw _mEx(_IAE,"warning == null");
+for(const l of this._iioWarning)_ii(l,_warningListener,"warningOccurred","(Ljavax/imageio/ImageReader;Ljava/lang/String;)V",[this,msg]);}},
+"setInput(Ljava/lang/Object;)V":_readerInput,
+"setInput(Ljava/lang/Object;Z)V":_readerInput,
+"setInput(Ljava/lang/Object;ZZ)V"(inp,forward,ignore){
+const provider=this.originatingProvider;
+if(inp!=null&&provider){
+const types=_iv(provider,"getInputTypes","()[Ljava/lang/Class;",_EA);
+if(!types||!types.some(t=>_iv(t,"isInstance","(Ljava/lang/Object;)Z",[inp])))throw _mEx(_IAE,"Incorrect input type");}
+this.input=inp;this.seekForwardOnly=forward;this.ignoreMetadata=ignore;this.minIndex=0;
+if(provider)this._input=inp;
+else _irSetInput.call(this,inp);},
 "getInput()Ljava/lang/Object;"(){return this._input||null;},
-"getFormatName()Ljava/lang/String;"(){return(this._meta&&this._meta.format)||this._format||"png";},
-"getMinIndex()I"(){return 0;},
+"getFormatName()Ljava/lang/String;"(){
+if(this.originatingProvider)return _iv(this.originatingProvider,"getFormatNames","()[Ljava/lang/String;",_EA)[0];
+return(this._meta&&this._meta.format)||this._format||"png";},
+"getMinIndex()I"(){return this.minIndex||0;},
 "getNumImages(Z)I"(){
 if(this._input==null)throw _mEx(_JL+"IllegalStateException","Input has not been set!");
 return this._meta?1:0;},
 "getWidth(I)I"(idx){_irCheckReady(this,idx);return this._meta.width|0;},
 "getHeight(I)I"(idx){_irCheckReady(this,idx);return this._meta.height|0;},
 "getDefaultReadParam()Ljavax/imageio/ImageReadParam;"(){return{__cls:"javax/imageio/ImageReadParam"};},
-"read(I)Ljava/awt/image/BufferedImage;"(idx){return _irRead.call(this,idx,null);},
+"read(I)Ljava/awt/image/BufferedImage;"(idx){return _iv(this,"read","(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;",[idx,null]);},
 "read(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;"(idx,param){return _irRead.call(this,idx,param);},
 "getImageMetadata(I)Ljavax/imageio/metadata/IIOMetadata;"(){return null;},
 "getStreamMetadata()Ljavax/imageio/metadata/IIOMetadata;"(){return null;},
 "getImageTypes(I)Ljava/util/Iterator;"(){return _iioEmptyIter();},
-"reset()V"(){this._input=null;this._bytes=null;this._meta=null;},
+"reset()V"(){_readerInput.call(this,null,0,0);this._iioWarning=this._iioProgress=null;this._abort=0;},
 "dispose()V"(){this._input=null;this._bytes=null;this._meta=null;this._disposed=true;}})});
 const makeImageReader=function(fmt){return{__cls:"javax/imageio/ImageReader",_format:fmt||"png",_input:null,_bytes:null,_meta:null,_disposed:false};};
-const _iioSingleIter=function(item){const l=_ni(_AL,_EA);_iv(l,"add",_DOZ,[item]);return _iv(l,"iterator",_DIT,_EA);};
+function _registerImageReaders(){
+const loader=_is(_JU+"ServiceLoader","load","(Ljava/lang/Class;)Ljava/util/ServiceLoader;",[_gco(_readerSpi)]);
+const it=_iv(loader,"iterator",_DIT,_EA),arr=_iioRegSingleton._providers;
+while(_ii(it,_ITR,"hasNext","()Z",_EA)){
+const p=_ii(it,_ITR,"next",_DO,_EA);
+if(!arr.some(v=>v.__cls===p.__cls))arr.push(p);}}
+function _readerNames(key){
+const names=new Set([key==="getMIMETypes"?"image/png":"png"]);
+for(const provider of _iioRegSingleton._providers){
+if(!_iio(provider,_readerSpi))continue;
+for(const n of _iv(provider,key,"()[Ljava/lang/String;",_EA)||[])names.add(_js(n));}
+return _iioStrArr(Array.from(names));}
+function _readerMatches(provider,key,value){
+if(!_iio(provider,_readerSpi))return false;
+if(!key)return _iv(provider,"canDecodeInput","(Ljava/lang/Object;)Z",[value]);
+const names=_iv(provider,key,"()[Ljava/lang/String;",_EA);
+return names&&names.some(n=>_js(n).toLowerCase()===value);}
+function _readerFor(provider){
+return _iv(provider,"createReaderInstance","()Ljavax/imageio/ImageReader;",_EA);}
+function _readersFor(value,key){
+if(value==null)throw _mEx(_IAE,"Missing reader query");
+if(key)value=_js(value).toLowerCase();
+const list=_ni(_AL,_EA);
+const isPng=key?value===(key==="getMIMETypes"?"image/png":"png"):detectImageHeader(extractIioBytes(value));
+if(isPng)_iv(list,"add",_DOZ,[makeImageReader("png")]);
+for(const p of _iioRegSingleton._providers){
+if(_readerMatches(p,key,value))_iv(list,"add",_DOZ,[_readerFor(p)]);}
+return _iv(list,"iterator",_DIT,_EA);}
+
 const _iioStrArr=function(vals){const a=_oa(_STR,vals.length);for(let i=0;i<vals.length;i++)a[i]=vals[i];return a;};
 regNew("javax/imageio/ImageIO",{
 staticMethods:{
-"scanForPlugins()V":_NOOP,
-scanForPlugins:_NOOP,
+"scanForPlugins()V":_registerImageReaders,
+scanForPlugins:_registerImageReaders,
 "createImageInputStream(Ljava/lang/Object;)Ljavax/imageio/stream/ImageInputStream;"(inp){
 if(inp==null)throw _mEx(_IAE,"input == null!");
 if(_iio(inp,_IIS_IF))return inp;
@@ -22630,8 +22937,7 @@ return decodeBytesToBufferedImage(readStreamAll(is));},
 "read(Ljavax/imageio/stream/ImageInputStream;)Ljava/awt/image/BufferedImage;"(iis){
 if(iis==null)throw _mEx(_IAE,"stream == null!");
 const b=extractIioBytes(iis);
-if(!b||!detectImageHeader(b))return null;
-return decodeBytesToBufferedImage(b);},
+return decodeBytesToBufferedImage(b,iis);},
 "read(Ljava/io/File;)Ljava/awt/image/BufferedImage;"(f){
 if(!f)throw _mEx(_IAE,"input == null!");
 const bytes=readVfsBytes(f);
@@ -22642,39 +22948,26 @@ if(!u)return null;
 const is=_iv(u,"openStream","()Ljava/io/InputStream;",_EA);
 return decodeBytesToBufferedImage(readStreamAll(is));},
 "write(Ljava/awt/image/RenderedImage;Ljava/lang/String;Ljava/io/OutputStream;)Z"(img,_fmt,os){
-if(!img||!os)return 0;
-const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,img._pixels);
+if(!img||!os||_js(_fmt).toLowerCase()!=="png")return 0;
+const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,_imageArgb(img));
 writeStreamAll(os,pngBytes);
 return 1;},
 "write(Ljava/awt/image/RenderedImage;Ljava/lang/String;Ljava/io/File;)Z"(img,_fmt,f){
-if(!img||!f)return 0;
-const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,img._pixels);
+if(!img||!f||_js(_fmt).toLowerCase()!=="png")return 0;
+const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,_imageArgb(img));
 return writeVfsBytes(f,pngBytes)?1:0;},
 "setUseCache(Z)V"(v){imageIoUseCache=!!v;},
 "getUseCache()Z"(){return imageIoUseCache?1:0;},
-"getReaderFormatNames()[Ljava/lang/String;"(){return _iioStrArr(["png","jpeg","jpg","gif","webp","bmp"]);},
+"getReaderFormatNames()[Ljava/lang/String;"(){return _readerNames("getFormatNames");},
 "getWriterFormatNames()[Ljava/lang/String;"(){return _iioStrArr(["png"]);},
-"getReaderFileSuffixes()[Ljava/lang/String;"(){return _iioStrArr(["png","jpg","jpeg","gif","webp","bmp"]);},
+"getReaderFileSuffixes()[Ljava/lang/String;"(){return _readerNames("getFileSuffixes");},
 "getWriterFileSuffixes()[Ljava/lang/String;"(){return _iioStrArr(["png"]);},
-"getReaderMIMETypes()[Ljava/lang/String;"(){return _iioStrArr(["image/png","image/jpeg","image/gif","image/webp","image/bmp"]);},
+"getReaderMIMETypes()[Ljava/lang/String;"(){return _readerNames("getMIMETypes");},
 "getWriterMIMETypes()[Ljava/lang/String;"(){return _iioStrArr(["image/png"]);},
-"getImageReaders(Ljava/lang/Object;)Ljava/util/Iterator;"(inp){
-if(inp==null)throw _mEx(_IAE,"input == null!");
-const b=extractIioBytes(inp);
-const meta=b?detectImageHeader(b):null;
-return meta?_iioSingleIter(makeImageReader(meta.format)):_iioEmptyIter();},
-"getImageReadersByFormatName(Ljava/lang/String;)Ljava/util/Iterator;"(fmt){
-if(fmt==null)throw _mEx(_IAE,"formatName == null!");
-const f=normalizeIioFormat("format",_js(fmt));
-return f?_iioSingleIter(makeImageReader(f)):_iioEmptyIter();},
-"getImageReadersBySuffix(Ljava/lang/String;)Ljava/util/Iterator;"(suf){
-if(suf==null)throw _mEx(_IAE,"fileSuffix == null!");
-const f=normalizeIioFormat("suffix",_js(suf));
-return f?_iioSingleIter(makeImageReader(f)):_iioEmptyIter();},
-"getImageReadersByMIMEType(Ljava/lang/String;)Ljava/util/Iterator;"(mt){
-if(mt==null)throw _mEx(_IAE,"MIMEType == null!");
-const f=normalizeIioFormat("mime",_js(mt));
-return f?_iioSingleIter(makeImageReader(f)):_iioEmptyIter();},
+"getImageReaders(Ljava/lang/Object;)Ljava/util/Iterator;"(inp){return _readersFor(inp);},
+"getImageReadersByFormatName(Ljava/lang/String;)Ljava/util/Iterator;"(fmt){return _readersFor(fmt,"getFormatNames");},
+"getImageReadersBySuffix(Ljava/lang/String;)Ljava/util/Iterator;"(suf){return _readersFor(suf,"getFileSuffixes");},
+"getImageReadersByMIMEType(Ljava/lang/String;)Ljava/util/Iterator;"(mt){return _readersFor(mt,"getMIMETypes");},
 "getImageWriters(Ljavax/imageio/ImageTypeSpecifier;Ljava/lang/String;)Ljava/util/Iterator;"(t,fmt){if(t==null)throw _mEx(_IAE,"type == null!");if(fmt==null)throw _mEx(_IAE,"formatName == null!");return _iioEmptyIter();},
 "getImageWritersByFormatName(Ljava/lang/String;)Ljava/util/Iterator;"(fmt){if(fmt==null)throw _mEx(_IAE,"formatName == null!");return _iioEmptyIter();},
 "getImageWritersBySuffix(Ljava/lang/String;)Ljava/util/Iterator;"(suf){if(suf==null)throw _mEx(_IAE,"fileSuffix == null!");return _iioEmptyIter();},
@@ -22731,7 +23024,7 @@ const _iioRegSingleton={__cls:"javax/imageio/spi/IIORegistry",_providers:[]};
 regNew("javax/imageio/spi/IIORegistry",{
 superName:"javax/imageio/spi/ServiceRegistry",
 staticMethods:withBare({"getDefaultInstance()Ljavax/imageio/spi/IIORegistry;"(){return _iioRegSingleton;}}),
-methods:withBare({"registerApplicationClasspathSpis()V":_NOOP})});
+methods:withBare({"registerApplicationClasspathSpis()V":_registerImageReaders})});
 regNew("org/apache/commons/io/FilenameUtils",{
 staticMethods:{
 "getName(Ljava/lang/String;)Ljava/lang/String;"(p){if(p==null)return null;const s=_js(p).replace(/\\/g,"/");const i=s.lastIndexOf("/");return i>=0?s.slice(i+1):s;},
@@ -77788,7 +78081,12 @@ modsEpoch=(modsEpoch+1)|0;}
 // WebWorkerBoot accepts two strictly ordered progress messages. Neither
 // message announces READY or enables the transport.
 function modBootProgress(g,worker,phase){
-if(worker&&typeof g.postMessage==="function")g.postMessage({ch:"BOOT",dat:new Uint8Array([5,phase]).buffer});}
+if(!worker||typeof g.postMessage!=="function")return;
+// Include the completion time (48-bit little-endian Unix milliseconds).
+// The main thread may not dispatch this event until after client startup.
+const data=new Uint8Array(8);data[0]=5;data[1]=phase;
+for(let i=2,t=Date.now();i<8;i++,t=Math.floor(t/256))data[i]=t;
+g.postMessage({ch:"BOOT",dat:data.buffer});}
 function engineBegin(o){
 const g=globalScope,worker=o.worker===true,side=worker?"server":"client",parts={};
 // Addresses a worker can use as well.
