@@ -204,6 +204,31 @@ javac --release 25 -proc:none -d build/check-pause -cp "$cp" scripts/mod_engine/
 java -cp "$cp" PauseCallbackCheck build/mod-engine/engine-table.json build/mod-engine/engine-classes.zip
 ```
 
+### Compare directory data packs with the native game
+
+After building and staging the mod engine, run this comparison with JDK 25 and the original client and libraries.
+
+```sh
+node scripts/mod_engine/probe/check_generated_pack.mjs --site build/site \
+  --jdk "$JDK25_HOME" --jar "$MC_JAR" --libraries "$GAME_LIBS"
+```
+
+The check writes small synthetic files in a temporary directory and reads them through the game's directory pack implementation. It repeats the same calls against the staged engine on both sides. Direct reads, namespaces, metadata, missing files and listings of nested enchantments, recipes and client assets must agree exactly. The two folders with similar prefixes must stay separate. It does not load a third-party mod or grant gameplay credit.
+
+To isolate depth, filtering, short-circuiting and errors in the virtual file system, run this smaller check after compiling the port.
+
+```sh
+set -eu
+cp=target_teavm_263/build/classes/java/main
+for lib in core interop classlib platform jso;do
+  jar=$(find build/teavm/maven/org/teavm/teavm-$lib -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' |head -1)
+  cp="$cp:$jar"
+done
+mkdir -p build/traversal-check
+javac -proc:none --release 25 -cp "$cp" -d build/traversal-check scripts/mod_engine/probe/FileTraversal.java
+java -cp "build/traversal-check:$cp" FileTraversal
+```
+
 ### Check a local method in the class pack
 
 Both `local` and `local-port` in `engine.txt` keep a method out of the native call table. Use `local` to run its original bytecode. Use `local-port` for an implementation that must come from the browser build. PortPack rejects a missing browser body or an unmatched original overload for the latter. Test both the woven hook and the actual class pack after rebuilding.

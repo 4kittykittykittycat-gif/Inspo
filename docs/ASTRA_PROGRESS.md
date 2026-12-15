@@ -1295,6 +1295,16 @@ Local-245 experience stopped on a batch reader that accepted blocks and held ite
 
 The new [computer recipe](../scripts/mod_engine/cases/computer.json) connects crafting to a terminal, redstone output and a saved block entity. Its observer checks exact prompts and typed commands, label responses, server ID, paired lamp states, images and reconnection. Negative tests reject a repeated command, a stale lamp, the wrong block, a changed ID and a missing response. The case passed preflight and 38 focused tests. Live behavior remains to be measured.
 
+## December 15 — Beta 23 enumerates generated pack directories
+
+The original Veinminer enchantment pack was visible to both loaders in local-245. The server could not resolve its enchantment. The game calls Files.find in PathPackResources, and the port's TFiles returned an empty stream. In a local comparison the old site opened files by name, recognized both namespaces and read metadata but missed both enchantments when listing the directory.
+
+TFiles now walks directories lazily in depth-first order. The matcher receives real attributes. A missing root, bad depth and matcher exceptions stay visible. [The traversal and generated pack checks](../scripts/mod_engine/README.md#compare-directory-data-packs-with-the-native-game) now pass. On both sides of site 62, the real game call path matched JDK 25 for nested files, recipes, client resources and the similar neighboring paths. The engine grew by 1,640 bytes to 63,995,594 bytes uncompressed.
+
+Site 62 is `27bac3e95ef8c022f0f9221d15e818898a449c3eed4406f2c2a3e1ccd927f465`. The class check recovered 20,508 engine and 4,711 Mixin classes. Validation covered 413 Node tests, composition, world mods, JVM translation, WebGPU, SIMD and runtime checks. Direct and fiber strict parity each matched all 4,458 existing observations. The first live attempt reached a confirmation screen before world entry. A new run permits only the recognized experimental world prompt. No credit for pack registration or these comparisons.
+
+Shared changes for NEON are confined to TFiles and the release entry. Stage the new engine with the refreshed OIT shader bake as on site 61. No scheduling or rendering changes.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
