@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {handlerHints,briefActions,inspectActions,referenceSamples} from "./inspect_actions.mjs";
+import {playActivity,handlerHints,briefActions,inspectActions,referenceSamples} from "./inspect_actions.mjs";
 
 test("key evidence requires the active change, recovery, unambiguous key and all three views",()=>{
     const spec={kind:"zoom",binding:"example.zoom",toggle:false};
@@ -285,4 +285,47 @@ test("a single harvest leaves the other seven ripe crops and the unripe corner a
     assert.deepEqual(gaps(),["survival pickup","demo-field-collected.jpg","replanted"]);
     report.check.harvest.tree={crouch:true,replant:true,damage:6};
     assert.equal(inspectActions(report,shots).harvest.filter(r=>r.gaps.length).length,3);
+});
+
+test("group sampled play activity by locked archive with nested origin and side intact",()=>{
+    const files={a:{filename:"A.jar",projectId:"a",sha256:"A"},b:{filename:"B.jar",projectId:"b",sha256:"B"}};
+    const lock={files,targets:{a:{slug:"alpha",versions:["a","b"]},b:{slug:"beta",versions:["b"]}}};
+    const root={id:"a",file:"A.jar",archiveChecked:true},child={id:"one",file:"C.jar",archiveChecked:true,parent:"a"};
+    const nested={id:"two",file:"D.jar",archiveChecked:true,parent:"one"};
+    const merged={target:"game/View",method:"render()V",mixin:"b/Overlay"};
+    const b={id:"b",file:"B.jar",archiveChecked:true,merged:[merged]};
+    const run={archives:{"A.jar":"A","B.jar":"B"},clientLoader:[root,child,nested,b],serverLoader:[root],
+        interactionsProfile:{sources:[{...root,classes:["a/Main"]},{...nested,classes:["c/Detail"]}]},
+        serverPlayProfile:{sources:[{...root,classes:["a/Main"]}]}};
+    const profiles={interactions:{methods:{"a/Main.open":2,"c/Detail.click":11,"game/View.render":5}},
+        serverPlay:{methods:{"a/Main.send":17,"c/Detail.click":43}}};
+    const inspect=(brief=false)=>playActivity(["alpha","beta"],lock,run,profiles,brief);
+    const result=inspect();
+    assert.deepEqual(result.indexed,["interactions","serverPlay"]);
+    assert.deepEqual(result.targets.alpha.interactions,[
+        {module:"two",method:"c/Detail.click",samples:11},{module:"a",method:"a/Main.open",samples:2}]);
+    assert.deepEqual(result.targets.beta,{interactions:[{module:"b",method:"game/View.render",samples:5,mergedName:true}]});
+    assert.deepEqual(result.targets.alpha.serverPlay,[{module:"a",method:"a/Main.send",samples:17}]);
+    const activity=inspect(true);
+    assert.deepEqual(activity.targets.alpha.interactions,{total:2,first:result.targets.alpha.interactions[0]});
+    const packet={attempt:{build:"demo",slugs:["alpha","beta"],flags:["failure"],status:"failed"},
+        activity,otherImages:[],failures:[{action:"bad"}]};
+    assert.deepEqual(briefActions(packet).activity,activity);
+    assert.equal(briefActions(packet).status,"failed");
+    assert.deepEqual(briefActions(packet).flags,["failure"]);
+    profiles.interactions.methods["c/Detail.click"]=0;
+    assert.throws(()=>inspect(),/Invalid sample count/);
+    profiles.interactions.methods["c/Detail.click"]=11;
+    child.parent="two";
+    assert.deepEqual(inspect().targets.alpha.interactions,[{module:"a",method:"a/Main.open",samples:2}]);
+    child.parent="a";
+    child.archiveChecked=false;
+    assert.equal(inspect().targets.alpha.interactions.length,1);
+    run.clientLoader.push({...root,id:"duplicate"});
+    assert.equal(inspect().targets.alpha.interactions,undefined);
+    run.archives["B.jar"]="wrong";
+    assert.deepEqual(inspect().targets.beta,{});
+    delete run.serverPlayProfile.sources;
+    assert.deepEqual(inspect().indexed,["interactions"]);
+    assert.deepEqual(inspect().targets.alpha,{});
 });

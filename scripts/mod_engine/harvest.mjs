@@ -138,10 +138,29 @@ export function matchesCut(event,at,crouch) {
         event.at.every((v,i)=>v===at[i]) && event.shift===crouch && event.crouch===crouch;
 }
 
+// The first 20-tick sample after a key press can precede the server's
+// input packet. Wait with the key held, before sending any interaction.
+// Only stance can still be in flight. Reject movement, item changes,
+// malformed samples and replayed ticks, and keep one bounded deadline.
+export async function waitStance({log,waitLog},position,item,crouch,label,now=Date.now) {
+    let mark=log.length,tick=-1;
+    const until=now()+30000;
+    for (;;) {
+        const left=until-now();
+        if (left<=0) throw Error("Timed out waiting for "+label);
+        const i=await waitLog(/WEBCRAFT_POSE /,left,label,mark);
+        const pose=cutEvent(log[i]);
+        if (i<mark || pose?.type!=="POSE" || pose.side!=="server" || pose.tick<=tick ||
+                pose.dimension!=="minecraft:overworld" || pose.item!==item ||
+                pose.at.some((v,j)=>v!==position[j])) throw Error("Invalid "+label);
+        if (pose.shift===crouch && pose.crouch===crouch) return pose;
+        tick=pose.tick;
+        mark=i+1;
+    }
+}
+
 export async function observeCut({log,waitLog},position,at,entry,input) {
-    const start=log.length;
-    const pose=await waitLog(/WEBCRAFT_POSE /,30000,"server pose before cutting",start);
-    entry.pose=cutEvent(log[pose]);
+    entry.pose=await waitStance({log,waitLog},position,axe,entry.crouch,"server pose before cutting");
     if (entry.pose?.type!=="POSE" || !matchesCut(entry.pose,position,entry.crouch)) throw Error("Server stance before cut differed");
     const mark=log.length;
     await input();

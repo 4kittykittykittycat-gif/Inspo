@@ -1,6 +1,6 @@
 import {preparePlatform} from "./menus.mjs";
 import {aim,alignCamera,waitForClient} from "./workbench.mjs";
-import {cutEvent} from "./harvest.mjs";
+import {waitStance} from "./harvest.mjs";
 import {reopenWorld} from "./storage.mjs";
 
 const cart="minecraft:minecart",rider="minecraft:chicken";
@@ -85,7 +85,7 @@ export function passengerEvidence(row) {
 }
 
 async function passengers(driver,row) {
-    const {waitEv,chat,ask,shot,chord,press,sleep,log,waitLog}=driver;
+    const {waitEv,chat,ask,shot,chord,press,sleep}=driver;
     // The restored passenger and its cart stay in the world. Keep them
     // clear of later spawn-egg targets on the standard floor at y=220.
     await setup(driver,row,188);
@@ -112,9 +112,7 @@ async function passengers(driver,row) {
         await shot("passenger-"+key);
     }
     async function use(key,shift) {
-        const i=await waitLog(/WEBCRAFT_POSE /,30000,"pose before interaction",log.length);
-        const p=row[key]=cutEvent(log[i]);
-        if (p?.shift!==shift || p.crouch!==shift) throw Error("Unexpected interaction pose");
+        row[key]=await waitStance(driver,row.platform,"minecraft:air",shift,"server pose before interaction");
         await waitEv("("+read+").target==='"+row.cart+"'",10000,"target cart");
         await press("right",75);
         await sleep(700);

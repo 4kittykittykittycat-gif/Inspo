@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {readHarvest,checkYield,plot,trees,treeTrial,stages,confirmAges,cutEvent,observeCut} from "./harvest.mjs";
+import {readHarvest,checkYield,plot,trees,treeTrial,stages,confirmAges,cutEvent,observeCut,waitStance} from "./harvest.mjs";
 
 const cases=JSON.parse(readFileSync(new URL("cases/harvest.json",import.meta.url)));
 const pos=[-3,220,12];
@@ -99,4 +99,32 @@ test("survival pickups require the exact increase above the recorded stock",()=>
             assert.throws(()=>checkYield({...correct,after}));
     }
     for (const quantity of [0,3,4]) assert.throws(()=>checkYield({quantity,before:0,after:quantity}));
+});
+
+test("wait for the server to acknowledge a key before committing an interaction",async()=>{
+    const name="minecraft:diamond_pickaxe",pose=(n,keys)=>
+        "10.1 [log] {W} WEBCRAFT_POSE minecraft:overworld "+n+" "+name+" -3 220 12 "+keys;
+    const pending=pose(1440,"false false"),ready=pose(1460,"true true");
+    const run=async (messages,shift=true)=>{
+        const log=[ready],waits=[];
+        let time=0;
+        const event=await waitStance({log,waitLog:async(pattern,left,label,mark)=>{
+            assert.equal(mark,log.length);
+            waits.push(left);
+            time+=8000;
+            if (!messages.length) throw Error("missing");
+            log.push(messages.shift());
+            return mark;
+        }},pos,name,shift,"pose",()=>time);
+        return {event,waits};
+    };
+    assert.deepEqual(await run([pending,ready]),{event:cutEvent(ready),waits:[30000,22000]});
+    assert.equal((await run([pose(1420,"true true"),pending],false)).event.tick,1440);
+    await assert.rejects(run([pending]),/missing/);
+    await assert.rejects(run([pending,pose(1460,"true false"),pose(1480,"false false"),
+        pose(1500,"false false"),pose(1520,"true true")]),/Timed out/);
+    for (const invalid of [pending.replace("12 false","13 false"),pending.replace("pickaxe","axe"),
+        pending.replace("{W} ",""),pending.replace("overworld","the_nether"),
+        pending.replace("false","bad"),pose(1460,"false false")])
+        await assert.rejects(run([invalid,ready]));
 });

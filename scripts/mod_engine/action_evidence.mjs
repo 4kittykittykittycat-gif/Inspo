@@ -944,6 +944,7 @@ export function briefActions(packet) {
     const {searches,hints,...sampleSummary}=packet.samples || {};
     return {build:attempt.build,status:attempt.status,targets:attempt.slugs.length,
         ...(searches ? {samples:sampleSummary} : {}),
+        ...(packet.activity ? {activity:packet.activity} : {}),
         seconds:Math.round(attempt.elapsedMs/1000),flags:attempt.flags,
         firstIssue:attempt.error || Object.entries(attempt.issues || {})[0],
         ...(packet.runtime ? {runtime:packet.runtime} : {}),

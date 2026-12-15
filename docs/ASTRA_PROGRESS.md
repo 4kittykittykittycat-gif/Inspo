@@ -1793,6 +1793,12 @@ The gallery's six projected texture comparisons scored 0.99972 to 0.99978 agains
 
 Local-288-spawncontrol used the identical build, archives and probe in regular terrain. Both pig and slime spawned and kept their UUIDs on reload. The control manifest digest in the review binds the raw recordings. Rechecking requires both runs. These six targets include four that already passed other packs. No extra credit is assigned for the control or for other distributions.
 
+## Faster review of gameplay methods and input timing
+
+`inspect_actions.mjs --brief --activity` reports the top sampled method per target and gameplay phase with row counts. On four attempts it reduced the output from 673,214 to 5,372 bytes (99.2% smaller). All four statuses and flags matched, including the problems in the failed flight. Each of the 27 leading rows was compared against the full listing of 5,083 method rows. The audit still checks the raw profiles, logs and captures.
+
+Local-284-rescue caught the old standing pose immediately after Shift. Repair, harvest and pasture now wait for a fresh server pose with both crouch fields correct before input. The same deadline covers every observation. A changed item, movement, stale tick or wrong dimension stops the action. The original failed attempt remains uncredited.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

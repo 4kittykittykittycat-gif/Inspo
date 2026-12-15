@@ -1,4 +1,4 @@
-import {cutEvent} from "./harvest.mjs";
+import {waitStance} from "./harvest.mjs";
 import {preparePlatform,selectedComponents} from "./menus.mjs";
 import {orbState} from "./orbs.mjs";
 import {screenProbe} from "./screen_probe.mjs";
@@ -88,17 +88,14 @@ export function repairEvidence(r,at) {
 }
 
 async function repairInHand(driver,at,row) {
-    const {ask,chat,chord,press,waitLog,shot,sleep,log}=driver;
+    const {ask,chat,chord,press,shot,sleep}=driver;
     row.empty=await ask("entity @s[gamemode=survival,nbt={XpLevel:0,XpTotal:0}]");
     if (!row.empty) throw Error("Expected zero starting experience");
     await chat("/experience add @s 5 points");
     await selectInput(driver,tool,'[minecraft:damage=10,minecraft:enchantments={"minecraft:mending":1}]');
     await wearState(driver,at,10,5,row.before={});
     const use=async (name,shift)=>{
-        const first=log.length;
-        const i=await waitLog(/WEBCRAFT_POSE /,30000,"pose before repair",first);
-        const p=row[name]=cutEvent(log[i]);
-        if (p?.shift!==shift || p.crouch!==shift || p.item!==tool) throw Error("Wrong repair pose");
+        row[name]=await waitStance(driver,at,tool,shift,"server pose before repair");
         await press("right",80);
         await sleep(850);
     };
