@@ -987,7 +987,7 @@
         {
           "path": "port263/java/net/minecraft/client/gui/screens/packs/PackSelectionScreen.java",
           "edits": "port263/net/minecraft/client/gui/screens/packs/PackSelectionScreen.json",
-          "sha256": "736f1a1f82ccc3bf5b57af6da73adb476e29420c7730cba0942aa3d054e37914"
+          "sha256": "851af1c6ddb098222508fb642e5a0761ab4c9ccf3c9adc8d4fd6e7804ac71c46"
         }
       ]
     },
