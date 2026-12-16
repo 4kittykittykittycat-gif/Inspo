@@ -37,6 +37,26 @@ public final class Suite {
 		}
 	}
 
+	// Java compilers include a receiver and wide captured arguments in the
+	// lambda bootstrap. Exercise these through real invokeinterface calls.
+	private static class Adjuster {
+		int adjust(int x) { return x + 3; }
+	}
+
+	private static final class Offset extends Adjuster {
+		@Override int adjust(int x) { return x - 7; }
+
+		IntUnaryOperator base() { return super::adjust; }
+
+		LongUnaryOperator join(long a, long b, int c, double d, int e, String text) {
+			return value -> value + a - b + (long) d + adjust(c) - e + text.length();
+		}
+
+		Function<Integer, Integer> boxed(int a, int b, int c, int d, int e) {
+			return x -> adjust(x) + a - b + c - d + e;
+		}
+	}
+
 	// ---- user-defined collection types (default methods must come from the JDK interfaces) ----
 	static final class EnclosingProbe {
 		final Class<?> kind;
@@ -321,6 +341,24 @@ public final class Suite {
 			r.run();
 			Callable<String> call = () -> "called";
 			p("callable", call.call());
+		});
+		c("lambda.captures", () -> {
+			Offset child = new Offset();
+			ToIntBiFunction<Adjuster, Integer> virtual = Adjuster::adjust;
+			IntUnaryOperator base = child.base();
+			p("lambda.receivers", virtual.applyAsInt(child, 8) + " " + base.applyAsInt(8)
+				+ " " + virtual.applyAsInt(new Adjuster(), 8) + " " + virtual.applyAsInt(child, 9));
+			LongUnaryOperator a = child.join(1L << 49, 4L, 1, -3.1, 8, "left");
+			LongUnaryOperator b = child.join(11L, 1L << 42, 3, 5.9, 10, "right");
+			p("lambda.wide", a.applyAsLong(3L) + " " + b.applyAsLong(-12L) + " " + a.applyAsLong(4L));
+			Function<Integer, Integer> f = child.boxed(3, 11, 16, 20, 23);
+			p("lambda.box", f.apply(19));
+			try {
+				f.apply(null);
+				p("lambda.null", "no exception");
+			} catch (NullPointerException expected) {
+				p("lambda.null", f.apply(41));
+			}
 		});
 		c("comparator", () -> {
 			List<Point> pts = new ArrayList<>(List.of(new Point(3, 1), new Point(-1, 0), new Point(2, 2), new Point(0, -4), new Point(1, 1)));

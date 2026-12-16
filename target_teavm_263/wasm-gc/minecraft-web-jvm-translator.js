@@ -2861,8 +2861,10 @@ if(typeof console!=="undefined"&&console.warn){
 console.warn("[EaglerJvmTranslator] Unimplemented native method:",fqName);}}}
 return retDefault;};}
 function makeAbstractMethodTrap(rt,fqName){
-return function abstractMethodTrap(){
-throw rt.makeException(_JL+"AbstractMethodError",fqName);};}
+const trap=function(){
+throw rt.makeException(_JL+"AbstractMethodError",fqName);};
+trap.__abstractMethodTrap=true;
+return trap;}
 function makeIcceTrap(rt,fqName){
 return function icceMethodTrap(){
 throw rt.makeException(_JL+"IncompatibleClassChangeError",fqName);};}
@@ -4849,20 +4851,9 @@ if(bOwner===_JLI+"LambdaMetafactory"&&(bName==="metafactory"||bName==="altMetafa
 if(pd.params.length===0){
 _bp(emitStoreRetExpr(pd.ret,"("+sSlot+".cachedTarget || rt._invokeDynamic("+sSlot+", H.EMPTY_ARGS))"));
 break;}
-if(pd.params.length===1){
-const callExpr="H.icLambda1(rt, "+sSlot+", "+ia.args[0]+")";
-_bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
-break;}
-if(pd.params.length===2){
-const callExpr="H.icLambda2(rt, "+sSlot+", "+ia.args[0]+", "+ia.args[1]+")";
-_bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
-break;}
-if(pd.params.length===3){
-const callExpr="H.icLambda3(rt, "+sSlot+", "+ia.args[0]+", "+ia.args[1]+", "+ia.args[2]+")";
-_bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
-break;}
-if(pd.params.length===4){
-const callExpr="H.icLambda4(rt, "+sSlot+", "+ia.args[0]+", "+ia.args[1]+", "+ia.args[2]+", "+ia.args[3]+")";
+if(pd.params.length<=18){
+siteObj.bindLambda=lambdaBinder(pd.params.length);
+const callExpr=sSlot+".bindLambda(rt,"+ia.args.join(",")+")";
 _bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
 break;}}
 const arrExpr=pd.params.length===0?"H.EMPTY_ARGS":("["+ia.args.join(",")+"]");
@@ -5409,6 +5400,9 @@ const compiledFnMeta=new Map();
 // "bg__fiber" marks where a background thread's interpreter (stepBgFiber) sits on the JS stack: compiled
 // frames above it belong to that thread's current call, frames below it to whoever stepped the thread.
 const BG_FIBER_TAG="bg__fiber";
+// The stack parser uses this boundary in both V8 call sites and Error.stack.
+// Minifiers can rename the interpreter function in release builds.
+Object.defineProperty(stepBgFiber,"name",{value:"stepBgFiber",configurable:true});
 function jvmTagPrepare(_err,sites){
 const out=[];
 for(let i=0;i<sites.length;i++){
@@ -6382,6 +6376,44 @@ const k=rName===name?key:null;
 return rt._lookupMethodHierarchy(cls,rName,desc,true,k,owner,false,iface,caller)
 ||(rName!==name&&rt._lookupMethodHierarchy(cls,name,desc,true,key,owner,false,iface,caller))
 ||(iface?rt._lookupMethodHierarchy(rt._resolveClassNoInit(owner),rName,desc,true,k,owner,false,true,caller):null);}
+// Generate once per calling convention and arity, never from class or method
+// names. The compiled invokers accept at most 18 positional arguments,
+// including the receiver. Keep larger signatures on the array-based path.
+const lambdaBinders=[],lambdaFactories=new Map();
+function lambdaBinder(n){
+let f=lambdaBinders[n];
+if(!f){
+const params=[];
+for(let i=0;i<n;i++)params.push("c"+i);
+const args=params.join(",");
+f=new Function("rt",args,"const p=this._lambdaPlan;return p&&p.epoch===rt._cacheEpoch&&p.make?"+
+"p.make("+args+"):rt._invokeDynamic(this,["+args+"]);");
+lambdaBinders[n]=f;}
+return f;}
+function lambdaFactory(captures,arity,kind){
+const k=kind===9?5:kind,key=(k*19+captures)*19+arity;
+let factory=lambdaFactories.get(key);
+if(!factory){
+const args=[];
+for(let i=0;i<captures+arity;i++)args.push("a"+i);
+const cap=args.slice(0,captures).join(","),sam=args.slice(captures).join(","),all=args.join(",");
+const get=k===5?"lookup(a0)":k===7?"a0==null?null:lookup()":"lookup()";
+factory=new Function("rt","lookup","fallback","make","pool","return function("+cap+"){return make(function lambdaBound("+sam+"){"+
+"const inv="+get+";if(!inv)return fallback(["+all+"]);const s=pool.sd;"+
+"try{return inv(rt"+(all?","+all:"")+");}finally{pool.sd=s;}});};");
+lambdaFactories.set(key,factory);}
+return factory;}
+// Resolve static and special handles alike on the direct and fiber paths.
+// Invalid links go through the ordinary invocation for the exact Java error.
+function lookupDirectHandle(rt,cls,mh){
+const special=mh.referenceKind===7,desc=mh.descriptor;
+if(!special&&isForeignLoaderStub(rt,cls))return null;
+const name=rt.resolveMemberAliasInHierarchy(mh.owner,mh.name,desc);
+const found=rt._lookupMethodHierarchy(cls,name,desc,special,null,null,special)
+||(name!==mh.name?rt._lookupMethodHierarchy(cls,mh.name,desc,special,null,null,special):null);
+if(!found||found.isAbstract)return null;
+if(found.owner&&!found.owner.isNative&&found.accessFlags!==undefined&&!!(found.accessFlags&ACC_STATIC)===special)return null;
+return found;}
 function lookupVirtualHandle(rt,cls,mh,caller){
 const rName=rt.resolveMemberAliasInHierarchy(mh.owner||cls.name,mh.name,mh.descriptor);
 return lookupVirtualTarget(rt,cls,mh.owner,mh.name,mh.descriptor,rName,mh.referenceKind===9,caller,null);}
@@ -6389,9 +6421,9 @@ return lookupVirtualTarget(rt,cls,mh.owner,mh.name,mh.descriptor,rName,mh.refere
 function bgLambdaFrame(rt,lt,args,site){
 const mh=lt.mh,kind=mh.referenceKind,all=lt.captured.length===0?args:args.length===0?lt.captured:lt.captured.concat(args);
 let found;
-if(kind===6)found=rt._lookupMethodHierarchy(rt.loadClass(mh.owner),mh.name,mh.descriptor,false);
+if(kind===6)found=lookupDirectHandle(rt,rt.loadClass(mh.owner),mh);
 else if(all.length===0||all[0]==null)return null;
-else if(kind===7)found=rt._getCompiledOrNativeMethod(rt.loadClass(mh.owner),mh.name,mh.descriptor,null,null);
+else if(kind===7)found=lookupDirectHandle(rt,rt._resolveClassNoInit(mh.owner),mh);
 else found=lookupVirtualHandle(rt,rt._resolveClassNoInit(rt._getClassName(all[0])),mh,site&&site.cls.name);
 const fn=found&&found.fn,md=fn&&fn.__isCompiled?fn.__methodDef:null;
 return md&&md.code&&!(md._weaves&&md._weaves.length)?makeBgFrame(fn.__clsObj,md,all):null;}
@@ -6736,7 +6768,7 @@ frame.idx=preIdx;
 throw e;}
 }else{
 found=lookupVirtualTarget(rt,rCls,ref.owner,ref.name,ref.descriptor,rName,op===0xB9,frame.cls.name,null);
-if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(rCls.isStub||rCls.isNative||rt._hasStubAncestor(rCls))){
+if(found&&found.fn&&found.fn.__abstractMethodTrap&&(rCls.isStub||rCls.isNative||rt._hasStubAncestor(rCls))){
 found=null;}
 if(!found){
 if(typeof recv==="object"&&typeof recv[rName]==="function"){
@@ -7116,7 +7148,7 @@ return rt._invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),call
 found={owner:cls,fn:polyFn,isCompiled:false};
 }else{
 found=lookupVirtualTarget(rt,cls,ic.o,ic.n,ic.d,rName,ic.isIface,ic.caller,ic.k);}
-if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(cls.isStub||cls.isNative||rt._hasStubAncestor(cls))){
+if(found&&found.fn&&found.fn.__abstractMethodTrap&&(cls.isStub||cls.isNative||rt._hasStubAncestor(cls))){
 found=null;}
 if(!found&&!cls.isStub&&!(typeof obj==="object"&&typeof obj[rName]==="function")){
 found=rt._shadowInstanceMethod(cls,rName,ic.d)||(rName!==ic.n?rt._shadowInstanceMethod(cls,ic.n,ic.d):null);}
@@ -7766,26 +7798,6 @@ if(cls.initState===2&&!alloc._lazy){
 ic.alloc=alloc;
 trackIC(rt,ic);}
 return alloc();},
-icLambda1(rt,site,c0){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap1){
-return plan.makeCap1(c0);}
-return rt._invokeDynamic(site,[c0]);},
-icLambda2(rt,site,c0,c1){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap2){
-return plan.makeCap2(c0,c1);}
-return rt._invokeDynamic(site,[c0,c1]);},
-icLambda3(rt,site,c0,c1,c2){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap3){
-return plan.makeCap3(c0,c1,c2);}
-return rt._invokeDynamic(site,[c0,c1,c2]);},
-icLambda4(rt,site,c0,c1,c2,c3){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap4){
-return plan.makeCap4(c0,c1,c2,c3);}
-return rt._invokeDynamic(site,[c0,c1,c2,c3]);},
 icCheckCast(rt,ic,obj){
 if(typeof obj==="object"&&!obj.__interfaces){
 const oc=obj.__cls;
@@ -51773,13 +51785,13 @@ const methodDefs=cls.methodDefs;
 const wrapHit=function(fn,key){
 const md=methodDefs&&_HOP.call(methodDefs,key)?methodDefs[key]:null;
 if(md)return{fn,owner:cls,accessFlags:md.accessFlags|0,isAbstract:((md.accessFlags&ACC_ABSTRACT)!==0)&&!md.code};
-return{fn,owner:cls,isAbstract:!!(fn&&fn.name==="abstractMethodTrap")};};
+return{fn,owner:cls,isAbstract:!!(fn&&fn.__abstractMethodTrap)};};
 const k0=(preKey&&rName===name)?preKey:(rName+desc);
 if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,k0)){
 return{fn:cls.staticMethods[k0],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,k0)){
 const fn=methods[k0];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,k0);}}
 const d0=tryCompileMethodDef(this,cls,methods,methodDefs,k0,skipAbstract);
 if(d0)return d0;
@@ -51789,7 +51801,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,kRaw)){
 return{fn:cls.staticMethods[kRaw],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,kRaw)){
 const fn=methods[kRaw];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,kRaw);}}
 const dRaw=tryCompileMethodDef(this,cls,methods,methodDefs,kRaw,skipAbstract);
 if(dRaw)return dRaw;}
@@ -51800,7 +51812,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,k1)){
 return{fn:cls.staticMethods[k1],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,k1)){
 const fn=methods[k1];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,k1);}}
 const d1=tryCompileMethodDef(this,cls,methods,methodDefs,k1,skipAbstract);
 if(d1)return d1;
@@ -51810,7 +51822,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,k2)){
 return{fn:cls.staticMethods[k2],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,k2)){
 const fn=methods[k2];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,k2);}}
 const d2=tryCompileMethodDef(this,cls,methods,methodDefs,k2,skipAbstract);
 if(d2)return d2;}}
@@ -51844,7 +51856,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,rawKey)){
 return{fn:cls.staticMethods[rawKey],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,rawKey)){
 const fn=methods[rawKey];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap"))return wrapHit(fn,rawKey);}
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap))return wrapHit(fn,rawKey);}
 const dc=tryCompileMethodDef(this,cls,methods,methodDefs,rawKey,skipAbstract);
 if(dc)return dc;}}
 if(cd.indexOf("L")>=0&&methods){
@@ -51865,7 +51877,7 @@ if(!_HOP.call(cm,ck))cm[ck]=methods[mk];}}
 cls._canonMethods=cm;
 cls._canonMethodsEpoch=cacheEpoch;}
 const fnC=cm[rName+cd]||(rName!==name?cm[name+cd]:null);
-if(fnC&&!(skipAbstract&&fnC.name==="abstractMethodTrap"))return{fn:fnC,owner:cls};}
+if(fnC&&!(skipAbstract&&fnC.__abstractMethodTrap))return{fn:fnC,owner:cls};}
 if(cls.isNative&&methods){
 // A call through an interface or supertype names the method with that type's return (Appendable.append(C)
 // returns Appendable); javac gives the real class a bridge method for it. A facade that keys only its own
@@ -51903,7 +51915,7 @@ const wd=cd.slice(rp0+1);
 const wn=wd.charCodeAt(0)===76?wd.slice(1,-1):wd;
 for(let i=0;i<cands.length;i+=2){
 const fnP=cands[i+1];
-if(skipAbstract&&fnP&&fnP.name==="abstractMethodTrap")continue;
+if(skipAbstract&&fnP&&fnP.__abstractMethodTrap)continue;
 if(fnP&&(cands[i]===wn||this._isAssignableFrom(cands[i],wn)))return{fn:fnP,owner:cls};}}}
 const ovMap=_HOP.call(methods,"__overloads")?methods.__overloads:null;
 const selfRt=this;
@@ -52918,7 +52930,7 @@ _hasConcreteMethodOnIface(clsName,name,desc){
 const cls=this._resolveClassNoInit(clsName);
 if(!cls||cls.isNative)return false;
 const found=this._lookupMethodHierarchy(cls,name,desc,true);
-return!!(found&&found.fn&&found.fn.name!=="abstractMethodTrap");},
+return!!(found&&found.fn&&!found.fn.__abstractMethodTrap);},
 _invokeLambdaProxy(obj,name,desc,args,declaredOwner){
 const map=obj.__samMethodMap;
 if(!map)return null;
@@ -53058,7 +53070,7 @@ let bicN=bic.get(name),bicD=bicN!==undefined?bicN.get(desc):undefined;
 if(bicD!==undefined){const hit=bicD.get(owner);if(hit!==undefined)return this._callFound(hit,obj,a,desc);}
 const rName=this.resolveMemberAliasInHierarchy(owner,name,desc);
 let found=lookupVirtualTarget(this,cls,owner,name,desc,rName,true,null,null);
-if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(cls.isStub||cls.isNative||this._hasStubAncestor(cls))){
+if(found&&found.fn&&found.fn.__abstractMethodTrap&&(cls.isStub||cls.isNative||this._hasStubAncestor(cls))){
 found=null;}
 if(found){
 if(bicN===undefined){bicN=new Map();bic.set(name,bicN);}
@@ -53681,60 +53693,25 @@ vIsStr:false,
 vInv:null,
 vEpoch:0,
 makeProxy,
-makeCap0:null,
-makeCap1:null,
-makeCap2:null,
-makeCap3:null,
-makeCap4:null};
-if(canFast&&samIface!==_JL+"Runnable"){
+make:null};
+if(canFast&&samIface!==_JL+"Runnable"&&implN+startIdx<=18){
 const implDescStr=implMh.descriptor;
-// Reset the pool in place. A catch-and-rethrow here records the same Java failure twice in V8.
-const bindFixedFast=function(getInv,checkRecvNull){
-if(capNPlan===0){
-if(samNPlan===0)plan.makeCap0=function(){return makeProxy(function lambdaF00(){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,_EA,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self);}finally{_CH.sd=s;}});};
-else if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaF01(a0){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}finally{_CH.sd=s;}});};
-else if(samNPlan===2)plan.makeCap0=function(){return makeProxy(function lambdaF02(a0,a1){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,a1);}finally{_CH.sd=s;}});};
-else plan.makeCap0=function(){return makeProxy(function lambdaF0N(...a){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,a,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,...a);}finally{_CH.sd=s;}});};
-}else if(capNPlan===1){
-if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaF10(){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}finally{_CH.sd=s;}});};
-else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaF11(a0){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}finally{_CH.sd=s;}});};
-else if(samNPlan===2)plan.makeCap1=function(c0){return makeProxy(function lambdaF12(a0,a1){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0,a1);}finally{_CH.sd=s;}});};
-else plan.makeCap1=function(c0){return makeProxy(function lambdaF1N(...a){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}finally{_CH.sd=s;}});};
-}else if(capNPlan===2){
-plan.makeCap2=function(c0,c1){
-return makeProxy(function lambdaF2N(...a){
-const inv=getInv();
-if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,c1,...a],allCallDescs,samParsed.ret);
-const s=_CH.sd;
-try{return inv(self,c0,c1,...a);}finally{_CH.sd=s;}});};}};
-if(kind===6&&implN<=7){
-const getStaticInv=function(){
+const bind=function(lookup){
+const fallback=function(values){return self._invokeMethodHandle(implMh,values,allCallDescs,samParsed.ret);};
+plan.make=lambdaFactory(capNPlan,samNPlan,kind)(self,lookup,fallback,makeProxy,_CH);};
+if(kind===6||(kind===7&&capNPlan>=1)){
+const special=kind===7;
+bind(function(){
 if(plan.invEpoch===cacheEpoch&&plan.inv)return plan.inv;
-const tCls=self.loadClass(implMh.owner);
-const rName=self.resolveMemberAlias(implMh.owner,implMh.name);
-const found=self._lookupMethodHierarchy(tCls,rName,implMh.descriptor,false)
-||(rName!==implMh.name?self._lookupMethodHierarchy(tCls,implMh.name,implMh.descriptor,false):null);
+const tCls=special?self._resolveClassNoInit(implMh.owner):self.loadClass(implMh.owner);
+const found=lookupDirectHandle(self,tCls,implMh);
 if(!found)return null;
-const inv=makeStaticInvoker(found,implN,implDescStr);
-if(tCls.initState===2){
+const inv=special?makeInstanceInvoker(found,implN,implDescStr):makeStaticInvoker(found,implN,implDescStr);
+if(special||tCls.initState===2){
 plan.inv=inv;
 plan.invEpoch=cacheEpoch;}
-return inv;};
-bindFixedFast(getStaticInv,false);
-}else if(kind===7&&implN<=6&&capNPlan>=1){
-const getSpecialInv=function(){
-if(plan.invEpoch===cacheEpoch&&plan.inv)return plan.inv;
-const tCls=self.loadClass(implMh.owner);
-const rName=self.resolveMemberAlias(implMh.owner,implMh.name);
-const found=self._lookupMethodHierarchy(tCls,rName,implMh.descriptor,true)
-||(rName!==implMh.name?self._lookupMethodHierarchy(tCls,implMh.name,implMh.descriptor,true):null);
-if(!found)return null;
-const inv=makeInstanceInvoker(found,implN,implDescStr);
-plan.inv=inv;
-plan.invEpoch=cacheEpoch;
-return inv;};
-bindFixedFast(getSpecialInv,true);
-}else if((kind===5||kind===9)&&implN<=3){
+return inv;});
+}else if(kind===5||kind===9){
 const getVirtInv=function(recv){
 if(recv==null)return null;
 if(plan.vEpoch===cacheEpoch&&plan.vInv&&((recv.__cls===plan.vCls&&!recv.__samMethodMap&&!recv.__proxyHandler)||(typeof recv==="string"&&plan.vIsStr))){
@@ -53743,7 +53720,7 @@ if(recv.__samMethodMap||recv.__proxyHandler)return null;
 const rClsName=self._getClassName(recv);
 const rCls=self._resolveClassNoInit(rClsName);
 const found=lookupVirtualHandle(self,rCls,implMh,cls.name);
-if(!found)return null;
+if(!found||found.isAbstract||(found.owner&&!found.owner.isNative&&(found.accessFlags&ACC_STATIC)))return null;
 const inv=makeInstanceInvoker(found,implN,implDescStr);
 if(typeof recv==="string"){
 plan.vCls=_STR;
@@ -53756,15 +53733,9 @@ plan.vIsStr=false;
 plan.vInv=inv;
 plan.vEpoch=cacheEpoch;}
 return inv;};
-if(capNPlan===1){
-if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaV10(){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}finally{_CH.sd=s;}});};
-else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaV11(a0){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}finally{_CH.sd=s;}});};
-else plan.makeCap1=function(c0){return makeProxy(function lambdaV1N(...a){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}finally{_CH.sd=s;}});};
-}else if(capNPlan===0&&samNPlan>=1){
-if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaV01(a0){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}finally{_CH.sd=s;}});};
-else plan.makeCap0=function(){return makeProxy(function lambdaV0N(a0,...a){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,...a);}finally{_CH.sd=s;}});};}}}
-if(samIface!==_JL+"Runnable"&&capNPlan>=1&&capNPlan<=4&&!plan["makeCap"+capNPlan]){
-plan["makeCap"+capNPlan]=function(...caps){
+bind(getVirtInv);}}
+if(samIface!==_JL+"Runnable"&&capNPlan>=1&&capNPlan<=18&&!plan.make){
+plan.make=function(...caps){
 return makeProxy(function lambdaAdapt(){
 const callArgs=new Array(capNPlan+arguments.length);
 for(let i=0;i<capNPlan;i++)callArgs[i]=caps[i];
@@ -53781,18 +53752,10 @@ samName,
 samDesc:samType.descriptor,
 instDesc:instType.descriptor};}}
 const capN=args.length;
-if(capN===1&&plan.makeCap1){
-return plan.makeCap1(args[0]);}
-if(capN===2&&plan.makeCap2){
-return plan.makeCap2(args[0],args[1]);}
-if(capN===3&&plan.makeCap3){
-return plan.makeCap3(args[0],args[1],args[2]);}
-if(capN===4&&plan.makeCap4){
-return plan.makeCap4(args[0],args[1],args[2],args[3]);}
-if(capN===0&&plan.makeCap0){
-const proxy0=plan.makeCap0();
-site.cachedTarget=proxy0;
-return proxy0;}
+if(plan.make){
+const created=plan.make(...args);
+if(capN===0)site.cachedTarget=created;
+return created;}
 const self=this;
 const implMh=plan.implMh;
 const samParsed=plan.samParsed;
@@ -75691,7 +75654,7 @@ for(const[k,id]of keysOf(ci)){
 const m=methodOf(id);
 if((m.bits&1)===0||(m.access&(ACC_STATIC|ACC_ABSTRACT))!==ACC_ABSTRACT)continue;
 const here=_HOP.call(c.methods,k)?c.methods[k]:_HOP.call(c.methods,m.name)?c.methods[m.name]:null;
-const had=here!==null&&here.name!=="abstractMethodTrap"?{fn:here,owner:c,accessFlags:ACC_PUBLIC}:null;
+const had=here!==null&&!here.__abstractMethodTrap?{fn:here,owner:c,accessFlags:ACC_PUBLIC}:null;
 Object.defineProperty(c.methods,k,{configurable:true,enumerable:true,get(){
 let s=stub(id);
 if(had!==null){

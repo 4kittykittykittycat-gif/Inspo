@@ -23,7 +23,7 @@ function fixture(pooled) {
     }}});
     const cp=[null,{tag:10,owner:gate,name:"check",descriptor:"()V"}];
     const methods=[];
-    for(const stat of [true,false]) for(let n=0;n<=5;n++) {
+    for(const stat of [true,false]) for(let n=0;n<=19;n++) {
         // check(); return fold(args, 1, (s,v) -> 2*s + v);
         const bytes=[0xb8,0,1,4];
         for(let i=0;i<n;i++) bytes.push(5,0x68,0x15,i+(stat?0:1),0x60);
@@ -49,7 +49,7 @@ function fixture(pooled) {
         const proxy=rt._invokeDynamic(site,all.slice(0,captured));
         const args=all.slice(captured);
         const expected=all.slice(stat?0:1).reduce((s,x)=>2*s+x,1);
-        return {call:proxy.__jsCallable,site,args,expected};
+        return {call:proxy.__jsCallable,site,args,expected,captures:all.slice(0,captured)};
     }
     return {rt,pool,state,bind};
 }
@@ -63,11 +63,13 @@ for(const pooled of [false,true]) test("lambda fast calls preserve argument orde
     pool.SP[2][0]=witness;
     pool.sd=3;
     for(const kind of [6,7,5,9]) {
-        for(const cap of kind===6?[0,1,2]:kind===7?[1,2]:[0,1]) for(let n=0;n<=3;n++) {
+        for(let cap=kind===7?1:0;cap<=18;cap++) for(const n of new Set([0,1,2,3,18-cap])) {
+            if(cap+n>18)continue;
             if(!cap&&!n&&kind!==6) continue;
             const {call,site,args,expected}=bind(kind,cap,n);
             const id=[kind,cap,n].join("/");
-            seen.add(call.name);
+            assert.equal(call.name,"lambdaBound",id);
+            seen.add(id);
             for(const error of [null,thrown,null,thrown,null]) {
                 state.thrown=error;
                 if(error) assert.throws(()=>call(...args),e=>e===error,id);
@@ -80,6 +82,60 @@ for(const pooled of [false,true]) test("lambda fast calls preserve argument orde
             }
         }
     }
-    assert.deepEqual([...seen].sort(),["F00","F01","F02","F0N","F10","F11","F12","F1N","F2N",
-        "V01","V0N","V10","V11","V1N"].map(s=>"lambda"+s));
+    assert.equal(seen.size,333);
+});
+
+test("calls above the positional limit fall back and missing receivers preserve the Java exception",()=>{
+    const {rt,bind}=fixture(false);
+    for(const kind of [6,7,5,9]) {
+        const {call,site,args,expected}=bind(kind,9,10);
+        assert.equal(call(...args),expected);
+        assert.equal(call.name,"lambdaAdapt");
+        if(kind===6)continue;
+        const bound=bind(kind,3,1);
+        const proxy=rt._invokeDynamic(bound.site,[null,...bound.captures.slice(1)]);
+        assert.throws(()=>proxy.__jsCallable(...bound.args),e=>e.__cls==="java/lang/NullPointerException");
+    }
+});
+
+for (const pooled of [false,true]) test("compiled capture sites reuse the plan and invalidate aliases ("+
+        (pooled?"pooled":"scalar")+")",()=>{
+    const {rt}=fixture(pooled);
+    const sample="sample/Bind";
+    const cp=[null],methods=[],bootstrapMethods=[];
+    for(const n of [1,2,3,4,5,6,8,17,18,19]) {
+        const params="I".repeat(n);
+        const descriptor="("+params+")L"+sam+";";
+        const type={descriptor:"()I"};
+        const impl={referenceKind:6,owner,name:"overloaded",descriptor:"("+params+")I"};
+        rt.registerMemberAlias(owner,impl.name,"staticCall",impl.descriptor);
+        const bootstrap={methodRef:{name:"metafactory",owner:"java/lang/invoke/LambdaMetafactory"},args:[type,impl,type]};
+        const bootstrapMethodAttrIndex=bootstrapMethods.push(bootstrap)-1;
+        const idx=cp.push({tag:18,name:"call",descriptor,bootstrapMethodAttrIndex})-1;
+        const bytes=[];
+        for(let arg=0;arg<n;arg++)bytes.push(0x15,arg);
+        bytes.push(0xba,0,idx,0,0,0xb0);
+        methods.push({name:"build",descriptor,accessFlags:9,code:{
+            bytes:Uint8Array.from(bytes),maxLocals:n,maxStack:n,exceptionTable:[]}});
+    }
+    rt.defineClass({name:sample,superName:"java/lang/Object",interfaces:[],fields:[],accessFlags:1,cp,methods,bootstrapMethods});
+    rt.loadClass(sample);
+    let plans=0;
+    const original=rt._invokeDynamic;
+    rt._invokeDynamic=function(...args){plans++;return original.apply(this,args);};
+    for(const {descriptor,code} of methods) {
+        const n=code.maxLocals,proxies=[];
+        const start=plans;
+        for(let i=0;i<4;i++) {
+            const args=Array.from({length:n},(_,k)=>k+i+1);
+            const lambda=rt.invokeStatic(sample,"build",descriptor,args);
+            proxies.push([lambda,args.reduce((sum,v)=>sum*2+v,1)]);
+        }
+        for(const [lambda,expected] of proxies) assert.equal(lambda.__jsCallable(),expected);
+        assert.equal(plans-start,n>18?4:1,descriptor);
+        rt.registerMemberAlias(owner,"overloaded","missing","("+"I".repeat(n)+")I");
+        assert.throws(()=>proxies[0][0].__jsCallable(),e=>e.__cls==="java/lang/NoSuchMethodError");
+        rt.registerMemberAlias(owner,"overloaded","staticCall","("+"I".repeat(n)+")I");
+        assert.equal(proxies[0][0].__jsCallable(),proxies[0][1]);
+    }
 });

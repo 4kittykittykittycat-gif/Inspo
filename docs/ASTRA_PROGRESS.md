@@ -1957,6 +1957,14 @@ The translator now handles guarded stage interfaces, unsigned arithmetic and vec
 
 Run `python3 scripts/shaderpack/selfcheck.py`, `node --test scripts/mod_engine/shader_pacing.test.mjs` and `cargo test --locked` in the translator crate for the focused checks.
 
+## December 16 — Captured callbacks and release stack traces
+
+The grouping of arguments now selects a cached factory and a positional invoker for up to 18 values including the receiver. Only fixed parameter names and counts go into generated code. Adaptations, missing links and wider signatures use the general call path. The tests exercise 333 signatures on both stack layouts, throwable identity, null receivers, alias invalidation and wider callbacks. The release minifier took the translator from 3,230,434 to 3,227,584 bytes, or 870,402 to 870,302 bytes at gzip level 6.
+
+The first release check lost 17 background-thread results. Minification had changed the interpreter name used to reconstruct the Java stack. The interpreter now sets its public frame name and abstract method traps carry a marker. Both structured and text stacks passed. JDK 25 matched 4,684 of 4,684 results in direct and fiber mode on source with the engine ZIP and again with release-minified scripts and WCP2. The source run and compressed run used different class packs, so these are parity measurements only.
+
+In a four-pair trial, several direct callbacks with three or more captures fell from 0.78–2.18 µs to 0.02–0.04 µs each. Smaller calls were mixed. The broader benchmark varied under concurrent builds. No overall load-time or frame-rate multiplier follows from these measurements.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
