@@ -32,6 +32,7 @@ import org.teavm.jso.dom.html.HTMLCanvasElement;
 
 public class WebMain {
 	private static final long DEFERRED_BUDGET_MS = 40L;
+	private static final long LOADING_DEFERRED_BUDGET_MS = 120L;
 	private static final int RING_BIOME_SEARCH_RADIUS = 8;
 
 	private static Minecraft minecraft;
@@ -622,6 +623,7 @@ public class WebMain {
 			try {
 				net.minecraft.client.web.mods.WebMods.onFrame();
 				WebUpdater.onFrame(minecraft);
+				WebModErrors.onFrame(minecraft);
 			} catch (Throwable modErr) {
 				System.out.println("[webmods] onFrame error: " + modErr);
 			}
@@ -775,14 +777,27 @@ public class WebMain {
 					+ " (collapses so far: " + Trampoline.collapseCount() + ")");
 			return;
 		}
-		long budget = minecraft != null && minecraft.level != null ? 4L : DEFERRED_BUDGET_MS;
+		long budget = minecraft != null && minecraft.level != null
+			? 4L
+			: (isLoadingScreen() ? LOADING_DEFERRED_BUDGET_MS : DEFERRED_BUDGET_MS);
 		if (Trampoline.drainDeferred(budget)) {
 			System.out.println("[26.3-web] background work drained at frame " + frames
 					+ ", " + (System.currentTimeMillis() - bootStartMs) + "ms after boot");
 		}
 	}
 
+	private static boolean isLoadingScreen() {
+		if (minecraft == null || minecraft.level != null || minecraft.gui == null) {
+			return false;
+		}
+		Object screen = minecraft.gui.screen();
+		return screen instanceof net.minecraft.client.gui.screens.GenericMessageScreen
+			|| screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen
+			|| screen instanceof net.minecraft.client.gui.screens.ProgressScreen;
+	}
+
 	private static final long WORK_SLICE_MS = 8L;
+	private static final long LOADING_WORK_SLICE_MS = 28L;
 	private static final FrameCallback WORK = WebMain::pumpBackgroundWork;
 	private static JSObject workPort;
 	private static boolean workPumpArmed;
@@ -808,7 +823,7 @@ public class WebMain {
 			return;
 		}
 		try {
-			if (Trampoline.drainDeferred(WORK_SLICE_MS)) {
+			if (Trampoline.drainDeferred(isLoadingScreen() ? LOADING_WORK_SLICE_MS : WORK_SLICE_MS)) {
 				System.out.println("[26.3-web] background work drained between frames, "
 						+ (System.currentTimeMillis() - bootStartMs) + "ms after boot");
 				return;

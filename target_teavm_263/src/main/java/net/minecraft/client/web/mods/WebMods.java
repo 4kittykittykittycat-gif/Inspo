@@ -3294,8 +3294,10 @@ public final class WebMods {
 		if (!deferredMods.isEmpty()) {
 			int loadedCount = 0;
 			int pendingCount = 0;
+			int restartCount = 0;
 			InstalledMod lastLoadedMod = null;
 			byte[] lastLoadedBytes = null;
+			InstalledMod lastRestartMod = null;
 			InstalledMod lastFailedMod = null;
 			byte[] lastFailedBytes = null;
 			for (int i = 0; i < deferredMods.size(); i++) {
@@ -3305,6 +3307,9 @@ public final class WebMods {
 					loadedCount++;
 					lastLoadedMod = mod;
 					lastLoadedBytes = jarBytes;
+				} else if ("restart".equals(mod.jvmRuntimeStatus)) {
+					restartCount++;
+					lastRestartMod = mod;
 				} else if (pendingJvmLoads.containsKey(mod.file)) {
 					pendingCount++;
 				} else if (!isModInBootedProfile(mod.file, mod.info.id)) {
@@ -3319,6 +3324,13 @@ public final class WebMods {
 				status = "Loaded " + loadedCount + " Java mods";
 				if (!suppressToggleToasts) {
 					toast("Loaded Java mods", loadedCount + " mods active");
+				}
+			} else if (restartCount == 1 && lastRestartMod != null) {
+				applyJavaModLoadStatus(lastRestartMod, null, suppressToggleToasts);
+			} else if (restartCount > 1) {
+				status = restartCount + " Java mods ready (reload when done to start them)";
+				if (!suppressToggleToasts) {
+					toast("Reload to start", restartCount + " mods will start after a reload");
 				}
 			} else if (pendingCount > 0) {
 				status = pendingCount == 1 ? "Loading Java runtime..." : ("Loading Java runtime for " + pendingCount + " mods...");
@@ -3464,7 +3476,7 @@ public final class WebMods {
 				status = "Loaded " + info.displayTitle() + " (" + extracted + ")";
 				toast("Added data/asset mod", info.name + ": " + extracted);
 			} else if (isJvmTranslatableKind(info.kind)) {
-				if (info.canExtractPack()) {
+				if (info.canExtractPack() && !shouldDeferExtractedPacks(mod)) {
 					extractModPacksInternal(mod, bytes, true);
 				}
 				if (batchDepth > 0) {
@@ -3651,7 +3663,7 @@ public final class WebMods {
 				if (persistState) disabledFiles.remove(filename);
 				byte[] bytes = WebSaves.readFile(DIR + "/" + filename);
 				if (bytes != null) {
-					if (mod.info.canExtractPack()) {
+					if (mod.info.canExtractPack() && !shouldDeferExtractedPacks(mod)) {
 						extractModPacksInternal(mod, bytes, true);
 					}
 					if (batchDepth > 0) {
@@ -5831,16 +5843,37 @@ public final class WebMods {
 						}
 					}
 				} else if (mod.canRunViaTranslator()) {
-					boolean needRp = needsResourcePackRefresh(mod);
-					boolean needDp = needsDataPackRefresh(mod);
-					if (needRp || needDp) {
-						extractModPacksInternal(mod, bytes, false);
-						if (mod.extractedResourcePack != null && needRp) {
-							resourcePacksChanged = true;
-							dataPacksRefreshed = true;
-						}
-						if (needDp) {
-							dataPacksRefreshed = true;
+					if (!shouldDeferExtractedPacks(mod)) {
+						boolean fromEngine = engineLoadsPacksOf(mod);
+						if (fromEngine) {
+							if (mod.extractedResourcePack != null) {
+								byte[] existingRp = WebSaves.readFile(RESOURCEPACKS_DIR + "/" + mod.extractedResourcePack);
+								if (existingRp != null && existingRp.length > 0 && !ModJarInspector.isPlaceholderPack(existingRp)) {
+									extractModPacksInternal(mod, bytes, false);
+									resourcePacksChanged = true;
+									dataPacksRefreshed = true;
+								}
+							}
+							if (mod.extractedDataPack != null) {
+								byte[] existingDp = WebSaves.readFile(DATAPACKS_DIR + "/" + mod.extractedDataPack);
+								if (existingDp != null && existingDp.length > 0 && !ModJarInspector.isPlaceholderPack(existingDp)) {
+									extractModPacksInternal(mod, bytes, false);
+									dataPacksRefreshed = true;
+								}
+							}
+						} else {
+							boolean needRp = needsResourcePackRefresh(mod);
+							boolean needDp = needsDataPackRefresh(mod);
+							if (needRp || needDp) {
+								extractModPacksInternal(mod, bytes, false);
+								if (mod.extractedResourcePack != null && needRp) {
+									resourcePacksChanged = true;
+									dataPacksRefreshed = true;
+								}
+								if (needDp) {
+									dataPacksRefreshed = true;
+								}
+							}
 						}
 					}
 					batchJvmMods.add(mod);
@@ -6088,6 +6121,13 @@ public final class WebMods {
 			mod.runtimeError = "";
 			runningJvmFiles.remove(mod.file);
 			System.out.println("[webmods] Java mod waits for a reload (" + mod.file + "): " + mod.jvmSummary);
+			return;
+		}
+		if ("inactive".equals(mod.jvmRuntimeStatus)) {
+			mod.jvmTranslated = false;
+			mod.jvmSummary = mod.jvmRuntimeReason.isEmpty() ? "Not used here" : mod.jvmRuntimeReason;
+			mod.runtimeError = "";
+			runningJvmFiles.remove(mod.file);
 			return;
 		}
 		if (ok) {
@@ -6657,6 +6697,14 @@ public final class WebMods {
 
 	private static String dataPackFileName(final String modFile) {
 		return ModJarInspector.dataPackFileNameFor(modFile);
+	}
+
+	/**
+	 * True when the linked mod engine is available for this Java mod and the current page did not start with it,
+	 * so its assets and data must not be extracted or live-reloaded before the player chooses to reload.
+	 */
+	private static boolean shouldDeferExtractedPacks(final @Nullable InstalledMod mod) {
+		return mod != null && isEngineMod(mod) && jsEngineAvailable() && !engineStartedWith(mod.file);
 	}
 
 	/**
@@ -8510,8 +8558,11 @@ public final class WebMods {
 		+ "    } else if (res && typeof res.error === 'string') {"
 		+ "      err = res.error.trim();"
 		+ "    }"
+		+ "    var engRec = !!(res && res.engineRecord === true);"
+		+ "    var rStatus = (res && typeof res.runtimeStatus === 'string') ? res.runtimeStatus.trim().toLowerCase() : (res && res.needsRestart ? 'restart' : '');"
+		+ "    var rReason = (res && typeof res.runtimeReason === 'string') ? res.runtimeReason.trim() : '';"
 		+ "    if (!ok && !err) { err = 'Java mod translation failed'; }"
-		+ "    reports[fn] = { ok: ok, classesLoaded: cls, entrypointsRun: ep, mixinsAttached: mx, mixinsUnsupported: mxU, summary: sum, error: err };"
+		+ "    reports[fn] = { ok: ok, engineRecord: engRec, classesLoaded: cls, entrypointsRun: ep, mixinsAttached: mx, mixinsUnsupported: mxU, summary: sum, error: err, runtimeStatus: rStatus, runtimeReason: rReason };"
 		+ "  }"
 		+ "} catch (e) {"
 		+ "  var msg = (e && e.message) ? String(e.message) : String(e);"
@@ -8558,8 +8609,11 @@ public final class WebMods {
 		+ "  } else if (res && typeof res.error === 'string') {"
 		+ "    err = res.error.trim();"
 		+ "  }"
+		+ "  var engRec = !!(res && res.engineRecord === true);"
+		+ "  var rStatus = (res && typeof res.runtimeStatus === 'string') ? res.runtimeStatus.trim().toLowerCase() : (res && res.needsRestart ? 'restart' : '');"
+		+ "  var rReason = (res && typeof res.runtimeReason === 'string') ? res.runtimeReason.trim() : '';"
 		+ "  if (!ok && !err) { err = 'Java mod translation failed'; }"
-		+ "  reports[filename] = { ok: ok, classesLoaded: cls, entrypointsRun: ep, mixinsAttached: mx, mixinsUnsupported: mxU, summary: sum, error: err };"
+		+ "  reports[filename] = { ok: ok, engineRecord: engRec, classesLoaded: cls, entrypointsRun: ep, mixinsAttached: mx, mixinsUnsupported: mxU, summary: sum, error: err, runtimeStatus: rStatus, runtimeReason: rReason };"
 		+ "  return ok;"
 		+ "} catch (e) {"
 		+ "  var msg = (e && e.message) ? String(e.message) : String(e);"
@@ -9921,7 +9975,7 @@ public final class WebMods {
 		+ "        var readyDetail = res.cached ? (displayTitle + ' (cached build ready)') : (displayTitle + ' is ready to load');"
 		+ "        state.statusText = 'Mod ready! ' + readyDetail;"
 		+ "        bump();"
-		+ "        showReadyState('Mod ready!', readyDetail, true, null);"
+		+ "        showReadyState('Mod ready!', readyDetail, false, null);"
 		+ "      } else if (st === 'queued' || st === 'building' || st === 'debouncing' || st === 'scanning' || st === 'baking' || st === 'linking' || st === 'splitting') {"
 		+ "        state.building = true; state.readyForReload = false; state.fileStates[filename] = 'building';"
 		+ "        var extra = (Array.isArray(res.fetchedDeps) && res.fetchedDeps.length) ? (' (+ ' + res.fetchedDeps.join(', ') + ')') : '';"

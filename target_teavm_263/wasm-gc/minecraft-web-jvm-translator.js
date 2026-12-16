@@ -76569,7 +76569,15 @@ const targets=new Set(),dropped=[],busy=[],early=new Set(),times=Object.create(n
 const modOf=new Map();
 const mc=o.mixinCache&&typeof o.mixinCache==="object"?o.mixinCache:null;
 const cachedMap=new Map(),extrasMap=new Map();
-let owned=[],ready=false,applied=0,launcher=null,liveReady=false,configErrors=0,inArm=false,lastCacheRec=undefined,saveTimer=null;
+let owned=[],ready=false,applied=0,launcher=null,liveReady=false,configErrors=0,inArm=false,lastCacheRec=undefined,saveTimer=null,cacheDirty=false;
+const MIXIN_ANNO_BYTES=(function(){const s="org/spongepowered/asm/mixin/Mixin",a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;})();
+function bytesHasAscii(buf,pat){
+if(!buf||buf.length<pat.length)return false;
+const first=pat[0],n=pat.length,end=buf.length-n;
+for(let at=buf.indexOf(first,10);at>=0&&at<=end;at=buf.indexOf(first,at+1)){
+let k=1;while(k<n&&buf[at+k]===pat[k])k++;
+if(k===n)return true;}
+return false;}
 const clock=function(){return typeof performance!=="undefined"?performance.now():Date.now();};
 const java=function(name,desc,args){return rt.invokeStatic(WM,name,desc,args);};
 const signed=function(b){
@@ -76646,6 +76654,9 @@ if(!extrasMap.has(name))extrasMap.set(name,new Uint8Array(v.buffer,v.byteOffset,
 }catch(_e){}}
 function flushCache(){
 if(!mc||typeof mc.save!=="function"||early.size!==0||configErrors!==0)return;
+if(!cacheDirty)return;
+cacheDirty=false;
+collectExtras();
 try{
 const transformed=[];
 for(const[k,v]of cachedMap){
@@ -76658,9 +76669,10 @@ dropped:dropped.slice(),launcher:launcher?Array.from(launcher):null,transformed,
 }catch(_e){}}
 function scheduleSaveCache(now){
 if(!mc||typeof mc.save!=="function"||early.size!==0||configErrors!==0)return;
+cacheDirty=true;
 if(now){if(saveTimer!==null){clearTimeout(saveTimer);saveTimer=null;}flushCache();return;}
 if(saveTimer!==null)return;
-saveTimer=setTimeout(function(){saveTimer=null;flushCache();},1200);}
+saveTimer=setTimeout(function(){saveTimer=null;flushCache();},5000);}
 function ensureLiveMixin(){
 if(liveReady)return;
 liveReady=true;
@@ -76750,6 +76762,7 @@ return false;}
 /** The class file after all mixins, or the same one. */
 function transform(n,raw){
 if(!ready||!wants(n))return raw;
+if(!targets.has(n)&&!bytesHasAscii(raw,MIXIN_ANNO_BYTES))return raw;
 if(busy.length!==0){
 // Asked for by code of a mod that runs while another class is being changed; Mixin cannot do two at once.
 if(targets.has(n)){early.add(n);o.say("Class "+n+" was used too early for its mixins (while changing "+busy[busy.length-1]+")");}
@@ -76777,7 +76790,7 @@ if(n===SERVER_MAIN)launcher=getEdits();
 if(mc){
 const ed=java("edits","()[Ljava/lang/String;",_EA),bs=java("base","()[B",_EA),rs=java("restored","()[Ljava/lang/String;",_EA);
 cachedMap.set(n,{bytes:outU8.slice(),edits:ed?Array.from(ed):null,base:bs?new Uint8Array(bs.buffer,bs.byteOffset,bs.byteLength).slice():null,restored:rs?Array.from(rs):null});
-if(!inArm){collectExtras();scheduleSaveCache(false);}}
+if(!inArm)scheduleSaveCache(false);}
 applied++;
 return outU8;
 }catch(x){
@@ -76993,6 +77006,8 @@ const ENGINE_LOADER="0.20.0";
 // mod by its metadata, including nested jars and declared aliases.
 const ENGINE_PROVIDED={minecraft:1,java:1,fabricloader:1,"fabric-loader":1,mixinextras:1,"com_github_llamalad7_mixinextras":1};
 const ENGINE_GAME_VERSION="26.3";
+const ENGINE_COMPAT_VERSIONS=["26.3","26.2","26.1.2","26.1.1","26.1"];
+const ENGINE_FABRIC_API_RE=/^fabric(?:-api(?:-base)?|-[a-z0-9-]+-v\d+)?$/;
 const ENGINE_RESTART="Reload to start this mod";
 const ENGINE_READ=new WeakMap();
 /** Whether a version meets what a mod asks for, in Fabric's notation: alternatives in a list, conditions in one string. */
@@ -77033,6 +77048,12 @@ const terms=String(list[i]).trim().split(/\s+/).filter(Boolean);
 let all=true;
 for(let k=0;k<terms.length&&all;k++){try{all=one(terms[k]);}catch(_e){all=true;}}
 if(all)return true;}
+return false;}
+/** Backported unobfuscated 26.x mods run on 26.3; Fabric API itself must match 26.3 strictly so bundled 26.3 wins. */
+function engineMinecraftFits(wanted,modId){
+if(engineVersionFits(ENGINE_GAME_VERSION,wanted))return true;
+if(typeof modId==="string"&&ENGINE_FABRIC_API_RE.test(modId))return false;
+for(let i=1;i<ENGINE_COMPAT_VERSIONS.length;i++)if(engineVersionFits(ENGINE_COMPAT_VERSIONS[i],wanted))return true;
 return false;}
 // The oldest loader a mod accepts decides how its mixins behave: loader version, Mixin's number for it.
 const ENGINE_MIXIN_LEVELS=[["0.20.0",17005],["0.19.4",17004],["0.19.0",17001],["0.18.4",17000],["0.17.3",16005],["0.16.0",14000],["0.12.0",10000]];
@@ -77112,7 +77133,12 @@ if(_IA(m.json.provides))for(const p of m.json.provides)elsewhere.add(String(p));
 continue;}
 all.push(m);
 const b=best.get(m.id);
-if(b===undefined||b!==m&&compareModSemver(m.version,b.version)>0)best.set(m.id,m);
+if(b===undefined){best.set(m.id,m);}else if(b!==m){
+const md=m.json.depends&&typeof m.json.depends==="object"?m.json.depends:{};
+const bd=b.json.depends&&typeof b.json.depends==="object"?b.json.depends:{};
+const mf=engineVersionFits(ENGINE_GAME_VERSION,md.minecraft),bf=engineVersionFits(ENGINE_GAME_VERSION,bd.minecraft);
+if(mf!==bf){if(mf)best.set(m.id,m);}
+else if(compareModSemver(m.version,b.version)>0)best.set(m.id,m);}
 if(!out.has(m))queue.push(...nestedOf(m));}
 const next=new Set();
 for(let i=0;i<all.length;i++)if(best.get(all[i].id)!==all[i])next.add(all[i]);
@@ -77595,7 +77621,7 @@ function able(best){
 const label=function(id){const m=aside.get(id);return m&&m.json.name?String(m.json.name):id;};
 let list=best.filter(function(m){
 const d=m.json.depends&&typeof m.json.depends==="object"?m.json.depends:{};
-if(engineVersionFits(ENGINE_GAME_VERSION,d.minecraft))return true;
+if(engineMinecraftFits(d.minecraft,m.id))return true;
 m.aside="Made for Minecraft "+(_IA(d.minecraft)?d.minecraft.join(" or "):String(d.minecraft))+"; this is "+ENGINE_GAME_VERSION;
 aside.set(m.id,m);
 return false;});
@@ -77623,6 +77649,11 @@ runtimeStatus:"error",runtimeReason:"Made for "+what+"; install the Fabric versi
 if(!m)return{ok:false,engineRecord:true,id:file.replace(/\.jar$/i,""),name:file,version:"unknown",filename:file,classesLoaded:0,methodsCompiled:0,entrypointsRun:[],mixinsAttached:0,mixinsUnsupported:0,unsupportedTargets:[],errors:["Not a Fabric mod"],
 runtimeStatus:"error",runtimeReason:"Not a Fabric mod",summary:file+" is not a Fabric mod"};
 if(typeof m.aside==="string"){
+if(byId.has(m.id)){
+const win=byId.get(m.id);
+return{ok:true,engineRecord:true,id:m.id,name:m.json.name?String(m.json.name):m.id,version:m.version,filename:file,loader:String(m.json._loader||"fabric"),side,environment:String(m.json.environment||"*"),
+classesLoaded:0,methodsCompiled:0,entrypointsRun:[],mixinsAttached:0,mixinsUnsupported:0,unsupportedTargets:[],mixinReport:null,modClasses:[],errors:[],
+skippedDuplicate:true,supersededBy:win.version,runtimeStatus:"active",runtimeReason:""};}
 // Set aside: no failure, and nothing of it runs.
 const r={ok:true,engineRecord:true,id:m.id,name:m.json.name?String(m.json.name):m.id,version:m.version,filename:file,loader:String(m.json._loader||"fabric"),side,environment:String(m.json.environment||"*"),
 classesLoaded:0,methodsCompiled:0,entrypointsRun:[],mixinsAttached:0,mixinsUnsupported:0,unsupportedTargets:[],mixinReport:null,modClasses:[],errors:[],setAside:true,
@@ -78212,6 +78243,10 @@ async function enginePartBytes(url,size){
 const r=await fetch(url);
 if(!r.ok)throw new Error(String(url).slice(0,120)+": HTTP "+r.status);
 return engineBytes(r,size);}
+/** One of the site's files, as bytes or as the value of its JSON text. */
+async function enginePart(url,json,size){
+const u=await enginePartBytes(url,size);
+return json?JSON.parse(new TextDecoder("utf-8").decode(u)):u;}
 async function engineRawBytes(raw,size){
 const u=raw instanceof Uint8Array?raw:new Uint8Array(raw);
 const out=u.length>2&&u[0]===0x1F&&u[1]===0x8B?await engineGunzip(u):u;
@@ -78346,11 +78381,14 @@ const hasFabric=typeof parts.fabric==="string"||!!(raw&&raw.fabric);
 if(!worker){
 for(const j of jars)site.asked[j.filename]=true;
 if(jars.length===0)return null;
+const asks=createEngineLoader(null).lacksFabric(jars,{side:"client"})||createEngineLoader(null).lacksFabric(jars,{side:"server"});
+const willAddFabric=asks!==""&&hasFabric;
+if(!willAddFabric){
 const plan=createEngineLoader(null).plan(jars,{side});
 const active=function(r){return r.status==="active";};
 if(!plan.some(active)&&!createEngineLoader(null).plan(jars,{side:"server"}).some(active)){
 for(const r of plan)reportModPlan(side,r);
-return null;}
+return null;}}
 const n=engineTries();
 if(n>=ENGINE_MAX_TRIES){
 engineTries(0);
@@ -78359,8 +78397,7 @@ site.detail="The mods did not start "+n+" times in a row, so the game started wi
 reportModIssue(side,null,"Repeated startup failure",site.detail);
 return null;}
 engineTries(n+1);
-const asks=createEngineLoader(null).lacksFabric(jars,{side:"client"})||createEngineLoader(null).lacksFabric(jars,{side:"server"});
-site.fabric=asks!==""&&hasFabric;
+site.fabric=willAddFabric;
 if(asks!=="")say(site.fabric?"adding Fabric API: "+asks:"Fabric API is missing and this site has none to add: "+asks);
 }else site.fabric=o.fabric===true&&hasFabric;
 const baseJars=jars.slice();
@@ -78369,12 +78406,14 @@ const pClasses=raw&&raw.classes?engineRawBytes(raw.classes,sizes.classes):engine
 const pMixins=raw&&raw.mixins?engineRawBytes(raw.mixins,sizes.mixins):enginePartBytes(parts.mixins,sizes.mixins);
 const pConfigs=worker&&raw&&_IA(raw.configs)?Promise.resolve(raw.configs):storedConfigs();
 const pFabric=site.fabric?(raw&&raw.fabric?engineRawBytes(raw.fabric):enginePartBytes(parts.fabric)):Promise.resolve(null);
-return Promise.all([pTable,pClasses,pMixins,pConfigs,pFabric]).then(async function(v){
+// Hash compressed engine packs concurrently with gunzip (~3.5x smaller SHA-256 input).
+const pEarlyDigests=raw&&raw.digests?Promise.resolve(raw.digests):(raw&&raw.table&&raw.classes&&raw.mixins?Promise.all([sha256Hex(toUint8Array(raw.table)),sha256Hex(toUint8Array(raw.classes)),sha256Hex(toUint8Array(raw.mixins))]).catch(function(){return null;}):Promise.resolve(null));
+return Promise.all([pTable,pClasses,pMixins,pConfigs,pFabric,pEarlyDigests]).then(async function(v){
 const tableObj=JSON.parse(new TextDecoder("utf-8").decode(v[0]));
 g.__minecraftMcClassPack=v[1];
 g.__minecraftMixinPack=v[2];
 if(v[4]!==null)jars.push({filename:"fabric-api.jar",bytes:v[4],bundled:true});
-const mx=await prepareMixinCache(g,side,v[0],v[1],v[2],jars,raw&&raw.digests||null);
+const mx=await prepareMixinCache(g,side,v[0],v[1],v[2],jars,v[5]||null);
 if(!worker&&raw){
 g.__minecraftWorkerEngineData={translator:raw.translator,bridge:raw.bridge,table:raw.table,classes:raw.classes,mixins:raw.mixins,fabric:site.fabric?raw.fabric:null,jars:baseJars,configs:v[3],digests:mx.digests};}
 else if(worker&&g.__minecraftWorkerEngineData){g.__minecraftWorkerEngineData=null;}
@@ -78403,7 +78442,7 @@ return real.call(T,src,opts).then(function(tv){
 m.attach(tv.instance.exports);
 const put=m.configs(p.configs),records=m.load(),L=m.runtime._modLoader;
 for(const r of records)if(r&&!r.skippedDuplicate)reportModPlan(side,r);
-if(L&&L.aside)for(const mod of L.aside.values())if(mod.parent)reportModIssue(side,mod,"Checking requirements",mod.aside);
+if(L&&L.aside)for(const mod of L.aside.values())if(mod.parent&&!L.byId.has(mod.id))reportModIssue(side,mod,"Checking requirements",mod.aside);
 for(const j of p.jars)if(j.bundled!==true)site.files[j.filename]=true;
 // The files whose mod runs here, and whether a mod is among them that hands every mod's assets and data to the game
 // (the resource loader of Fabric API) or brings the shared tags: the game then has the real files, as on an install

@@ -57,6 +57,11 @@ def check(page, site, screenshot):
     card = page.locator("#tc-mod-error")
     assert card.count() == 0, "Starting without mods displayed a failure"
     page.evaluate("() => EaglerJvmTranslator.engineBegin({parts:{}})")
+    assert card.count() == 0, "Normal launch queued errors must not show HTML overlay over loading splash"
+    queued = page.evaluate("() => ({pending: MinecraftWeb.modFailures.hasPending(), items: MinecraftWeb.modFailures.items()})")
+    assert queued["pending"] and len(queued["items"]) == 1, queued
+    assert queued["items"][0]["mod"] == "Example Library 2.4" and "missing_dependency" in queued["items"][0]["detail"]
+    page.evaluate("() => MinecraftWeb.modFailures.showFallbackHtml()")
     assert card.is_visible(), (errors, page.locator("body").inner_text())
     assert "Example Library 2.4" in card.inner_text() and "missing_dependency" in card.inner_text()
     assert "disabled.jar" not in card.inner_text()
@@ -68,8 +73,11 @@ def check(page, site, screenshot):
         const issue = {mod:"Example Tools", version:"1.0", side:"server", stage:"Entrypoint main",
                        detail:"java.lang.IllegalStateException: Failed to read configuration"};
         for (let i=0; i<500; i++) MinecraftWeb.modFailure(issue);
+        MinecraftWeb.modFailure({mod:"Example Tools", version:"1.0", side:"client", stage:"Entrypoint main",
+                                 detail:"java.lang.IllegalStateException: Failed to read configuration"});
     }""")
     assert card.locator(".tc-mod-list > div").count() == 2
+    assert "Client & Server" in card.inner_text()
     assert not page.evaluate("copied.length")
     if screenshot:
         card.screenshot(path=screenshot, animations="disabled")
@@ -82,7 +90,7 @@ def check(page, site, screenshot):
     button.click()
     report, = page.evaluate("copied")
     assert report.startswith("Webcraft 1.2.3") and report.count("Example Tools") == 1
-    assert "Server" in report and "Client" in report and "missing_dependency" in report
+    assert "Client & Server" in report and "Client" in report and "missing_dependency" in report
     assert not any(s in report for s in ("somebody", "no.test", "privatevalue"))
     page.set_viewport_size({"width": 320, "height": 480})
     page.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(Error('denied')); }")
@@ -95,7 +103,7 @@ def check(page, site, screenshot):
     assert not card.is_visible()
     page.evaluate("() => EaglerJvmTranslator.engineBegin({parts:{}})")
     assert not card.is_visible(), "Dismissed failure immediately reopened"
-    page.evaluate("() => { for (let i=0;i<200;i++) MinecraftWeb.modFailure({mod:'A',detail:String(i)}); }")
+    page.evaluate("() => { for (let i=0;i<200;i++) MinecraftWeb.modFailure({mod:'A',detail:String(i)}); MinecraftWeb.modFailures.showFallbackHtml(); }")
     assert card.locator(".tc-mod-list > div").count() == 12
     assert "first 12" in card.inner_text()
     card.get_by_role("button", name="Dismiss mod errors").click()

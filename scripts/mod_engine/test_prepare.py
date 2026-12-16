@@ -29,7 +29,7 @@ class PreparedModule(unittest.TestCase):
     def optimizer(self, *cmd):
         self.assertEqual(cmd[3], self.source)
         self.assertIn("--no-traps-never-happen", cmd)
-        self.assertIn("--size", cmd)
+        self.assertNotIn("--size", cmd)
         cmd[4].write_bytes(b"\0asmshort")
         cmd[4].with_suffix(".wasm.funcmap").write_bytes(b"0:method")
 

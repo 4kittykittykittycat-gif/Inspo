@@ -318,6 +318,9 @@
 		}
 		var bootEl = document.getElementById("boot");
 		if (bootEl) { bootEl.classList.add("failed"); }
+		if (T.modFailures && T.modFailures.count() > 0) {
+			T.modFailures.showFallbackHtml();
+		}
 	};
 
 	var recoveryNotice = null;
@@ -490,8 +493,10 @@
 
 	// Only structured mod diagnostics enter the report. Copying is explicit.
 	// The invite is a plain external link without the report or a referrer.
-	T.modFailure = (function () {
-		var panel, list, status, manual, count, revision = 0, seen = new Map(), rows = [];
+	// During normal launches errors queue for the native in-game popup once the
+	// title screen is ready; the HTML fallback only opens if boot itself fails.
+	(function () {
+		var panel, list, status, manual, count, revision = 0, seen = new Map(), items = [], pending = false, overflowed = false;
 		function clean(value, limit) {
 			return (typeof value === "string" ? value : "").slice(0, 2048)
 				.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, " ")
@@ -503,12 +508,21 @@
 				.replace(/[a-z0-9+_-]{64,}={0,2}/gi, "[private]")
 				.replace(/\s+/g, " ").trim().slice(0, limit);
 		}
+		function buildReport() {
+			var version = document.querySelector('meta[name="webcraft-version"]');
+			var lines = [];
+			for (var i = 0; i < items.length; i++) {
+				var it = items[i];
+				lines.push(it.mod + " (" + it.side + ")\n" + it.stage + "\n" + it.detail);
+			}
+			return "Webcraft " + clean(window.__webcraftVersion || (version && version.content), 48) +
+				"\n" + lines.join("\n\n");
+		}
 		function copy() {
-			var at = revision, version = document.querySelector('meta[name="webcraft-version"]');
-			var report = "Webcraft " + clean(window.__webcraftVersion || (version && version.content), 48) +
-				"\n" + rows.join("\n\n");
+			var at = revision;
+			var report = buildReport();
 			function fallback() {
-				if (at !== revision || panel.hidden) return;
+				if (at !== revision || !panel || panel.hidden) return;
 				manual.value = report;
 				manual.hidden = false;
 				manual.focus();
@@ -517,25 +531,30 @@
 			}
 			try {
 				navigator.clipboard.writeText(report).then(function () {
-					if (at === revision) status.textContent = "Report copied. Review it before sharing.";
+					if (at === revision && status) status.textContent = "Report copied. Review it before sharing.";
 				}, fallback);
 			} catch (e) { fallback(); }
 		}
-		function dismiss() {
+		function clearAll() {
 			revision++;
-			panel.hidden = true;
-			list.textContent = "";
-			manual.value = "";
-			rows.length = 0;
+			items.length = 0;
+			pending = false;
+			overflowed = false;
+			if (panel) {
+				panel.hidden = true;
+				list.textContent = "";
+				manual.value = "";
+				manual.hidden = true;
+			}
 		}
-		function build() {
+		function buildPanel() {
 			count = el("strong", { id: "tc-mod-title" });
 			list = el("div", { class: "tc-mod-list", "aria-live": "polite", tabindex: "0" });
 			status = el("div", { class: "tc-mod-status", role: "status" });
 			manual = el("textarea", { readonly: "", "aria-label": "Mod error report", rows: "4" });
 			panel = el("section", { id: "tc-mod-error", class: "tc-toast", "aria-labelledby": count.id }, [
 				el("div", { class: "tc-mod-heading" }, [count, el("button", {
-					type: "button", text: "\u00d7", "aria-label": "Dismiss mod errors", onclick: dismiss
+					type: "button", text: "\u00d7", "aria-label": "Dismiss mod errors", onclick: clearAll
 				})]),
 				list, status, manual,
 				el("div", { class: "tc-toast-actions" }, [
@@ -546,41 +565,86 @@
 			]);
 			["keydown", "keyup", "pointerdown", "mousedown", "mouseup", "click", "wheel"].forEach(function (name) {
 				panel.addEventListener(name, function (e) {
-					if (name === "keydown" && e.key === "Escape") dismiss();
+					if (name === "keydown" && e.key === "Escape") clearAll();
 					e.stopPropagation();
 				});
 			});
 			document.body.appendChild(panel);
 		}
-		return function (issue) {
+		function syncFallbackPanel() {
+			if (!panel || panel.hidden) return;
+			list.textContent = "";
+			manual.hidden = true;
+			count.textContent = items.length === 1 ? "Mod error" : items.length + " mod errors";
+			status.textContent = overflowed
+				? "Showing the first 12 errors. See the log for more."
+				: "Need help? Copy the report and share it in Discord.";
+			for (var i = 0; i < items.length; i++) {
+				var it = items[i];
+				list.appendChild(el("div", {}, [
+					el("strong", { text: it.mod }), el("span", { text: it.side }),
+					el("div", { text: it.stage }), el("div", { text: it.detail })
+				]));
+			}
+		}
+		function showFallbackHtml() {
+			if (!items.length) return;
+			ready(function () {
+				if (!panel) buildPanel();
+				panel.hidden = false;
+				syncFallbackPanel();
+			});
+		}
+		T.modFailure = function (issue) {
 			if (!issue || typeof issue.detail !== "string" || !issue.detail) return;
 			var mod = clean(issue.mod, 100) || "Mod loader";
 			if (issue.version && issue.version !== "unknown") mod += " " + clean(issue.version, 48);
 			var phase = clean(issue.stage, 170) || "Loading";
 			var detail = clean(issue.detail, 700) || "Unknown error";
 			var side = issue.side === "server" ? "Server" : "Client";
-			var line = mod + " (" + side + ")\n" + phase + "\n" + detail;
+			var baseKey = mod + "\n" + phase + "\n" + detail;
+			var sideKey = baseKey + "\n" + side;
 			var now = Date.now();
-			if (rows.indexOf(line) !== -1 || (seen.has(line) && now - seen.get(line) < 30000)) return;
-			if (seen.size >= 32) seen.delete(seen.keys().next().value);
-			seen.set(line, now);
-			if (rows.length >= 12) {
-				if (status) status.textContent = "Showing the first 12 errors. See the log for more.";
+			if (seen.has(sideKey) && now - seen.get(sideKey) < 30000) return;
+			if (seen.size >= 64) seen.delete(seen.keys().next().value);
+			seen.set(sideKey, now);
+			for (var i = 0; i < items.length; i++) {
+				if (items[i].key === baseKey) {
+					if (items[i].side !== side && items[i].side !== "Client & Server") {
+						items[i].side = "Client & Server";
+						revision++;
+						if (panel && !panel.hidden) syncFallbackPanel();
+					}
+					return;
+				}
+			}
+			if (items.length >= 12) {
+				overflowed = true;
+				if (panel && !panel.hidden && status) status.textContent = "Showing the first 12 errors. See the log for more.";
 				return;
 			}
-			rows.push(line);
+			items.push({ key: baseKey, mod: mod, side: side, stage: phase, detail: detail });
+			pending = true;
 			revision++;
-			ready(function () {
-				if (!panel) build();
-				panel.hidden = false;
-				manual.hidden = true;
-				count.textContent = rows.length === 1 ? "Mod error" : rows.length + " mod errors";
-				status.textContent = "Need help? Copy the report and share it in Discord.";
-				list.appendChild(el("div", {}, [
-					el("strong", { text: mod }), el("span", { text: side }),
-					el("div", { text: phase }), el("div", { text: detail })
-				]));
-			});
+			if (panel && !panel.hidden) syncFallbackPanel();
+		};
+		T.modFailures = {
+			hasPending: function () { return pending && items.length > 0; },
+			markShown: function () { pending = false; },
+			count: function () { return items.length; },
+			overflowed: function () { return overflowed; },
+			revision: function () { return revision; },
+			items: function () {
+				var out = [];
+				for (var i = 0; i < items.length; i++) {
+					var it = items[i];
+					out.push({ mod: it.mod, side: it.side, stage: it.stage, detail: it.detail });
+				}
+				return out;
+			},
+			report: buildReport,
+			clear: clearAll,
+			showFallbackHtml: showFallbackHtml
 		};
 	})();
 

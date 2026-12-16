@@ -3593,6 +3593,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			runtime = "";
 			var splitWasm = /[?&]splitwasm(?:[=&]|$)/.test(location.search || "");
 			var engineMods = null, startingMods = engineWanted && !engineOff;
+			var engineWasmPrefetch = null, engineWasmBytes = null;
 			async function engineData(name) {
 				var id = "p-engine-" + name;
 				var el = document.getElementById(id);
@@ -3605,6 +3606,20 @@ window.__minecraftBootMain = async function (__ctx) {
 					return window.__minecraftDecodePayloadInWorker(s, enc, loader, "");
 				}
 				return window.__minecraftPayloadDecodeAsync(s, enc, loader);
+			}
+			function startEngineWasmCompile() {
+				return engineData("wasm").then(function (rawWasmGz) {
+					var gz = new Blob([rawWasmGz]);
+					var stream = gz.stream().pipeThrough(new DecompressionStream("gzip"));
+					var response = new Response(stream, { headers: { "Content-Type": "application/wasm" } });
+					if (splitWasm || typeof WebAssembly.compileStreaming !== "function") {
+						return response.arrayBuffer().then(function (buf) {
+							engineWasmBytes = new Uint8Array(buf);
+							return WebAssembly.compile(engineWasmBytes, { builtins: ["js-string"] });
+						});
+					}
+					return WebAssembly.compileStreaming(response, { builtins: ["js-string"] });
+				});
 			}
 			if (engineWanted) {
 				if (!await window.__minecraftEnsureJvmMods() || typeof window.EaglerJvmTranslator.engineBegin !== "function") {
@@ -3622,14 +3637,23 @@ window.__minecraftBootMain = async function (__ctx) {
 					parts.classes = "embedded:engine-classes.wcp.gz";
 					parts.mixins = "embedded:mixin-classes.wcp.gz";
 					if (engineMetaObj.fabric) { parts.fabric = "embedded:fabric-api.jar"; }
+					// Decode all engine parts and start streaming WasmGC compilation in parallel with engineBegin.
+					engineWasmPrefetch = startEngineWasmCompile();
+					var decodedParts = await Promise.all([
+						engineData("table"),
+						engineData("classes"),
+						engineData("mixins"),
+						engineMetaObj.fabric ? engineData("fabric") : Promise.resolve(null)
+					]);
 					rawEngine = {
 						translator: jvmModSources.translator,
 						bridge: jvmModSources.bridge,
-						table: await engineData("table"),
-						classes: await engineData("classes"),
-						mixins: await engineData("mixins"),
-						fabric: engineMetaObj.fabric ? await engineData("fabric") : null
+						table: decodedParts[0],
+						classes: decodedParts[1],
+						mixins: decodedParts[2],
+						fabric: decodedParts[3]
 					};
+					decodedParts = null;
 				}
 				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, raw: rawEngine, off: engineOff });
 				rawEngine = null;
@@ -3637,17 +3661,14 @@ window.__minecraftBootMain = async function (__ctx) {
 			startingMods = !!engineMods;
 			if (engineMods) {
 				window.__minecraftEngineChosen = true;
-				var gz = new Blob([await engineData("wasm")]);
-				var stream = gz.stream().pipeThrough(new DecompressionStream("gzip"));
-				var response = new Response(stream, { headers: { "Content-Type": "application/wasm" } });
-				if (splitWasm || typeof WebAssembly.compileStreaming !== "function") {
-					wasm = new Uint8Array(await response.arrayBuffer());
+				compilePromise = engineWasmPrefetch || startEngineWasmCompile();
+				engineWasmPrefetch = null;
+			} else {
+				if (engineWasmPrefetch) { engineWasmPrefetch.catch(function () {}); engineWasmPrefetch = null; }
+				engineWasmBytes = null;
+				if (!compilePromise) {
 					compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
-				} else {
-					compilePromise = WebAssembly.compileStreaming(response, { builtins: ["js-string"] });
 				}
-			} else if (!compilePromise) {
-				compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
 			}
 			// Unrequested payloads never need decoding. Remove them from the DOM.
 			["", "-table", "-classes", "-mixins", "-fabric", "-wasm"].forEach(function (suffix) {
@@ -3655,6 +3676,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			});
 			var module = await compilePromise;
 			compilePromise = null;
+			if (engineMods && engineWasmBytes) { wasm = engineWasmBytes; engineWasmBytes = null; }
 			shell.mark("engine");
 			window.__minecraftWebSharedModule = module;
 			window.__minecraftClientModule = module;
