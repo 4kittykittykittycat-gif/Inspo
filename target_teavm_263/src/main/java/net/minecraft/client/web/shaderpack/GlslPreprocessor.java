@@ -33,8 +33,14 @@ public final class GlslPreprocessor {
 		public final List<String> blockComments = new ArrayList<>();
 		public final List<String> errors = new ArrayList<>();
 		public final Set<String> includedFiles = new HashSet<>();
+		// An optional feature can guard the interface declaration but leave
+		// both its producer and consumer active. Never retain skipped code.
+		Map<String, String> skippedVaryings;
 		boolean versionSeen;
 	}
+
+	private static final Pattern SIMPLE_VARYING = Pattern.compile(
+		"varying\\s+((?:(?:lowp|mediump|highp)\\s+)?(?:float|vec[234]))\\s+(\\w+)\\s*;");
 
 	private static final class Macro {
 		final List<String> params; // null for object-like
@@ -194,6 +200,18 @@ public final class GlslPreprocessor {
 				continue;
 			}
 			if (!active) {
+				if (trimmed.startsWith("varying")) {
+					Matcher m = SIMPLE_VARYING.matcher(trimmed);
+					if (m.matches()) {
+						if (this.result.skippedVaryings == null) {
+							this.result.skippedVaryings = new HashMap<>();
+						}
+						String old = this.result.skippedVaryings.putIfAbsent(m.group(2), m.group(1));
+						if (old != null && !old.equals(m.group(1))) {
+							this.result.skippedVaryings.put(m.group(2), "");
+						}
+					}
+				}
 				continue;
 			}
 			boolean hasConstOverrides = !this.optionOverrides.isEmpty()

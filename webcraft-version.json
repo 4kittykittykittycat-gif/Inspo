@@ -1,12 +1,23 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.37",
+  "version": "26.3.3-beta.38",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.38",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed missing terrain and shadow passes in Bliss and Super Duper Vanilla.",
+        "Fixed missing Miniature shadows in small windows and at reduced render resolutions.",
+        "Fixed cloud textures replacing lighting in later shader passes.",
+        "Fixed shader freezes on devices that draw terrain sections individually.",
+        "Reduced input lag with demanding WebGL shaders when VSync is off."
+      ]
+    },
     {
       "version": "26.3.3-beta.37",
       "date": "2026-12-16",

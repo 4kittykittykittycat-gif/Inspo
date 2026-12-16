@@ -583,7 +583,7 @@ public final class GlslTranslator {
 		s = stripUniformInitializers(s);
 		// Move global initializers into the pack's own main() BEFORE wrapping main() into iris_pack_main(),
 		// so moved initializers always run AFTER mc_Entity / at_tangent / va* / iris_FragDepth setup.
-		s = moveGlobalInitializers(s, out);
+		s = moveGlobalInitializers(s, out, webgpuMode);
 		if (fragInit.length() > 0) {
 			s = prependIntoMain(s, fragInit.toString());
 		}
@@ -605,7 +605,7 @@ public final class GlslTranslator {
 
 		String polyfills = polyfills(s);
 		if (upfrontIntCoercion) {
-			s = coerceIntFloat(s, decls.toString(), polyfills);
+			s = coerceIntFloat(s, decls.toString(), polyfills, webgpuMode);
 		}
 		out.source = (useMultiDraw ? HEADER_PREFIX_MULTIDRAW : HEADER_PREFIX) + decls + polyfills + s;
 		return out;
@@ -2195,6 +2195,14 @@ public final class GlslTranslator {
 	 * expression at global scope; ES 3.00 requires a constant expression.
 	 */
 	static String moveGlobalInitializers(final String s, final Output out) {
+		return moveGlobalInitializers(s, out, false);
+	}
+
+	// Naga cannot evaluate these vector operations in a GLSL global constant.
+	// Run their initializers in declaration order, before the pack reads them.
+	private static final Pattern GPU_RUNTIME_MATH = Pattern.compile("\\b(?:length|normalize|mix|distance|cross|reflect)\\s*\\(");
+
+	private static String moveGlobalInitializers(final String s, final Output out, final boolean webgpuMode) {
 		StringBuilder kept = new StringBuilder(s.length());
 		StringBuilder moved = new StringBuilder();
 		int depth = 0;
@@ -2224,7 +2232,7 @@ public final class GlslTranslator {
 			}
 			if (depth == 0 && parens == 0 && c == ';') {
 				String stmt = s.substring(stmtStart, i + 1);
-				kept.append(splitGlobal(stmt, moved));
+				kept.append(splitGlobal(stmt, moved, webgpuMode));
 				stmtStart = i + 1;
 			}
 		}
@@ -2247,11 +2255,19 @@ public final class GlslTranslator {
 	}
 
 	/** One global statement: returns what stays global; appends assignments to {@code moved}. */
-	private static String splitGlobal(final String stmt, final StringBuilder moved) {
+	private static String splitGlobal(final String stmt, final StringBuilder moved, final boolean webgpuMode) {
 		String trimmed = stmt.trim();
-		if (!trimmed.contains("=") || trimmed.startsWith("const ") || trimmed.startsWith("uniform ") || trimmed.startsWith("in ")
+		if (!trimmed.contains("=") || trimmed.startsWith("uniform ") || trimmed.startsWith("in ")
 			|| trimmed.startsWith("out ") || trimmed.startsWith("layout") || trimmed.startsWith("struct") || trimmed.startsWith("precision")) {
 			return stmt;
+		}
+		boolean runtimeMath = webgpuMode && GPU_RUNTIME_MATH.matcher(trimmed).find();
+		int lead = stmt.indexOf(trimmed);
+		if (trimmed.startsWith("const ") || trimmed.startsWith("const\t")) {
+			if (!runtimeMath) {
+				return stmt;
+			}
+			trimmed = trimmed.substring(5).trim();
 		}
 		Matcher type = TYPE_START.matcher(trimmed);
 		if (!type.find()) {
@@ -2262,7 +2278,7 @@ public final class GlslTranslator {
 		if (rest.trim().startsWith("(")) {
 			return stmt;
 		}
-		if (isConstantLooking(rest)) {
+		if (!runtimeMath && isConstantLooking(rest)) {
 			return stmt;
 		}
 		List<String> declarators = splitTopLevel(rest, ',');
@@ -2279,7 +2295,6 @@ public final class GlslTranslator {
 				moved.append("    ").append(bare).append(" = ").append(declarator.substring(eq + 1).trim()).append(";\n");
 			}
 		}
-		int lead = stmt.indexOf(trimmed);
 		return stmt.substring(0, Math.max(lead, 0)) + typeText + " " + global + ";";
 	}
 
@@ -2459,17 +2474,17 @@ public final class GlslTranslator {
 
 	/**
 	 * Conservative upfront int->float coercion pass for ES 3.00. Rewrites unambiguous desktop-GLSL
-	 * implicit int/ivec -> float/vec conversions (mod, textureLod, float builtins, mixed arithmetic,
+	 * implicit signed and unsigned integer to float/vec conversions (mod, textureLod, float builtins, mixed arithmetic,
 	 * ternary, assignments, declarations, returns, array/struct constructors, and unambiguous user calls)
 	 * while strictly preserving bitwise ops, modulo %, array indices, texelFetch/textureSize, for-loops,
-	 * switch cases, int==int comparisons, uint ops, and out/inout arguments. Never inserts newlines so
+	 * switch cases, integer comparisons, integer-only math, and out/inout arguments. Never inserts newlines so
 	 * line numbers remain exact for GlslFixer fallback.
 	 */
-	static String coerceIntFloat(final String s, final String decls, final String polyfills) {
+	static String coerceIntFloat(final String s, final String decls, final String polyfills, final boolean webgpuMode) {
 		if (s == null || s.isEmpty()) {
 			return s;
 		}
-		return new IntFloatCoercer(s, decls, polyfills).run();
+		return new IntFloatCoercer(s, decls, polyfills, webgpuMode).run();
 	}
 
 	private static final class IntFloatCoercer {
@@ -2718,6 +2733,7 @@ public final class GlslTranslator {
 		private int count;
 		private int pos;
 		private boolean recordEdits;
+		private final boolean webgpuMode;
 
 		// Symbol tables
 		private final List<Map<String, Integer>> scopes = new ArrayList<>();
@@ -2737,7 +2753,8 @@ public final class GlslTranslator {
 		private final List<Insert> inserts = new ArrayList<>();
 		private int nextSeq = 1;
 
-		IntFloatCoercer(final String mainSrc, final String declsSrc, final String polyfillsSrc) {
+		IntFloatCoercer(final String mainSrc, final String declsSrc, final String polyfillsSrc, final boolean webgpuMode) {
+			this.webgpuMode = webgpuMode;
 			this.mainSrc = mainSrc;
 			this.declsSrc = declsSrc;
 			this.polyfillsSrc = polyfillsSrc;
@@ -3491,7 +3508,7 @@ public final class GlslTranslator {
 					this.pos++;
 					if (parseInits) {
 						int rt = parseAssignExpr();
-						if (isFloatLike(varType) && isSignedInt(rt) && toFloatType(rt) == varType) {
+						if (isFloatLike(varType) && isInteger(rt) && toFloatType(rt) == varType) {
 							coerceExpr(varType, rt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
 						}
 					} else {
@@ -3579,7 +3596,17 @@ public final class GlslTranslator {
 								}
 							}
 							if (peek() != TK_SEMI && peek() != TK_RPAREN) {
+								// Naga parses a leading constructor as a declaration in a for condition.
+								// Parentheses keep an inserted float(i) cast in expression position.
+								int start = this.starts[this.pos];
+								int firstEdit = this.inserts.size();
 								parseExpr();
+								if (this.webgpuMode && this.recordEdits && peek() == TK_SEMI
+									&& (this.inserts.size() != firstEdit || this.mainSrc.startsWith("float(", start))) {
+									int seq = this.nextSeq++;
+									this.inserts.add(new Insert(start, false, seq, "("));
+									this.inserts.add(new Insert(this.starts[this.pos], true, seq, ")"));
+								}
 							}
 							if (peek() == TK_SEMI) {
 								this.pos++;
@@ -3650,7 +3677,7 @@ public final class GlslTranslator {
 						this.pos++;
 						if (peek() != TK_SEMI) {
 							int rt = parseExpr();
-							if (isFloatLike(this.currentReturnType) && isSignedInt(rt)
+							if (isFloatLike(this.currentReturnType) && isInteger(rt)
 								&& toFloatType(rt) == this.currentReturnType) {
 								coerceExpr(this.currentReturnType, rt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
 							}
@@ -3756,13 +3783,13 @@ public final class GlslTranslator {
 				this.pos++;
 				int rt = parseAssignExpr();
 				if (k == TK_ASSIGN) {
-					if (isFloatLike(lt) && isSignedInt(rt) && toFloatType(rt) == lt) {
+					if (isFloatLike(lt) && isInteger(rt) && toFloatType(rt) == lt) {
 						coerceExpr(lt, rt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
 					}
 				} else if (k >= TK_ADD_ASSIGN && k <= TK_DIV_ASSIGN) {
-					if (isFloatLike(lt) && isSignedInt(rt)) {
+					if (isFloatLike(lt) && isInteger(rt)) {
 						int target = toFloatType(rt);
-						if (rt == T_INT || target == lt) {
+						if (target == T_FLOAT || target == lt) {
 							coerceExpr(target, rt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
 						}
 					}
@@ -3791,10 +3818,10 @@ public final class GlslTranslator {
 				}
 				int bt = parseTernary();
 				int res;
-				if (isFloatLike(at) && isSignedInt(bt) && toFloatType(bt) == at) {
+				if (isFloatLike(at) && isInteger(bt) && toFloatType(bt) == at) {
 					coerceExpr(at, bt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
 					res = at;
-				} else if (isSignedInt(at) && isFloatLike(bt) && toFloatType(at) == bt) {
+				} else if (isInteger(at) && isFloatLike(bt) && toFloatType(at) == bt) {
 					coerceExpr(bt, at, as, ae, api, apw);
 					res = bt;
 				} else {
@@ -3908,9 +3935,9 @@ public final class GlslTranslator {
 				boolean lpw = this.rParenWrapped;
 				this.pos++;
 				int rt = parseRelational();
-				if (isFloatVecOrScalar(lt) && isSignedInt(rt) && toFloatType(rt) == lt) {
+				if (isFloatVecOrScalar(lt) && isInteger(rt) && toFloatType(rt) == lt) {
 					coerceExpr(lt, rt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
-				} else if (isSignedInt(lt) && isFloatVecOrScalar(rt) && toFloatType(lt) == rt) {
+				} else if (isInteger(lt) && isFloatVecOrScalar(rt) && toFloatType(lt) == rt) {
 					coerceExpr(rt, lt, ls, le, lpi, lpw);
 				}
 				lt = T_BOOL;
@@ -3931,9 +3958,9 @@ public final class GlslTranslator {
 				boolean lpw = this.rParenWrapped;
 				this.pos++;
 				int rt = parseShift();
-				if (lt == T_FLOAT && rt == T_INT) {
+				if (lt == T_FLOAT && (rt == T_INT || rt == T_UINT)) {
 					coerceExpr(T_FLOAT, rt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
-				} else if (lt == T_INT && rt == T_FLOAT) {
+				} else if ((lt == T_INT || lt == T_UINT) && rt == T_FLOAT) {
 					coerceExpr(T_FLOAT, lt, ls, le, lpi, lpw);
 				}
 				lt = T_BOOL;
@@ -3989,6 +4016,15 @@ public final class GlslTranslator {
 				this.pos++;
 				int rt = parseUnary();
 				if (op == TK_PERCENT) {
+					if (this.webgpuMode && this.recordEdits && isInteger(lt) && isInteger(rt)
+						&& (lt >= T_UINT) == (rt >= T_UINT)) {
+						// GLSL implicitly broadcasts a scalar remainder operand. WGSL requires equal shapes.
+						if (vecDim(lt) > 1 && vecDim(rt) == 1) {
+							broadcast(lt, this.rStart, this.rEnd);
+						} else if (vecDim(rt) > 1 && vecDim(lt) == 1) {
+							broadcast(rt, ls, le);
+						}
+					}
 					lt = combineIntTypes(lt, rt);
 				} else {
 					lt = combineArith(op, lt, ls, le, lpi, lpw, rt, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
@@ -4001,20 +4037,27 @@ public final class GlslTranslator {
 			return lt;
 		}
 
+		private void broadcast(final int vector, final int start, final int end) {
+			int seq = this.nextSeq++;
+			String ctor = (vector >= T_UINT ? "uvec" : "ivec") + vecDim(vector);
+			this.inserts.add(new Insert(start, false, seq, ctor + "("));
+			this.inserts.add(new Insert(end, true, seq, ")"));
+		}
+
 		private int combineArith(final int op, final int lt, final int ls, final int le, final boolean lpi, final boolean lpw,
 			final int rt, final int rs, final int re, final boolean rpi, final boolean rpw) {
 			int effL = lt;
 			int effR = rt;
-			if (isFloatLike(lt) && isSignedInt(rt)) {
+			if (isFloatLike(lt) && isInteger(rt)) {
 				int target = toFloatType(rt);
-				if (rt == T_INT || lt == T_FLOAT || (isFloatVecOrScalar(lt) && vecDim(lt) == vecDim(rt))
+				if (target == T_FLOAT || lt == T_FLOAT || (isFloatVecOrScalar(lt) && vecDim(lt) == vecDim(rt))
 					|| (op == TK_STAR && isMat(lt) && vecDim(rt) == matCols(lt))) {
 					coerceExpr(target, rt, rs, re, rpi, rpw);
 					effR = target;
 				}
-			} else if (isSignedInt(lt) && isFloatLike(rt)) {
+			} else if (isInteger(lt) && isFloatLike(rt)) {
 				int target = toFloatType(lt);
-				if (lt == T_INT || rt == T_FLOAT || (isFloatVecOrScalar(rt) && vecDim(lt) == vecDim(rt))
+				if (target == T_FLOAT || rt == T_FLOAT || (isFloatVecOrScalar(rt) && vecDim(lt) == vecDim(rt))
 					|| (op == TK_STAR && isMat(rt) && vecDim(lt) == matRows(rt))) {
 					coerceExpr(target, lt, ls, le, lpi, lpw);
 					effL = target;
@@ -4226,7 +4269,7 @@ public final class GlslTranslator {
 			this.pos++; // skip '('
 			while (this.pos < this.count && peek() != TK_RPAREN) {
 				int at = parseAssignExpr();
-				if (isFloatLike(elemType) && isSignedInt(at) && toFloatType(at) == elemType) {
+				if (isFloatLike(elemType) && isInteger(at) && toFloatType(at) == elemType) {
 					coerceExpr(elemType, at, this.rStart, this.rEnd, this.rPlainInt, this.rParenWrapped);
 				}
 				if (peek() == TK_COMMA) {
@@ -4309,7 +4352,7 @@ public final class GlslTranslator {
 				if (def.fieldOrder.size() == argc) {
 					for (int i = 0; i < argc; i++) {
 						int ft = def.fieldOrder.get(i);
-						if (isFloatLike(ft) && isSignedInt(argT[i]) && toFloatType(argT[i]) == ft) {
+						if (isFloatLike(ft) && isInteger(argT[i]) && toFloatType(argT[i]) == ft) {
 							coerceExpr(ft, argT[i], argS[i], argE[i], argPi[i], argPw[i]);
 						}
 					}
@@ -4326,7 +4369,7 @@ public final class GlslTranslator {
 				int maxDim = 0;
 				for (int i = 0; i < argc; i++) {
 					int t = argT[i];
-					if (isSignedInt(t)) {
+					if (isInteger(t)) {
 						int ft = toFloatType(t);
 						coerceExpr(ft, t, argS[i], argE[i], argPi[i], argPw[i]);
 						t = ft;
@@ -4367,7 +4410,7 @@ public final class GlslTranslator {
 					int maxDim = 0;
 					for (int i = 0; i < argc; i++) {
 						int t = argT[i];
-						if (isSignedInt(t)) {
+						if (isInteger(t)) {
 							int ft = toFloatType(t);
 							coerceExpr(ft, t, argS[i], argE[i], argPi[i], argPw[i]);
 							t = ft;
@@ -4391,13 +4434,16 @@ public final class GlslTranslator {
 					}
 					if (anyFloat) {
 						for (int i = 0; i < argc; i++) {
-							if (isSignedInt(argT[i])) {
+							if (isInteger(argT[i])) {
 								coerceExpr(toFloatType(argT[i]), argT[i], argS[i], argE[i], argPi[i], argPw[i]);
 							}
 						}
 						return maxDim > 0 ? floatVecOfDim(maxDim) : T_FLOAT;
 					}
-					if (argc > 0 && isSignedInt(argT[0])) {
+					if (argc > 0 && argT[0] >= T_UINT && argT[0] <= T_UVEC4) {
+						return uintVecOfDim(maxDim);
+					}
+					if (argc > 0 && isInteger(argT[0])) {
 						return maxDim > 0 ? intVecOfDim(maxDim) : T_INT;
 					}
 					return argc > 0 ? argT[0] : T_UNKNOWN;
@@ -4412,9 +4458,9 @@ public final class GlslTranslator {
 				case "greaterThan":
 				case "greaterThanEqual": {
 					if (argc == 2) {
-						if (isFloatVecOrScalar(argT[0]) && isSignedInt(argT[1]) && toFloatType(argT[1]) == argT[0]) {
+						if (isFloatVecOrScalar(argT[0]) && isInteger(argT[1]) && toFloatType(argT[1]) == argT[0]) {
 							coerceExpr(argT[0], argT[1], argS[1], argE[1], argPi[1], argPw[1]);
-						} else if (isSignedInt(argT[0]) && isFloatVecOrScalar(argT[1]) && toFloatType(argT[0]) == argT[1]) {
+						} else if (isInteger(argT[0]) && isFloatVecOrScalar(argT[1]) && toFloatType(argT[0]) == argT[1]) {
 							coerceExpr(argT[1], argT[0], argS[0], argE[0], argPi[0], argPw[0]);
 						}
 						int d = Math.max(vecDim(argT[0]), vecDim(argT[1]));
@@ -4431,37 +4477,37 @@ public final class GlslTranslator {
 				case "textureProj":
 				case "textureLod":
 				case "textureProjLod":
-					if (argc >= 2 && isSignedInt(argT[1])) {
+					if (argc >= 2 && isInteger(argT[1])) {
 						coerceExpr(toFloatType(argT[1]), argT[1], argS[1], argE[1], argPi[1], argPw[1]);
 					}
-					if (argc >= 3 && isSignedInt(argT[2])) {
+					if (argc >= 3 && isInteger(argT[2])) {
 						coerceExpr(toFloatType(argT[2]), argT[2], argS[2], argE[2], argPi[2], argPw[2]);
 					}
 					return samplerReturnType(argc > 0 ? argT[0] : T_UNKNOWN);
 				case "textureGrad":
 				case "textureProjGrad":
 					for (int i = 1; i < Math.min(argc, 4); i++) {
-						if (isSignedInt(argT[i])) {
+						if (isInteger(argT[i])) {
 							coerceExpr(toFloatType(argT[i]), argT[i], argS[i], argE[i], argPi[i], argPw[i]);
 						}
 					}
 					return samplerReturnType(argc > 0 ? argT[0] : T_UNKNOWN);
 				case "textureOffset":
 				case "textureProjOffset":
-					if (argc >= 2 && isSignedInt(argT[1])) {
+					if (argc >= 2 && isInteger(argT[1])) {
 						coerceExpr(toFloatType(argT[1]), argT[1], argS[1], argE[1], argPi[1], argPw[1]);
 					}
 					// arg 2 is ivec offset -> NEVER coerce; arg 3 is optional float bias
-					if (argc >= 4 && isSignedInt(argT[3])) {
+					if (argc >= 4 && isInteger(argT[3])) {
 						coerceExpr(toFloatType(argT[3]), argT[3], argS[3], argE[3], argPi[3], argPw[3]);
 					}
 					return samplerReturnType(argc > 0 ? argT[0] : T_UNKNOWN);
 				case "textureLodOffset":
 				case "textureProjLodOffset":
-					if (argc >= 2 && isSignedInt(argT[1])) {
+					if (argc >= 2 && isInteger(argT[1])) {
 						coerceExpr(toFloatType(argT[1]), argT[1], argS[1], argE[1], argPi[1], argPw[1]);
 					}
-					if (argc >= 3 && isSignedInt(argT[2])) {
+					if (argc >= 3 && isInteger(argT[2])) {
 						coerceExpr(toFloatType(argT[2]), argT[2], argS[2], argE[2], argPi[2], argPw[2]);
 					}
 					// arg 3 is ivec offset -> NEVER coerce
@@ -4469,7 +4515,7 @@ public final class GlslTranslator {
 				case "textureGradOffset":
 				case "textureProjGradOffset":
 					for (int i = 1; i < Math.min(argc, 4); i++) {
-						if (isSignedInt(argT[i])) {
+						if (isInteger(argT[i])) {
 							coerceExpr(toFloatType(argT[i]), argT[i], argS[i], argE[i], argPi[i], argPw[i]);
 						}
 					}
@@ -4478,7 +4524,7 @@ public final class GlslTranslator {
 				case "textureGather":
 				case "iris_gather":
 				case "textureGatherOffset":
-					if (argc >= 2 && isSignedInt(argT[1])) {
+					if (argc >= 2 && isInteger(argT[1])) {
 						coerceExpr(toFloatType(argT[1]), argT[1], argS[1], argE[1], argPi[1], argPw[1]);
 					}
 					return samplerReturnType(argc > 0 ? argT[0] : T_UNKNOWN);
@@ -4540,7 +4586,7 @@ public final class GlslTranslator {
 						continue;
 					}
 					isExact = false;
-					if (!sig.paramIsOut[p] && isFloatLike(pt) && isSignedInt(at) && toFloatType(at) == pt) {
+					if (!sig.paramIsOut[p] && isFloatLike(pt) && isInteger(at) && toFloatType(at) == pt) {
 						continue;
 					}
 					isCompatible = false;
@@ -4563,7 +4609,7 @@ public final class GlslTranslator {
 				for (int p = 0; p < argc; p++) {
 					int pt = chosen.paramTypes[p];
 					int at = argT[p];
-					if (!chosen.paramIsOut[p] && isFloatLike(pt) && isSignedInt(at) && toFloatType(at) == pt) {
+					if (!chosen.paramIsOut[p] && isFloatLike(pt) && isInteger(at) && toFloatType(at) == pt) {
 						coerceExpr(pt, at, argS[p], argE[p], argPi[p], argPw[p]);
 					}
 				}
@@ -4600,7 +4646,7 @@ public final class GlslTranslator {
 							break;
 						}
 					}
-					if (ok && agreed != T_UNKNOWN && isSignedInt(argT[p]) && toFloatType(argT[p]) == agreed) {
+					if (ok && agreed != T_UNKNOWN && isInteger(argT[p]) && toFloatType(argT[p]) == agreed) {
 						coerceExpr(agreed, argT[p], argS[p], argE[p], argPi[p], argPw[p]);
 					}
 				}
@@ -4615,7 +4661,7 @@ public final class GlslTranslator {
 				return;
 			}
 			int seq = this.nextSeq++;
-			if (targetFloatType == T_FLOAT && srcType == T_INT) {
+			if (targetFloatType == T_FLOAT && (srcType == T_INT || srcType == T_UINT)) {
 				if (plainInt) {
 					this.inserts.add(new Insert(end, true, seq, ".0"));
 				} else if (parenWrapped) {
@@ -4627,11 +4673,11 @@ public final class GlslTranslator {
 				return;
 			}
 			String cast;
-			if (targetFloatType == T_VEC2 && srcType == T_IVEC2) {
+			if (targetFloatType == T_VEC2 && (srcType == T_IVEC2 || srcType == T_UVEC2)) {
 				cast = "vec2";
-			} else if (targetFloatType == T_VEC3 && srcType == T_IVEC3) {
+			} else if (targetFloatType == T_VEC3 && (srcType == T_IVEC3 || srcType == T_UVEC3)) {
 				cast = "vec3";
-			} else if (targetFloatType == T_VEC4 && srcType == T_IVEC4) {
+			} else if (targetFloatType == T_VEC4 && (srcType == T_IVEC4 || srcType == T_UVEC4)) {
 				cast = "vec4";
 			} else {
 				return;
@@ -4685,8 +4731,8 @@ public final class GlslTranslator {
 			return T_VEC4;
 		}
 
-		private static boolean isSignedInt(final int t) {
-			return t >= T_INT && t <= T_IVEC4;
+		private static boolean isInteger(final int t) {
+			return t >= T_INT && t <= T_UVEC4;
 		}
 
 		private static boolean isFloatVecOrScalar(final int t) {
@@ -4703,10 +4749,10 @@ public final class GlslTranslator {
 
 		private static int toFloatType(final int t) {
 			switch (t) {
-				case T_INT: return T_FLOAT;
-				case T_IVEC2: return T_VEC2;
-				case T_IVEC3: return T_VEC3;
-				case T_IVEC4: return T_VEC4;
+				case T_INT: case T_UINT: return T_FLOAT;
+				case T_IVEC2: case T_UVEC2: return T_VEC2;
+				case T_IVEC3: case T_UVEC3: return T_VEC3;
+				case T_IVEC4: case T_UVEC4: return T_VEC4;
 				default: return T_UNKNOWN;
 			}
 		}
@@ -4787,7 +4833,7 @@ public final class GlslTranslator {
 			if ((lt >= T_UINT && lt <= T_UVEC4) || (rt >= T_UINT && rt <= T_UVEC4)) {
 				return d > 0 ? uintVecOfDim(d) : T_UINT;
 			}
-			if (isSignedInt(lt) || isSignedInt(rt)) {
+			if (isInteger(lt) || isInteger(rt)) {
 				return d > 0 ? intVecOfDim(d) : T_INT;
 			}
 			return lt != T_UNKNOWN ? lt : rt;

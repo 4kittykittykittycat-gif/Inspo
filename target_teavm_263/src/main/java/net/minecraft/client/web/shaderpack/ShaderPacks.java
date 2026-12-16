@@ -625,7 +625,6 @@ public final class ShaderPacks {
 		reloadHintShown = false;
 		targetBytesLogged = false;
 		atlasSampler = 0;
-		shadowScissor = 0;
 		shadowGeometryDirty = false;
 		rebind = false;
 		dirtyPass = false;
@@ -840,8 +839,6 @@ public final class ShaderPacks {
 
 	/** Set to make the GlCommandEncoder twin re-bind (and report) the next draw's pipeline. */
 	public static boolean rebind;
-	/** While the shadow pass draws: the shadow map's size, which the GlCommandEncoder twin keeps as the scissor box (0 = off). */
-	public static int shadowScissor;
 
 	/**
 	 * Called by the ChunkSectionsToRender twin before opaque terrain: true if the pack's shadow
@@ -854,9 +851,6 @@ public final class ShaderPacks {
 			return false;
 		}
 		rebind = true;
-		// Keep shadowScissor = 0 so GlCommandEncoder respects the 1px border-inset scissor set by
-		// ChunkSectionsToRender / ShaderPackRuntime (preventing CLAMP_TO_EDGE rim smearing).
-		shadowScissor = 0;
 		return true;
 	}
 
@@ -884,7 +878,6 @@ public final class ShaderPacks {
 	}
 
 	public static void endShadow() {
-		shadowScissor = 0;
 		ShaderPackBackend rt = runtime;
 		if (rt != null) {
 			rt.endShadow();
@@ -1016,7 +1009,7 @@ public final class ShaderPacks {
 	public static boolean shaderCacheEnabled = true;
 	private static final String SHADER_CACHE_DB = "minecraft-web-shader-cache";
 	private static final int SHADER_CACHE_DB_VERSION = 1;
-	private static final String TRANSLATOR_SCHEMA_VERSION = "mw-sp-v8";
+	private static final String TRANSLATOR_SCHEMA_VERSION = "mw-sp-v9";
 	private static final int SHADER_CACHE_MAGIC = 0x4D575343;
 	private static final int SHADER_CACHE_FORMAT = 2;
 	private static final int RAM_CACHE_MAX_ENTRIES = 3;

@@ -1947,6 +1947,16 @@ A build without the mod engine tried to wrap the missing worker callback as a Ja
 
 The shell follows SDL and GLFW relative mouse mode. It requests Keyboard Lock for gameplay shortcuts only when the canvas has pointer lock in page fullscreen. Chromium on a private X display delivered both transitions for Ctrl+W, A, S, D and 1 after Alt+Enter. Escape opened the pause menu. Ctrl+D also stayed in the game in a normal tab, where Chrome reserves Ctrl+W. The hint includes a fallback for unavailable or refused Keyboard Lock. Rebuild the engine with the matching shell.
 
+## December 16 — Shader packs on WebGL and WebGPU
+
+Tested Miniature 2.19, Super Duper Vanilla 1.3.9.h2 and Bliss 2.1.2 from their unmodified archives. Across the Overworld, Nether and End, Chromium linked 83, 76 and 77 pairs on WebGL. Naga translated the same sets and Dawn accepted the resulting modules. These are shader checks and earn no mod gameplay credit.
+
+In a live Overworld the scene included a tree, a brick and glass shelter, colored blocks behind water and a gold block on quartz. With a 567×375 scene buffer, WebGL used the window bounds to scissor the 1024×1024 shadow target. Reading the depth attachment now shows the geometry across the map, with a one-pixel border at every edge. The corrected image shows the tree shadow and the colored reflections. The test switched packs and returned to vanilla. All three rendered terrain and shadows with 1, 14 and 16 active post passes on WebGL multi-draw, WebGL single draw and WebGPU. In one single-draw run the base scene had a dark corner before and after loading shaders. The checks used software rendering and do not establish hardware FPS or pixel parity with desktop shaders.
+
+The translator now handles guarded stage interfaces, unsigned arithmetic and vector component arguments. World passes mask unwritten color attachments. Custom images give way to the first published result in each post stage. Cache schema v9 invalidates older translations. Rebuild the Rust translator, GL command encoder and LevelRenderer twins with the client. The section buffer upload precedes the render pass for shader packs. WebMain limits outstanding WebGL work with a nonblocking fence for active packs outside normal animation-frame pacing. With VSync off, six browser frames followed by a GPU completion check took 0.74 seconds with Miniature, down from 43 seconds in the earlier run. This measures backlog on llvmpipe and includes browser scheduling.
+
+Run `python3 scripts/shaderpack/selfcheck.py`, `node --test scripts/mod_engine/shader_pacing.test.mjs` and `cargo test --locked` in the translator crate for the focused checks.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -8,6 +8,7 @@ __pycache__/
 *.pyc
 /target_teavm_263/javascript-wasm-gc/
 /target_teavm_263/javascript/
+/tools/wgsl-translator/target/
 
 # Game files and anything compiled from them
 *.jar

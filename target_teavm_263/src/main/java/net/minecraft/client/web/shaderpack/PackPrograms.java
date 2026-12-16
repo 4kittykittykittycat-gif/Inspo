@@ -989,6 +989,7 @@ public final class PackPrograms {
 		if (!p.errors.isEmpty()) {
 			return p;
 		}
+		restoreVaryings(vert, frag);
 		this.collectDirectivesWithShadowPriority(name, vert, frag);
 		int[] draw = ShaderPack.drawBuffers(frag);
 		String fragCode = frag.code.toString();
@@ -1012,11 +1013,21 @@ public final class PackPrograms {
 		if (draw == null) {
 			draw = new int[] {0};
 		}
-		int outputs = Math.max(f.fragOutputs, 1);
+		// World shaders can intentionally discard every pixel or write depth alone.
+		// WebGL rejects an enabled color attachment with no matching output.
+		// Preserve gaps because draw-buffer slots are shader locations.
+		int outputs = gbuffers ? f.fragOutputs : Math.max(f.fragOutputs, 1);
 		if (draw.length > outputs) {
 			int[] trimmed = new int[outputs];
 			System.arraycopy(draw, 0, trimmed, 0, outputs);
 			draw = trimmed;
+		}
+		if (gbuffers) {
+			for (int i = 0; i < draw.length; i++) {
+				if (!p.outputs.containsKey(i)) {
+					draw[i] = -1;
+				}
+			}
 		}
 		p.drawBuffers = draw;
 		this.applyPassProperties(p, name);
@@ -1171,6 +1182,32 @@ public final class PackPrograms {
 			if (code.contains(s) && UNSUPPORTED_PATTERNS[i].matcher(code).find() && !this.unsupported.contains(s)) {
 				this.unsupported.add(s);
 			}
+		}
+	}
+
+	// Some packs guard a varying with an optional texture map but use it
+	// unconditionally in both stages. Restore only an agreed interface with
+	// a real vertex assignment. Enabling the whole option changes lighting.
+	static void restoreVaryings(final GlslPreprocessor.Result vert, final GlslPreprocessor.Result frag) {
+		if (vert.skippedVaryings == null || frag.skippedVaryings == null) {
+			return;
+		}
+		for (Map.Entry<String, String> entry : vert.skippedVaryings.entrySet()) {
+			String name = entry.getKey();
+			String type = entry.getValue();
+			if (type.isEmpty() || !type.equals(frag.skippedVaryings.get(name))
+				|| vert.code.indexOf(name) < 0 || frag.code.indexOf(name) < 0) {
+				continue;
+			}
+			Pattern defined = Pattern.compile("\\b(?:float|bool|u?int|[biu]?vec[234]|mat[234])\\s+" + name + "\\b");
+			if (defined.matcher(vert.code).find() || defined.matcher(frag.code).find()
+				|| !Pattern.compile("\\b" + name + "\\s*=(?!=)").matcher(vert.code).find()
+				|| !Pattern.compile("\\b" + name + "\\b").matcher(frag.code).find()) {
+				continue;
+			}
+			String declaration = "varying " + type + " " + name + ";\n";
+			vert.code.insert(0, declaration);
+			frag.code.insert(0, declaration);
 		}
 	}
 

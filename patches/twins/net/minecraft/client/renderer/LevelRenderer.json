@@ -2007,7 +2007,7 @@
   {
     "start": 44328,
     "delete": 0,
-    "insert": "boolean deferSectionUbo = ChunkSectionsToRender.DrawSeparate.web263MultiDraw\n         && com.mojang.renderpearl.backend.opengl.GlApi.ready()\n         && !com.mojang.blaze3d.webgpu.WebGpuBackend.live();\n      "
+    "insert": "// A pack can fall back to single draws after the pass opens, when uploads are illegal.\n      boolean deferSectionUbo = !net.minecraft.client.web.shaderpack.ShaderPacks.isActive()\n         && ChunkSectionsToRender.DrawSeparate.web263MultiDraw\n         && !com.mojang.blaze3d.webgpu.WebGpuBackend.live()\n         && com.mojang.renderpearl.backend.opengl.GlApi.terrainMultiDrawAvailable();\n      "
   },
   {
     "start": 44362,
@@ -2748,12 +2748,12 @@
         "copy": 49248,
         "length": 130
       },
-      "   }\n\n      boolean deferSectionUbo =",
+      "   }\n\n      // A pack can fall back to single draws after the pass opens, when uploads are illegal.\n      boolean deferSectionUbo = !net.minecraft.client.web.shaderpack.ShaderPacks.isActive()\n         &&",
       {
         "copy": 44688,
         "length": 35
       },
-      ".web263MultiDraw\n         && com.mojang.renderpearl.backend.opengl.GlApi.ready()\n         && !com.mojang.blaze3d.webgpu.WebGpuBackend.live(",
+      ".web263MultiDraw\n         && !com.mojang.blaze3d.webgpu.WebGpuBackend.live()\n         && com.mojang.renderpearl.backend.opengl.GlApi.terrainMultiDrawAvailable(",
       {
         "copy": 44319,
         "length": 43
