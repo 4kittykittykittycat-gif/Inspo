@@ -3,7 +3,16 @@ import {execFileSync} from "node:child_process";
 import {test} from "node:test";
 import {fileURLToPath} from "node:url";
 import {gzipSync} from "node:zlib";
-import {reader,verify} from "./check_class_pack.mjs";
+import {reader,stagedParts,verify} from "./check_class_pack.mjs";
+
+test("read debug and compressed engine declarations without executing page code",()=>{
+    const expected={sizes:{classes:123},wasm:"wasm-gc/classes263m.wasm?v=abc"};
+    const prefix="window.__minecraftEngineParts";
+    assert.deepEqual(stagedParts(prefix+" = "+JSON.stringify(expected)+";"),expected);
+    assert.deepEqual(stagedParts(prefix+'={sizes:{classes:123},wasm:"wasm-gc/classes263m.wasm?v=abc"},fail()'),expected);
+    assert.throws(()=>stagedParts(prefix+'={sizes:fail()};'));
+    assert.throws(()=>stagedParts(prefix+'=null;'),/Missing engine parts/);
+});
 
 const api=reader();
 const cwd=fileURLToPath(new URL(".",import.meta.url));

@@ -46,15 +46,24 @@ export function verify(api,original,packed) {
     return {entries:next.entries.size,classes:count,dictionary:next.offsets.length-1,bytes,sha256:sha.digest("hex")};
 }
 
+// The release minifier unquotes keys and can chain the assignment
+// with a comma. Read only the literal (one nested sizes object).
+export function stagedParts(page) {
+    const match=page.match(/\bwindow\.__minecraftEngineParts\s*=\s*(\{(?:[^{}]|\{[^{}]*\})*\})(?=\s*[,;<])/);
+    assert.ok(match,"Missing engine parts");
+    return JSON.parse(match[1].replace(/([,{]\s*)([a-z]+)\s*:/g,'$1"$2":'));
+}
+
 function check() {
     const {values:o}=parseArgs({options:{engine:{type:"string"},site:{type:"string"},translator:{type:"string"}}});
     if (!o.site || !o.engine) throw Error("Pass --engine and --site");
     const api=reader(o.translator);
     const page=readFileSync(join(o.site,"index.html"),"utf8");
-    const parts=JSON.parse(page.match(/window\.__minecraftEngineParts\s*=\s*(\{[^;]+\});/)?.[1] || "null");
-    assert.ok(parts,"Missing engine parts");
+    const parts=stagedParts(page);
     const hash=bytes=>createHash("sha256").update(bytes).digest("hex").slice(0,12);
     const wasm=readFileSync(join(o.engine,"classes263m.wasm"));
+    assert.ok(wasm.equals(readFileSync(join(o.site,"wasm-gc","classes263m.wasm"))),"staged engine mismatch");
+    assert.equal(parts.wasm,"wasm-gc/classes263m.wasm?v="+hash(wasm));
     if (parts.sizes) {
         const table=gunzipSync(readFileSync(join(o.site,parts.table.split("?")[0])));
         assert.equal(parts.sizes.table,table.length,"decoded engine table size");
