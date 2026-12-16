@@ -1,12 +1,22 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.42",
+  "version": "26.3.3-beta.43",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.43",
+      "date": "2026-12-16",
+      "changes": [
+        "Added a built-in Modrinth browser and delete button to the Resource Packs screen.",
+        "Fixed file:// offline builds failing to boot modded integrated server workers.",
+        "Queued world creation requests while the integrated server worker finishes starting.",
+        "Cached Mixin class transforms in IndexedDB to speed up repeat modded startups."
+      ]
+    },
     {
       "version": "26.3.3-beta.42",
       "date": "2026-12-16",

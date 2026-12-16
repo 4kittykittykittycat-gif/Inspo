@@ -71,7 +71,7 @@ let seq = 0;
 
 function project(slug, opts) {
 	const id = "P" + String(++seq).padStart(7, "0");
-	const p = { id, slug, title: opts.title || slug, project_type: "mod", loaders: opts.loaders || ["fabric"], game_versions: [], client_side: "optional", server_side: "optional", downloads: opts.downloads || 50000, versions: [] };
+	const p = { id, slug, title: opts.title || slug, project_type: opts.projectType || "mod", loaders: opts.loaders || ["fabric"], game_versions: [], client_side: "optional", server_side: "optional", downloads: opts.downloads || 50000, versions: [] };
 	projects.set(id, p);
 	bySlug.set(slug, p);
 	return p;
@@ -223,6 +223,19 @@ const OWNV = project("own-version", {});
 version(OWNV, "26.3.0.7", ["26.3"], { id: "ownversion" });
 version(OWNV, "26.3.0.6", ["26.3"], { id: "ownversion" });
 
+// H: a resource pack declaring required mod dependencies must still filter mod deps to Fabric/Quilt
+//    (never pulling Forge/NeoForge jars) and skip Forge-only mod dependencies cleanly.
+const EMF = project("entity-model-features", { title: "EMF", loaders: ["forge", "fabric"] });
+version(EMF, "2.0.0-forge", ["26.3"], { id: "entity_model_features" }, [], ["forge"]);
+version(EMF, "2.0.0-fabric", ["26.3"], { id: "entity_model_features" }, [], ["fabric"]);
+const FORGE_ONLY = project("optiforge-only", { title: "OptiForgeOnly", loaders: ["forge"] });
+version(FORGE_ONLY, "1.0.0-forge", ["26.3"], { id: "optiforge_only" }, [], ["forge"]);
+const FRESH_RP = project("fresh-rp", { title: "Fresh RP", projectType: "resourcepack", loaders: ["minecraft"] });
+version(FRESH_RP, "1.9.2", ["26.3"], { id: "fresh_rp" }, [
+	{ project_id: EMF.id, version_id: null, dependency_type: "required" },
+	{ project_id: FORGE_ONLY.id, version_id: null, dependency_type: "required" },
+], ["minecraft"]);
+
 // ---- run ----------------------------------------------------------------------------------------
 const api = loadApi();
 
@@ -252,6 +265,18 @@ const g = await plan(api, SBT);
 check(has(g, "shulker-tip", "5.4.3+26.3-fabric"), "G: release named for another game version loses to the 26.3 one", g.text);
 const g2 = await plan(api, OWNV);
 check(has(g2, "own-version", "26.3.0.7"), "G2: version numbers that start with the game version keep the newest file", g2.text);
+
+const hRaw = await api.resolveInstallPlan({
+	projectId: FRESH_RP.id, slug: FRESH_RP.slug, title: FRESH_RP.title,
+	projectType: "resourcepack", loader: "", installed: [],
+});
+const h = {
+	items: hRaw.items.map((i) => ({ slug: i.slug, version: i.versionNumber, type: i.projectType })),
+	text: JSON.stringify(hRaw.items.map((i) => i.slug + "@" + i.versionNumber)),
+};
+check(has(h, "fresh-rp", "1.9.2"), "H: resource pack root version resolves cleanly", h.text);
+check(has(h, "entity-model-features", "2.0.0-fabric"), "H: resource pack mod dependency selects Fabric build, not Forge", h.text);
+check(!has(h, "entity-model-features", "2.0.0-forge") && !has(h, "optiforge-only"), "H: resource pack skips Forge/Forge-only mod dependencies", h.text);
 
 // F: Fabric version predicates, checked directly against the resolver's matcher.
 {

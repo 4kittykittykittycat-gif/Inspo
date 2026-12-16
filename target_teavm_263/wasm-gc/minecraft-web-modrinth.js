@@ -6204,7 +6204,8 @@
 
 				return fetchProjectMeta(pid).then(function (metaRaw) {
 					var meta = metaRaw || { id: pid, slug: pid, title: pid, projectType: "mod", loaders: [] };
-					if (!isLoaderCompatibleProject(meta, preferredLoader)) {
+					var depLoader = meta.projectType === "mod" ? (preferredLoader || "fabric") : "";
+					if (!isLoaderCompatibleProject(meta, depLoader)) {
 						return null;
 					}
 					if (isInstalledCheck(meta.id, meta.slug, exactVer ? exactVer.filename : "", "")) {
@@ -6219,8 +6220,8 @@
 					// Validate exactVer loader compatibility; if incompatible (e.g. Forge version_id), fall back to Fabric/Quilt versions
 					var chosenExact = null;
 					if (exactVer) {
-						var evLoaderOk = (meta.projectType !== "mod" || !preferredLoader)
-							|| loaderCompatibilityRank(exactVer.loaders, preferredLoader) >= 0;
+						var evLoaderOk = (meta.projectType !== "mod" || !depLoader)
+							|| loaderCompatibilityRank(exactVer.loaders, depLoader) >= 0;
 						// A pin to a file for an older Minecraft line falls back to the project's 26.x files.
 						var evMcOk = meta.projectType !== "mod" || versionSupports26x(exactVer);
 						if (evLoaderOk && evMcOk) {
@@ -6230,15 +6231,15 @@
 
 					var verSelectPromise = chosenExact
 						? Promise.resolve(chosenExact)
-						: fetchCompatibleVersions(pid, (meta.projectType === "mod" && preferredLoader) ? preferredLoader : "").then(function (vlist) {
+						: fetchCompatibleVersions(pid, depLoader).then(function (vlist) {
 							var parentGvs = (parentNode.version && Array.isArray(parentNode.version.gameVersions) && parentNode.version.gameVersions.length)
 								? parentNode.version.gameVersions
 								: defaultMcVersions;
 							var apiRange = (parentNode.modMeta && parentNode.modMeta.rawDepends) ? lookupRawDependRange(parentNode.modMeta.rawDepends, meta) : undefined;
-							var picked = pickMatchingDepVersion(vlist, parentGvs, (meta.projectType === "mod" && preferredLoader) ? preferredLoader : "",
+							var picked = pickMatchingDepVersion(vlist, parentGvs, depLoader,
 								{ strictMc: meta.projectType === "mod", range: apiRange });
 							if (!picked) {
-								pushUniqStr(warnings, "No compatible " + (preferredLoader || "file") + " version for Minecraft 26.3 found for dependency " + (meta.title || pid));
+								pushUniqStr(warnings, "No compatible " + (depLoader || "file") + " version for Minecraft 26.3 found for dependency " + (meta.title || pid));
 								return null;
 							}
 							if (isInstalledCheck(meta.id, meta.slug, picked.filename, "")) {

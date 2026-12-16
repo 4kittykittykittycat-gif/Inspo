@@ -23,6 +23,7 @@ public final class WebWorkerNet {
 	private static final WebWorkerBoot BOOT = new WebWorkerBoot();
 	private static boolean pageReady;
 	private static boolean failed;
+	private static String failureReason = "";
 	private static final TimeoutCallback BOOT_TIMEOUT_LAST_CHANCE = () -> finishBootTimeout();
 	private static final TimeoutCallback BOOT_TIMEOUT = () -> {
 		if (!stillWaitingForBoot()) {
@@ -121,6 +122,7 @@ public final class WebWorkerNet {
 		BOOT.begin();
 		pageReady = false;
 		failed = false;
+		failureReason = "";
 		pageModuleUrl = moduleUrl;
 		pageEmbedded = embedded;
 		try {
@@ -133,6 +135,7 @@ public final class WebWorkerNet {
 			setTimeout(BOOT_TIMEOUT, WebWorkerBoot.TIMEOUT_MS);
 		} catch (Throwable e) {
 			System.out.println("[26.3-web] worker could not start: " + e);
+			failureReason = String.valueOf(e);
 			disableWorker();
 		}
 	}
@@ -184,6 +187,14 @@ public final class WebWorkerNet {
 		return pageReady;
 	}
 
+	public static boolean hasFailed() {
+		return failed;
+	}
+
+	public static String failureReason() {
+		return failureReason;
+	}
+
 	private static boolean clientTitleNotified;
 	private static boolean clientTitleSent;
 
@@ -216,12 +227,15 @@ public final class WebWorkerNet {
 				exposePageTransport();
 				installTitleBridge(WebWorkerNet::notifyClientTitle);
 				sendClientTitleIfReady();
+				WebWorkerLifecycle.onWorkerReady();
 			} catch (Throwable e) {
 				System.out.println("[26.3-web] worker READY activation failed: " + e);
+				failureReason = String.valueOf(e);
 				disableWorker();
 			}
 		} else if (result == WebWorkerBoot.ACCEPT_FAILED) {
 			String detail = WebWorkerBoot.failureDetail(message);
+			failureReason = detail;
 			System.out.println("[26.3-web] worker did not reach READY"
 				+ (detail.isEmpty() ? "" : ": " + detail) + "; singleplayer is unavailable");
 			disableWorker();
@@ -260,6 +274,7 @@ public final class WebWorkerNet {
 			worker = null;
 		}
 		System.out.println("[26.3-web] worker unavailable; singleplayer remains worker-only");
+		WebWorkerLifecycle.onWorkerFailed(failureReason);
 	}
 
 	public static void startWorker() {

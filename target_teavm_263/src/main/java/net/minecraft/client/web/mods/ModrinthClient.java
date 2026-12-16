@@ -853,19 +853,21 @@ public final class ModrinthClient {
 		return slugFlat;
 	}
 
+	private static String stripResourcePackSuffix(final String slugFlat) {
+		if (slugFlat == null || slugFlat.isEmpty()) {
+			return "";
+		}
+		if (slugFlat.endsWith("resourcepacks") && slugFlat.length() > "resourcepacks".length()) {
+			return slugFlat.substring(0, slugFlat.length() - "resourcepacks".length());
+		}
+		if (slugFlat.endsWith("resourcepack") && slugFlat.length() > "resourcepack".length()) {
+			return slugFlat.substring(0, slugFlat.length() - "resourcepack".length());
+		}
+		return slugFlat;
+	}
+
 	private static List<String> listResourcePackFiles() {
-		File dir = new File(RESOURCEPACKS_DIR);
-		String[] names = dir.list();
-		if (names == null || names.length == 0) {
-			return Collections.emptyList();
-		}
-		List<String> out = new ArrayList<>(names.length);
-		for (String n : names) {
-			if (n != null && !n.isEmpty()) {
-				out.add(n);
-			}
-		}
-		return out;
+		return WebPacks.listResourcePacks();
 	}
 
 	private static boolean trackedFileExists(final String filename) {
@@ -874,6 +876,7 @@ public final class ModrinthClient {
 		}
 		String targetLow = filename.toLowerCase(Locale.ROOT);
 		String targetFlat = normalizeToken(filename);
+		String rpSanitized = WebPacks.sanitizeFilename(filename);
 		for (WebMods.InstalledMod mod : WebMods.listMods()) {
 			if (mod.file.equalsIgnoreCase(filename) || normalizeToken(mod.file).equals(targetFlat)) {
 				return true;
@@ -892,7 +895,8 @@ public final class ModrinthClient {
 			}
 		}
 		for (String rp : listResourcePackFiles()) {
-			if (rp.equalsIgnoreCase(filename) || normalizeToken(rp).equals(targetFlat)
+			if (rp.equalsIgnoreCase(filename) || rp.equalsIgnoreCase(rpSanitized)
+					|| normalizeToken(rp).equals(targetFlat)
 					|| (!targetLow.endsWith(".zip") && rp.equalsIgnoreCase(filename + ".zip"))) {
 				return true;
 			}
@@ -1051,6 +1055,43 @@ public final class ModrinthClient {
 		return null;
 	}
 
+	@Nullable
+	public static String findInstalledResourcePackFile(final ProjectHit hit) {
+		if (hit == null || !"resourcepack".equals(hit.projectType)) {
+			return null;
+		}
+		ensureInstalledMapLoaded();
+		List<String> stored = listResourcePackFiles();
+		if (stored.isEmpty()) {
+			return null;
+		}
+		if (hit.id != null && !hit.id.isEmpty()) {
+			String mapped = INSTALLED_PROJECT_FILES.get(hit.id);
+			if (mapped != null && !mapped.isEmpty()) {
+				String mappedSanitized = WebPacks.sanitizeFilename(mapped);
+				String mappedFlat = normalizeToken(mapped);
+				for (String rp : stored) {
+					if (rp.equalsIgnoreCase(mapped) || rp.equalsIgnoreCase(mappedSanitized)
+							|| normalizeToken(rp).equals(mappedFlat)
+							|| (!mapped.toLowerCase(Locale.ROOT).endsWith(".zip") && rp.equalsIgnoreCase(mapped + ".zip"))) {
+						return rp;
+					}
+				}
+			}
+		}
+		String slugLow = hit.slug == null ? "" : hit.slug.toLowerCase(Locale.ROOT);
+		String slugFlat = normalizeToken(slugLow);
+		String slugBase = stripResourcePackSuffix(slugFlat);
+		for (String rp : stored) {
+			String rpl = normalizeToken(rp);
+			if ((slugFlat.length() >= 3 && rpl.contains(slugFlat))
+					|| (slugBase.length() >= 4 && rpl.contains(slugBase))) {
+				return rp;
+			}
+		}
+		return null;
+	}
+
 	public static boolean isInstalled(final ProjectHit hit) {
 		if (hit == null) {
 			return false;
@@ -1103,13 +1144,7 @@ public final class ModrinthClient {
 			return false;
 		}
 		if ("resourcepack".equals(hit.projectType)) {
-			for (String rp : listResourcePackFiles()) {
-				String rpl = normalizeToken(rp);
-				if (!slugFlat.isEmpty() && rpl.contains(slugFlat)) {
-					return true;
-				}
-			}
-			return false;
+			return findInstalledResourcePackFile(hit) != null;
 		}
 		for (WebMods.InstalledMod mod : WebMods.listMods()) {
 			String idLow = mod.info.id.toLowerCase(Locale.ROOT);
@@ -2182,8 +2217,14 @@ public final class ModrinthClient {
 						String dlErr = ok ? "" : jsBatchResultErr(batchId, i);
 						String err = null;
 						boolean isModOrDp = "mod".equals(item.projectType) || "datapack".equals(item.projectType);
-						String prevProjectFile = (isModOrDp && item.projectId != null && !item.projectId.isEmpty())
+						boolean isResourcePack = "resourcepack".equals(item.projectType);
+						String prevProjectFile = ((isModOrDp || isResourcePack) && item.projectId != null && !item.projectId.isEmpty())
 							? INSTALLED_PROJECT_FILES.get(item.projectId) : null;
+						String storedFile = isModOrDp
+							? ModJarInspector.sanitizeFilename(item.filename)
+							: (isResourcePack ? WebPacks.sanitizeFilename(item.filename) : item.filename);
+						String rpSupersede = (isResourcePack && prevProjectFile != null && !prevProjectFile.isEmpty()
+							&& !prevProjectFile.equalsIgnoreCase(storedFile)) ? prevProjectFile : null;
 						if (!ok || data == null || data.getLength() == 0) {
 							err = (dlErr != null && !dlErr.isEmpty())
 								? friendlyError(dlErr)
@@ -2194,8 +2235,8 @@ public final class ModrinthClient {
 								jsReleaseBatchResultBytes(batchId, i);
 								if ("shader".equals(item.projectType)) {
 									err = ShaderPacks.accept(item.filename, raw);
-								} else if ("resourcepack".equals(item.projectType)) {
-									err = WebPacks.installResourcePack(item.filename, raw);
+								} else if (isResourcePack) {
+									err = WebPacks.installResourcePack(item.filename, raw, rpSupersede);
 								} else {
 									err = WebMods.accept(item.filename, raw);
 								}
@@ -2211,11 +2252,10 @@ public final class ModrinthClient {
 							fatalErr = err;
 							break;
 						}
-						String storedFile = isModOrDp
-							? ModJarInspector.sanitizeFilename(item.filename)
-							: item.filename;
-						if (prevProjectFile != null && !prevProjectFile.isEmpty() && !prevProjectFile.equalsIgnoreCase(storedFile)) {
+						if (isModOrDp && prevProjectFile != null && !prevProjectFile.isEmpty() && !prevProjectFile.equalsIgnoreCase(storedFile)) {
 							WebMods.removeBatch(Collections.singletonList(prevProjectFile));
+						} else if (rpSupersede != null) {
+							INSTALLED_META_BY_FILE.remove(rpSupersede.toLowerCase(Locale.ROOT));
 						}
 						recordInstalledMeta(new InstalledMeta(
 							item.projectId, item.slug, item.versionId, storedFile,
@@ -2282,11 +2322,16 @@ public final class ModrinthClient {
 			(ok, data, dlErr) -> {
 				ensureInstalledMapLoaded();
 				boolean isModOrDp = "mod".equals(item.projectType) || "datapack".equals(item.projectType);
-				String storedFile = isModOrDp ? ModJarInspector.sanitizeFilename(item.filename) : item.filename;
-				String prevProjectFile = (isModOrDp && item.projectId != null && !item.projectId.isEmpty())
+				boolean isResourcePack = "resourcepack".equals(item.projectType);
+				String storedFile = isModOrDp
+					? ModJarInspector.sanitizeFilename(item.filename)
+					: (isResourcePack ? WebPacks.sanitizeFilename(item.filename) : item.filename);
+				String prevProjectFile = ((isModOrDp || isResourcePack) && item.projectId != null && !item.projectId.isEmpty())
 					? INSTALLED_PROJECT_FILES.get(item.projectId) : null;
-				boolean hasSupersede = prevProjectFile != null && !prevProjectFile.isEmpty()
+				boolean hasSupersede = isModOrDp && prevProjectFile != null && !prevProjectFile.isEmpty()
 					&& !prevProjectFile.equalsIgnoreCase(storedFile);
+				String rpSupersede = (isResourcePack && prevProjectFile != null && !prevProjectFile.isEmpty()
+					&& !prevProjectFile.equalsIgnoreCase(storedFile)) ? prevProjectFile : null;
 				String err = null;
 				if (!ok || data == null || data.getLength() == 0) {
 					err = (dlErr != null && !dlErr.isEmpty())
@@ -2300,13 +2345,15 @@ public final class ModrinthClient {
 						byte[] raw = data.copyToJavaArray();
 						if ("shader".equals(item.projectType)) {
 							err = ShaderPacks.accept(item.filename, raw);
-						} else if ("resourcepack".equals(item.projectType)) {
-							err = WebPacks.installResourcePack(item.filename, raw);
+						} else if (isResourcePack) {
+							err = WebPacks.installResourcePack(item.filename, raw, rpSupersede);
 						} else {
 							err = WebMods.accept(item.filename, raw);
 						}
 						if ((err == null || err.isEmpty()) && hasSupersede) {
 							WebMods.removeBatch(Collections.singletonList(prevProjectFile));
+						} else if ((err == null || err.isEmpty()) && rpSupersede != null) {
+							INSTALLED_META_BY_FILE.remove(rpSupersede.toLowerCase(Locale.ROOT));
 						}
 					} catch (Throwable e) {
 						err = "Install error: " + e.getMessage();

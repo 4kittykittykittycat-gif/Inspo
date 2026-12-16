@@ -252,23 +252,25 @@ const mockSearchHandler = async (urlStr) => {
 		const offset = Number(u.searchParams.get("offset") || 0);
 		const limit = Number(u.searchParams.get("limit") || 20);
 		const isPack = facets.includes("project_type:modpack");
+		const isRp = facets.includes("project_type:resourcepack");
+		const pType = isPack ? "modpack" : (isRp ? "resourcepack" : "mod");
 		const hits = [];
 		for (let i = 0; i < Math.min(limit, 5); i++) {
 			const idx = offset + i;
 			hits.push({
-				project_id: (isPack ? "pack" : "mod") + "_" + idx,
-				slug: (isPack ? "sample-pack-" : "sample-mod-") + idx,
-				title: (isPack ? "Sample Pack " : "Sample Mod ") + idx + (q ? " [" + q + "]" : ""),
+				project_id: (isPack ? "pack" : (isRp ? "rp" : "mod")) + "_" + idx,
+				slug: (isPack ? "sample-pack-" : (isRp ? "sample-rp-" : "sample-mod-")) + idx,
+				title: (isPack ? "Sample Pack " : (isRp ? "Sample RP " : "Sample Mod ")) + idx + (q ? " [" + q + "]" : ""),
 				description: "Synthetic hit #" + idx,
 				author: "tester",
-				project_type: isPack ? "modpack" : "mod",
+				project_type: pType,
 				icon_url: "",
 				downloads: 10000 - idx * 100,
 				follows: 500 - idx,
 				latest_version: "ver_" + idx,
 				versions: ["1.21.4", "26.1", "26.3"],
-				categories: isPack ? ["fabric", "optimization"] : ["fabric", "utility"],
-				display_categories: ["optimization"],
+				categories: isPack ? ["fabric", "optimization"] : (isRp ? ["vanilla-like", "16x"] : ["fabric", "utility"]),
+				display_categories: isRp ? ["vanilla-like", "16x"] : ["optimization"],
 				client_side: "required",
 				server_side: "optional",
 			});
@@ -314,6 +316,26 @@ try {
 		packRes.hits.length > 0 && packRes.hits[0].projectType === "modpack",
 		"mock_modpack_search_results",
 		`type=${packRes.hits[0]?.projectType}`,
+		true,
+	);
+
+	// Check URL facet encoding for resourcepack search with category + MC version!
+	recordedUrls.length = 0;
+	const rpRes = await mockApi.search({ query: "", projectType: "resourcepack", mcVersion: "26.3", category: "vanilla-like", sort: "downloads", offset: 0, limit: 20 });
+	const rpUrl = recordedUrls[recordedUrls.length - 1] || "";
+	const decodedRpUrl = decodeURIComponent(rpUrl);
+	check(
+		decodedRpUrl.includes("project_type:resourcepack")
+			&& decodedRpUrl.includes("categories:vanilla-like")
+			&& decodedRpUrl.includes("versions:26.3"),
+		"mock_resourcepack_search_facet",
+		`url=${decodedRpUrl}`,
+		true,
+	);
+	check(
+		rpRes.hits.length > 0 && rpRes.hits[0].projectType === "resourcepack",
+		"mock_resourcepack_search_results",
+		`type=${rpRes.hits[0]?.projectType}`,
 		true,
 	);
 } catch (err) {
@@ -965,6 +987,14 @@ if (!OFFLINE) {
 		// Direct Modrinth URL paste lookup
 		const urlMod = await liveApi.search({ query: "https://modrinth.com/mod/sodium", projectType: "mod", mcVersion: "any", sort: "relevance", offset: 0, limit: 5 });
 		check(urlMod.hits.some((h) => h.slug === "sodium"), "live_search_direct_modrinth_url_paste", `hits=${urlMod.hits.length} top=${urlMod.hits[0]?.slug}`, true);
+
+		// Live resource pack search + category facet + URL paste
+		const rpBroad = await liveApi.search({ query: "", projectType: "resourcepack", mcVersion: "any", category: "vanilla-like", sort: "downloads", offset: 0, limit: 10 });
+		check(rpBroad.hits.length > 0 && rpBroad.hits.every((h) => h.projectType === "resourcepack"), "live_resourcepack_search_vanilla_like", `hits=${rpBroad.hits.length} top=${rpBroad.hits[0]?.slug}`, true);
+		const rpQuery = await liveApi.search({ query: "fresh animations", projectType: "resourcepack", mcVersion: "any", sort: "relevance", offset: 0, limit: 10 });
+		check(rpQuery.hits.some((h) => h.projectType === "resourcepack" && h.title.toLowerCase().includes("fresh")), "live_resourcepack_search_fresh_animations", `hits=${rpQuery.hits.length} top=${rpQuery.hits[0]?.title}`, true);
+		const rpUrlHit = await liveApi.search({ query: "https://modrinth.com/resourcepack/fresh-animations", projectType: "resourcepack", mcVersion: "any", sort: "relevance", offset: 0, limit: 5 });
+		check(rpUrlHit.hits.some((h) => h.slug === "fresh-animations"), "live_resourcepack_url_paste", `hits=${rpUrlHit.hits.length} top=${rpUrlHit.hits[0]?.slug}`, true);
 	} catch (err) {
 		fail("live_modrinth_api_error", String(err && err.message ? err.message : err));
 	}
@@ -1062,6 +1092,40 @@ check(/isTeaVmEngineModule/.test(indexHtmlSrc)
 		&& /WebAssembly\.Module\.exports/.test(indexHtmlSrc),
 	"html_shared_wasm_module_guard_blocks_helper_wasm_poisoning",
 	"index.html must guard window.__minecraftWebSharedModule against helper WASM modules (xz_loader/limg/wgsl)", true);
+
+const webPacksSrc = fs.readFileSync(path.join(REPO, "target_teavm_263", "src", "main", "java", "net", "minecraft", "client", "web", "WebPacks.java"), "utf8");
+const rpScreenSrc = fs.readFileSync(path.join(REPO, "target_teavm_263", "src", "main", "java", "net", "minecraft", "client", "web", "ModrinthResourcePackScreen.java"), "utf8");
+const packSelPatchSrc = fs.readFileSync(path.join(REPO, "patches", "port263", "net", "minecraft", "client", "gui", "screens", "packs", "PackSelectionScreen.json"), "utf8");
+check(/canBrowseModrinthOverride\s*=\s*WebPacks::isResourcePackDir/.test(webPacksSrc)
+		&& /browseModrinthOverride\s*=\s*WebPacks::openModrinthBrowser/.test(webPacksSrc)
+		&& /isPackRemovableOverride\s*=\s*WebPacks::isRemovablePack/.test(webPacksSrc)
+		&& /removePackOverride\s*=\s*WebPacks::removePack/.test(webPacksSrc)
+		&& /drainPendingInstalledPacksOverride\s*=\s*WebPacks::drainPendingInstalledPacks/.test(webPacksSrc)
+		&& /ModrinthClient\.forgetInstalled\("",\s*rel\)/.test(webPacksSrc)
+		&& /rel\.startsWith\("__mcweb_mod_"\)/.test(webPacksSrc)
+		&& /supersedeFilename/.test(webPacksSrc),
+	"java_resourcepack_removal_and_hooks_in_webpacks",
+	"WebPacks must wire PackSelectionScreen removal + Modrinth hooks with traversal/internal-pack guards and ModrinthClient.forgetInstalled", true);
+check(/findInstalledResourcePackFile/.test(modrinthClientSrc)
+		&& /WebPacks\.sanitizeFilename\(item\.filename\)/.test(modrinthClientSrc)
+		&& /WebPacks\.installResourcePack\(item\.filename,\s*raw,\s*rpSupersede\)/.test(modrinthClientSrc),
+	"java_modrinth_client_resourcepack_tracking_and_supersede", "", true);
+check(/"resourcepack"/.test(rpScreenSrc)
+		&& /ModrinthClient\.quickInstall/.test(rpScreenSrc)
+		&& /new ModrinthProjectScreen\(this,\s*hit\)/.test(rpScreenSrc)
+		&& /ModrinthClient\.findInstalledResourcePackFile/.test(rpScreenSrc)
+		&& /WebPacks\.isResourcePackSelected/.test(rpScreenSrc)
+		&& /ModrinthClient\.cancelPendingThumbnails\(\)/.test(rpScreenSrc)
+		&& /ModrinthClient\.isInstallInProgress\(\)/.test(rpScreenSrc)
+		&& /event\.button\(\)\s*==\s*1/.test(rpScreenSrc),
+	"java_modrinth_resourcepack_browser_screen", "", true);
+check(/Browse Modrinth/.test(packSelPatchSrc)
+		&& /Remove/.test(packSelPatchSrc)
+		&& /syncListSelections/.test(packSelPatchSrc)
+		&& /drainPendingInstalledPacksOverride/.test(packSelPatchSrc)
+		&& /added\(\)/.test(packSelPatchSrc)
+		&& /super\.added/.test(packSelPatchSrc),
+	"java_pack_selection_screen_patch_remove_and_modrinth", "", true);
 
 console.log(`\nMODRINTH_SELFCHECK_SUMMARY: passed=${passed} failed=${failed} warned=${warned} strict=${STRICT}`);
 if (failed > 0) {

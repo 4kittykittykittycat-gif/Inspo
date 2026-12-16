@@ -2,8 +2,15 @@
 
 package net.minecraft.client.web;
 
+import java.io.File;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.repository.PackRepository;
+import org.jspecify.annotations.Nullable;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
@@ -11,6 +18,8 @@ import org.teavm.jso.typedarrays.Int8Array;
 
 public final class WebPacks {
 	private static final String DIR = "/resourcepacks";
+	private static final String FILE_PACK_PREFIX = "file/";
+	private static final List<String> pendingInstalledPackIds = new ArrayList<>();
 
 	private WebPacks() {
 	}
@@ -20,6 +29,11 @@ public final class WebPacks {
 		net.minecraft.client.gui.screens.packs.PackSelectionScreen.openPackFolderOverride = WebPacks::choosePack;
 		net.minecraft.client.gui.screens.packs.PackSelectionScreen.openPackFolderTitleOverride =
 			net.minecraft.network.chat.Component.literal("Add Pack...");
+		net.minecraft.client.gui.screens.packs.PackSelectionScreen.canBrowseModrinthOverride = WebPacks::isResourcePackDir;
+		net.minecraft.client.gui.screens.packs.PackSelectionScreen.browseModrinthOverride = WebPacks::openModrinthBrowser;
+		net.minecraft.client.gui.screens.packs.PackSelectionScreen.isPackRemovableOverride = WebPacks::isRemovablePack;
+		net.minecraft.client.gui.screens.packs.PackSelectionScreen.removePackOverride = WebPacks::removePack;
+		net.minecraft.client.gui.screens.packs.PackSelectionScreen.drainPendingInstalledPacksOverride = WebPacks::drainPendingInstalledPacks;
 		WebWorlds.install();
 		CreditsScreen.install();
 		net.minecraft.client.web.shaderpack.ShaderPacks.install();
@@ -32,9 +46,180 @@ public final class WebPacks {
 		clickPicker();
 	}
 
+	public static boolean isResourcePackDir(final @Nullable Path dir) {
+		if (dir == null) {
+			return false;
+		}
+		String p = dir.toString().replace('\\', '/');
+		while (p.length() > 1 && p.endsWith("/")) {
+			p = p.substring(0, p.length() - 1);
+		}
+		return DIR.equals(p);
+	}
+
+	public static void openModrinthBrowser(final net.minecraft.client.gui.screens.packs.PackSelectionScreen parent) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || parent == null || !isResourcePackDir(parent.packDir())) {
+			return;
+		}
+		pendingInstalledPackIds.clear();
+		minecraft.gui.setScreen(new ModrinthResourcePackScreen(parent));
+	}
+
+	public static List<String> drainPendingInstalledPacks() {
+		if (pendingInstalledPackIds.isEmpty()) {
+			return Collections.emptyList();
+		}
+		List<String> copy = new ArrayList<>(pendingInstalledPackIds);
+		pendingInstalledPackIds.clear();
+		return copy;
+	}
+
+	/** List user-stored resource pack filenames under {@code /resourcepacks} (excluding internal mod asset packs). */
+	public static List<String> listResourcePacks() {
+		File dir = new File(DIR);
+		String[] names = dir.list();
+		if (names == null || names.length == 0) {
+			return Collections.emptyList();
+		}
+		List<String> out = new ArrayList<>(names.length);
+		for (String n : names) {
+			if (n == null || n.isEmpty() || n.startsWith("__mcweb_mod_")) {
+				continue;
+			}
+			out.add(n);
+		}
+		Collections.sort(out, String.CASE_INSENSITIVE_ORDER);
+		return out;
+	}
+
+	/** True when {@code filename} under {@code /resourcepacks} is currently selected in the resource pack repository. */
+	public static boolean isResourcePackSelected(final @Nullable String filename) {
+		if (filename == null || filename.isEmpty()) {
+			return false;
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || minecraft.getResourcePackRepository() == null) {
+			return false;
+		}
+		String want = FILE_PACK_PREFIX + filename;
+		for (String id : minecraft.getResourcePackRepository().getSelectedIds()) {
+			if (want.equals(id) || want.equalsIgnoreCase(id)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Nullable
+	private static String removableFileName(final @Nullable String packId) {
+		if (packId == null || !packId.startsWith(FILE_PACK_PREFIX)) {
+			return null;
+		}
+		String rel = packId.substring(FILE_PACK_PREFIX.length());
+		if (rel.isEmpty() || ".".equals(rel) || "..".equals(rel)
+				|| rel.indexOf('/') >= 0 || rel.indexOf('\\') >= 0
+				|| rel.startsWith("__mcweb_mod_")) {
+			return null;
+		}
+		return rel;
+	}
+
+	/** True when {@code packId} refers to a user-added file or folder inside {@code packDir} that can be deleted. */
+	public static boolean isRemovablePack(final @Nullable Path packDir, final @Nullable String packId) {
+		if (packDir == null) {
+			return false;
+		}
+		String rel = removableFileName(packId);
+		if (rel == null) {
+			return false;
+		}
+		File target = new File(packDir.toFile(), rel);
+		return target.exists();
+	}
+
+	/** Delete a user-added resource/data pack from {@code packDir} (mirrored to IndexedDB) and forget Modrinth tracking. */
+	public static boolean removePack(final @Nullable Path packDir, final @Nullable String packId) {
+		if (!isRemovablePack(packDir, packId)) {
+			return false;
+		}
+		String rel = removableFileName(packId);
+		if (rel == null) {
+			return false;
+		}
+		File target = new File(packDir.toFile(), rel);
+		boolean deleted = deleteRecursive(target);
+		if (!deleted && target.exists()) {
+			System.out.println("[26.3-web] could not remove pack " + rel + " from " + packDir);
+			toast("Could not remove pack", rel);
+			return false;
+		}
+		pendingInstalledPackIds.remove(packId);
+		if (isResourcePackDir(packDir)) {
+			net.minecraft.client.web.mods.ModrinthClient.forgetInstalled("", rel);
+		}
+		System.out.println("[26.3-web] removed pack " + rel + " from " + packDir);
+		return true;
+	}
+
+	/** Delete a user resource pack directly from {@code /resourcepacks} by filename, optionally updating active selection. */
+	public static boolean removeResourcePack(final @Nullable String filename, final boolean reloadRepository) {
+		if (filename == null || filename.isEmpty()
+				|| filename.indexOf('/') >= 0 || filename.indexOf('\\') >= 0
+				|| ".".equals(filename) || "..".equals(filename)
+				|| filename.startsWith("__mcweb_mod_")) {
+			return false;
+		}
+		File target = new File(DIR + "/" + filename);
+		if (!target.exists()) {
+			return false;
+		}
+		boolean deleted = deleteRecursive(target);
+		if (!deleted && target.exists()) {
+			return false;
+		}
+		String id = FILE_PACK_PREFIX + filename;
+		pendingInstalledPackIds.remove(id);
+		net.minecraft.client.web.mods.ModrinthClient.forgetInstalled("", filename);
+		if (reloadRepository) {
+			Minecraft minecraft = Minecraft.getInstance();
+			if (minecraft != null) {
+				PackRepository repository = minecraft.getResourcePackRepository();
+				repository.reload();
+				List<String> selected = new ArrayList<>(repository.getSelectedIds());
+				if (selected.removeIf(s -> id.equalsIgnoreCase(s))) {
+					repository.setSelected(selected);
+					minecraft.options.updateResourcePacks(repository);
+				}
+			}
+		}
+		System.out.println("[26.3-web] removed resource pack " + filename + " from " + DIR);
+		return true;
+	}
+
+	private static boolean deleteRecursive(final File file) {
+		if (file == null || !file.exists()) {
+			return false;
+		}
+		if (file.isDirectory()) {
+			File[] children = file.listFiles();
+			if (children != null) {
+				for (File child : children) {
+					deleteRecursive(child);
+				}
+			}
+		}
+		return file.delete();
+	}
+
 	/** Install and enable a resource pack zip directly from raw bytes (e.g., downloaded from Modrinth). Returns null on success or an error message. */
 	public static String installResourcePack(final String filename, final byte[] bytes) {
-		String name = sanitize(filename);
+		return installResourcePack(filename, bytes, null);
+	}
+
+	/** Install and enable a resource pack zip, optionally replacing an older superseded filename atomically after write. */
+	public static String installResourcePack(final String filename, final byte[] bytes, final @Nullable String supersedeFilename) {
+		String name = sanitizeFilename(filename);
 		String problem = whyNotAPack(bytes);
 		if (SHADER_PACK.equals(problem)) {
 			String err = net.minecraft.client.web.shaderpack.ShaderPacks.accept(filename, bytes);
@@ -54,19 +239,50 @@ public final class WebPacks {
 			toast("Could not add " + filename, "The browser refused to store it (out of space?)");
 			return "Storage write failed";
 		}
+		String supersededId = null;
+		if (supersedeFilename != null && !supersedeFilename.isEmpty()
+				&& !supersedeFilename.equalsIgnoreCase(name)
+				&& supersedeFilename.indexOf('/') < 0 && supersedeFilename.indexOf('\\') < 0
+				&& !".".equals(supersedeFilename) && !"..".equals(supersedeFilename)
+				&& !supersedeFilename.startsWith("__mcweb_mod_")) {
+			File oldFile = new File(DIR + "/" + supersedeFilename);
+			if (oldFile.exists()) {
+				deleteRecursive(oldFile);
+			}
+			supersededId = FILE_PACK_PREFIX + supersedeFilename;
+			pendingInstalledPackIds.remove(supersededId);
+		}
 		System.out.println("[26.3-web] added pack " + name + " to " + DIR + " (" + bytes.length + " bytes)");
+		String id = FILE_PACK_PREFIX + name;
+		if (!pendingInstalledPackIds.contains(id)) {
+			pendingInstalledPackIds.add(id);
+		}
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft != null) {
 			PackRepository repository = minecraft.getResourcePackRepository();
 			repository.reload();
-			String id = "file/" + name;
 			if (repository.getAvailableIds().contains(id)) {
-				java.util.List<String> selected = new java.util.ArrayList<>(repository.getSelectedIds());
+				List<String> selected = new ArrayList<>(repository.getSelectedIds());
+				int replaceIdx = -1;
+				final String supersededToDrop = supersededId;
+				if (supersededToDrop != null) {
+					for (int i = 0; i < selected.size(); i++) {
+						if (supersededToDrop.equalsIgnoreCase(selected.get(i))) {
+							replaceIdx = i;
+							break;
+						}
+					}
+					selected.removeIf(s -> supersededToDrop.equalsIgnoreCase(s));
+				}
 				if (!selected.contains(id)) {
-					selected.add(id);
+					if (replaceIdx >= 0 && replaceIdx <= selected.size()) {
+						selected.add(replaceIdx, id);
+					} else {
+						selected.add(id);
+					}
 				}
 				repository.setSelected(selected);
-				java.util.List<String> previous = java.util.List.copyOf(minecraft.options.resourcePacks);
+				List<String> previous = List.copyOf(minecraft.options.resourcePacks);
 				minecraft.options.updateResourcePacks(repository);
 				if (previous.equals(minecraft.options.resourcePacks)) {
 					minecraft.reloadResourcePacks();
@@ -228,14 +444,24 @@ public final class WebPacks {
 			? screen : null;
 	}
 
-	private static String sanitize(final String filename) {
+	public static String sanitizeFilename(final @Nullable String filename) {
+		if (filename == null || filename.isEmpty()) {
+			return "pack.zip";
+		}
 		StringBuilder out = new StringBuilder();
 		for (int i = 0; i < filename.length() && out.length() < 64; i++) {
 			char c = filename.charAt(i);
 			out.append(c == '/' || c == '\\' || c == ':' || c < ' ' ? '_' : c);
 		}
-		String name = out.toString();
-		return name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? name : name + ".zip";
+		String name = out.toString().trim();
+		if (name.isEmpty() || ".".equals(name) || "..".equals(name)) {
+			name = "pack";
+		}
+		return name.toLowerCase(Locale.ROOT).endsWith(".zip") ? name : name + ".zip";
+	}
+
+	private static String sanitize(final String filename) {
+		return sanitizeFilename(filename);
 	}
 
 	@JSFunctor
