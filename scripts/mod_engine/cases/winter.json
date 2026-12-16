@@ -1,0 +1,31 @@
+{
+  "block": "sereneseasons:season_sensor",
+  "mode": {
+    "season": "1"
+  },
+  "query": "season get",
+  "steps": [
+    {
+      "set": "season set mid_autumn",
+      "reply": "Set season to Mid Autumn",
+      "prefix": "Current season is Mid Autumn,",
+      "value": "0",
+      "lit": false
+    },
+    {
+      "set": "season set mid_summer",
+      "reply": "Set season to Mid Summer",
+      "prefix": "Current season is Mid Summer,",
+      "value": "6",
+      "lit": true,
+      "reopen": true
+    },
+    {
+      "set": "season set mid_winter",
+      "reply": "Set season to Mid Winter",
+      "prefix": "Current season is Mid Winter,",
+      "value": "0",
+      "lit": false
+    }
+  ]
+}

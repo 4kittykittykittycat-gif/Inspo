@@ -1,0 +1,12 @@
+{
+  "starter": {
+    "food": "minecraft:bread",
+    "quantity": 9,
+    "slot": 1,
+    "equipment": {
+      "hotbar.0": "minecraft:wooden_sword",
+      "armor.feet": "minecraft:leather_boots",
+      "weapon.offhand": "minecraft:shield"
+    }
+  }
+}

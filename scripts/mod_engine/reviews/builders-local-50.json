@@ -1,0 +1,308 @@
+{
+  "build": "local-50",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-18/minecraft-web-jvm-translator.js": "8d6acd69d2dfd7c74dc83930be40575246beb604e8dd36e6e36a0efadbb5b08e",
+    "build/site-astra-18/wasm-gc/classes263m.wasm": "74c84505400ab70db58bf25011b867dc937c7f03bf0fcf868801bd4a30e6dd85",
+    "build/pack-local-50/builders.json": "6d73e843570682f2ae2a86c91c4a64ec0562a6223ed1424e4b4b925693999f0b",
+    "build/pack-local-50/builders.log": "36f8972c70de97476ac1e43cec8d9e66223a6947470f9c960815b51ee06f9ec0",
+    "build/pack-local-50/builders-crafted-1.jpg": "f4a17841f1f4088db3ea86d9fd754e320e2fddb6f8f3f436d5d67188fe4d5523",
+    "build/pack-local-50/builders-built-1.jpg": "fb68d35aa3efadc35186d47673d32a3a55437587c87f695f8d0222a2d0c2335f",
+    "build/pack-local-50/builders-removed-1.jpg": "3f89129d07f15a0022f7d424bf026f0d887da83a46f658bcf584a2b97811f9ca",
+    "build/pack-local-50/builders-crafted-2.jpg": "6257e6e76b8847b7c103a447192e842509386765dee5771e865e773d561717c7",
+    "build/pack-local-50/builders-built-2.jpg": "f5b5c320283d183276181371880936cabff273861f9aa06e36627ee5830f450c",
+    "build/pack-local-50/builders-removed-2.jpg": "278540cc6b4bd4e3ecdc03962a4266ab6049d1114a166c7ab8b58476594ea071",
+    "build/pack-local-50/builders-crafted-3.jpg": "06608860470d37665c152936e9863c6d00bdb384ea3ff054ebe28987c8dbe755",
+    "build/pack-local-50/builders-built-3.jpg": "87c6afaeb8abe108fa2f1c1fc72f3705f346b34d7d38706b63cf452153812008",
+    "build/pack-local-50/builders-removed-3.jpg": "9854790f55f1561ef3bcc5fcf604a52ff75c5012054e9b5c5740c5800b479d3c",
+    "build/pack-local-50/builders-crafted-4.jpg": "cf8ea02d81774692ddcabff8d72c8201c593c3ed79d3dd3840f4db49eeace59d",
+    "build/pack-local-50/builders-built-4.jpg": "34baecf183a0cc42fd133e182dc867b87a1e4390eaaac395576fc7c1505086e6",
+    "build/pack-local-50/builders-removed-4.jpg": "c03c71eb806eb494e0247001627f4b91c37b534993edbaa8f01078fca0291d46",
+    "build/pack-local-50/builders-crafted-5.jpg": "0745412cd56330a638ad3d62fc4bf4e8e6f2d4d66d483bc01aa95ea7f444bfde",
+    "build/pack-local-50/builders-built-5.jpg": "9a75cf6fb6397b00df7e7cba3a86a2178a7e4a0c6727f480df597ced91e425f6",
+    "build/pack-local-50/builders-removed-5.jpg": "ee1575f59b9bf21f9e79ebc9c03df04219305144d4f45f95d63bd68ca0b98993",
+    "build/pack-local-50/builders-crafted-6.jpg": "8e2d39d3eabbe3e067351bf4f5b74917e3fd4179d4b49314bd4b2ed588b0d5b7",
+    "build/pack-local-50/builders-built-6.jpg": "1d1aae2fc43f4c01a87cdaa706b830cbddd2056583afa5c79b62ee2b9da9e8ba",
+    "build/pack-local-50/builders-removed-6.jpg": "0de102b7518d21070e1f78c8b9856b0e49ad89239cad299acfcbd50619c6c2ea",
+    "build/pack-local-50/builders-crafted-7.jpg": "5af9d40766245ab91f5e6dfa28f309f402e220c152a38b37d973f3412b67333b",
+    "build/pack-local-50/builders-built-7.jpg": "bb36e8c4eecb7d4868bedd86ae70835590bd19458a66e0b78e09e93573a53a82",
+    "build/pack-local-50/builders-removed-7.jpg": "106d72433374820894ab7181b440878c4c3c1f0955c269e38c846ecb4bcf57ac",
+    "build/pack-local-50/builders-crafted-8.jpg": "1235cb5e9e12a5fdb89a90473a72827864a0099e15985fa10c99cd425a46aa6c",
+    "build/pack-local-50/builders-built-8.jpg": "5a1c7e4ff00f93d10858ea4423197c8ca9faa7c4121514e4acc92e7c93cf1c9d",
+    "build/pack-local-50/builders-removed-8.jpg": "ab976a17450bcdf92a0eeb863693a831ad9f9da0b348a2d4ad38f9cb3150f8fb",
+    "build/pack-local-50/builders-crafted-9.jpg": "ee18147c721987b1cfe8c4a95bb112be66dcecbb3af1e0adf0ee784d3d0851f3",
+    "build/pack-local-50/builders-built-9.jpg": "edc7be21a1b231652b5a13706ea762c1b03bcd8d490d94ed8ee8c62c002fc46e",
+    "build/pack-local-50/builders-removed-9.jpg": "c0e3e95872c596a4f760e6eef1fd6f77d75902668aa6cf7543b9f2f3a6d222b3"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8281/?webgl&seed=8675309",
+    "build": "local-50",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwpaths:oak_planks_path",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:oak_log",
+          null,
+          "minecraft:oak_log",
+          "minecraft:stick",
+          null
+        ],
+        "output": "mcwroofs:oak_roof",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_fence",
+          null,
+          "minecraft:oak_fence",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwbridges:oak_log_bridge_middle",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick"
+        ],
+        "output": "mcwfences:oak_horse_fence",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "minecraft:blue_dye",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block"
+        ],
+        "output": "mcwholidays:blue_candy_cane_block",
+        "count": 8,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          null,
+          null,
+          null
+        ],
+        "output": "moarconcrete:blue_concrete_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwfurnitures:oak_stool_chair",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log"
+        ],
+        "output": "mcwstairs:oak_loft_stairs",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:torch",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwlights:oak_tiki_torch",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "registryCheck": true,
+    "frames": true
+  },
+  "targets": {
+    "macaws-paths-and-pavings": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of three oak paths, placement of one and its removal. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "macaws-roofs": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of two oak roof pieces, placement of one and its removal. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "macaws-bridges": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of four oak bridge centers, placement of one and its removal. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "macaws-fences-and-walls": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of three oak horse fences, placement of one and its removal. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "macaws-holidays": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of eight blue candy cane blocks, placement of one and its removal. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "moar-concrete": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of four blue concrete brick blocks, placement of one and its removal. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "macaws-furniture": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of one oak stool chair, placement of one and its removal. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "macaws-stairs": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of three oak loft stairs, placement of one and its removal. Aiming at the lower tread succeeded. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "macaws-lights-and-lamps": {
+      "evidence": "build/pack-local-50/builders.json",
+      "observation": "The server confirmed survival crafting of one oak tiki torch, placement of one and its removal. The lit torch is visible in the capture. The shared mesh worker failed to snapshot this pack.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-18",
+    "files": 5146,
+    "sha256": "c597ecc87ff20a1a6eb802632a05c818080da5e52eda2405947069838f0c5450"
+  }
+}

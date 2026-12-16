@@ -855,7 +855,9 @@
 		if (s.length > 2 && callStrCharAt(s, 0) === "L" && callStrCharAt(s, s.length - 1) === ";") {
 			s = callStrSlice(s, 1, -1);
 		}
-		return callArrJoin(callStrSplit(s, "."), "/");
+		// Internal JVM names already use slashes. Avoid allocating a split
+		// array on every field operation when no dots need conversion.
+		return callStrIndexOf(s, ".") < 0 ? s : callArrJoin(callStrSplit(s, "."), "/");
 	}
 
 	function isProtectedClass(rawName) {

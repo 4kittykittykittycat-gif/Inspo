@@ -1,0 +1,38 @@
+[
+  {
+    "item": "naturescompass:naturescompass",
+    "screen": "NaturesCompassScreen",
+    "actions": [
+      {
+        "minEntries": 3
+      },
+      {
+        "click": [
+          190,
+          20
+        ]
+      },
+      {
+        "text": "forested highlands"
+      },
+      {
+        "entries": 1
+      },
+      {
+        "click": [
+          200,
+          62
+        ]
+      },
+      {
+        "button": "Search"
+      }
+    ],
+    "components": {
+      "naturescompass:compass_state": 2,
+      "naturescompass:biome_id": "terralith:forested_highlands",
+      "naturescompass:found_x": null,
+      "naturescompass:found_z": null
+    }
+  }
+]

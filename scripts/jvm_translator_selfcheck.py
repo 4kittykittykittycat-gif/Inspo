@@ -2247,7 +2247,7 @@ def check_css_and_java_mod_sources() -> list:
     assert "repositionElements()" in sos_src, "ShaderOptionsScreen missing repositionElements()"
     for sp_sym in (
         "hasShadowPass(", "willRenderShadowThisFrame(", "shadowResolution(", "shadowCullDistance(",
-        "shadowFrustumVersion(", "shadowFrustumSectionBounds(", "isSectionInShadowFrustum(", "mw-sp-v8",
+        "shadowFrustumVersion(", "shadowFrustumSectionBounds(", "isSectionInShadowFrustum(", "mw-sp-v9",
         "isLowEndGpu(", "shadowBackgroundCompileBudget(", "notifyShadowGeometryChanged(",
         "onTagsUpdated(", "0.75F",
     ):
@@ -3058,7 +3058,7 @@ def build_live_js_harness(translator_path: Path, bridge_path: Path, jar_bytes: b
   // reaches the 20M back-edge cap in reasonable time; the per-invocation clock has to stop it.
   // Later runs of the same method are capped hard, and ordinary long loops are left alone.
   var wdOk = false, wdDetail = "";
-  var prevBudget = rt.loopBudgetMs;
+  var prevBudget = rt.loopBudgetMs, prevStepLimit = rt.stepLimit;
   rt.loopBudgetMs = 400;
   try {{
     var spinOk = rt.invokeStatic(modCls, "spinSum", "(I)I", [5000000]) === ((5000000 * 4999999 / 2) | 0);
@@ -3068,6 +3068,14 @@ def build_live_js_harness(translator_path: Path, bridge_path: Path, jar_bytes: b
     var t3 = Date.now();
     try {{ rt.invokeStatic(modCls, "runawayLoop", "(I)I", [20000]); }} catch (e2) {{ secondErr = e2; }}
     t2 = Date.now() - t3;
+    // The repeat budget must also cap very fast loops. Place the general hard
+    // limit one edge beyond that cap so a skipped check is distinguishable.
+    rt.stepLimit = 65537;
+    var fastErr = null;
+    try {{ rt.invokeStatic(modCls, "runawayLoop", "(I)I", [0]); }} catch (e3) {{ fastErr = e3; }}
+    rt.stepLimit = prevStepLimit;
+    check("repeat_loop_step_cap", !!(fastErr && fastErr.__jvmLoopBudget && fastErr.__jvmStepLimit),
+      "fast=" + (fastErr && fastErr.message));
     var spinAfter = rt.invokeStatic(modCls, "spinSum", "(I)I", [5000000]) === ((5000000 * 4999999 / 2) | 0);
     var trips = rt._loopBudgetTrips || [];
     wdOk = spinOk && spinAfter && !!(firstErr && firstErr.__jvmLoopBudget && firstErr.__jvmStepLimit) &&
@@ -3079,6 +3087,7 @@ def build_live_js_harness(translator_path: Path, bridge_path: Path, jar_bytes: b
     wdDetail = "threw " + String(eWd && (eWd.message || eWd));
   }} finally {{
     rt.loopBudgetMs = prevBudget;
+    rt.stepLimit = prevStepLimit;
   }}
   check("loop_watchdog_time_budget", wdOk, wdDetail);
 

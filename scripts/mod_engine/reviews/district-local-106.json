@@ -1,0 +1,222 @@
+{
+  "build": "local-106",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-106/district.json": "b924e4f0b077babe992ed707fe838990b9d56a79ebbe45db8e668fc61deb0d87",
+    "build/pack-local-106/district.log": "52b8ed377cf685cfa3833e62add15d4f624d7e55f2b2d4f327b48d6ad1f39e23",
+    "build/pack-local-106/district-join.cpuprofile": "a56af2f95edb023e967cc4df304a22682e6fa2866816d312e582d19132b5932d",
+    "build/pack-local-106/district-join-methods.json": "21c8259fc3ad6c58467657ddd0565bd3d0c681de8832b7a2de3efe4f453877cc",
+    "build/pack-local-106/district-recipe-1.jpg": "cf1729807ce5dcde397219b458c433a013ac97a01ab570ed99d33201ae4a672c",
+    "build/pack-local-106/district-crafted-1.jpg": "ac5fff6ff7679f3aa5cc2897d4d5b97ea81bcde7b5beb92a4b537c97ab50e1ca",
+    "build/pack-local-106/district-built-1.jpg": "d26af529fe5d6ff1223ca3b7e858880b896e6c2425f4e78272a8d8cf0ef90bda",
+    "build/pack-local-106/district-removed-1.jpg": "9d708dc71264cf277a40b1f2b36d179b4e09a58ceb3b5fb57d3c571efa3a57e8",
+    "build/pack-local-106/district-recipe-2.jpg": "1ce938e5f560a56a9b96eb6fa22cbac73281bfdf975e4c6946aab5b1498faa3d",
+    "build/pack-local-106/district-crafted-2.jpg": "291a1c697fcc80664fe7239390e03485c589d3ff9b4f2b719c23c56b301cfe8a",
+    "build/pack-local-106/district-built-2.jpg": "659fa7511540a991880088633a2315d4b03bf9bd0e7f2d78203263f124116e22",
+    "build/pack-local-106/district-removed-2.jpg": "f855ead0169536aec7d29badd0538299d2be49a998c826ecf34dd9e707a6fe44",
+    "build/pack-local-106/district-recipe-3.jpg": "409e8a9368db82243e65dd0a5414d75dff9a630e411a0bd925d1e41c4ee6792c",
+    "build/pack-local-106/district-crafted-3.jpg": "09cc3afe880ce76228ce6decd6d9581fe1f09a46d94f04153cc809e81af02b31",
+    "build/pack-local-106/district-built-3.jpg": "2197cca7e79e22d2d29e6e269fa49fb483c41a97b60b200ef0ec83e76f81293d",
+    "build/pack-local-106/district-removed-3.jpg": "018ff27d86d1688a71ac74f4b18cec6a4dca9b20129f3b4ade8d30f0f575ef6b",
+    "build/pack-local-106/district-recipe-4.jpg": "08a44178b3e34181b63ca6f93cd285b1f6f35717c98f3d4a90f6565d804f7444",
+    "build/pack-local-106/district-crafted-4.jpg": "4a988c17cb09ad24805b9ba227215d5f083f348e33a3b80ec4421290b1a23118",
+    "build/pack-local-106/district-built-4.jpg": "50585b5c235a2e37b4d479d2571d9ecacc5a6c945dfab3c97f33f22969a0a9ef",
+    "build/pack-local-106/district-removed-4.jpg": "a03f65edd2f23f322e2737fd6a0eb4155b79ca0534bfc65b864672aea09ba5bf",
+    "build/pack-local-106/district-recipe-5.jpg": "0b31ca6cd6a5bbe6e908545d1f98a8c2308415597fe901e850bf3619f69623e8",
+    "build/pack-local-106/district-crafted-5.jpg": "46e5d1f93c2324a49d44983fc133bc7fdbaf6b7bb9dbe49c589e509c209970d8",
+    "build/pack-local-106/district-built-5.jpg": "a0c6f78def343059b5f5741aba879ff967fddb9cc5a4503607ab9b65aa23ab8e",
+    "build/pack-local-106/district-removed-5.jpg": "612f15dbefcf46908505eebf8d4cbb5c7a95c94b7fbd1f7fee5a49c9ee13758f",
+    "build/pack-local-106/district-pair-1.jpg": "ee17710770d38f7f21877fa95cde64daa9873306adc58292aec1fb9fa0c49e25",
+    "build/pack-local-106/district-single-1.jpg": "e2f6844afed01a244aaa213e330345c083e4507417e2139d1e4963e5ebf249f7"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-106",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          null
+        ],
+        "output": "connectedglass:borderless_glass",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "pair": true
+      },
+      {
+        "grid": [
+          "minecraft:flower_pot",
+          "minecraft:flower_pot"
+        ],
+        "output": "beautify:multi_flower_pot",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:ice",
+          "minecraft:ice",
+          null,
+          "minecraft:ice",
+          "minecraft:ice",
+          null
+        ],
+        "output": "ecologics:ice_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass"
+        ],
+        "output": "villagersplus:oceanographer_table",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:book",
+          null,
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:enchanting_table",
+          "minecraft:crying_obsidian"
+        ],
+        "output": "enchantinginfuser:enchanting_infuser",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "profileStartup": true,
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true
+  },
+  "targets": {
+    "connected-glass": {
+      "evidence": "build/pack-local-106/district.json",
+      "observation": "Four glass blocks made four Connecting Glass. Two adjacent placements at (−7, 220, 11) and (−6, 220, 11) consumed two blocks and showed a continuous outline. Breaking the neighbor restored the border in the same view. The server confirmed removal of the last block and ran the services callback.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "beautify-refabricated": {
+      "evidence": "build/pack-local-106/district.json",
+      "observation": "The crafting table combined two separate flower pots. The one crafted multi flower pot placed in survival showed two terracotta pots of different heights. The server emptied the slot and confirmed the placed block and its removal. Planting flowers is untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ecologics": {
+      "evidence": "build/pack-local-106/district.json",
+      "observation": "Four ice blocks made four ice bricks. The player placed one, saw the translucent brick texture and removed the block. The server confirmed three left in inventory. This does not cover the biome additions or animal behavior.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "villagersplus": {
+      "evidence": "build/pack-local-106/district.json",
+      "observation": "Eight glass blocks made an oceanographer table. The player placed and removed it. The wooden top and transparent case rendered. No villager claimed the workstation during the test and no trade was tested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "enchanting-infuser": {
+      "evidence": "build/pack-local-106/district.json",
+      "observation": "The player crafted, placed and removed the infuser. Its open book rendered above the block. Neither its menu nor enchantment costs were tested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-106/district.json",
+      "observation": "The client profile captured the registry sync packet handler and the remapping step. Both registry comparisons matched 2,000 items, 1,615 blocks, 174 entity types and 61,358 block states across the five survival crafting cases. The connected glass changed its border after a neighbor update.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.receivePacket",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply"
+      ],
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}

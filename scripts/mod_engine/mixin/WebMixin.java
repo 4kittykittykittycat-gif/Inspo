@@ -30,6 +30,9 @@ public final class WebMixin {
 	public interface Host {
 		byte[] classBytes(String internalName);
 
+		/** Stable native FabricLoader mode (0 or 1), or -1 if the loader or callback classes may change. */
+		int developmentMode();
+
 		/** Mojang's own class file of a class this port patches; null for any other class. */
 		byte[] officialBytes(String internalName);
 

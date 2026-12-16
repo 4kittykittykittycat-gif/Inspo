@@ -1,0 +1,73 @@
+{
+  "build": "local-8",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-2/minecraft-web-jvm-translator.js": "28291b39e1e0bfec90cd18760adee164d670fb6ba234e3faeddeed314f74a661",
+    "build/site-astra-2/wasm-gc/classes263m.wasm": "58a32c21538fe01f298c07b9435ca410dd971ab9c8a97146034e189c6ee53d7f",
+    "build/pack-local-8/config.json": "1320bd556d1e32d8f2c57fade721f30def1a044b173b42b58944febd820e6310",
+    "build/pack-local-8/config.log": "56ca9e56c61c102951b26a5a4f6aaa5917c3b45c337d74d17c59de24fb404e49",
+    "build/pack-local-8/config-hotkey-1.jpg": "ab44dea7256898d8c0b21c20a8827d8daccf3fa7c45c2318752a29c7a73228ab",
+    "build/pack-local-8/config-world-before.jpg": "e3bd2d0f730eb986a246dca9643ebd3b4ea79cb3f0b6d418ce1112ff0f707c9f",
+    "build/pack-local-8/config-world-after.jpg": "fc0acb5ae118aa15a43675cb8bc436aa6c6b1a6b58778063283c462f8d6b36dc",
+    "build/pack-local-8/config-reopened.jpg": "5e1b4a4f41ac7a7bc667ab10c10de7d4e3304045aeb4617001897686f39d042d"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8265/?webgl&seed=8675309",
+    "build": "local-8",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.1.jar",
+      "sha256": "eba7590abe0bb7b53c8de388b43b45a6b4214160d4fe184ef1537fe5c7d96903"
+    },
+    "visits": [],
+    "recipes": [],
+    "scenario": "cd871eb6c39a6566ee40475d7ee5a4c9087f202285e4f564177fe9ecd3d82cb4"
+  },
+  "targets": {
+    "betterdays": {
+      "evidence": "build/pack-local-8/config.json",
+      "observation": "The supplied common configuration set day and night speed to 2.0. Overworld time advanced 238 ticks over 119 game ticks on the client and 160 over 80 on the server. A second server sample after reopening advanced another 160 over 80. Both loaders ran the declared initializers. The player returned to the world with two other client mods active.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "malilib": {
+      "evidence": "build/pack-local-8/config.json",
+      "observation": "The client ran the main entrypoint and defined 205 archive classes. A+C opened MaLiLibConfigGui with Generic settings and a search field. Escape returned to the world. The mod is client-only. A saved config edit and integration with a dependent mod remain untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "cherished-worlds": {
+      "evidence": "build/pack-local-8/config.json",
+      "observation": "The client defined 19 archive classes and ran the client initializer. Clicking the world star changed Add to Favorites to Remove from Favorites and the star filled in. World selection allowed rejoining. A fresh page still needs to confirm the favorite persisted. The mod is client-only.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-2",
+    "files": 5146,
+    "sha256": "25ac5722956fd8be1171299642c5e7eb43286d80a168e641cd1890f50ffd1a5a"
+  }
+}

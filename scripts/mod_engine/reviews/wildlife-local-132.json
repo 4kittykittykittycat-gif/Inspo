@@ -1,0 +1,198 @@
+{
+  "build": "local-132",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-132/wildlife.json": "4926b86b11cef15636b9c320ef6be6ff44868643f93643469139cdc32fdd3449",
+    "build/pack-local-132/wildlife.log": "f7a70023c0004a989ca11b4359233df80aa459467e6dfac108b842eeec9dc94c",
+    "build/pack-local-132/wildlife-join.cpuprofile": "8d26779ac46d4858be7ff533985489bfe24e7856b864050159475c794e44551e",
+    "build/pack-local-132/wildlife-join-methods.json": "80de4e9e8009442038add5d4ad78bf529feaa1739a3301ff41bb55356206f315",
+    "build/pack-local-132/wildlife-server.cpuprofile": "62958b88d45e92d3ebb0c81031efac823fdd807bf5ac196e3143e0ae95797cbb",
+    "build/pack-local-132/wildlife-server-methods.json": "6e1a3f37d5d04fc6a4bab0776df1644b54bd8032d87a2323fa14c50cea28b7be",
+    "build/pack-local-132/wildlife-use-1-changed.jpg": "039a2fc6a83feedd2d3c191afe8ea68e3cb4bf3a785bd812746690e2bd6a261d",
+    "build/pack-local-132/wildlife-use-2-changed.jpg": "54ff727ac6b8e61ee232295a844f9c54da55c7f73287c7efd7c9d19ca6a2dd4f",
+    "build/pack-local-132/wildlife-use-2-restored.jpg": "7e86ed68019e8f66de84c11cf9da57a47573c04dc2fe5a22e4567bea6419ac81",
+    "build/pack-local-132/wildlife-animal-1.jpg": "fcb77150a36a33b313399ec75a69adc9f304cc775c332dc5d3c7819e34ad74fc",
+    "build/pack-local-132/wildlife-animal-1-named.jpg": "e232a75299e41fb8e04ef7560f0e3341b669b71f4668deeefc3b7cc5cf043eae",
+    "build/pack-local-132/wildlife-animal-1-restored.jpg": "265177eaad9c0d3c946bc776701248bd4a40e61016ddb7f5f891ab24cfafeb50",
+    "build/pack-local-132/wildlife-animal-2.jpg": "4a68287ca6d369f13fae6f8e3bcf9a02480cce66a88d62121215f086805eab74",
+    "build/pack-local-132/wildlife-animal-2-named.jpg": "ffe5c022272e8ea98c25537aad6c33c240182a7ee2b193d20430dc933304b88d",
+    "build/pack-local-132/wildlife-animal-2-restored.jpg": "7936577c9e2e4b806c6b449a5c2a03a762b2f65ea3d1e86e45bb113bb7f676c7",
+    "build/pack-local-132/wildlife-animal-3.jpg": "ccc3acf73cf5b2df26b1002af2d17772ab169a6f9cd8a0ebf0c21f93d08078ae",
+    "build/pack-local-132/wildlife-animal-3-named.jpg": "b6cdc98b9063cd81fc8bbc78be4e244dc8672e590f311ec69cedf218a5f0e494",
+    "build/pack-local-132/wildlife-animal-3-restored.jpg": "44bfbdee2af86e80166da27a8714777bbb47a6def834a841054deaa22be0ebff",
+    "build/pack-local-132/wildlife-animal-4.jpg": "238333b5ac81772a9dc397938373343d75a4a06878a14ef57922adaffb8b9f9b",
+    "build/pack-local-132/wildlife-animal-4-named.jpg": "56d604f16f68ea37b66088a2a4cee5e1d13644a8659421f247e2403c40b5e890",
+    "build/pack-local-132/wildlife-animal-4-restored.jpg": "c7b68b2d15113133af3cc97ae7f6a94f8cbdd9ace2ea38bcfd2e9e457dff1645",
+    "build/pack-local-132/wildlife-animal-5.jpg": "62fd3946b696c4062d6a5a8078b260c2ac67fc5dd45427c41e9083bb99926aef",
+    "build/pack-local-132/wildlife-animal-5-named.jpg": "5b936899f283af2a5634d2c39757605666d9f49373792316a51a03bf30abd95d",
+    "build/pack-local-132/wildlife-animal-5-restored.jpg": "3367596a50e2440f2d344d3f6fff4d1f14219bfe7875b8d3d3cb4846dee3e20e",
+    "build/pack-local-132/wildlife-animal-6.jpg": "1639d837f34052a4a6804835e26a637459aa8f1a0811fd68db5575381059318a",
+    "build/pack-local-132/wildlife-animal-6-named.jpg": "0e7c65b1b5c13f90940f072b31018ddd3fa10b8765c4ba29e73e727da870f114",
+    "build/pack-local-132/wildlife-animal-6-restored.jpg": "6d63e0cbdcdc1ca559dc85ff24b60cf66560516a99624ab09125034f73bfbb49",
+    "build/pack-local-132/wildlife-animal-7.jpg": "77cb26d5c7062d08445d12282c6493d01f2fc10fa5246b62189e27a4796ffe92",
+    "build/pack-local-132/wildlife-animal-7-named.jpg": "36b59411b38f0b072d686d37bd7cfe49893218de57007e6391d3a2832663a727",
+    "build/pack-local-132/wildlife-animal-7-restored.jpg": "83d673760c631175cc460ca1a87eb138aeb9005f84bc12099f530c0c2fa457b1",
+    "build/pack-local-132/wildlife-animal-4-moved.jpg": "d7120fd1452f2c7bcc536cb9c649a6446abed71abe5f7b94821eef48366b2ba4",
+    "build/pack-local-132/wildlife-animal-6-moved.jpg": "4203ae6e61ae174235e938f97586b4861498df2656843f28a7dd68ea6b9e6cac"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-132",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "uses": [
+      {
+        "item": "minecraft:oak_slab",
+        "block": "minecraft:oak_slab",
+        "pitch": 60,
+        "consume": true,
+        "reload": false,
+        "predicate": "minecraft:oak_slab[type=bottom]"
+      },
+      {
+        "item": "minecraft:snow",
+        "block": "snowrealmagic:slab",
+        "pitch": 48,
+        "consume": true,
+        "reload": true,
+        "predicate": "snowrealmagic:slab"
+      }
+    ],
+    "superflat": true,
+    "entities": [
+      {
+        "type": "minecraft:cow",
+        "egg": "minecraft:cow_spawn_egg"
+      },
+      {
+        "type": "naturalist:snake",
+        "egg": "naturalist:snake_spawn_egg"
+      },
+      {
+        "type": "naturalist:hedgehog",
+        "egg": "naturalist:hedgehog_spawn_egg"
+      },
+      {
+        "type": "naturalist:capybara",
+        "egg": "naturalist:capybara_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "naturalist:deer",
+        "egg": "naturalist:deer_spawn_egg"
+      },
+      {
+        "type": "promenade:capybara",
+        "egg": "promenade:capybara_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "promenade:duck",
+        "egg": "promenade:duck_spawn_egg"
+      }
+    ],
+    "waitTicking": true
+  },
+  "targets": {
+    "naturalist": {
+      "evidence": "build/pack-local-132/wildlife.json",
+      "observation": "The survival player hatched, named and targeted a snake, hedgehog, capybara and deer. Each kept its UUID and name on reload. The server detected movement of Visitor4 and the client's capybara walk counter advanced from 0 to 1.424. The named and restored views show its brown model.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "promenade": {
+      "evidence": "build/pack-local-132/wildlife.json",
+      "observation": "The capybara and duck each consumed a survival spawn egg and name tag. The server confirmed movement of Visitor6 and its own walk counter advanced from 0 to 1.092. Both animals and their separate renderers kept the same identities after reload. This exercises the animal features, with no claim for the five registered biomes.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "snow-real-magic": {
+      "evidence": "build/pack-local-132/wildlife.json",
+      "observation": "The survival player placed an oak bottom slab at (-8, 220, -2), then used a snow layer on it. The server reported snowrealmagic:slab. The client targeted the same block with a visible snow surface before and after the first reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "kiwi": {
+      "evidence": "build/pack-local-132/wildlife.json",
+      "observation": "The server decoded extended codecs and handled the player's cosmetic state while the client sent and received the matching packets. Three joins each exchanged kiwi:set_cosmetic and kiwi:sync_cosmetic. The snow slab worked through a reload. The external contributor list was unavailable offline. Coverage is for local library use.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "snownee/kiwi/util/codec/ExtendedCodec.decode",
+        "snownee/kiwi/contributor/network/CSetCosmeticPacket$Handler.handle"
+      ],
+      "methods": [
+        "snownee/kiwi/contributor/network/SSyncCosmeticPacket$Handler.handle",
+        "snownee/kiwi/network/KPacketSender.sendToServer"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-132/wildlife.json",
+      "observation": "The server built the registry map and the client and server network addons handled mod packets on each join. Both mods' distinct capybaras and renderers stayed synchronized through naming, movement and save and reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap",
+        "net/fabricmc/fabric/impl/networking/server/ServerPlayNetworkAddon.receive"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.receive"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}

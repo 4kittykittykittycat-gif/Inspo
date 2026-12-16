@@ -167,6 +167,7 @@ public final class GLFW {
 	}
 
 	public static void glfwDestroyWindow(long window) {
+		SDLBrowser.setGameInput(canvas, false);
 		freeCallbacks(window);
 	}
 
@@ -225,6 +226,7 @@ public final class GLFW {
 			return;
 		}
 		cursorMode = value;
+		SDLBrowser.setGameInput(canvas, value == CURSOR_DISABLED);
 		BrowserTouch.mode(touchControls, value == CURSOR_DISABLED);
 		if (value == CURSOR_DISABLED) {
 			requestPointerLock(canvas);
@@ -531,11 +533,8 @@ public final class GLFW {
 	}
 
 	private static void onFullscreenChange() {
-		if (isDocumentFullscreen()) {
-			lockKeyboard();
-		} else {
+		if (!isDocumentFullscreen()) {
 			windowMonitor = 0L;
-			unlockKeyboard();
 		}
 		syncCanvasBackingStore(canvas);
 		onResize();
@@ -865,14 +864,6 @@ public final class GLFW {
 
 	public static void setUnloadPrompt(boolean armed) {
 		SDLBrowser.setUnloadPrompt(armed);
-	}
-
-	private static void lockKeyboard() {
-		SDLBrowser.lockKeyboard();
-	}
-
-	private static void unlockKeyboard() {
-		SDLBrowser.unlockKeyboard();
 	}
 
 	private static void writeSystemClipboard(String text) {

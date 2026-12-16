@@ -346,7 +346,7 @@
         {
           "path": "target_teavm_263/src/main/java/com/mojang/renderpearl/backend/opengl/GlCommandEncoder.java",
           "edits": "twins/com/mojang/renderpearl/backend/opengl/GlCommandEncoder.json",
-          "sha256": "72c93b77c12f5f44e4bc23c35ce74263cf7b613961d62670645c66787796a407"
+          "sha256": "5a0459df0d4397e4fa7255ff13c99744842e98d9136f5f0fa9d15f274876219d"
         }
       ]
     },
@@ -1298,7 +1298,7 @@
         {
           "path": "target_teavm_263/src/main/java/net/minecraft/client/renderer/LevelRenderer.java",
           "edits": "twins/net/minecraft/client/renderer/LevelRenderer.json",
-          "sha256": "df88877a3f82c6cfe2cdde94c1c05875e85f6be799b4eb26fddb5881654570d0"
+          "sha256": "fbf705554821dac52ddc7d0e8c032f5c981e60f124d55f7efa9e52eff2a35d47"
         }
       ]
     },
@@ -1882,7 +1882,7 @@
         {
           "path": "target_teavm_263/src/main/java/net/minecraft/client/telemetry/ClientTelemetryManager.java",
           "edits": "twins/net/minecraft/client/telemetry/ClientTelemetryManager.json",
-          "sha256": "8df3b6936630cea5ea9f6836c917f2c8f8a851f851a6b665d2fcc654894219a5"
+          "sha256": "0478b14fd7baedbd82904eb9c3338fefc29a8df06168ca74779475da0eadcc0e"
         }
       ]
     },
@@ -2485,7 +2485,7 @@
         {
           "path": "target_teavm_263/src/main/java/net/minecraft/util/datafix/DataFixers.java",
           "edits": "twins/net/minecraft/util/datafix/DataFixers.json",
-          "sha256": "5f4892f34ce026ba20ee8d05dce4a60a0995afb0c79adb2a83115b1d9f90c704"
+          "sha256": "2f5aab192f8662e1b2d9b67102a23580bd9c844a41d927173d9bfb7443387277"
         }
       ]
     },

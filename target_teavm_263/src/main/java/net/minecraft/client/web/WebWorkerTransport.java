@@ -753,7 +753,12 @@ public final class WebWorkerTransport {
 		+ "  var d = e.data;"
 		+ "  if (!d) { return; }"
 		+ "  if (d.__minecraftNeedStructures) { if (worker.__minecraftDeliverStructures) { worker.__minecraftDeliverStructures(); } return; }"
-		+ "  if (!d.ch) { return; }"
+		+ "  if (!d.ch) {"
+		+ "    if (d.__webcraftModFailure && window.MinecraftWeb && window.MinecraftWeb.modFailure) {"
+		+ "      window.MinecraftWeb.modFailure(d.__webcraftModFailure);"
+		+ "    }"
+		+ "    return;"
+		+ "  }"
 		+ "  handler(d.ch, d.dat);"
 		+ "};")
 	private static native void attach(JSObject worker, Handler handler);

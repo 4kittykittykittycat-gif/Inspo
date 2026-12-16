@@ -1,0 +1,207 @@
+{
+  "build": "local-83",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-32/minecraft-web-jvm-translator.js": "a9ea482c7824430e09b19802fecd509670211afd3bb642cf7e29895e65281a5d",
+    "build/site-astra-32/wasm-gc/classes263m.wasm": "b3392030ff967720eb5d8e30e6fddb4efe06f47877f6796c7c5e796accd1d30b",
+    "build/pack-local-83/overworld.json": "73a4a15d312e20829bc448fa691caeaef81ca1165ffcc837b5dbfb59594451c7",
+    "build/pack-local-83/overworld.log": "8c2a6abd378776cb479c0987cad7ae3a7bc8e3f81604bb7e0e582bd2360c6710",
+    "build/pack-local-83/overworld-visit-1.jpg": "49f23d36c11d6944db9751f6d92072ac4e1bac4382af87abfdea366d2ec26224",
+    "build/pack-local-83/overworld-visit-2.jpg": "bc92e925a74b01ae5021d5ff44fcc7fb9228647171b9f7a31aec7962299038ba",
+    "build/pack-local-83/overworld-visit-3.jpg": "74e6337295d3bad0d7cda9e558c50f57104d9cbc168c732d9deefe5e67a10d39",
+    "build/pack-local-83/overworld-visit-4.jpg": "4067385bf4b30e88c8b899dee24fc1c5880b09e0273c907f19e4f4ec07e444eb",
+    "build/pack-local-83/overworld-visit-5.jpg": "ff02d840bfecb2bb52e26d334c017d02d497f595626b4fd67579f01c2ae0c46a",
+    "build/pack-local-83/overworld-visit-6.jpg": "2ad7212952db586d97a5aab7024028859996f748c3e08014f986cf1ac0a61c06",
+    "build/pack-local-83/overworld-visit-7.jpg": "982be5d800f0f5c56f27eb0778d398a3334d5acf629e8325aeb47fd82d551e0c",
+    "build/pack-local-83/overworld-visit-8.jpg": "a01497fe56fe454d3148a79d7ece2b6274f251681551bab5996f5d0bba648d81",
+    "build/pack-local-83/overworld-visit-9.jpg": "670c41fe825b2e7debf3d0f1cc970fa3f1faaf21befbb8f4a75d8d7203bebff4",
+    "build/pack-local-83/overworld-detail-1.jpg": "a447b4273e9c97c016cd6e130669f24aee9fc0dd135147ab1b35510156630822",
+    "build/pack-local-83/overworld-detail-2.jpg": "0d46e01309fa25e58e3d1b3b95fd7ebc791971c382018313383234b10fda859c",
+    "build/pack-local-83/overworld-detail-3.jpg": "9d25722c24f2640da47292aad2febcb4cbc64f9d27654205f7ec97b5d5e83122",
+    "build/pack-local-83/overworld-detail-7.jpg": "f236ef848f402df44342cf48bdee4ef664b20c830b5bbcf3bc22c7028effac13",
+    "build/pack-local-83/overworld-detail-8.jpg": "6264f3f5bd33223f12cd9acc50440397a4d7bab07905a90c0a7c7cd48e37c3f9",
+    "build/pack-local-83/overworld-detail-9.jpg": "364922646edbb11529a3c50b172546851ea654dd2c2798ba520541986dff2681"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8295/?webgl&seed=8675309",
+    "build": "local-83",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [
+      {
+        "kind": "structure",
+        "query": "#structory:all_structory_structures"
+      },
+      {
+        "kind": "structure",
+        "query": "#structory_towers:any_tower"
+      },
+      {
+        "kind": "structure",
+        "query": "explorations:campsite"
+      },
+      {
+        "kind": "structure",
+        "query": "trek:overworld/medium/claw_pillager"
+      },
+      {
+        "kind": "structure",
+        "query": "explorify:tavern"
+      },
+      {
+        "kind": "structure",
+        "query": "#adorabuild_structures:any_structure"
+      },
+      {
+        "kind": "structure",
+        "query": "ati_structures:villager_inn"
+      },
+      {
+        "kind": "structure",
+        "query": "joshie:village_ocean"
+      },
+      {
+        "kind": "structure",
+        "query": "#villagesandpillages:village_witch"
+      }
+    ],
+    "recipes": [],
+    "registryCheck": true,
+    "frames": true,
+    "templates": {
+      "archives": {
+        "ATi Structures Vanilla V1.4.7 (26.3).jar": "1439c2e63d026010b190858a684d4e7e3bb429b9feb563406b2494bb0f27965b",
+        "Explorify v1.6.6.mod.jar": "76aa6b3392b316c8bbc9f8a5005818bb882ceb8a2762a5971fb2d96414521a77",
+        "Structory_26.3_v1.3.18+26.3.jar": "27f8a13e26c241448e4a5a821db2c2b017942d0103e01d099347c040144200a3",
+        "Structory_Towers_26.3_v1.0.19+26.3.jar": "07d31840a122b9aa5c8b0479daffb85bb76cf157a294244b538298b6268e853e",
+        "adorabuild-structures-2.12.0-fabric-26.3.jar": "9cb6dcdfaae6b8283cdab1957e9ed014731393b06b87247b3e965c1ad3102771",
+        "explorations-fabric-26.3-1.6.5.jar": "b60c6ef0747ed848946ede9e08efbbaf20ca175303255de819fc0a756435dd73",
+        "tidal-towns-2.0.jar": "349ab80789a83bca9dd9fc1d9f9244962b808ff358a27eba465fe93a081d35a4",
+        "trek-B0.6.2.1.jar": "75583f53a0aecfce7910bf201315aa8ade9479d1f7705021445783b0b053bc63",
+        "villagesandpillages-fabric-2.0.0+mc26.3.jar": "f92e74fc043e160b93e179c662c7ff9c60f25ed769b513b387cb1a698c6a64f4"
+      },
+      "sha256": "78eb25ae855fb41afaf4edc0bf456b8173c96c236125ac9f918378a7a302d2ec",
+      "size": 1658
+    }
+  },
+  "targets": {
+    "structory": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The outcast boat at 240, 320 matched 31 of 31 top samples. This pack declares no callbacks, and the old run did not record classless status. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "structory-towers": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The ocean pillar at 224, 16 matched all 64 samples. This pack declares no callbacks, and the old run did not record classless status. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "explorations": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The generated campsite at -304, 608 matched all 25 base samples. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "trek": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The claw pillager site at -320, 528 matched 62 of 64 samples. Two pink glazed terracotta markers were air. The archive supplied data only and required no Java stages. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "explorify": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The tavern at -912, 272 matched all 63 main piece samples. The archive supplied data only and required no Java stages. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "adorabuild-structures": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The birch house at -768, 288 matched all 64 samples. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "ati-structures-vanilla-edition": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The inn at -4480, 1120 matched 47 of 64 samples. Some positions were unavailable and others had soil. The archive supplied data only and required no Java stages. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "tidal-towns": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The village at -4160, 1088 matched 38 of 64 center samples. Part of the client sample was unavailable. The archive supplied data only and required no Java stages. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "villages-and-pillages": {
+      "evidence": "build/pack-local-83/overworld.json",
+      "observation": "The witch village at -4576, 400 matched 23 of 38 center samples. Some concrete positions held wood, candles or air. The server confirmed six blocks. Pottery data was lost in this world so the pack needs a clean retest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-32",
+    "files": 5146,
+    "sha256": "8bb45cfe7b51b29f75ea62bacdcda13408b64fe1253c324fd8c4693ed6420963"
+  }
+}

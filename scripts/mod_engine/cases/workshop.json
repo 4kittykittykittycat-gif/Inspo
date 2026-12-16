@@ -1,0 +1,8 @@
+{
+  "grind": {
+    "tool": "minecraft:iron_pickaxe",
+    "damage": 17,
+    "enchantment": "minecraft:unbreaking",
+    "cost": 10
+  }
+}

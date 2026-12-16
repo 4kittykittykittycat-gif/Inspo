@@ -29,7 +29,9 @@ public final class RecordingGlslCompiler extends GlslCompiler {
 		ByteBuffer spv = module.spv();
 		byte[] bytes = new byte[spv.limit()];
 		for (int i = 0; i < bytes.length; i++) bytes[i] = spv.get(i);
-		this.calls.add(new Call(ShaderBake263.spvKey(name, type, defines), type, bytes));
+		String key = ShaderBake263.spvKey(name, type, defines);
+		if (shaderSource instanceof AdditionalPipelines captured) key = captured.key(key, name, type, source);
+		this.calls.add(new Call(key, type, bytes));
 		return module;
 	}
 }

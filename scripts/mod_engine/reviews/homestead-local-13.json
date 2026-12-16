@@ -1,0 +1,159 @@
+{
+  "build": "local-13",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-3/minecraft-web-jvm-translator.js": "89ca252cdbdea3afd6cad27fc94129058174debea6ca6c47c5ae81ef18ebad55",
+    "build/site-astra-3/wasm-gc/classes263m.wasm": "981112c04451c1502f6be5863bbddb8dce17e60f8c6e5ae6815ec5b98ed77c0f",
+    "build/pack-local-13/homestead.json": "3f23610a5d5c55da0dae43c049bba09759456eb67b56af2100bf851a4f968abc",
+    "build/pack-local-13/homestead.log": "0182b7bf11a2eb0396fd50932451c41b1c86201fb8872a1691b5d066751ff6d5",
+    "build/pack-local-13/homestead-world.jpg": "6f82f47c2ad1252e340d060d9edc8a1e8635c9c4fdd6bc972914319df2f90c6f",
+    "build/pack-local-13/homestead-crafted-1.jpg": "d7cfc4f797b67a5a42f35f3d7774f9579991f90f222c4685c3fafcad9f65b138",
+    "build/pack-local-13/homestead-crafted-2.jpg": "80ef05fb499ed12dc9fb522222e6ccfecf7d218cdffdf45c05c81f5bb72c5fa0",
+    "build/pack-local-13/homestead-recipe-3.jpg": "4c17705136282d2612cfcec2665947e8fffb84d13bdc597fdb2194014f4dff7b",
+    "build/pack-local-13/homestead-crafted-3.jpg": "cc82e2fbcaf601000e6cbe920defb4969b0262369fde36e0bdb2920f2a4844ad",
+    "build/pack-local-13/homestead-hungry-3.jpg": "e0e54a4566bef73ee81523c21acf0c20be2c8975a6890f88a6d7cb01bfc0d9c5",
+    "build/pack-local-13/homestead-eating-3.jpg": "2ce0cfa0f9f6230af4efffdc2afae4ee50232eeacb5d4425e0daaef53b0c152c",
+    "build/pack-local-13/homestead-ate-3.jpg": "765dfa16f3926001c89e7b2f14697c5355b20cb3aaf77a4908b54dd7d2c8d3d5",
+    "build/pack-local-13/homestead-placed.jpg": "3c1bec8601eda9a53f37dc5da6cea5d7c34f3c8ab9885a6710fa5d43a0874e9d",
+    "build/pack-local-13/homestead-block-screen.jpg": "42ce7835a5f06042efe21a341c24cf1b17ac5c6e8a69d47c36ba00115e7fe6d9",
+    "build/pack-local-13/homestead-deposited.jpg": "58e155744df62cc20e5f077cc171d8da86a2be4a9f1f98f56b5d991fb1a72296",
+    "build/pack-local-13/homestead-saved.jpg": "1b64d066a6d54816f5746578732ee812cfc074e4b9cdb881f82330132c79d9c4",
+    "build/pack-local-13/homestead-reopened.jpg": "3d94f7ee788d787dd34da14d05d0b9b01d139c3f5ce336e468992e9708635c5e",
+    "build/pack-local-13/homestead-storage-reopened.jpg": "e79d1942e32f1a82aa7913cd4bad1eb2fe9f28900a577d43f6d935a196e5c291",
+    "build/pack-local-13/homestead-withdrawn.jpg": "bf6fd164d0676c225a9020d52573f716b50cb1276a484fad4b23336bf122b3b5"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8266/?webgl&seed=8675309",
+    "build": "local-13",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": true,
+    "requestedItem": "farmersdelight:acacia_cabinet",
+    "probe": {
+      "file": "world-probe-1.1.jar",
+      "sha256": "eba7590abe0bb7b53c8de388b43b45a6b4214160d4fe184ef1537fe5c7d96903"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:acacia_log",
+          null,
+          "minecraft:acacia_fence"
+        ],
+        "output": "mcwfurnitures:acacia_coffee_table",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:bread",
+          "farmersdelight:beef_patty"
+        ],
+        "output": "moredelight:simple_hamburger",
+        "count": 1,
+        "eat": true
+      }
+    ]
+  },
+  "targets": {
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-13/homestead.json",
+      "observation": "Unpacked one cabbage crate into nine cabbages. A beef patty worked in a second mod’s food recipe. Placed the acacia cabinet at 784, 220, 845. The wood, doors and handles rendered. Opened a 27-slot GUI and moved three lapis to the first slot. After save, disconnect and rejoin, the server confirmed three stored, none carried and the control shard unchanged. The GUI agreed. Withdrew all three, checked the inverse counts and broke the cabinet. Other cooking and farming features remain outside this sample.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "more-delight": {
+      "evidence": "build/pack-local-13/homestead.json",
+      "observation": "Combined bread and a Farmer’s Delight beef patty in the crafting grid. The preview and server both gave one simple hamburger. Held use in survival, saw 28 ticks remaining and ate it. Hunger rose from 13 to 20 and saturation from 0 to 12.8. The item left the hand and the server confirmed zero remaining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "appleskin": {
+      "evidence": "build/pack-local-13/homestead.json",
+      "observation": "The mod handled exhaustion updates while the player was hungry and a saturation packet on eating a More Delight burger. The HUD went from dark hunger outlines at zero saturation to gold overlays covering six full icons and part of the next at 12.8 saturation. Both loaders ran their initializers.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-furniture": {
+      "evidence": "build/pack-local-13/homestead.json",
+      "observation": "The shaped recipe using an acacia log and fence with an empty cell between them gave one coffee table. It remained in the player inventory after rejoin. Placement and furniture use need testing.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "toms-storage": {
+      "evidence": "build/pack-local-13/homestead.json",
+      "observation": "Both sides initialized. Five missing particle texture warnings on connector and cable models. The cabinet transfer used a separate storage block. Network use remains untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "storagedrawers": {
+      "evidence": "build/pack-local-13/homestead.json",
+      "observation": "Both sides initialized. The drawer hopper model reported a missing particle texture. No drawer transfer tested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "mouse-tweaks": {
+      "evidence": "build/pack-local-13/homestead.json",
+      "observation": "The client ran its initializer and loaded 13 owned classes. Ordinary clicks worked in the cabinet GUI. The client-only wheel and drag gestures remain untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-3",
+    "files": 5146,
+    "sha256": "dcdf35f872fee71b27b76f984af8b97c8f07ef8c38ec6c06d5297f154578a5fe"
+  }
+}

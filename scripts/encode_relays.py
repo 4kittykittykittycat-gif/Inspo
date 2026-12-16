@@ -1,25 +1,18 @@
 #!/usr/bin/env python3
 # minecraft-web by chiikabu (https://github.com/chiikabu)
-"""Write the built-in relay table into target_teavm_263/wasm-gc/minecraft-web-net.js, obfuscated.
+"""Store the local relay table in ignored relays.local.json.
 
-The engine only knows built-in relays as "Relay 1", "Relay 2", ... (placeholders); the page holds
-their real hosts, optional baked auth tokens, and optional baked node-key pins inside per-entry
-nonced, length-padded ARX stream-encrypted blobs keyed with a fresh random 128-bit key on every
-run so no host, token, pin, or entry length appears in plaintext in the shipped page or offline
-HTML. Order matters: the first line is Relay 1.
+    python scripts/encode_relays.py --file relays.local.txt
+    python scripts/encode_relays.py --list
+    python scripts/encode_relays.py --clear
 
-    python scripts/encode_relays.py wss://relay-a.example wss://relay-b.example:8443
-    python scripts/encode_relays.py "wss://relay-a.example?token=SECRET#sha256:<64-hex>"
-    python scripts/encode_relays.py --file relays.local.txt      # one per line, # comments allowed
-    python scripts/encode_relays.py --list                       # decode and print the current table
-    python scripts/encode_relays.py --clear                      # reset the table to empty
-
-Keep the plain list out of git (relays.local.txt is ignored). Client-side obfuscation prevents
-static scraping and casual extraction, but the browser still connects to the active relay host,
-so public relay origins still benefit from CDN/proxy fronting or rate-limiting + token/pin auth.
+The first entry is Relay 1. Both the table and its key reach the browser.
+Keep the local files and builds made with them private. Use --no-relays
+when staging a public site or making a public offline bundle.
 """
 import argparse
 import base64
+import json
 import os
 import re
 import secrets
@@ -47,7 +40,7 @@ def canonical(entry):
             pin = frag.lower()
             s = base_part.strip()
         else:
-            raise SystemExit("invalid node pin in %r (expected #sha256:<64 hex chars>)" % entry)
+            raise SystemExit("Invalid relay pin (expected sha256 and 64 hexadecimal characters)")
     token = ""
     if "?" in s:
         base_part, query = s.split("?", 1)
@@ -61,21 +54,21 @@ def canonical(entry):
                 if pv.startswith("pin="):
                     pv = pv[4:].strip()
                 if not PIN_RE.match(pv):
-                    raise SystemExit("invalid node pin in %r (expected sha256:<64 hex chars>)" % entry)
+                    raise SystemExit("Invalid relay pin (expected sha256 and 64 hexadecimal characters)")
                 pin = pv
             elif kl:
-                raise SystemExit("unsupported query parameter %r in %r (only token and pin are allowed)" % (k, entry))
+                raise SystemExit("Unsupported relay query parameter (only token and pin are allowed)")
     if "\x00" in token:
         raise SystemExit("relay token must not contain NUL bytes")
     if "://" not in s:
         s = "wss://" + s
     m = re.match(r"^(https?|wss?)://([^/?#@\s]+)/?(socket/?)?$", s, re.I)
     if not m:
-        raise SystemExit("not a relay address: %r (expected host, https://host or wss://host/socket/)" % entry)
+        raise SystemExit("Invalid relay address")
     scheme = {"http": "ws", "https": "wss"}.get(m.group(1).lower(), m.group(1).lower())
     host = m.group(2).lower()
     if scheme == "ws" and not re.match(r"^(localhost|127\.|\[::1\])", host):
-        raise SystemExit("refusing cleartext ws:// for a remote relay: %s" % entry)
+        raise SystemExit("Refusing an insecure remote relay")
     return "%s://%s" % (scheme, host), pin, token
 
 
@@ -221,6 +214,23 @@ def patch_source(source, entries):
     return BLOCK.sub(lambda m: m.group(1) + body + m.group(3), source, count=1)
 
 
+def local_table(root):
+    path = os.path.join(root, "relays.local.json")
+    if not os.path.isfile(path):
+        return "", []
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    return data["key"], data["table"]
+
+
+def local_entries(root):
+    key, table = local_table(root)
+    if table:
+        return decode(key, table), "relays.local.json"
+    path = os.path.join(root, "relays.local.txt")
+    return (load_file(path), "relays.local.txt") if os.path.isfile(path) else ([], "")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("relays", nargs="*", help="relay addresses in order (Relay 1 first; optional ?token=... and #sha256:<hex>)")
@@ -228,11 +238,13 @@ def main():
     parser.add_argument("--list", action="store_true", help="print the decoded current table and exit")
     parser.add_argument("--show-tokens", action="store_true", help="with --list, print baked tokens in full instead of <set>")
     parser.add_argument("--clear", action="store_true", help="reset the built-in relay table to empty")
-    parser.add_argument("--target", default=TARGET)
+    parser.add_argument("--target", help="patch a local copy of the network script instead of the ignored table")
     args = parser.parse_args()
-    source = open(args.target, encoding="utf-8").read()
+    if args.target:
+        with open(args.target, encoding="utf-8") as handle:
+            source = handle.read()
     if args.list:
-        key_b64, table = current(source)
+        key_b64, table = current(source) if args.target else local_table(ROOT)
         for n, (base_url, pin, token) in enumerate(decode(key_b64, table), 1):
             extra = []
             if pin:
@@ -241,22 +253,29 @@ def main():
                 extra.append("token=" + (token if args.show_tokens else "<set>"))
             print("Relay %d  %s%s" % (n, base_url, ("  " + "  ".join(extra)) if extra else ""))
         return 0
-    if args.clear:
-        patched = patch_source(source, [])
-        with open(args.target, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(patched)
-        print("cleared built-in relays in %s" % os.path.relpath(args.target, ROOT))
-        return 0
-    raw_lines = list(args.relays)
-    if args.file:
-        raw_lines += open(args.file, encoding="utf-8").read().splitlines()
-    entries = parse_entries(raw_lines)
-    if not entries:
-        raise SystemExit("no relays given")
-    patched = patch_source(source, entries)
-    with open(args.target, "w", encoding="utf-8", newline="\n") as handle:
+    entries = []
+    if not args.clear:
+        raw_lines = list(args.relays)
+        if args.file:
+            with open(args.file, encoding="utf-8") as handle:
+                raw_lines += handle.read().splitlines()
+        entries = parse_entries(raw_lines)
+        if not entries:
+            raise SystemExit("no relays given")
+    if args.target:
+        if entries and os.path.samefile(args.target, TARGET):
+            raise SystemExit("Refusing to bake local relays into the tracked template. Omit --target.")
+        path = args.target
+        patched = patch_source(source, entries)
+    else:
+        path = os.path.join(ROOT, "relays.local.json")
+        key, table = encode(entries) if entries else ("", [])
+        if decode(key, table) != entries:
+            raise ValueError("Invalid relay table")
+        patched = json.dumps({"key": key, "table": table}) + "\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(patched)
-    print("wrote %d built-in relay(s) to %s" % (len(entries), os.path.relpath(args.target, ROOT)))
+    print("wrote %d built-in relay(s) to %s" % (len(entries), os.path.relpath(path, ROOT)))
     return 0
 
 

@@ -1,0 +1,317 @@
+{
+  "build": "local-59",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-24/minecraft-web-jvm-translator.js": "2a02e314b5ff1fe31fa28341c53858cb0aecf0b068be19c9b5bfb8a575cc483c",
+    "build/site-astra-24/wasm-gc/classes263m.wasm": "610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12",
+    "build/pack-local-59/builders.json": "c1f08e487f72a726535b494063a9012fa5f787a6e8f182d1e4e0d38574e49126",
+    "build/pack-local-59/builders.log": "c2d5ecd8634475f67a1e9f4379954443a64812a8da070e360b51148b28ec69d7",
+    "build/pack-local-59/builders-recipe-1.jpg": "6419fd49cb9a32a4e408cad0fc0bcc823205b9fd08e46c85ee177b499cebc5e3",
+    "build/pack-local-59/builders-crafted-1.jpg": "68a584dbbf2d308fb0b3b47faec47e26c9758ce4687725a96e50fca6d7533d55",
+    "build/pack-local-59/builders-built-1.jpg": "6d4eda1924c050d83f70c167975f537afa8bc9b027cb63b047544146cfcf8f10",
+    "build/pack-local-59/builders-removed-1.jpg": "7870810b66e140e38a3d26e6693e6ef4cbd163b65aa31700eb066bb03eb135e5",
+    "build/pack-local-59/builders-recipe-2.jpg": "7625a64307743b702d22578b3d831e7e9a700821881bb37dd38bd2c54fa04f82",
+    "build/pack-local-59/builders-crafted-2.jpg": "22a999a45e84f3b89ed62198096c8b73eb92725be1770fa90263a8ac3b8a50f1",
+    "build/pack-local-59/builders-built-2.jpg": "47e1976bad018fbb71c8c58cdc93c2f74a7c90e50335a7f2cf2fa32b26cddc8f",
+    "build/pack-local-59/builders-removed-2.jpg": "e1b02bcfc23e4e30ae0394b3719387d04d56b2227a4e595e7df6339ae3d3ec98",
+    "build/pack-local-59/builders-recipe-3.jpg": "7d1552d751130e45f170b1518261aec2f60933c02f49ea874e2906197f93b35d",
+    "build/pack-local-59/builders-crafted-3.jpg": "e84c449a4cfa02c593afbcdb677843a3aea84b4f329639a73a8db6caa4793308",
+    "build/pack-local-59/builders-built-3.jpg": "ab1123107e91f36d778f3eac327f1fa52d19e496adf322c2bfdba911c728020b",
+    "build/pack-local-59/builders-removed-3.jpg": "11dc713a79ddc30577f466524c41ceecd09a242ac3cc3083c8056d1417e2c787",
+    "build/pack-local-59/builders-recipe-4.jpg": "108a86c02fd44cc7c4ce67a997f1c212a429bb84aca909d4afb97ce82d8d7a37",
+    "build/pack-local-59/builders-crafted-4.jpg": "b0e0c81e472d830828202e564b975545468629ee5b058a8008e00dcae8a347ed",
+    "build/pack-local-59/builders-built-4.jpg": "04fa08a5f28feba1fbef12ea7b41ca4bfe068c7462c3cb2ae2163a7b40749292",
+    "build/pack-local-59/builders-removed-4.jpg": "c1be84205a4edddaed63ee0fe724f0cbba8633259f69b13ead5a690ca953b57c",
+    "build/pack-local-59/builders-recipe-5.jpg": "59a61c91d65ea0c43a05e5937c7fef091df391ce91af2f07cb810de7bd621a59",
+    "build/pack-local-59/builders-crafted-5.jpg": "0726e42f1b8cf4e0844075aef825467919888e7f1e7aa02376649c5f4b235b26",
+    "build/pack-local-59/builders-built-5.jpg": "4a2586d785cde19e9b6d7274b6dc2c94d9f00a0c564cef2c84f9f1f8e43d59df",
+    "build/pack-local-59/builders-removed-5.jpg": "1fd44255b4b241533325c5720f474147306f652e7c93649f6d60233f3c2caa88",
+    "build/pack-local-59/builders-recipe-6.jpg": "85bbe1a7a24dff35db44f6dfca2f01a61954c5754649f4c20f48aa6b336f19d2",
+    "build/pack-local-59/builders-crafted-6.jpg": "1c543e0bccc89dea98f0c0daa67f09ead3336a6f281bbcb64274f93693605d15",
+    "build/pack-local-59/builders-built-6.jpg": "84f4201ab917a5f63cfce6f8a0a3747b6819f444759fbc0a8fc1a8db44f10e96",
+    "build/pack-local-59/builders-removed-6.jpg": "98a67ed3b2da85c6ffb0b766a0082353eeccd1836b049c0a5cacb641538691af",
+    "build/pack-local-59/builders-recipe-7.jpg": "3656fca7bb087dc50609c4485c20be5d6512d53eb4b65668720ccc8706dcb317",
+    "build/pack-local-59/builders-crafted-7.jpg": "234c7a1a234f703f71b22899b7de5b616b02b2ab4fe3744c8c83bbd79d639bf4",
+    "build/pack-local-59/builders-built-7.jpg": "ff51df29f5e602b379271d5caed596bec9931ddef0cad9f1eeeb495058ce7932",
+    "build/pack-local-59/builders-removed-7.jpg": "e3950845a8ff71554278bfda75999aaa58812549e734f7fffe587b53fdc4cc20",
+    "build/pack-local-59/builders-recipe-8.jpg": "33b5bb98354cb356f174908b5f055dbeb1c5dde35cafee6b52b8c532908f8f20",
+    "build/pack-local-59/builders-crafted-8.jpg": "663af5b734cc165a1d4d43c7677255fcfd3e6e04d4e3945e9e465bef2b42ed93",
+    "build/pack-local-59/builders-built-8.jpg": "b60be691c7a035c1833e58ab0b53bd4a125e218d6ae75c901b589562da283a05",
+    "build/pack-local-59/builders-removed-8.jpg": "aea234f6a2969ca1ccdf04724f51d859c6d7fe581afd86325c957c55fba1c71d",
+    "build/pack-local-59/builders-recipe-9.jpg": "6ad8f70de8984ae8212df33cc9284aa7632b5f6bd47bf0edeb3a1d326d9a2468",
+    "build/pack-local-59/builders-crafted-9.jpg": "6cdbc5ebeb07d20313befc2ae8f99970a26786be8869729768ae3ebe6a210390",
+    "build/pack-local-59/builders-built-9.jpg": "63c4865c4203d4cdcad97a67706bc19e26d5baaa873e0455d752159917ecc3c3",
+    "build/pack-local-59/builders-removed-9.jpg": "1da9ee5ab89a9a0768800ac94626546429e03a112600b5cbcc84caef63ac02f0"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8287/?webgl&seed=8675309",
+    "build": "local-59",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwpaths:oak_planks_path",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:oak_log",
+          null,
+          "minecraft:oak_log",
+          "minecraft:stick",
+          null
+        ],
+        "output": "mcwroofs:oak_roof",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_fence",
+          null,
+          "minecraft:oak_fence",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwbridges:oak_log_bridge_middle",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick"
+        ],
+        "output": "mcwfences:oak_horse_fence",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "minecraft:blue_dye",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block"
+        ],
+        "output": "mcwholidays:blue_candy_cane_block",
+        "count": 8,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          null,
+          null,
+          null
+        ],
+        "output": "moarconcrete:blue_concrete_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwfurnitures:oak_stool_chair",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log"
+        ],
+        "output": "mcwstairs:oak_loft_stairs",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:torch",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwlights:oak_tiki_torch",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "registryCheck": true,
+    "frames": true
+  },
+  "targets": {
+    "macaws-paths-and-pavings": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted three oak paths on the survival table. Two wooden boards rendered flush with the floor after placement. The server counted two left and confirmed removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-roofs": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted two oak roofs. The stepped shingle slope was visible. The server counted one left and confirmed placement and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-bridges": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted four oak log bridge centers. The placed section rendered the deck and both railings. The server confirmed three left and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-fences-and-walls": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted three oak horse fences. An isolated post rendered with oak textures. The server confirmed placement, two left and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-holidays": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted eight blue candy cane blocks. The placed block showed diagonal blue and white stripes. The server confirmed seven left and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "moar-concrete": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted four blue concrete bricks. Dark mortar lines separated the blue bricks on the placed block. The server confirmed three left and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-furniture": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted an oak stool chair and placed it in survival. The seat and legs were visible. The server confirmed an empty stack and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-stairs": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted three oak loft stairs. Both separate treads were visible. Aimed at the lower one and removed the stairs. The server counted two left after placement.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-lights-and-lamps": {
+      "evidence": "build/pack-local-59/builders.json",
+      "observation": "Crafted and placed an oak tiki torch. The flame and wooden frame rendered. The server confirmed an empty stack and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-24",
+    "files": 5146,
+    "sha256": "6f608bc32f226168275b469ad1a396104dc48e2f1e773e1f26d0d61bd1c1aeb7"
+  }
+}

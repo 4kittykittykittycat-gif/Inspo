@@ -1,0 +1,84 @@
+[
+  {
+    "item": "naturescompass:naturescompass",
+    "screen": "NaturesCompassScreen",
+    "actions": [
+      {
+        "minEntries": 3
+      },
+      {
+        "click": [
+          190,
+          20
+        ]
+      },
+      {
+        "text": "orchard"
+      },
+      {
+        "entries": 1
+      },
+      {
+        "click": [
+          200,
+          62
+        ]
+      },
+      {
+        "button": "Search"
+      }
+    ],
+    "components": {
+      "naturescompass:compass_state": 2,
+      "naturescompass:biome_id": "biomesoplenty:orchard",
+      "naturescompass:found_x": null,
+      "naturescompass:found_z": null
+    }
+  },
+  {
+    "item": "explorerscompass:explorerscompass",
+    "screen": "ExplorersCompassScreen",
+    "actions": [
+      {
+        "minEntries": 3
+      },
+      {
+        "click": [
+          190,
+          20
+        ]
+      },
+      {
+        "text": "village plains"
+      },
+      {
+        "entries": 1
+      },
+      {
+        "click": [
+          200,
+          62
+        ]
+      },
+      {
+        "button": "Search"
+      }
+    ],
+    "components": {
+      "explorerscompass:compass_state": 2,
+      "explorerscompass:structure_id": "minecraft:village_plains",
+      "explorerscompass:found_x": null,
+      "explorerscompass:found_z": null
+    }
+  },
+  {
+    "item": "minecraft:bread",
+    "inventoryKey": "R",
+    "screen": "RecipesGui"
+  },
+  {
+    "item": "travelersbackpack:standard",
+    "screen": "BackpackScreen",
+    "storage": true
+  }
+]

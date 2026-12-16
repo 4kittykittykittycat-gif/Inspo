@@ -1,0 +1,18 @@
+{
+  "frame": "endrem:ancient_portal_frame",
+  "field": "eye_inside",
+  "items": [
+    "endrem:exotic_eye",
+    "endrem:undead_eye",
+    "endrem:witch_eye",
+    "endrem:black_eye",
+    "endrem:cold_eye",
+    "endrem:corrupted_eye",
+    "endrem:cryptic_eye",
+    "endrem:cursed_eye",
+    "endrem:evil_eye",
+    "endrem:guardian_eye",
+    "endrem:lost_eye",
+    "endrem:magical_eye"
+  ]
+}

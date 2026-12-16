@@ -41,12 +41,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		firstCallback = null;
 		callbacks = null;
 		if (first != null) {
-			first.run();
-			if (rest != null) {
-				for (int i = 0, n = rest.size(); i < n; i++) {
-					rest.get(i).run();
-				}
-			}
+			Trampoline.runCompletions(first, rest);
 		}
 		return true;
 	}
@@ -187,27 +182,55 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		return e == null || e == SYNC_EXECUTOR;
 	}
 
-	private static void runVia(Runnable action, Executor e) {
-		if (e != null && e != SYNC_EXECUTOR) {
-			e.execute(action);
-		} else {
+	private void addOrRun(Runnable action) {
+		if (done) {
 			action.run();
+		} else if (firstCallback == null) {
+			firstCallback = action;
+		} else {
+			if (callbacks == null) {
+				callbacks = new ArrayList<>(4);
+			}
+			callbacks.add(action);
 		}
 	}
 
-	private void addOrRun(Runnable action, Executor e) {
+	// Rejection belongs to the dependent stage. Let the source finish
+	// delivering its remaining callbacks, even if the executor shut down.
+	private void dispatch(Runnable action, Executor e) {
 		if (done) {
-			runVia(action, e);
-		} else {
-			Runnable cb = isSync(e) ? action : () -> e.execute(action);
-			if (firstCallback == null) {
-				firstCallback = cb;
-			} else {
-				if (callbacks == null) {
-					callbacks = new ArrayList<>(4);
+			return;
+		}
+		if (isSync(e)) {
+			action.run();
+			return;
+		}
+		try {
+			e.execute(() -> {
+				if (!done) {
+					action.run();
 				}
-				callbacks.add(cb);
-			}
+			});
+		} catch (Throwable t) {
+			completeExceptionally(wrapIfNeeded(t));
+		}
+	}
+
+	private void onSuccess(Runnable action, Executor e, TCompletableFuture<?> d) {
+		if (isSync(e)) {
+			addOrRun(action);
+		} else {
+			// A failed input goes directly to the dependent without asking
+			// an executor to run a function which can never be reached.
+			addOrRun(() -> d.dispatch(action, exception == null ? e : null));
+		}
+	}
+
+	private void onCompletion(Runnable action, Executor e, TCompletableFuture<?> d) {
+		if (isSync(e)) {
+			addOrRun(action);
+		} else {
+			addOrRun(() -> d.dispatch(action, e));
 		}
 	}
 
@@ -239,7 +262,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 			} else {
 				d.complete(value);
 			}
-		}, null);
+		});
 		return d;
 	}
 
@@ -254,28 +277,10 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		}
 		TCompletableFuture<U> d = newIncompleteFuture();
 		if (done && isSync(e)) {
-			if (exception != null) {
-				d.completeExceptionally(wrapIfNeeded(exception));
-			} else {
-				try {
-					d.complete(fn.apply(value));
-				} catch (Throwable t) {
-					d.completeExceptionally(wrapIfNeeded(t));
-				}
-			}
-			return d;
+			d.applyFrom(this, fn);
+		} else {
+			onSuccess(() -> d.applyFrom(this, fn), e, d);
 		}
-		addOrRun(() -> {
-			if (exception != null) {
-				d.completeExceptionally(wrapIfNeeded(exception));
-			} else {
-				try {
-					d.complete(fn.apply(value));
-				} catch (Throwable t) {
-					d.completeExceptionally(wrapIfNeeded(t));
-				}
-			}
-		}, e);
 		return d;
 	}
 
@@ -315,7 +320,8 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 			}
 			return d;
 		}
-		addOrRun(() -> {
+		onSuccess(() -> {
+			if (d.done) return;
 			if (exception != null) {
 				d.completeExceptionally(wrapIfNeeded(exception));
 			} else {
@@ -326,7 +332,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 					d.completeExceptionally(wrapIfNeeded(t));
 				}
 			}
-		}, e);
+		}, e, d);
 		return d;
 	}
 
@@ -366,7 +372,8 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 			}
 			return d;
 		}
-		addOrRun(() -> {
+		onSuccess(() -> {
+			if (d.done) return;
 			if (exception != null) {
 				d.completeExceptionally(wrapIfNeeded(exception));
 			} else {
@@ -377,7 +384,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 					d.completeExceptionally(wrapIfNeeded(t));
 				}
 			}
-		}, e);
+		}, e, d);
 		return d;
 	}
 
@@ -423,7 +430,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 							} else {
 								d.complete(inner.value);
 							}
-						}, null);
+						});
 					}
 				} catch (Throwable t) {
 					d.completeExceptionally(wrapIfNeeded(t));
@@ -431,7 +438,8 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 			}
 			return d;
 		}
-		addOrRun(() -> {
+		onSuccess(() -> {
+			if (d.done) return;
 			if (exception != null) {
 				d.completeExceptionally(wrapIfNeeded(exception));
 			} else {
@@ -450,13 +458,13 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 							} else {
 								d.complete(inner.value);
 							}
-						}, null);
+						});
 					}
 				} catch (Throwable t) {
 					d.completeExceptionally(wrapIfNeeded(t));
 				}
 			}
-		}, e);
+		}, e, d);
 		return d;
 	}
 
@@ -496,7 +504,8 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 			}
 			return d;
 		}
-		addOrRun(() -> {
+		onCompletion(() -> {
+			if (d.done) return;
 			if (exception == null) {
 				d.complete(value);
 			} else {
@@ -506,7 +515,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 					d.completeExceptionally(wrapIfNeeded(t));
 				}
 			}
-		}, e);
+		}, e, d);
 		return d;
 	}
 
@@ -534,7 +543,8 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 			throw new NullPointerException();
 		}
 		TCompletableFuture<T> d = newIncompleteFuture();
-		addOrRun(() -> {
+		Runnable recover = () -> {
+			if (d.done) return;
 			if (exception == null) {
 				d.complete(value);
 			} else {
@@ -546,12 +556,17 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 						} else {
 							d.complete(inner.value);
 						}
-					}, null);
+					});
 				} catch (Throwable t) {
 					d.completeExceptionally(wrapIfNeeded(t));
 				}
 			}
-		}, e);
+		};
+		if (isSync(e)) {
+			addOrRun(recover);
+		} else {
+			addOrRun(() -> d.dispatch(recover, exception == null ? null : e));
+		}
 		return d;
 	}
 
@@ -577,37 +592,30 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		}
 		TCompletableFuture<T> d = newIncompleteFuture();
 		if (done && isSync(e)) {
-			Throwable failure = exception;
-			try {
-				action.accept(value, exception);
-			} catch (Throwable t) {
-				if (failure == null) {
-					failure = t;
-				}
-			}
-			if (failure != null) {
-				d.completeExceptionally(wrapIfNeeded(failure));
-			} else {
-				d.complete(value);
-			}
-			return d;
+			finishWhenComplete(action, d);
+		} else {
+			onCompletion(() -> finishWhenComplete(action, d), e, d);
 		}
-		addOrRun(() -> {
-			Throwable failure = exception;
-			try {
-				action.accept(value, exception);
-			} catch (Throwable t) {
-				if (failure == null) {
-					failure = t;
-				}
-			}
-			if (failure != null) {
-				d.completeExceptionally(wrapIfNeeded(failure));
-			} else {
-				d.complete(value);
-			}
-		}, e);
 		return d;
+	}
+
+	private void finishWhenComplete(BiConsumer<? super T, ? super Throwable> action, TCompletableFuture<T> d) {
+		if (d.done) return;
+		Throwable failure = exception;
+		try {
+			action.accept(value, exception);
+		} catch (Throwable t) {
+			if (failure == null) {
+				failure = t;
+			} else if (failure != t) {
+				failure.addSuppressed(t);
+			}
+		}
+		if (failure != null) {
+			d.completeExceptionally(wrapIfNeeded(failure));
+		} else {
+			d.complete(value);
+		}
 	}
 
 	@Override
@@ -642,13 +650,14 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 			}
 			return d;
 		}
-		addOrRun(() -> {
+		onCompletion(() -> {
+			if (d.done) return;
 			try {
 				d.complete(fn.apply(value, exception));
 			} catch (Throwable t) {
 				d.completeExceptionally(wrapIfNeeded(t));
 			}
-		}, e);
+		}, e, d);
 		return d;
 	}
 
@@ -675,6 +684,21 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		return (TCompletableFuture<U>) stage.toCompletableFuture();
 	}
 
+	private void onBoth(TCompletableFuture<?> b, Runnable action, Executor e, TCompletableFuture<?> d) {
+		if (done && b.done) {
+			d.dispatch(action, e);
+			return;
+		}
+		int[] remaining = { 2 };
+		Runnable arrive = () -> {
+			if (--remaining[0] == 0) {
+				d.dispatch(action, exception == null && b.exception == null ? e : null);
+			}
+		};
+		addOrRun(arrive);
+		b.addOrRun(arrive);
+	}
+
 	private <U, V> TCompletableFuture<V> biApplyStage(Executor e, TCompletionStage<? extends U> other,
 			BiFunction<? super T, ? super U, ? extends V> fn) {
 		if (other == null || fn == null) {
@@ -682,26 +706,19 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		}
 		TCompletableFuture<U> b = asFuture(other);
 		TCompletableFuture<V> d = newIncompleteFuture();
-		int[] remaining = { 2 };
-		Runnable arrive = () -> {
-			if (--remaining[0] == 0) {
-				runVia(() -> {
-					if (exception != null) {
-						d.completeExceptionally(wrapIfNeeded(exception));
-					} else if (b.exception != null) {
-						d.completeExceptionally(wrapIfNeeded(b.exception));
-					} else {
-						try {
-							d.complete(fn.apply(value, b.value));
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
+		onBoth(b, () -> {
+			if (exception != null) {
+				d.completeExceptionally(wrapIfNeeded(exception));
+			} else if (b.exception != null) {
+				d.completeExceptionally(wrapIfNeeded(b.exception));
+			} else {
+				try {
+					d.complete(fn.apply(value, b.value));
+				} catch (Throwable t) {
+					d.completeExceptionally(wrapIfNeeded(t));
+				}
 			}
-		};
-		addOrRun(arrive, null);
-		b.addOrRun(arrive, null);
+		}, e, d);
 		return d;
 	}
 
@@ -733,27 +750,20 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		}
 		TCompletableFuture<U> b = asFuture(other);
 		TCompletableFuture<Void> d = newIncompleteFuture();
-		int[] remaining = { 2 };
-		Runnable arrive = () -> {
-			if (--remaining[0] == 0) {
-				runVia(() -> {
-					if (exception != null) {
-						d.completeExceptionally(wrapIfNeeded(exception));
-					} else if (b.exception != null) {
-						d.completeExceptionally(wrapIfNeeded(b.exception));
-					} else {
-						try {
-							action.accept(value, b.value);
-							d.complete(null);
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
+		onBoth(b, () -> {
+			if (exception != null) {
+				d.completeExceptionally(wrapIfNeeded(exception));
+			} else if (b.exception != null) {
+				d.completeExceptionally(wrapIfNeeded(b.exception));
+			} else {
+				try {
+					action.accept(value, b.value);
+					d.complete(null);
+				} catch (Throwable t) {
+					d.completeExceptionally(wrapIfNeeded(t));
+				}
 			}
-		};
-		addOrRun(arrive, null);
-		b.addOrRun(arrive, null);
+		}, e, d);
 		return d;
 	}
 
@@ -784,27 +794,20 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		}
 		TCompletableFuture<?> b = other.toCompletableFuture();
 		TCompletableFuture<Void> d = newIncompleteFuture();
-		int[] remaining = { 2 };
-		Runnable arrive = () -> {
-			if (--remaining[0] == 0) {
-				runVia(() -> {
-					if (exception != null) {
-						d.completeExceptionally(wrapIfNeeded(exception));
-					} else if (b.exception != null) {
-						d.completeExceptionally(wrapIfNeeded(b.exception));
-					} else {
-						try {
-							action.run();
-							d.complete(null);
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
+		onBoth(b, () -> {
+			if (exception != null) {
+				d.completeExceptionally(wrapIfNeeded(exception));
+			} else if (b.exception != null) {
+				d.completeExceptionally(wrapIfNeeded(b.exception));
+			} else {
+				try {
+					action.run();
+					d.complete(null);
+				} catch (Throwable t) {
+					d.completeExceptionally(wrapIfNeeded(t));
+				}
 			}
-		};
-		addOrRun(arrive, null);
-		b.addOrRun(arrive, null);
+		}, e, d);
 		return d;
 	}
 
@@ -826,49 +829,47 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		return biRunStage(executor, other, action);
 	}
 
+	private <S, U> TCompletableFuture<U> either(Executor e, TCompletableFuture<? extends S> a,
+			TCompletableFuture<? extends S> b, Function<? super S, U> fn) {
+		TCompletableFuture<U> d = newIncompleteFuture();
+		TCompletableFuture<? extends S> ready = a.done ? a : b.done ? b : null;
+		if (ready != null) {
+			ready.onSuccess(() -> d.applyFrom(ready, fn), e, d);
+			return d;
+		}
+		// Claim the pair once. With both inputs initially pending, choose
+		// the first available argument when the executor runs the action.
+		boolean[] claimed = { false };
+		Runnable arrive = () -> {
+			if (!claimed[0]) {
+				claimed[0] = true;
+				d.dispatch(() -> d.applyFrom(a.done ? a : b, fn), e);
+			}
+		};
+		a.addOrRun(arrive);
+		b.addOrRun(arrive);
+		return d;
+	}
+
+	private <S> void applyFrom(TCompletableFuture<? extends S> source, Function<? super S, ? extends T> fn) {
+		if (done) return;
+		if (source.exception != null) {
+			completeExceptionally(wrapIfNeeded(source.exception));
+		} else {
+			try {
+				complete(fn.apply(source.value));
+			} catch (Throwable t) {
+				completeExceptionally(wrapIfNeeded(t));
+			}
+		}
+	}
+
 	private <U> TCompletableFuture<U> orApplyStage(Executor e, TCompletionStage<? extends T> other,
 			Function<? super T, U> fn) {
 		if (other == null || fn == null) {
 			throw new NullPointerException();
 		}
-		TCompletableFuture<T> b = asFuture(other);
-		TCompletableFuture<U> d = newIncompleteFuture();
-		boolean[] fired = { false };
-		Runnable fromThis = () -> {
-			if (!fired[0]) {
-				fired[0] = true;
-				runVia(() -> {
-					if (exception != null) {
-						d.completeExceptionally(wrapIfNeeded(exception));
-					} else {
-						try {
-							d.complete(fn.apply(value));
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
-			}
-		};
-		Runnable fromB = () -> {
-			if (!fired[0]) {
-				fired[0] = true;
-				runVia(() -> {
-					if (b.exception != null) {
-						d.completeExceptionally(wrapIfNeeded(b.exception));
-					} else {
-						try {
-							d.complete(fn.apply(b.value));
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
-			}
-		};
-		addOrRun(fromThis, null);
-		b.addOrRun(fromB, null);
-		return d;
+		return either(e, this, other.toCompletableFuture(), fn);
 	}
 
 	@Override
@@ -896,46 +897,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		if (other == null || action == null) {
 			throw new NullPointerException();
 		}
-		TCompletableFuture<T> b = asFuture(other);
-		TCompletableFuture<Void> d = newIncompleteFuture();
-		boolean[] fired = { false };
-		Runnable fromThis = () -> {
-			if (!fired[0]) {
-				fired[0] = true;
-				runVia(() -> {
-					if (exception != null) {
-						d.completeExceptionally(wrapIfNeeded(exception));
-					} else {
-						try {
-							action.accept(value);
-							d.complete(null);
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
-			}
-		};
-		Runnable fromB = () -> {
-			if (!fired[0]) {
-				fired[0] = true;
-				runVia(() -> {
-					if (b.exception != null) {
-						d.completeExceptionally(wrapIfNeeded(b.exception));
-					} else {
-						try {
-							action.accept(b.value);
-							d.complete(null);
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
-			}
-		};
-		addOrRun(fromThis, null);
-		b.addOrRun(fromB, null);
-		return d;
+		return either(e, this, other.toCompletableFuture(), v -> { action.accept(v); return null; });
 	}
 
 	@Override
@@ -962,46 +924,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		if (other == null || action == null) {
 			throw new NullPointerException();
 		}
-		TCompletableFuture<?> b = other.toCompletableFuture();
-		TCompletableFuture<Void> d = newIncompleteFuture();
-		boolean[] fired = { false };
-		Runnable fromThis = () -> {
-			if (!fired[0]) {
-				fired[0] = true;
-				runVia(() -> {
-					if (exception != null) {
-						d.completeExceptionally(wrapIfNeeded(exception));
-					} else {
-						try {
-							action.run();
-							d.complete(null);
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
-			}
-		};
-		Runnable fromB = () -> {
-			if (!fired[0]) {
-				fired[0] = true;
-				runVia(() -> {
-					if (b.exception != null) {
-						d.completeExceptionally(wrapIfNeeded(b.exception));
-					} else {
-						try {
-							action.run();
-							d.complete(null);
-						} catch (Throwable t) {
-							d.completeExceptionally(wrapIfNeeded(t));
-						}
-					}
-				}, e);
-			}
-		};
-		addOrRun(fromThis, null);
-		b.addOrRun(fromB, null);
-		return d;
+		return either(e, this, other.toCompletableFuture(), v -> { action.run(); return null; });
 	}
 
 	@Override
@@ -1048,6 +971,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		}
 		TCompletableFuture<U> f = new TCompletableFuture<>();
 		executor.execute(() -> {
+			if (f.done) return;
 			try {
 				f.complete(supplier.get());
 			} catch (Throwable t) {
@@ -1067,6 +991,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 		}
 		TCompletableFuture<Void> f = new TCompletableFuture<>();
 		executor.execute(() -> {
+			if (f.done) return;
 			try {
 				runnable.run();
 				f.complete(null);
@@ -1122,7 +1047,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 							result.complete(null);
 						}
 					}
-				}, null);
+				});
 			}
 		}
 		return result;
@@ -1137,7 +1062,7 @@ public class TCompletableFuture<T> implements TCompletionStage<T>, java.util.con
 				} else {
 					result.complete(cf.value);
 				}
-			}, null);
+			});
 		}
 		return result;
 	}

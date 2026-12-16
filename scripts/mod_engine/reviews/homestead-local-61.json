@@ -1,0 +1,128 @@
+{
+  "build": "local-61",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-28/minecraft-web-jvm-translator.js": "c874f5746e9162f2bd739c195f3a9b62b38737d9c4157c38a40777ca6aa95e5c",
+    "build/site-astra-28/wasm-gc/classes263m.wasm": "610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12",
+    "build/pack-local-61/homestead.json": "97723bbf7331b146fd5b788f7b56563aa23c883720ba63cbf1c892bc752f5e31",
+    "build/pack-local-61/homestead.log": "aaae8a9eb1e3477832dc71462103f24c7df361e76ebcb6f1f33199b1a38c4ac5",
+    "build/pack-local-61/homestead-recipe-2.jpg": "6522dbb4187684f2f5dfdaa10409469ef2803feee8afdc3e252a2d234ac1b4f5",
+    "build/pack-local-61/homestead-recipe-3.jpg": "c8a687d06cceec5d8b6c073aa999400e19d91db2798d725852eddf621b802c6d",
+    "build/pack-local-61/homestead-crafted-3.jpg": "d1ec74027415ff009bd2a27c83b1940f6ce12c34b694e377db54635d33e77137",
+    "build/pack-local-61/homestead-hungry-3.jpg": "edb716fbbf2b230d49925bb3bd5297641fb74e609cb232293f98e367e11791b9",
+    "build/pack-local-61/homestead-eating-3.jpg": "676ae8836bbb33420cc859b1735d58afbbefc0dc46c0226e7dccc838c8e4fc32",
+    "build/pack-local-61/homestead-ate-3.jpg": "d07d64a35d2c00b23d61a5148a4217bd888dd6f93b0fab8e8a555c1798492a76",
+    "build/pack-local-61/homestead-placed.jpg": "a4702249f8dcaf908a0b41af3fc0f173cd42ddffdb5302bd24746d0444bb0878",
+    "build/pack-local-61/homestead-block-screen.jpg": "e2fdd27f1feb311bdf85e168e86132cf0a61c97b5f88414495800a89a27b79dd",
+    "build/pack-local-61/homestead-wheel-deposited.jpg": "605235edd46229e2697cd22f60a4279c3714171ea72dcd5b3e1cd7b415761546",
+    "build/pack-local-61/homestead-wheel-withdrawn.jpg": "1c150c18b6d2531ba4b9dea0bff6f7762428459a546a2ca71f19b850fe808a73",
+    "build/pack-local-61/homestead-deposited.jpg": "cd4d5c63521162096c837c7c13d20c31dbbf1806eeeeb255f32833577aa25649",
+    "build/pack-local-61/homestead-saved.jpg": "bf31e342c1ad24f29a927eb32b166fb0fd881ff0e2b658e54c87b158b99b4e29",
+    "build/pack-local-61/homestead-world-list.jpg": "83ae60b62682e2b430747ca0fc653ad2eaf5574978229bae7ba10fc0c79f5e50",
+    "build/pack-local-61/homestead-reopened.jpg": "eaec2c82b9dcd10ff1a0ea99e9cdd45388b68fb25b9071bc62eef790523aa5cb",
+    "build/pack-local-61/homestead-storage-reopened.jpg": "c61d8fd46caaa4a89013e30a2d0e62219a6e34f3d446a294b5974914506ecaf1",
+    "build/pack-local-61/homestead-withdrawn.jpg": "620c007d9af2079c013c8eb3b7a148288d8ac6f22daf79c56b99ee3a2156f1dc"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8291/?webgl&seed=8675309",
+    "build": "local-61",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": true,
+    "requestedItem": "farmersdelight:acacia_cabinet",
+    "probe": {
+      "file": "world-probe-1.5.jar",
+      "sha256": "d52c5f3802981bdbb3a9fded255e8b97d6b7ac39738a7321432b4945a1705f03"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:acacia_log",
+          null,
+          "minecraft:acacia_fence"
+        ],
+        "output": "mcwfurnitures:acacia_coffee_table",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:bread",
+          "farmersdelight:beef_patty"
+        ],
+        "output": "moredelight:simple_hamburger",
+        "count": 1,
+        "eat": true
+      }
+    ],
+    "wheel": true,
+    "registryCheck": true,
+    "frames": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-61/homestead.json",
+      "observation": "Unpacked a cabbage crate into nine cabbages and used a beef patty in another mod's recipe. Placed, inspected and opened a rendered acacia cabinet at (784, 220, 847). The server and menu retained all three lapis through Save and Quit. Withdrew them and broke the cabinet.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "more-delight": {
+      "evidence": "build/pack-local-61/homestead.json",
+      "observation": "Crafted one Simple Hamburger from bread and a Farmer's Delight beef patty. The survival player ate it. The hand emptied, food rose from 13 to 20 and saturation rose from zero to 12.8.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "appleskin": {
+      "evidence": "build/pack-local-61/homestead.json",
+      "observation": "The tooltips for cabbage and Simple Hamburger showed different food values. The hamburger preview displayed four food icons and a partially filled seventh saturation outline. The hunger bar updated during consumption. The server sent exhaustion and saturation updates and the post-meal overlay matched the observed 12.8 saturation.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "mouse-tweaks": {
+      "evidence": "build/pack-local-61/homestead.json",
+      "observation": "Scrolled over three lapis in the Farmer's Delight cabinet menu. One wheel step left one in the cabinet and two on the player. On reopening, the opposite step moved it back. Both server inventories matched, the cursor stayed empty and a control amethyst remained on the player.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-28",
+    "files": 5146,
+    "sha256": "2453d91539efdee08501c10846a1f0feab119b5d18a0cbb55f64574e33a57cd2"
+  }
+}

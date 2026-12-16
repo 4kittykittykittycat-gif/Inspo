@@ -74,6 +74,36 @@ html, body {
 .tc-btn.tc-small { font-size: 13px; padding: 6px 10px 7px; }
 .tc-btn.tc-wide { width: 100%; }
 
+/* Persistent, non-modal mod diagnostics. Keep the game usable behind the notice. */
+#tc-mod-error {
+	position: fixed; z-index: 2010;
+	top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+	width: min(400px, calc(100vw - 24px)); max-height: calc(100% - 28px); overflow: auto;
+	background: #1d1c20; padding: 12px 15px 15px;
+	box-shadow: inset 0 3px #ffad65, inset 0 0 0 2px #555;
+	font: 14px/1.45 var(--mc-font); overflow-wrap: anywhere; color: #fff;
+}
+.tc-mod-heading { display: flex; align-items: center; justify-content: space-between; color: #ffbe80; font-size: 16px; }
+.tc-mod-heading button {
+	background: none; border: 0; color: #fff; font: 24px/1 sans-serif;
+	width: 34px; height: 34px; margin-right: -6px; cursor: pointer;
+}
+.tc-mod-heading button:hover { background: #49454e; }
+.tc-mod-list { max-height: 35vh; overflow: auto; scrollbar-width: thin; }
+.tc-mod-list > div { border-top: 1px solid #504b54; padding: 8px 0; }
+.tc-mod-list span { color: #bcbac6; margin-left: 10px; font-size: 12px; }
+.tc-mod-list div div:last-child { color: #ffd3b5; font: 13px/1.4 ui-monospace, monospace; margin-top: 4px; }
+.tc-mod-status { color: #d1cfd7; font-size: 12px; }
+#tc-mod-error textarea {
+	width: 100%; box-sizing: border-box; margin-top: 6px; background: #131218; color: #fff;
+	border: 1px solid #999; font: 12px/1.5 monospace;
+}
+#tc-mod-error .tc-toast-actions { flex-wrap: wrap; margin-top: 12px; }
+#tc-mod-error .tc-btn { flex: auto; padding: 11px 8px; text-decoration: none; text-align: center; }
+#tc-mod-error a { background: #4f55b6; box-shadow: inset 2px 2px 0 #858bf4, inset -2px -3px 0 #363884; }
+#tc-mod-error :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+#tc-mod-error :is(.tc-mod-list, textarea) { user-select: text; -webkit-user-select: text; }
+
 #tc-toasts {
 	position: fixed; z-index: 1200;
 	top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: max(10px, env(safe-area-inset-right));

@@ -1,0 +1,150 @@
+{
+  "build": "local-88",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-31/minecraft-web-jvm-translator.js": "fb9f6065a91cff0ee835b4d40a2ad1635f96ac5f6373ac49112431c7fa6126d8",
+    "build/site-astra-31/wasm-gc/classes263m.wasm": "e930beb45a5eea59c3fdbfa03b4714719bdeede49fc0d69ec0220bd0f7ccb109",
+    "build/pack-local-88/farm.json": "3e66625c26378fa20fed0a268fd314722055f6a78ffe16f03ae41589bcbed054",
+    "build/pack-local-88/farm.log": "3e8b62f049dd807dc86f23471dabf256ecdf919edc8bcef08ea351f28c6e6c37",
+    "build/pack-local-88/farm-join.cpuprofile": "021d2dd016ecacff4fa82ce932e417b302a6d0df541925b35c59a942090a27f3",
+    "build/pack-local-88/farm-join-methods.json": "9ad5aa3c7cc0d724bc95e2aea24ac209bcd62d496e27e07443a164068eb18e2f",
+    "build/pack-local-88/farm-server.cpuprofile": "26adc343ab659699e6939ac18e60e3bfcac06d8ea08243df4d8f366a04f7eabe",
+    "build/pack-local-88/farm-server-methods.json": "3319fc8d2f073f7aee7a26610b20729e2cf2252abe4f820456ee30f12e427b7e",
+    "build/pack-local-88/farm-recipe-1.jpg": "ff7dc3cb08e4d6d19f16e8f0c7485d8265fcfa2f7ab66c1e5b0b53042edc2229",
+    "build/pack-local-88/farm-crafted-1.jpg": "3303ed9fa8a2763e2bd83035e9c7acde105f2c1eb95c1f3efd8c80449e6b7b12",
+    "build/pack-local-88/farm-recipe-2.jpg": "94c804620486e887bf7134f2e0e5033cc5a55c3ac16336f8a7bcb2b6ccbf9d41",
+    "build/pack-local-88/farm-crafted-2.jpg": "b574ef83f26ff21d83b44452fa183fbc6a168f15d239ff9ae99766417a18622f",
+    "build/pack-local-88/farm-recipe-3.jpg": "dddab78a61c7b18a84c34cfe9ab044198e3c2468067a9cfb1fc074e155c1cfd0",
+    "build/pack-local-88/farm-crafted-3.jpg": "0869af928501f05d031fa94c66220e5145eef1ce6315b2beb2af192a32629fdb",
+    "build/pack-local-88/farm-crop-1-planted.jpg": "1c4d215c5266518c553c867780ef93042069daaf28ea08c2e7457aaa18f363c5",
+    "build/pack-local-88/farm-crop-1-ripe.jpg": "5f4396d0b7bb7bf6437ee71d309d5de49bfbea40a407fe5d979e2e17408688c2",
+    "build/pack-local-88/farm-crop-1-saved.jpg": "9f84de0d10951de3e5b44c6f16389bafd7346077624aa5573f4cb7c114478d7e",
+    "build/pack-local-88/farm-crop-1-reopened.jpg": "502279d6b25c0d2e1c7b357e43500c1908d13a3a7c8ec54269d5f20d22b74910",
+    "build/pack-local-88/farm-crop-1-replanted.jpg": "a2a1444dea9cd35df50f1cba0acebfd59a3168ae9fe14e766fcc96dbb2daf6f2",
+    "build/pack-local-88/farm-crop-1-collected.jpg": "3f9609aabf66454bad4460a5ad828c7707085b415383802571c801631620c4c9"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8294/?webgl&seed=8675309",
+    "build": "local-88",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "ubesdelight:leaf_feast"
+        ],
+        "output": "ubesdelight:leaf_feast_cooked_rice_half",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          "ubesdelight:ube",
+          "minecraft:wheat",
+          "minecraft:wheat"
+        ],
+        "output": "ubesdelight:cookie_ube",
+        "count": 8,
+        "eat": false
+      }
+    ],
+    "profileJoin": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "crops": [
+      {
+        "soil": "minecraft:farmland",
+        "seed": "ubesdelight:garlic",
+        "block": "ubesdelight:garlic_crop",
+        "produce": "ubesdelight:garlic",
+        "mature": 7,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": true
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-88/farm.json",
+      "observation": "The player unpacked a cabbage crate in the inventory grid. The preview and server inventory both showed nine cabbages. Cooked rice also worked in a recipe with a leaf from Ube’s Delight.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ubes-delight": {
+      "evidence": "build/pack-local-88/farm.json",
+      "observation": "Crafted a cooked rice half leaf feast and eight ube cookies. Planting consumed one garlic. With random ticks off, two bone meal brought the garlic crop to age seven. The mature flowers and age persisted through a reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-88/farm.json",
+      "observation": "An empty-hand right click on mature garlic reset the crop from seven to zero after a reload, with random ticks off. The player collected two garlic and the server still had the replanted crop. The crop class itself only overrides the seed and shape.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-88/farm.json",
+      "observation": "Both sides logged the harvest config update. The server profile sampled the connection event. The client received the server capabilities and the player harvested garlic after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "io/github/jamalam360/jamlib/impl/network/NetworkImpl.receive",
+        "io/github/jamalam360/jamlib/client/impl/network/ClientNetworkCapabilitiesImpl.handleServerCapabilities"
+      ],
+      "serverMethods": [
+        "net/minecraft/server/players/PlayerList.handler$zoh000$jamlib$onPlayerConnect",
+        "io/github/jamalam360/jamlib/api/events/core/Event.invoke"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-31",
+    "files": 5146,
+    "sha256": "cf60474f1704a511c0636c17fa4eaf6b797a28ffc2703a15f4945c0cad2dd263"
+  }
+}

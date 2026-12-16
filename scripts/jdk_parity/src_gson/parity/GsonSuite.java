@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonIOException;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -23,6 +24,7 @@ import com.google.gson.reflect.TypeToken;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -527,6 +529,37 @@ public final class GsonSuite {
 			final StringWriter sw = new StringWriter();
 			new Gson().toJson(new Simple(), Simple.class, new UpperWriter(sw));
 			p("jw.subclass", sw);
+		});
+		c("jw.appendable", () -> {
+			final Gson g = new Gson();
+			final StringBuilder dest = new StringBuilder();
+			g.toJson("🌿\n漢字\u0000", dest);
+			g.toJson((Object) null, dest);
+			g.toJson("typed", String.class, dest);
+			g.toJson(JsonParser.parseString("{\"n\":2}"), dest);
+			p("jw.appendable", dest);
+		});
+		c("jw.buffered", () -> {
+			final Gson g = new Gson();
+			final StringWriter out = new StringWriter();
+			final BufferedWriter writer = new BufferedWriter(out);
+			g.toJson("first", writer);
+			final int pending = out.getBuffer().length();
+			writer.flush();
+			final String first = out.toString();
+			g.toJson("second", writer);
+			writer.close();
+			p("jw.buffered", pending + "|" + first + "|" + out);
+		});
+		c("jw.closed", () -> {
+			final BufferedWriter writer = new BufferedWriter(new StringWriter());
+			writer.close();
+			try {
+				new Gson().toJson("late", writer);
+				p("jw.closed", "no exception");
+			} catch (JsonIOException error) {
+				p("jw.closed", error.getCause().getClass().getName());
+			}
 		});
 		c("jw.treeToWriter", () -> {
 			final StringWriter sw = new StringWriter();

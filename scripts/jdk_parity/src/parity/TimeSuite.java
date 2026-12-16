@@ -5,6 +5,7 @@ import java.text.DateFormatSymbols;
 import java.text.FieldPosition;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -633,6 +634,18 @@ public final class TimeSuite {
 	}
 
 	static void javaTime() {
+		c("t.jt.durNegative", () -> {
+			Duration d = Duration.ofMillis(-1);
+			p("t.jt.durNegative", d + " " + d.getSeconds() + " " + d.getNano() + " " + d.equals(Duration.parse("PT-0.001S")));
+		});
+		c("t.jt.durCompare", () -> p("t.jt.durCompare", Duration.ofNanos(1).compareTo(Duration.ofNanos(987654321))));
+		c("t.jt.durBetween", () -> {
+			Instant a = Instant.ofEpochSecond(-1, 999999999);
+			Instant b = Instant.ofEpochSecond(0, 2);
+			p("t.jt.durBetween", Duration.between(a, b) + " " + Duration.between(b, a).toNanos());
+		});
+		c("t.jt.durLarge", () -> p("t.jt.durLarge", Duration.between(Instant.MIN, Instant.MAX)));
+		c("t.jt.durNormalize", () -> p("t.jt.durNormalize", Duration.ofSeconds(-61, -1) + " " + Duration.ofSeconds(60, -123456789).getNano()));
 		c("t.jt.ymStr", () -> p("t.jt.ymStr", YearMonth.of(10000, 1) + " " + YearMonth.of(-1, 12) + " " + YearMonth.of(999, 5) + " " + LocalDate.of(10000, 1, 1) + " " + Year.of(-5)));
 		c("t.jt.range", () -> p("t.jt.range", Year.of(-5).range(ChronoField.YEAR_OF_ERA) + " " + Year.of(5).range(ChronoField.YEAR_OF_ERA) + " " + YearMonth.of(0, 1).range(ChronoField.YEAR_OF_ERA) + " "
 			+ MonthDay.of(2, 1).range(ChronoField.DAY_OF_MONTH) + " " + MonthDay.of(4, 1).range(ChronoField.DAY_OF_MONTH) + " " + MonthDay.of(4, 1).range(ChronoField.MONTH_OF_YEAR) + " "

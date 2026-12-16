@@ -1,0 +1,147 @@
+{
+  "build": "local-253-experience",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-63",
+    "files": 5146,
+    "sha256": "1f9ce08a90c8eeb82c8dff9052f7ef5ab59fdf967c2b1a41ad484adf2bc4144d"
+  },
+  "files": {
+    "build/site-astra-63/minecraft-web-jvm-translator.js": "9d207a92d52d0d5cd86807e5fb9a5b7669ad5dc1c383b31f0e803f22a10c547c",
+    "build/site-astra-63/wasm-gc/classes263m.wasm": "7a1ea4a60b8f9ec08a739963e157e64b648045310d8b7bd80d5e0a2e009895fa",
+    "build/pack-local-253-experience/experience-create.jpg": "0b4fd81968bc81d7748553530938e2887d2135fecbb98947e2b45c6c022c24e3",
+    "build/pack-local-253-experience/experience-interactions-methods.json": "0d8ec90a3d3409e2154c581ddac24dae999facd4e55858c8a3967c5f7e455971",
+    "build/pack-local-253-experience/experience-interactions.cpuprofile": "af1f96ab0d61039a1581b175274aa7b880de30eeaab469c69f496f0b7ef1b433",
+    "build/pack-local-253-experience/experience-inventory.jpg": "32fec03f68cbb013a2618d291f8acb7bcf04f3728182c7fed0d25e280c13be12",
+    "build/pack-local-253-experience/experience-join-methods.json": "9050e8829d40d473c2adf687dfb701c301c2892f43486701084f571a459cad5f",
+    "build/pack-local-253-experience/experience-join.cpuprofile": "70cf906c33c821348e4400a3690e815122e117599b18d036086fe8ffb903f1d6",
+    "build/pack-local-253-experience/experience-orbs-collected.jpg": "5ddac4b3b3d98a1d33e48498288b257743fb544f55eb5dcc47ef7a9ecd329f21",
+    "build/pack-local-253-experience/experience-orbs-empty.jpg": "caa42c2d549e32e87cfe8967e6f74ccfbd351e554873f11e8cc7248733600777",
+    "build/pack-local-253-experience/experience-orbs-merged.jpg": "eb68c91cb243437a7894389d79e91efac736441f0bce88944fd94bc971c37d74",
+    "build/pack-local-253-experience/experience-orbs-pause.jpg": "5aa1b2768c8d98eab8d9ad90267b693ede634781ecec3a8b629d379f692f0cdc",
+    "build/pack-local-253-experience/experience-orbs-reopened.jpg": "ec24a418349f86651fe097123e983017ac268ef1b03a5b3ec1056c57f37c9a78",
+    "build/pack-local-253-experience/experience-orbs-restored.jpg": "d174263932a4ebe9ca847cd8fb79642615464c06b489c0588d2d52215107bf65",
+    "build/pack-local-253-experience/experience-orbs-saved.jpg": "8c2746e7eca261a6233d058bc63d985898a3f1e48f0fc0bd8799d3293478da6f",
+    "build/pack-local-253-experience/experience-orbs-single.jpg": "2ff61f59ff507f8f3deed60ecf3fe026c4a7e9d3a11edbdee3e0244021152051",
+    "build/pack-local-253-experience/experience-orbs-world-list.jpg": "b71392e5ea04bbca5ef5631e45ad950e57471ee05c1234190d45079bc10899c7",
+    "build/pack-local-253-experience/experience-server-methods.json": "d9afdb01d647add4a769360046d06f97ad1d3c5b268dc834b4f642b2d91245e9",
+    "build/pack-local-253-experience/experience-server.cpuprofile": "8349ab60a6cb14bb0d8f9d98a8a90152b1eabdd59267ac27f67d7ac10f1be4c9",
+    "build/pack-local-253-experience/experience-serverPlay-methods.json": "48f7066d187d5f11c5e3becc435e813a96b042fc892a17cab83a43971ab51bf1",
+    "build/pack-local-253-experience/experience-serverPlay.cpuprofile": "c5125d08ce252aa898414a35329c2ec2b1a6c0d07b922d7982388522534c339c",
+    "build/pack-local-253-experience/experience-superflat.jpg": "f9f36092598b766ab56e3f79a541b3bfd60a4672a407025325100cd00f17aede",
+    "build/pack-local-253-experience/experience-title.jpg": "575b56066d6fb6a2b5aa9d577fcb82ba7717492f01febeaca60d86f4b409c4e9",
+    "build/pack-local-253-experience/experience-world.jpg": "4f360939baad892f9ec9d1162ec8d8ab7502fcdb02d557f58c073a0ef51d5d4d",
+    "build/pack-local-253-experience/experience.json": "be6cb9b9472fbac522e5d866fd5fdf27a4e14e874ed0339cbed9d45c5042b625",
+    "build/pack-local-253-experience/experience.log": "ece9048251f8194f5ef650a878f9923007a76546888e1a77c636c2ae671a736e"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8326/?webgl&seed=8675309",
+    "build": "local-253-experience",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "xpOrbs": true,
+    "superflat": true
+  },
+  "targets": {
+    "clumps": {
+      "evidence": "build/pack-local-253-experience/experience.json",
+      "observation": "Survival started empty at zero XP. The first orb held two. Adding a separate three-point orb left exactly one five-point orb in the isolated cell. The saved five-point orb kept its UUID on rejoin. Collecting it removed the entity and raised XP from zero to five with progress 5/7. Server and client agreed throughout.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$readAdditionalSaveData",
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$addAdditionalSaveData",
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$merge",
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$playerTouch"
+      ]
+    },
+    "pick-up-notifier": {
+      "evidence": "build/pack-local-253-experience/experience.json",
+      "observation": "The bottom right showed a green orb icon and the yellow text 5x Experience Orb after collection. The notice was absent from the empty, single, merged and restored frames. A single restored orb gave the five points, confirmed separately on the server. The pickup handler and display entry renderer ran during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/pickupnotifier/common/client/handler/DrawEntriesHandler.onClientTick",
+        "fuzs/pickupnotifier/common/client/handler/DrawEntriesHandler.renderPickUpEntries",
+        "net/minecraft/client/multiplayer/ClientPacketListener.handler$bfd000$pickupnotifier$handleTakeItemEntity",
+        "fuzs/pickupnotifier/common/client/gui/entry/DisplayEntry.render"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-253-experience/experience.json",
+      "observation": "Client configuration lookups and event dispatch supported the live pickup HUD. The server also dispatched the sound event while the restored five-point orb was collected. The notice matched both the XP change and the orb value.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderImpl.getHolder",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$1.handleInvocation"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$2.handleInvocation",
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventImplHelper.onPlaySound"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-253-experience/experience.json",
+      "observation": "Play tick dispatch and the packet splitter and merger ran during saving, rejoining and collecting the orb. The client received the same saved UUID and a five-point XP gain as the server. The notification appeared on the pickup frame.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$153.onEndTick",
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketMerger.decode"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$75.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$79.onEndTick",
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketSplitter.encode"
+      ]
+    }
+  }
+}

@@ -1,0 +1,275 @@
+{
+  "build": "local-276-aquarium",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-69",
+    "files": 5146,
+    "sha256": "8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879"
+  },
+  "files": {
+    "build/site-astra-69/minecraft-web-jvm-translator.js": "97960e190ab42003bc631dc049dd7475a5436621a03964ff0efff81a48cb2427",
+    "build/site-astra-69/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-276-aquarium/aquarium-animal-1-named.jpg": "b20e183fb73dbfb0c225f2d4b0a11a02a12c4883344600fe104115ea3ad2f8d3",
+    "build/pack-local-276-aquarium/aquarium-animal-1-restored.jpg": "33134c6f4c4992efcbe9106d8e1ce9d5f52f538b1ee0d00f92dc39db06b07641",
+    "build/pack-local-276-aquarium/aquarium-animal-1.jpg": "ff31a5cc5163ce94047cb4b4fa95d6ca20e910baf8e6b5227f70aff534551844",
+    "build/pack-local-276-aquarium/aquarium-animal-2-named.jpg": "e947cfe6b7786f38b26fe2f9323be129e2593abaeb254155346225894090728a",
+    "build/pack-local-276-aquarium/aquarium-animal-2-restored.jpg": "eb89b5e9cd1021633df07b9d7fc0467d3fa301ed889cad0d12e30337ea2140d1",
+    "build/pack-local-276-aquarium/aquarium-animal-2.jpg": "b21a6c7d7c6144a4593c729a1efe0cfa52a1585e7328d43b267481bdcbc03561",
+    "build/pack-local-276-aquarium/aquarium-animal-3-named.jpg": "b4525316060e725ee32d3f9f1d6e1c3b4fe9de73b2394a8c28ea91653da339a0",
+    "build/pack-local-276-aquarium/aquarium-animal-3-restored.jpg": "294c3ada589faac8c3046bf9c328d18cd82a3c831f7375a103e114292fd0519d",
+    "build/pack-local-276-aquarium/aquarium-animal-3.jpg": "f5ae6b6d0cd654b5c1765128ece4e38cebe3e8dcec6a48e92ff326e8ff672947",
+    "build/pack-local-276-aquarium/aquarium-animal-4-named.jpg": "71cf46e28bd6caeaa24945621d6938023a9efec0af0acaeed40491c40095d600",
+    "build/pack-local-276-aquarium/aquarium-animal-4-restored.jpg": "96846438a51ced41ddd74daef77e75967f29805d373c7878cf882f6c2ae6b649",
+    "build/pack-local-276-aquarium/aquarium-animal-4.jpg": "ea0c1c7a0ee80cf1cca4b8b441582bc781d97e6734aed8f39156c2348bc36ef9",
+    "build/pack-local-276-aquarium/aquarium-animal-5-moved.jpg": "3e3a79102348c9307628cfdea200b24195ba9116e07a7eda755b7ba78a774cbe",
+    "build/pack-local-276-aquarium/aquarium-animal-5-named.jpg": "99c003bff65f3a845845530fac5f5143c6e11f09bd6042d2ea5210a00ee6d4ab",
+    "build/pack-local-276-aquarium/aquarium-animal-5-restored.jpg": "e95e99edd97d868ed637495afa89db58af57dc1613a6ac4a0e3f5bb1f62818db",
+    "build/pack-local-276-aquarium/aquarium-animal-5.jpg": "c19dbfbaf30d94cc60460ab9ac4d969c19e8a9043c112946d7adc075ff86a19c",
+    "build/pack-local-276-aquarium/aquarium-animal-6-named.jpg": "075df022713029bf190f21d234e7c5daf5c4c9f736b7a1c08ba39b191d972b97",
+    "build/pack-local-276-aquarium/aquarium-animal-6-restored.jpg": "1aef6bcfa8ca24e1dc732cbb1471fa5a224c44f7ac4b409d20eed3724c790eb6",
+    "build/pack-local-276-aquarium/aquarium-animal-6.jpg": "0c602510eaef5a74f75e2d835c5ec5a4a2f9870bf9d8726e7db30093b2d43441",
+    "build/pack-local-276-aquarium/aquarium-animal-7-named.jpg": "f3d13bece4d508c8b69e49cfb954176fd76f45bba2df9c247645ad864f7074e9",
+    "build/pack-local-276-aquarium/aquarium-animal-7-restored.jpg": "5cd1ddc835733a6a2b758a396c9e3d9885faea56c87a6054628d50f517a75fea",
+    "build/pack-local-276-aquarium/aquarium-animal-7.jpg": "6eb8522d9b5c561e0c10c2adc5a43c99047a1f117711b3dbc075095cbf22d1ee",
+    "build/pack-local-276-aquarium/aquarium-create.jpg": "261f723712c6470d2a80601850ee4c53889e2041134ffbd6fa70a568f0831255",
+    "build/pack-local-276-aquarium/aquarium-interactions-methods.json": "77ea5ac1d4439959f7d60f5d844a7fc81a25dada1acca91fdad3ad1b691233bc",
+    "build/pack-local-276-aquarium/aquarium-interactions.cpuprofile": "9ee0b6ca56e93b12a7ef06ac0db6d1989fb32550d5077b07045e24f6b8a6d4ae",
+    "build/pack-local-276-aquarium/aquarium-inventory.jpg": "e0a33ce1570a63067d18d037f1aa123d224709f963ed272b7526bfc700b221ab",
+    "build/pack-local-276-aquarium/aquarium-join-methods.json": "0d61f77dc3599088659160b94e6aef92b8e75fcf907f0849a4d10fb7abaae64e",
+    "build/pack-local-276-aquarium/aquarium-join.cpuprofile": "51d56e9742db31281658d727dc54ebc7cb617a7d6aafe0ea95864caadb0ba298",
+    "build/pack-local-276-aquarium/aquarium-pause.jpg": "c3f9b7b076f6bdeedcdb71ae2a07dd194961fbcac14ad8e5018068d1efe5f17f",
+    "build/pack-local-276-aquarium/aquarium-reopened.jpg": "f523f26512acc5547380c05584d1caf6800d35fff8959e32d13d8fd8fb114f74",
+    "build/pack-local-276-aquarium/aquarium-saved.jpg": "28452b485f81a215e002f6d02c549e20430b0dc3b938195b0fbf1468859234b9",
+    "build/pack-local-276-aquarium/aquarium-server-methods.json": "21f893468e9fd1f26e95d9fafc8c4ae0e52f860277909d2849e524b3b88106de",
+    "build/pack-local-276-aquarium/aquarium-server.cpuprofile": "23809c82e6fbd22475d212fd001f53f7c9bd0759b79120a0b2d8144eaa7884b3",
+    "build/pack-local-276-aquarium/aquarium-serverPlay-methods.json": "2055503dad0bb75c0244dd32cfa21f14ff290fae4c7dd90bc4c79034e226ebdb",
+    "build/pack-local-276-aquarium/aquarium-serverPlay.cpuprofile": "b3dca3f7eaf0230164d5273667be3093eefcad64de0c0a93fadea3958483f017",
+    "build/pack-local-276-aquarium/aquarium-superflat.jpg": "36cface9efbdc4f3d8a611cb8e2356b88725bcb2b166409731d06200671656b7",
+    "build/pack-local-276-aquarium/aquarium-title.jpg": "56c28adc62fb6c7b62edd682963bd25e97eeaffecd58ffb196d7dcd3ff376a88",
+    "build/pack-local-276-aquarium/aquarium-world-list.jpg": "54e42de2d0e2f9478473743e56f79136cf9a301777263210edbd370c5b5dc211",
+    "build/pack-local-276-aquarium/aquarium-world.jpg": "8df87d2bcb7d399be701f5a9fa973f725242e346059db089e0b1b426b3abcb13",
+    "build/pack-local-276-aquarium/aquarium.json": "54cf2dd3a1bcaa7634d934e05117c9b1e5e260004a027c18c09b907a7eb4a546",
+    "build/pack-local-276-aquarium/aquarium.log": "74659a578258d1241f7b0d56851b68223a498b99be17913e9f984cb8cfd0718b"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8332/?webgl&seed=8675309",
+    "build": "local-276-aquarium",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true,
+    "entities": [
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "minecraft:lucy"
+        }
+      },
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "mavm:black"
+        }
+      },
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "mavm:green"
+        }
+      },
+      {
+        "type": "minecraft:axolotl",
+        "egg": "minecraft:axolotl_spawn_egg",
+        "water": true,
+        "variant": {
+          "component": "mavapi:axolotl/variant",
+          "id": "mavm:glowxolotl"
+        }
+      },
+      {
+        "type": "friendsandfoes:moobloom",
+        "egg": "friendsandfoes:moobloom_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "friendsandfoes:penguin",
+        "egg": "friendsandfoes:penguin_spawn_egg"
+      },
+      {
+        "type": "friendsandfoes:crab",
+        "egg": "friendsandfoes:crab_spawn_egg"
+      }
+    ],
+    "cameraArrivals": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "mavapi": {
+      "evidence": "build/pack-local-276-aquarium/aquarium.json",
+      "observation": "Four survival egg uses selected lucy, black, green and glowxolotl. The registered variant on each live axolotl matched the server lookup by UUID before and after reopening. The variant API and axolotl renderer ran during the trial.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "merged": [
+        {
+          "side": "client",
+          "mixin": "io/github/akashiikun/mavapi/impl/mixin/client/AxolotlRendererMixin",
+          "target": "net/minecraft/client/renderer/entity/AxolotlRenderer",
+          "method": "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/AxolotlRenderState;)Lnet/minecraft/resources/Identifier;"
+        },
+        {
+          "side": "server",
+          "mixin": "io/github/akashiikun/mavapi/impl/mixin/AxolotlMixin",
+          "target": "net/minecraft/world/entity/animal/axolotl/Axolotl",
+          "method": "redirect$bbb000$mavapi$addAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueOutput;Ljava/lang/String;Lcom/mojang/serialization/Codec;Ljava/lang/Object;)V"
+        },
+        {
+          "side": "server",
+          "mixin": "io/github/akashiikun/mavapi/impl/mixin/AxolotlMixin",
+          "target": "net/minecraft/world/entity/animal/axolotl/Axolotl",
+          "method": "handler$bbb000$mavapi$readAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueInput;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V"
+        }
+      ],
+      "interactionMethods": [
+        "io/github/akashiikun/mavapi/api/v2/AxolotlVariant.texturePath",
+        "io/github/akashiikun/mavapi/api/v2/AxolotlVariants.getVariant",
+        "net/minecraft/client/renderer/entity/AxolotlRenderer.getTextureLocation"
+      ],
+      "serverPlayMethods": [
+        "io/github/akashiikun/mavapi/api/v2/AxolotlVariants.getVariant",
+        "net/minecraft/world/entity/animal/axolotl/Axolotl.mavapi$getVariant"
+      ]
+    },
+    "mavm": {
+      "evidence": "build/pack-local-276-aquarium/aquarium.json",
+      "observation": "The black, green and turquoise Glowxolotl were visible underwater next to the pink control. Distinct variant IDs and the names Visitor2 through Visitor4 persisted with the same UUIDs. Both glow hooks ran. Individual particle appearance was not isolated.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "merged": [
+        {
+          "side": "client",
+          "mixin": "io/github/akashiikun/mavm/mixin/client/EntityRendererMixin",
+          "target": "net/minecraft/client/renderer/entity/EntityRenderer",
+          "method": "handler$bke000$mavm$setGlowVariants(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V"
+        },
+        {
+          "side": "server",
+          "mixin": "io/github/akashiikun/mavm/mixin/AxolotlMixin",
+          "target": "net/minecraft/world/entity/animal/axolotl/Axolotl",
+          "method": "handler$bbe000$mavm$setGlowxolotlParticles(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V"
+        }
+      ],
+      "interactionMethods": [
+        "net/minecraft/world/entity/animal/axolotl/Axolotl.handler$bkd000$mavm$setGlowxolotlParticles",
+        "net/minecraft/client/renderer/entity/EntityRenderer.handler$bke000$mavm$setGlowVariants"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/animal/axolotl/Axolotl.handler$bbe000$mavm$setGlowxolotlParticles"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-276-aquarium/aquarium.json",
+      "observation": "Client registry sync received and applied the registry payload across both joins. Item, block, entity type and block state counts matched at 1,700, 1,310, 173 and 36,220. All seven named animals kept their exact UUIDs through the shared save.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.receivePacket"
+      ]
+    },
+    "friends-and-foes": {
+      "evidence": "build/pack-local-276-aquarium/aquarium.json",
+      "observation": "Visitor5 the moobloom, Visitor6 the penguin and Visitor7 the crab rendered with distinct models. All three retained their names and UUIDs after reopening. The moobloom moved 0.68 blocks and its walk cycle advanced from zero to 2.36 with server confirmation, but the movement photo lost the subject. Repeat that view before counting this trial as complete.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "com/faboslav/friendsandfoes/common/client/render/entity/renderer/MoobloomEntityRenderer.extractRenderState",
+        "com/faboslav/friendsandfoes/common/client/render/entity/feature/MoobloomFlowerFeatureRenderer.submit",
+        "com/faboslav/friendsandfoes/common/client/render/entity/renderer/PenguinEntityRenderer.extractRenderState",
+        "com/faboslav/friendsandfoes/common/client/render/entity/renderer/CrabEntityRenderer.extractRenderState"
+      ],
+      "serverPlayMethods": [
+        "com/faboslav/friendsandfoes/common/entity/PenguinEntity.tick",
+        "com/faboslav/friendsandfoes/common/entity/CrabEntity.tick",
+        "com/faboslav/friendsandfoes/common/entity/MoobloomEntity.tick"
+      ]
+    },
+    "architectury-api": {
+      "evidence": "build/pack-local-276-aquarium/aquarium.json",
+      "observation": "Architectury handled mouse input during the spawn and naming trials. Its server movement and common event callbacks ran while the player interacted with the seven mobs. Rejoining preserved all seven identities.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/MouseHandler.wrapOperation$zcm000$architectury$wrapMouseClicked"
+      ],
+      "serverPlayMethods": [
+        "dev/architectury/event/fabric/EventHandlerImpl.lambda$registerCommon$7",
+        "dev/architectury/hooks/level/entity/fabric/EntityHooksImpl$1.onMove"
+      ]
+    }
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "build": "local-269-view",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-66",
+    "files": 5146,
+    "sha256": "ff13f21a9b3696014d21153094dfaa195392a01f82a070695e6fa80eec908173"
+  },
+  "files": {
+    "build/site-astra-66/minecraft-web-jvm-translator.js": "89144b5b158b0b242fd766a0ef2f0b3b3250e3d9fbfc2dbbf6e76ee410e43365",
+    "build/site-astra-66/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-269-view/view-binding-2-after.jpg": "e37e839488730f3b50a727a9aa25ce3ba60b7430d257928fe66f43cdcb58088a",
+    "build/pack-local-269-view/view-binding-2-before.jpg": "ceb341a77c86c9b7d813d974d5fb9b89c26e8afcdee17d557c8df7446122d3d1",
+    "build/pack-local-269-view/view-create.jpg": "9c094fe57f0a0dc1dc38292cdcbdacf8804647ae55fe75a4a632f1df902e35f3",
+    "build/pack-local-269-view/view-input-1-active.jpg": "1e53ebcc6b01e00e2ec9ad02e59dd47ad5a683192ebd340928bbd2135808d8c3",
+    "build/pack-local-269-view/view-input-1-before.jpg": "bc6df5a7a3c2074f22e3d17e310ad96813728d36e410bf858e769ada56e110e6",
+    "build/pack-local-269-view/view-input-1-restored.jpg": "36c2796cd0c5e1ef014cb58dc9c6fc60038ad6fda06c7d64791f16e4ef67648a",
+    "build/pack-local-269-view/view-input-2-active.jpg": "1b3349a603bf841556b01bc4e690a81130c23dff15a53011cd7f31f372975bfe",
+    "build/pack-local-269-view/view-input-2-before.jpg": "f3e2939359941b563c75ac7d96e554957acac25b322fed5684127be8b50553bd",
+    "build/pack-local-269-view/view-input-2-restored.jpg": "d6df42a46cc41c54b3b865845f3f07961270564c455759d90ee249ad2508f001",
+    "build/pack-local-269-view/view-interactions-methods.json": "f541ce8dc0ef87391d2ef86b3c38b97df4ac2e11db1ca2efaa1c87529082ab2f",
+    "build/pack-local-269-view/view-interactions.cpuprofile": "7046848e5cdb21080c2f14318c4ad1c01b02123f3f2533e9ffeb352d69b9395a",
+    "build/pack-local-269-view/view-inventory.jpg": "1318916c37d328469d3b726ad888d9818229489247d1cd582d58fdbec1d5d0c4",
+    "build/pack-local-269-view/view-join-methods.json": "42848161ca3e41ea81ece523e923f94152dd18f6d8d6bdef68b8188b14a26f5a",
+    "build/pack-local-269-view/view-join.cpuprofile": "9717c84849a7bd478ef5d3d9d04f5218d3fc6abb95f01232ac2f093e36be44cf",
+    "build/pack-local-269-view/view-server-methods.json": "5a6a2056c6b9f78ead7bf1ca376a35255453e366f423476f421a500ede0b44c9",
+    "build/pack-local-269-view/view-server.cpuprofile": "b8aef6bb52b32787ed2b4674f33508a21c3c1ce6041139f35f5390397767e059",
+    "build/pack-local-269-view/view-serverPlay-methods.json": "4048c30bdd70f3165a0d6658bd9f167323615bbf6d7fa050f5aaf3b772deaa22",
+    "build/pack-local-269-view/view-serverPlay.cpuprofile": "d2e352f42854d55c0a52e649ac314d690c86b472a031a6f51c40731045736890",
+    "build/pack-local-269-view/view-superflat.jpg": "60701cbba9ca6cd764b6785f39c4afaa0fc7cc3275256c7453150a9e324c5e49",
+    "build/pack-local-269-view/view-title.jpg": "501fee9572994abf8a8dbceb7d84f848fd3323bde45ba32833145bf1b1865a6c",
+    "build/pack-local-269-view/view-world.jpg": "94cd649c0afc7ce1accac2be5f39e1134bcee4de31b50afc582d9ff8d0c68059",
+    "build/pack-local-269-view/view.json": "0f004fcd8d8a990eb40987e64a6ab22996eb857e7111f986ebbe126d663d03e8",
+    "build/pack-local-269-view/view.log": "f76acf08d373a8488f64d142389ff040b65fd5944fd496e36afc13045a675ccd"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8329/?webgl&seed=8675309",
+    "build": "local-269-view",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "keyTrials": [
+      {
+        "kind": "zoom",
+        "binding": "justzoom.keybinds.keybind.zoom",
+        "toggle": false
+      },
+      {
+        "kind": "gamma",
+        "binding": "fullbrightnesstoggle.key.togglebrightness",
+        "assign": "J",
+        "toggle": true
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "just-zoom": {
+      "evidence": "build/pack-local-269-view/view.json",
+      "observation": "Held Z in survival while facing the marked wall. The target filled the view as camera FOV fell from 70 degrees to 17.575. Release returned to the identical 70 degree framing. The profile sampled the camera and HUD wrappers.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/gui/Hud.wrapMethod$bjf000$justzoom$wrap_extractRenderState_JustZoom",
+        "net/minecraft/client/Camera.wrapMethod$bjb000$justzoom$wrap_calculateFov_JustZoom",
+        "net/minecraft/client/CameraType.handler$bjc000$justzoom$before_isFirstPerson_JustZoom"
+      ]
+    },
+    "full-brightness-toggle": {
+      "evidence": "build/pack-local-269-view/view.json",
+      "observation": "Used the game's key settings to move Toggle Full Brightness from the conflicting G to an unused J. Only that mapping changed. Two J presses moved gamma from 0.5 to 15 and back to 0.5. The lit and shaded target wall matched those readings and the hotkey and save callbacks ran.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/serilum/fullbrightnesstoggle/ModFabricClient.lambda$onInitializeClient$0",
+        "com/serilum/fullbrightnesstoggle_common_fabric/util/Util.saveLastStateToConfig",
+        "com/serilum/fullbrightnesstoggle_common_fabric/events/ToggleEvent.onHotkeyPress"
+      ]
+    },
+    "collective": {
+      "evidence": "build/pack-local-269-view/view.json",
+      "observation": "Collective handled client ticks during the two measured brightness changes. The integrated server ran its neighbor update hook while the wall was built. The player kept the same target through both trials.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/natamus/collective_common_fabric/events/CollectiveClientEvents.onClientTick",
+        "com/natamus/collective/CollectiveFabricClient.lambda$registerEvents$0"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/server/level/ServerLevel.handler$zca000$collective$Level_updateNeighborsAt"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-269-view/view.json",
+      "observation": "Key mapping, screen events and client and server tick dispatch were sampled. A real menu rebind changed a single mapping, and both the held zoom key and new brightness key changed and restored the measured view.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-lifecycle-events-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Loop$102.onEndTick",
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$101.onEndTick",
+        "net/fabricmc/fabric/impl/client/keymapping/KeyMappingClientInitializer.lambda$onInitializeClient$0",
+        "net/fabricmc/fabric/api/client/screen/v1/ScreenKeyboardEvents.beforeKeyPress"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$37.onEndTick",
+        "net/fabricmc/fabric/impl/base/event/EventFactoryImpl.createArrayBacked"
+      ]
+    },
+    "konkrete": {
+      "evidence": "build/pack-local-269-view/view.json",
+      "observation": "Loaded with Just Zoom and the dependent zoom changed the camera. The recordings did not isolate a Konkrete call during play. A direct library-backed configuration or screen interaction is still needed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "build": "local-179-homestead",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-50",
+    "files": 5146,
+    "sha256": "c160470f7e3616051959ee571ca7bb06f89df28c9d878aeddb228815f05a2468"
+  },
+  "files": {
+    "build/site-astra-50/minecraft-web-jvm-translator.js": "30cd07ee40578688466773090c406268e824ec34b75979fd4db0745e2520509d",
+    "build/site-astra-50/wasm-gc/classes263m.wasm": "79983121a472084ae0721c76e8e390940879de2a1ac697d78ccbf4e6de0d9fde",
+    "build/pack-local-179-homestead/homestead-ate-3.jpg": "e9702fd96034f41b8fa72c3d68c256634c09bb1f4764cc32eb73a4f0358ed830",
+    "build/pack-local-179-homestead/homestead-block-screen.jpg": "fd70c11a985d138f914cfbd6a3ef5827a651353d905ee050ea4fae0c04e203cd",
+    "build/pack-local-179-homestead/homestead-built-1.jpg": "f0a328d08c70e5ca104802de3b4499bdb5cde7f869390b2784dbd973387c34f9",
+    "build/pack-local-179-homestead/homestead-crafted-1.jpg": "b5d7a29b5fc332a95f79969dd0359b63566e4b38729e09ba328f5d047b40fdfb",
+    "build/pack-local-179-homestead/homestead-crafted-2.jpg": "9b0db9053e441b12821cf995add3fce0a35e213633406461e9e4969105bbeb2c",
+    "build/pack-local-179-homestead/homestead-crafted-3.jpg": "10aa1c533b57a1d8eb95943d9671aced388bc6b76239528bdae0256c1def9bce",
+    "build/pack-local-179-homestead/homestead-create.jpg": "031c7e021f7489665261573f29715cb3a8364072d7da19167e908c6ea539fc0e",
+    "build/pack-local-179-homestead/homestead-deposited.jpg": "9f2182d42ff139029ab2987dc5ffb6b2dae3a9bd32b41de238b19a2c0e9d32c4",
+    "build/pack-local-179-homestead/homestead-eating-3.jpg": "7c4881adbe765767b022a52a790a077d910cbc21da0cb73019f564c6314ee365",
+    "build/pack-local-179-homestead/homestead-face-empty.jpg": "e659a222da88933e345f0ba04730d64b4b8a4378f296662e23411e9f53ff5809",
+    "build/pack-local-179-homestead/homestead-face-pause.jpg": "970c1b47e4b334fd0197ed8118f97495b07e3e66e5114c01888bd218eeb965aa",
+    "build/pack-local-179-homestead/homestead-face-reopened.jpg": "f9696280084ac25c256696eddacbfb882e5f29f0ef6fd7349412f4add4996cb9",
+    "build/pack-local-179-homestead/homestead-face-restored.jpg": "f4d8b91ba7880c474d33d1a074b8e409c20357bc494df392f348bf4cd5c5ba9d",
+    "build/pack-local-179-homestead/homestead-face-saved.jpg": "5ab8dd38909a0c47820c26e9c3ac6a54cf8d3c87b5b75ed861415ba4627a1dbf",
+    "build/pack-local-179-homestead/homestead-face-stored.jpg": "8629a7413d7e78a95beb6be96259c0b2b1123c170f8517ff2d453a7bf2f368a5",
+    "build/pack-local-179-homestead/homestead-face-withdrawn.jpg": "6d9a5eab7038aa57f50ecef1d931301f900ea92dfd0b5a8fc38c73ea5d49b49e",
+    "build/pack-local-179-homestead/homestead-face-world-list.jpg": "268e48d6887a3e6097829ce1871d04d7d091f3f43c8b98580e6ec82e1210d1d6",
+    "build/pack-local-179-homestead/homestead-hungry-3.jpg": "aae4fd2939c2fa3189573467ba9d7d694dd078dbbb76474cf9a7f79d60752460",
+    "build/pack-local-179-homestead/homestead-interactions-methods.json": "c35d8e1fbee44aea9b40508cad8719ae2f2de751c08868481366b0f615e5988d",
+    "build/pack-local-179-homestead/homestead-interactions.cpuprofile": "8657c8d0019b5353a826343d25cc554292b33c165bc2c8c23a2a86c4ca56ef47",
+    "build/pack-local-179-homestead/homestead-inventory.jpg": "9575ca7dcc1c267cc566b3952fab25660fb95995ab0eee10424008b56646d3b5",
+    "build/pack-local-179-homestead/homestead-pause.jpg": "16ce1102c56b563be08788b98faf491a4352c867a8a24198851395c6854546b0",
+    "build/pack-local-179-homestead/homestead-placed.jpg": "5315f8af5f48759dc6f21d1ce1dc4fad82d5edf8ee886b56ec0a546a5011f231",
+    "build/pack-local-179-homestead/homestead-recipe-1.jpg": "9506af8b8e0f34238558dbde2342519339819a22f4a8491486d3e98c4732f171",
+    "build/pack-local-179-homestead/homestead-recipe-2.jpg": "9ce21f1f9e8787b6545c16389c4999e3d6f863485d6e8c477351a003df452311",
+    "build/pack-local-179-homestead/homestead-recipe-3.jpg": "5748369730bb9fb5730c8169edc6aba75fbd6076479d73a63de5d45f45f2118e",
+    "build/pack-local-179-homestead/homestead-removed-1.jpg": "614a544ad77bd51c27175b8f2e055af0048f90e35f381f14d685ec593a44002a",
+    "build/pack-local-179-homestead/homestead-reopened.jpg": "ae48b00e51bc005faf09d3a0f33e9591a9646072acd5fbcb1489956df3475453",
+    "build/pack-local-179-homestead/homestead-saved.jpg": "6556c0f21a681215d05eacd444fefaf135455fc3deff30d4625757b0836c48cf",
+    "build/pack-local-179-homestead/homestead-storage-reopened.jpg": "296ece16259f685b276f58a8e8bb30bc847c209935473fa9c8b081e8c149be0a",
+    "build/pack-local-179-homestead/homestead-superflat.jpg": "c3a58e7c21fb885625d8e26e9defb4bc2b1d94572247ca16bd5852b417660d88",
+    "build/pack-local-179-homestead/homestead-terminal-deposit-network.jpg": "0d37c464f037f954b2524f782dbf3e4fe2cf27cacfa987653c26bfe9b629b920",
+    "build/pack-local-179-homestead/homestead-terminal-deposit-open.jpg": "e25cb34de7562d77794ccc012828ca8383860e1275d992d7e63200c21265aa57",
+    "build/pack-local-179-homestead/homestead-terminal-deposit-transferred.jpg": "7e067ba7a42deebbbacae02707333421ac44af811494dfc7d828351312cf81da",
+    "build/pack-local-179-homestead/homestead-terminal-pause.jpg": "b37fc71fca0b9cb7c2c497f0ef8a2a06fd7d832d05cd6cd1c9963bf16cefda8f",
+    "build/pack-local-179-homestead/homestead-terminal-reopened.jpg": "b5e4a751151bed5cffe1963a00db88aa7920ddad1f8de6d4868f2da7458fd51a",
+    "build/pack-local-179-homestead/homestead-terminal-saved.jpg": "542da1fd3ce85aabac6a7e9fc2b3183ccd4173bccf90bd5a048ea869286ab495",
+    "build/pack-local-179-homestead/homestead-terminal-withdraw-network.jpg": "bfba73f14ce157bdc4f1baeb430745d94d14ffcecf977c325bce7376ef0f788a",
+    "build/pack-local-179-homestead/homestead-terminal-withdraw-open.jpg": "aefffe529253ffb3e99593ef0f64bc79b3ab7ea0ae0b6105241b44b3b814d835",
+    "build/pack-local-179-homestead/homestead-terminal-withdraw-transferred.jpg": "f0281c27d4a4d780c64dfadb91cd5ccca9f91bd4495f8f6f90e26f2b1a7d7387",
+    "build/pack-local-179-homestead/homestead-terminal-world-list.jpg": "9b36404fed6462a9126b071b3ee6fe31629045b1f26262bc7e0dfc8f80c893d4",
+    "build/pack-local-179-homestead/homestead-title.jpg": "7e6df7d62eef751fab310a2febb5ee60c054dc8e05db1220f6062a6b9e1589b5",
+    "build/pack-local-179-homestead/homestead-wheel-deposited.jpg": "f12a73839038fa727444d335db1dc6d16c930e646a065185e52d6803ecd08626",
+    "build/pack-local-179-homestead/homestead-wheel-withdrawn.jpg": "4e9fb5b5d121b53b1d395890fe11912e006a974c270d592d8dbccb9ce7edc0fe",
+    "build/pack-local-179-homestead/homestead-withdrawn.jpg": "568bb58290c7b635f40f229092e984bb08fd13b9858e761d53e2e56056db6fcf",
+    "build/pack-local-179-homestead/homestead-world-list.jpg": "b73d02ee57a394011055a7478b953c981bfd8c58f19ba515829d5ee195d6c441",
+    "build/pack-local-179-homestead/homestead-world.jpg": "a0703f62a1be411488c0adc3f17d5496792afdd746b64489b9c594d58a797031",
+    "build/pack-local-179-homestead/homestead.json": "07a8257ffda7048bc953214ee121c52f14d5a52c442c2ccb6ebddc33e80e73a7",
+    "build/pack-local-179-homestead/homestead.log": "71fa29876bd2fdfbb7a9f950cd609baeb0f331651079ed79c8b658a841ab8d68"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8313/?webgl&seed=8675309",
+    "build": "local-179-homestead",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": true,
+    "requestedItem": "farmersdelight:acacia_cabinet",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:acacia_log",
+          null,
+          null,
+          "minecraft:acacia_fence"
+        ],
+        "output": "mcwfurnitures:acacia_coffee_table",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:bread",
+          "farmersdelight:beef_patty"
+        ],
+        "output": "moredelight:simple_hamburger",
+        "count": 1,
+        "eat": true
+      }
+    ],
+    "wheel": true,
+    "faceBlock": "storagedrawers:oak_full_drawers_1",
+    "terminal": {
+      "block": "toms_storage:storage_terminal",
+      "connector": "toms_storage:inventory_connector",
+      "screen": "StorageTerminalScreen",
+      "cell": [
+        16,
+        26
+      ]
+    },
+    "profileInteractions": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-179-homestead/homestead.json",
+      "observation": "Crafted nine cabbages from one crate. The player placed the acacia cabinet at (762, 220, 772) in a remote chunk. Its paneled doors and latch rendered and right click opened its 27-slot inventory. The server confirmed three lapis in storage after a rejoin, all three back after withdrawal and the block gone after breaking it.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "more-delight": {
+      "evidence": "build/pack-local-179-homestead/homestead.json",
+      "observation": "Crafted a Simple Hamburger from bread and a Farmer's Delight beef patty. The player raised the burger to eat it and the hand emptied. Food went from 5 to 13 and saturation from zero to 12.8.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "appleskin": {
+      "evidence": "build/pack-local-179-homestead/homestead.json",
+      "observation": "The cabbage and burger recipes displayed distinct food and saturation overlays. The burger preview showed four food icons and a partial seventh saturation icon. The hotbar preview appeared while hungry and eating restored eight food points and 12.8 saturation.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "squeek/appleskin/client/TooltipOverlayHandler.onItemTooltip",
+        "squeek/appleskin/client/HUDOverlayHandler.drawSaturationOverlay",
+        "squeek/appleskin/client/TooltipOverlayHandler$FoodOverlay.extractImage"
+      ]
+    },
+    "macaws-furniture": {
+      "evidence": "build/pack-local-179-homestead/homestead.json",
+      "observation": "A survival crafting table yielded one acacia coffee table from an acacia log and fence. Placing it consumed the output. The screenshot shows a striped top with a dark edge and central support. Removing the block cleared the server position.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "toms-storage": {
+      "evidence": "build/pack-local-179-homestead/homestead.json",
+      "observation": "Placed a connector and terminal next to a chest. The terminal screen moved seven amethyst shards into the chest. They survived a disconnect and reload, appeared in the first grid cell and moved back to the player. The server verified the chest and inventory totals after each transfer. Five cable models outside this test warned about missing particle textures.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/tom/storagemod/screen/StorageTerminalScreen.init",
+        "com/tom/storagemod/screen/AbstractStorageTerminalScreen.extractRenderState"
+      ]
+    },
+    "storagedrawers": {
+      "evidence": "build/pack-local-179-homestead/homestead.json",
+      "observation": "Front-face clicks stored three emeralds in the oak drawer at (-6, 220, 5). Server data and the rendered icon survived rejoining. Three withdrawals changed server storage from three to two, one and zero while restoring all three to the player. The hopper model outside this case warned about its missing particle texture.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/jaquadro/minecraft/storagedrawers/client/renderer/BlockEntityDrawersRenderer.renderFastItem"
+      ]
+    },
+    "mouse-tweaks": {
+      "evidence": "build/pack-local-179-homestead/homestead.json",
+      "observation": "Both wheel events targeted slot 61 in the cabinet. The server confirmed that scrolling down left one lapis in storage and two on the player, and scrolling up restored all three to the player. The independent flint count stayed at one.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "yalter/mousetweaks/Main.onMouseScrolled"
+      ]
+    }
+  }
+}

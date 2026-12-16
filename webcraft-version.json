@@ -1,12 +1,376 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.2",
+  "version": "26.3.3-beta.42",
   "minecraftVersion": "26.3",
-  "releaseDate": "2026-12-13",
+  "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.42",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed long waits for WebGL frames when VSync is off."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.41",
+      "date": "2026-12-16",
+      "changes": [
+        "Reduced the Java mod engine download when Binaryen and Node are available.",
+        "Reduced offline file sizes for modded builds using compact encoding.",
+        "Reused verified engine files when rebuilding with unchanged inputs."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.40",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed terrain crashes when translucent blocks require individual draws.",
+        "Reduced WebGL input lag when slow frames pile up with VSync off."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.39",
+      "date": "2026-12-16",
+      "changes": [
+        "Reduced temporary allocations when Java mods call lambdas with several captured values.",
+        "Fixed missing Java stack traces and abstract method checks in compressed builds."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.38",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed missing terrain and shadow passes in Bliss and Super Duper Vanilla.",
+        "Fixed missing Miniature shadows in small windows and at reduced render resolutions.",
+        "Fixed cloud textures replacing lighting in later shader passes.",
+        "Fixed shader freezes on devices that draw terrain sections individually.",
+        "Reduced input lag with demanding WebGL shaders when VSync is off."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.37",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed new worlds getting stuck on the loading screen without mods.",
+        "Added Alt+Enter fullscreen and kept sprint shortcuts in the game on supported browsers."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.36",
+      "date": "2026-12-16",
+      "changes": [
+        "Added copyable mod error reports and a link to the Webcraft Discord.",
+        "Fixed server startup callbacks that register recipes before opening a world."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.35",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed a startup order issue that could leave modded items and menus uninitialized on the server."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.34",
+      "date": "2026-12-15",
+      "changes": [
+        "Reduced repeated array allocations when mods read lists of game enum constants."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.33",
+      "date": "2026-12-15",
+      "changes": [
+        "Added support for precompiled mod shaders that match the installed shader source."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.32",
+      "date": "2026-12-15",
+      "changes": [
+        "Added support for Java image readers bundled with mods.",
+        "Fixed distorted colors and missing transparency in byte-backed image previews.",
+        "Fixed server startup timing out when client loading delayed progress messages."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.31",
+      "date": "2026-12-15",
+      "changes": [
+        "Mods can read Fabric dependencies in their original order, including optional and conflicting requirements.",
+        "Version checks now reject invalid ranges and handle repeated alternatives the same way as Fabric Loader.",
+        "Mixin loading avoids a second copy of the instructions for methods that remain unchanged."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.30",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed mods using Kotlin and other languages starting without their own loader code.",
+        "Fixed callbacks failing to start when a mod binds a Java method to an interface.",
+        "Preserved the original error when a Java callback fails."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.29",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed some mod scripts treating false as true.",
+        "Fixed missing or incorrect values in mod callbacks that convert between Java types.",
+        "Sped up resource lookups for mods with large collections of files."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.28",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed background Java tasks losing matching keys in mod lookup tables.",
+        "Fixed method references calling a different method on some modded objects.",
+        "Fixed missing script functions when mods inspect generic Java arguments."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.27",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed queued Java mod tasks stalling on the integrated server.",
+        "Skipped background thread processing when the server has no pending work."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.26",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed mod tasks staying idle when queued through Java atomic field updaters.",
+        "Fixed atomic callbacks overwriting a newer field value during an update.",
+        "Added missing decrement operations for 64-bit Java field updaters."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.25",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed server mod threads stalling after yielding during world play.",
+        "Fixed Java conditions returning before a signal or timeout.",
+        "Fixed competing Java threads entering a lock held by another thread."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.24",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed crashes when mods build Java callbacks from lists of argument types",
+        "Fixed callbacks that bind values, combine results or invoke other methods"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.23",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed missing recipes and enchantments in data packs generated by mods",
+        "Made folder searches respect depth limits and stop once a match is found"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.22",
+      "date": "2026-12-15",
+      "changes": [
+        "Added alpha-blended shader variants for translucent effects used by mods",
+        "Kept the original additive lighting effects available alongside them"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.21",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed lost inventories when mods read the player profile while saving",
+        "Kept player profile fields and methods in sync using the in-game name and ID"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.20",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed missing number stream builders used when mods save world data",
+        "Kept large whole numbers exact when mods build streams",
+        "Prevented mods from adding values after a stream is built"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.19",
+      "date": "2026-12-15",
+      "changes": [
+        "Added mod startup callbacks for server and world folders",
+        "Fixed missing server startup callbacks when data packs fail to load",
+        "Added cleanup when a world startup callback fails"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.18",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed lookups with custom Java keys in maps containing strings",
+        "Reduced repeated hashCode and equals lookups during terrain generation",
+        "Reduced temporary indexes when mods store block positions in hash maps"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.17",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed server Mixins that need argument converter types to verify local variables",
+        "Added the game’s original command-line parser to the mod engine",
+        "Fixed abbreviated options and missing argument messages for mods using JOpt Simple"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.16",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed Java record comparisons running component checks in the wrong order",
+        "Fixed record keys treating strings as equal to numbers with matching text",
+        "Reduced repeated field and method lookups when mods compare or hash records"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.15",
+      "date": "2026-12-15",
+      "changes": [
+        "Repair legacy item counts and empty brushable blocks in older generated structures.",
+        "Migrate legacy books, enchantments, potions and equipment while retaining custom item data.",
+        "Avoid duplicate exception throws when translated Java lambdas return control to the caller."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.14",
+      "date": "2026-12-15",
+      "changes": [
+        "Optimized tag loading when mod callbacks read local variables",
+        "Deferred Java stack trace formatting until a mod inspects an exception",
+        "Fixed missing stack traces when mods create more than 250 exceptions per second"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.13",
+      "date": "2026-12-15",
+      "changes": [
+        "Removed unused callback allocations when a mod's environment check rules out every effect.",
+        "Kept active callbacks and callbacks with uncertain loader settings intact.",
+        "Added a log entry for each callback that the Mixin compiler removes."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.12",
+      "date": "2026-12-15",
+      "changes": [
+        "Fixed missing positions when mods reuse a moving key in a Java collection.",
+        "Fixed nested equality checks removing entries from the wrong set.",
+        "Reduced repeated hashing when adding objects to Java maps and sets.",
+        "Fixed late mouse capture closing inventories opened during gameplay.",
+        "Fixed restoring and deleting mod data stored in a single browser record."
+      ]
+    },
+    {
+      "version": "26.3.3-beta.11",
+      "date": "2026-12-15",
+      "changes": [
+        "Added the Java mod engine to single-file builds from mod-enabled sites",
+        "Fixed integrated servers starting with the plain engine in modded offline worlds",
+        "Kept unmodded starts from unpacking the extra Java engine files"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.10",
+      "date": "2026-12-14",
+      "changes": [
+        "Prevented long chains of world generation tasks from exhausting the browser stack",
+        "Kept unrelated Java callbacks running when an executor rejected a task",
+        "Preserved falling blocks and other entity state when loading older structures"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.9",
+      "date": "2026-12-14",
+      "changes": [
+        "Restored ticking for modded blocks that inherit updates from Java interfaces",
+        "Fixed JSON configuration files written as a single null character by the standalone translator",
+        "Preserved output errors when mods save settings with Gson"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.8",
+      "date": "2026-12-14",
+      "changes": [
+        "Restored data migrations installed by mods during game initialization",
+        "Fixed missing villager offers when mods added trades through inherited list methods",
+        "Kept Java stream collectors connected to their callbacks",
+        "Preserved generic type information used when upgrading items and structure palettes"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.7",
+      "date": "2026-12-14",
+      "changes": [
+        "Reduced memory held by compiled Java mod methods",
+        "Kept mod-created objects intact during initialization callbacks",
+        "Preserved number formatting when mod menus pass custom separators to the game"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.6",
+      "date": "2026-12-14",
+      "changes": [
+        "Fixed missing blocks and recipes when Fabric mods register startup callbacks during launch",
+        "Restored custom language adapters for dynamically added mod callbacks",
+        "Fixed missing block and item models when Mixins use a Java deserializer",
+        "Restored server startup callbacks that need the integrated server’s offline services"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.5",
+      "date": "2026-12-14",
+      "changes": [
+        "Reduced mod engine downloads by compressing Java class names and references",
+        "Sped up Java field lookups for mods that use many related block or item types",
+        "Fixed missing channel attributes when mods exchange data with the integrated server",
+        "Restored old structure paths, grass, iron chains, container items and pot decorations",
+        "Fixed Save and Quit when mods restore the Java pause menu",
+        "Restored server startup callbacks that let mods register block interactions",
+        "Preserved fractional times when mods open screens or exchange values with the game",
+        "Sped up formatting and Java method lookups during mod loading"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.4",
+      "date": "2026-12-14",
+      "changes": [
+        "Fixed modded items and block states changing between the inventory and the world",
+        "Reduced startup memory when downloading and reading mod engine classes",
+        "Reduced class loading time for mods that change access to game methods",
+        "Reduced mod engine downloads by sharing repeated Java class data",
+        "Fixed the order Java initializes parent classes when loading modded animals",
+        "Fixed server startup timing out while large mod packs were still loading",
+        "Sped up Java atomic field operations during recipe loading",
+        "Added Java character name lookups for mods and regular expressions"
+      ]
+    },
+    {
+      "version": "26.3.3-beta.3",
+      "date": "2026-12-13",
+      "changes": [
+        "Reduced freezes from slow mod callbacks and fixed crashes in wrapped Java constructors",
+        "Restored missing mod tags and server startup hooks used by structure generators",
+        "Fixed lost mod settings after page reloads and premature storage timeouts during startup",
+        "Restored session hooks for privacy mods while keeping browser telemetry disabled",
+        "Kept terrain mesh workers running in packs with over 65,535 block states",
+        "Fixed animation loading errors when Java collections returned arrays with the wrong type",
+        "Fixed incorrect limits on synchronized data fields for modded animals",
+        "Restored item frame and painting coordinates in older structure templates"
+      ]
+    },
     {
       "version": "26.3.3-beta.2",
       "date": "2026-12-13",

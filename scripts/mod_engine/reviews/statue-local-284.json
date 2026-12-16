@@ -1,0 +1,173 @@
+{
+  "build": "local-284-statue",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-70",
+    "files": 5146,
+    "sha256": "419a492ee063993528acb9d92930f180d833dbe4794f53ac7d991839ed2e1e57"
+  },
+  "files": {
+    "build/site-astra-70/minecraft-web-jvm-translator.js": "048da25abeaa828af04d55f456c2aacf050d152fa0cfa3098aad4aaf0e6fdc5f",
+    "build/site-astra-70/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-284-statue/statue-create.jpg": "e1b1ccdb69160a9e7774bebc4403c69eca89b063f7c54f2c3cab45244b1be74f",
+    "build/pack-local-284-statue/statue-interactions-methods.json": "260546b58e0c9d6a2cd651ca76b5f1d91edd488572e96dcde5166e24ae04dbbe",
+    "build/pack-local-284-statue/statue-interactions.cpuprofile": "e0f827b3e048d561a7bbc55819c482b74d7cec5774c8d1e94f3682711829fbbe",
+    "build/pack-local-284-statue/statue-inventory.jpg": "9191203461c8438e61c1211d266ac0138834180d2ee5d69d9d568ae2a9918956",
+    "build/pack-local-284-statue/statue-join-methods.json": "9da528833aca3081006c95fd27ef779dd7360b1ddd89b28d3c2ba7d6ff857953",
+    "build/pack-local-284-statue/statue-join.cpuprofile": "f0d1547eeb9e2934f3f81ec9c4975e7550264bdd8de912c10b8be0d7aae3a2f7",
+    "build/pack-local-284-statue/statue-server-methods.json": "a0bc91e8a5f613da45f288740774701537eafbc15d1566d11de70d81df325bc5",
+    "build/pack-local-284-statue/statue-server.cpuprofile": "63c8b97ec9e4cd7e9cb1f62468f5c887f17352f13782ac0079ae7bdff1c2dcdd",
+    "build/pack-local-284-statue/statue-serverPlay-methods.json": "9ab958c9ca64bf7361c588df8e70161b7dda59a374a15b14779bcfff27267851",
+    "build/pack-local-284-statue/statue-serverPlay.cpuprofile": "9cfa82c1d210ce585b4ac3aaf4f495d7f22caf48bbd01f3d4ee3009c71cc2181",
+    "build/pack-local-284-statue/statue-statue-change-open.jpg": "22ca2ff29e42c3e8080739789beb0231f7587dbb6c5a0c4d8fc598e68908f229",
+    "build/pack-local-284-statue/statue-statue-change-style.jpg": "7fd4cf94b7760a4415a22307540af1c6c085007c679d86f0bbcd23d0d2181294",
+    "build/pack-local-284-statue/statue-statue-change-toggled.jpg": "1d70dc22fcfafd604d09584a366081d25c81a6502a5544ac81c0f7dd27a29f33",
+    "build/pack-local-284-statue/statue-statue-changed.jpg": "7fab702c2a49070c9e3975c2e7111c202db1d87ee0a25df9901307b3d2b61a9d",
+    "build/pack-local-284-statue/statue-statue-equipped.jpg": "4091e418fc1a75f53b0d2372fde95ae72a3cfc30ca7ffba2dfe73e111b468e80",
+    "build/pack-local-284-statue/statue-statue-pause.jpg": "1ccebb115b6a79174f996bd5a0bf398b240d8817579bf4a452b518804e38dbf4",
+    "build/pack-local-284-statue/statue-statue-placed.jpg": "4bf539540eaecf553733cf589d35028e12e97e1f56902011629c89db21944d9d",
+    "build/pack-local-284-statue/statue-statue-reopened.jpg": "676499bb477b54192c7990552629ecbfe4ef9d8699d037a0f060ae774bad49b0",
+    "build/pack-local-284-statue/statue-statue-reset.jpg": "4bf539540eaecf553733cf589d35028e12e97e1f56902011629c89db21944d9d",
+    "build/pack-local-284-statue/statue-statue-restored.jpg": "4091e418fc1a75f53b0d2372fde95ae72a3cfc30ca7ffba2dfe73e111b468e80",
+    "build/pack-local-284-statue/statue-statue-saved.jpg": "0d95f17d741cf7f22a7c6dc0fe1bc8b115f2878f20f2a3d4d20dc8d5b4de7d27",
+    "build/pack-local-284-statue/statue-statue-taken.jpg": "7fab702c2a49070c9e3975c2e7111c202db1d87ee0a25df9901307b3d2b61a9d",
+    "build/pack-local-284-statue/statue-statue-undo-open.jpg": "e071b46e39023faf3524476f4163beec88f26077ecc27bb5aa6d8b791f00618f",
+    "build/pack-local-284-statue/statue-statue-undo-style.jpg": "e071b46e39023faf3524476f4163beec88f26077ecc27bb5aa6d8b791f00618f",
+    "build/pack-local-284-statue/statue-statue-undo-toggled.jpg": "d64a46ebf39548bcc91812f318971d0c5c89dc74a3f1180ad6776952402217c8",
+    "build/pack-local-284-statue/statue-statue-world-list.jpg": "4170f16542ef88860d374702d061b82083c7a62c67195943890f6caa6efdf8ce",
+    "build/pack-local-284-statue/statue-superflat.jpg": "071d37dee54ba21e6275734ac0352441049a6b9c1a09431d39ad471030707c4a",
+    "build/pack-local-284-statue/statue-title.jpg": "85aac9ab0b7cdef306bf8f8d60e70a24c67ced47714b4509cf428154a3b92b20",
+    "build/pack-local-284-statue/statue-world.jpg": "8667111b5bab407f9b57f7bb58745f4c29b0f880880c5db4c3ba4e8f4d106a00",
+    "build/pack-local-284-statue/statue.json": "9e83b11538a664c351d9d32fd834a76d94710c941dcac7eb547472c63be90a2a",
+    "build/pack-local-284-statue/statue.log": "12b082a465a6dd53eae41d9505cb95a372438b8606a6e12f1797d8f43083c29a"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8333/?webgl&seed=8675309",
+    "build": "local-284-statue",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "statue": {
+      "start": "StatueMenusClient$1$1",
+      "style": "StatueMenusClient$2$1",
+      "widget": "StatueStyleScreen$1",
+      "label": "Show Arms",
+      "tab": 2,
+      "total": 6,
+      "item": "minecraft:wooden_shovel"
+    },
+    "superflat": true
+  },
+  "targets": {
+    "armor-statues": {
+      "evidence": "build/pack-local-284-statue/statue.json",
+      "observation": "The player placed a stand in survival, opened Style, checked Show Arms and equipped a wooden shovel. The same stand returned holding that shovel with both arms visible. The player took it back, reopened Style and turned the arms off. Both menu opens and both style changes reached the server.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/statuemenus/common/api/v1/client/gui/screens/StatueStyleScreen.lambda$makeTickBoxWidget$0",
+        "fuzs/statuemenus/common/api/v1/client/gui/screens/StatueStyleScreen.makeTickBoxWidget",
+        "fuzs/statuemenus/common/api/v1/client/gui/screens/StatueStyleScreen$1.isTicked"
+      ],
+      "serverPlayMethods": [
+        "fuzs/armorstatues/common/handler/ArmorStandInteractHandler.onUseEntity",
+        "fuzs/statuemenus/common/api/v1/helper/ArmorStandInteractHelper.openStatueMenu",
+        "fuzs/statuemenus/common/api/v1/helper/ArmorStandInteractHelper.lambda$openStatueMenu$0",
+        "fuzs/statuemenus/common/impl/network/client/ServerboundStatueStyleMessage$1.accept"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-284-statue/statue.json",
+      "observation": "The library dispatched the entity use, opened the stand menu and sent messages during the two style edits. Both edits reached the server and the first survived a reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventInvokers.lambda$registerEventHandlers$11",
+        "fuzs/puzzleslib/fabric/impl/core/FabricCommonProxy.openMenu"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-284-statue/statue.json",
+      "observation": "The server loaded forgeconfigapiport.toml, logged its settings and ran the pending config handler. The client recognized the modded connection on rejoin and the shutdown hook ran between sessions. No separate config payload was observed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/client/ForgeConfigAPIPortFabricClient.lambda$registerEventHandlers$2"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting",
+        "fuzs/forgeconfigapiport/fabric/impl/config/ForgeConfigApiPortConfig.load"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStopped"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-284-statue/statue.json",
+      "observation": "The event loops ran on both sides, registry negotiation completed twice, and both screen opens and both statue style messages reached their handlers. The same equipped stand returned after the second login.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$153.onEndTick",
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$157.onEndTick",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle",
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.handle"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$75.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$79.onEndTick",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle",
+        "net/fabricmc/fabric/impl/networking/server/ServerConfigurationNetworkAddon.handle"
+      ],
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ]
+    }
+  }
+}

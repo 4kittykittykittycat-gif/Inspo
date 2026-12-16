@@ -1,0 +1,25 @@
+{
+  "packs": [
+    {
+      "name": "visitors",
+      "slugs": [
+        "animal_feeding_trough",
+        "bartering-station",
+        "puzzles-lib",
+        "forge-config-api-port",
+        "fabric-api"
+      ],
+      "options": {
+        "superflat": true,
+        "item": "minecraft:stick",
+        "world-probe": "build/world-probe-1.8.jar",
+        "profile-join": true,
+        "profile-server": true,
+        "profile-interactions": true,
+        "stations": "scripts/mod_engine/cases/visitors.json",
+        "profile-server-play": true,
+        "profile-us": 3000
+      }
+    }
+  ]
+}

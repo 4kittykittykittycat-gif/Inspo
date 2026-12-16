@@ -1,0 +1,10 @@
+[
+  {
+    "type": "minecraft:pig",
+    "resistance": true
+  },
+  {
+    "type": "minecraft:slime",
+    "resistance": true
+  }
+]

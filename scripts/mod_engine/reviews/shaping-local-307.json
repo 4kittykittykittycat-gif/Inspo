@@ -1,0 +1,213 @@
+{
+  "build": "local-307-shaping",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-75",
+    "files": 5146,
+    "sha256": "5bc79d43981525bb0f39387c7f14d6c57705b0ab54340bb7bfe9051967c35ae0"
+  },
+  "files": {
+    "build/site-astra-75/minecraft-web-jvm-translator.js": "664d41df6d3d06cbe8bb4d6f43874840b953ca8147361bfc30cbb455b565d2a3",
+    "build/site-astra-75/wasm-gc/classes263m.wasm": "e2e8d40f35a895725e5a732392fabf11c9f6861f2122ce09a15f4d62122fca95",
+    "build/pack-local-307-shaping/shaping-built-shape.jpg": "fe61a1d0784d5f78514aa636e038b8bbb6230b5c5b7a4971cafe1ea86a95e226",
+    "build/pack-local-307-shaping/shaping-crafted-1.jpg": "cc13753fed8a472402e33830ec733f2ff8ac58b21250e9c063effb74398867a5",
+    "build/pack-local-307-shaping/shaping-create.jpg": "ebcb88d9bcbc5ded5b58ccb551c93f6843af5732768398e0bae80bc172298a1e",
+    "build/pack-local-307-shaping/shaping-interactions-methods.json": "455187841453cba11db34848d00dcb9a8b671395b01e0e48edce7f486de51422",
+    "build/pack-local-307-shaping/shaping-interactions.cpuprofile": "2c835b0e6fc769ac2a8209608698fd8a6f7ac99e5392887c7c7f79023d41adb5",
+    "build/pack-local-307-shaping/shaping-inventory.jpg": "3fa9c8915c228366becca620403a674ec47bc4e95b7395bfc3e4cde319be2e07",
+    "build/pack-local-307-shaping/shaping-join-methods.json": "05822dcac0fc04fcd8f76c240c57a7b3ebd257f75d86449870b7c9a6b722eca8",
+    "build/pack-local-307-shaping/shaping-join.cpuprofile": "68a064f187a7fcbba062eab7cb826220390c356816a98cd820a5f1bed8fbd7b5",
+    "build/pack-local-307-shaping/shaping-pair-shape.jpg": "12fa1dacb039a574fdaa6e9fe6712399371c2633ad91aae77332407e05385b22",
+    "build/pack-local-307-shaping/shaping-recipe-1.jpg": "3bdca53b313bed61421c08f09991e16d517f9e80103eaecd7fffacd0a59e35e8",
+    "build/pack-local-307-shaping/shaping-removed-shape.jpg": "29306592c99fe63d4989d4b17a8c239600043288a4d2134ee3b2efe93c8b26a1",
+    "build/pack-local-307-shaping/shaping-server-methods.json": "572ce5ea81fa3b5cb0cfff6ef1aa2ecffc3b4817fd5abc5b4234d8b3ba3f26bd",
+    "build/pack-local-307-shaping/shaping-server.cpuprofile": "c86798ffced5717142c411290ab2e19af79534b4aaa5da644a0d4985a41d6ca8",
+    "build/pack-local-307-shaping/shaping-serverPlay-methods.json": "c25e393e3aa7467ee63f066e53f8d7b80d262b44f03d3afcf9bb7129e7f28361",
+    "build/pack-local-307-shaping/shaping-serverPlay.cpuprofile": "c51da4db02d3e9b37692fb51f1a18a076a3775727e64d92ae52f073d8d1ff51a",
+    "build/pack-local-307-shaping/shaping-shape-choice-1.jpg": "5fe711b5472a7043c966458b972f41ee450d9ab35b696605955bf4607ef67387",
+    "build/pack-local-307-shaping/shaping-shape-choice-2.jpg": "9a6bdda298a30edf4871a7b2400b1470e0fe479cfe96d326d4afa87369e5c809",
+    "build/pack-local-307-shaping/shaping-shape-loaded.jpg": "73ba32dba2cc1771a06b84fadf534a2dbe58203ceb0bdfa99ba200d900d4f558",
+    "build/pack-local-307-shaping/shaping-shape-pause.jpg": "7a153df569c3f4f23029851af7191b3956cf6344e3113887617b740c915cd6d6",
+    "build/pack-local-307-shaping/shaping-shape-reopened.jpg": "60820fac2c0417d50d81334da5933438e83001c4c06760c89ac9b8fae0fab662",
+    "build/pack-local-307-shaping/shaping-shape-restored.jpg": "8b5c80ca0814c709ed5ea854c3acd0c8986642f4a9700dcd1fa9de8742f3d8a1",
+    "build/pack-local-307-shaping/shaping-shape-saved.jpg": "dd0b589b009a1a4a356ed8fd88841ceef84aec2600884aa3a785e17bba2bf11a",
+    "build/pack-local-307-shaping/shaping-shape-taken.jpg": "8ff7a7298ec94ad0cd68d1aecfd6ce95645c75bdb714b2263b73c05d7169882c",
+    "build/pack-local-307-shaping/shaping-shape-world-list.jpg": "1faabf9bc157411f80d26d9e614145df7feb8b1646ba9a074bf590c21058658c",
+    "build/pack-local-307-shaping/shaping-single-shape.jpg": "0b56fe7452143f1951e7ead6244a0cd2520069f60256d7ce23db6e21a97e3971",
+    "build/pack-local-307-shaping/shaping-startup-methods.json": "ac686a94ec59b26158561e3f4ecefe2a280cced3d092cb930f933d9042156a68",
+    "build/pack-local-307-shaping/shaping-startup.cpuprofile": "920941f42fe8122abf9b1ba6f9ebe344b84642739946c2259a6fd7922e0d3f74",
+    "build/pack-local-307-shaping/shaping-superflat.jpg": "b76954acfce3aac0967f134a363d6b32774cc8af54eecb8b434f9c6e69dbd4fb",
+    "build/pack-local-307-shaping/shaping-title.jpg": "83caf0d45511321b903c2765658910ae148315b334b44e0f3a916a0ec5144339",
+    "build/pack-local-307-shaping/shaping-world.jpg": "1b2852d9517683065bd2d933696d49abf19b14b082e83576fa4c21fbbce3d580",
+    "build/pack-local-307-shaping/shaping.json": "a46af628b6641bd388341949897cac02df8aa7ff550b36a62d0e135e5ac6f970",
+    "build/pack-local-307-shaping/shaping.log": "dbe9d0cb82dec5ece0849576a63f7dadad4ee0abd57172ac77d0167818b987f7"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8338/?webgl&seed=8675309",
+    "build": "local-307-shaping",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          null,
+          "minecraft:iron_ingot",
+          "minecraft:stick"
+        ],
+        "output": "rechiseled:chisel",
+        "count": 1,
+        "eat": false
+      }
+    ],
+    "recipeProgress": true,
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "shaping": {
+      "tool": "rechiseled:chisel",
+      "screen": "WidgetContainerScreen",
+      "component": "rechiseled:chisel_held_stack",
+      "input": "minecraft:cobblestone",
+      "count": 4,
+      "size": [
+        260,
+        243
+      ],
+      "choices": [
+        {
+          "point": [
+            59,
+            45
+          ],
+          "output": "rechiseled:cobblestone_beams"
+        },
+        {
+          "point": [
+            236,
+            120
+          ],
+          "output": "rechiseled:cobblestone_beams_connecting"
+        }
+      ]
+    },
+    "superflat": true
+  },
+  "targets": {
+    "rechiseled": {
+      "evidence": "build/pack-local-307-shaping/shaping.json",
+      "observation": "Crafted a chisel, loaded four cobblestone, selected beams and enabled connected textures. After saving and rejoining, the chisel still held four connecting beams. Withdrawing and placing one left three. Breaking it cleared the block.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/supermartijn642/rechiseled/screen/EntryButtonWidget.lambda$renderForeground$0",
+        "com/supermartijn642/rechiseled/screen/BaseChiselingContainerScreen.render",
+        "com/supermartijn642/rechiseled/chiseling/PacketUpdateChiselingRecipes.read"
+      ],
+      "serverPlayMethods": [
+        "com/supermartijn642/rechiseled/chiseling/ChiselingRecipeManagerImpl.loadRecipes",
+        "com/supermartijn642/rechiseled/screen/BaseChiselingContainer.findRecipe",
+        "com/supermartijn642/rechiseled/packet/PacketSelectEntry.handle",
+        "com/supermartijn642/rechiseled/screen/ChiselContainer.setCurrentStack"
+      ]
+    },
+    "supermartijn642s-core-lib": {
+      "evidence": "build/pack-local-307-shaping/shaping.json",
+      "observation": "The core item opened the chisel container. The widget screen accepted the transfer and both choices. The server synchronized recipes and opened the saved container on rejoin. Withdrawing the four blocks and placing one changed the held count to three.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/supermartijn642/core/gui/WidgetContainerScreen.extractRenderState",
+        "com/supermartijn642/core/gui/WidgetContainerScreen.mouseClicked",
+        "com/supermartijn642/core/network/PacketChannel.read"
+      ],
+      "serverPlayMethods": [
+        "com/supermartijn642/core/CommonUtils.openContainer",
+        "com/supermartijn642/core/item/BaseBlockItem.useOn",
+        "com/supermartijn642/core/network/PacketChannel.sendToPlayer"
+      ]
+    },
+    "supermartijn642s-config-lib": {
+      "evidence": "build/pack-local-307-shaping/shaping.json",
+      "observation": "The client and server ran their declared entrypoints. The chisel, connected beams and save cycle worked together, but this test did not change a setting or demonstrate a gameplay effect from this library.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "fusion-connected-textures": {
+      "evidence": "build/pack-local-307-shaping/shaping.json",
+      "observation": "A single placed beam had a border on each side. The adjacent connecting pair shared a continuous face with no middle border. The chisel preview showed connected textures on, and Fusion computed connections and processed the quads.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/supermartijn642/fusion/model/custom/quad/MutableQuadImpl.toFrapiQuad",
+        "com/supermartijn642/fusion/model/types/base/BaseBlockStateModel.emitQuads",
+        "com/supermartijn642/fusion/texture/types/connecting/ConnectingTextureType.computeConnections"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-307-shaping/shaping.json",
+      "observation": "The server sent registry and recipe data across both joins. The client decoded custom payloads, passed chisel clicks through screen events and emitted connected model quads. Four transformed blocks survived rejoin and one was placed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/MouseHandler.wrapOperation$bea000$fabric-screen-api-v1$invokeMouseClickedEvents",
+        "net/fabricmc/fabric/impl/client/indigo/renderer/mesh/MutableQuadViewImpl.transformAndEmit",
+        "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl.handler$zle000$fabric-networking-api-v1$onCustomPayload",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.lambda$receivePacket$0"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/network/PacketEncoder.wrapMethod$zig000$fabric-networking-api-v1$wrapWithContext",
+        "net/fabricmc/fabric/impl/registry/sync/validate/RegistryCustomContentState.writeIfNeeded",
+        "net/minecraft/server/network/ServerCommonPacketListenerImpl.handler$zij000$fabric-networking-api-v1$handleCustomPayloadReceivedAsync"
+      ],
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ]
+    }
+  }
+}

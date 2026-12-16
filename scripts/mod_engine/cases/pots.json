@@ -1,0 +1,30 @@
+[
+  {
+    "at": [
+      11,
+      66,
+      -14
+    ],
+    "block": "minecraft:decorated_pot",
+    "fields": {
+      "sherds.back.id": "minecraft:mourner_pottery_sherd",
+      "sherds.left.id": "minecraft:sheaf_pottery_sherd",
+      "sherds.right.id": "minecraft:prize_pottery_sherd",
+      "sherds.front.id": "minecraft:shelter_pottery_sherd"
+    }
+  },
+  {
+    "at": [
+      14,
+      83,
+      -10
+    ],
+    "block": "minecraft:decorated_pot",
+    "fields": {
+      "sherds.back.id": "minecraft:mourner_pottery_sherd",
+      "sherds.left.id": "minecraft:sheaf_pottery_sherd",
+      "sherds.right.id": "minecraft:prize_pottery_sherd",
+      "sherds.front.id": "minecraft:shelter_pottery_sherd"
+    }
+  }
+]

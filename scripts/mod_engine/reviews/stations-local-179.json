@@ -1,0 +1,282 @@
+{
+  "build": "local-179-stations",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-50",
+    "files": 5146,
+    "sha256": "c160470f7e3616051959ee571ca7bb06f89df28c9d878aeddb228815f05a2468"
+  },
+  "files": {
+    "build/site-astra-50/minecraft-web-jvm-translator.js": "30cd07ee40578688466773090c406268e824ec34b75979fd4db0745e2520509d",
+    "build/site-astra-50/wasm-gc/classes263m.wasm": "79983121a472084ae0721c76e8e390940879de2a1ac697d78ccbf4e6de0d9fde",
+    "build/pack-local-179-stations/stations-create.jpg": "81ba79a4dee02a19eceabfaf8ba300ebc469378b7ca3543d96a57072f73731b0",
+    "build/pack-local-179-stations/stations-interactions-methods.json": "3b9b36b394ed7ef692c68cb2b344f13bcad6b35d2c3b3d7e46177e0c5452aa2a",
+    "build/pack-local-179-stations/stations-interactions.cpuprofile": "cde7010cc3c9227baa01443597b0e7510b9b22bf275190d82679981addd258d6",
+    "build/pack-local-179-stations/stations-inventory.jpg": "1edaae6c8d14388009cd498548432e5e5fc8b11c8c9c40e286a537b54a7917a4",
+    "build/pack-local-179-stations/stations-join-methods.json": "30c5b6d5bd1f549f6aa55ea142564e8713d0845fc603085724e312c428fa272d",
+    "build/pack-local-179-stations/stations-join.cpuprofile": "6dfc1557aca4b3d34146381582a0cee506040596d8e61e5c9ec7ca2fd7eb4753",
+    "build/pack-local-179-stations/stations-pause.jpg": "e30de300bc5d8e48ccf650ff0c749820ffb06ee32fcd780fc75050e67efc912a",
+    "build/pack-local-179-stations/stations-reopened.jpg": "a0adb307b0aee3b2b838f7c96d6ceafebba989353846a91b3d833fe3bc114306",
+    "build/pack-local-179-stations/stations-saved.jpg": "139017fe2f5fbb3c2f03ef5f0b98a87d33cdbcd87cbb9a102049c108e5376a6e",
+    "build/pack-local-179-stations/stations-server-methods.json": "c7fc7ab1ba7aa1cf9006e2a60fae01ec813a44bda5f4a329fc93ce47dca77ac8",
+    "build/pack-local-179-stations/stations-server.cpuprofile": "d8507ff8f5ebce7a6e3e4070d179b8c7787e8eb0ac1afa410662ae0e71f051f1",
+    "build/pack-local-179-stations/stations-station-1-closed.jpg": "4da6ebb63b6d863463e632fa98d8520268a6fceb425d200502e4371873d46bcf",
+    "build/pack-local-179-stations/stations-station-1-loaded.jpg": "1f16a7d826add51be255478231f414e27452e13ff876f30a998edc3ed4cb6188",
+    "build/pack-local-179-stations/stations-station-1-restored.jpg": "7c5eabf13099031d7ce437098154811be83514421d7defa8bb207803be61c2ae",
+    "build/pack-local-179-stations/stations-station-1-taken.jpg": "c24102c587c1e72d7aab6ac3d09fd4aa9d1f839236b9d907c1f11181653fa20b",
+    "build/pack-local-179-stations/stations-station-2-closed.jpg": "5bfb67c9e6171ed53970ccd3726a7b72cd6ac1e1d33295f8e40743bcd210a8bc",
+    "build/pack-local-179-stations/stations-station-2-loaded.jpg": "6f7cd052640b32af04737efde97224e0b001b4f4095ced061589686781b16e72",
+    "build/pack-local-179-stations/stations-station-2-restored.jpg": "607206535b68249e62268b13c1b5bf5fc8fc12adac7633c88289035966fff4b3",
+    "build/pack-local-179-stations/stations-station-2-taken.jpg": "ab0a6487cd9be3c3594c07b1f9e584e7f9895ff9ac8c0e12f40c5d06ce6a8a9f",
+    "build/pack-local-179-stations/stations-station-3-closed.jpg": "065a838ce141aaabd90ae9d6b876e8848f8fea22e8d65f08d3a3bd6a224265a0",
+    "build/pack-local-179-stations/stations-station-3-loaded.jpg": "baab48ece3afa7c93cb78a0fa957db77c719e09072e623e3a1a5b33feb161a0b",
+    "build/pack-local-179-stations/stations-station-3-restored.jpg": "9150e9f56247d8bcdb8e6d92076db35436e66c0e6e68224f05d73921ed48e527",
+    "build/pack-local-179-stations/stations-station-3-taken.jpg": "7a1535bc8b120cae99cee54a2f6c93eb3bf6c2264a586e5dd85aefeec92b6852",
+    "build/pack-local-179-stations/stations-station-4-closed.jpg": "40d9a4da11d3003e7f7986c50e142c3f6f5f6789044058f7802ccf4e1ab23553",
+    "build/pack-local-179-stations/stations-station-4-loaded.jpg": "96865ccc7debc20e5a87afeec36b28870dc1d5e16602f0fc0414a560cf196a8e",
+    "build/pack-local-179-stations/stations-station-4-restored.jpg": "41ed435a10f6422f2390733c211410a6055f9c2ba4979de434ab2273e1612b04",
+    "build/pack-local-179-stations/stations-station-4-taken.jpg": "5cf6d0c07b2b0a05abc3bf8d7406de5c6a793056a46a6076a54e6d8d4d03cc1c",
+    "build/pack-local-179-stations/stations-superflat.jpg": "3ccf98fc99f2c6f0e79c4f72672265a085ce74db0f31c7109dcdac9e85fa1c1a",
+    "build/pack-local-179-stations/stations-title.jpg": "0851144af92f0c59c5174e525769f9065eaea3d88e9fc9b3a88f6877fe489ae1",
+    "build/pack-local-179-stations/stations-world-list.jpg": "570be15a2e3b36c8d824891a5f4b6e74b132882c9932ea8cb4d6e11de2f61a3d",
+    "build/pack-local-179-stations/stations-world.jpg": "596420fa46c4435b71f407fa34ac16269d8fd33728d050dddfe66044621acf61",
+    "build/pack-local-179-stations/stations.json": "48d0a993878f9d8140ade0866a20c88b4df6a7867e95573eb6d0757d4cd34c14",
+    "build/pack-local-179-stations/stations.log": "9b2952cb8929874ebe68097c62fd84b5f8c767d6a8900e4deb3081433d402c57"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8313/?webgl&seed=8675309",
+    "build": "local-179-stations",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "canvas": true,
+    "stations": [
+      {
+        "block": "visualworkbench:minecraft/crafting_table",
+        "screen": "CraftingScreen",
+        "inputs": [
+          {
+            "index": 1,
+            "item": "minecraft:oak_log",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:crafting_table",
+        "result": {
+          "index": 0,
+          "item": "minecraft:oak_planks",
+          "count": 4,
+          "repair": false
+        }
+      },
+      {
+        "block": "easyanvils:minecraft/anvil",
+        "screen": "ModAnvilScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "damage": 180
+          },
+          {
+            "index": 1,
+            "item": "minecraft:iron_ingot",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:anvil",
+        "result": {
+          "index": 2,
+          "item": "minecraft:iron_pickaxe",
+          "count": 1,
+          "repair": true
+        }
+      },
+      {
+        "block": "easymagic:minecraft/enchanting_table",
+        "screen": "ModEnchantmentScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:book",
+            "count": 1,
+            "damage": 0
+          },
+          {
+            "index": 1,
+            "item": "minecraft:lapis_lazuli",
+            "count": 3,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:enchanting_table"
+      },
+      {
+        "block": "netherchested:nether_chest",
+        "screen": "NetherChestScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          },
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          }
+        ]
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "visual-workbench": {
+      "evidence": "build/pack-local-179-stations/stations.json",
+      "observation": "The oak log appeared on the closed crafting table. After saving and rejoining, the input contained one log and the result slot showed four planks. The player crafted all four and the server confirmed the block inventory was empty.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/visualworkbench/common/client/renderer/blockentity/CraftingTableBlockEntityRenderer.submitFloatingItemList"
+      ]
+    },
+    "easy-anvils": {
+      "evidence": "build/pack-local-179-stations/stations.json",
+      "observation": "An iron pickaxe and an ingot rendered on the anvil. The server kept both across a reload. The custom screen showed a cost of one level. Taking the result reduced damage from 180 to 118 and left no inputs.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/easyanvils/common/client/gui/screens/inventory/ModAnvilScreen.subInit",
+        "fuzs/easyanvils/common/client/renderer/blockentity/AnvilRenderer.extractRenderState"
+      ]
+    },
+    "easy-magic": {
+      "evidence": "build/pack-local-179-stations/stations.json",
+      "observation": "The enchanting screen displayed two offers at a time on both visits. The closed table rendered the items. After saving and rejoining, the player retrieved the book and three lapis from the original slots. The server confirmed that the table was empty. This checks offer generation, clues, storage and rendering. The player did not buy an enchantment.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/easymagic/common/network/ClientboundEnchantmentCluesMessage$1.accept",
+        "fuzs/easymagic/common/client/gui/screens/inventory/ModEnchantmentScreen.extractRenderState",
+        "fuzs/easymagic/common/client/renderer/blockentity/ModEnchantTableRenderer.submitFloatingItemStack"
+      ]
+    },
+    "nether-chested": {
+      "evidence": "build/pack-local-179-stations/stations.json",
+      "observation": "The nether chest merged two stacks of quartz in one slot. The custom menu showed 128 before and after reopening the world. Picking up all 128 left the slot empty and the player split them between slots 13 and 14. The server verified both stacks of 64 and the empty chest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.extractSlot",
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.mouseReleased"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-179-stations/stations.json",
+      "observation": "The server dispatched conversion callbacks and loaded configuration through the common handlers. The client used the baked settings, processed custom payloads and rendered the four workstation screens. Both joins carried the anvil and enchanting features through the same library.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventInvokers.lambda$registerEventHandlers$1",
+        "fuzs/puzzleslib/common/impl/config/ConfigDataHolderImpl.onModConfig"
+      ],
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/puzzleslib/fabric/impl/core/context/PayloadTypesContextFabricImpl.lambda$register$0",
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-179-stations/stations.json",
+      "observation": "The integrated server opened and sent the settings for all four workstation mods. Eight config_file packets arrived over two joins. The client loaded the settings again on reentry and the four custom inventories were available.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncAllConfigs"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-179-stations/stations.json",
+      "observation": "The server sent the registry map and the client applied it. All 35,746 block state IDs agreed across both joins. Client networking processed the workstation payloads, including the enchanting offers.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.receive",
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply"
+      ]
+    }
+  }
+}

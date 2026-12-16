@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:skeleton",
+  "child": "tinyskeletons:baby_skeleton",
+  "blocked": "minecraft:slime",
+  "control": "minecraft:pig"
+}

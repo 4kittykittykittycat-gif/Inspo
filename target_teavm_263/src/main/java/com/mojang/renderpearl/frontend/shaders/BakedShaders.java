@@ -31,6 +31,7 @@ public final class BakedShaders {
 	private static @Nullable BakedShaders instance;
 
 	private @Nullable byte[] data;
+	private boolean capturedShaders;
 	private final int version;
 	private final Map<String, int[]> spv = new HashMap<>();
 	private final Map<String, Long> spvHashes = new HashMap<>();
@@ -67,6 +68,7 @@ public final class BakedShaders {
 			for (int i = 0; i < spvCount; i++) {
 				String key = this.str();
 				this.spvHashes.put(key, this.i64());
+				if (key.startsWith("@")) this.capturedShaders = true;
 			}
 		}
 		int reflCount = this.i32();
@@ -135,11 +137,31 @@ public final class BakedShaders {
 		return instance;
 	}
 
+	// Optional shader captures can share an identifier across mod versions.
+	// Use the actual source and preserve the entire name, stage and defines.
+	private static String capturedKey(String key, String source) throws ShaderCompileException {
+		try {
+			byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8));
+			StringBuilder result = new StringBuilder("@");
+			for (byte b : digest) {
+				result.append(Character.forDigit((b >> 4) & 15, 16));
+				result.append(Character.forDigit(b & 15, 16));
+			}
+			return result.append(':').append(key).toString();
+		} catch (java.security.NoSuchAlgorithmException ex) {
+			throw new ShaderCompileException("Cannot authenticate captured shader source");
+		}
+	}
+
 	/** A resource pack can publish the very same shader under a second ID.
 	 * Compare source on misses only. Keep the full stage and defines suffix,
 	 * and avoid relative imports whose resolution depends on the file path. */
-	@Nullable String equivalentKey(String key, String source, ShaderType type, ShaderSource resources) {
+	@Nullable String equivalentKey(String key, String source, ShaderType type, ShaderSource resources) throws ShaderCompileException {
 		if (resources == null || source == null || source.isBlank()) return null;
+		if (this.capturedShaders) {
+			String captured = capturedKey(key, source);
+			if (this.spvHashes.containsKey(captured)) return captured;
+		}
 		String normalized = normalizeLines(source);
 		for (String line : normalized.split("\n")) {
 			String directive = line.stripLeading();

@@ -1,0 +1,160 @@
+{
+  "build": "local-107",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-107/terrain.json": "01952d53a3a41da528f7cd6d3ed45a4a696a10e9f7f7f45ebda66b9fbf791eb9",
+    "build/pack-local-107/terrain.log": "4eb34286c8e3a63278d9fc6c094d4a9d3f8a0735a339491d6a224a625b8ca60e",
+    "build/pack-local-107/terrain-menu-1-open.jpg": "d821fa3155ef227ec5b4765fee48e107f10e6243b6e629d0341df9ed0d2d2e02",
+    "build/pack-local-107/terrain-menu-1-result.jpg": "eaf1301c0db338af2b98119498a41b4aaf420d64f6b3d4a6fba1890065a48c04",
+    "build/pack-local-107/terrain-visit-1.jpg": "fce4542ccbf46b3972d492ee894f4bbafe3fe4ecbe0adf73fb2b5b072073d588",
+    "build/pack-local-107/terrain-detail-2.jpg": "b80a192d6bcc523975e96521fbd8607bb484ec8214dda4417c1750fca2f403f8",
+    "build/pack-local-107/terrain-detail-3.jpg": "13ab7fd45418dcc1aa0ed965aa9f4e8e511a63e335b23a644e1647ab8c6d9f6f",
+    "build/pack-local-107/terrain-detail-4.jpg": "ca8cfb5bb0098a41ee26b56e8ed55c2423890516d5288e4520124e4d3f9943bf",
+    "build/pack-local-107/terrain-generated-1.jpg": "836b6fdac59fb4572b670536c8ede06cce9f8ce3cd98ba7dc84dd2327d76f278",
+    "build/pack-local-107/terrain-placed.jpg": "bf8c46ffcb2b302ca4d57455645800aa6f74e2dffafd8957a04df5aefe6586a4",
+    "build/pack-local-107/terrain-attachment-1-initial.jpg": "90017716ad4fd2a2eaf9ad4ce935028f26dd2ae027d12e1f0cf6645c36eeddd5",
+    "build/pack-local-107/terrain-attachment-1-restored.jpg": "bc67e73b4d7909a476f96e2608805cbc138d32988a83b1f940b3db17011e9946",
+    "build/pack-local-107/terrain-visit-2.jpg": "edcf4cdd7000d3770a159745dabbbee85f9d2e8c3a2d78079c2571f5931e0a3c",
+    "build/pack-local-107/terrain-visit-3.jpg": "27a83916b3119291646fa070a401ca882bb2dd48aa20f50691e3497d88865adb",
+    "build/pack-local-107/terrain-visit-4.jpg": "edc4a9993f011436532cb6aacb3c852077ee4214433f9faf3d711a5605622e63",
+    "build/pack-local-107/terrain-reopened.jpg": "1a87ce762ec964c163cbca924202966509a8e08f24fba08b8c4fa0da750d2afb"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-107",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [
+      {
+        "kind": "biome",
+        "query": "terralith:forested_highlands"
+      },
+      {
+        "kind": "structure",
+        "query": "nova_structures:wild_ruin"
+      },
+      {
+        "kind": "structure",
+        "query": "towns_and_towers:village_ocean"
+      },
+      {
+        "kind": "structure",
+        "query": "towns_and_towers:village_forest"
+      }
+    ],
+    "recipes": [],
+    "menus": "c8dd7123d3da7908d4c9e461ef93983ff4b2f7b8720978da9762ce274bf5fb99",
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "generatedBlocks": [
+      {
+        "at": [
+          137,
+          -1,
+          151
+        ],
+        "block": "minecraft:crafter",
+        "slots": [
+          {
+            "slot": 0,
+            "item": "minecraft:iron_chain",
+            "count": 2
+          },
+          {
+            "slot": 2,
+            "item": "minecraft:iron_chain",
+            "count": 2
+          }
+        ]
+      }
+    ],
+    "waitTicking": true,
+    "templates": {
+      "archives": {
+        "Terralith_26.3_v2.6.5+26.3.jar": "ad953bdd258d23b85c6e5955d14fed89a525e50c68a80ac5cd652573068d0ca4",
+        "dungeons-and-taverns-6.2.0.jar": "d499e378524e116c17f1d74315f3914b7373e30bf009fc6e71b97061d7b6bc7e",
+        "t_and_t-fabric-neoforge-1.13.13.jar": "2336815d788efc2dfcd545986cfb507c4a9dc026da1c1aaf646305f58a74155c"
+      },
+      "sha256": "8850f22ecd76d9f5da363d22dfeeaf875a43a6a9e79b5d34215d597531681b36",
+      "size": 6439
+    },
+    "placedTemplate": "kaisyn:village/sparse_jungle_polynesian/houses/sparse_jungle_cartographer_and_library_1"
+  },
+  "targets": {
+    "terralith": {
+      "evidence": "build/pack-local-107/terrain.json",
+      "observation": "The server located Forested Highlands at 21,223,15. Both sides agreed on the biome and clay sample. Loaded chunks contained leaf litter and spruce leaves. After the subsequent structure trips the server and client saw oak planks placed and broken at 905,220,920.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "natures-compass": {
+      "evidence": "build/pack-local-107/terrain.json",
+      "observation": "Filtered the real menu to Forested Highlands and searched. The HUD displayed Found and coordinates 19,11. Server item components recorded state 2 and terralith:forested_highlands there. The result remained on the HUD after reopening and the independent biome visit confirmed the nearby highlands.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "towns-and-towers": {
+      "evidence": "build/pack-local-107/terrain.json",
+      "observation": "The ocean and forest villages generated with 46 and 124 pieces. All 64 ship samples and 13 of 15 forest samples matched. Two forest grass blocks became gravel as allowed by street_forest. Six server samples per site passed. Villagers appeared on deck. A separate library template retained an upward-facing compass frame at 21,223,79 with the same UUID after reopening.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "dungeons-and-taverns": {
+      "evidence": "build/pack-local-107/terrain.json",
+      "observation": "The active server data pack generated nova_structures:wild_ruin at 48,65,96. All 12 independently transformed samples matched the template and the server confirmed six. The generated crafter at 137,-1,151 also retained two iron_chain items each in slots 0 and 2.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "lithostitched": {
+      "evidence": "build/pack-local-107/terrain.json",
+      "observation": "Both sides loaded the library during terrain generation. Verifying a specific world generation modifier independently still requires an additional observation.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}

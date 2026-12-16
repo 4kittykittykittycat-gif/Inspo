@@ -121,7 +121,8 @@ public final class ModrinthClient {
 	}
 
 	@Nullable
-	private static BiConsumer<Boolean, String> acquireInstallSlot(final BiConsumer<Boolean, String> onDone) {
+	private static BiConsumer<Boolean, String> acquireInstallSlot(
+			final BiConsumer<Boolean, String> onDone, final String project, final String version, final String type) {
 		if (installInProgress) {
 			if (onDone != null) {
 				onDone.accept(false, "Another mod install is already in progress");
@@ -134,6 +135,9 @@ public final class ModrinthClient {
 			if (!released[0]) {
 				released[0] = true;
 				installInProgress = false;
+				if (!ok && ("mod".equals(type) || "modpack".equals(type))) {
+					WebMods.reportModFailure(project, version, "Installing " + type, msg);
+				}
 			}
 			if (onDone != null) {
 				onDone.accept(ok, msg);
@@ -1381,7 +1385,7 @@ public final class ModrinthClient {
 			final ProjectHit project,
 			final InstallProgressListener onProgress,
 			final BiConsumer<Boolean, String> onDone) {
-		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone);
+		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone, project.title == null || project.title.isEmpty() ? project.slug : project.title, "", project.projectType);
 		if (guarded == null) {
 			return;
 		}
@@ -1418,7 +1422,7 @@ public final class ModrinthClient {
 			final ProjectVersion version,
 			final InstallProgressListener onProgress,
 			final BiConsumer<Boolean, String> onDone) {
-		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone);
+		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone, projectTitle, version.versionNumber, projectType);
 		if (guarded == null) {
 			return;
 		}
@@ -1542,7 +1546,7 @@ public final class ModrinthClient {
 			final String sha512,
 			final InstallProgressListener onProgress,
 			final BiConsumer<Boolean, String> onDone) {
-		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone);
+		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone, title, "", "modpack");
 		if (guarded == null) {
 			return;
 		}
@@ -1596,7 +1600,7 @@ public final class ModrinthClient {
 			final byte[] bytes,
 			final InstallProgressListener onProgress,
 			final BiConsumer<Boolean, String> onDone) {
-		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone);
+		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone, filename, "", "modpack");
 		if (guarded == null) {
 			return;
 		}
@@ -1903,7 +1907,7 @@ public final class ModrinthClient {
 			onDone.accept(true, "No mods required");
 			return;
 		}
-		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone);
+		BiConsumer<Boolean, String> guarded = acquireInstallSlot(onDone, "Multiplayer mods", "", "modpack");
 		if (guarded == null) {
 			return;
 		}

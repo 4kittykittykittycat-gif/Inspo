@@ -1,0 +1,452 @@
+{
+  "build": "local-272-farm",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-272-farm/farm-create.jpg": "729683446fe9ab1ef05e32a095e4ac0764418db10bb2f8346738cbaf614a4880",
+    "build/pack-local-272-farm/farm-field-after.jpg": "c287559eb39b228020d6bcc50fad55e0ce13c240882b1ee4d4bcfed6ec3a35b4",
+    "build/pack-local-272-farm/farm-field-before.jpg": "2109f849d29124ebdce10f3346acaaf33a275b43ebff6afa306225b7ec918856",
+    "build/pack-local-272-farm/farm-field-collected.jpg": "5327c093305999f3f4431f6bc5cf2fc0cf7c0dca240bef9e5bcd13d7700d2848",
+    "build/pack-local-272-farm/farm-interactions-methods.json": "2d0af86eb8b1d9fbfc99ba5a9ac29af3251d19dd2dc943658be41d1231613669",
+    "build/pack-local-272-farm/farm-interactions.cpuprofile": "993c81cbd768ffbe140a277bc7f28bfcf1a5fa24905e9834329b73eb638c8fac",
+    "build/pack-local-272-farm/farm-inventory.jpg": "f971155e16e3618c27b16868c5eb8bd98c87e97e4cc98e3339c13a646ab60dd4",
+    "build/pack-local-272-farm/farm-join-methods.json": "75f1a3c4b91a51f49a7a7589832518e25107764c97a5af992ad79750b3564ce3",
+    "build/pack-local-272-farm/farm-join.cpuprofile": "e312cff9fb2be8e134ee0b138bc2ad5c4b8322e7c8b8f7dd86d74b6b754a5c6b",
+    "build/pack-local-272-farm/farm-pause.jpg": "44ba814c7e70bc7c330ab5ef2769b7ef7f2f1eec2a3f1d1e23fc6260b2dcbc22",
+    "build/pack-local-272-farm/farm-reopened.jpg": "19f1bee2fa999c3a076c28f344978c042e99009ca1895cb7b29b0deed4db29d3",
+    "build/pack-local-272-farm/farm-saved.jpg": "ce7c7e32ae68d1f12dac70779f47adb2af43d39d43d1f129098184a42ee2286a",
+    "build/pack-local-272-farm/farm-server-methods.json": "44e6030211559ba9ddc88455adddb30695f600b74434737659683716a1713cfa",
+    "build/pack-local-272-farm/farm-server.cpuprofile": "e402c6e611894b81cdf2f17d69cad155500926890d0d1be815d47b8af2a8451b",
+    "build/pack-local-272-farm/farm-serverPlay-methods.json": "1fc026f774b9476734be34597d81093d69e01d075cf4ca686dc3793813b16d2f",
+    "build/pack-local-272-farm/farm-serverPlay.cpuprofile": "ceabee7742d97d23dcc09c199820bde693c50e9a70713fc0475ca1662716dfed",
+    "build/pack-local-272-farm/farm-slab-1-double.jpg": "d251c4c39d41b0526fbcacbe0b905e39a75ae8d18463ed5abb2e19a84b6183cd",
+    "build/pack-local-272-farm/farm-slab-1-removed.jpg": "0858caefdd19208c980f9f417120ee40154e5009150a51ee505736c909c977f9",
+    "build/pack-local-272-farm/farm-slab-1-single.jpg": "485145feb7d59a04afeb5a60203382b24adb05d019c72eb964af97a21f3c05c7",
+    "build/pack-local-272-farm/farm-slab-2-double.jpg": "087a2468b67237e11027a291e35d209e2cb2364c3dc6aea4fa8115be6b7c3d9c",
+    "build/pack-local-272-farm/farm-slab-2-removed.jpg": "a5df79ad2ade88dd0449d6c0a5657c5bc15cf20eafb31e78bdc7ffe4157971b1",
+    "build/pack-local-272-farm/farm-slab-2-single.jpg": "822d841b161940da3ab84bd9ee9f918530a1e5e26e1234002f1eaf0a4598a6a8",
+    "build/pack-local-272-farm/farm-slab-3-double.jpg": "12ea66917d6b0d59b67302cac2018167318d0b79ac1486f69c88ebdf9f06d16e",
+    "build/pack-local-272-farm/farm-slab-3-removed.jpg": "182a3e99bbefd796daac99930270984ff8ab7059cd30b57e385fd1137f106f81",
+    "build/pack-local-272-farm/farm-slab-3-single.jpg": "3884dd819d294410dc7da330ffa2a33f1e35f7744ca590216c11305a06935b9b",
+    "build/pack-local-272-farm/farm-slab-4-double.jpg": "c744f08f044ed7ba735baa8b35eea9573f2c388287589d756cdc4cfdd969192c",
+    "build/pack-local-272-farm/farm-slab-4-removed.jpg": "b63c32491e37e06638cc6272f1f9932229f12e51acb45b59762efd784438cfc2",
+    "build/pack-local-272-farm/farm-slab-4-single.jpg": "c2d1f17402af8b816188b89033d1f53dbfecdde6027505700f60b0c93d98e060",
+    "build/pack-local-272-farm/farm-station-1-closed.jpg": "f715dc9bdc406dc9012a766b539ce97c7219600c74fcf1b7fa71c6d7b9e55b73",
+    "build/pack-local-272-farm/farm-station-1-loaded.jpg": "ec4d31e0d985a8119b553c92941ccbac07bb0c99b08275aaa200e0eb7d25b95f",
+    "build/pack-local-272-farm/farm-station-1-payout.jpg": "323b0883b9fd2e731dbd1ba3a7566d62692c5a5189565ee963b4afc339a7f880",
+    "build/pack-local-272-farm/farm-station-1-processed.jpg": "adee50c555e267e1189d2298697b03a157344120d28e3a9846ecc04fd4d75043",
+    "build/pack-local-272-farm/farm-station-1-restored.jpg": "1499004a6e9e919127235fd493fe30bacdade8a87d644c8d3bbdaab7f9ad0051",
+    "build/pack-local-272-farm/farm-station-1-taken.jpg": "d9607bb0bdd4aaa480bed1f12c6683dae3fd971120fc81ce9d17c2f545c9855a",
+    "build/pack-local-272-farm/farm-station-1-visitors.jpg": "a9603d2dd7465fb011939202c339abd1c7dead2da80e07916c22167f4cfa9c52",
+    "build/pack-local-272-farm/farm-station-2-closed.jpg": "77f693e403c3e7e8474e1545d10e35e0bc8866c4ca171592663e6e1ed901bb93",
+    "build/pack-local-272-farm/farm-station-2-loaded.jpg": "7f5715126b389b3d943e14224059546a671791a6b244bb9a3720bbb843e1cdac",
+    "build/pack-local-272-farm/farm-station-2-payout.jpg": "30e0fccfde4cc1007075f4e9ef7228f971f0686c7169ae3eb79672d2a3327994",
+    "build/pack-local-272-farm/farm-station-2-processed.jpg": "5ac89cabb11f5e71b9f6c56e75805ce7a3cc7c30551bace1ca7b7b3561ddcb23",
+    "build/pack-local-272-farm/farm-station-2-restored.jpg": "0a8761ab44bcc3f61098d04c4ce45c42fa48b3c962740260e88fbec3ad430816",
+    "build/pack-local-272-farm/farm-station-2-taken.jpg": "1e0717a0b251de213634533d64ff4618cb05a16e6dce3b7e5c805e8b6b655a65",
+    "build/pack-local-272-farm/farm-station-2-visitors.jpg": "b3f688443f5b0018c5730a16e3b56994e37e12fa8c1cf904d20f36b4c49b954e",
+    "build/pack-local-272-farm/farm-superflat.jpg": "9268cec15c5f98863fe008aee6ac5b6cfc4910f5072ec8c18a386e052396748e",
+    "build/pack-local-272-farm/farm-title.jpg": "ad9c3bf0820781201a8fc331ab40668e716290723ca00041ce00911f8a599ffc",
+    "build/pack-local-272-farm/farm-trunk-after.jpg": "1c62db126de1bae53f76eda4b546661f3abc9b47c659e38fb940c8e4cdb8aa06",
+    "build/pack-local-272-farm/farm-trunk-before.jpg": "87b5af4f7380199448e1f493cdeeed538604147520711d6d516f1d29d624b406",
+    "build/pack-local-272-farm/farm-trunk-collected.jpg": "0b9e97eea84f6b2f7727ee7ae2218afa6734ccb964936c8d5d595c4fe847c23a",
+    "build/pack-local-272-farm/farm-trunk-control-after.jpg": "0d5fb4effd55ed8855aebaf814cdc2d0c7a158286848c64d57fb2e2ff98b19a7",
+    "build/pack-local-272-farm/farm-trunk-control-before.jpg": "9d8187314a9484cad753eeee2cf7dd95bec63d5c73fd0906c705a4fd3f8a60b1",
+    "build/pack-local-272-farm/farm-trunk-control-collected.jpg": "0490a43cb6c93859bcfe0a4fd8c5c93a1424bf4456347fbf47d2b37aea6c8c9d",
+    "build/pack-local-272-farm/farm-world-list.jpg": "3c51fc4d48c35a4c25f886a90cc238500bd4a7183cc3cf71cd8ae8267c4425cf",
+    "build/pack-local-272-farm/farm-world.jpg": "74fc84914307db42c028b05d6bc92bfd81f0ffa534d6ca0cb8ad25fb9a5d3e7b",
+    "build/pack-local-272-farm/farm.json": "ed395186079d05581d5cdab6dea29832117c5332e901bd297909d170ca88de42",
+    "build/pack-local-272-farm/farm.log": "638d40984813a4d966cd547ef935b498a2e9d48044b70519c8e79f7ac074bbf5"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-272-farm",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "harvest": {
+      "field": true,
+      "tree": {
+        "crouch": false,
+        "replant": false,
+        "damage": 6
+      }
+    },
+    "slabs": [
+      {
+        "block": "minecraft:oak_slab",
+        "tool": "minecraft:iron_axe"
+      },
+      {
+        "block": "minecraft:stone_slab",
+        "tool": "minecraft:iron_pickaxe"
+      }
+    ],
+    "stations": [
+      {
+        "block": "animal_feeding_trough:feeding_trough",
+        "screen": "FeedingTroughScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:wheat",
+            "count": 3,
+            "damage": 0
+          }
+        ],
+        "activity": {
+          "kind": "breed",
+          "entity": "minecraft:cow"
+        }
+      },
+      {
+        "block": "barteringstation:bartering_station",
+        "screen": "BarteringStationScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:gold_ingot",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "activity": {
+          "kind": "exchange",
+          "entity": "minecraft:piglin",
+          "rewards": [
+            {
+              "id": "minecraft:enchanted_book",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:iron_boots",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:potion",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:splash_potion",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:iron_nugget",
+              "min": 10,
+              "max": 36
+            },
+            {
+              "id": "minecraft:ender_pearl",
+              "min": 2,
+              "max": 4
+            },
+            {
+              "id": "minecraft:dried_ghast",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:string",
+              "min": 3,
+              "max": 9
+            },
+            {
+              "id": "minecraft:quartz",
+              "min": 5,
+              "max": 12
+            },
+            {
+              "id": "minecraft:obsidian",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:crying_obsidian",
+              "min": 1,
+              "max": 3
+            },
+            {
+              "id": "minecraft:fire_charge",
+              "min": 1,
+              "max": 1
+            },
+            {
+              "id": "minecraft:leather",
+              "min": 2,
+              "max": 4
+            },
+            {
+              "id": "minecraft:soul_sand",
+              "min": 2,
+              "max": 8
+            },
+            {
+              "id": "minecraft:nether_brick",
+              "min": 2,
+              "max": 8
+            },
+            {
+              "id": "minecraft:spectral_arrow",
+              "min": 6,
+              "max": 12
+            },
+            {
+              "id": "minecraft:gravel",
+              "min": 8,
+              "max": 16
+            },
+            {
+              "id": "minecraft:blackstone",
+              "min": 8,
+              "max": 16
+            }
+          ]
+        }
+      }
+    ],
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "fallingtree": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "One crouched cut removed the base only, gave one log and cost one durability. One ordinary cut on a second tree removed all six logs. The inventory rose from one to seven and the axe used six durability. The server and client agreed on both cuts.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/world/level/block/state/BlockBehaviour.handler$bhp000$fallingtree$calcBlockBreakingDelta",
+        "fr/rakambda/fallingtree/common/tree/TreeHandler.getBreakSpeed"
+      ],
+      "serverPlayMethods": [
+        "fr/rakambda/fallingtree/fabric/event/BlockBreakListener.beforeBlockBreak",
+        "fr/rakambda/fallingtree/common/tree/TreeHandler.shouldCancelEvent",
+        "fr/rakambda/fallingtree/common/tree/TreeHandler.getTree"
+      ]
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "One hoe use harvested and replanted eight ripe wheat plants at age zero. The ninth stayed at age three on both sides. Picking up the drops raised the wheat count from one to nine.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.lambda$init$0",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.lambda$init$0",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ]
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "The client and server interaction hooks and cancellable dispatch ran during the harvest. The dependent hoe action replaced exactly the eight mature plants and left the immature control unchanged. The player collected eight additional wheat.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$bik000$jamlib$onInteractBlock",
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zph000$jamlib$onInteractBlock"
+      ]
+    },
+    "kleeslabs": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "Four trials used oak and stone double slabs. Aiming at each half left the opposite single slab on both sides. The second break removed it. Survival pickups recovered one item per hit, including both upper and lower controls.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/blay09/mods/kleeslabs/client/KleeSlabsClient.onDrawBlockHighlight",
+        "net/blay09/mods/kleeslabs/KleeSlabs.isPlayerKleeSlabbing",
+        "net/blay09/mods/kleeslabs/KleeSlabsConfig.getActive"
+      ],
+      "serverPlayMethods": [
+        "net/blay09/mods/kleeslabs/BlockBreakHandler.onBreakBlock",
+        "net/blay09/mods/kleeslabs/BlockBreakHandler.rayTrace",
+        "net/blay09/mods/kleeslabs/registry/SlabRegistry.getSlabConverter",
+        "net/blay09/mods/kleeslabs/converter/DefaultSlabConverter.isDoubleSlab"
+      ]
+    },
+    "animal_feeding_trough": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "The trough reopened after a save with three wheat in slot zero. Two adult cows consumed two, leaving one wheat and a live calf alongside both adults. The player withdrew the remaining wheat and the server found the trough empty.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "slexom/animal_feeding_trough/platform/common/client/gui/screens/inventory/FeedingTroughScreen.extractBackground",
+        "slexom/animal_feeding_trough/platform/common/world/level/block/FeedingTroughBlock.newBlockEntity"
+      ],
+      "serverPlayMethods": [
+        "slexom/animal_feeding_trough/platform/common/world/level/block/entity/FeedingTroughBlockEntity.tick",
+        "slexom/animal_feeding_trough/platform/common/world/level/block/entity/FeedingTroughBlockEntity.gatherExperienceOrbs",
+        "slexom/animal_feeding_trough/platform/common/world/level/block/entity/FeedingTroughBlockEntity.playersAround"
+      ]
+    },
+    "bartering-station": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "One gold ingot persisted in the station across a restart. A living adult piglin visited. Processing consumed the ingot and produced one fire charge in slot six. Withdrawal transferred the charge to the player and left an empty station.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/barteringstation/common/world/level/block/entity/BarteringStationBlockEntity.clientTick",
+        "fuzs/barteringstation/common/client/renderer/blockentity/BarteringStationRenderer.extractRenderState"
+      ],
+      "serverPlayMethods": [
+        "fuzs/barteringstation/common/world/level/block/entity/BarteringStationBlockEntity.serverTick",
+        "fuzs/barteringstation/common/world/level/block/BarteringStationBlock.useWithoutItem",
+        "fuzs/barteringstation/common/world/level/block/entity/BarteringStationBlockEntity.stillValid"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "The server opened and synchronized the configuration during the station reload. The client receiver and tracker applied the configuration, and both feeding and bartering worked after the rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.lambda$receiveSyncedConfig$0"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "net/neoforged/fml/config/ConfigTracker.openConfig"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "The shared block entity ticker ran on both sides. The station retained gold on reload, consumed it during the piglin visit and exposed one fire charge in the output slot. The player transferred the result successfully.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/block/v1/entity/TickingEntityBlock.lambda$getBlockEntityTicker$0",
+        "fuzs/puzzleslib/common/api/client/key/v1/KeyActivationContext.isSupportedEnvironment"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/block/v1/entity/TickingEntityBlock.lambda$getBlockEntityTicker$0",
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderRegistry.get",
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get"
+      ]
+    },
+    "balm": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "The event mapping and active configuration lookup ran with the slab break handler. Selecting opposite halves on oak and stone removed the requested half only, and each survival pickup matched the change.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/blay09/mods/balm/platform/config/internal/AbstractBalmConfig.getActiveConfig",
+        "net/blay09/mods/balm/platform/config/reflection/internal/ConfigReflection.getIdentifier",
+        "net/blay09/mods/balm/fabric/client/internal/config/FabricModListButton.lambda$initialize$0"
+      ],
+      "serverPlayMethods": [
+        "net/blay09/mods/balm/fabric/platform/event/internal/FabricBalmEventMappings.lambda$bind$36",
+        "net/blay09/mods/balm/fabric/platform/event/internal/FabricBalmSupplementalEvents.lambda$static$5",
+        "net/blay09/mods/balm/fabric/platform/event/internal/FabricBalmSupplementalEvents.lambda$static$7"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-272-farm/farm.json",
+      "observation": "Tick callbacks ran on both sides and the networking handler ran through the restart. Both station inventories survived and changed after the animal visits. Server block queries agreed with the slab and crop changes.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$109.onEndTick",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$87.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Loop$88.onEndTick"
+      ],
+      "modules": [
+        "fabric-lifecycle-events-v1",
+        "fabric-networking-api-v1"
+      ]
+    }
+  }
+}

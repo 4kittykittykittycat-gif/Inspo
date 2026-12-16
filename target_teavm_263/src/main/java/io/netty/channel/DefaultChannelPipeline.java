@@ -3,6 +3,8 @@
 package io.netty.channel;
 
 import io.netty.buffer.ByteBufAllocator;
+import io.netty.util.Attribute;
+import io.netty.util.AttributeKey;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -403,6 +405,16 @@ public class DefaultChannelPipeline implements ChannelPipeline {
 			} catch (Throwable var2) {
 				ctx.pipeline.fireExceptionCaught(var2);
 			}
+		}
+
+		@Override
+		public <T> Attribute<T> attr(final AttributeKey<T> key) {
+			return this.channel().attr(key);
+		}
+
+		@Override
+		public <T> boolean hasAttr(final AttributeKey<T> key) {
+			return this.channel().hasAttr(key);
 		}
 
 		@Override

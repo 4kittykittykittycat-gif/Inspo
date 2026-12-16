@@ -1,0 +1,32 @@
+[
+  {
+    "kind": "zoom",
+    "binding": "zoomify.key.zoom",
+    "assign": [
+      "J",
+      "M",
+      "P"
+    ],
+    "toggle": false
+  },
+  {
+    "kind": "screen",
+    "binding": "key.modmenu.open_menu",
+    "screen": "ModsScreen",
+    "assign": [
+      "M",
+      "J",
+      "P",
+      "Y",
+      "K"
+    ],
+    "toggle": true,
+    "settings": {
+      "provider": "zoomify",
+      "search": "zoomify",
+      "option": "Initial Zoom",
+      "initial": 4,
+      "fraction": 0.28
+    }
+  }
+]

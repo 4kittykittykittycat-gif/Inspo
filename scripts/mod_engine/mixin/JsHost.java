@@ -6,6 +6,9 @@ public final class JsHost implements WebMixin.Host {
 	public native byte[] classBytes(String internalName);
 
 	@Override
+	public native int developmentMode();
+
+	@Override
 	public native byte[] officialBytes(String internalName);
 
 	@Override

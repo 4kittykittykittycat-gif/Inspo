@@ -1020,12 +1020,156 @@ if(dataEnd>len||(method!==0&&method!==8)){
 continue;}
 entries.set(entryName,{method,compSize,uncompSize,dataStart,dataEnd});}
 return{bytes,entries};}
+// WCP is the site's class pack, never an input format for user JARs.
+// Keep the original ZIP path for existing sites and offline builds.
+function classDirectory(bytes){
+const magic=readU32LE(bytes,0),pool=magic===0x02504357;
+if(!pool&&magic!==0x01504357)return scanZipDirectory(bytes);
+const count=readU32LE(bytes,4),files=readU32LE(bytes,8);
+let p=12,data=0,codes=0,raw=0,previous="";
+if(p+count*3+files*18>bytes.length)throw new Error("Truncated class pack");
+const entries=new Map();
+for(let i=0;i<files;i++){
+const n=readU16LE(bytes,p),size=readU32LE(bytes,p+2),tail=readU32LE(bytes,p+6);
+const ops=readU32LE(bytes,p+10),literals=readU32LE(bytes,p+14);
+p+=18;
+if(!n||p+n>bytes.length||size>0x7fffffff||tail+literals+ops>size||
+size>tail+literals+ops*65538||
+(!ops&&(tail!==size||literals)))throw new Error("Invalid class pack entry");
+const shared=pool?bytes[p]:0;
+if(shared>previous.length)throw new Error("Invalid class pack path prefix");
+const path=previous.slice(0,shared)+decodeUtf8Bytes(bytes.subarray(pool?p+1:p,p+n));
+if(!path)throw new Error("Empty class pack path");
+previous=path;
+p+=n;
+if(entries.has(path))throw new Error("Duplicate class pack entry "+path);
+entries.set(path,{method:ops?(pool?2:1):0,uncompSize:size,dataStart:data,dataEnd:data+tail,
+opStart:codes,opEnd:codes+ops,litStart:raw,litEnd:raw+literals});
+data+=tail;codes+=ops;raw+=literals;}
+// A shared entry names a prefix of one plain record. No recursive expansion.
+const offsets=new Uint32Array(count+1);
+for(let i=0;i<count;i++){
+offsets[i]=p;
+const tag=bytes[p],len=(bytes[p+1]<<8)+bytes[p+2];
+if(tag===1)p+=3+len;
+else{
+const back=bytes[p+3],base=offsets[i-back];
+if(!pool||!tag||!back||i<back||bytes[base]!==1||tag-1>offsets[i-back+1]-base-3||
+tag-1+len>65535)throw new Error("Invalid class pack constant");
+p+=4+len;}
+if(p>bytes.length)throw new Error("Truncated class pack constant");}
+offsets[count]=p;
+if(p+codes+raw+data!==bytes.length)throw new Error("Class pack size mismatch");
+for(const e of entries.values()){
+e.opStart+=p;e.opEnd+=p;
+e.litStart+=p+codes;e.litEnd+=p+codes;
+e.dataStart+=p+codes+raw;e.dataEnd+=p+codes+raw;}
+return{entries,bytes,offsets};}
+// WCP2 keeps only the requested class in expanded form. Token 21 and
+// above selects a UTF-8 record, otherwise the token is the original tag.
+// Short references use a one-byte delta relative to the current slot.
+function unpackPool(dir,entry){
+const b=dir.bytes,offsets=dir.offsets,end=entry.opEnd,limit=entry.litEnd;
+let p=entry.opStart,raw=entry.litStart,q=10,slot=1;
+const prefix=entry.uncompSize-(entry.dataEnd-entry.dataStart);
+function bad(){throw new Error("Invalid class pack pool");}
+if(prefix<10)throw new Error("Class pack output overflow");
+if(raw+10>limit||readU32LE(b,raw)!==0xbebafeca)bad();
+const count=(b[raw+8]<<8)+b[raw+9];
+if(count<2||count-1>2*(end-p))bad();
+const out=new Uint8Array(entry.uncompSize);
+for(let i=0;i<10;i++)out[i]=b[raw++];
+while(p<end){
+let tag=b[p++];
+if(tag&128){
+let v=b[p++];
+tag=(tag&127)|((v&127)<<7);
+if(v&128){
+v=b[p++];tag|=(v&127)<<14;
+if(v&128){
+v=b[p++];tag|=(v&127)<<21;
+if(v&128){v=b[p++];if(v>7)bad();tag|=v<<28;}}}
+if(p>end||v===0)bad();}
+if(tag>=21){
+const index=tag-21;
+if(index+1>=offsets.length)bad();
+let from=offsets[index];
+const stop=offsets[index+1],shared=b[from]-1;
+if(!shared){
+const length=stop-from;
+if(q+length>prefix)bad();
+if(length<48){while(from<stop)out[q++]=b[from++];}
+else{out.set(b.subarray(from,stop),q);q+=length;}
+}else{
+const tail=from+4,n=shared+stop-tail;
+if(q+3+n>prefix)bad();
+out[q++]=1;out[q++]=n>>8;out[q++]=n;
+from=offsets[index-b[from+3]]+3;
+if(shared<48){for(let i=0;i<shared;i++)out[q++]=b[from++];}
+else{out.set(b.subarray(from,from+shared),q);q+=shared;}
+if(stop-tail<48){for(let i=tail;i<stop;i++)out[q++]=b[i];}
+else{out.set(b.subarray(tail,stop),q);q+=stop-tail;}}
+}else{
+if(tag<3||tag===13||tag===14)bad();
+out[q++]=tag;
+if(tag<=6){
+const bytes=tag<5?4:8;
+if(bytes===8)slot++;
+for(let j=0;j<bytes;j++)out[q++]=b[raw++];
+}else{
+if(tag===15)out[q++]=b[raw++];
+else if(tag===17||tag===18){out[q++]=b[raw++];out[q++]=b[raw++];}
+const refs=tag>=9&&tag<=12?2:1;
+for(let j=0;j<refs;j++){
+let v=b[raw++];
+if(v<128)v+=slot-64;
+else{
+const h=b[raw++];
+v=(v&127)+((h&127)<<7)-128;
+if(h&128){const hi=b[raw++];if(!hi||hi>4)bad();v+=hi<<14;}}
+if(v<=0||v>=count)bad();
+out[q++]=v>>8;out[q++]=v;}}
+if(q>prefix||raw>limit)bad();}
+slot++;}
+if(slot!==count||q!==prefix||raw!==limit)bad();
+out.set(b.subarray(entry.dataStart,entry.dataEnd),q);
+return out;}
+function unpackClass(dir,entry){
+if(entry.method===2)return unpackPool(dir,entry);
+const b=dir.bytes,offsets=dir.offsets,end=entry.opEnd;
+let p=entry.opStart,raw=entry.litStart,q=0;
+const out=new Uint8Array(entry.uncompSize),prefix=out.length-(entry.dataEnd-entry.dataStart);
+while(p<end){
+// Odd tokens index the dictionary. Even tokens copy literal runs.
+let v=b[p++],n=v&127;
+for(let shift=7;v&128;shift+=7){
+if(p>=end||shift>28)throw new Error("Invalid class pack token");
+v=b[p++];
+if(shift===28&&v>15)throw new Error("Class pack token overflow");
+n|=(v&127)<<shift;}
+const index=n>>>1;
+let from,len;
+if(n&1){
+if(index+1>=offsets.length)throw new Error("Unknown class pack constant");
+from=offsets[index];len=offsets[index+1]-from;
+}else{
+if(!index||raw+index>entry.litEnd)throw new Error("Invalid class pack literal");
+from=raw;len=index;raw+=len;}
+if(q+len>prefix)throw new Error("Class pack output overflow");
+if(len<48){
+for(let j=0;j<len;j++)out[q+j]=b[from+j];
+}else out.set(b.subarray(from,from+len),q);
+q+=len;}
+if(q!==prefix||raw!==entry.litEnd)throw new Error("Truncated class pack output");
+out.set(b.subarray(entry.dataStart,entry.dataEnd),q);
+return out;}
 function extractZipEntry(dir,entry,copy){
 if(!entry)return null;
 if(entry.method===0){
 return copy
 ?dir.bytes.slice(entry.dataStart,entry.dataEnd)
 :dir.bytes.subarray(entry.dataStart,entry.dataEnd);}
+if(dir.offsets)return unpackClass(dir,entry);
 return inflateRaw(dir.bytes.subarray(entry.dataStart,entry.dataEnd),entry.uncompSize);}
 let MC_CLASS_PACK;
 function readMcClassPackUrl(url){
@@ -1069,7 +1213,7 @@ if(lastErr&&typeof console!=="undefined"&&console.warn)console.warn("[EaglerJvmT
 return null;}
 // The site ships the pack gzipped (mc-classes.zip.gz); a host that decodes it on the way gives the zip.
 if(bytes[0]===0x1F&&bytes[1]===0x8B){bytes=inflateGzip(bytes);source+="+gz";}
-MC_CLASS_PACK={dir:scanZipDirectory(bytes),loaded:0,failed:new Set(),source:source};
+MC_CLASS_PACK={dir:classDirectory(bytes),loaded:0,failed:new Set(),source:source};
 }catch(e){
 MC_CLASS_PACK=null;
 if(typeof console!=="undefined"&&console.warn)console.warn("[EaglerJvmTranslator] Minecraft class pack unreadable:",String(e&&e.message||e));}
@@ -1077,6 +1221,7 @@ return MC_CLASS_PACK;}
 function materializeLazyBuffer(entry){
 if(!entry)return null;
 if(entry instanceof Uint8Array)return entry;
+if(entry.classPack)return extractZipEntry(entry.classPack,entry.meta,false);
 if(entry.method===0)return entry.comp;
 return inflateRaw(entry.comp,entry.uncompSize);}
 function inflateGzip(input){
@@ -1114,7 +1259,7 @@ return entries;}
 function decodeAsciiFast(bytes,offset,length){
 if(length===0)return"";
 const end=offset+length;
-if(length>256){
+if(length>24){
 for(let k=offset;k<end;k++){
 if(bytes[k]>=0x80)return null;}
 if(utf8Decoder)return utf8Decoder.decode(bytes.subarray(offset,end));
@@ -1153,11 +1298,26 @@ case 5:return s+_FCC(bytes[k],bytes[k+1],bytes[k+2],bytes[k+3],bytes[k+4]);
 case 6:return s+_FCC(bytes[k],bytes[k+1],bytes[k+2],bytes[k+3],bytes[k+4],bytes[k+5]);
 default:return s+_FCC(bytes[k],bytes[k+1],bytes[k+2],bytes[k+3],bytes[k+4],bytes[k+5],bytes[k+6]);}}
 return s;}
+// Reuse constant-pool strings without keeping class file buffers alive.
+// The sampled hash selects one slot only. Every byte must still match.
+const recentText=new Array(16384);
 function decodeModifiedUtf8(bytes,offset,length){
-if(length===0)return"";
-const fast=decodeAsciiFast(bytes,offset,length);
-if(fast!==null)return fast;
 const end=offset+length;
+let slot=-1;
+if(length>=3&&length<=256){
+slot=(length*199+bytes[offset]*239+bytes[offset+1]*127+bytes[offset+(length>>1)]*491+
+bytes[end-3]*653+bytes[end-2]*773+bytes[end-1])&16383;
+const cached=recentText[slot];
+if(cached!==undefined&&cached.length===length){
+let j=0;
+while(j<length&&bytes[offset+j]===cached.charCodeAt(j))j++;
+if(j===length)return cached;}}
+const fast=decodeAsciiFast(bytes,offset,length);
+if(fast!==null){
+if(slot>=0)recentText[slot]=fast;
+return fast;}
+return decodeNonAscii(bytes,offset,end);}
+function decodeNonAscii(bytes,offset,end){
 let out="";
 let i=offset;
 while(i<end){
@@ -1784,6 +1944,12 @@ const a=args[k],t=typeof a;
 ok=ks[k]===0?(a==null||t==="object"||t==="string"||t==="function"):ks[k]===2?(t==="bigint"||t==="number"):(t==="number"||t==="boolean");}
 if(ok)return rows[i];}
 return rows[0];}
+// End of one JVM type, including any array dimensions and the object terminator.
+function descriptorEnd(desc,i){
+while(desc.charCodeAt(i)===91)i++;
+if(desc.charCodeAt(i)!==76)return i+1;
+const semi=desc.indexOf(";",i);
+return semi<0?desc.length:semi+1;}
 function parseMethodDescriptor(desc){
 let cached=METHOD_DESC_CACHE.get(desc);
 if(cached)return cached;
@@ -1794,12 +1960,7 @@ const len=desc.length;
 if(i<len&&desc.charCodeAt(i)===40)i++;
 while(i<len&&desc.charCodeAt(i)!==41){
 const start=i;
-while(i<len&&desc.charCodeAt(i)===91)i++;
-if(i<len&&desc.charCodeAt(i)===76){
-const semi=desc.indexOf(";",i);
-i=semi>=0?semi+1:len;
-}else{
-i++;}
+i=descriptorEnd(desc,i);
 const p=desc.slice(start,i);
 params.push(p);
 paramSlots+=(p==="J"||p==="D")?2:1;}
@@ -1964,6 +2125,7 @@ const LOOP_BUDGET_MS=12000;
 const LOOP_CHECK_MS=100;
 const LOOP_POISON_STEPS=65536;
 const LOOP_POISON_MS=100;
+const LOOP_POISON_CHUNK=64;
 const ACC_PUBLIC=0x0001;
 const ACC_PRIVATE=0x0002;
 const ACC_PROTECTED=0x0004;
@@ -2699,8 +2861,10 @@ if(typeof console!=="undefined"&&console.warn){
 console.warn("[EaglerJvmTranslator] Unimplemented native method:",fqName);}}}
 return retDefault;};}
 function makeAbstractMethodTrap(rt,fqName){
-return function abstractMethodTrap(){
-throw rt.makeException(_JL+"AbstractMethodError",fqName);};}
+const trap=function(){
+throw rt.makeException(_JL+"AbstractMethodError",fqName);};
+trap.__abstractMethodTrap=true;
+return trap;}
 function makeIcceTrap(rt,fqName){
 return function icceMethodTrap(){
 throw rt.makeException(_JL+"IncompatibleClassChangeError",fqName);};}
@@ -2723,7 +2887,9 @@ if(!name)return"";
 const s=name.lastIndexOf("/");
 return s>=0?name.slice(0,s):"";}
 function emptyJvmMethod(){return undefined;}
-function makeCompiledDirectWrapper(rt,directFn,totalArgs){
+function receiverError(rt,owner,method){
+return rt.makeException(_NPE,"Cannot invoke "+owner+"."+method.name+method.descriptor+" on null");}
+function makeCompiledDirectWrapper(rt,directFn,totalArgs,owner,method){
 let boundFn;
 if(totalArgs===0){
 boundFn=function compiledJvmFunction0(runtimeArg){
@@ -2733,30 +2899,35 @@ catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===1){
 boundFn=function compiledJvmFunction1(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===2){
 boundFn=function compiledJvmFunction2(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0],a[1]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===3){
 boundFn=function compiledJvmFunction3(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0],a[1],a[2]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else if(totalArgs===4){
 boundFn=function compiledJvmFunction4(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return directFn(runtimeArg||rt,a[0],a[1],a[2],a[3]);}
 catch(e){_CH.sd=savedSd;throw e;}};
 }else{
 boundFn=function compiledJvmFunctionK(runtimeArg,callArgs){
 const a=callArgs||_EA;
+if(owner&&a[0]==null)throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 const ca=new Array(totalArgs+1);
 ca[0]=runtimeArg||rt;
@@ -2766,8 +2937,9 @@ catch(e){_CH.sd=savedSd;throw e;}};}
 boundFn.__direct=directFn;
 boundFn.__directArity=totalArgs;
 return boundFn;}
-function makeCompiledArrayWrapper(rt,arrayFn){
+function makeCompiledArrayWrapper(rt,arrayFn,owner,method){
 const boundFn=function compiledJvmFunctionN(runtimeArg,callArgs){
+if(owner&&(!callArgs||callArgs[0]==null))throw receiverError(runtimeArg||rt,owner,method);
 const savedSd=_CH.sd;
 try{return arrayFn(runtimeArg||rt,callArgs);}
 catch(e){_CH.sd=savedSd;throw e;}};
@@ -2781,6 +2953,37 @@ function returnArg0Direct(_rt,a0){
 return a0===undefined?null:a0;}
 function makeConstReturnDirect(val){
 return function constReturnDirect(){return val;};}
+function makeVirtualIc(owner,name,desc,caller,n,isIface){
+return{
+t:1,
+o:owner,
+n:name,
+d:desc,
+k:name+desc,
+ck:null,
+cls:"",
+isStr:false,
+fn:null,
+c1:"",f1:null,
+c2:"",f2:null,
+c3:"",f3:null,
+lSite:null,
+mm:null,
+caller,
+nArgs:n,
+isIface,
+_inList:false};}
+function makeGetFieldIcObj(ref,canDot=VALID_JS_IDENT_RE.test(ref.name)&&!isReservedFieldKey(ref.name)){
+return{
+t:4,o:ref.owner,n:ref.name,d:ref.descriptor,def:defaultValueForDesc(ref.descriptor),
+cls:"",fn:"",mode:0,get:null,
+c1:null,fn1:"",m1:0,g1:null,
+c2:null,fn2:"",m2:0,g2:null,
+c3:null,fn3:"",m3:0,g3:null,
+any:canDot?0:-1,
+_inList:false};}
+function recordComponent(rt,g,v){
+return !g?null:g.t===4?_CH.icGetField(rt,g,v):rt._invokeMethodHandle(g,[v],null,null);}
 function makeSimpleGetFieldDirect(ic){
 return function simpleGetFieldDirect(rt,a0){
 if(a0!=null&&a0.__cls===ic.cls){
@@ -2956,14 +3159,7 @@ return makeSimpleGetStaticDirect({t:3,o:ref.owner,n:ref.name,d:ref.descriptor,sf
 if(!isStatic&&n===3&&insns[0].op===0x2A&&insns[1].op===0xB4&&insns[2].op>=0xAC&&insns[2].op<=0xB0){
 const ref=cp[insns[1].idx];
 if(ref){
-return makeSimpleGetFieldDirect({
-t:4,o:ref.owner,n:ref.name,d:ref.descriptor,def:defaultValueForDesc(ref.descriptor),
-cls:"",fn:"",mode:0,get:null,
-c1:null,fn1:"",m1:0,g1:null,
-c2:null,fn2:"",m2:0,g2:null,
-c3:null,fn3:"",m3:0,g3:null,
-any:VALID_JS_IDENT_RE.test(ref.name)&&!isReservedFieldKey(ref.name)?0:-1,
-_inList:false});}}
+return makeSimpleGetFieldDirect(makeGetFieldIcObj(ref));}}
 if(!isStatic&&mDesc.params.length===1&&insns[0].op===0x2A&&decodeParamLoadSlot(insns[1])===1&&insns[2].op===0xB5){
 const isVoidSet=(n===4&&insns[3].op===0xB1);
 const isFluentSet=(n===5&&insns[3].op===0x2A&&insns[4].op===0xB0);
@@ -3002,7 +3198,9 @@ const DIRECT_PARAM_LISTS=[
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15",
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16",
 "rt,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13,a14,a15,a16,a17"];
+const entryLeader=new Set([0]);
 function compileJvmMethod(rt,cls,method){
+if(method._unsplit)return rt._engine.compileSplit(cls,method);
 const isStatic=(method.accessFlags&ACC_STATIC)!==0;
 if(!method.code){
 if((method.accessFlags&ACC_NATIVE)!==0){
@@ -3024,14 +3222,17 @@ function u2(p){return(b[p]<<8)|b[p+1];}
 function s2(p){const v=(b[p]<<8)|b[p+1];return v>32767?v-65536:v;}
 function s4(p){return(b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3];}
 const insns=[];
-const leaders=new Set([0]);
+let leaders=entryLeader;
+function mark(pc){
+if(leaders===entryLeader)leaders=new Set([0]);
+leaders.add(pc);}
 let hasBranches=false;
 let l0Written=false;
 let maxLocalRef=Math.max(code.maxLocals||0,mDesc.paramSlots+(isStatic?0:1),1)-1;
 for(let i=0;i<exTable.length;i++){
-leaders.add(exTable[i].startPc);
-leaders.add(exTable[i].endPc);
-leaders.add(exTable[i].handlerPc);}
+mark(exTable[i].startPc);
+mark(exTable[i].endPc);
+mark(exTable[i].handlerPc);}
 let p=0;
 while(p<len){
 const pc=p;
@@ -3084,30 +3285,30 @@ case 0xA5:case 0xA6:case 0xA7:case 0xC6:case 0xC7:{
 const target=pc+s2(p);
 p+=2;
 insn.target=target;
-leaders.add(target);
+mark(target);
 hasBranches=true;
 break;}
 case 0xA8:{
 const target=pc+s2(p);
 p+=2;
 insn.target=target;
-leaders.add(target);
-leaders.add(p);
+mark(target);
+mark(p);
 hasBranches=true;
 break;}
 case 0xC8:{
 const target=pc+s4(p);
 p+=4;
 insn.target=target;
-leaders.add(target);
+mark(target);
 hasBranches=true;
 break;}
 case 0xC9:{
 const target=pc+s4(p);
 p+=4;
 insn.target=target;
-leaders.add(target);
-leaders.add(p);
+mark(target);
+mark(p);
 hasBranches=true;
 break;}
 case 0xAA:{
@@ -3119,11 +3320,11 @@ const high=s4(p);p+=4;
 const count=high-low+1;
 if(high<low||count<0||count>65536||p+count*4>len)throw new Error("Invalid tableswitch bounds at pc="+pc);
 const targets=new Int32Array(count);
-leaders.add(defTarget);
+mark(defTarget);
 for(let k=0;k<count;k++){
 const t=pc+s4(p);p+=4;
 targets[k]=t;
-leaders.add(t);}
+mark(t);}
 insn.defTarget=defTarget;
 insn.low=low;
 insn.high=high;
@@ -3137,12 +3338,12 @@ const defTarget=pc+s4(p);p+=4;
 const npairs=s4(p);p+=4;
 if(npairs<0||npairs>65536||p+npairs*8>len)throw new Error("Invalid lookupswitch npairs at pc="+pc);
 const pairs=new Array(npairs);
-leaders.add(defTarget);
+mark(defTarget);
 for(let k=0;k<npairs;k++){
 const match=s4(p);p+=4;
 const t=pc+s4(p);p+=4;
 pairs[k]=[match,t];
-leaders.add(t);}
+mark(t);}
 insn.defTarget=defTarget;
 insn.pairs=pairs;
 hasBranches=true;
@@ -3193,7 +3394,7 @@ if(!hasInlineWeaves)rewriteStringNews(insns,cp);
 const maxStack=Math.max(code.maxStack||0,4)+4;
 const maxLocals=maxLocalRef+1;
 const useScalarLocals=!hasInlineWeaves&&maxLocals<=128;
-const isStraightLine=!hasInlineWeaves&&leaders.size<=1&&!hasExTable&&!hasBranches;
+const isStraightLine=!hasInlineWeaves&&!hasExTable&&!hasBranches;
 if(isStraightLine&&useDirectArgs&&!(weavePlan&&weavePlan.wholeMethodWeaves.length>0)){
 const trivialDirect=tryMatchTrivialMethod(isStatic,mDesc,insns,cp);
 if(trivialDirect){
@@ -3260,17 +3461,22 @@ for(let i=0;i<maxLocals;i++)decls[i]="l"+i+" = 0";
 outLines.push("let "+decls.join(", ")+";");
 }else{
 outLines.push("const L = new Array("+maxLocals+").fill(0);");}}
+// Count every incoming edge during the depth walk, including repeated
+// switch targets. A handler is never eligible for single-entry folding.
+let pcToIdx,predCount;
 function computeStackDepths(){
 if(hasInlineWeaves||maxStack>SCALAR_STACK_LIMIT||insns.length===0)return null;
 const nInsns=insns.length;
-const pcToIdx=new Map();
-for(let i=0;i<nInsns;i++)pcToIdx.set(insns[i].pc,i);
+pcToIdx=new Array(len);
+for(let i=0;i<nInsns;i++)pcToIdx[insns[i].pc]=i;
+predCount=new Int32Array(nInsns);
 const depths=new Int16Array(nInsns);
 depths.fill(-1);
 const q=new Int32Array(nInsns);
 let qHead=0,qTail=0;
 function visit(idx,d){
 if(idx===undefined||idx<0||idx>=nInsns||d<0||d>SCALAR_STACK_LIMIT)return false;
+predCount[idx]++;
 const prev=depths[idx];
 if(prev===-1){
 depths[idx]=d;
@@ -3279,8 +3485,9 @@ return true;}
 return prev===d;}
 if(!visit(0,0))return null;
 for(let i=0;i<exTable.length;i++){
-const hIdx=pcToIdx.get(exTable[i].handlerPc);
-if(hIdx===undefined||!visit(hIdx,1))return null;}
+const hIdx=pcToIdx[exTable[i].handlerPc];
+if(!visit(hIdx,1))return null;
+predCount[hIdx]++;}
 while(qHead<qTail){
 const idx=q[qHead++];
 const insn=insns[idx];
@@ -3381,17 +3588,17 @@ if(outD<0||outD>SCALAR_STACK_LIMIT)return null;
 if(kind===0){
 if(idx+1<nInsns&&!visit(idx+1,outD))return null;
 }else if(kind===1){
-if(!visit(idx+1,outD)||!visit(pcToIdx.get(insn.target),outD))return null;
+if(!visit(idx+1,outD)||!visit(pcToIdx[insn.target],outD))return null;
 }else if(kind===2){
-if(!visit(pcToIdx.get(insn.target),outD))return null;
+if(!visit(pcToIdx[insn.target],outD))return null;
 }else if(kind===4){
-if(!visit(pcToIdx.get(insn.defTarget),outD))return null;
+if(!visit(pcToIdx[insn.defTarget],outD))return null;
 for(let k=0;k<insn.targets.length;k++){
-if(!visit(pcToIdx.get(insn.targets[k]),outD))return null;}
+if(!visit(pcToIdx[insn.targets[k]],outD))return null;}
 }else if(kind===5){
-if(!visit(pcToIdx.get(insn.defTarget),outD))return null;
+if(!visit(pcToIdx[insn.defTarget],outD))return null;
 for(let k=0;k<insn.pairs.length;k++){
-if(!visit(pcToIdx.get(insn.pairs[k][1]),outD))return null;}}}
+if(!visit(pcToIdx[insn.pairs[k][1]],outD))return null;}}}
 return depths;}
 function emitBody(scalarStackMode,depthByInsn){
 const isBranchedScalar=!!(scalarStackMode&&depthByInsn);
@@ -3416,10 +3623,11 @@ C.push(obj);
 return id;}
 function cSlot(id){
 return id<HOIST_LIMIT?("_c"+id):("C["+id+"]");}
-let stepMetaCid=-1;
+function stepStartSrc(){
+const id=addConst({cls:cls.name,m:method.name+method.descriptor,poison:0,modId:cls._ownerModId||null});
+return"const _stepMeta = C["+id+"]; let _stepLim = H.stepFirst(rt, _stepMeta), _stepT0 = _stepMeta.poison ? H.nowMs() : -1;";}
 function stepTripSrc(sdExpr){
-if(stepMetaCid<0)stepMetaCid=addConst({cls:cls.name,m:method.name+method.descriptor,poison:0,modId:cls._ownerModId||null});
-return"{ if (_stepT0 === 0) _stepT0 = H.nowMs(); _stepLim = H.stepTrip(rt, steps, _stepT0, C["+stepMetaCid+"]"+(sdExpr?(", "+sdExpr):"")+"); }";}
+return"{ if (_stepT0 < 0) _stepT0 = H.nowMs(); _stepLim = H.stepTrip(rt, steps, _stepT0, _stepMeta"+(sdExpr?(", "+sdExpr):"")+"); }";}
 const usePooledStack=!scalarStackMode&&maxStack<=STACK_POOL_SIZE;
 const exTableId=hasExTable?addConst(exTable):-1;
 let mCtxMetaCid=-1;
@@ -3464,49 +3672,14 @@ for(let t=0;t<ki.pairs.length;t++){
 if(!inTryRange(ki.pairs[t][1]))leadersFromTry.add(ki.pairs[t][1]);}}
 if(ki.op===0xA9||(ki.op===0xC4&&ki.subOp===0xA9)){
 anyJsrRetFromTry=true;}}}
-let pcToIdx=null;
-let predCount=null;
-let exBoundaryPcs=null;
-let suppressedLeaders=null;
-if(isBranchedScalar){
-pcToIdx=new Map();
-for(let k=0;k<insns.length;k++)pcToIdx.set(insns[k].pc,k);
-predCount=new Int32Array(insns.length);
-if(insns.length>0)predCount[0]=1;
-exBoundaryPcs=new Set();
+const exBoundaryPcs=isBranchedScalar&&hasExTable?new Set():null;
+if(exBoundaryPcs){
 for(let e=0;e<exTable.length;e++){
 exBoundaryPcs.add(exTable[e].startPc);
 exBoundaryPcs.add(exTable[e].endPc);
-exBoundaryPcs.add(exTable[e].handlerPc);
-const hi=pcToIdx.get(exTable[e].handlerPc);
-if(hi!==undefined)predCount[hi]+=2;}
-for(let k=0;k<insns.length;k++){
-if(depthByInsn[k]<0)continue;
-const ki=insns[k];
-const kop=ki.op;
-if((kop>=0x99&&kop<=0xA6)||kop===0xC6||kop===0xC7){
-if(k+1<insns.length)predCount[k+1]++;
-const ti=pcToIdx.get(ki.target);
-if(ti!==undefined)predCount[ti]++;
-}else if(kop===0xA7||kop===0xC8){
-const ti=pcToIdx.get(ki.target);
-if(ti!==undefined)predCount[ti]++;
-}else if(kop===0xAA){
-const di=pcToIdx.get(ki.defTarget);
-if(di!==undefined)predCount[di]++;
-for(let t=0;t<ki.targets.length;t++){
-const ti=pcToIdx.get(ki.targets[t]);
-if(ti!==undefined)predCount[ti]++;}
-}else if(kop===0xAB){
-const di=pcToIdx.get(ki.defTarget);
-if(di!==undefined)predCount[di]++;
-for(let t=0;t<ki.pairs.length;t++){
-const ti=pcToIdx.get(ki.pairs[t][1]);
-if(ti!==undefined)predCount[ti]++;}
-}else if((kop>=0xAC&&kop<=0xB1)||kop===0xBF){
-}else{
-if(k+1<insns.length)predCount[k+1]++;}}
-suppressedLeaders=new Set();}
+exBoundaryPcs.add(exTable[e].handlerPc);}}
+const suppressedLeaders=isBranchedScalar?new Set():null;
+function atBoundary(pc){return hasExTable&&exBoundaryPcs.has(pc);}
 function emitCancelCheck(){
 const rc=fieldDescCode(mDesc.ret);
 const rvExpr=rc?("H.coerceRet(_mCtx.returnValue, "+rc+")"):"undefined";
@@ -3711,7 +3884,7 @@ for(let k=startIdx;k<=endIdx;k++){
 if(depthByInsn[k]<0)return false;
 const ki=insns[k];
 if((k>startIdx||!allowStartLeader)&&leaders.has(ki.pc))return false;
-if(exBoundaryPcs.has(ki.pc))return false;
+if(atBoundary(ki.pc))return false;
 if((hasExTable&&inTryRange(ki.pc))!==expectInTry)return false;
 if(isControlFlowOp(ki.op,ki))return false;}
 return true;}
@@ -4363,14 +4536,7 @@ break;}
 case 0xB4:{
 const ref=cp[insn.idx];
 const canDot=VALID_JS_IDENT_RE.test(ref.name)&&!isReservedFieldKey(ref.name);
-const cid=addConst({
-t:4,o:ref.owner,n:ref.name,d:ref.descriptor,def:defaultValueForDesc(ref.descriptor),
-cls:"",fn:"",mode:0,get:null,
-c1:null,fn1:"",m1:0,g1:null,
-c2:null,fn2:"",m2:0,g2:null,
-c3:null,fn3:"",m3:0,g3:null,
-any:canDot?0:-1,
-_inList:false});
+const cid=addConst(makeGetFieldIcObj(ref,canDot));
 const icV=cid<HOIST_LIMIT?("_c"+cid):"_ic";
 if(trackEx)_bp("epc = "+pc+";");
 const fastGet=function(objVar,tmpVar){
@@ -4451,25 +4617,7 @@ const pd=parseMethodDescriptor(ref.descriptor);
 const n=pd.params.length;
 const ia=popInvokeArgs(pd.params,true);
 const canonOwner=rt.resolveClassName(ref.owner);
-const icObj={
-t:1,
-o:ref.owner,
-n:ref.name,
-d:ref.descriptor,
-k:ref.name+ref.descriptor,
-ck:null,
-cls:"",
-isStr:false,
-fn:null,
-c1:"",f1:null,
-c2:"",f2:null,
-c3:"",f3:null,
-lSite:null,
-mm:null,
-caller:cls.name,
-nArgs:n,
-isIface:op===0xB9,
-_inList:false};
+const icObj=makeVirtualIc(ref.owner,ref.name,ref.descriptor,cls.name,n,op===0xB9);
 const cid=addConst(icObj);
 const icV=cid<HOIST_LIMIT?("_c"+cid):"_ic";
 if(trackEx)_bp("epc = "+pc+";");
@@ -4703,20 +4851,9 @@ if(bOwner===_JLI+"LambdaMetafactory"&&(bName==="metafactory"||bName==="altMetafa
 if(pd.params.length===0){
 _bp(emitStoreRetExpr(pd.ret,"("+sSlot+".cachedTarget || rt._invokeDynamic("+sSlot+", H.EMPTY_ARGS))"));
 break;}
-if(pd.params.length===1){
-const callExpr="H.icLambda1(rt, "+sSlot+", "+ia.args[0]+")";
-_bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
-break;}
-if(pd.params.length===2){
-const callExpr="H.icLambda2(rt, "+sSlot+", "+ia.args[0]+", "+ia.args[1]+")";
-_bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
-break;}
-if(pd.params.length===3){
-const callExpr="H.icLambda3(rt, "+sSlot+", "+ia.args[0]+", "+ia.args[1]+", "+ia.args[2]+")";
-_bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
-break;}
-if(pd.params.length===4){
-const callExpr="H.icLambda4(rt, "+sSlot+", "+ia.args[0]+", "+ia.args[1]+", "+ia.args[2]+", "+ia.args[3]+")";
+if(pd.params.length<=18){
+siteObj.bindLambda=lambdaBinder(pd.params.length);
+const callExpr=sSlot+".bindLambda(rt,"+ia.args.join(",")+")";
 _bp(ia.setup?("{ "+ia.setup+" "+emitStoreRetExpr(pd.ret,callExpr)+" }"):emitStoreRetExpr(pd.ret,callExpr));
 break;}}
 const arrExpr=pd.params.length===0?"H.EMPTY_ARGS":("["+ia.args.join(",")+"]");
@@ -5019,10 +5156,10 @@ i=backEnd;
 loopFolded=true;}}}}
 if(loopFolded)continue;}
 if(isBranchedScalar&&((op>=0x99&&op<=0xA6)||op===0xC6||op===0xC7)&&insn.target>pc){
-const ti=pcToIdx.get(insn.target);
+const ti=pcToIdx[insn.target];
 if(ti!==undefined&&ti>i+1&&ti-i<=28){
 let folded=false;
-if(ti>=i+3&&ti<=i+4&&predCount[ti]===2&&!exBoundaryPcs.has(insns[ti].pc)){
+if(ti>=i+3&&ti<=i+4&&predCount[ti]===2&&!atBoundary(insns[ti].pc)){
 const b2=ti-1;
 const insn2=insns[b2];
 const op2=insn2.op;
@@ -5030,26 +5167,26 @@ const pops2=(op2>=0x9F&&op2<=0xA6)?2:(((op2>=0x99&&op2<=0x9E)||op2===0xC6||op2==
 if(pops2>0&&(b2-(i+1))===pops2&&
 insn2.target>insn.target&&
 !leaders.has(insn2.pc)&&
-!exBoundaryPcs.has(insn2.pc)&&
+!atBoundary(insn2.pc)&&
 (hasExTable&&inTryRange(insn2.pc))===curInTry){
 let pushesOk=true;
 for(let k=i+1;k<b2;k++){
 const ki=insns[k];
-if(depthByInsn[k]<0||leaders.has(ki.pc)||exBoundaryPcs.has(ki.pc)||
+if(depthByInsn[k]<0||leaders.has(ki.pc)||atBoundary(ki.pc)||
 (hasExTable&&inTryRange(ki.pc))!==curInTry||!isPureAtomicPushOp(ki.op)){
 pushesOk=false;
 break;}}
 if(pushesOk){
-const elseIdx=pcToIdx.get(insn2.target);
+const elseIdx=pcToIdx[insn2.target];
 if(elseIdx!==undefined&&elseIdx>ti+1&&elseIdx-ti<=28&&
-predCount[elseIdx]===1&&!exBoundaryPcs.has(insns[elseIdx].pc)){
+predCount[elseIdx]===1&&!atBoundary(insns[elseIdx].pc)){
 const lastThen=insns[elseIdx-1];
 if((lastThen.op===0xA7||lastThen.op===0xC8)&&
 lastThen.target>insn2.target&&
 !leaders.has(lastThen.pc)&&
-!exBoundaryPcs.has(lastThen.pc)&&
+!atBoundary(lastThen.pc)&&
 (hasExTable&&inTryRange(lastThen.pc))===curInTry){
-const ei=pcToIdx.get(lastThen.target);
+const ei=pcToIdx[lastThen.target];
 if(ei!==undefined&&ei>elseIdx&&ei-elseIdx<=28&&
 canInlineLinearRange(ti,elseIdx-2,curInTry,true)&&
 canInlineLinearRange(elseIdx,ei-1,curInTry,true)){
@@ -5066,7 +5203,7 @@ curSp=savedSp;
 for(let k=elseIdx;k<=ei-1;k++)emitOneInsn(k,curInTry);
 flushAllStack();
 _bp("}");
-if(predCount[ei]===2&&!exBoundaryPcs.has(lastThen.target)){
+if(predCount[ei]===2&&!atBoundary(lastThen.target)){
 suppressedLeaders.add(lastThen.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5077,12 +5214,12 @@ const lastThen=insns[ti-1];
 if((lastThen.op===0xA7||lastThen.op===0xC8)&&
 lastThen.target>insn.target&&
 !leaders.has(lastThen.pc)&&
-!exBoundaryPcs.has(lastThen.pc)&&
+!atBoundary(lastThen.pc)&&
 (hasExTable&&inTryRange(lastThen.pc))===curInTry){
-const ei=pcToIdx.get(lastThen.target);
+const ei=pcToIdx[lastThen.target];
 if(ei!==undefined&&ei>ti&&ei-ti<=28&&
 predCount[ti]===1&&
-!exBoundaryPcs.has(insns[ti].pc)&&
+!atBoundary(insns[ti].pc)&&
 canInlineLinearRange(i+1,ti-2,curInTry,false)&&
 canInlineLinearRange(ti,ei-1,curInTry,true)){
 const negCond=popBranchCond(op,true);
@@ -5096,7 +5233,7 @@ curSp=savedSp;
 for(let k=ti;k<=ei-1;k++)emitOneInsn(k,curInTry);
 flushAllStack();
 _bp("}");
-if(predCount[ei]===2&&!exBoundaryPcs.has(lastThen.target)){
+if(predCount[ei]===2&&!atBoundary(lastThen.target)){
 suppressedLeaders.add(lastThen.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5109,7 +5246,7 @@ _bp("if ("+negCond+") {");
 for(let k=i+1;k<=ti-1;k++)emitOneInsn(k,curInTry);
 flushAllStack();
 _bp("}");
-if(predCount[ti]===2&&!exBoundaryPcs.has(insn.target)){
+if(predCount[ti]===2&&!atBoundary(insn.target)){
 suppressedLeaders.add(insn.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5121,7 +5258,7 @@ const isRetThrow=(lastIn.op>=0xAC&&lastIn.op<=0xB1)||lastIn.op===0xBF;
 const isOtherGoto=(lastIn.op===0xA7||lastIn.op===0xC8)&&lastIn.target!==insn.target;
 if((isRetThrow||isOtherGoto)&&
 !leaders.has(lastIn.pc)&&
-!exBoundaryPcs.has(lastIn.pc)&&
+!atBoundary(lastIn.pc)&&
 (hasExTable&&inTryRange(lastIn.pc))===curInTry&&
 (ti-1===i+1||canInlineLinearRange(i+1,ti-2,curInTry,false))){
 const negCond=popBranchCond(op,true);
@@ -5132,7 +5269,7 @@ for(let k=i+1;k<=ti-1;k++)emitOneInsn(k,curInTry);
 clearVirtualStack();
 _bp("}");
 curSp=savedSp;
-if(predCount[ti]===1&&!exBoundaryPcs.has(insn.target)){
+if(predCount[ti]===1&&!atBoundary(insn.target)){
 suppressedLeaders.add(insn.target);}
 if(isForwardDag)dagLastWasTerm=false;
 prevEndedWithTerm=false;
@@ -5160,108 +5297,40 @@ if(hoistCount>0){
 const cDecls=new Array(hoistCount);
 for(let ci=0;ci<hoistCount;ci++)cDecls[ci]="_c"+ci+"=C["+ci+"]";
 hoistHeader="const "+cDecls.join(",")+";\n";}
-if(scalarStackMode&&!isBranchedScalar){
-emitLocalDecls(out);
-if(peakSp>0){
-const sDecls=new Array(peakSp);
-for(let s=0;s<peakSp;s++)sDecls[s]="s"+s;
-out.push("let "+sDecls.join(",")+",t0,t1,t2;");
-}else{
-out.push("let t0,t1,t2;");}
-emitParamBindings(out);
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-if(!endedWithTerm)out.push("return undefined;");
-}else if(isForwardDag){
-emitLocalDecls(out);
-let sDeclStr="";
-if(peakSp>0){
-const sDecls=new Array(peakSp);
-for(let s=0;s<peakSp;s++)sDecls[s]="s"+s;
-sDeclStr=sDecls.join(",")+",";}
-out.push("let "+sDeclStr+((dagHasMultiBlocks||dagUsedBreak)?"pc = 0, ":"")+"t0, t1, t2;");
-emitParamBindings(out);
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-if(!dagLastWasTerm)out.push("return undefined;");
-}else if(isBranchedScalar){
-if(hasExTable)out.push("const _sd = H.sd;");
-emitLocalDecls(out);
-const hasBackwardHandler=hasExTable&&exTable.some(function(he){return he.handlerPc<he.endPc;});
-const needSteps=hasBackwardEdge||hasBackwardHandler;
-const sCount=hasExTable?Math.max(peakSp,1):peakSp;
-let sDeclStr="";
-if(sCount>0){
-const sDecls=new Array(sCount);
-for(let s=0;s<sCount;s++)sDecls[s]="s"+s;
-sDeclStr=sDecls.join(",")+",";}
-out.push("let "+sDeclStr+"pc = 0"+(needSteps?", steps = 0":"")+", t0, t1, t2;");
-if(needSteps)out.push("let _stepLim = H.stepFirst(rt), _stepT0 = 0;");
-if(hasExTable){
-out.push("let epc = -1;");
-out.push("const EX = "+cSlot(exTableId)+";");}
-emitParamBindings(out);
-if(hasExTable){
-out.push("_exLoop: while (true) {");
-out.push("try {");
-out.push("while (true) {");
-out.push("switch (pc) {");
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push("default: return undefined;");
-out.push("}");
-out.push("return undefined;");
-out.push("}");
-out.push("} catch (_ex) {");
-out.push("if (_ex && _ex.__jvmStepLimit) { H.sd = _sd; throw _ex; }");
-out.push("const _jex = rt.wrapException(_ex);");
-out.push("let _handled = false;");
-out.push("for (let _ei = 0; _ei < EX.length; _ei++) {");
-out.push("const _he = EX[_ei];");
-out.push("if (epc >= _he.startPc && epc < _he.endPc && (_he.catchType === null || rt.isInstanceOf(_jex, _he.catchType))) {");
-if(hasBackwardHandler){
-out.push("if (_he.handlerPc <= epc && ++steps > _stepLim) "+stepTripSrc("_sd"));}
-out.push("s0 = _jex; epc = -1; pc = _he.handlerPc; _handled = true; break;");
-out.push("}");
-out.push("}");
-out.push("if (_handled) { H.sd = _sd; continue _exLoop; }");
-out.push("H.sd = _sd; throw _ex;");
-out.push("}");
-out.push("}");
-}else{
-out.push("while (true) {");
-out.push("switch (pc) {");
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push("default: return undefined;");
-out.push("}");
-out.push("return undefined;");
-out.push("}");}
-}else{
+// Both stack representations share the dispatch loop and exception
+// lookup. Only the stack layout and release protocol differ.
+if(usePooledStack||hasExTable)out.push("const _sd = H.sd;");
 if(usePooledStack){
-out.push("const _sd = H.sd;");
 out.push("const S = _sd < "+STACK_POOL_DEPTH+" ? H.SP[_sd] : new Array("+maxStack+");");
 out.push("if (_sd < "+STACK_POOL_DEPTH+") H.sd = _sd + 1;");
-}else{
-if(hasExTable)out.push("const _sd = H.sd;");
-out.push("const S = new Array("+maxStack+");");}
+}else if(!scalarStackMode)out.push("const S = new Array("+maxStack+");");
 emitLocalDecls(out);
-const hasBackwardHandler=hasExTable&&exTable.some(function(he){return he.handlerPc<he.endPc;});
-const needSteps=hasBackwardEdge||hasBackwardHandler;
-out.push("let sp = 0, pc = 0"+(needSteps?", steps = 0":"")+", t0, t1, t2, t3;");
-if(needSteps)out.push("let _stepLim = H.stepFirst(rt), _stepT0 = 0;");
+let decl="let ";
+if(scalarStackMode){
+const n=hasExTable?Math.max(peakSp,1):peakSp;
+for(let i=0;i<n;i++)decl+="s"+i+",";
+}else decl+="sp = 0, ";
+const dispatch=!scalarStackMode||isBranchedScalar&&!isForwardDag;
+const hasBackwardHandler=hasExTable&&exTable.some(he=>he.handlerPc<he.endPc);
+const needSteps=dispatch&&(hasBackwardEdge||hasBackwardHandler);
+if(dispatch||isForwardDag&&(dagHasMultiBlocks||dagUsedBreak))decl+="pc = 0, ";
+if(needSteps)decl+="steps = 0, ";
+out.push(decl+(!scalarStackMode?"t0, t1, t2, t3;":isBranchedScalar?"t0, t1, t2;":"t0,t1,t2;"));
+if(needSteps)out.push(stepStartSrc());
 if(hasExTable){
 out.push("let epc = -1;");
 out.push("const EX = "+cSlot(exTableId)+";");}
 emitParamBindings(out);
 if(hasInlineWeaves){
 out.push("const _mCtx = { rt, self: "+(isStatic?"null":"L[0]")+", locals: L, meta: "+cSlot(mCtxMetaCid)+", shares: null, cancelled: false, returnValue: undefined };");}
-if(hasExTable){
-out.push("_exLoop: while (true) {");
-out.push("try {");
-out.push("while (true) {");
-out.push("switch (pc) {");
+if(hasExTable)out.push("_exLoop: while (true) {","try {");
+if(dispatch)out.push("while (true) {","switch (pc) {");
 for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push(usePooledStack?("default: H.clearPool(_sd, "+maxStack+"); return undefined;"):"default: return undefined;");
-out.push("}");
-out.push(usePooledStack?("H.clearPool(_sd, "+maxStack+"); return undefined;"):"return undefined;");
-out.push("}");
+if(dispatch){
+const finish=usePooledStack?"H.clearPool(_sd, "+maxStack+"); return undefined;":"return undefined;";
+out.push("default: "+finish,"}",finish,"}");
+}else if(!(isForwardDag?dagLastWasTerm:endedWithTerm))out.push("return undefined;");
+if(hasExTable){
 out.push("} catch (_ex) {");
 out.push("if (_ex && _ex.__jvmStepLimit) { H.sd = _sd; throw _ex; }");
 out.push("const _jex = rt.wrapException(_ex);");
@@ -5271,25 +5340,15 @@ out.push("const _he = EX[_ei];");
 out.push("if (epc >= _he.startPc && epc < _he.endPc && (_he.catchType === null || rt.isInstanceOf(_jex, _he.catchType))) {");
 if(hasBackwardHandler){
 out.push("if (_he.handlerPc <= epc && ++steps > _stepLim) "+stepTripSrc("_sd"));}
-out.push("sp = 0; S[sp++] = _jex; epc = -1; pc = _he.handlerPc; _handled = true; break;");
-out.push("}");
-out.push("}");
+out.push((scalarStackMode?"s0":"sp = 0; S[sp++]")+" = _jex; epc = -1; pc = _he.handlerPc; _handled = true; break;");
+out.push("}","}");
 if(usePooledStack){
 out.push("if (_handled) { if (_sd < "+STACK_POOL_DEPTH+") H.sd = _sd + 1; continue _exLoop; }");
 out.push("H.clearPool(_sd, "+maxStack+"); throw _ex;");
 }else{
 out.push("if (_handled) { H.sd = _sd; continue _exLoop; }");
 out.push("H.sd = _sd; throw _ex;");}
-out.push("}");
-out.push("}");
-}else{
-out.push("while (true) {");
-out.push("switch (pc) {");
-for(let k=0;k<bodyLines.length;k++)out.push(bodyLines[k]);
-out.push(usePooledStack?("default: H.clearPool(_sd, "+maxStack+"); return undefined;"):"default: return undefined;");
-out.push("}");
-out.push(usePooledStack?("H.clearPool(_sd, "+maxStack+"); return undefined;"):"return undefined;");
-out.push("}");}}
+out.push("}","}");}
 return{C,hoistHeader,body:out.join("\n")};}
 let compiled=null;
 if(isStraightLine&&maxStack<=SCALAR_STACK_LIMIT){
@@ -5310,32 +5369,11 @@ methodName:method.name,
 sourceFile:(cls.parsed&&cls.parsed.sourceFile)||null});
 if(typeof rt._trackCompiledFnTag==="function"){
 rt._trackCompiledFnTag(fnTag,cls._ownerModId||null);}
-let boundFn;
-if(useDirectArgs){
-const directParams=DIRECT_PARAM_LISTS[totalArgs];
-const directFactory=new Function("H","C","Math","BigInt","undefined",hoistHeader+"return function "+fnTag+"("+directParams+") {\n"+body+"\n};");
-const directFn=directFactory(_CH,C,Math,BigInt,void 0);
-boundFn=makeCompiledDirectWrapper(rt,directFn,totalArgs);
-if(!isStatic){
-const rawBound=boundFn;
-const fq=cls.name+"."+method.name+method.descriptor;
-boundFn=function checkedInstanceWrapper(runtimeArg,callArgs){
-if(!callArgs||callArgs[0]==null)throw (runtimeArg||rt).makeException(_NPE,"Cannot invoke "+fq+" on null");
-return rawBound(runtimeArg,callArgs);};
-boundFn.__direct=directFn;
-boundFn.__directArity=totalArgs;}
-}else{
-const arrayFactory=new Function("H","C","Math","BigInt","undefined",hoistHeader+"return function "+fnTag+"(rt, args) {\n"+body+"\n};");
-const arrayFn=arrayFactory(_CH,C,Math,BigInt,void 0);
-boundFn=makeCompiledArrayWrapper(rt,arrayFn);
-if(!isStatic){
-const rawBound=boundFn;
-const fq=cls.name+"."+method.name+method.descriptor;
-boundFn=function checkedInstanceArrayWrapper(runtimeArg,callArgs){
-if(!callArgs||callArgs[0]==null)throw (runtimeArg||rt).makeException(_NPE,"Cannot invoke "+fq+" on null");
-return rawBound(runtimeArg,callArgs);};
-boundFn.__direct=null;
-boundFn.__arrayDirect=arrayFn;}}
+const params=useDirectArgs?DIRECT_PARAM_LISTS[totalArgs]:"rt, args";
+const factory=new Function("H","C","Math","BigInt","undefined",hoistHeader+"return function "+fnTag+"("+params+") {\n"+body+"\n};");
+const fn=factory(_CH,C,Math,BigInt,void 0);
+const owner=isStatic?null:cls.name;
+let boundFn=useDirectArgs?makeCompiledDirectWrapper(rt,fn,totalArgs,owner,method):makeCompiledArrayWrapper(rt,fn,owner,method);
 if(weavePlan&&weavePlan.wholeMethodWeaves.length>0){
 let wrapped=boundFn;
 for(let wi=0;wi<weavePlan.wholeMethodWeaves.length;wi++){
@@ -5362,6 +5400,9 @@ const compiledFnMeta=new Map();
 // "bg__fiber" marks where a background thread's interpreter (stepBgFiber) sits on the JS stack: compiled
 // frames above it belong to that thread's current call, frames below it to whoever stepped the thread.
 const BG_FIBER_TAG="bg__fiber";
+// The stack parser uses this boundary in both V8 call sites and Error.stack.
+// Minifiers can rename the interpreter function in release builds.
+Object.defineProperty(stepBgFiber,"name",{value:"stepBgFiber",configurable:true});
 function jvmTagPrepare(_err,sites){
 const out=[];
 for(let i=0;i<sites.length;i++){
@@ -5374,20 +5415,20 @@ return out;}
 // The auth vault locks Error.prepareStackTrace (call sites expose receivers), so in the page the
 // fast path turns itself off after the first refused write and the stack text is parsed instead.
 let jvmTagPrepWritable=true;
-function collectJvmFrameTags(maxJava,jsLimit){/*live-stack-v3*/
+function collectJvmFrameTags(maxJava,jsLimit,snapshot){/*live-stack-v3*/
 const EC=Error;
 const wantLimit=jsLimit>0?jsLimit:(maxJava>0?Math.max(32,maxJava*16):256);
 const prevLimit=EC.stackTraceLimit;
 const hasLimit=typeof prevLimit==="number";
 let raisedLimit=false,usedPrep=false,prevPrep;
 if(hasLimit){
-if(prevLimit<wantLimit){try{EC.stackTraceLimit=wantLimit;raisedLimit=true;}catch(_e){}}
+if(!snapshot&&prevLimit<wantLimit){try{EC.stackTraceLimit=wantLimit;raisedLimit=true;}catch(_e){}}
 if(jvmTagPrepWritable){
 prevPrep=EC.prepareStackTrace;
 try{EC.prepareStackTrace=jvmTagPrepare;usedPrep=EC.prepareStackTrace===jvmTagPrepare;}catch(_e){}
 if(!usedPrep)jvmTagPrepWritable=false;}}
 let raw=null;
-try{raw=(new EC()).stack;}catch(_e){raw=null;}
+try{raw=(snapshot||new EC()).stack;}catch(_e){raw=null;}
 if(raisedLimit){try{EC.stackTraceLimit=prevLimit;}catch(_e){}}
 if(usedPrep){try{EC.prepareStackTrace=prevPrep;}catch(_e){}}
 if(_IA(raw))return raw;
@@ -5838,7 +5879,14 @@ for(let i=0;i<params.length;i++){
 const pd=params[i];
 if(pd==="J"||pd==="D")stack.push(0,args[i]);
 else stack.push(args[i]);}}
+function removeConditionWait(w){
+if(!w.signaled){
+const i=w.queue.indexOf(w);
+if(i>=0)w.queue.splice(i,1);}}
 function bgFinishFiber(rt,fiber){
+if(fiber._conditionWait){
+removeConditionWait(fiber._conditionWait);
+fiber._conditionWait=null;}
 fiber.done=true;
 fiber.state="TERMINATED";
 fiber.frames.length=0;
@@ -6320,14 +6368,63 @@ err=(e&&typeof e==="object"&&e.__cls)?e:rt.makeException(_JL+"RuntimeException",
 }finally{
 rt._execDepth=d;}}
 return{__cls:clsName,_val:val!==undefined?val:null,_err:err,_done:true};}
+// Use the symbolic owner even when the receiver is a subclass. A private
+// declaration is selected directly, including a call from a nestmate.
+// Keep the caller for the access check on both cache hits and misses.
+function lookupVirtualTarget(rt,cls,owner,name,desc,rName,iface,caller,key){
+const k=rName===name?key:null;
+return rt._lookupMethodHierarchy(cls,rName,desc,true,k,owner,false,iface,caller)
+||(rName!==name&&rt._lookupMethodHierarchy(cls,name,desc,true,key,owner,false,iface,caller))
+||(iface?rt._lookupMethodHierarchy(rt._resolveClassNoInit(owner),rName,desc,true,k,owner,false,true,caller):null);}
+// Generate once per calling convention and arity, never from class or method
+// names. The compiled invokers accept at most 18 positional arguments,
+// including the receiver. Keep larger signatures on the array-based path.
+const lambdaBinders=[],lambdaFactories=new Map();
+function lambdaBinder(n){
+let f=lambdaBinders[n];
+if(!f){
+const params=[];
+for(let i=0;i<n;i++)params.push("c"+i);
+const args=params.join(",");
+f=new Function("rt",args,"const p=this._lambdaPlan;return p&&p.epoch===rt._cacheEpoch&&p.make?"+
+"p.make("+args+"):rt._invokeDynamic(this,["+args+"]);");
+lambdaBinders[n]=f;}
+return f;}
+function lambdaFactory(captures,arity,kind){
+const k=kind===9?5:kind,key=(k*19+captures)*19+arity;
+let factory=lambdaFactories.get(key);
+if(!factory){
+const args=[];
+for(let i=0;i<captures+arity;i++)args.push("a"+i);
+const cap=args.slice(0,captures).join(","),sam=args.slice(captures).join(","),all=args.join(",");
+const get=k===5?"lookup(a0)":k===7?"a0==null?null:lookup()":"lookup()";
+factory=new Function("rt","lookup","fallback","make","pool","return function("+cap+"){return make(function lambdaBound("+sam+"){"+
+"const inv="+get+";if(!inv)return fallback(["+all+"]);const s=pool.sd;"+
+"try{return inv(rt"+(all?","+all:"")+");}finally{pool.sd=s;}});};");
+lambdaFactories.set(key,factory);}
+return factory;}
+// Resolve static and special handles alike on the direct and fiber paths.
+// Invalid links go through the ordinary invocation for the exact Java error.
+function lookupDirectHandle(rt,cls,mh){
+const special=mh.referenceKind===7,desc=mh.descriptor;
+if(!special&&isForeignLoaderStub(rt,cls))return null;
+const name=rt.resolveMemberAliasInHierarchy(mh.owner,mh.name,desc);
+const found=rt._lookupMethodHierarchy(cls,name,desc,special,null,null,special)
+||(name!==mh.name?rt._lookupMethodHierarchy(cls,mh.name,desc,special,null,null,special):null);
+if(!found||found.isAbstract)return null;
+if(found.owner&&!found.owner.isNative&&found.accessFlags!==undefined&&!!(found.accessFlags&ACC_STATIC)===special)return null;
+return found;}
+function lookupVirtualHandle(rt,cls,mh,caller){
+const rName=rt.resolveMemberAliasInHierarchy(mh.owner||cls.name,mh.name,mh.descriptor);
+return lookupVirtualTarget(rt,cls,mh.owner,mh.name,mh.descriptor,rName,mh.referenceKind===9,caller,null);}
 /** The frame for a lambda's body, or null when the body is no bytecode. */
-function bgLambdaFrame(rt,lt,args){
+function bgLambdaFrame(rt,lt,args,site){
 const mh=lt.mh,kind=mh.referenceKind,all=lt.captured.length===0?args:args.length===0?lt.captured:lt.captured.concat(args);
 let found;
-if(kind===6)found=rt._lookupMethodHierarchy(rt.loadClass(mh.owner),mh.name,mh.descriptor,false);
+if(kind===6)found=lookupDirectHandle(rt,rt.loadClass(mh.owner),mh);
 else if(all.length===0||all[0]==null)return null;
-else if(kind===7)found=rt._getCompiledOrNativeMethod(rt.loadClass(mh.owner),mh.name,mh.descriptor,null,null);
-else found=rt._lookupMethodHierarchy(rt._resolveClassNoInit(rt._getClassName(all[0])),mh.name,mh.descriptor,true);
+else if(kind===7)found=lookupDirectHandle(rt,rt._resolveClassNoInit(mh.owner),mh);
+else found=lookupVirtualHandle(rt,rt._resolveClassNoInit(rt._getClassName(all[0])),mh,site&&site.cls.name);
 const fn=found&&found.fn,md=fn&&fn.__isCompiled?fn.__methodDef:null;
 return md&&md.code&&!(md._weaves&&md._weaves.length)?makeBgFrame(fn.__clsObj,md,all):null;}
 /** Marks natives that hand the thread over when they are called in a background thread. */
@@ -6637,7 +6734,7 @@ throw e;}
 }else if(recv.__samMethodMap){
 const lt=recv.__lambdaTarget;
 if(lt&&lt.direct&&recv.__samName===ref.name&&fiber.frames.length<96){
-const lf=bgLambdaFrame(rt,lt,args);
+const lf=bgLambdaFrame(rt,lt,args,recv.__lambdaSite);
 if(lf!==null){
 frame.idx++;
 fiber.frames.push(lf);
@@ -6657,11 +6754,11 @@ throw e;}finally{rt._bgNativeDepth=0;}}
 if(!handledDirect){
 const rClsName=rt._getClassName(recv);
 const rCls=rt._resolveClassNoInit(rClsName);
-const rName=ref.owner?rt.resolveMemberAlias(ref.owner,ref.name):rt.resolveMemberAlias(rClsName,ref.name);
+const rName=rt.resolveMemberAliasInHierarchy(ref.owner||rClsName,ref.name,ref.descriptor);
 if(rCls.name===_JLI+"MethodHandle"&&(rName==="invoke"||rName==="invokeExact")){
 frame.idx++;
 try{
-directResult=rt._invokeMethodHandleObj(recv,args,pd.ret);
+directResult=rt._invokeMethodHandleObj(recv,args,pd.ret,ref.descriptor,rName==="invokeExact");
 handledDirect=true;
 }catch(e){
 if(e===BG_YIELD_SIGNAL){
@@ -6670,11 +6767,8 @@ return ops;}
 frame.idx=preIdx;
 throw e;}
 }else{
-found=rt._lookupMethodHierarchy(rCls,rName,ref.descriptor,true)
-||(rName!==ref.name?rt._lookupMethodHierarchy(rCls,ref.name,ref.descriptor,true):null);
-if(!found&&op===0xB9){
-found=rt._lookupMethodHierarchy(rt._resolveClassNoInit(ref.owner),rName,ref.descriptor,true);}
-if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(rCls.isStub||rCls.isNative||rt._hasStubAncestor(rCls))){
+found=lookupVirtualTarget(rt,rCls,ref.owner,ref.name,ref.descriptor,rName,op===0xB9,frame.cls.name,null);
+if(found&&found.fn&&found.fn.__abstractMethodTrap&&(rCls.isStub||rCls.isNative||rt._hasStubAncestor(rCls))){
 found=null;}
 if(!found){
 if(typeof recv==="object"&&typeof recv[rName]==="function"){
@@ -7050,15 +7144,11 @@ let found=null;
 if(cls.name===_JLI+"MethodHandle"&&(rName==="invoke"||rName==="invokeExact")){
 const callRetDesc=ic.d?parseMethodDescriptor(ic.d).ret:null;
 const polyFn=function(){
-return rt._invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),callRetDesc);};
+return rt._invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),callRetDesc,ic.d,rName==="invokeExact");};
 found={owner:cls,fn:polyFn,isCompiled:false};
 }else{
-const declOwn=ic.isIface?null:(ic.o||null);
-found=rt._lookupMethodHierarchy(cls,rName,ic.d,true,rName===ic.n?ic.k:null,declOwn,false,ic.isIface,ic.caller||null)
-||(rName!==ic.n?rt._lookupMethodHierarchy(cls,ic.n,ic.d,true,ic.k,declOwn,false,ic.isIface,ic.caller||null):null);
-if(!found&&ic.isIface){
-found=rt._lookupMethodHierarchy(rt._resolveClassNoInit(ic.o),rName,ic.d,true,rName===ic.n?ic.k:null,null,false,true,ic.caller||null);}}
-if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(cls.isStub||cls.isNative||rt._hasStubAncestor(cls))){
+found=lookupVirtualTarget(rt,cls,ic.o,ic.n,ic.d,rName,ic.isIface,ic.caller,ic.k);}
+if(found&&found.fn&&found.fn.__abstractMethodTrap&&(cls.isStub||cls.isNative||rt._hasStubAncestor(cls))){
 found=null;}
 if(!found&&!cls.isStub&&!(typeof obj==="object"&&typeof obj[rName]==="function")){
 found=rt._shadowInstanceMethod(cls,rName,ic.d)||(rName!==ic.n?rt._shadowInstanceMethod(cls,ic.n,ic.d):null);}
@@ -7224,7 +7314,10 @@ const e=new Error("JVM step limit exceeded");
 e.__jvmStepLimit=true;
 return e;},
 nowMs(){return(typeof performance!=="undefined"&&typeof performance.now==="function")?performance.now():Date.now();},
-stepFirst(rt){const hard=rt.stepLimit||DEFAULT_STEP_LIMIT;return hard<STEP_FIRST_CHUNK?hard:STEP_FIRST_CHUNK;},
+stepFirst(rt,meta){
+const hard=rt.stepLimit||DEFAULT_STEP_LIMIT;
+const first=meta&&meta.poison?LOOP_POISON_CHUNK:STEP_FIRST_CHUNK;
+return hard<first?hard:first;},
 stepTrip(rt,steps,t0,meta,sd){
 const hard=rt.stepLimit||DEFAULT_STEP_LIMIT;
 if(steps>hard){if(sd!==undefined)_CH.sd=sd;throw _CH.stepLimitError();}
@@ -7234,6 +7327,10 @@ const budget=poisoned?LOOP_POISON_MS:((rt.loopBudgetMs>0)?rt.loopBudgetMs:LOOP_B
 if(el>budget||(poisoned&&steps>LOOP_POISON_STEPS)){
 if(sd!==undefined)_CH.sd=sd;
 throw _CH.loopBudgetError(rt,meta,el,steps);}
+// A previous overrun is enough information. Repeating the initial 4096-edge
+// rate sample can stall for seconds in expensive callbacks, and an adaptive
+// sample of a fast loop can jump over its reduced step cap.
+if(poisoned)return Math.min(steps+LOOP_POISON_CHUNK,LOOP_POISON_STEPS,hard);
 let chunk=4096;
 if(el>0.5){
 const ran=steps>STEP_FIRST_CHUNK?(steps-STEP_FIRST_CHUNK):1;
@@ -7701,26 +7798,6 @@ if(cls.initState===2&&!alloc._lazy){
 ic.alloc=alloc;
 trackIC(rt,ic);}
 return alloc();},
-icLambda1(rt,site,c0){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap1){
-return plan.makeCap1(c0);}
-return rt._invokeDynamic(site,[c0]);},
-icLambda2(rt,site,c0,c1){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap2){
-return plan.makeCap2(c0,c1);}
-return rt._invokeDynamic(site,[c0,c1]);},
-icLambda3(rt,site,c0,c1,c2){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap3){
-return plan.makeCap3(c0,c1,c2);}
-return rt._invokeDynamic(site,[c0,c1,c2]);},
-icLambda4(rt,site,c0,c1,c2,c3){
-const plan=site._lambdaPlan;
-if(plan&&plan.epoch===rt._cacheEpoch&&plan.makeCap4){
-return plan.makeCap4(c0,c1,c2,c3);}
-return rt._invokeDynamic(site,[c0,c1,c2,c3]);},
 icCheckCast(rt,ic,obj){
 if(typeof obj==="object"&&!obj.__interfaces){
 const oc=obj.__cls;
@@ -9151,20 +9228,19 @@ _reg(_JL+"StringBuffer",{
 interfaces:[_JL+"CharSequence",_JL+"Appendable",_JL+"Comparable",_SER],
 ctor:function(){this._buf="";},
 methods:sbufMethods});
-// Throwable stack traces. Construction records only which compiled frames were live; the
-// StackTraceElements are built on first getStackTrace, minus the throwable's own constructor and
-// fillInStackTrace frames, which HotSpot trims the same way.
-// The JS stack walk is the cost (roughly linear in frames), so throwables keep the innermost 48 JS
-// frames, about 12 to 24 Java frames: enough for caller lookups and crash traces. A mod that builds
-// exceptions in a hot loop gets empty traces past 250 a second instead of spending frame time.
-let thrBudgetStart=0,thrBudgetUsed=0;
+// Capture the current call sites at construction, but let V8 defer formatting
+// until Java actually inspects the exception. Codec alternatives often catch
+// thousands of parse failures without reading any of their stack traces.
+// Keep host Error objects private, out of the Java fields and serializer.
+const traces=new WeakMap();
 const thrFill=function(tw){
 if(tw._noStack===true)return;
 tw._stackTrace=null;
-const now=Date.now();
-if(now-thrBudgetStart>=1000){thrBudgetStart=now;thrBudgetUsed=0;}
-if(++thrBudgetUsed>250){tw._jvmTags=null;return;}
-tw._jvmTags=collectJvmFrameTags(0,48);
+const EC=Error,limit=EC.stackTraceLimit;
+let raised=false;
+if(typeof limit==="number"&&limit<48){try{EC.stackTraceLimit=48;raised=true;}catch(_e){}}
+try{traces.set(tw,new EC());}
+finally{if(raised){try{EC.stackTraceLimit=limit;}catch(_e){}}}
 tw._bgFrames=rt._bgActiveFiber?bgFiberJavaFrames(rt._bgActiveFiber):null;};
 // HotSpot's constructors call the virtual fillInStackTrace, so a subclass that overrides it to
 // skip the walk keeps that saving here.
@@ -9172,8 +9248,10 @@ const thrCtorFill=function(tw){_iv(tw,"fillInStackTrace","()Ljava/lang/Throwable
 const thrTrace=function(tw){
 if(tw._stackTrace)return tw._stackTrace;
 const out=[];
-const tags=tw._jvmTags;
-if(tags){
+const snapshot=traces.get(tw);
+if(snapshot){
+traces.delete(tw);
+const tags=collectJvmFrameTags(0,48,snapshot);
 const frames=jvmFramesFromTags(tags,0,tw._bgFrames||null);
 tw._bgFrames=null;
 let s=0;
@@ -9181,7 +9259,7 @@ while(s<frames.length&&(frames[s]._methodName==="<init>"||frames[s]._methodName=
 for(let i=s;i<frames.length;i++){
 const f=frames[i];
 out.push({__cls:_JL+"StackTraceElement",_className:f._className,_methodName:f._methodName,_fileName:f._file,_lineNumber:-1});}
-tw._jvmTags=null;}
+}
 tw._stackTrace=out;
 return out;};
 const thrFormat=function(tw){
@@ -9234,7 +9312,8 @@ if(arr[i]==null)throw _mEx(_NPE,"stackTrace["+i+"]");
 copy[i]=arr[i];}
 if(this._noStack===true)return;
 this._stackTrace=copy;
-this._jvmTags=null;},
+this._bgFrames=null;
+traces.delete(this);},
 "addSuppressed(Ljava/lang/Throwable;)V"(ex){
 if(ex===this)throw _mEx(_IAE,"Self-suppression not permitted");
 if(ex==null)throw _mEx(_NPE,"Cannot suppress a null exception.");
@@ -9314,7 +9393,9 @@ _reg(exHierarchy[i][0],{superName:exHierarchy[i][1],methods:exMethods});}
 // elsewhere keep their own constructors and methods. It runs once all facades are registered and
 // again after the bridge, whose bare "<init>" registration drops exact constructor variants.
 /*jdk-exceptions-v3*/
-const JDK_EXCEPTIONS="java/lang/Throwable<java/lang/Object|java/lang/Error<java/lang/Throwable|java/awt/AWTError<java/lang/Error|java/lang/Exception<java/lang/Throwable|java/awt/AWTException<java/lang/Exception|java/awt/FontFormatException<java/lang/Exception|java/lang/RuntimeException<java/lang/Exception|java/lang/UnsupportedOperationException<java/lang/RuntimeException|java/awt/HeadlessException<java/lang/UnsupportedOperationException|java/lang/IllegalStateException<java/lang/RuntimeException|java/awt/IllegalComponentStateException<java/lang/IllegalStateException|java/awt/color/CMMException<java/lang/RuntimeException|java/awt/color/ProfileDataException<java/lang/RuntimeException|java/awt/datatransfer/MimeTypeParseException<java/lang/Exception|java/awt/datatransfer/UnsupportedFlavorException<java/lang/Exception<(Ljava/awt/datatransfer/DataFlavor;)V|java/awt/dnd/InvalidDnDOperationException<java/lang/IllegalStateException|java/awt/geom/IllegalPathStateException<java/lang/RuntimeException|java/awt/geom/NoninvertibleTransformException<java/lang/Exception|java/awt/image/ImagingOpException<java/lang/RuntimeException|java/awt/image/RasterFormatException<java/lang/RuntimeException|java/awt/print/PrinterException<java/lang/Exception|java/awt/print/PrinterAbortException<java/awt/print/PrinterException|java/awt/print/PrinterIOException<java/awt/print/PrinterException<(Ljava/io/IOException;)V|java/beans/IntrospectionException<java/lang/Exception|java/beans/PropertyVetoException<java/lang/Exception<(Ljava/lang/String;Ljava/beans/PropertyChangeEvent;)V|java/io/IOException<java/lang/Exception|java/io/CharConversionException<java/io/IOException|java/io/EOFException<java/io/IOException|java/io/FileNotFoundException<java/io/IOException|java/io/IOError<java/lang/Error|java/io/InterruptedIOException<java/io/IOException|java/io/ObjectStreamException<java/io/IOException|java/io/InvalidClassException<java/io/ObjectStreamException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/io/InvalidObjectException<java/io/ObjectStreamException|java/io/NotActiveException<java/io/ObjectStreamException|java/io/NotSerializableException<java/io/ObjectStreamException|java/io/OptionalDataException<java/io/ObjectStreamException|java/io/StreamCorruptedException<java/io/ObjectStreamException|java/io/SyncFailedException<java/io/IOException|java/io/UTFDataFormatException<java/io/IOException|java/io/UncheckedIOException<java/lang/RuntimeException<(Ljava/io/IOException;)V,(Ljava/lang/String;Ljava/io/IOException;)V|java/io/UnsupportedEncodingException<java/io/IOException|java/io/WriteAbortedException<java/io/ObjectStreamException<(Ljava/lang/String;Ljava/lang/Exception;)V|java/lang/LinkageError<java/lang/Error|java/lang/IncompatibleClassChangeError<java/lang/LinkageError|java/lang/AbstractMethodError<java/lang/IncompatibleClassChangeError|java/lang/ArithmeticException<java/lang/RuntimeException|java/lang/IndexOutOfBoundsException<java/lang/RuntimeException<(I)V,(J)V|java/lang/ArrayIndexOutOfBoundsException<java/lang/IndexOutOfBoundsException<(I)V|java/lang/ArrayStoreException<java/lang/RuntimeException|java/lang/AssertionError<java/lang/Error<(C)V,(D)V,(F)V,(I)V,(J)V,(Ljava/lang/Object;)V,(Z)V|java/lang/BootstrapMethodError<java/lang/LinkageError|java/lang/ClassCastException<java/lang/RuntimeException|java/lang/ClassCircularityError<java/lang/LinkageError|java/lang/ClassFormatError<java/lang/LinkageError|java/lang/ReflectiveOperationException<java/lang/Exception|java/lang/ClassNotFoundException<java/lang/ReflectiveOperationException|java/lang/CloneNotSupportedException<java/lang/Exception|java/lang/EnumConstantNotPresentException<java/lang/RuntimeException<(Ljava/lang/Class;Ljava/lang/String;)V|java/lang/ExceptionInInitializerError<java/lang/LinkageError|java/lang/IllegalAccessError<java/lang/IncompatibleClassChangeError|java/lang/IllegalAccessException<java/lang/ReflectiveOperationException|java/lang/IllegalArgumentException<java/lang/RuntimeException|java/lang/IllegalCallerException<java/lang/RuntimeException|java/lang/IllegalMonitorStateException<java/lang/RuntimeException|java/lang/IllegalThreadStateException<java/lang/IllegalArgumentException|java/lang/InstantiationError<java/lang/IncompatibleClassChangeError|java/lang/InstantiationException<java/lang/ReflectiveOperationException|java/lang/VirtualMachineError<java/lang/Error|java/lang/InternalError<java/lang/VirtualMachineError|java/lang/InterruptedException<java/lang/Exception|java/lang/LayerInstantiationException<java/lang/RuntimeException|java/lang/MatchException<java/lang/RuntimeException|java/lang/NegativeArraySizeException<java/lang/RuntimeException|java/lang/NoClassDefFoundError<java/lang/LinkageError|java/lang/NoSuchFieldError<java/lang/IncompatibleClassChangeError|java/lang/NoSuchFieldException<java/lang/ReflectiveOperationException|java/lang/NoSuchMethodError<java/lang/IncompatibleClassChangeError|java/lang/NoSuchMethodException<java/lang/ReflectiveOperationException|java/lang/NullPointerException<java/lang/RuntimeException|java/lang/NumberFormatException<java/lang/IllegalArgumentException|java/lang/OutOfMemoryError<java/lang/VirtualMachineError|java/lang/SecurityException<java/lang/RuntimeException|java/lang/StackOverflowError<java/lang/VirtualMachineError|java/lang/StringIndexOutOfBoundsException<java/lang/IndexOutOfBoundsException<(I)V|java/lang/ThreadDeath<java/lang/Error|java/lang/TypeNotPresentException<java/lang/RuntimeException|java/lang/UnknownError<java/lang/VirtualMachineError|java/lang/UnsatisfiedLinkError<java/lang/LinkageError|java/lang/UnsupportedClassVersionError<java/lang/ClassFormatError|java/lang/VerifyError<java/lang/LinkageError|java/lang/WrongThreadException<java/lang/RuntimeException|java/lang/annotation/AnnotationFormatError<java/lang/Error|java/lang/annotation/AnnotationTypeMismatchException<java/lang/RuntimeException<(Ljava/lang/reflect/Method;Ljava/lang/String;)V|java/lang/annotation/IncompleteAnnotationException<java/lang/RuntimeException<(Ljava/lang/Class;Ljava/lang/String;)V|java/lang/classfile/constantpool/ConstantPoolException<java/lang/IllegalArgumentException|java/lang/instrument/IllegalClassFormatException<java/lang/Exception|java/lang/instrument/UnmodifiableClassException<java/lang/Exception|java/lang/instrument/UnmodifiableModuleException<java/lang/RuntimeException|java/lang/invoke/LambdaConversionException<java/lang/Exception|java/lang/invoke/StringConcatException<java/lang/Exception|java/lang/invoke/WrongMethodTypeException<java/lang/RuntimeException|java/lang/module/FindException<java/lang/RuntimeException|java/lang/module/InvalidModuleDescriptorException<java/lang/RuntimeException|java/lang/module/ResolutionException<java/lang/RuntimeException|java/lang/reflect/GenericSignatureFormatError<java/lang/ClassFormatError|java/lang/reflect/InaccessibleObjectException<java/lang/RuntimeException|java/lang/reflect/InvocationTargetException<java/lang/ReflectiveOperationException<(Ljava/lang/Throwable;Ljava/lang/String;)V|java/lang/reflect/MalformedParameterizedTypeException<java/lang/RuntimeException|java/lang/reflect/MalformedParametersException<java/lang/RuntimeException|java/lang/reflect/UndeclaredThrowableException<java/lang/RuntimeException<(Ljava/lang/Throwable;Ljava/lang/String;)V|java/net/SocketException<java/io/IOException|java/net/BindException<java/net/SocketException|java/net/ConnectException<java/net/SocketException|java/net/HttpRetryException<java/io/IOException<(Ljava/lang/String;I)V,(Ljava/lang/String;ILjava/lang/String;)V|java/net/MalformedURLException<java/io/IOException|java/net/NoRouteToHostException<java/net/SocketException|java/net/PortUnreachableException<java/net/SocketException|java/net/ProtocolException<java/io/IOException|java/net/SocketTimeoutException<java/io/InterruptedIOException|java/net/URISyntaxException<java/lang/Exception<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V|java/net/UnknownHostException<java/io/IOException|java/net/UnknownServiceException<java/io/IOException|java/net/http/HttpTimeoutException<java/io/IOException|java/net/http/HttpConnectTimeoutException<java/net/http/HttpTimeoutException|java/net/http/WebSocketHandshakeException<java/io/IOException<(Ljava/net/http/HttpResponse;)V|java/nio/BufferOverflowException<java/lang/RuntimeException|java/nio/BufferUnderflowException<java/lang/RuntimeException|java/nio/InvalidMarkException<java/lang/IllegalStateException|java/nio/ReadOnlyBufferException<java/lang/UnsupportedOperationException|java/nio/channels/AcceptPendingException<java/lang/IllegalStateException|java/nio/channels/AlreadyBoundException<java/lang/IllegalStateException|java/nio/channels/AlreadyConnectedException<java/lang/IllegalStateException|java/nio/channels/ClosedChannelException<java/io/IOException|java/nio/channels/AsynchronousCloseException<java/nio/channels/ClosedChannelException|java/nio/channels/CancelledKeyException<java/lang/IllegalStateException|java/nio/channels/ClosedByInterruptException<java/nio/channels/AsynchronousCloseException|java/nio/channels/ClosedSelectorException<java/lang/IllegalStateException|java/nio/channels/ConnectionPendingException<java/lang/IllegalStateException|java/nio/channels/FileLockInterruptionException<java/io/IOException|java/nio/channels/IllegalBlockingModeException<java/lang/IllegalStateException|java/nio/channels/IllegalChannelGroupException<java/lang/IllegalArgumentException|java/nio/channels/IllegalSelectorException<java/lang/IllegalArgumentException|java/nio/channels/InterruptedByTimeoutException<java/io/IOException|java/nio/channels/NoConnectionPendingException<java/lang/IllegalStateException|java/nio/channels/NonReadableChannelException<java/lang/IllegalStateException|java/nio/channels/NonWritableChannelException<java/lang/IllegalStateException|java/nio/channels/NotYetBoundException<java/lang/IllegalStateException|java/nio/channels/NotYetConnectedException<java/lang/IllegalStateException|java/nio/channels/OverlappingFileLockException<java/lang/IllegalStateException|java/nio/channels/ReadPendingException<java/lang/IllegalStateException|java/nio/channels/ShutdownChannelGroupException<java/lang/IllegalStateException|java/nio/channels/UnresolvedAddressException<java/lang/IllegalArgumentException|java/nio/channels/UnsupportedAddressTypeException<java/lang/IllegalArgumentException|java/nio/channels/WritePendingException<java/lang/IllegalStateException|java/nio/charset/CharacterCodingException<java/io/IOException|java/nio/charset/CoderMalfunctionError<java/lang/Error<(Ljava/lang/Exception;)V|java/nio/charset/IllegalCharsetNameException<java/lang/IllegalArgumentException|java/nio/charset/MalformedInputException<java/nio/charset/CharacterCodingException<(I)V|java/nio/charset/UnmappableCharacterException<java/nio/charset/CharacterCodingException<(I)V|java/nio/charset/UnsupportedCharsetException<java/lang/IllegalArgumentException|java/nio/file/FileSystemException<java/io/IOException<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|java/nio/file/AccessDeniedException<java/nio/file/FileSystemException<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|java/nio/file/AtomicMoveNotSupportedException<java/nio/file/FileSystemException<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|java/nio/file/ClosedDirectoryStreamException<java/lang/IllegalStateException|java/nio/file/ClosedFileSystemException<java/lang/IllegalStateException|java/nio/file/ClosedWatchServiceException<java/lang/IllegalStateException|java/util/ConcurrentModificationException<java/lang/RuntimeException|java/nio/file/DirectoryIteratorException<java/util/ConcurrentModificationException<(Ljava/io/IOException;)V|java/nio/file/DirectoryNotEmptyException<java/nio/file/FileSystemException|java/nio/file/FileAlreadyExistsException<java/nio/file/FileSystemException<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|java/nio/file/FileSystemAlreadyExistsException<java/lang/RuntimeException|java/nio/file/FileSystemLoopException<java/nio/file/FileSystemException|java/nio/file/FileSystemNotFoundException<java/lang/RuntimeException|java/nio/file/InvalidPathException<java/lang/IllegalArgumentException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V|java/nio/file/NoSuchFileException<java/nio/file/FileSystemException<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|java/nio/file/NotDirectoryException<java/nio/file/FileSystemException|java/nio/file/NotLinkException<java/nio/file/FileSystemException<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|java/nio/file/ProviderMismatchException<java/lang/IllegalArgumentException|java/nio/file/ProviderNotFoundException<java/lang/RuntimeException|java/nio/file/ReadOnlyFileSystemException<java/lang/UnsupportedOperationException|java/nio/file/attribute/UserPrincipalNotFoundException<java/io/IOException|java/security/AccessControlException<java/lang/SecurityException<(Ljava/lang/String;Ljava/security/Permission;)V|java/security/GeneralSecurityException<java/lang/Exception|java/security/DigestException<java/security/GeneralSecurityException|java/security/InvalidAlgorithmParameterException<java/security/GeneralSecurityException|java/security/KeyException<java/security/GeneralSecurityException|java/security/InvalidKeyException<java/security/KeyException|java/security/InvalidParameterException<java/lang/IllegalArgumentException|java/security/KeyManagementException<java/security/KeyException|java/security/KeyStoreException<java/security/GeneralSecurityException|java/security/NoSuchAlgorithmException<java/security/GeneralSecurityException|java/security/NoSuchProviderException<java/security/GeneralSecurityException|java/security/PrivilegedActionException<java/lang/Exception<(Ljava/lang/Exception;)V|java/security/ProviderException<java/lang/RuntimeException|java/security/SignatureException<java/security/GeneralSecurityException|java/security/UnrecoverableEntryException<java/security/GeneralSecurityException|java/security/UnrecoverableKeyException<java/security/UnrecoverableEntryException|java/security/cert/CRLException<java/security/GeneralSecurityException|java/security/cert/CertPathBuilderException<java/security/GeneralSecurityException|java/security/cert/CertPathValidatorException<java/security/GeneralSecurityException<(Ljava/lang/String;Ljava/lang/Throwable;Ljava/security/cert/CertPath;I)V,(Ljava/lang/String;Ljava/lang/Throwable;Ljava/security/cert/CertPath;ILjava/security/cert/CertPathValidatorException$Reason;)V|java/security/cert/CertStoreException<java/security/GeneralSecurityException|java/security/cert/CertificateException<java/security/GeneralSecurityException|java/security/cert/CertificateEncodingException<java/security/cert/CertificateException|java/security/cert/CertificateExpiredException<java/security/cert/CertificateException|java/security/cert/CertificateNotYetValidException<java/security/cert/CertificateException|java/security/cert/CertificateParsingException<java/security/cert/CertificateException|java/security/cert/CertificateRevokedException<java/security/cert/CertificateException<(Ljava/util/Date;Ljava/security/cert/CRLReason;Ljavax/security/auth/x500/X500Principal;Ljava/util/Map;)V|java/security/spec/InvalidKeySpecException<java/security/GeneralSecurityException|java/security/spec/InvalidParameterSpecException<java/security/GeneralSecurityException|java/sql/SQLException<java/lang/Exception<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/BatchUpdateException<java/sql/SQLException<(Ljava/lang/String;Ljava/lang/String;I[I)V,(Ljava/lang/String;Ljava/lang/String;I[ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;I[JLjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;[I)V,(Ljava/lang/String;Ljava/lang/String;[ILjava/lang/Throwable;)V,(Ljava/lang/String;[I)V,(Ljava/lang/String;[ILjava/lang/Throwable;)V,([I)V,([ILjava/lang/Throwable;)V|java/sql/SQLWarning<java/sql/SQLException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/DataTruncation<java/sql/SQLWarning<(IZZII)V,(IZZIILjava/lang/Throwable;)V|java/sql/SQLClientInfoException<java/sql/SQLException<(Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;)V,(Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;Ljava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;)V,(Ljava/lang/String;Ljava/util/Map;)V,(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;)V,(Ljava/util/Map;)V,(Ljava/util/Map;Ljava/lang/Throwable;)V|java/sql/SQLNonTransientException<java/sql/SQLException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLDataException<java/sql/SQLNonTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLFeatureNotSupportedException<java/sql/SQLNonTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLIntegrityConstraintViolationException<java/sql/SQLNonTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLInvalidAuthorizationSpecException<java/sql/SQLNonTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLNonTransientConnectionException<java/sql/SQLNonTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLRecoverableException<java/sql/SQLException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLSyntaxErrorException<java/sql/SQLNonTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLTransientException<java/sql/SQLException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLTimeoutException<java/sql/SQLTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLTransactionRollbackException<java/sql/SQLTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/sql/SQLTransientConnectionException<java/sql/SQLTransientException<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/text/ParseException<java/lang/Exception<(Ljava/lang/String;I)V|java/time/DateTimeException<java/lang/RuntimeException|java/time/format/DateTimeParseException<java/time/DateTimeException<(Ljava/lang/String;Ljava/lang/CharSequence;I)V,(Ljava/lang/String;Ljava/lang/CharSequence;ILjava/lang/Throwable;)V|java/time/temporal/UnsupportedTemporalTypeException<java/time/DateTimeException|java/time/zone/ZoneRulesException<java/time/DateTimeException|java/util/IllegalFormatException<java/lang/IllegalArgumentException|java/util/DuplicateFormatFlagsException<java/util/IllegalFormatException|java/util/EmptyStackException<java/lang/RuntimeException|java/util/FormatFlagsConversionMismatchException<java/util/IllegalFormatException<(Ljava/lang/String;C)V|java/util/FormatterClosedException<java/lang/IllegalStateException|java/util/IllegalFormatCodePointException<java/util/IllegalFormatException<(I)V|java/util/IllegalFormatConversionException<java/util/IllegalFormatException<(CLjava/lang/Class;)V|java/util/IllegalFormatFlagsException<java/util/IllegalFormatException|java/util/IllegalFormatPrecisionException<java/util/IllegalFormatException<(I)V|java/util/IllegalFormatWidthException<java/util/IllegalFormatException<(I)V|java/util/IllformedLocaleException<java/lang/RuntimeException<(Ljava/lang/String;I)V|java/util/NoSuchElementException<java/lang/RuntimeException|java/util/InputMismatchException<java/util/NoSuchElementException|java/util/InvalidPropertiesFormatException<java/io/IOException|java/util/MissingFormatArgumentException<java/util/IllegalFormatException|java/util/MissingFormatWidthException<java/util/IllegalFormatException|java/util/MissingResourceException<java/lang/RuntimeException<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|java/util/ServiceConfigurationError<java/lang/Error|java/util/TooManyListenersException<java/lang/Exception|java/util/UnknownFormatConversionException<java/util/IllegalFormatException|java/util/UnknownFormatFlagsException<java/util/IllegalFormatException|java/util/concurrent/BrokenBarrierException<java/lang/Exception|java/util/concurrent/CancellationException<java/lang/IllegalStateException|java/util/concurrent/CompletionException<java/lang/RuntimeException|java/util/concurrent/ExecutionException<java/lang/Exception|java/util/concurrent/RejectedExecutionException<java/lang/RuntimeException|java/util/concurrent/StructureViolationException<java/lang/RuntimeException|java/util/concurrent/StructuredTaskScope$FailedException<java/lang/RuntimeException|java/util/concurrent/StructuredTaskScope$TimeoutException<java/lang/RuntimeException|java/util/concurrent/TimeoutException<java/lang/Exception|java/util/zip/ZipException<java/io/IOException|java/util/jar/JarException<java/util/zip/ZipException|java/util/prefs/BackingStoreException<java/lang/Exception|java/util/prefs/InvalidPreferencesFormatException<java/lang/Exception|java/util/regex/PatternSyntaxException<java/lang/IllegalArgumentException<(Ljava/lang/String;Ljava/lang/String;I)V|java/util/zip/DataFormatException<java/lang/Exception|java/util/zip/ZipError<java/lang/InternalError|javax/crypto/BadPaddingException<java/security/GeneralSecurityException|javax/crypto/AEADBadTagException<javax/crypto/BadPaddingException|javax/crypto/DecapsulateException<java/security/GeneralSecurityException|javax/crypto/ExemptionMechanismException<java/security/GeneralSecurityException|javax/crypto/IllegalBlockSizeException<java/security/GeneralSecurityException|javax/crypto/NoSuchPaddingException<java/security/GeneralSecurityException|javax/crypto/ShortBufferException<java/security/GeneralSecurityException|javax/imageio/IIOException<java/io/IOException|javax/imageio/metadata/IIOInvalidTreeException<javax/imageio/IIOException<(Ljava/lang/String;Ljava/lang/Throwable;Lorg/w3c/dom/Node;)V,(Ljava/lang/String;Lorg/w3c/dom/Node;)V|javax/management/JMException<java/lang/Exception|javax/management/OperationsException<javax/management/JMException|javax/management/AttributeNotFoundException<javax/management/OperationsException|javax/management/BadAttributeValueExpException<java/lang/Exception<(Ljava/lang/Object;)V|javax/management/BadBinaryOpValueExpException<java/lang/Exception<(Ljavax/management/ValueExp;)V|javax/management/BadStringOperationException<java/lang/Exception|javax/management/InstanceAlreadyExistsException<javax/management/OperationsException|javax/management/InstanceNotFoundException<javax/management/OperationsException|javax/management/IntrospectionException<javax/management/OperationsException|javax/management/InvalidApplicationException<java/lang/Exception<(Ljava/lang/Object;)V|javax/management/InvalidAttributeValueException<javax/management/OperationsException|javax/management/JMRuntimeException<java/lang/RuntimeException|javax/management/ListenerNotFoundException<javax/management/OperationsException|javax/management/MBeanException<javax/management/JMException<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|javax/management/MBeanRegistrationException<javax/management/MBeanException<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|javax/management/MalformedObjectNameException<javax/management/OperationsException|javax/management/NotCompliantMBeanException<javax/management/OperationsException|javax/management/ReflectionException<javax/management/JMException<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|javax/management/RuntimeErrorException<javax/management/JMRuntimeException<(Ljava/lang/Error;)V,(Ljava/lang/Error;Ljava/lang/String;)V|javax/management/RuntimeMBeanException<javax/management/JMRuntimeException<(Ljava/lang/RuntimeException;)V,(Ljava/lang/RuntimeException;Ljava/lang/String;)V|javax/management/RuntimeOperationsException<javax/management/JMRuntimeException<(Ljava/lang/RuntimeException;)V,(Ljava/lang/RuntimeException;Ljava/lang/String;)V|javax/management/ServiceNotFoundException<javax/management/OperationsException|javax/management/modelmbean/InvalidTargetObjectTypeException<java/lang/Exception<(Ljava/lang/Exception;Ljava/lang/String;)V|javax/management/modelmbean/XMLParseException<java/lang/Exception<(Ljava/lang/Exception;Ljava/lang/String;)V|javax/management/monitor/MonitorSettingException<javax/management/JMRuntimeException|javax/management/openmbean/InvalidKeyException<java/lang/IllegalArgumentException|javax/management/openmbean/InvalidOpenTypeException<java/lang/IllegalArgumentException|javax/management/openmbean/KeyAlreadyExistsException<java/lang/IllegalArgumentException|javax/management/openmbean/OpenDataException<javax/management/JMException|javax/management/relation/RelationException<javax/management/JMException|javax/management/relation/InvalidRelationIdException<javax/management/relation/RelationException|javax/management/relation/InvalidRelationServiceException<javax/management/relation/RelationException|javax/management/relation/InvalidRelationTypeException<javax/management/relation/RelationException|javax/management/relation/InvalidRoleInfoException<javax/management/relation/RelationException|javax/management/relation/InvalidRoleValueException<javax/management/relation/RelationException|javax/management/relation/RelationNotFoundException<javax/management/relation/RelationException|javax/management/relation/RelationServiceNotRegisteredException<javax/management/relation/RelationException|javax/management/relation/RelationTypeNotFoundException<javax/management/relation/RelationException|javax/management/relation/RoleInfoNotFoundException<javax/management/relation/RelationException|javax/management/relation/RoleNotFoundException<javax/management/relation/RelationException|javax/management/remote/JMXProviderException<java/io/IOException|javax/management/remote/JMXServerErrorException<java/io/IOException<(Ljava/lang/String;Ljava/lang/Error;)V|javax/naming/NamingException<java/lang/Exception|javax/naming/NamingSecurityException<javax/naming/NamingException|javax/naming/AuthenticationException<javax/naming/NamingSecurityException|javax/naming/AuthenticationNotSupportedException<javax/naming/NamingSecurityException|javax/naming/CannotProceedException<javax/naming/NamingException|javax/naming/CommunicationException<javax/naming/NamingException|javax/naming/ConfigurationException<javax/naming/NamingException|javax/naming/ContextNotEmptyException<javax/naming/NamingException|javax/naming/InsufficientResourcesException<javax/naming/NamingException|javax/naming/InterruptedNamingException<javax/naming/NamingException|javax/naming/InvalidNameException<javax/naming/NamingException|javax/naming/LimitExceededException<javax/naming/NamingException|javax/naming/LinkException<javax/naming/NamingException|javax/naming/LinkLoopException<javax/naming/LinkException|javax/naming/MalformedLinkException<javax/naming/LinkException|javax/naming/NameAlreadyBoundException<javax/naming/NamingException|javax/naming/NameNotFoundException<javax/naming/NamingException|javax/naming/NoInitialContextException<javax/naming/NamingException|javax/naming/NoPermissionException<javax/naming/NamingSecurityException|javax/naming/NotContextException<javax/naming/NamingException|javax/naming/OperationNotSupportedException<javax/naming/NamingException|javax/naming/PartialResultException<javax/naming/NamingException|javax/naming/ReferralException<javax/naming/NamingException|javax/naming/ServiceUnavailableException<javax/naming/NamingException|javax/naming/SizeLimitExceededException<javax/naming/LimitExceededException|javax/naming/TimeLimitExceededException<javax/naming/LimitExceededException|javax/naming/directory/AttributeInUseException<javax/naming/NamingException|javax/naming/directory/AttributeModificationException<javax/naming/NamingException|javax/naming/directory/InvalidAttributeIdentifierException<javax/naming/NamingException|javax/naming/directory/InvalidAttributeValueException<javax/naming/NamingException|javax/naming/directory/InvalidAttributesException<javax/naming/NamingException|javax/naming/directory/InvalidSearchControlsException<javax/naming/NamingException|javax/naming/directory/InvalidSearchFilterException<javax/naming/NamingException|javax/naming/directory/NoSuchAttributeException<javax/naming/NamingException|javax/naming/directory/SchemaViolationException<javax/naming/NamingException|javax/naming/ldap/LdapReferralException<javax/naming/ReferralException|javax/net/ssl/SSLException<java/io/IOException|javax/net/ssl/SSLHandshakeException<javax/net/ssl/SSLException|javax/net/ssl/SSLKeyException<javax/net/ssl/SSLException|javax/net/ssl/SSLPeerUnverifiedException<javax/net/ssl/SSLException|javax/net/ssl/SSLProtocolException<javax/net/ssl/SSLException|javax/print/PrintException<java/lang/Exception<(Ljava/lang/Exception;)V,(Ljava/lang/String;Ljava/lang/Exception;)V|javax/print/attribute/UnmodifiableSetException<java/lang/RuntimeException|javax/script/ScriptException<java/lang/Exception<(Ljava/lang/Exception;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;II)V|javax/security/auth/DestroyFailedException<java/lang/Exception|javax/security/auth/RefreshFailedException<java/lang/Exception|javax/security/auth/callback/UnsupportedCallbackException<java/lang/Exception<(Ljavax/security/auth/callback/Callback;)V,(Ljavax/security/auth/callback/Callback;Ljava/lang/String;)V|javax/security/auth/login/LoginException<java/security/GeneralSecurityException|javax/security/auth/login/AccountException<javax/security/auth/login/LoginException|javax/security/auth/login/AccountExpiredException<javax/security/auth/login/AccountException|javax/security/auth/login/AccountLockedException<javax/security/auth/login/AccountException|javax/security/auth/login/AccountNotFoundException<javax/security/auth/login/AccountException|javax/security/auth/login/CredentialException<javax/security/auth/login/LoginException|javax/security/auth/login/CredentialExpiredException<javax/security/auth/login/CredentialException|javax/security/auth/login/CredentialNotFoundException<javax/security/auth/login/CredentialException|javax/security/auth/login/FailedLoginException<javax/security/auth/login/LoginException|javax/security/cert/CertificateException<java/lang/Exception|javax/security/cert/CertificateEncodingException<javax/security/cert/CertificateException|javax/security/cert/CertificateExpiredException<javax/security/cert/CertificateException|javax/security/cert/CertificateNotYetValidException<javax/security/cert/CertificateException|javax/security/cert/CertificateParsingException<javax/security/cert/CertificateException|javax/sound/midi/InvalidMidiDataException<java/lang/Exception|javax/sound/midi/MidiUnavailableException<java/lang/Exception|javax/sound/sampled/LineUnavailableException<java/lang/Exception|javax/sound/sampled/UnsupportedAudioFileException<java/lang/Exception|javax/swing/UnsupportedLookAndFeelException<java/lang/Exception|javax/swing/text/BadLocationException<java/lang/Exception<(Ljava/lang/String;I)V|javax/swing/text/ChangedCharSetException<java/io/IOException<(Ljava/lang/String;Z)V|javax/swing/tree/ExpandVetoException<java/lang/Exception<(Ljavax/swing/event/TreeExpansionEvent;)V,(Ljavax/swing/event/TreeExpansionEvent;Ljava/lang/String;)V|javax/swing/undo/CannotRedoException<java/lang/RuntimeException|javax/swing/undo/CannotUndoException<java/lang/RuntimeException|javax/xml/catalog/CatalogException<java/lang/RuntimeException|javax/xml/datatype/DatatypeConfigurationException<java/lang/Exception|javax/xml/parsers/FactoryConfigurationError<java/lang/Error<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|javax/xml/parsers/ParserConfigurationException<java/lang/Exception|javax/xml/stream/FactoryConfigurationError<java/lang/Error<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/Exception;)V|javax/xml/stream/XMLStreamException<java/lang/Exception<(Ljava/lang/String;Ljavax/xml/stream/Location;)V,(Ljava/lang/String;Ljavax/xml/stream/Location;Ljava/lang/Throwable;)V|javax/xml/transform/TransformerException<java/lang/Exception<(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;)V,(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;Ljava/lang/Throwable;)V|javax/xml/transform/TransformerConfigurationException<javax/xml/transform/TransformerException<(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;)V,(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;Ljava/lang/Throwable;)V|javax/xml/transform/TransformerFactoryConfigurationError<java/lang/Error<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|javax/xml/validation/SchemaFactoryConfigurationError<java/lang/Error|javax/xml/xpath/XPathException<java/lang/Exception|javax/xml/xpath/XPathExpressionException<javax/xml/xpath/XPathException|javax/xml/xpath/XPathFactoryConfigurationException<javax/xml/xpath/XPathException|javax/xml/xpath/XPathFunctionException<javax/xml/xpath/XPathExpressionException";
+// Each exception names its parent by row (1-based, 0 for Object). A bare
+// class name repeats the last package. Optional constructor descriptors follow.
+const JDK_EXCEPTIONS="java/lang/Throwable<0|Error<1|java/awt/AWTError<2|java/lang/Exception<1|java/awt/AWTException<4|FontFormatException<4|java/lang/RuntimeException<4|UnsupportedOperationException<7|java/awt/HeadlessException<8|java/lang/IllegalStateException<7|java/awt/IllegalComponentStateException<10|java/awt/color/CMMException<7|ProfileDataException<7|java/awt/datatransfer/MimeTypeParseException<4|UnsupportedFlavorException<4<(Ljava/awt/datatransfer/DataFlavor;)V|java/awt/dnd/InvalidDnDOperationException<10|java/awt/geom/IllegalPathStateException<7|NoninvertibleTransformException<4|java/awt/image/ImagingOpException<7|RasterFormatException<7|java/awt/print/PrinterException<4|PrinterAbortException<21|PrinterIOException<21<(Ljava/io/IOException;)V|java/beans/IntrospectionException<4|PropertyVetoException<4<(Ljava/lang/String;Ljava/beans/PropertyChangeEvent;)V|java/io/IOException<4|CharConversionException<26|EOFException<26|FileNotFoundException<26|IOError<2|InterruptedIOException<26|ObjectStreamException<26|InvalidClassException<32<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|InvalidObjectException<32|NotActiveException<32|NotSerializableException<32|OptionalDataException<32|StreamCorruptedException<32|SyncFailedException<26|UTFDataFormatException<26|UncheckedIOException<7<(Ljava/io/IOException;)V,(Ljava/lang/String;Ljava/io/IOException;)V|UnsupportedEncodingException<26|WriteAbortedException<32<(Ljava/lang/String;Ljava/lang/Exception;)V|java/lang/LinkageError<2|IncompatibleClassChangeError<44|AbstractMethodError<45|ArithmeticException<7|IndexOutOfBoundsException<7<(I)V,(J)V|ArrayIndexOutOfBoundsException<48<(I)V|ArrayStoreException<7|AssertionError<2<(C)V,(D)V,(F)V,(I)V,(J)V,(Ljava/lang/Object;)V,(Z)V|BootstrapMethodError<44|ClassCastException<7|ClassCircularityError<44|ClassFormatError<44|ReflectiveOperationException<4|ClassNotFoundException<56|CloneNotSupportedException<4|EnumConstantNotPresentException<7<(Ljava/lang/Class;Ljava/lang/String;)V|ExceptionInInitializerError<44|IllegalAccessError<45|IllegalAccessException<56|IllegalArgumentException<7|IllegalCallerException<7|IllegalMonitorStateException<7|IllegalThreadStateException<63|InstantiationError<45|InstantiationException<56|VirtualMachineError<2|InternalError<69|InterruptedException<4|LayerInstantiationException<7|MatchException<7|NegativeArraySizeException<7|NoClassDefFoundError<44|NoSuchFieldError<45|NoSuchFieldException<56|NoSuchMethodError<45|NoSuchMethodException<56|NullPointerException<7|NumberFormatException<63|OutOfMemoryError<69|SecurityException<7|StackOverflowError<69|StringIndexOutOfBoundsException<48<(I)V|ThreadDeath<2|TypeNotPresentException<7|UnknownError<69|UnsatisfiedLinkError<44|UnsupportedClassVersionError<55|VerifyError<44|WrongThreadException<7|java/lang/annotation/AnnotationFormatError<2|AnnotationTypeMismatchException<7<(Ljava/lang/reflect/Method;Ljava/lang/String;)V|IncompleteAnnotationException<7<(Ljava/lang/Class;Ljava/lang/String;)V|java/lang/classfile/constantpool/ConstantPoolException<63|java/lang/instrument/IllegalClassFormatException<4|UnmodifiableClassException<4|UnmodifiableModuleException<7|java/lang/invoke/LambdaConversionException<4|StringConcatException<4|WrongMethodTypeException<7|java/lang/module/FindException<7|InvalidModuleDescriptorException<7|ResolutionException<7|java/lang/reflect/GenericSignatureFormatError<55|InaccessibleObjectException<7|InvocationTargetException<56<(Ljava/lang/Throwable;Ljava/lang/String;)V|MalformedParameterizedTypeException<7|MalformedParametersException<7|UndeclaredThrowableException<7<(Ljava/lang/Throwable;Ljava/lang/String;)V|java/net/SocketException<26|BindException<112|ConnectException<112|HttpRetryException<26<(Ljava/lang/String;I)V,(Ljava/lang/String;ILjava/lang/String;)V|MalformedURLException<26|NoRouteToHostException<112|PortUnreachableException<112|ProtocolException<26|SocketTimeoutException<31|URISyntaxException<4<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V|UnknownHostException<26|UnknownServiceException<26|java/net/http/HttpTimeoutException<26|HttpConnectTimeoutException<124|WebSocketHandshakeException<26<(Ljava/net/http/HttpResponse;)V|java/nio/BufferOverflowException<7|BufferUnderflowException<7|InvalidMarkException<10|ReadOnlyBufferException<8|java/nio/channels/AcceptPendingException<10|AlreadyBoundException<10|AlreadyConnectedException<10|ClosedChannelException<26|AsynchronousCloseException<134|CancelledKeyException<10|ClosedByInterruptException<135|ClosedSelectorException<10|ConnectionPendingException<10|FileLockInterruptionException<26|IllegalBlockingModeException<10|IllegalChannelGroupException<63|IllegalSelectorException<63|InterruptedByTimeoutException<26|NoConnectionPendingException<10|NonReadableChannelException<10|NonWritableChannelException<10|NotYetBoundException<10|NotYetConnectedException<10|OverlappingFileLockException<10|ReadPendingException<10|ShutdownChannelGroupException<10|UnresolvedAddressException<63|UnsupportedAddressTypeException<63|WritePendingException<10|java/nio/charset/CharacterCodingException<26|CoderMalfunctionError<2<(Ljava/lang/Exception;)V|IllegalCharsetNameException<63|MalformedInputException<156<(I)V|UnmappableCharacterException<156<(I)V|UnsupportedCharsetException<63|java/nio/file/FileSystemException<26<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|AccessDeniedException<162<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|AtomicMoveNotSupportedException<162<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|ClosedDirectoryStreamException<10|ClosedFileSystemException<10|ClosedWatchServiceException<10|java/util/ConcurrentModificationException<7|java/nio/file/DirectoryIteratorException<168<(Ljava/io/IOException;)V|DirectoryNotEmptyException<162|FileAlreadyExistsException<162<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|FileSystemAlreadyExistsException<7|FileSystemLoopException<162|FileSystemNotFoundException<7|InvalidPathException<63<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V|NoSuchFileException<162<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|NotDirectoryException<162|NotLinkException<162<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|ProviderMismatchException<63|ProviderNotFoundException<7|ReadOnlyFileSystemException<8|java/nio/file/attribute/UserPrincipalNotFoundException<26|java/security/AccessControlException<83<(Ljava/lang/String;Ljava/security/Permission;)V|GeneralSecurityException<4|DigestException<184|InvalidAlgorithmParameterException<184|KeyException<184|InvalidKeyException<187|InvalidParameterException<63|KeyManagementException<187|KeyStoreException<184|NoSuchAlgorithmException<184|NoSuchProviderException<184|PrivilegedActionException<4<(Ljava/lang/Exception;)V|ProviderException<7|SignatureException<184|UnrecoverableEntryException<184|UnrecoverableKeyException<197|java/security/cert/CRLException<184|CertPathBuilderException<184|CertPathValidatorException<184<(Ljava/lang/String;Ljava/lang/Throwable;Ljava/security/cert/CertPath;I)V,(Ljava/lang/String;Ljava/lang/Throwable;Ljava/security/cert/CertPath;ILjava/security/cert/CertPathValidatorException$Reason;)V|CertStoreException<184|CertificateException<184|CertificateEncodingException<203|CertificateExpiredException<203|CertificateNotYetValidException<203|CertificateParsingException<203|CertificateRevokedException<203<(Ljava/util/Date;Ljava/security/cert/CRLReason;Ljavax/security/auth/x500/X500Principal;Ljava/util/Map;)V|java/security/spec/InvalidKeySpecException<184|InvalidParameterSpecException<184|java/sql/SQLException<4<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|BatchUpdateException<211<(Ljava/lang/String;Ljava/lang/String;I[I)V,(Ljava/lang/String;Ljava/lang/String;I[ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;I[JLjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;[I)V,(Ljava/lang/String;Ljava/lang/String;[ILjava/lang/Throwable;)V,(Ljava/lang/String;[I)V,(Ljava/lang/String;[ILjava/lang/Throwable;)V,([I)V,([ILjava/lang/Throwable;)V|SQLWarning<211<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|DataTruncation<213<(IZZII)V,(IZZIILjava/lang/Throwable;)V|SQLClientInfoException<211<(Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;)V,(Ljava/lang/String;Ljava/lang/String;ILjava/util/Map;Ljava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;)V,(Ljava/lang/String;Ljava/util/Map;)V,(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Throwable;)V,(Ljava/util/Map;)V,(Ljava/util/Map;Ljava/lang/Throwable;)V|SQLNonTransientException<211<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLDataException<216<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLFeatureNotSupportedException<216<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLIntegrityConstraintViolationException<216<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLInvalidAuthorizationSpecException<216<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLNonTransientConnectionException<216<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLRecoverableException<211<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLSyntaxErrorException<216<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLTransientException<211<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLTimeoutException<224<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLTransactionRollbackException<224<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|SQLTransientConnectionException<224<(Ljava/lang/String;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V,(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V|java/text/ParseException<4<(Ljava/lang/String;I)V|java/time/DateTimeException<7|java/time/format/DateTimeParseException<229<(Ljava/lang/String;Ljava/lang/CharSequence;I)V,(Ljava/lang/String;Ljava/lang/CharSequence;ILjava/lang/Throwable;)V|java/time/temporal/UnsupportedTemporalTypeException<229|java/time/zone/ZoneRulesException<229|java/util/IllegalFormatException<63|DuplicateFormatFlagsException<233|EmptyStackException<7|FormatFlagsConversionMismatchException<233<(Ljava/lang/String;C)V|FormatterClosedException<10|IllegalFormatCodePointException<233<(I)V|IllegalFormatConversionException<233<(CLjava/lang/Class;)V|IllegalFormatFlagsException<233|IllegalFormatPrecisionException<233<(I)V|IllegalFormatWidthException<233<(I)V|IllformedLocaleException<7<(Ljava/lang/String;I)V|NoSuchElementException<7|InputMismatchException<244|InvalidPropertiesFormatException<26|MissingFormatArgumentException<233|MissingFormatWidthException<233|MissingResourceException<7<(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V|ServiceConfigurationError<2|TooManyListenersException<4|UnknownFormatConversionException<233|UnknownFormatFlagsException<233|java/util/concurrent/BrokenBarrierException<4|CancellationException<10|CompletionException<7|ExecutionException<4|RejectedExecutionException<7|StructureViolationException<7|StructuredTaskScope$FailedException<7|StructuredTaskScope$TimeoutException<7|TimeoutException<4|java/util/zip/ZipException<26|java/util/jar/JarException<263|java/util/prefs/BackingStoreException<4|InvalidPreferencesFormatException<4|java/util/regex/PatternSyntaxException<63<(Ljava/lang/String;Ljava/lang/String;I)V|java/util/zip/DataFormatException<4|ZipError<70|javax/crypto/BadPaddingException<184|AEADBadTagException<270|DecapsulateException<184|ExemptionMechanismException<184|IllegalBlockSizeException<184|NoSuchPaddingException<184|ShortBufferException<184|javax/imageio/IIOException<26|javax/imageio/metadata/IIOInvalidTreeException<277<(Ljava/lang/String;Ljava/lang/Throwable;Lorg/w3c/dom/Node;)V,(Ljava/lang/String;Lorg/w3c/dom/Node;)V|javax/management/JMException<4|OperationsException<279|AttributeNotFoundException<280|BadAttributeValueExpException<4<(Ljava/lang/Object;)V|BadBinaryOpValueExpException<4<(Ljavax/management/ValueExp;)V|BadStringOperationException<4|InstanceAlreadyExistsException<280|InstanceNotFoundException<280|IntrospectionException<280|InvalidApplicationException<4<(Ljava/lang/Object;)V|InvalidAttributeValueException<280|JMRuntimeException<7|ListenerNotFoundException<280|MBeanException<279<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|MBeanRegistrationException<292<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|MalformedObjectNameException<280|NotCompliantMBeanException<280|ReflectionException<279<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|RuntimeErrorException<290<(Ljava/lang/Error;)V,(Ljava/lang/Error;Ljava/lang/String;)V|RuntimeMBeanException<290<(Ljava/lang/RuntimeException;)V,(Ljava/lang/RuntimeException;Ljava/lang/String;)V|RuntimeOperationsException<290<(Ljava/lang/RuntimeException;)V,(Ljava/lang/RuntimeException;Ljava/lang/String;)V|ServiceNotFoundException<280|javax/management/modelmbean/InvalidTargetObjectTypeException<4<(Ljava/lang/Exception;Ljava/lang/String;)V|XMLParseException<4<(Ljava/lang/Exception;Ljava/lang/String;)V|javax/management/monitor/MonitorSettingException<290|javax/management/openmbean/InvalidKeyException<63|InvalidOpenTypeException<63|KeyAlreadyExistsException<63|OpenDataException<279|javax/management/relation/RelationException<279|InvalidRelationIdException<308|InvalidRelationServiceException<308|InvalidRelationTypeException<308|InvalidRoleInfoException<308|InvalidRoleValueException<308|RelationNotFoundException<308|RelationServiceNotRegisteredException<308|RelationTypeNotFoundException<308|RoleInfoNotFoundException<308|RoleNotFoundException<308|javax/management/remote/JMXProviderException<26|JMXServerErrorException<26<(Ljava/lang/String;Ljava/lang/Error;)V|javax/naming/NamingException<4|NamingSecurityException<321|AuthenticationException<322|AuthenticationNotSupportedException<322|CannotProceedException<321|CommunicationException<321|ConfigurationException<321|ContextNotEmptyException<321|InsufficientResourcesException<321|InterruptedNamingException<321|InvalidNameException<321|LimitExceededException<321|LinkException<321|LinkLoopException<333|MalformedLinkException<333|NameAlreadyBoundException<321|NameNotFoundException<321|NoInitialContextException<321|NoPermissionException<322|NotContextException<321|OperationNotSupportedException<321|PartialResultException<321|ReferralException<321|ServiceUnavailableException<321|SizeLimitExceededException<332|TimeLimitExceededException<332|javax/naming/directory/AttributeInUseException<321|AttributeModificationException<321|InvalidAttributeIdentifierException<321|InvalidAttributeValueException<321|InvalidAttributesException<321|InvalidSearchControlsException<321|InvalidSearchFilterException<321|NoSuchAttributeException<321|SchemaViolationException<321|javax/naming/ldap/LdapReferralException<343|javax/net/ssl/SSLException<26|SSLHandshakeException<357|SSLKeyException<357|SSLPeerUnverifiedException<357|SSLProtocolException<357|javax/print/PrintException<4<(Ljava/lang/Exception;)V,(Ljava/lang/String;Ljava/lang/Exception;)V|javax/print/attribute/UnmodifiableSetException<7|javax/script/ScriptException<4<(Ljava/lang/Exception;)V,(Ljava/lang/String;Ljava/lang/String;I)V,(Ljava/lang/String;Ljava/lang/String;II)V|javax/security/auth/DestroyFailedException<4|RefreshFailedException<4|javax/security/auth/callback/UnsupportedCallbackException<4<(Ljavax/security/auth/callback/Callback;)V,(Ljavax/security/auth/callback/Callback;Ljava/lang/String;)V|javax/security/auth/login/LoginException<184|AccountException<368|AccountExpiredException<369|AccountLockedException<369|AccountNotFoundException<369|CredentialException<368|CredentialExpiredException<373|CredentialNotFoundException<373|FailedLoginException<368|javax/security/cert/CertificateException<4|CertificateEncodingException<377|CertificateExpiredException<377|CertificateNotYetValidException<377|CertificateParsingException<377|javax/sound/midi/InvalidMidiDataException<4|MidiUnavailableException<4|javax/sound/sampled/LineUnavailableException<4|UnsupportedAudioFileException<4|javax/swing/UnsupportedLookAndFeelException<4|javax/swing/text/BadLocationException<4<(Ljava/lang/String;I)V|ChangedCharSetException<26<(Ljava/lang/String;Z)V|javax/swing/tree/ExpandVetoException<4<(Ljavax/swing/event/TreeExpansionEvent;)V,(Ljavax/swing/event/TreeExpansionEvent;Ljava/lang/String;)V|javax/swing/undo/CannotRedoException<7|CannotUndoException<7|javax/xml/catalog/CatalogException<7|javax/xml/datatype/DatatypeConfigurationException<4|javax/xml/parsers/FactoryConfigurationError<2<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|ParserConfigurationException<4|javax/xml/stream/FactoryConfigurationError<2<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V,(Ljava/lang/String;Ljava/lang/Exception;)V|XMLStreamException<4<(Ljava/lang/String;Ljavax/xml/stream/Location;)V,(Ljava/lang/String;Ljavax/xml/stream/Location;Ljava/lang/Throwable;)V|javax/xml/transform/TransformerException<4<(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;)V,(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;Ljava/lang/Throwable;)V|TransformerConfigurationException<398<(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;)V,(Ljava/lang/String;Ljavax/xml/transform/SourceLocator;Ljava/lang/Throwable;)V|TransformerFactoryConfigurationError<2<(Ljava/lang/Exception;)V,(Ljava/lang/Exception;Ljava/lang/String;)V|javax/xml/validation/SchemaFactoryConfigurationError<2|javax/xml/xpath/XPathException<4|XPathExpressionException<402|XPathFactoryConfigurationException<402|XPathFunctionException<403";
 {
 const dm=function(t){return t.detailMessage!=null?t.detailMessage:null;};
 const sv=function(v){return v==null?null:strOf(v);};
@@ -9478,9 +9559,16 @@ let rows=null,supOf=null;
 const underFse=function(nm){for(let s=supOf[nm],g=0;s&&g<16;s=supOf[s],g++)if(s===FSE)return true;return false;};
 rt._installJdkExceptions=function(){
 if(!rows){
-rows=JDK_EXCEPTIONS.split("|").map(function(r){return r.split("<");});
+rows=JDK_EXCEPTIONS.split("|");
 supOf=Object.create(null);
-for(let i=0;i<rows.length;i++)supOf[rows[i][0]]=rows[i][1];}
+let pkg="";
+for(let i=0;i<rows.length;i++){
+const cell=rows[i]=rows[i].split("<");
+const slash=cell[0].lastIndexOf("/");
+if(slash<0)cell[0]=pkg+cell[0];
+else pkg=cell[0].slice(0,slash+1);
+const parent=+cell[1];
+supOf[cell[0]]=cell[1]=parent?rows[parent-1][0]:_OBJ;}}
 const stdKeys=_OK(throwableCtors);
 for(let i=0;i<rows.length;i++){
 const cell=rows[i],nm=cell[0],nc=rt.nativeClasses.get(nm),spec=SP[nm];
@@ -11505,7 +11593,7 @@ const _modMethods=withBare({
 _reg(_JL+"Module",{interfaces:[_JLR+"AnnotatedElement"],methods:_modMethods});
 {const _mlBoot={__cls:_JL+"ModuleLayer",_isBoot:true};
 const _mlEmpty={__cls:_JL+"ModuleLayer",_isBoot:false};
-const _mlNames=["java.base","java.logging","java.desktop","java.management","java.naming","java.net.http","java.sql","java.xml","java.instrument","java.prefs","java.scripting","java.security.jgss","java.security.sasl","jdk.unsupported"];
+const _mlNames=["java.base","java.logging","java.compiler","java.desktop","java.management","java.naming","java.net.http","java.sql","java.xml","java.instrument","java.prefs","java.scripting","java.security.jgss","java.security.sasl","jdk.unsupported"];
 const _mlMap=Object.create(null);
 for(let i=0;i<_mlNames.length;i++){
 const mn=_mlNames[i];
@@ -11515,6 +11603,7 @@ rt._getBootModuleForClass=function(internalName){
 const raw=String(internalName||"").replace(/^\[+/,"");
 if(raw.length===1&&"ZBSCIJFDV".indexOf(raw)>=0)return _mlMap["java.base"];
 const n=(raw.charCodeAt(0)===76&&raw.endsWith(";"))?raw.slice(1,-1):raw;
+if(n.startsWith("javax/tools/")||n.startsWith("javax/annotation/processing/")||n.startsWith("javax/lang/model/"))return _mlMap["java.compiler"];
 if(n.startsWith("java/util/logging/"))return _mlMap["java.logging"];
 if(n.startsWith("java/awt/")||n.startsWith("javax/swing/")||n.startsWith("javax/imageio/")||n.startsWith("javax/sound/"))return _mlMap["java.desktop"];
 if(n.startsWith("java/lang/management/")||n.startsWith("javax/management/"))return _mlMap["java.management"];
@@ -11891,8 +11980,11 @@ try{
 const g=(globalScope&&globalScope.__webcraftAuthGuard)||(typeof globalThis!=="undefined"&&globalThis.__webcraftAuthGuard);
 return(g&&typeof g==="object")?g:null;
 }catch(_e){return null;}}
+function slashAuthName(cn){
+const s=String(cn||"").trim();
+return s.indexOf(".")<0?s:s.replace(/\./g,"/");}
 function normalizeAuthClassName(cn,rt){
-let s=String(cn||"").trim().replace(/\./g,"/");
+let s=slashAuthName(cn);
 if(s.startsWith("L")&&s.endsWith(";"))s=s.slice(1,-1);
 while(s.charCodeAt(0)===91)s=s.slice(1);
 if(s.startsWith("L")&&s.endsWith(";"))s=s.slice(1,-1);
@@ -11900,7 +11992,7 @@ if(rt&&typeof rt.resolveClassName==="function"&&s){
 try{s=rt.resolveClassName(s);}catch(_e){}}
 return s;}
 function isAuthProtectedClassName(cn,rt){
-const raw=String(cn||"").trim().replace(/\./g,"/");
+const raw=slashAuthName(cn);
 const norm=normalizeAuthClassName(cn,rt);
 if(!norm)return false;
 const g=getExternalAuthGuard();
@@ -12407,7 +12499,7 @@ throw _mEx(_JL+"SecurityException","Access blocked for protected auth class: "+d
 if(!rt._classExists(internal)){
 throw _mEx(_JL+"ClassNotFoundException",dot);}
 if(init){
-rt.loadClass(internal);
+rt._ensureInitialized(rt._resolveClassNoInit(internal));
 }else{
 rt._resolveClassNoInit(internal);}
 return _gco(internal);}
@@ -13501,6 +13593,45 @@ const ownerCls=ownerName?rt._resolveClassNoInit(ownerName):null;
 const ownerInfo=ownerCls?getClassGenericInfo(ownerCls):null;
 const parser=createSigParser(sigStr);
 return parser.parseJavaTypeSig(ownerInfo?ownerInfo.scope:null);}
+// A type variable is scoped to its declaration. Follow the actual type
+// arguments through owners, interfaces and superclasses without initializing
+// those classes. Build the bindings only when a token needs substitution.
+rt._genericResolver=function(context){
+const bindings=new Map(),seen=new Set(),active=new Set();
+function visit(t){
+if(!t)return;
+const raw=t._rawType||t;
+if(raw.__cls!==_JL+"Class"||seen.has(raw))return;
+seen.add(raw);
+const cls=rt._resolveClassNoInit(classObjInternalName(raw));
+const info=cls&&getClassGenericInfo(cls);
+if(!info)return;
+const args=t._actualTypeArguments;
+if(args&&args.length){
+const vars=info.typeParameters,byName=new Map();
+for(let i=0;i<vars.length&&i<args.length;i++)byName.set(vars[i]._name,args[i]);
+bindings.set(raw,byName);}
+visit(t._ownerType);
+visit(info.genericSuperclass);
+for(const parent of info.genericInterfaces)visit(parent);}
+function resolve(t){
+if(!t)return t;
+switch(t.__cls){
+case _JLR+"TypeVariable":{
+const m=bindings.get(t._decl),actual=m&&m.get(t._name);
+if(!actual||actual===t||active.has(actual))return t;
+active.add(actual);
+try{return resolve(actual);}finally{active.delete(actual);}}
+case _JLR+"ParameterizedType":
+return makeParameterizedType(t._rawType,t._actualTypeArguments.map(resolve),resolve(t._ownerType));
+case _JLR+"GenericArrayType":{
+const component=resolve(t._componentType);
+return component.__cls===_JL+"Class"?_gco("["+classObjToDescriptor(component)):makeGenericArrayType(component);}
+case _JLR+"WildcardType":
+return makeWildcardType(t._upperBounds.map(resolve),t._lowerBounds.map(resolve));
+default:return t;}}
+visit(context);
+return resolve;};
 rt._makeParameterizedType=makeParameterizedType;
 rt._getClassGenericInfo=getClassGenericInfo;
 rt._parseMethodGenericSig=parseMethodGenericSig;
@@ -14064,7 +14195,14 @@ const arr=_oa(_JL+"Class",ps.length);
 for(let i=0;i<ps.length;i++)arr[i]=rt._classForDescriptor(ps[i]);
 return arr;},
 "toString()Ljava/lang/String;"(){return this._descriptor||"()V";}}});
-function invokeMethodHandleObj(mhObj,passedArgs,callRetDesc){
+// Reflection wraps target failures once. Method handles expose the
+// original throwable even when the target itself throws a wrapper.
+function handleReflect(member,method,sig,args){
+try{return _iv(member,method,sig,args);}
+catch(e){if(e&&e.__cls===_JLR+"InvocationTargetException"&&e.target)throw e.target;
+throw e;}}
+function invokeMethodHandleObj(mhObj,passedArgs,callRetDesc,desc,exact){
+if(desc&&rt._convertHandle)mhObj=rt._convertHandle(mhObj,desc,exact);
 const bound=mhObj._boundArgs||_EA;
 const all=bound.length>0?bound.concat(passedArgs):passedArgs;
 let res=null;
@@ -14087,9 +14225,9 @@ const retD=parseMethodDescriptor(desc).ret;
 if(retD!=="V"&&(!callRetDesc||callRetDesc===_LO)){
 res=rt._adaptValue(res,retD,_LO);}
 }else{
-res=_iv(m,"invoke","(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",[receiver,callArgs]);}
+res=handleReflect(m,"invoke","(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",[receiver,callArgs]);}
 }else if(mhObj._reflectCtor){
-res=_iv(mhObj._reflectCtor,"newInstance","([Ljava/lang/Object;)Ljava/lang/Object;",[all]);
+res=handleReflect(mhObj._reflectCtor,"newInstance","([Ljava/lang/Object;)Ljava/lang/Object;",[all]);
 }else if(mhObj._reflectFieldGet){
 res=_iv(mhObj._reflectFieldGet,"get",_DOO,[all[0]]);
 }else if(mhObj._reflectFieldSet){
@@ -14109,6 +14247,9 @@ return Number.isInteger(res)&&res>=-2147483648&&res<=2147483647
 ?_CH.boxInt(res)
 :_CH.boxDouble(res);}}}
 return res;}
+function invokeAsObjects(mh,args){
+const all=args?Array.from(args):_EA;
+return invokeMethodHandleObj(mh,all,_LO,"("+_LO.repeat(all.length)+")"+_LO,false);}
 rt._invokeMethodHandleObj=invokeMethodHandleObj;
 _reg(_JLI+"MethodHandle",{
 methods:{
@@ -14126,10 +14267,10 @@ _reflectFieldGet:this._reflectFieldGet||null,
 _reflectFieldSet:this._reflectFieldSet||null,
 _boundArgs:prev};},
 "invokeWithArguments([Ljava/lang/Object;)Ljava/lang/Object;"(args){
-return invokeMethodHandleObj(this,args?Array.from(args):[],_LO);},
+return invokeAsObjects(this,args);},
 "invokeWithArguments(Ljava/util/List;)Ljava/lang/Object;"(list){
 const arr=list?_ii(list,_JU+"List","toArray","()[Ljava/lang/Object;",_EA):[];
-return invokeMethodHandleObj(this,arr?Array.from(arr):[],_LO);},
+return invokeAsObjects(this,arr);},
 "invoke"(){
 return invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),null);},
 "invokeExact"(){
@@ -14137,11 +14278,21 @@ return invokeMethodHandleObj(this,Array.prototype.slice.call(arguments),null);},
 "asType(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;":_RETTHIS,
 "asFixedArity()Ljava/lang/invoke/MethodHandle;":_RETTHIS,
 "asSpreader(Ljava/lang/Class;I)Ljava/lang/invoke/MethodHandle;"(arrType,arrayLength){
-const self=this,cnt=arrayLength|0;
-if(cnt<0)throw _mEx(_IAE,"bad spread length: "+cnt);
+const cnt=arrayLength|0;
+if(cnt<0||cnt>255)throw _mEx(_IAE,"bad spread length: "+cnt);
+if(!arrType)throw _mEx(_NPE,"array type");
 const tn=arrType?classObjInternalName(arrType):"[Ljava/lang/Object;";
 if(!tn.startsWith("["))throw _mEx(_IAE,"not an array type: "+tn);
-return{__cls:_JLI+"MethodHandle",_jsFn:function(){
+let self=this,desc,ret=null;
+if(rt._handleDesc){
+const source=parseMethodDescriptor(rt._handleDesc(this));
+const start=source.params.length-cnt;
+if(start<0)throw _mEx(_IAE,"too many spread arguments");
+const prefix="("+source.params.slice(0,start).join("");
+ret=source.ret;
+desc=prefix+tn+")"+ret;
+self=rt._convertHandle(this,prefix+tn.slice(1).repeat(cnt)+")"+ret,false);}
+return{__cls:_JLI+"MethodHandle",_descriptor:desc,_jsFn:function(){
 const n=arguments.length;
 if(n===0)throw _mEx(_IAE,"missing spread array argument");
 const arr=arguments[n-1];
@@ -14150,7 +14301,7 @@ else if((arr.length|0)!==cnt)throw _mEx(_IAE,"array is not of length "+cnt);
 const flat=[];
 for(let i=0;i<n-1;i++)flat.push(arguments[i]);
 if(arr)for(let i=0;i<cnt;i++)flat.push(arr[i]);
-return invokeMethodHandleObj(self,flat,null);}};}}});
+return invokeMethodHandleObj(self,flat,ret);}};}}});
 const callSiteMethods={
 "<init>(Ljava/lang/invoke/MethodHandle;)V"(target){this._target=target;},
 "<init>(Ljava/lang/invoke/MethodType;)V"(mt){this._type=mt;this._target=null;},
@@ -14533,9 +14684,15 @@ const lc=lk&&lk._lookupCls;
 const def=lc?rt.getDefinedClass(lc):null;
 return(def&&def._hiddenClassData!==undefined)?def._hiddenClassData:null;},
 "constant(Ljava/lang/Class;Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(_t,val){
-return{__cls:_JLI+"MethodHandle",_jsFn(){return val;},_boundArgs:[]};},
-"identity(Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;"(){
-return{__cls:_JLI+"MethodHandle",_jsFn(x){return x;},_boundArgs:[]};},
+if(!_t)throw _mEx(_JL+"NullPointerException");
+const d=classObjToDescriptor(_t);
+if(d==="V")throw _mEx(_JL+"IllegalArgumentException","void type");
+return{__cls:_JLI+"MethodHandle",_descriptor:"()"+d,_jsFn(){return val;},_boundArgs:[]};},
+"identity(Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;"(t){
+if(!t)throw _mEx(_JL+"NullPointerException");
+const d=classObjToDescriptor(t);
+if(d==="V")throw _mEx(_JL+"IllegalArgumentException","void type");
+return{__cls:_JLI+"MethodHandle",_descriptor:"("+d+")"+d,_jsFn(x){return x;},_boundArgs:[]};},
 "arrayElementVarHandle(Ljava/lang/Class;)Ljava/lang/invoke/VarHandle;"(arrCls){
 return{__cls:_JLI+"VarHandle",_arrayType:classObjInternalName(arrCls)};}}});
 _reg(_JU+"ServiceLoader$Provider",{
@@ -14880,27 +15037,124 @@ methods:{
 "addShutdownHook(Ljava/lang/Thread;)V":_NOOP,
 "removeShutdownHook(Ljava/lang/Thread;)Z":_RET1,
 "gc()V":_NOOP}});
-// One thread runs everything here, so a lock is never waited for: what is left of it is its hold count, which
-// isHeldByCurrentThread(), isLocked() and getHoldCount() report and unlock() checks, as in the JDK.
-const lockTake=function(){this._holds=(this._holds|0)+1;};
-const lockTry=function(){this._holds=(this._holds|0)+1;return 1;};
+// Threads share a JS isolate, but a yielding Java thread can still hold
+// a lock. Park only the contender and retry the invoke after notification.
+const lockFiber=()=>rt._bgActiveFiber;
+const lockOwner=()=>lockFiber()||1;
+const ownsLock=l=>l._holds>0&&l._owner===lockOwner();
+const checkHeld=l=>{
+if(!ownsLock(l))throw _mEx(_JL+"IllegalMonitorStateException",null);};
+const interrupted=()=>{
+const f=lockFiber(),t=f&&f.threadObj||rt._mainThreadObj;
+if(t&&t._interrupted){t._interrupted=false;throw _mEx(_JL+"InterruptedException",null);}};
+const suspendLock=(f,key,ms)=>{
+f._retryInvoke=true;
+rt._bgYieldWait(key,ms>0?Math.ceil(ms):0);};
+const releaseLock=l=>{
+l._holds=0;
+l._owner=null;
+if(l._contended){
+l._contended=false;
+rt._bgNotifyObject(l._lockWait,true);}};
+const queueLength=l=>{
+if(!l._contended)return 0;
+let n=0;
+for(const f of rt._bgThreads)if(!f.done&&f.state==="WAITING"&&f.waitObj===l._lockWait)n++;
+return n;};
+const lockTimeout=(n,u)=>Number(_iv(u,"toNanos","(J)J",[n]))/1e6;
+const acquireLock=(l,interruptible,ms)=>{
+const f=lockFiber();
+if(interruptible){
+if(f&&f._lockDeadline!=null){
+ms=f._lockDeadline-rt._bgVirtualNowMs;
+f._lockDeadline=null;}
+interrupted();}
+if(l._holds>0&&l._owner!==lockOwner()){
+if(ms<=0)return 0;
+if(f&&rt._bgNativeDepth===0){
+if(ms!=null)f._lockDeadline=rt._bgVirtualNowMs+ms;
+l._contended=true;
+suspendLock(f,l._lockWait||(l._lockWait={}),ms);}
+if(!f&&!rt._bgSteppingFromMain){
+rt._bgSteppingFromMain=true;
+try{rt.stepBackgroundThreads(Math.min(ms||5,5));}finally{rt._bgSteppingFromMain=false;}}
+if(l._holds>0){
+if(ms!=null)return 0;
+throw _mEx(_JL+"IllegalStateException","Cannot suspend this call while waiting for a lock");}}
+l._owner=lockOwner();
+l._holds=(l._holds|0)+1;
+return 1;};
 const lockMethods={
 "<init>()V"(){this._holds=0;},
 "<init>(Z)V"(fair){this._holds=0;this._fair=fair?1:0;},
-"lock()V":lockTake,
-"lockInterruptibly()V":lockTake,
-"tryLock()Z":lockTry,
-"tryLock(JLjava/util/concurrent/TimeUnit;)Z":lockTry,
+"lock()V":waiting(function(){acquireLock(this,false);}),
+"lockInterruptibly()V":waiting(function(){acquireLock(this,true);}),
+"tryLock()Z"(){return acquireLock(this,false,0);},
+"tryLock(JLjava/util/concurrent/TimeUnit;)Z":waiting(function(n,u){return acquireLock(this,true,lockTimeout(n,u));}),
 "unlock()V"(){
-if(!(this._holds>0))throw _mEx(_JL+"IllegalMonitorStateException",null);
-this._holds--;},
-"newCondition()Ljava/util/concurrent/locks/Condition;"(){return{__cls:_JUC+"locks/Condition"};},
-"isHeldByCurrentThread()Z"(){return this._holds>0?1:0;},
+checkHeld(this);
+if(--this._holds===0)releaseLock(this);},
+"newCondition()Ljava/util/concurrent/locks/Condition;"(){return{__cls:_JUC+"locks/Condition",_lock:this,_waiters:[]};},
+"isHeldByCurrentThread()Z"(){return ownsLock(this)?1:0;},
 "isLocked()Z"(){return this._holds>0?1:0;},
-"getHoldCount()I"(){return this._holds|0;},
+"getHoldCount()I"(){return ownsLock(this)?this._holds|0:0;},
 "isFair()Z"(){return this._fair?1:0;},
-"hasQueuedThreads()Z":_RET0,
-"getQueueLength()I":_RET0};
+"hasQueuedThreads()Z"(){return queueLength(this)>0?1:0;},
+"getQueueLength()I"(){return queueLength(this);}};
+// A condition waiter owns a separate notification key. Signal follows
+// arrival order, independent of the scheduler's rotating execution order.
+const signalCondition=(c,all)=>{
+checkHeld(c._lock);
+const q=c._waiters;
+while(q.length){
+const w=q.shift();
+if(w.f&&(w.f.done||(w.interruptible&&w.f.threadObj&&w.f.threadObj._interrupted)))continue;
+if(w.end<=rt._bgVirtualNowMs)continue;
+w.signaled=true;
+if(w.f)rt._bgNotifyObject(w,false);
+if(!all)break;}};
+const awaitCondition=(c,interruptible,ms,nanos)=>{
+const f=lockFiber(),l=c._lock;
+let w=f&&f._conditionWait;
+if(!w){
+if(interruptible)interrupted();
+checkHeld(l);
+if(ms<=0)return nanos!==undefined?nanos:0;
+w={f,queue:c._waiters,holds:l._holds,interruptible,signaled:false,start:rt._bgVirtualNowMs,
+end:ms===undefined?Infinity:rt._bgVirtualNowMs+ms};
+c._waiters.push(w);
+releaseLock(l);
+if(f&&rt._bgNativeDepth===0)f._conditionWait=w;}
+const left=w.end-rt._bgVirtualNowMs;
+if(!w.signaled&&left>0&&!(interruptible&&f&&f.threadObj&&f.threadObj._interrupted)){
+if(f&&rt._bgNativeDepth===0)suspendLock(f,w,Number.isFinite(left)?left:0);
+// A synchronous caller cannot park its JS stack. Run pending workers
+// within the same bounded slice used for Object.wait on this path.
+if(!f&&!rt._bgSteppingFromMain&&rt._bgThreads.length){
+rt._bgSteppingFromMain=true;
+try{rt.stepBackgroundThreads(Math.min(left,5));}finally{rt._bgSteppingFromMain=false;}}
+if(!w.signaled&&Number.isFinite(left))rt._advanceSleepClock(left);}
+removeConditionWait(w);
+acquireLock(l,false);
+l._holds=w.holds;
+if(f)f._conditionWait=null;
+if(!w.signaled){
+if(interruptible)interrupted();
+if(!Number.isFinite(w.end))throw _mEx(_JL+"IllegalStateException","Cannot suspend this call on a condition");}
+if(nanos!==undefined){
+const remaining=nanos-BigInt(Math.trunc((rt._bgVirtualNowMs-w.start)*1e6));
+return !w.signaled&&remaining>0n?0n:remaining;}
+return w.signaled?1:0;};
+_reg(_JUC+"locks/Condition",{isInterface:true,methods:{
+"await()V":waiting(function(){awaitCondition(this,true);}),
+"awaitUninterruptibly()V":waiting(function(){awaitCondition(this,false);}),
+"awaitNanos(J)J":waiting(function(n){return awaitCondition(this,true,Number(n)/1e6,n);}),
+"await(JLjava/util/concurrent/TimeUnit;)Z":waiting(function(n,u){return awaitCondition(this,true,lockTimeout(n,u));}),
+"awaitUntil(Ljava/util/Date;)Z":waiting(function(d){
+const end=_iv(d,"getTime","()J",_EA);
+return awaitCondition(this,true,Number(end-_is(_JL+"System","currentTimeMillis","()J",_EA)));}),
+"signal()V"(){signalCondition(this,false);},
+"signalAll()V"(){signalCondition(this,true);}}});
 _reg(_JUC+"locks/Lock",{isInterface:true,methods:lockMethods});
 _reg(_JUC+"locks/ReentrantLock",{interfaces:[_JUC+"locks/Lock",_SER],methods:lockMethods});
 _reg(_JUC+"locks/ReadWriteLock",{isInterface:true,methods:{}});
@@ -17135,29 +17389,17 @@ regNew(_JUC+"ConcurrentSkipListSet",{
 superName:_JU+"TreeSet",
 interfaces:[_JU+"NavigableSet",_JU+"SortedSet",_JU+"Set",_COL,_ITB],
 methods:treeSetNavMethods});
-const _lockInc=function(){this._holds=(this._holds|0)+1;};
-const _tryLockFn=function(){this._holds=(this._holds|0)+1;return 1;};
 const _noopFn=function(){};
-const simpleLockMethods=withBare({
+const lockBase=rt.nativeClasses.get(_JUC+"locks/ReentrantLock").methods;
+regNew(_JUC+"locks/ReentrantReadWriteLock$ReadLock",{interfaces:[_JUC+"locks/Lock"],methods:withBare({
 "<init>()V"(){this._holds=0;},
-"lock()V":_lockInc,
-"lockInterruptibly()V":_lockInc,
-"tryLock()Z":_tryLockFn,
-"tryLock(JLjava/util/concurrent/TimeUnit;)Z":_tryLockFn,
+"lock()V"(){this._holds=(this._holds|0)+1;},
+"lockInterruptibly()V"(){this._holds=(this._holds|0)+1;},
+"tryLock()Z"(){this._holds=(this._holds|0)+1;return 1;},
+"tryLock(JLjava/util/concurrent/TimeUnit;)Z"(){this._holds=(this._holds|0)+1;return 1;},
 "unlock()V"(){if((this._holds|0)>0)this._holds--;},
-"newCondition()Ljava/util/concurrent/locks/Condition;"(){return{__cls:_JUC+"locks/Condition"};}});
-regNew(_JUC+"locks/Condition",{
-isInterface:true,
-methods:withBare({
-"await()V":_noopFn,
-"await(JLjava/util/concurrent/TimeUnit;)Z":_RET1,
-"awaitNanos(J)J"(n){return typeof n==="bigint"?n:BigInt(Math.trunc(Number(n)||0));},
-"awaitUntil(Ljava/util/Date;)Z":_RET1,
-"awaitUninterruptibly()V":_noopFn,
-"signal()V":_noopFn,
-"signalAll()V":_noopFn})});
-regNew(_JUC+"locks/ReentrantReadWriteLock$ReadLock",{interfaces:[_JUC+"locks/Lock"],methods:simpleLockMethods});
-regNew(_JUC+"locks/ReentrantReadWriteLock$WriteLock",{interfaces:[_JUC+"locks/Lock"],methods:simpleLockMethods});
+"newCondition()Ljava/util/concurrent/locks/Condition;"(){throw _mEx(_JL+"UnsupportedOperationException",null);}})});
+regNew(_JUC+"locks/ReentrantReadWriteLock$WriteLock",{interfaces:[_JUC+"locks/Lock"],methods:lockBase});
 const _rwReadLock=function(){return this._readLock||(this._readLock={__cls:_JUC+"locks/ReentrantReadWriteLock$ReadLock",_holds:0});};
 const _rwWriteLock=function(){return this._writeLock||(this._writeLock={__cls:_JUC+"locks/ReentrantReadWriteLock$WriteLock",_holds:0});};
 const _rwReadCount=function(){return this._readLock?(this._readLock._holds|0):0;};
@@ -17177,9 +17419,9 @@ this._fair=!!fair;},
 "isFair()Z"(){return this._fair?1:0;},
 "getReadLockCount()I":_rwReadCount,
 "isWriteLocked()Z":_rwWriteLocked,
-"isWriteLockedByCurrentThread()Z":_rwWriteLocked,
+"isWriteLockedByCurrentThread()Z"(){return this._writeLock&&lockBase["isHeldByCurrentThread()Z"].call(this._writeLock)?1:0;},
 "getReadHoldCount()I":_rwReadCount,
-"getWriteHoldCount()I"(){return this._writeLock?(this._writeLock._holds|0):0;}});
+"getWriteHoldCount()I"(){return this._writeLock?lockBase["getHoldCount()I"].call(this._writeLock):0;}});
 regNew(_JUC+"locks/ReentrantReadWriteLock",{interfaces:[_JUC+"locks/ReadWriteLock",_SER],methods:rwLockMethods});
 regNew(_JUC+"ReentrantReadWriteLock",{superName:_JUC+"locks/ReentrantReadWriteLock",interfaces:[_JUC+"locks/ReadWriteLock"],methods:rwLockMethods});
 const _slWrite=function(){this._writeLocked=true;this._version=(this._version||256n)+128n;return this._version;};
@@ -17516,53 +17758,63 @@ const tgt=(obj&&obj.__cls&&isAuthProtectedMemberInHierarchy(obj.__cls,upd._field
 reportAuthBlock("reflect",tgt,"AtomicFieldUpdater.write");
 throw _mEx(_JL+"SecurityException","AtomicFieldUpdater blocked for protected auth member: "+tgt);}
 rt.putField(obj,upd._owner,upd._field,desc,val);};
-const makeUpdaterCtor=function(clsName,isRef){
-return function(c,a1,a2){
-const owner=classObjInternalName(c),field=_js(isRef?a2:a1);
+// Primitive and reference field updaters share the guarded field access path.
+// Precompute descriptors once. The field's actual reference type can be
+// narrower than Object, even though the updater's own methods use erasure.
+const registerFieldUpdater=function(name,desc,kind){
+const cls=_JUC+"atomic/Atomic"+name+"FieldUpdater";
+const ref=desc===_LO,long=desc==="J";
+const cast=ref?v=>v===undefined?null:v:long?v=>_I64(v||0n):v=>v|0;
+const create=function(c,a1,a2){
+const owner=classObjInternalName(c),field=_js(ref?a2:a1);
 if(isAuthProtectedMemberInHierarchy(owner,field,rt)){
-reportAuthBlock("reflect",owner+"."+field,clsName+".newUpdater");
+reportAuthBlock("reflect",owner+"."+field,cls+".newUpdater");
 throw _mEx(_JL+"SecurityException","AtomicFieldUpdater blocked for protected auth member: "+owner+"."+field);}
-return{__cls:clsName,_owner:owner,_field:field};};};
-const intUpdNew=makeUpdaterCtor(_JUC+"atomic/AtomicIntegerFieldUpdater",false);
-const intUpdCas=function(o,e,u){if((readUpdaterField(this,o,"I")|0)===(e|0)){writeUpdaterField(this,o,"I",u|0);return 1;}return 0;};
-const intUpdSet=function(o,v){writeUpdaterField(this,o,"I",v|0);};
-regNew(_JUC+"atomic/AtomicIntegerFieldUpdater",{
-staticMethods:{newUpdater:intUpdNew,"newUpdater(Ljava/lang/Class;Ljava/lang/String;)Ljava/util/concurrent/atomic/AtomicIntegerFieldUpdater;":intUpdNew},
-methods:{
-"get(Ljava/lang/Object;)I"(o){return readUpdaterField(this,o,"I")|0;},
-"set(Ljava/lang/Object;I)V":intUpdSet,"lazySet(Ljava/lang/Object;I)V":intUpdSet,
-"compareAndSet(Ljava/lang/Object;II)Z":intUpdCas,"weakCompareAndSet(Ljava/lang/Object;II)Z":intUpdCas,
-"getAndSet(Ljava/lang/Object;I)I"(o,v){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",v|0);return p;},
-"getAndIncrement(Ljava/lang/Object;)I"(o){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",(p+1)|0);return p;},
-"incrementAndGet(Ljava/lang/Object;)I"(o){const n=((readUpdaterField(this,o,"I")|0)+1)|0;writeUpdaterField(this,o,"I",n);return n;},
-"getAndDecrement(Ljava/lang/Object;)I"(o){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",(p-1)|0);return p;},
-"decrementAndGet(Ljava/lang/Object;)I"(o){const n=((readUpdaterField(this,o,"I")|0)-1)|0;writeUpdaterField(this,o,"I",n);return n;},
-"getAndAdd(Ljava/lang/Object;I)I"(o,d){const p=readUpdaterField(this,o,"I")|0;writeUpdaterField(this,o,"I",(p+(d|0))|0);return p;},
-"addAndGet(Ljava/lang/Object;I)I"(o,d){const n=((readUpdaterField(this,o,"I")|0)+(d|0))|0;writeUpdaterField(this,o,"I",n);return n;}}});
-const longUpdNew=makeUpdaterCtor(_JUC+"atomic/AtomicLongFieldUpdater",false);
-const longUpdCas=function(o,e,u){const p=_I64(readUpdaterField(this,o,"J")||0n);if(p===_I64(e)){writeUpdaterField(this,o,"J",_I64(u));return 1;}return 0;};
-const longUpdSet=function(o,v){writeUpdaterField(this,o,"J",_I64(v));};
-regNew(_JUC+"atomic/AtomicLongFieldUpdater",{
-staticMethods:{newUpdater:longUpdNew,"newUpdater(Ljava/lang/Class;Ljava/lang/String;)Ljava/util/concurrent/atomic/AtomicLongFieldUpdater;":longUpdNew},
-methods:{
-"get(Ljava/lang/Object;)J"(o){const v=readUpdaterField(this,o,"J");return typeof v==="bigint"?v:BigInt(Math.trunc(v||0));},
-"set(Ljava/lang/Object;J)V":longUpdSet,"lazySet(Ljava/lang/Object;J)V":longUpdSet,
-"compareAndSet(Ljava/lang/Object;JJ)Z":longUpdCas,"weakCompareAndSet(Ljava/lang/Object;JJ)Z":longUpdCas,
-"getAndSet(Ljava/lang/Object;J)J"(o,v){const p=_I64(readUpdaterField(this,o,"J")||0n);writeUpdaterField(this,o,"J",_I64(v));return p;},
-"getAndIncrement(Ljava/lang/Object;)J"(o){const p=_I64(readUpdaterField(this,o,"J")||0n);writeUpdaterField(this,o,"J",_I64(p+1n));return p;},
-"incrementAndGet(Ljava/lang/Object;)J"(o){const n=_I64((readUpdaterField(this,o,"J")||0n)+1n);writeUpdaterField(this,o,"J",n);return n;},
-"getAndAdd(Ljava/lang/Object;J)J"(o,d){const p=_I64(readUpdaterField(this,o,"J")||0n);writeUpdaterField(this,o,"J",_I64(p+_I64(d)));return p;},
-"addAndGet(Ljava/lang/Object;J)J"(o,d){const n=_I64((readUpdaterField(this,o,"J")||0n)+_I64(d));writeUpdaterField(this,o,"J",n);return n;}}});
-const refUpdNew=makeUpdaterCtor(_JUC+"atomic/AtomicReferenceFieldUpdater",true);
-const refUpdCas=function(o,e,u){if(readUpdaterField(this,o,_LO)===e){writeUpdaterField(this,o,_LO,u);return 1;}return 0;};
-const refUpdSet=function(o,v){writeUpdaterField(this,o,_LO,v);};
-regNew(_JUC+"atomic/AtomicReferenceFieldUpdater",{
-staticMethods:{newUpdater:refUpdNew,"newUpdater(Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;)Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;":refUpdNew},
-methods:{
-"get(Ljava/lang/Object;)Ljava/lang/Object;"(o){return readUpdaterField(this,o,_LO);},
-"set(Ljava/lang/Object;Ljava/lang/Object;)V":refUpdSet,"lazySet(Ljava/lang/Object;Ljava/lang/Object;)V":refUpdSet,
-"compareAndSet(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z":refUpdCas,"weakCompareAndSet(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z":refUpdCas,
-"getAndSet(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"(o,v){const p=readUpdaterField(this,o,_LO);writeUpdaterField(this,o,_LO,v);return p;}}});
+return{__cls:cls,_owner:owner,_field:field,_desc:ref?classObjToDescriptor(a1):desc};};
+const get=(u,o)=>cast(readUpdaterField(u,o,u._desc));
+const put=(u,o,v)=>writeUpdaterField(u,o,u._desc,v);
+const set=function(o,v){put(this,o,cast(v));};
+const cas=function(o,e,v){if(get(this,o)!==cast(e))return 0;put(this,o,cast(v));return 1;};
+const p="("+_LO,s=p+desc,one=s+")"+desc,zero=p+")"+desc,swap=s+desc+")Z";
+const methods={
+["get"+zero](o){return get(this,o);},
+["set"+s+")V"]:set,["lazySet"+s+")V"]:set,
+["compareAndSet"+swap]:cas,["weakCompareAndSet"+swap]:cas,
+["getAndSet"+one](o,v){const prev=get(this,o);put(this,o,cast(v));return prev;}};
+if(!ref){
+const unit=long?1n:1;
+const add=function(delta,after){return function(o,x){
+const prev=get(this,o),next=cast(prev+(delta===null?cast(x):delta));
+put(this,o,next);return after?next:prev;};};
+methods["getAndIncrement"+zero]=add(unit,false);
+methods["incrementAndGet"+zero]=add(unit,true);
+methods["getAndDecrement"+zero]=add(-unit,false);
+methods["decrementAndGet"+zero]=add(-unit,true);
+methods["getAndAdd"+one]=add(null,false);
+methods["addAndGet"+one]=add(null,true);}
+const apply=ref?"apply":"applyAs"+kind;
+for(const binary of [false,true]){
+const fnClass=_JUF+kind+(binary?"BinaryOperator":"UnaryOperator");
+const fnDesc="("+desc+(binary?desc:"")+")"+desc;
+const sig=(binary?s:p)+"L"+fnClass+";)"+desc;
+const update=function(after){return function(o,x,op){
+if(!binary)op=x;
+if(!op)throw _mEx(_NPE,"operator");
+// The operator may itself change the field. Retry with the latest value
+// instead of overwriting a nested write with the result of a stale read.
+let prev=get(this,o);
+for(;;){
+const next=cast(_ii(op,fnClass,apply,fnDesc,binary?[prev,x]:[prev]));
+const cur=get(this,o);
+if(cur===prev){put(this,o,next);return after?next:prev;}
+prev=cur;}};};
+methods[(binary?"getAndAccumulate":"getAndUpdate")+sig]=update(false);
+methods[(binary?"accumulateAndGet":"updateAndGet")+sig]=update(true);}
+const factory="newUpdater(Ljava/lang/Class;"+(ref?"Ljava/lang/Class;":"")+"Ljava/lang/String;)L"+cls+";";
+regNew(cls,{staticMethods:{newUpdater:create,[factory]:create},methods});};
+registerFieldUpdater("Integer","I","Int");
+registerFieldUpdater("Long","J","Long");
+registerFieldUpdater("Reference",_LO,"");
 regNew(_JUC+"RejectedExecutionHandler",{isInterface:true});
 regNew(_JUC+"ThreadPoolExecutor$CallerRunsPolicy",{
 interfaces:[_JUC+"RejectedExecutionHandler"],
@@ -19186,29 +19438,119 @@ methods:{
 "atZone(Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;"(z){const zn=z||defaultZoneId,off=(zn&&zn._offsetSec)|0;if(this._year!==undefined){const s=instDaysFromCivil(BigInt(this._year),BigInt(this._month),BigInt(this._day))*86400n+BigInt(this._hour*3600+this._minute*60+this._second)-BigInt(off);return{__cls:_JT+"ZonedDateTime",_date:new Date(Number(s)*1000+Math.floor((this._nano|0)/1000000)),_sec:s,_nano:this._nano|0,_offsetSec:off,_zone:zn};}const d=jsDateFromTemporal(this);return{__cls:_JT+"ZonedDateTime",_date:d,_sec:BigInt(Math.floor(d.getTime()/1000)),_zone:zn};},
 "toString()Ljava/lang/String;"(){if(this._year!==undefined)return pad4(this._year)+"-"+pad2(this._month)+"-"+pad2(this._day)+"T"+pad2(this._hour)+":"+pad2(this._minute)+((this._second||this._nano)?(":"+pad2(this._second)+_fmtNanoFrac(this._nano|0)):"");return(this._date||new Date()).toISOString().replace("Z","");}}
 },true);
-regAugment(_JT+"Duration",{
-staticFields:{ZERO:{__cls:_JT+"Duration",_millis:0n,_ms:0}},
-staticMethods:withBare({
-"ofNanos(J)Ljava/time/Duration;"(ns){const ms=_I64(ns)/1000000n;return{__cls:_JT+"Duration",_millis:ms,_ms:Number(ms)};},
-"ofMillis(J)Ljava/time/Duration;"(ms){const m=_I64(ms);return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofSeconds(J)Ljava/time/Duration;"(s){const m=_I64(s)*1000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofSeconds(JJ)Ljava/time/Duration;"(s,ns){const m=_I64(s)*1000n+_I64(ns)/1000000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofMinutes(J)Ljava/time/Duration;"(v){const m=_I64(v)*60000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofHours(J)Ljava/time/Duration;"(v){const m=_I64(v)*3600000n;return{__cls:_JT+"Duration",_millis:m,_ms:Number(m)};},
-"ofDays(J)Ljava/time/Duration;"(d){const ms=_I64(d)*86400000n;return{__cls:_JT+"Duration",_millis:ms,_ms:Number(ms)};},
+// Nanosecond precision is required before and after the engine bridge is installed.
+const durToMs=function(s,n){
+let ts=s,tn=BigInt(n);
+if(ts<0n&&tn>0n){ts+=1n;tn-=_NS_PER_SEC;}
+return ts*1000n+(tn/1000000n);};
+const durMk=function(secBig,nanoBig){
+let s=BigInt(secBig),n=BigInt(nanoBig||0n);
+if(n>=_NS_PER_SEC||n<0n){
+let q=n/_NS_PER_SEC,r=n%_NS_PER_SEC;
+if(r<0n){q-=1n;r+=_NS_PER_SEC;}
+s+=q;n=r;}
+if(s<_I64_MIN||s>_I64_MAX)throw _mEx(_JL+"ArithmeticException","long overflow");
+const ms=durToMs(s,n);
+return{__cls:_JT+"Duration",_sec:s,_nano:Number(n)|0,_millis:ms,_ms:Number(ms)};};
+const durParts=function(d){
+if(d&&typeof d._sec==="bigint")return{s:d._sec,n:(d._nano|0)};
+const ms=d?(d._millis!==undefined?BigInt(d._millis):BigInt(Math.trunc(d._ms||0))):0n;
+let s=ms/1000n,r=ms%1000n;
+if(r<0n){s-=1n;r+=1000n;}
+return{s,n:Number(r*1000000n)|0};};
+const durParseRe=/^([-+]?)P(?:([-+]?[0-9]+)D)?(T(?:([-+]?[0-9]+)H)?(?:([-+]?[0-9]+)M)?(?:([-+]?[0-9]+)(?:[.,]([0-9]{0,9}))?S)?)?$/i;
+const durParse=function(cs){
+if(cs==null)throw _mEx(_NPE,"text");
+const txt=_js(cs);
+const dtpe=function(msg,idx){const ex=_mEx(_JT+"format/DateTimeParseException",msg+": '"+txt+"' at index "+(idx|0));ex._parsed=txt;ex._errIdx=idx|0;return ex;};
+const m=durParseRe.exec(txt);
+if(!m)throw dtpe("Text cannot be parsed to a Duration",0);
+const negAll=m[1]==="-";
+const dayS=m[2],tPart=m[3],hrS=m[4],minS=m[5],secS=m[6],fracS=m[7];
+if(tPart==="T"||tPart==="t")throw dtpe("Text cannot be parsed to a Duration",txt.length-1);
+if(dayS===undefined&&hrS===undefined&&minS===undefined&&secS===undefined)throw dtpe("Text cannot be parsed to a Duration",0);
+const chk64=function(v){if(v<_I64_MIN||v>_I64_MAX)throw dtpe("Text cannot be parsed to a Duration: overflow",0);return v;};
+const parseComp=function(s,unit){return chk64(chk64(BigInt(s))*unit);};
+try{
+let totalSec=0n;
+if(dayS!==undefined)totalSec=chk64(totalSec+parseComp(dayS,86400n));
+if(hrS!==undefined)totalSec=chk64(totalSec+parseComp(hrS,3600n));
+if(minS!==undefined)totalSec=chk64(totalSec+parseComp(minS,60n));
+let totalNano=0n;
+if(secS!==undefined){
+const sv=chk64(BigInt(secS));
+totalSec=chk64(totalSec+sv);
+if(fracS!==undefined&&fracS.length>0){
+const padded=fracS.padEnd(9,"0");
+const secNeg=secS.charCodeAt(0)===45;
+totalNano=BigInt(padded)*(secNeg?-1n:1n);}}
+if(negAll){totalSec=chk64(-totalSec);totalNano=-totalNano;}
+if(totalNano<0n){totalSec=chk64(totalSec-1n);totalNano+=_NS_PER_SEC;}
+else if(totalNano>=_NS_PER_SEC){totalSec=chk64(totalSec+1n);totalNano-=_NS_PER_SEC;}
+return durMk(totalSec,totalNano);
+}catch(e){
+if(e&&e.__cls===_JT+"format/DateTimeParseException")throw e;
+throw dtpe("Text cannot be parsed to a Duration",0);}};
+const durZero=durMk(0n,0n);
+const durSt=withBare({
 "between(Ljava/time/temporal/Temporal;Ljava/time/temporal/Temporal;)Ljava/time/Duration;"(a,b){
-const diff=BigInt(Math.trunc(jsDateFromTemporal(b).getTime()-jsDateFromTemporal(a).getTime()));
-return{__cls:_JT+"Duration",_millis:diff,_ms:Number(diff)};}}),
-methods:withBare({
-"toNanos()J"(){return _I64((this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))*1000000n);},
-"toMillis()J"(){return _I64(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)));},
-"toSeconds()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/1000n;},
-"toMinutes()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/60000n;},
-"toHours()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/3600000n;},
-"toDays()J"(){return(this._millis!==undefined?BigInt(this._millis):BigInt(Math.trunc(this._ms||0)))/86400000n;},
-"isZero()Z"(){return Number(this._millis!==undefined?this._millis:(this._ms||0))===0?1:0;},
-"isNegative()Z"(){return Number(this._millis!==undefined?this._millis:(this._ms||0))<0?1:0;}})
-},false);
+if(a==null||b==null)throw _mEx(_NPE,"temporal");
+if(a.__cls===_JT+"Instant"&&b.__cls===a.__cls){
+const start=instParts(a),end=instParts(b);
+return durMk(end.s-start.s,BigInt(end.n-start.n));}
+return durMk(0n,BigInt(Math.trunc(jsDateFromTemporal(b).getTime()-jsDateFromTemporal(a).getTime()))*1000000n);},
+"parse(Ljava/lang/CharSequence;)Ljava/time/Duration;":durParse,
+"ofNanos(J)Ljava/time/Duration;"(ns){return durMk(0n,_I64(ns));},
+"ofMillis(J)Ljava/time/Duration;"(ms){const m=_I64(ms);return durMk(m/1000n,(m%1000n)*1000000n);},
+"ofSeconds(J)Ljava/time/Duration;"(s){return durMk(_I64(s),0n);},
+"ofSeconds(JJ)Ljava/time/Duration;"(s,ns){return durMk(_I64(s),_I64(ns));},
+"ofMinutes(J)Ljava/time/Duration;"(v){return durMk(_I64(v)*60n,0n);},
+"ofHours(J)Ljava/time/Duration;"(v){return durMk(_I64(v)*3600n,0n);},
+"ofDays(J)Ljava/time/Duration;"(d){return durMk(_I64(d)*86400n,0n);}});
+_reg(_JT+"Duration",{
+interfaces:[_JT+"temporal/TemporalAmount",_CMP,_SER],
+staticFields:{ZERO:durZero},
+staticMethods:durSt,
+methods:_OA({},durSt,withBare({
+"getSeconds()J"(){return durParts(this).s;},
+"getNano()I"(){return durParts(this).n|0;},
+"toMillis()J"(){const p=durParts(this);const m=durToMs(p.s,p.n);if(m<_I64_MIN||m>_I64_MAX)throw _mEx(_JL+"ArithmeticException","long overflow");return m;},
+"toNanos()J"(){const p=durParts(this);const ns=p.s*_NS_PER_SEC+BigInt(p.n);if(ns<_I64_MIN||ns>_I64_MAX)throw _mEx(_JL+"ArithmeticException","long overflow");return ns;},
+"toSeconds()J"(){return durParts(this).s;},
+"toMinutes()J"(){return durParts(this).s/60n;},
+"toHours()J"(){return durParts(this).s/3600n;},
+"toDays()J"(){return durParts(this).s/86400n;},
+"toSecondsPart()I"(){return Number(durParts(this).s%60n)|0;},
+"toMillisPart()I"(){return Math.trunc(durParts(this).n/1000000)|0;},
+"toNanosPart()I"(){return durParts(this).n|0;},
+"isZero()Z"(){const p=durParts(this);return(p.s===0n&&p.n===0)?1:0;},
+"isNegative()Z"(){return durParts(this).s<0n?1:0;},
+"isPositive()Z"(){const p=durParts(this);return(p.s>0n||(p.s===0n&&p.n>0))?1:0;},
+"negated()Ljava/time/Duration;"(){const p=durParts(this);return durMk(-p.s,-BigInt(p.n));},
+"abs()Ljava/time/Duration;"(){const p=durParts(this);return p.s<0n?durMk(-p.s,-BigInt(p.n)):this;},
+"plus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=durParts(this),b=durParts(o);return durMk(a.s+b.s,BigInt(a.n+b.n));},
+"minus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=durParts(this),b=durParts(o);return durMk(a.s-b.s,BigInt(a.n-b.n));},
+"plusSeconds(J)Ljava/time/Duration;"(v){const p=durParts(this);return durMk(p.s+_I64(v),BigInt(p.n));},
+"plusMillis(J)Ljava/time/Duration;"(v){const p=durParts(this),m=_I64(v);return durMk(p.s+m/1000n,BigInt(p.n)+(m%1000n)*1000000n);},
+"plusNanos(J)Ljava/time/Duration;"(v){const p=durParts(this);return durMk(p.s,BigInt(p.n)+_I64(v));},
+"multipliedBy(J)Ljava/time/Duration;"(m){const k=_I64(m);if(k===0n)return durZero;if(k===1n)return this;const p=durParts(this);return durMk(p.s*k,BigInt(p.n)*k);},
+"dividedBy(J)Ljava/time/Duration;"(d){const k=_I64(d);if(k===0n)throw _mEx(_JL+"ArithmeticException","Cannot divide by zero");if(k===1n)return this;const p=durParts(this);const tot=p.s*_NS_PER_SEC+BigInt(p.n);return durMk(0n,tot/k);},
+"compareTo(Ljava/time/Duration;)I"(o){if(!o)throw _mEx(_NPE,"otherDuration");const a=durParts(this),b=durParts(o);return a.s!==b.s?(a.s<b.s?-1:1):a.n-b.n;},
+"compareTo(Ljava/lang/Object;)I"(o){return _iv(this,"compareTo","(Ljava/time/Duration;)I",[o]);},
+"equals(Ljava/lang/Object;)Z"(o){if(o===this)return 1;if(!o||o.__cls!==_JT+"Duration")return 0;const a=durParts(this),b=durParts(o);return(a.s===b.s&&a.n===b.n)?1:0;},
+"hashCode()I"(){const p=durParts(this),u=BigInt.asUintN(64,p.s);return((Number((u^(u>>32n))&0xFFFFFFFFn)|0)+Math.imul(51,p.n))|0;},
+"toString()Ljava/lang/String;"(){
+const p=durParts(this);if(p.s===0n&&p.n===0)return"PT0S";
+let effSec=p.s,effNano=p.n;
+if(effSec<0n&&effNano>0){effSec+=1n;effNano=1000000000-effNano;}
+const neg=p.s<0n;const hrs=effSec/3600n,mins=(effSec%3600n)/60n,secs=effSec%60n;
+let out="PT";
+if(hrs!==0n)out+=hrs+"H";
+if(mins!==0n)out+=mins+"M";
+if(secs===0n&&effNano===0&&out.length>2)return out;
+if(secs===0n&&neg)out+="-0";else out+=secs;
+if(effNano>0)out+="."+String(effNano).padStart(9,"0").replace(/0+$/,"");
+return out+"S";}}))});
 {const _dtfMk=function(pat,kind){return{__cls:_JT+"format/DateTimeFormatter",_pattern:pat,_kind:kind};};
 const _dtfValidYmd=function(y,mo,dy){
 if(mo<1||mo>12||dy<1)return false;
@@ -21775,27 +22117,149 @@ SrcOver:{__cls:"java/awt/AlphaComposite",_rule:3,_alpha:1.0}},
 staticMethods:{
 "getInstance(I)Ljava/awt/AlphaComposite;"(r){return{__cls:"java/awt/AlphaComposite",_rule:r|0,_alpha:1.0};},
 "getInstance(IF)Ljava/awt/AlphaComposite;"(r,a){return{__cls:"java/awt/AlphaComposite",_rule:r|0,_alpha:Math.fround(a)};}}});
-regNew("java/awt/image/DataBufferInt",{
-methods:{
-"getData()[I"(){return this._pixels;},
-"getSize()I"(){return this._pixels?this._pixels.length:0;}}});
-regNew("java/awt/image/WritableRaster",{
-methods:{
-"getWidth()I"(){return this._width|0;},
-"getHeight()I"(){return this._height|0;},
-"getDataBuffer()Ljava/awt/image/DataBuffer;"(){return{__cls:"java/awt/image/DataBufferInt",_pixels:this._pixels};},
-"getPixels(IIII[I)[I"(x,y,w,h,dst){
-const out=dst||new Int32Array(w*h*4);
-out.__cls="[I";
+// Packed images share one int per pixel. Interleaved images share the
+// original byte storage (including stride and band order) with child views.
+const _awtImg="java/awt/image/",_db=_awtImg+"DataBuffer",_wr=_awtImg+"WritableRaster",_ras=_awtImg+"Raster";
+const _rasterError=()=>{throw _mEx(_awtImg+"RasterFormatException","Invalid raster layout");};
+const _pixelError=()=>{throw _mEx(_JL+"ArrayIndexOutOfBoundsException","Coordinate out of bounds");};
+function _pixelArray(size,type){
+if(size<0||size>67108864)_rasterError();
+const pixels=type===3?new Int32Array(size):new Int8Array(size);
+pixels.__cls=type===3?"[I":"[B";
+return pixels;}
+function _buffer(data,size,type,offset=0){
+if(!data||offset<0||size<0||size+offset>data.length)_rasterError();
+return{__cls:_db+(type===3?"Int":"Byte"),_pixels:data,_size:size,_type:type,_offset:offset};}
+regNew(_awtImg+"RasterFormatException",{superName:_JL+"RuntimeException"});
+regNew(_db,{staticFields:{TYPE_BYTE:0,TYPE_USHORT:1,TYPE_SHORT:2,TYPE_INT:3,TYPE_FLOAT:4,TYPE_DOUBLE:5},methods:{
+"getDataType()I"(){return this._type;},
+"getSize()I"(){return this._size;},
+"getOffset()I"(){return this._offset;},
+"getNumBanks()I":_RET1,
+"getElem(I)I"(i){const v=this._pixels[this._offset+i];if(v===undefined)_pixelError();return this._type===0?v&255:v;},
+"setElem(II)V"(i,v){i+=this._offset;if(i<0||i>=this._pixels.length)_pixelError();this._pixels[i]=v;}}});
+for(const t of [0,3]){
+const a=t===3?"[I":"[B";
+regNew(_db+(t===3?"Int":"Byte"),{superName:_db,methods:{
+"<init>(I)V"(n){_OA(this,_buffer(_pixelArray(n,t),n,t));},
+["<init>("+a+"I)V"](v,n){_OA(this,_buffer(v,n,t));},
+["<init>("+a+"II)V"](v,n,o){_OA(this,_buffer(v,n,t,o));},
+["getData()"+a](){return this._pixels;}}});}
+function _raster(data,t,w,h,stride,step,bands,p){
+const packed=t===3;
+if(!packed&&t!==0)throw _mEx(_IAE,"Unsupported data type");
+if(!(w>0&&h>0&&w*h<=16777216&&step>0&&stride>0&&bands&&bands.length))_rasterError();
+let last=0;
+for(const b of bands){
+if(!packed&&b<0)_rasterError();
+if(!packed&&b>last)last=b;}
+const count=stride*(h-1)+step*(w-1)+last+1;
+if(!data)data=_buffer(_pixelArray(count,t),count,t);
+if(data._type!==t||count>data._size)_rasterError();
+return{__cls:_wr,_width:w,_height:h,_pixels:data._pixels,_buffer:data,_step:step,_stride:stride,
+_bands:Array.from(bands),_off:data._offset,_x:p?p.x:0,_y:p?p.y:0,_packed:packed};}
+function _position(r,x,y){
+x-=r._x;y-=r._y;
+if(x<0||y<0||x>=r._width||y>=r._height)_pixelError();
+return r._off+y*r._stride+x*r._step;}
+function _sample(r,i,b){
+const band=r._bands[b];
+if(band===undefined)_pixelError();
+return r._packed?(r._pixels[i]&band)>>>(31-Math.clz32(band&-band)):r._pixels[i+band]&255;}
+function _putSample(r,i,b,v){
+const band=r._bands[b];
+if(band===undefined)_pixelError();
+if(r._packed)r._pixels[i]=(r._pixels[i]&~band)|((v<<(31-Math.clz32(band&-band)))&band);
+else r._pixels[i+band]=v;}
+function _childRaster(x,y,w,h,tx,ty,bands){
+if(w<=0||h<=0||x<this._x||y<this._y||x+w>this._x+this._width||y+h>this._y+this._height)_rasterError();
+return{...this,_off:_position(this,x,y),_x:tx,_y:ty,_width:w,_height:h,
+_bands:bands?Array.from(bands,b=>{if(b<0||b>=this._bands.length)_pixelError();return this._bands[b];}):this._bands};}
+function _rasterPixels(r,x,y,w,h,data,elements,write){
+const raw=elements&&r._packed,n=raw?1:r._bands.length;
+if(x<r._x||y<r._y||w<0||h<0||x+w>r._x+r._width||y+h>r._y+r._height)_pixelError();
+if(!data&&!write)data=_pixelArray(n*w*h,elements?r._buffer._type:3);
+if(!data||data.length<n*w*h)_pixelError();
 let k=0;
-for(let j=0;j<h;j++){
-for(let i=0;i<w;i++){
-const argb=this._pixels[(y+j)*this._width+(x+i)]|0;
-out[k++]=(argb>>>16)&0xFF;
-out[k++]=(argb>>>8)&0xFF;
-out[k++]=argb&0xFF;
-out[k++]=(argb>>>24)&0xFF;}}
-return out;}}});
+for(let row=0;row<h;row++){
+let i=r._off+(y+row-r._y)*r._stride+(x-r._x)*r._step;
+for(let col=0;col<w;col++,i+=r._step){
+if(raw){if(write)r._pixels[i]=data[k++];else data[k++]=r._pixels[i];}
+else for(let b=0;b<n;b++){
+if(write)_putSample(r,i,b,data[k++]);else data[k++]=_sample(r,i,b);}}}
+return data;}
+function _pasteRaster(dx,dy,src){
+const x0=Math.max(this._x,src._x+dx),y0=Math.max(this._y,src._y+dy);
+const x1=Math.min(this._x+this._width,src._x+dx+src._width),y1=Math.min(this._y+this._height,src._y+dy+src._height);
+if(x1<=x0||y1<=y0)return;
+const w=x1-x0;
+let line=null;
+for(let y=y0;y<y1;y++){
+line=_rasterPixels(src,x0-dx,y-dy,w,1,line,false,false);
+_rasterPixels(this,x0,y,w,1,line,false,true);}}
+function _byteRaster(data,t,w,h,s,d,b,p){
+if(t!==0)throw _mEx(_IAE,"Expected byte data");
+return _raster(data,t,w,h,s,d,b,p);}
+function _intRaster(data,t,w,h,s,b,p){
+if(t!==3)throw _mEx(_IAE,"Expected integer data");
+return _raster(data,t,w,h,s,1,b,p);}
+const _sampleModel=_awtImg+"SampleModel";
+function _rasterModel(r,width=r._width,height=r._height){
+return{_width:width,_height:height,__cls:_awtImg+(r._packed?"SinglePixelPacked":"PixelInterleaved")+"SampleModel",_r:r};}
+regNew(_sampleModel,{methods:{
+"getWidth()I"(){return this._width;},
+"getHeight()I"(){return this._height;},
+"getNumBands()I"(){return this._r._bands.length;},
+"getNumDataElements()I"(){return this._r._packed?1:this._r._bands.length;},
+"getDataType()I"(){return this._r._buffer._type;},
+"getTransferType()I"(){return this._r._buffer._type;},
+"getSampleSize()[I"(){
+const a=_pixelArray(this._r._bands.length,3);
+for(let i=0;i<a.length;i++)a[i]=_iv(this,"getSampleSize","(I)I",[i]);
+return a;},
+"getSampleSize(I)I"(i){if(!this._r._packed)return 8;
+let mask=this._r._bands[i],n=0;while(mask){n+=mask&1;mask>>>=1;}return n;}}});
+function _rasterBands(){
+const a=Int32Array.from(this._r._bands);a.__cls="[I";return a;}
+function _scanline(){return this._r._stride;}
+regNew(_awtImg+"SinglePixelPackedSampleModel",{superName:_sampleModel,methods:{
+"getBitMasks()[I":_rasterBands,"getScanlineStride()I":_scanline}});
+regNew(_awtImg+"ComponentSampleModel",{superName:_sampleModel,methods:{
+"getBandOffsets()[I":_rasterBands,"getScanlineStride()I":_scanline,"getPixelStride()I"(){return this._r._step;}}});
+regNew(_awtImg+"PixelInterleavedSampleModel",{superName:_awtImg+"ComponentSampleModel"});
+regNew(_ras,{staticMethods:{
+"createInterleavedRaster(IIIILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(t,w,h,n,p){
+if(n<=0||n>65536)_rasterError();
+return _byteRaster(null,t,w,h,n*w,n,Array.from({length:n},(_,i)=>i),p);},
+"createInterleavedRaster(IIIII[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(t,w,h,s,d,b,p){return _byteRaster(null,t,w,h,s,d,b,p);},
+"createInterleavedRaster(Ljava/awt/image/DataBuffer;IIII[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(buf,w,h,s,d,b,p){return _byteRaster(buf,buf._type,w,h,s,d,b,p);},
+"createPackedRaster(III[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(t,w,h,b,p){return _intRaster(null,t,w,h,w,b,p);},
+"createPackedRaster(Ljava/awt/image/DataBuffer;III[ILjava/awt/Point;)Ljava/awt/image/WritableRaster;"(buf,w,h,s,b,p){return _intRaster(buf,buf._type,w,h,s,b,p);}},
+methods:{
+"getWidth()I"(){return this._width;},
+"getHeight()I"(){return this._height;},
+"getNumBands()I"(){return this._bands.length;},
+"getNumDataElements()I"(){return this._packed?1:this._bands.length;},
+"getTransferType()I"(){return this._buffer._type;},
+"getBounds()Ljava/awt/Rectangle;"(){return _mkRect(this._x,this._y,this._width,this._height);},
+"getSampleModel()Ljava/awt/image/SampleModel;"(){return _rasterModel(this);},
+"getDataBuffer()Ljava/awt/image/DataBuffer;"(){return this._buffer;},
+"getMinX()I"(){return this._x;},"getMinY()I"(){return this._y;},
+"createChild(IIIIII[I)Ljava/awt/image/Raster;":_childRaster,
+"getSample(III)I"(x,y,b){return _sample(this,_position(this,x,y),b);},
+"getPixel(II[I)[I"(x,y,a){return _rasterPixels(this,x,y,1,1,a,false,false);},
+"getPixels(IIII[I)[I"(x,y,w,h,a){return _rasterPixels(this,x,y,w,h,a,false,false);},
+"getDataElements(IILjava/lang/Object;)Ljava/lang/Object;"(x,y,a){return _rasterPixels(this,x,y,1,1,a,true,false);},
+"getDataElements(IIIILjava/lang/Object;)Ljava/lang/Object;"(x,y,w,h,a){return _rasterPixels(this,x,y,w,h,a,true,false);}}});
+regNew(_wr,{superName:_ras,methods:{
+"createWritableChild(IIIIII[I)Ljava/awt/image/WritableRaster;":_childRaster,
+"setSample(IIII)V"(x,y,b,v){_putSample(this,_position(this,x,y),b,v);},
+"setPixel(II[I)V"(x,y,a){_rasterPixels(this,x,y,1,1,a,false,true);},
+"setPixels(IIII[I)V"(x,y,w,h,a){_rasterPixels(this,x,y,w,h,a,false,true);},
+"setDataElements(IILjava/lang/Object;)V"(x,y,a){_rasterPixels(this,x,y,1,1,a,true,true);},
+"setDataElements(IIIILjava/lang/Object;)V"(x,y,w,h,a){_rasterPixels(this,x,y,w,h,a,true,true);},
+"setRect(IILjava/awt/image/Raster;)V":_pasteRaster,
+"setRect(Ljava/awt/image/Raster;)V"(other){_pasteRaster.call(this,0,0,other);}}});
 const g2dBlit=function(dstImg,srcImg,dx1,dy1,dx2,dy2,sx1,sy1,sx2,sy2){
 if(!dstImg||!dstImg._pixels||!srcImg||!srcImg._pixels)return;
 const dw=dstImg._width|0,dh=dstImg._height|0;
@@ -21813,17 +22277,17 @@ const dx=dx1+i;
 if(dx<0||dx>=dw)continue;
 const sx=sx1+Math.floor((i*srcW)/dstW);
 if(sx<0||sx>=sw)continue;
-const sp=srcImg._pixels[sy*sw+sx];
+const sp=_readArgb(srcImg,sx,sy);
 const sa=(sp>>>24)&0xFF;
 if(sa===0)continue;
-if(sa===255){dstImg._pixels[dy*dw+dx]=sp;continue;}
-const dp=dstImg._pixels[dy*dw+dx];
+if(sa===255){_writeArgb(dstImg,dx,dy,sp);continue;}
+const dp=_readArgb(dstImg,dx,dy);
 const inv=255-sa;
 const r=((((sp>>>16)&0xFF)*sa)+(((dp>>>16)&0xFF)*inv))>>>8;
 const g=((((sp>>>8)&0xFF)*sa)+(((dp>>>8)&0xFF)*inv))>>>8;
 const b=(((sp&0xFF)*sa)+((dp&0xFF)*inv))>>>8;
 const a=Math.min(255,sa+((((dp>>>24)&0xFF)*inv)>>>8));
-dstImg._pixels[dy*dw+dx]=((a<<24)|(r<<16)|(g<<8)|b)|0;}}};
+_writeArgb(dstImg,dx,dy,(a<<24)|(r<<16)|(g<<8)|b);}}};
 const g2dMethods={
 "setColor(Ljava/awt/Color;)V"(c){this._argb=c?(c._argb|0):(0xFF000000|0);},
 "getColor()Ljava/awt/Color;"(){return{__cls:"java/awt/Color",_argb:this._argb===undefined?(0xFF000000|0):(this._argb|0)};},
@@ -21840,16 +22304,14 @@ const col=this._argb===undefined?(0xFF000000|0):(this._argb|0);
 const x0=Math.max(0,(x|0)+(this._tx|0)),y0=Math.max(0,(y|0)+(this._ty|0));
 const x1=Math.min(img._width,x0+(w|0)),y1=Math.min(img._height,y0+(h|0));
 for(let py=y0;py<y1;py++){
-const row=py*img._width;
-for(let px=x0;px<x1;px++)img._pixels[row+px]=col;}},
+for(let px=x0;px<x1;px++)_writeArgb(img,px,py,col);}},
 "clearRect(IIII)V"(x,y,w,h){
 const img=this._img;
 if(!img||!img._pixels)return;
 const x0=Math.max(0,(x|0)+(this._tx|0)),y0=Math.max(0,(y|0)+(this._ty|0));
 const x1=Math.min(img._width,x0+(w|0)),y1=Math.min(img._height,y0+(h|0));
 for(let py=y0;py<y1;py++){
-const row=py*img._width;
-for(let px=x0;px<x1;px++)img._pixels[row+px]=0;}},
+for(let px=x0;px<x1;px++)_writeArgb(img,px,py,0);}},
 "drawRect(IIII)V":_NOOP,
 "drawLine(IIII)V":_NOOP,
 "drawString(Ljava/lang/String;II)V":_NOOP,
@@ -21871,68 +22333,173 @@ return 1;},
 "dispose()V":_NOOP};
 regNew("java/awt/Graphics",{methods:g2dMethods});
 regNew("java/awt/Graphics2D",{superName:"java/awt/Graphics",methods:g2dMethods});
-const makeBufferedImage=function(w,h,type,pixels){
-const iw=Math.max(1,w|0),ih=Math.max(1,h|0);
-const px=pixels instanceof Int32Array?pixels:new Int32Array(iw*ih);
-px.__cls="[I";
-return{__cls:"java/awt/image/BufferedImage",_width:iw,_height:ih,_type:(type|0)||2,_pixels:px};};
+const _colorSpace="java/awt/color/ColorSpace",_spaces=new Map();
+function _getSpace(id){
+if(!_spaces.has(id)){
+// CS_sRGB, CS_CIEXYZ, CS_PYCC, CS_GRAY and CS_LINEAR_RGB
+const type=[5,0,3,6,5][id-1000];
+if(type===undefined)throw _mEx(_IAE,"Unknown color space");
+_spaces.set(id,{__cls:_colorSpace,_id:id,_type:type});}
+return _spaces.get(id);}
+regNew(_colorSpace,{staticMethods:{"getInstance(I)Ljava/awt/color/ColorSpace;":_getSpace},methods:{
+"getType()I"(){return this._type;},
+"getNumComponents()I"(){return this._type===6?1:3;},
+"isCS_sRGB()Z"(){return this._id===1000?1:0;}}});
+const _cm=_awtImg+"ColorModel",_imageSpec="javax/imageio/ImageTypeSpecifier";
+function _imageAlpha(t){return t===2||t===3||t===6||t===7;}
+function _imagePre(t){return t===3||t===7;}
+function _colorModel(t){
+return{__cls:_awtImg+(t<5?"Direct":"Component")+"ColorModel",_type:t};}
+regNew(_cm,{methods:{
+"getColorSpace()Ljava/awt/color/ColorSpace;"(){return _getSpace(this._type===10||this._type===11?1003:1000);},
+"hasAlpha()Z"(){return _imageAlpha(this._type)?1:0;},
+"isAlphaPremultiplied()Z"(){return _imagePre(this._type)?1:0;},
+"getTransparency()I"(){return _imageAlpha(this._type)?3:1;},
+"getPixelSize()I"(){return _imageAlpha(this._type)?32:24;},
+"getNumComponents()I"(){return _imageAlpha(this._type)?4:3;},
+"getNumColorComponents()I"(){return 3;},
+"getTransferType()I"(){return this._type<5?3:0;}}});
+regNew(_awtImg+"PackedColorModel",{superName:_cm});
+regNew(_awtImg+"DirectColorModel",{superName:_awtImg+"PackedColorModel"});
+regNew(_awtImg+"ComponentColorModel",{superName:_cm});
+regNew(_imageSpec,{staticMethods:{
+"createFromBufferedImageType(I)Ljavax/imageio/ImageTypeSpecifier;"(t){
+if(t<=0||t>13)throw _mEx(_IAE,"Invalid buffered image type");
+return{__cls:_imageSpec,_type:t};}},
+methods:{
+"getBufferedImageType()I"(){return this._type;},
+"getNumBands()I"(){return _imageAlpha(this._type)?4:3;},
+"getNumComponents()I"(){return _imageAlpha(this._type)?4:3;},
+"getSampleModel()Ljava/awt/image/SampleModel;"(){
+return this._model||(this._model=_rasterModel(makeBufferedImage(1,1,this._type)._raster));},
+"getSampleModel(II)Ljava/awt/image/SampleModel;"(w,h){
+if(!(w>0&&h>0&&w*h<=2147483647))throw _mEx(_IAE,"Invalid dimensions");
+const model=_iv(this,"getSampleModel","()Ljava/awt/image/SampleModel;",_EA),r=model._r;
+return _rasterModel({...r,_stride:r._step*w},w,h);},
+"getColorModel()Ljava/awt/image/ColorModel;"(){return _colorModel(this._type);},
+"createBufferedImage(II)Ljava/awt/image/BufferedImage;"(w,h){return makeBufferedImage(w,h,this._type);}}});
+const _opError=message=>{throw _mEx(_awtImg+"ImagingOpException",message);};
+regNew(_awtImg+"BufferedImageOp",{isInterface:true});
+regNew(_awtImg+"RasterOp",{isInterface:true});
+regNew(_awtImg+"ImagingOpException",{superName:_JL+"RuntimeException"});
+// Java image readers also load this class to initialize color management.
+// Only the standard sRGB path is available without an ICC transform.
+function _checkRGB(op){
+if(op._profiles||op._source&&op._source._id!==1000||op._dest&&op._dest._id!==1000)
+_opError("Unsupported color profile transform");}
+function _convertImage(src,dest){
+_checkRGB(this);
+if(!src)throw _mEx(_NPE);
+if(src._type>7||dest&&dest._type>7)_opError("Unsupported color space");
+const w=src._width,h=src._height;
+if(!dest){
+if(!this._dest)throw _mEx(_IAE,"Destination color space is undefined");
+dest=makeBufferedImage(w,h,_imageAlpha(src._type)?6:5);}
+if(w!==dest._width||h!==dest._height)throw _mEx(_IAE,"Mismatched image dimensions");
+for(let y=0;y<h;y++)for(let x=0;x<w;x++)_writeArgb(dest,x,y,_readArgb(src,x,y));
+return dest;}
+regNew(_awtImg+"ColorConvertOp",{interfaces:[_awtImg+"BufferedImageOp",_awtImg+"RasterOp"],methods:{
+"<init>(Ljava/awt/RenderingHints;)V"(hints){this._hints=hints;},
+"<init>(Ljava/awt/color/ColorSpace;Ljava/awt/RenderingHints;)V"(dest,hints){
+if(!dest)throw _mEx(_NPE);this._dest=dest;this._hints=hints;},
+"<init>(Ljava/awt/color/ColorSpace;Ljava/awt/color/ColorSpace;Ljava/awt/RenderingHints;)V"(source,dest,hints){
+if(!source||!dest)throw _mEx(_NPE);this._source=source;this._dest=dest;this._hints=hints;},
+"<init>([Ljava/awt/color/ICC_Profile;Ljava/awt/RenderingHints;)V"(profiles,hints){
+if(!profiles)throw _mEx(_NPE);this._profiles=_iioCopy(profiles);this._hints=hints;},
+"getRenderingHints()Ljava/awt/RenderingHints;"(){return this._hints||null;},
+"getICC_Profiles()[Ljava/awt/color/ICC_Profile;"(){return _iioCopy(this._profiles);},
+"filter(Ljava/awt/image/BufferedImage;Ljava/awt/image/BufferedImage;)Ljava/awt/image/BufferedImage;":_convertImage,
+"filter(Ljava/awt/image/Raster;Ljava/awt/image/WritableRaster;)Ljava/awt/image/WritableRaster;"(src,dst){
+_checkRGB(this);
+if(!this._source||!this._dest||src._bands.length!==3)throw _mEx(_IAE,"Missing RGB color spaces or bands");
+const w=src._width,h=src._height;
+if(!dst)dst=_raster(null,0,w,h,w*3,3,[0,1,2],{x:src._x,y:src._y});
+if(w!==dst._width||h!==dst._height||dst._bands.length!==3)throw _mEx(_IAE,"Mismatched rasters");
+_pasteRaster.call(dst,dst._x-src._x,dst._y-src._y,src);
+return dst;}}});
+function _readArgb(img,x,y){
+const r=img._raster,i=_position(r,x,y),t=img._type,p=r._pixels;
+if(t===2)return p[i];
+if(t===1)return p[i]|0xff000000;
+if(t===4)return 0xff000000|((p[i]&255)<<16)|(p[i]&65280)|((p[i]>>>16)&255);
+if(t===5)return 0xff000000|((p[i+2]&255)<<16)|((p[i+1]&255)<<8)|(p[i]&255);
+let v=t===3||t>7?p[i]:(p[i]<<24)|((p[i+3]&255)<<16)|((p[i+2]&255)<<8)|(p[i+1]&255);
+if(!_imagePre(t))return v;
+const a=v>>>24;
+if(!a)return 0;
+return(a<<24)|(Math.round(((v>>>16)&255)*255/a)<<16)|(Math.round(((v>>>8)&255)*255/a)<<8)|Math.round((v&255)*255/a);}
+function _writeArgb(img,x,y,v){
+const r=img._raster,i=_position(r,x,y),t=img._type,p=r._pixels;
+if(t===2||t>7){p[i]=v;return;}
+if(t===1){p[i]=v&0xffffff;return;}
+const a=v>>>24;
+let red=(v>>>16)&255,green=(v>>>8)&255,blue=v&255;
+if(_imagePre(t)){
+red=Math.round(red*a/255);green=Math.round(green*a/255);blue=Math.round(blue*a/255);}
+if(t===3)p[i]=(a<<24)|(red<<16)|(green<<8)|blue;
+else if(t===4)p[i]=(blue<<16)|(green<<8)|red;
+else{
+if(t!==5)p[i]=a;
+const j=t===5?i:i+1;
+p[j]=blue;p[j+1]=green;p[j+2]=red;}}
+function _imageArgb(img){
+const r=img._raster;
+if(img._type===2&&r._off===0&&r._stride===img._width)return img._pixels;
+const out=new Int32Array(img._width*img._height);
+for(let y=0,k=0;y<img._height;y++)for(let x=0;x<img._width;x++)out[k++]=_readArgb(img,x,y);
+return out;}
+function _initImage(img,w,h,t,pixels,raster){
+if(w<=0||h<=0||w*h>16777216||t<1||t>13)throw _mEx(_IAE,"Invalid image dimensions or type");
+if(!raster){
+if(t>=5&&t<=7){
+const n=t===5?3:4;
+raster=_raster(null,0,w,h,n*w,n,n===3?[2,1,0]:[3,2,1,0]);}
+else{
+const masks=t===4?[255,65280,16711680]:[16711680,65280,255];
+if(_imageAlpha(t)||t>7)masks.push(-16777216);
+if(pixels)pixels.__cls="[I";
+raster=_raster(pixels?_buffer(pixels,w*h,3):null,3,w,h,w,1,masks);}}
+img._width=w;img._height=h;img._type=t;img._pixels=raster._pixels;img._raster=raster;
+return img;}
+function makeBufferedImage(w,h,t,pixels,raster){return _initImage({__cls:_awtImg+"BufferedImage"},w,h,t,pixels,raster);}
 regNew("java/awt/image/BufferedImage",{
 superName:"java/awt/Image",
 interfaces:["java/awt/image/WritableRenderedImage","java/awt/image/RenderedImage"],
 staticFields:{TYPE_INT_RGB:1,TYPE_INT_ARGB:2,TYPE_INT_ARGB_PRE:3,TYPE_INT_BGR:4,TYPE_3BYTE_BGR:5,TYPE_4BYTE_ABGR:6,TYPE_4BYTE_ABGR_PRE:7,TYPE_BYTE_GRAY:10,TYPE_BYTE_INDEXED:13},
 methods:{
-"<init>(III)V"(w,h,t){
-this._width=Math.max(1,w|0);
-this._height=Math.max(1,h|0);
-this._type=(t|0)||2;
-this._pixels=new Int32Array(this._width*this._height);
-this._pixels.__cls="[I";},
+"<init>(III)V"(w,h,t){_initImage(this,w,h,t);},
 "getWidth()I"(){return this._width|0;},
 "getWidth(Ljava/awt/image/ImageObserver;)I"(){return this._width|0;},
 "getHeight()I"(){return this._height|0;},
 "getHeight(Ljava/awt/image/ImageObserver;)I"(){return this._height|0;},
 "getType()I"(){return this._type|0;},
-"getRGB(II)I"(x,y){
-const ix=x|0,iy=y|0;
-if(!this._pixels||ix<0||iy<0||ix>=this._width||iy>=this._height)return 0;
-return this._pixels[iy*this._width+ix]|0;},
-"getRGB(IIII[III)[I"(sx,sy,w,h,rgbArr,off,scansize){
-const iw=w|0,ih=h|0,o=off|0,scan=(scansize|0)||iw;
-const out=rgbArr||new Int32Array(o+ih*scan);
-out.__cls="[I";
-for(let j=0;j<ih;j++){
-const py=(sy|0)+j;
-for(let i=0;i<iw;i++){
-const px=(sx|0)+i;
-const v=(this._pixels&&px>=0&&py>=0&&px<this._width&&py<this._height)?(this._pixels[py*this._width+px]|0):0;
-out[o+j*scan+i]=v;}}
-return out;},
-"setRGB(III)V"(x,y,rgb){
-const ix=x|0,iy=y|0;
-if(this._pixels&&ix>=0&&iy>=0&&ix<this._width&&iy<this._height){
-this._pixels[iy*this._width+ix]=rgb|0;}},
-"setRGB(IIII[III)V"(sx,sy,w,h,rgbArr,off,scansize){
-if(!this._pixels||!rgbArr)return;
-const iw=w|0,ih=h|0,o=off|0,scan=(scansize|0)||iw;
-for(let j=0;j<ih;j++){
-const py=(sy|0)+j;
-if(py<0||py>=this._height)continue;
-for(let i=0;i<iw;i++){
-const px=(sx|0)+i;
-if(px>=0&&px<this._width)this._pixels[py*this._width+px]=rgbArr[o+j*scan+i]|0;}}},
+"getRGB(II)I"(x,y){return _readArgb(this,x,y);},
+"getRGB(IIII[III)[I"(x,y,w,h,a,o,s){
+if(!a)a=_pixelArray(o+h*s,3);
+for(let row=0;row<h;row++,o+=s)for(let i=0;i<w;i++){
+if(o+i<0||o+i>=a.length)_pixelError();
+a[o+i]=_readArgb(this,x+i,y+row);}
+return a;},
+"setRGB(III)V"(x,y,v){_writeArgb(this,x,y,v);},
+"setRGB(IIII[III)V"(x,y,w,h,a,o,s){
+if(!a)throw _mEx(_NPE);
+for(let row=0;row<h;row++,o+=s)for(let i=0;i<w;i++){
+if(o+i<0||o+i>=a.length)_pixelError();
+_writeArgb(this,x+i,y+row,a[o+i]);}},
 "getSubimage(IIII)Ljava/awt/image/BufferedImage;"(x,y,w,h){
-const sub=makeBufferedImage(w,h,this._type);
-for(let j=0;j<sub._height;j++){
-const py=(y|0)+j;
-if(py<0||py>=this._height)continue;
-for(let i=0;i<sub._width;i++){
-const px=(x|0)+i;
-if(px>=0&&px<this._width)sub._pixels[j*sub._width+i]=this._pixels[py*this._width+px];}}
-return sub;},
+return makeBufferedImage(w,h,this._type,null,_childRaster.call(this._raster,x,y,w,h,0,0,null));},
+"getColorModel()Ljava/awt/image/ColorModel;"(){return this._model||(this._model=_colorModel(this._type));},
+"isAlphaPremultiplied()Z"(){return _imagePre(this._type)?1:0;},
+"getWritableTile(II)Ljava/awt/image/WritableRaster;"(x,y){if(x||y)_pixelError();return this._raster;},
+"getAlphaRaster()Ljava/awt/image/WritableRaster;"(){return _imageAlpha(this._type)?_childRaster.call(this._raster,0,0,this._width,this._height,0,0,[3]):null;},
+"getSampleModel()Ljava/awt/image/SampleModel;"(){return _rasterModel(this._raster);},
+"getRaster()Ljava/awt/image/WritableRaster;"(){return this._raster;},
+"getData()Ljava/awt/image/Raster;"(){
+const dest=makeBufferedImage(this._width,this._height,this._type)._raster;
+_pasteRaster.call(dest,0,0,this._raster);
+return dest;},
 "createGraphics()Ljava/awt/Graphics2D;"(){return{__cls:"java/awt/Graphics2D",_img:this,_argb:0xFF000000|0,_tx:0,_ty:0,_sx:1,_sy:1};},
 "getGraphics()Ljava/awt/Graphics;"(){return{__cls:"java/awt/Graphics2D",_img:this,_argb:0xFF000000|0,_tx:0,_ty:0,_sx:1,_sy:1};},
-"getRaster()Ljava/awt/image/WritableRaster;"(){return{__cls:"java/awt/image/WritableRaster",_width:this._width,_height:this._height,_pixels:this._pixels};},
-"getData()Ljava/awt/image/Raster;"(){return{__cls:"java/awt/image/WritableRaster",_width:this._width,_height:this._height,_pixels:this._pixels};},
 "flush()V":_NOOP}});
 const detectImageHeader=function(b){
 if(!b||b.length<8)return null;
@@ -21944,67 +22511,6 @@ const w=((b[16]<<24)|(b[17]<<16)|(b[18]<<8)|b[19])>>>0;
 const h=((b[20]<<24)|(b[21]<<16)|(b[22]<<8)|b[23])>>>0;
 if(w>0&&h>0&&w<=65536&&h<=65536)return{format:"png",width:w,height:h};
 return null;}
-// GIF: GIF87a / GIF89a
-if(b.length>=10&&b[0]===0x47&&b[1]===0x49&&b[2]===0x46&&b[3]===0x38
-&&(b[4]===0x37||b[4]===0x39)&&b[5]===0x61){
-const w=b[6]|(b[7]<<8),h=b[8]|(b[9]<<8);
-if(w>0&&h>0)return{format:"gif",width:w,height:h};
-return null;}
-// JPEG: FF D8 ... SOF marker
-if(b.length>=4&&b[0]===0xFF&&b[1]===0xD8){
-let pos=2;
-while(pos+1<b.length){
-if(b[pos]!==0xFF)break;
-while(pos<b.length&&b[pos]===0xFF)pos++;
-if(pos>=b.length)break;
-const m=b[pos++];
-if(m===0xD9||m===0xDA)break;
-if(m===0x00||m===0x01||(m>=0xD0&&m<=0xD8))continue;
-if(pos+1>=b.length)break;
-const segLen=(b[pos]<<8)|b[pos+1];
-if(segLen<2||pos+segLen>b.length)break;
-if(((m>=0xC0&&m<=0xC3)||(m>=0xC5&&m<=0xC7)||(m>=0xC9&&m<=0xCB)||(m>=0xCD&&m<=0xCF))&&segLen>=7){
-const h=(b[pos+3]<<8)|b[pos+4],w=(b[pos+5]<<8)|b[pos+6];
-if(w>0&&h>0)return{format:"JPEG",width:w,height:h};
-break;}
-pos+=segLen;}
-return null;}
-// WebP: RIFF....WEBP (VP8 / VP8L / VP8X)
-if(b.length>=16&&b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46
-&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50){
-const c0=b[12],c1=b[13],c2=b[14],c3=b[15];
-if(c0===0x56&&c1===0x50&&c2===0x38&&c3===0x20&&b.length>=30&&b[23]===0x9D&&b[24]===0x01&&b[25]===0x2A){
-const w=(b[26]|(b[27]<<8))&0x3FFF,h=(b[28]|(b[29]<<8))&0x3FFF;
-if(w>0&&h>0)return{format:"webp",width:w,height:h};}
-else if(c0===0x56&&c1===0x50&&c2===0x38&&c3===0x4C&&b.length>=25&&b[20]===0x2F){
-const bits=(b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24))>>>0;
-const w=(bits&0x3FFF)+1,h=((bits>>>14)&0x3FFF)+1;
-if(w>0&&h>0)return{format:"webp",width:w,height:h};}
-else if(c0===0x56&&c1===0x50&&c2===0x38&&c3===0x58&&b.length>=30){
-const w=(b[24]|(b[25]<<8)|(b[26]<<16))+1,h=(b[27]|(b[28]<<8)|(b[29]<<16))+1;
-if(w>0&&h>0)return{format:"webp",width:w,height:h};}
-return null;}
-// BMP: BM
-if(b.length>=26&&b[0]===0x42&&b[1]===0x4D){
-const w=(b[18]|(b[19]<<8)|(b[20]<<16)|(b[21]<<24))|0;
-const h=Math.abs((b[22]|(b[23]<<8)|(b[24]<<16)|(b[25]<<24))|0);
-if(w>0&&h>0&&w<=65536&&h<=65536)return{format:"bmp",width:w,height:h};}
-return null;};
-const normalizeIioFormat=function(kind,raw){
-const s=String(raw||"").trim().toLowerCase();
-if(kind==="mime"){
-if(s==="image/png")return"png";
-if(s==="image/jpeg"||s==="image/jpg")return"JPEG";
-if(s==="image/gif")return"gif";
-if(s==="image/webp")return"webp";
-if(s==="image/bmp"||s==="image/x-ms-bmp")return"bmp";
-return null;}
-const k=kind==="suffix"?s.replace(/^\.+/,""):s;
-if(k==="png")return"png";
-if(k==="jpg"||k==="jpeg")return"JPEG";
-if(k==="gif")return"gif";
-if(k==="webp")return"webp";
-if(k==="bmp")return"bmp";
 return null;};
 const extractIioBytes=function(inp){
 if(inp==null)return null;
@@ -22024,14 +22530,22 @@ if(_iio(inp,_JI+"RandomAccessFile")&&inp._bytes instanceof Uint8Array)return inp
 if(inp._bytes instanceof Uint8Array)return inp._bytes;
 if(inp._data instanceof Uint8Array)return inp._data;
 return null;};
-const decodeBytesToBufferedImage=function(b){
-if(!b||b.length===0)return null;
+const decodeBytesToBufferedImage=function(b,input){
+if(!b||!b.length)return null;
+if(detectImageHeader(b)){
 const png=phase3DecodePngToArgb(b);
-if(png)return makeBufferedImage(png.width,png.height,2,png.pixels);
-const hdr=detectImageHeader(b);
-if(hdr&&hdr.width>0&&hdr.height>0&&hdr.width<=16384&&hdr.height<=16384&&hdr.width*hdr.height<=16777216){
-return makeBufferedImage(hdr.width,hdr.height,2);}
-return makeBufferedImage(1,1,2);};
+if(!png)throw _mEx("javax/imageio/IIOException","Cannot decode PNG data");
+return makeBufferedImage(png.width,png.height,2,png.pixels);}
+if(!_iioRegSingleton._providers.length)return null;
+const stream=input||makeImageInputStream(b);
+for(const p of _iioRegSingleton._providers){
+if(!_readerMatches(p,null,stream))continue;
+const reader=_readerFor(p);
+try{
+_readerInput.call(reader,stream,1,1);
+return _iv(reader,"read","(I)Ljava/awt/image/BufferedImage;",[0]);
+}finally{_iv(reader,"dispose","()V",_EA);}}
+return null;};
 let imageIoUseCache=true;
 regNew("javax/imageio/IIOException",{
 superName:_JI+"IOException",
@@ -22227,18 +22741,105 @@ methods:withBare({
 "getScreenDevices()[Ljava/awt/GraphicsDevice;"(){return _oa("java/awt/GraphicsDevice",0);},
 "getDefaultScreenDevice()Ljava/awt/GraphicsDevice;"(){throw _mEx("java/awt/HeadlessException","Headless");},
 "registerFont(Ljava/awt/Font;)Z":_RET1})});
+const _point="java/awt/Point";
+regNew("java/awt/geom/Point2D",{interfaces:[_JL+"Cloneable"]});
+regNew("java/awt/Shape",{isInterface:true});
+regNew("java/awt/geom/RectangularShape",{interfaces:["java/awt/Shape",_JL+"Cloneable"]});
+regNew("java/awt/geom/Rectangle2D",{superName:"java/awt/geom/RectangularShape"});
+regNew(_point,{superName:"java/awt/geom/Point2D",interfaces:[_JI+"Serializable"],methods:{
+"<init>()V"(){this.x=0;this.y=0;},
+"<init>(II)V"(x,y){this.x=x;this.y=y;},
+"<init>(Ljava/awt/Point;)V"(p){this.x=p.x;this.y=p.y;},
+"getX()D"(){return this.x;},"getY()D"(){return this.y;},
+"setLocation(II)V"(x,y){this.x=x;this.y=y;},
+"translate(II)V"(x,y){this.x+=x;this.y+=y;}}});
 regNew("javax/imageio/IIOParam",{
 methods:withBare({
 "<init>()V":_NOOP,
-"setSourceRegion(Ljava/awt/Rectangle;)V"(r){this._sourceRegion=r||null;},
-"getSourceRegion()Ljava/awt/Rectangle;"(){return this._sourceRegion||null;},
-"setSourceSubsampling(IIII)V"(xs,ys,xo,yo){this._xSub=xs|0;this._ySub=ys|0;this._xOff=xo|0;this._yOff=yo|0;}})});
+"setSourceRegion(Ljava/awt/Rectangle;)V"(r){
+if(r&&(r.x<0||r.y<0||r.width<1||r.height<1))throw _mEx(_IAE,"Invalid source region");
+if(r&&(r.width<=this._xOff||r.height<=this._yOff))throw _mEx(_JL+"IllegalStateException","Empty region");
+this._sourceRegion=r?_mkRect(r.x,r.y,r.width,r.height):null;},
+"getSourceRegion()Ljava/awt/Rectangle;"(){const r=this._sourceRegion;return r?_mkRect(r.x,r.y,r.width,r.height):null;},
+"setSourceSubsampling(IIII)V"(xs,ys,xo,yo){
+if(xs<=0||ys<=0||xo<0||yo<0||xo>=xs||yo>=ys)throw _mEx(_IAE,"Invalid subsampling");
+const r=this._sourceRegion;
+if(r&&(r.width<=xo||r.height<=yo))throw _mEx(_JL+"IllegalStateException","Empty region");
+this._xSub=xs;this._ySub=ys;this._xOff=xo;this._yOff=yo;},
+"getSourceXSubsampling()I"(){return this._xSub||1;},
+"getSourceYSubsampling()I"(){return this._ySub||1;},
+"getSubsamplingXOffset()I"(){return this._xOff||0;},
+"getSubsamplingYOffset()I"(){return this._yOff||0;},
+"getDestinationOffset()Ljava/awt/Point;"(){return{__cls:_point,x:this._destX||0,y:this._destY||0};},
+"setDestinationOffset(Ljava/awt/Point;)V"(p){if(!p)throw _mEx(_IAE,"destinationOffset == null");this._destX=p.x;this._destY=p.y;}})});
 regNew("javax/imageio/ImageReadParam",{
 superName:"javax/imageio/IIOParam",
 methods:withBare({
 "<init>()V":_NOOP,
 "setDestination(Ljava/awt/image/BufferedImage;)V"(img){this._dest=img||null;},
 "getDestination()Ljava/awt/image/BufferedImage;"(){return this._dest||null;}})});
+// Provider methods dispatch virtually: the decoder and frame selection
+// are implemented by the ImageReader subclass in the loaded archive.
+const _readerSpi="javax/imageio/spi/ImageReaderSpi",_rwSpi="javax/imageio/spi/ImageReaderWriterSpi",
+_iioSpi="javax/imageio/spi/IIOServiceProvider",_reader="javax/imageio/ImageReader";
+function _iioCopy(a){
+if(!a)return null;
+const copy=a.slice();copy.__cls=a.__cls;return copy;}
+function _iioInit(vendor,version,names,ext,mime,plugin,inputs,writers){
+if(arguments.length>0&&(!vendor||!version||!names||!names.length||!plugin||!inputs||!inputs.length))throw _mEx(_IAE,"Invalid provider");
+this.vendorName=vendor;this.version=version;this.names=_iioCopy(names);this.suffixes=_iioCopy(ext);
+this.MIMETypes=_iioCopy(mime);this.pluginClassName=plugin;this.inputTypes=_iioCopy(inputs);
+this.writerSpiNames=_iioCopy(writers);}
+regNew(_iioSpi,{methods:{
+"getVendorName()Ljava/lang/String;"(){return this.vendorName;},
+"getVersion()Ljava/lang/String;"(){return this.version;}}});
+regNew(_rwSpi,{superName:_iioSpi,methods:{
+"getFormatNames()[Ljava/lang/String;"(){return _iioCopy(this.names);},
+"getFileSuffixes()[Ljava/lang/String;"(){return _iioCopy(this.suffixes);},
+"getMIMETypes()[Ljava/lang/String;"(){return _iioCopy(this.MIMETypes);},
+"getPluginClassName()Ljava/lang/String;"(){return this.pluginClassName;}}});
+regNew(_readerSpi,{superName:_rwSpi,methods:{
+"<init>":_iioInit,
+"getInputTypes()[Ljava/lang/Class;"(){return _iioCopy(this.inputTypes);},
+"getImageWriterSpiNames()[Ljava/lang/String;"(){return _iioCopy(this.writerSpiNames);},
+"createReaderInstance()Ljavax/imageio/ImageReader;"(){
+return _iv(this,"createReaderInstance","(Ljava/lang/Object;)Ljavax/imageio/ImageReader;",[null]);}}});
+const _iioEvents="javax/imageio/event/",_progressListener=_iioEvents+"IIOReadProgressListener",_warningListener=_iioEvents+"IIOReadWarningListener";
+regNew(_JU+"EventListener",{isInterface:true});
+for(const name of [_progressListener,_warningListener,_iioEvents+"IIOWriteProgressListener"])
+regNew(name,{isInterface:true,interfaces:["java/util/EventListener"]});
+const _listeners={};
+for(const kind of ["Progress","Warning"]){
+const suffix="IIORead"+kind+"Listener",slot="_iio"+kind,desc="(L"+_iioEvents+suffix+";)V";
+_listeners["add"+suffix+desc]=function(l){if(l)(this[slot]||(this[slot]=[])).push(l);};
+_listeners["remove"+suffix+desc]=function(l){
+const ls=this[slot],i=ls?ls.indexOf(l):-1;
+if(i>=0)ls.splice(i,1);};
+_listeners["removeAll"+suffix+"s()V"]=function(){this[slot]=null;};}
+for(const [name,args] of [["imageStarted","I"],["imageProgress","F"],["imageComplete",""],
+["readAborted",""],["sequenceStarted","I"],["sequenceComplete",""],["thumbnailStarted","II"],
+["thumbnailProgress","F"],["thumbnailComplete",""]]){
+const key="process"+name[0].toUpperCase()+name.slice(1)+"("+args+")V";
+_listeners[key]=function(...values){
+if(this._iioProgress)for(const l of this._iioProgress)
+_ii(l,_progressListener,name,"(Ljavax/imageio/ImageReader;"+args+")V",[this,...values]);};}
+function _irRegion(p,w,h,dst,src,out){
+if(!src||!out)throw _mEx(_IAE,"Missing region");
+const r=p&&p._sourceRegion,xs=p&&p._xSub||1,ys=p&&p._ySub||1;
+let x=r?r.x:0,y=r?r.y:0,dx=p&&p._destX||0,dy=p&&p._destY||0;
+const right=r?Math.min(w,x+r.width):w,bottom=r?Math.min(h,y+r.height):h;
+x+=(p&&p._xOff||0)+Math.max(0,-dx)*xs;
+y+=(p&&p._yOff||0)+Math.max(0,-dy)*ys;
+dx=Math.max(0,dx);dy=Math.max(0,dy);
+let sw=right-x,sh=bottom-y,dw=Math.ceil(sw/xs),dh=Math.ceil(sh/ys);
+if(dst){
+const ex=Math.max(0,dx+dw-dst._width),ey=Math.max(0,dy+dh-dst._height);
+sw-=ex*xs;sh-=ey*ys;dw-=ex;dh-=ey;}
+if(sw<=0||sh<=0||dw<=0||dh<=0)throw _mEx(_IAE,"Empty region");
+_OA(src,{x,y,width:sw,height:sh});
+_OA(out,{x:dx,y:dy,width:dw,height:dh});}
+function _readerInput(inp,forward,ignore){
+return _iv(this,"setInput","(Ljava/lang/Object;ZZ)V",[inp,forward||0,ignore||0]);}
 const _irSetInput=function(inp){
 this._input=inp!=null?inp:null;
 this._bytes=inp!=null?extractIioBytes(inp):null;
@@ -22252,43 +22853,91 @@ _irCheckReady(this,idx);
 const png=this._bytes?phase3DecodePngToArgb(this._bytes):null;
 let img;
 if(png)img=makeBufferedImage(png.width,png.height,2,png.pixels);
-else if(this._meta.width>0&&this._meta.height>0&&this._meta.width<=16384&&this._meta.height<=16384&&this._meta.width*this._meta.height<=16777216){
-img=makeBufferedImage(this._meta.width,this._meta.height,2);}
-else throw _mEx("javax/imageio/IIOException","Image dimensions out of bounds");
+else throw _mEx("javax/imageio/IIOException","No decoder for image data");
 const r=param&&param._sourceRegion;
 if(r){
 const rx=r.x!=null?r.x:(r._x||0),ry=r.y!=null?r.y:(r._y||0);
 const rw=r.width!=null?r.width:(r._width||img._width),rh=r.height!=null?r.height:(r._height||img._height);
 if(rw>0&&rh>0)img=_iv(img,"getSubimage","(IIII)Ljava/awt/image/BufferedImage;",[rx|0,ry|0,rw|0,rh|0]);}
 return img;};
-regNew("javax/imageio/ImageReader",{
+regNew(_reader,{
+staticMethods:{"computeRegions(Ljavax/imageio/ImageReadParam;IILjava/awt/image/BufferedImage;Ljava/awt/Rectangle;Ljava/awt/Rectangle;)V":_irRegion},
 methods:withBare({
-"setInput(Ljava/lang/Object;)V"(inp){_irSetInput.call(this,inp);},
-"setInput(Ljava/lang/Object;Z)V"(inp){_irSetInput.call(this,inp);},
-"setInput(Ljava/lang/Object;ZZ)V"(inp){_irSetInput.call(this,inp);},
+..._listeners,
+"<init>(Ljavax/imageio/spi/ImageReaderSpi;)V"(provider){this.originatingProvider=provider;},
+"getOriginatingProvider()Ljavax/imageio/spi/ImageReaderSpi;"(){return this.originatingProvider||null;},
+"isSeekForwardOnly()Z"(){return this.seekForwardOnly||0;},
+"isIgnoringMetadata()Z"(){return this.ignoreMetadata||0;},
+"abort()V"(){this._abort=1;},
+"clearAbortRequest()V"(){this._abort=0;},
+"abortRequested()Z"(){return this._abort||0;},
+"processWarningOccurred(Ljava/lang/String;)V"(msg){
+if(this._iioWarning){
+if(msg==null)throw _mEx(_IAE,"warning == null");
+for(const l of this._iioWarning)_ii(l,_warningListener,"warningOccurred","(Ljavax/imageio/ImageReader;Ljava/lang/String;)V",[this,msg]);}},
+"setInput(Ljava/lang/Object;)V":_readerInput,
+"setInput(Ljava/lang/Object;Z)V":_readerInput,
+"setInput(Ljava/lang/Object;ZZ)V"(inp,forward,ignore){
+const provider=this.originatingProvider;
+if(inp!=null&&provider){
+const types=_iv(provider,"getInputTypes","()[Ljava/lang/Class;",_EA);
+if(!types||!types.some(t=>_iv(t,"isInstance","(Ljava/lang/Object;)Z",[inp])))throw _mEx(_IAE,"Incorrect input type");}
+this.input=inp;this.seekForwardOnly=forward;this.ignoreMetadata=ignore;this.minIndex=0;
+if(provider)this._input=inp;
+else _irSetInput.call(this,inp);},
 "getInput()Ljava/lang/Object;"(){return this._input||null;},
-"getFormatName()Ljava/lang/String;"(){return(this._meta&&this._meta.format)||this._format||"png";},
-"getMinIndex()I"(){return 0;},
+"getFormatName()Ljava/lang/String;"(){
+if(this.originatingProvider)return _iv(this.originatingProvider,"getFormatNames","()[Ljava/lang/String;",_EA)[0];
+return(this._meta&&this._meta.format)||this._format||"png";},
+"getMinIndex()I"(){return this.minIndex||0;},
 "getNumImages(Z)I"(){
 if(this._input==null)throw _mEx(_JL+"IllegalStateException","Input has not been set!");
 return this._meta?1:0;},
 "getWidth(I)I"(idx){_irCheckReady(this,idx);return this._meta.width|0;},
 "getHeight(I)I"(idx){_irCheckReady(this,idx);return this._meta.height|0;},
 "getDefaultReadParam()Ljavax/imageio/ImageReadParam;"(){return{__cls:"javax/imageio/ImageReadParam"};},
-"read(I)Ljava/awt/image/BufferedImage;"(idx){return _irRead.call(this,idx,null);},
+"read(I)Ljava/awt/image/BufferedImage;"(idx){return _iv(this,"read","(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;",[idx,null]);},
 "read(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;"(idx,param){return _irRead.call(this,idx,param);},
 "getImageMetadata(I)Ljavax/imageio/metadata/IIOMetadata;"(){return null;},
 "getStreamMetadata()Ljavax/imageio/metadata/IIOMetadata;"(){return null;},
 "getImageTypes(I)Ljava/util/Iterator;"(){return _iioEmptyIter();},
-"reset()V"(){this._input=null;this._bytes=null;this._meta=null;},
+"reset()V"(){_readerInput.call(this,null,0,0);this._iioWarning=this._iioProgress=null;this._abort=0;},
 "dispose()V"(){this._input=null;this._bytes=null;this._meta=null;this._disposed=true;}})});
 const makeImageReader=function(fmt){return{__cls:"javax/imageio/ImageReader",_format:fmt||"png",_input:null,_bytes:null,_meta:null,_disposed:false};};
-const _iioSingleIter=function(item){const l=_ni(_AL,_EA);_iv(l,"add",_DOZ,[item]);return _iv(l,"iterator",_DIT,_EA);};
+function _registerImageReaders(){
+const loader=_is(_JU+"ServiceLoader","load","(Ljava/lang/Class;)Ljava/util/ServiceLoader;",[_gco(_readerSpi)]);
+const it=_iv(loader,"iterator",_DIT,_EA),arr=_iioRegSingleton._providers;
+while(_ii(it,_ITR,"hasNext","()Z",_EA)){
+const p=_ii(it,_ITR,"next",_DO,_EA);
+if(!arr.some(v=>v.__cls===p.__cls))arr.push(p);}}
+function _readerNames(key){
+const names=new Set([key==="getMIMETypes"?"image/png":"png"]);
+for(const provider of _iioRegSingleton._providers){
+if(!_iio(provider,_readerSpi))continue;
+for(const n of _iv(provider,key,"()[Ljava/lang/String;",_EA)||[])names.add(_js(n));}
+return _iioStrArr(Array.from(names));}
+function _readerMatches(provider,key,value){
+if(!_iio(provider,_readerSpi))return false;
+if(!key)return _iv(provider,"canDecodeInput","(Ljava/lang/Object;)Z",[value]);
+const names=_iv(provider,key,"()[Ljava/lang/String;",_EA);
+return names&&names.some(n=>_js(n).toLowerCase()===value);}
+function _readerFor(provider){
+return _iv(provider,"createReaderInstance","()Ljavax/imageio/ImageReader;",_EA);}
+function _readersFor(value,key){
+if(value==null)throw _mEx(_IAE,"Missing reader query");
+if(key)value=_js(value).toLowerCase();
+const list=_ni(_AL,_EA);
+const isPng=key?value===(key==="getMIMETypes"?"image/png":"png"):detectImageHeader(extractIioBytes(value));
+if(isPng)_iv(list,"add",_DOZ,[makeImageReader("png")]);
+for(const p of _iioRegSingleton._providers){
+if(_readerMatches(p,key,value))_iv(list,"add",_DOZ,[_readerFor(p)]);}
+return _iv(list,"iterator",_DIT,_EA);}
+
 const _iioStrArr=function(vals){const a=_oa(_STR,vals.length);for(let i=0;i<vals.length;i++)a[i]=vals[i];return a;};
 regNew("javax/imageio/ImageIO",{
 staticMethods:{
-"scanForPlugins()V":_NOOP,
-scanForPlugins:_NOOP,
+"scanForPlugins()V":_registerImageReaders,
+scanForPlugins:_registerImageReaders,
 "createImageInputStream(Ljava/lang/Object;)Ljavax/imageio/stream/ImageInputStream;"(inp){
 if(inp==null)throw _mEx(_IAE,"input == null!");
 if(_iio(inp,_IIS_IF))return inp;
@@ -22300,8 +22949,7 @@ return decodeBytesToBufferedImage(readStreamAll(is));},
 "read(Ljavax/imageio/stream/ImageInputStream;)Ljava/awt/image/BufferedImage;"(iis){
 if(iis==null)throw _mEx(_IAE,"stream == null!");
 const b=extractIioBytes(iis);
-if(!b||!detectImageHeader(b))return null;
-return decodeBytesToBufferedImage(b);},
+return decodeBytesToBufferedImage(b,iis);},
 "read(Ljava/io/File;)Ljava/awt/image/BufferedImage;"(f){
 if(!f)throw _mEx(_IAE,"input == null!");
 const bytes=readVfsBytes(f);
@@ -22312,39 +22960,26 @@ if(!u)return null;
 const is=_iv(u,"openStream","()Ljava/io/InputStream;",_EA);
 return decodeBytesToBufferedImage(readStreamAll(is));},
 "write(Ljava/awt/image/RenderedImage;Ljava/lang/String;Ljava/io/OutputStream;)Z"(img,_fmt,os){
-if(!img||!os)return 0;
-const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,img._pixels);
+if(!img||!os||_js(_fmt).toLowerCase()!=="png")return 0;
+const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,_imageArgb(img));
 writeStreamAll(os,pngBytes);
 return 1;},
 "write(Ljava/awt/image/RenderedImage;Ljava/lang/String;Ljava/io/File;)Z"(img,_fmt,f){
-if(!img||!f)return 0;
-const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,img._pixels);
+if(!img||!f||_js(_fmt).toLowerCase()!=="png")return 0;
+const pngBytes=phase3EncodeArgbToPng(img._width||1,img._height||1,_imageArgb(img));
 return writeVfsBytes(f,pngBytes)?1:0;},
 "setUseCache(Z)V"(v){imageIoUseCache=!!v;},
 "getUseCache()Z"(){return imageIoUseCache?1:0;},
-"getReaderFormatNames()[Ljava/lang/String;"(){return _iioStrArr(["png","jpeg","jpg","gif","webp","bmp"]);},
+"getReaderFormatNames()[Ljava/lang/String;"(){return _readerNames("getFormatNames");},
 "getWriterFormatNames()[Ljava/lang/String;"(){return _iioStrArr(["png"]);},
-"getReaderFileSuffixes()[Ljava/lang/String;"(){return _iioStrArr(["png","jpg","jpeg","gif","webp","bmp"]);},
+"getReaderFileSuffixes()[Ljava/lang/String;"(){return _readerNames("getFileSuffixes");},
 "getWriterFileSuffixes()[Ljava/lang/String;"(){return _iioStrArr(["png"]);},
-"getReaderMIMETypes()[Ljava/lang/String;"(){return _iioStrArr(["image/png","image/jpeg","image/gif","image/webp","image/bmp"]);},
+"getReaderMIMETypes()[Ljava/lang/String;"(){return _readerNames("getMIMETypes");},
 "getWriterMIMETypes()[Ljava/lang/String;"(){return _iioStrArr(["image/png"]);},
-"getImageReaders(Ljava/lang/Object;)Ljava/util/Iterator;"(inp){
-if(inp==null)throw _mEx(_IAE,"input == null!");
-const b=extractIioBytes(inp);
-const meta=b?detectImageHeader(b):null;
-return meta?_iioSingleIter(makeImageReader(meta.format)):_iioEmptyIter();},
-"getImageReadersByFormatName(Ljava/lang/String;)Ljava/util/Iterator;"(fmt){
-if(fmt==null)throw _mEx(_IAE,"formatName == null!");
-const f=normalizeIioFormat("format",_js(fmt));
-return f?_iioSingleIter(makeImageReader(f)):_iioEmptyIter();},
-"getImageReadersBySuffix(Ljava/lang/String;)Ljava/util/Iterator;"(suf){
-if(suf==null)throw _mEx(_IAE,"fileSuffix == null!");
-const f=normalizeIioFormat("suffix",_js(suf));
-return f?_iioSingleIter(makeImageReader(f)):_iioEmptyIter();},
-"getImageReadersByMIMEType(Ljava/lang/String;)Ljava/util/Iterator;"(mt){
-if(mt==null)throw _mEx(_IAE,"MIMEType == null!");
-const f=normalizeIioFormat("mime",_js(mt));
-return f?_iioSingleIter(makeImageReader(f)):_iioEmptyIter();},
+"getImageReaders(Ljava/lang/Object;)Ljava/util/Iterator;"(inp){return _readersFor(inp);},
+"getImageReadersByFormatName(Ljava/lang/String;)Ljava/util/Iterator;"(fmt){return _readersFor(fmt,"getFormatNames");},
+"getImageReadersBySuffix(Ljava/lang/String;)Ljava/util/Iterator;"(suf){return _readersFor(suf,"getFileSuffixes");},
+"getImageReadersByMIMEType(Ljava/lang/String;)Ljava/util/Iterator;"(mt){return _readersFor(mt,"getMIMETypes");},
 "getImageWriters(Ljavax/imageio/ImageTypeSpecifier;Ljava/lang/String;)Ljava/util/Iterator;"(t,fmt){if(t==null)throw _mEx(_IAE,"type == null!");if(fmt==null)throw _mEx(_IAE,"formatName == null!");return _iioEmptyIter();},
 "getImageWritersByFormatName(Ljava/lang/String;)Ljava/util/Iterator;"(fmt){if(fmt==null)throw _mEx(_IAE,"formatName == null!");return _iioEmptyIter();},
 "getImageWritersBySuffix(Ljava/lang/String;)Ljava/util/Iterator;"(suf){if(suf==null)throw _mEx(_IAE,"fileSuffix == null!");return _iioEmptyIter();},
@@ -22401,7 +23036,7 @@ const _iioRegSingleton={__cls:"javax/imageio/spi/IIORegistry",_providers:[]};
 regNew("javax/imageio/spi/IIORegistry",{
 superName:"javax/imageio/spi/ServiceRegistry",
 staticMethods:withBare({"getDefaultInstance()Ljavax/imageio/spi/IIORegistry;"(){return _iioRegSingleton;}}),
-methods:withBare({"registerApplicationClasspathSpis()V":_NOOP})});
+methods:withBare({"registerApplicationClasspathSpis()V":_registerImageReaders})});
 regNew("org/apache/commons/io/FilenameUtils",{
 staticMethods:{
 "getName(Ljava/lang/String;)Ljava/lang/String;"(p){if(p==null)return null;const s=_js(p).replace(/\\/g,"/");const i=s.lastIndexOf("/");return i>=0?s.slice(i+1):s;},
@@ -27004,7 +27639,7 @@ if(isAuthHardHiddenClassName(internal,rt)){
 reportAuthBlock("reflect",internal,"Reflection.initialize");
 throw _mEx(_JL+"SecurityException","Access blocked for protected auth class: "+internal.replace(/\//g,"."));}
 const clsObj=rt._resolveClassNoInit(internal);
-if(clsObj&&(clsObj.initState===0||clsObj.initState===3)){
+if(clsObj&&(clsObj.initState===0||clsObj.initState===3||clsObj._eng!==undefined)){
 rt._ensureInitialized(clsObj);}}};
 const _refNewProxy=function(ifaceType,handler){
 if(!handler)throw _mEx(_NPE,"handler");
@@ -30513,13 +31148,31 @@ const predMethods={
 "getOperator()Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;"(){return this._op||null;},
 "getReferenceVersion()Lnet/fabricmc/loader/api/Version;"(){return this._ref||null;}};
 const predParseFn=function(s){return parsePredicate(s==null?null:_js(s));};
-const predParseAllFn=function(col){
+// Fabric parses a collection into a set. Compare terms structurally, including their operators.
+const termEq=(a,b)=>a._op===b._op&&_iv(a._ref,"equals",_DOZ,[b._ref]);
+const termHash=p=>(p._op._ordinal*31+_iv(p._ref,"hashCode","()I",_EA))|0;
+predMethods["equals(Ljava/lang/Object;)Z"]=function(o){
+if(o===this)return 1;
+if(!o||o.__cls!==this.__cls||this===anyPred)return 0;
+if(this.__cls===SINGLE)return termEq(this,o)?1:0;
+const a=this._preds,b=o._preds;
+if(a.length!==b.length)return 0;
+for(let i=0;i<a.length;i++)if(!termEq(a[i],b[i]))return 0;
+return 1;};
+predMethods["hashCode()I"]=function(){
+if(this===anyPred)return _is(_JL+"System","identityHashCode","(Ljava/lang/Object;)I",[this]);
+if(this.__cls===SINGLE)return termHash(this);
+let h=1;
+for(let i=0;i<this._preds.length;i++)h=(Math.imul(h,31)+termHash(this._preds[i]))|0;
+return h;};
+const forEachRange=function(col,f){
 if(col==null)throw _mEx(_NPE,null);
-const arr=[];
 const it=_ii(col,_COL,"iterator","()Ljava/util/Iterator;",_EA);
-while(_ii(it,_ITR,"hasNext","()Z",_EA))arr.push(_ii(it,_ITR,"next",_DO,_EA));
-if(arr.length===1)return _is(_JU+"Collections","singleton","(Ljava/lang/Object;)Ljava/util/Set;",[predParseFn(arr[0])]);
-return javaList(arr.map(predParseFn));};
+while(_ii(it,_ITR,"hasNext","()Z",_EA))f(_ii(it,_ITR,"next",_DO,_EA));};
+const predParseAllFn=function(col){
+const set=_ni(_JU+"HashSet",_EA);
+forEachRange(col,s=>_iv(set,"add",_DOZ,[predParseFn(s)]));
+return set;};
 _reg(VPI,{isInterface:true,interfaces:[_JUF+"Predicate"],staticMethods:{
 "parse(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/version/VersionPredicate;":predParseFn,
 "parse(Ljava/util/Collection;)Ljava/util/Collection;":predParseAllFn}});
@@ -30542,34 +31195,45 @@ methods:{
 "isPositive()Z"(){return this._positive?1:0;},
 "isSoft()Z"(){return this._soft?1:0;}}});
 const DEPI=FLM+"ModDependency",DEPC=FL+"impl/metadata/ModDependencyImpl";
-const depPreds=function(d){
-if(d._preds)return d._preds;
-const raw=d._rawRanges;
-const arr=[];
-for(let i=0;i<raw.length;i++){try{arr.push(parsePredicate(raw[i]));}catch(e){if(!isVpEx(e))throw e;}}
-return(d._preds=arr);};
+_reg(DEPI,{isInterface:true});
+const initDependency=function(d,kind,id,ranges){
+d._kind=kind;d._modId=id;d._rawRanges=ranges;
+d._requirements=predParseAllFn(ranges);
+return d;};
 _reg(DEPC,{interfaces:[DEPI],methods:{
+["<init>(L"+KC+";Ljava/lang/String;Ljava/util/List;)V"](k,id,rs){initDependency(this,k,_js(id),rs);},
+["setKind(L"+KC+";)V"](k){this._kind=k;},
 "getKind()Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;"(){return this._kind;},
 "getModId()Ljava/lang/String;"(){return this._modId;},
-"matches(Lnet/fabricmc/loader/api/Version;)Z"(v){const ps=depPreds(this);for(let i=0;i<ps.length;i++)if(predTest(ps[i],v))return 1;return 0;},
-"getVersionRequirements()Ljava/util/Collection;"(){return javaList(depPreds(this).slice());},
-"getVersionRequirements()Ljava/util/List;"(){return javaList(depPreds(this).slice());},
+"matches(Lnet/fabricmc/loader/api/Version;)Z"(v){
+const it=_ii(this._requirements,_COL,"iterator","()Ljava/util/Iterator;",_EA);
+while(_ii(it,_ITR,"hasNext","()Z",_EA))if(predTest(_ii(it,_ITR,"next",_DO,_EA),v))return 1;
+return 0;},
+"getVersionRequirements()Ljava/util/Collection;"(){return this._requirements;},
+"equals(Ljava/lang/Object;)Z"(o){
+return _iio(o,DEPI)&&this._kind===_ii(o,DEPI,"getKind","()L"+KC+";",_EA)&&
+this._modId===_js(_ii(o,DEPI,"getModId","()Ljava/lang/String;",_EA))&&
+_iv(this._requirements,"equals",_DOZ,[_ii(o,DEPI,"getVersionRequirements","()Ljava/util/Collection;",_EA)])?1:0;},
+"hashCode()I"(){return(Math.imul(this._kind._ordinal*31+javaStringHashCode(this._modId),257)+_iv(this._requirements,"hashCode","()I",_EA))|0;},
 "toString()Ljava/lang/String;"(){
-const ps=depPreds(this);
-let s=this._kind._key+" "+this._modId+" @[";
-for(let i=0;i<ps.length;i++){if(i)s+=" || ";s+=predStr(ps[i]);}
-return s+"]";}}});
+const raw=[];
+forEachRange(this._rawRanges,s=>raw.push(_js(s)));
+return"{"+this._kind._key+" "+this._modId+" @ ["+raw.join(" || ")+"]}";}}});
+const byKey=Object.create(null);
+for(const kind of kinds)byKey[kind._key]=kind;
 const mkDeps=function(meta){
 const out=[];
-for(let k=0;k<kinds.length;k++){
-const src=meta["_"+kinds[k]._key];
+for(const key of meta._dependencyKeys||_EA){
+const kind=byKey[key];
+if(!kind)continue;
+const src=meta["_"+key];
 if(!src||typeof src!=="object")continue;
 const ids=_OK(src);
 for(let i=0;i<ids.length;i++){
 const r=src[ids[i]];
 const ranges=Array.isArray(r)?r.map(String):[r==null?"*":String(r)];
-out.push({__cls:DEPC,_kind:kinds[k],_modId:ids[i],_rawRanges:ranges,_preds:null});}}
-return out;};
+out.push(initDependency({__cls:DEPC},kind,ids[i],javaList(ranges)));}}
+return _is(_JU+"Collections","unmodifiableCollection","(Ljava/util/Collection;)Ljava/util/Collection;",[javaList(out)]);};
 const metaVersion=function(meta){
 if(meta._fabricVer)return meta._fabricVer;
 let v;
@@ -30577,7 +31241,7 @@ try{v=parseVersion(String(meta._version||"1.0.0"),false);}catch(e){if(!isVpEx(e)
 return(meta._fabricVer=v);};
 _reg(FLM+"ModMetadata",{methods:{
 "getVersion()Lnet/fabricmc/loader/api/Version;"(){return metaVersion(this);},
-"getDependencies()Ljava/util/Collection;"(){return javaList(mkDeps(this));}}});
+"getDependencies()Ljava/util/Collection;"(){return this._fabricDeps||(this._fabricDeps=mkDeps(this));}}});
 // ObjectShare, as FabricLoaderImpl's ObjectShareImpl: "modid:key" keys, whenAvailable callbacks.
 const OSC=FL+"impl/ObjectShareImpl";
 const osKey=function(k){
@@ -39881,7 +40545,7 @@ if(db<0||db+cnt>dst.length)throw _mEx(_JL+"ArrayIndexOutOfBoundsException","dstB
 for(let i=0;i<cnt;i++)dst[db+i]=s.charCodeAt(sb+i);};
 _sbM.getChars=_sbM["getChars(II[CI)V"];
 _reg(_sbN,{methods:_sbM});}
-const _r6StrFmt=function(fmt,args,loc){if(fmt==null)throw _mEx(_NPE,"format");return formatJavaPrintf(rt,_js(fmt),args?Array.from(args):[],loc);};
+const _r6StrFmt=function(fmt,args,loc){if(fmt==null)throw _mEx(_NPE,"format");return formatJavaPrintf(rt,typeof fmt==="string"?fmt:_js(fmt),args||_EA,loc);};
 const _r6StrFmtLoc=function(_loc,fmt,args){return _r6StrFmt(fmt,args,_loc);};
 _reg(_STR,{
 staticMethods:{
@@ -40681,7 +41345,14 @@ const nfTrackDone=function(fp,tr){if(tr!==null&&tr.hit){_iv(fp,"setBeginIndex","
 const nfSbLen=function(sb){if(sb==null)throw _mEx(_NPE,null);return _iv(sb,"length","()I",_EA)|0;};
 const nfSbApp=function(sb,s){_iv(sb,"append","(Ljava/lang/String;)Ljava/lang/StringBuffer;",[s]);return sb;};
 // ---- DecimalFormatSymbols
-const dfsSt=function(o){if(!o._nfs)o._nfs=nfSymsNew(nfDefLoc());return o._nfs;};
+const dfsSt=function(o){
+if(o.__e!==undefined&&o.__cls.startsWith(ENGINE_NS)){
+// A translated formatter can receive symbols obtained from a native formatter.
+if(!o._nfs)o._nfs=nfSymsNew(_iv(o,"getLocale","()Ljava/util/Locale;",_EA));
+const local={__cls:DFSC,_nfs:o._nfs};
+copyDecimalSymbols(rt,o,(k,d,v)=>_iv(local,k,d,[v]));}
+else if(!o._nfs)o._nfs=nfSymsNew(nfDefLoc());
+return o._nfs;};
 const dfsNew=function(l){const o=rt.newInstance(DFSC);o._nfs=nfSymsNew(l);return o;};
 const dfsCh=function(k){return function(){return dfsSt(this)[k].charCodeAt(0);};};
 const dfsSetCh=function(k,txt){return function(c){const s=dfsSt(this);s[k]=nfC(c);if(txt)s[txt]=nfC(c);};};
@@ -40798,7 +41469,16 @@ staticMethods:{
 "getAvailableLocales()[Ljava/util/Locale;"(){return _is(_JU+"Locale","getAvailableLocales","()[Ljava/util/Locale;",_EA);},
 getInstance:nfFactory(0),getNumberInstance:nfFactory(0),getIntegerInstance:nfFactory(3),getCurrencyInstance:nfFactory(1),getPercentInstance:nfFactory(2)}});
 // ---- DecimalFormat
-const dfSt=function(o){if(!o._df){o._df=nfNewState(nfSymsNew(nfDefLoc()));nfApplyPattern(o._df,nfPatterns(nfDefLoc())[0],false);}return o._df;};
+const dfSt=function(o){
+// NumberFormat's convenience overloads can run here with a Wasm receiver.
+if(o.__e!==undefined&&o.__cls.startsWith(ENGINE_NS)&&rt._engine.classNo.has(DFSC)){
+const pattern=_js(_iv(o,"toPattern","()Ljava/lang/String;",_EA));
+const syms=nfSymsCopy(dfsSt(_iv(o,"getDecimalFormatSymbols","()Ljava/text/DecimalFormatSymbols;",_EA)));
+if(o._dfPattern!==pattern||!o._df){
+o._df=nfNewState(syms);nfApplyPattern(o._df,pattern,false);o._dfPattern=pattern;}
+else{o._df.syms=syms;nfExpandAffixes(o._df);}}
+else if(!o._df){o._df=nfNewState(nfSymsNew(nfDefLoc()));nfApplyPattern(o._df,nfPatterns(nfDefLoc())[0],false);}
+return o._df;};
 const dfFmt=function(kind){return function(v,sb,fp){
 const st=dfSt(this),base=nfSbLen(sb),tr=nfTracker(fp);
 const s=kind==="D"?nfFmtDouble(st,Number(v),tr,base):kind==="J"?nfFmtBig(st,BigInt.asIntN(64,BigInt(v)),true,tr,base):nfFmtObj(st,v,tr,base);
@@ -41991,122 +42671,6 @@ methods:withBare({
 "flush()V"(){if(this._closed){this._err=true;return;}try{if(this._outWriter)_iv(this._outWriter,"flush","()V",_EA);else if(this._outStream)_iv(this._outStream,"flush","()V",_EA);}catch(_eF){this._err=true;}},
 "close()V"(){if(this._closed)return;this._closed=true;try{if(this._outWriter){_iv(this._outWriter,"close","()V",_EA);}else if(this._outStream){_iv(this._outStream,"flush","()V",_EA);_iv(this._outStream,"close","()V",_EA);}}catch(_eC){this._err=true;}},
 "checkError()Z"(){if(!this._closed)_iv(this,"flush","()V",_EA);return this._err?1:0;}})});
-// Round 7 systemic fixes (#135): B5-RC4 Duration.parse + nanosecond Duration, B5-RC7 LogManager + Logger, ClassLoader.getUnnamedModule, Collections.binarySearch, FileDescriptor, Int2ObjectMap.entry/ofEntries, ImmutableMultimap.builder
-const _r7DurMin=-9223372036854775808n,_r7DurMax=9223372036854775807n,_r7NanosPerSec=1000000000n;
-const _r7DurToMs=function(s,n){
-let ts=s,tn=BigInt(n);
-if(ts<0n&&tn>0n){ts+=1n;tn-=_r7NanosPerSec;}
-return ts*1000n+(tn/1000000n);};
-const _r7DurMk=function(secBig,nanoBig){
-let s=BigInt(secBig),n=BigInt(nanoBig||0n);
-if(n>=_r7NanosPerSec||n<0n){
-let q=n/_r7NanosPerSec,r=n%_r7NanosPerSec;
-if(r<0n){q-=1n;r+=_r7NanosPerSec;}
-s+=q;n=r;}
-if(s<_r7DurMin||s>_r7DurMax)throw _mEx(_JL+"ArithmeticException","long overflow");
-const ms=_r7DurToMs(s,n);
-return{__cls:_JT+"Duration",_sec:s,_nano:Number(n)|0,_millis:ms,_ms:Number(ms)};};
-const _r7DurParts=function(d){
-if(d&&typeof d._sec==="bigint")return{s:d._sec,n:(d._nano|0)};
-const ms=d?(d._millis!==undefined?BigInt(d._millis):BigInt(Math.trunc(d._ms||0))):0n;
-let s=ms/1000n,r=ms%1000n;
-if(r<0n){s-=1n;r+=1000n;}
-return{s,n:Number(r*1000000n)|0};};
-const _r7DurParseRe=/^([-+]?)P(?:([-+]?[0-9]+)D)?(T(?:([-+]?[0-9]+)H)?(?:([-+]?[0-9]+)M)?(?:([-+]?[0-9]+)(?:[.,]([0-9]{0,9}))?S)?)?$/i;
-const _r7DurParse=function(cs){
-if(cs==null)throw _mEx(_NPE,"text");
-const txt=_js(cs);
-const dtpe=function(msg,idx){const ex=_mEx(_JT+"format/DateTimeParseException",msg+": '"+txt+"' at index "+(idx|0));ex._parsed=txt;ex._errIdx=idx|0;return ex;};
-const m=_r7DurParseRe.exec(txt);
-if(!m)throw dtpe("Text cannot be parsed to a Duration",0);
-const negAll=m[1]==="-";
-const dayS=m[2],tPart=m[3],hrS=m[4],minS=m[5],secS=m[6],fracS=m[7];
-if(tPart==="T"||tPart==="t")throw dtpe("Text cannot be parsed to a Duration",txt.length-1);
-if(dayS===undefined&&hrS===undefined&&minS===undefined&&secS===undefined)throw dtpe("Text cannot be parsed to a Duration",0);
-const chk64=function(v){if(v<_r7DurMin||v>_r7DurMax)throw dtpe("Text cannot be parsed to a Duration: overflow",0);return v;};
-const parseComp=function(s,unit){return chk64(chk64(BigInt(s))*unit);};
-try{
-let totalSec=0n;
-if(dayS!==undefined)totalSec=chk64(totalSec+parseComp(dayS,86400n));
-if(hrS!==undefined)totalSec=chk64(totalSec+parseComp(hrS,3600n));
-if(minS!==undefined)totalSec=chk64(totalSec+parseComp(minS,60n));
-let totalNano=0n;
-if(secS!==undefined){
-const sv=chk64(BigInt(secS));
-totalSec=chk64(totalSec+sv);
-if(fracS!==undefined&&fracS.length>0){
-const padded=fracS.padEnd(9,"0");
-const secNeg=secS.charCodeAt(0)===45;
-totalNano=BigInt(padded)*(secNeg?-1n:1n);}}
-if(negAll){totalSec=chk64(-totalSec);totalNano=-totalNano;}
-if(totalNano<0n){totalSec=chk64(totalSec-1n);totalNano+=_r7NanosPerSec;}
-else if(totalNano>=_r7NanosPerSec){totalSec=chk64(totalSec+1n);totalNano-=_r7NanosPerSec;}
-return _r7DurMk(totalSec,totalNano);
-}catch(e){
-if(e&&e.__cls===_JT+"format/DateTimeParseException")throw e;
-throw dtpe("Text cannot be parsed to a Duration",0);}};
-const _r7DurZero=_r7DurMk(0n,0n);
-if(!rt.nativeClasses.has(_JT+"DateTimeException")){
-_reg(_JT+"DateTimeException",{superName:_JL+"RuntimeException",methods:{"<init>(Ljava/lang/String;)V"(m){_isp(this,_JL+"RuntimeException","<init>","(Ljava/lang/String;)V",[m]);},"<init>(Ljava/lang/String;Ljava/lang/Throwable;)V"(m,c){_isp(this,_JL+"RuntimeException","<init>","(Ljava/lang/String;Ljava/lang/Throwable;)V",[m,c]);}}});}
-if(!rt.nativeClasses.has(_JT+"format/DateTimeParseException")){
-_reg(_JT+"format/DateTimeParseException",{superName:_JT+"DateTimeException",methods:withBare({
-"<init>(Ljava/lang/String;Ljava/lang/CharSequence;I)V"(m,p,i){_isp(this,_JT+"DateTimeException","<init>","(Ljava/lang/String;)V",[m]);this._parsed=p==null?"":_js(p);this._errIdx=i|0;},
-"<init>(Ljava/lang/String;Ljava/lang/CharSequence;ILjava/lang/Throwable;)V"(m,p,i,c){_isp(this,_JT+"DateTimeException","<init>","(Ljava/lang/String;Ljava/lang/Throwable;)V",[m,c]);this._parsed=p==null?"":_js(p);this._errIdx=i|0;},
-"getParsedString()Ljava/lang/String;"(){return this._parsed||"";},
-"getErrorIndex()I"(){return this._errIdx|0;}})});}
-const _r7DurSt=withBare({
-"parse(Ljava/lang/CharSequence;)Ljava/time/Duration;":_r7DurParse,
-"ofNanos(J)Ljava/time/Duration;"(ns){return _r7DurMk(0n,_I64(ns));},
-"ofMillis(J)Ljava/time/Duration;"(ms){const m=_I64(ms);return _r7DurMk(m/1000n,(m%1000n)*1000000n);},
-"ofSeconds(J)Ljava/time/Duration;"(s){return _r7DurMk(_I64(s),0n);},
-"ofSeconds(JJ)Ljava/time/Duration;"(s,ns){return _r7DurMk(_I64(s),_I64(ns));},
-"ofMinutes(J)Ljava/time/Duration;"(v){return _r7DurMk(_I64(v)*60n,0n);},
-"ofHours(J)Ljava/time/Duration;"(v){return _r7DurMk(_I64(v)*3600n,0n);},
-"ofDays(J)Ljava/time/Duration;"(d){return _r7DurMk(_I64(d)*86400n,0n);}});
-_reg(_JT+"Duration",{
-interfaces:[_JT+"temporal/TemporalAmount",_CMP,_SER],
-staticFields:{ZERO:_r7DurZero},
-staticMethods:_r7DurSt,
-methods:_OA({},_r7DurSt,withBare({
-"getSeconds()J"(){return _r7DurParts(this).s;},
-"getNano()I"(){return _r7DurParts(this).n|0;},
-"toMillis()J"(){const p=_r7DurParts(this);const m=_r7DurToMs(p.s,p.n);if(m<_r7DurMin||m>_r7DurMax)throw _mEx(_JL+"ArithmeticException","long overflow");return m;},
-"toNanos()J"(){const p=_r7DurParts(this);const ns=p.s*_r7NanosPerSec+BigInt(p.n);if(ns<_r7DurMin||ns>_r7DurMax)throw _mEx(_JL+"ArithmeticException","long overflow");return ns;},
-"toSeconds()J"(){return _r7DurParts(this).s;},
-"toMinutes()J"(){return _r7DurParts(this).s/60n;},
-"toHours()J"(){return _r7DurParts(this).s/3600n;},
-"toDays()J"(){return _r7DurParts(this).s/86400n;},
-"toSecondsPart()I"(){return Number(_r7DurParts(this).s%60n)|0;},
-"toMillisPart()I"(){return Math.trunc(_r7DurParts(this).n/1000000)|0;},
-"toNanosPart()I"(){return _r7DurParts(this).n|0;},
-"isZero()Z"(){const p=_r7DurParts(this);return(p.s===0n&&p.n===0)?1:0;},
-"isNegative()Z"(){return _r7DurParts(this).s<0n?1:0;},
-"isPositive()Z"(){const p=_r7DurParts(this);return(p.s>0n||(p.s===0n&&p.n>0))?1:0;},
-"negated()Ljava/time/Duration;"(){const p=_r7DurParts(this);return _r7DurMk(-p.s,-BigInt(p.n));},
-"abs()Ljava/time/Duration;"(){const p=_r7DurParts(this);return p.s<0n?_r7DurMk(-p.s,-BigInt(p.n)):this;},
-"plus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=_r7DurParts(this),b=_r7DurParts(o);return _r7DurMk(a.s+b.s,BigInt(a.n+b.n));},
-"minus(Ljava/time/Duration;)Ljava/time/Duration;"(o){if(!o)throw _mEx(_NPE,"duration");const a=_r7DurParts(this),b=_r7DurParts(o);return _r7DurMk(a.s-b.s,BigInt(a.n-b.n));},
-"plusSeconds(J)Ljava/time/Duration;"(v){const p=_r7DurParts(this);return _r7DurMk(p.s+_I64(v),BigInt(p.n));},
-"plusMillis(J)Ljava/time/Duration;"(v){const p=_r7DurParts(this),m=_I64(v);return _r7DurMk(p.s+m/1000n,BigInt(p.n)+(m%1000n)*1000000n);},
-"plusNanos(J)Ljava/time/Duration;"(v){const p=_r7DurParts(this);return _r7DurMk(p.s,BigInt(p.n)+_I64(v));},
-"multipliedBy(J)Ljava/time/Duration;"(m){const k=_I64(m);if(k===0n)return _r7DurZero;if(k===1n)return this;const p=_r7DurParts(this);return _r7DurMk(p.s*k,BigInt(p.n)*k);},
-"dividedBy(J)Ljava/time/Duration;"(d){const k=_I64(d);if(k===0n)throw _mEx(_JL+"ArithmeticException","Cannot divide by zero");if(k===1n)return this;const p=_r7DurParts(this);const tot=p.s*_r7NanosPerSec+BigInt(p.n);return _r7DurMk(0n,tot/k);},
-"compareTo(Ljava/time/Duration;)I"(o){if(!o)throw _mEx(_NPE,"otherDuration");const a=_r7DurParts(this),b=_r7DurParts(o);return a.s!==b.s?(a.s<b.s?-1:1):(a.n<b.n?-1:(a.n>b.n?1:0));},
-"compareTo(Ljava/lang/Object;)I"(o){return _iv(this,"compareTo","(Ljava/time/Duration;)I",[o]);},
-"equals(Ljava/lang/Object;)Z"(o){if(o===this)return 1;if(!o||o.__cls!==_JT+"Duration")return 0;const a=_r7DurParts(this),b=_r7DurParts(o);return(a.s===b.s&&a.n===b.n)?1:0;},
-"hashCode()I"(){const p=_r7DurParts(this),u=BigInt.asUintN(64,p.s);return((Number((u^(u>>32n))&0xFFFFFFFFn)|0)+Math.imul(51,p.n))|0;},
-"toString()Ljava/lang/String;"(){
-const p=_r7DurParts(this);if(p.s===0n&&p.n===0)return"PT0S";
-let effSec=p.s,effNano=p.n;
-if(effSec<0n&&effNano>0){effSec+=1n;effNano=1000000000-effNano;}
-const neg=p.s<0n;const hrs=effSec/3600n,mins=(effSec%3600n)/60n,secs=effSec%60n;
-let out="PT";
-if(hrs!==0n)out+=hrs+"H";
-if(mins!==0n)out+=mins+"M";
-if(secs===0n&&effNano===0&&out.length>2)return out;
-if(secs===0n&&neg)out+="-0";else out+=secs;
-if(effNano>0)out+="."+String(effNano).padStart(9,"0").replace(/0+$/,"");
-return out+"S";}}))});
 // B5-RC7: java/util/logging/LogManager + Logger registry (root logger "" never null!)
 const _r7JulLoggers=new Map();
 const _r7MkJulLogger=function(name){
@@ -44912,6 +45476,20 @@ lzStatics.R["iterate(Ljava/lang/Object;Ljava/util/function/Predicate;Ljava/util/
 lzStatics.R["generate(Ljava/util/function/Supplier;)Ljava/util/stream/Stream;"]=function(s){req(s);return lazyStream("R",()=>callF(s,_SUP_,"get",_DO,_EA));};
 for(const k of["I","J","D"]){
 const K=KM[k],T=K.desc,S=SD[k];
+// Primitive builders own the buffer until build(), then transfer it once.
+// An empty stream is valid. Never return null for an empty builder.
+const B=ST[k]+"$Builder",bd="L"+B+";",consumer=_JUF+K.pfx+"Consumer",accept="("+T+")V";
+const buffer=b=>{if(!b._buf)throw _mEx(_JL+"IllegalStateException",null);return b._buf;};
+lzStatics[k]["builder()"+bd]=()=>({__cls:B,_buf:[]});
+_reg(B,{interfaces:[consumer],methods:{
+["accept"+accept](x){buffer(this).push(K.co(x));},
+["add("+T+")"+bd](x){
+if(this.__cls===B)buffer(this).push(K.co(x));
+else _ii(this,consumer,"accept",accept,[x]);
+return this;},
+["build()"+S](){
+const a=buffer(this);this._buf=null;
+return mkStreamObj(k,{_nums:a,_items:a,_arr:a});}}});
 const uop=_JUF+K.pfx+"UnaryOperator",un="applyAs"+K.pfx,ud="("+T+")"+T;
 lzStatics[k]["iterate("+T+"L"+uop+";)"+S]=function(seed,f){req(f);let started=false,cur=K.co(seed);return lazyStream(k,()=>{if(!started){started=true;return cur;}cur=K.co(callF(f,uop,un,ud,[cur]));return cur;});};
 lzStatics[k]["iterate("+T+"L"+_JUF+K.pfx+"Predicate;L"+uop+";)"+S]=function(seed,p,f){req(p);req(f);let started=false,done=false,cur=K.co(seed);return lazyStream(k,()=>{if(done)return LZ_END;if(started)cur=K.co(callF(f,uop,un,ud,[cur]));started=true;if(!callF(p,_JUF+K.pfx+"Predicate","test","("+T+")Z",[cur])){done=true;return LZ_END;}return cur;});};
@@ -45798,9 +46376,10 @@ const UD_CC="WO0L1e1281121132312210314211321172D1p8051f8012411231226162211221221
 const UD_SUP="67:2b.2b,95:jg.26,ds:22.lo,pc:pl.lk.ld,q8:px.lk.ld,13b:111.11u,61i:20.mp,61j:2c.lk,61k:2f.lm,61l:2h.lm,61m:1t.ji,66o:px.lv,66q:px.lv.lc,66s:px.lv.ld,66u:px.lv.n6,680:64o.pl,681:64p.pl,682:64q.pl,683:64r.pl,684:64s.pl,685:64t.pl,686:64u.pl,687:64v.pl,688:64o.pl,689:64p.pl,68a:64q.pl,68b:64r.pl,68c:64s.pl,68d:64t.pl,68e:64u.pl,68f:64v.pl,68g:65k.pl,68h:65l.pl,68i:65m.pl,68j:65n.pl,68k:65o.pl,68l:65p.pl,68m:65q.pl,68n:65r.pl,68o:65k.pl,68p:65l.pl,68q:65m.pl,68r:65n.pl,68s:65o.pl,68t:65p.pl,68u:65q.pl,68v:65r.pl,68w:67c.pl,68x:67d.pl,68y:67e.pl,68z:67f.pl,690:67g.pl,691:67h.pl,692:67i.pl,693:67j.pl,694:67c.pl,695:67d.pl,696:67e.pl,697:67f.pl,698:67g.pl,699:67h.pl,69a:67i.pl,69b:67j.pl,69e:69m.pl,69f:pd.pl,69g:p2.pl,69i:pd.n6,69j:pd.n6.pl,69o:pd.pl,69u:6a2.pl,69v:pj.pl,69w:p5.pl,69y:pj.n6,69z:pj.n6.pl,6a4:pj.pl,6aa:pl.lk.lc,6ab:pl.lk.ld,6ae:pl.n6,6af:pl.lk.n6,6aq:px.lk.lc,6ar:px.lk.ld,6as:pt.lv,6au:px.n6,6av:px.lk.n6,6b6:6be.pl,6b7:q1.pl,6b8:pb.pl,6ba:q1.n6,6bb:q1.n6.pl,6bg:q1.pl,1dkw:1y.1y,1dkx:1y.21,1dky:1y.24,1dkz:1y.1y.21,1dl0:1y.1y.24,1dl1:2b.2c,1dl2:2b.2c,1dlf:11g.11i,1dlg:11g.111,1dlh:11g.117,1dli:11q.11i,1dlj:11g.119,";
 const UD_SLO="8g:2x.lj,";
 const UD_BLK="W41W42W43m64W35m26m37m48W89m1AW3Bm3CW8Dm2Em1FW2GW2HW2IW1JGKm1LW3MW4NW4OW4PW4QW4RW4SW4TW4UW4VW4W1W4X1W4Y1W8Z1W5a1W3b1W8c1WCd1W1e1W3f1WKg1W1h1W3i1W1j1W1k1W1l1W1m1W4n1m5o1m2p1m2q1m1r1W3s1W1t1W1u1m4v1m2w1W4x1W2y1W2z1m2_1m1$1GW2m1X2GY2m1Z2W4a2W2b2W2c2W8d2W8e2m3f2m1g2m1h2m1i2m2j2W2k2m3l2W8m2W8n2W2o2W1p2W5q2W4r2W1s2W3t2W8u2W6v2m1w2Gx2W8y2W4z2W4_2W8$2W8W3W3X3W1Y3W4Z3m1a3m2b3W3c3W1d3W4e3W4f3W7g3G0Gh3W2i3W3j3W3k3m1l3W3m3Gn3W1o3m1p3Gq3W8r3W8s3Wk6t3W2u3WmKv3ma1w3W2x3m1y3WAz3W3_3W3$3W1W4W7X4m1Y4GZ4W2a4W3b4W1c4m1d4m1e4W1f4W3g4W1h4W3i4W1j4W3k4W1l4m1m4W2n4m2o4W2p4mzAq4m2r4WSs4W4t4WW1u4We6v4WGw4m2x4mLy4Gz4G_4G$4W1W5W1X5m4Y5m7Z5Ga5W4b5W4c5W2d5m2e5W2f5m1g5W40W1h5W2i5W1j5m1k5W1l5m1m5W1n5W2o5W10m2p5m1q5m1r5m2s5m1t5W2u5m2v5W2w5WCx5W2y5W20W2z5W1_5W1$5m1W6m10W1X6W1Y6W1Z6W20W1a6W3b6W3c6W1d6W1e6W10W2f6W2g6W1h6W1i6m1j6m20m2k6m10W4l6W2m6m2n6m60W1o6W2p6W2q6m1r6W2s6W2t6m1u6W1v6W4w6m2x6m1y6m2z6m1_6W3$6W1W7m2X7m10m1Y7m2Z7W4a7W4b7W4c7W3d7W50W4e7W3f7W1g7m2h7m1i7m2j7m50m2k7m20W3l7W3m7W20W3n7m2o7W3p7Gq7W2r7W3s7W30W2t7m3u7m2v7W20W3w7m2x7m90W1y7W3z7m20G_7W2$7WW1W8W4X8m6Y8Wo20m3Z8mX1a8m1b8Wz3c8WKd8Wq60W2e8Ws10WIf8m1g8W3h8m1i8m4j8mD0W2k8W60W3l8W30W5m8W20W1n8WW6o8WOp8WGq8W4r8mp80Gs8W8t8m1u8W2v8mCw8We20W5x8Gy8mw30WMz8W20m6_8m10W8$8W8W9m2X9m30W1Y9W1Z9W3a9W1b9W40WW1c9mLd9mY10W8e9m1f9W3g9m30m2h9WA0m1i9W2j9mE0m1k9m60m1l9WF0W1m9W7n9W10W3o9mO0m2p9W20m2q9m50W8r9W80m1s9m3t9W3u9W8v9W8w9WOx9m2y9m1z9W4_9W4$9W4WAW8XAW8YAm3ZAm4aAW8bAWW10Wtf1cAW10WY4dAW7eAmq5fAWg7gAmJhAWj20WHiAWl10mw4jAWZ4kAmYtL0W4lAW40m7mAmm$10WWW2nAWWW2oA";
-const UD_BLKN="BASIC_LATIN,LATIN_1_SUPPLEMENT,LATIN_EXTENDED_A,LATIN_EXTENDED_B,IPA_EXTENSIONS,SPACING_MODIFIER_LETTERS,COMBINING_DIACRITICAL_MARKS,GREEK,CYRILLIC,CYRILLIC_SUPPLEMENTARY,ARMENIAN,HEBREW,ARABIC,SYRIAC,ARABIC_SUPPLEMENT,THAANA,NKO,SAMARITAN,MANDAIC,SYRIAC_SUPPLEMENT,ARABIC_EXTENDED_B,ARABIC_EXTENDED_A,DEVANAGARI,BENGALI,GURMUKHI,GUJARATI,ORIYA,TAMIL,TELUGU,KANNADA,MALAYALAM,SINHALA,THAI,LAO,TIBETAN,MYANMAR,GEORGIAN,HANGUL_JAMO,ETHIOPIC,ETHIOPIC_SUPPLEMENT,CHEROKEE,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS,OGHAM,RUNIC,TAGALOG,HANUNOO,BUHID,TAGBANWA,KHMER,MONGOLIAN,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED,LIMBU,TAI_LE,NEW_TAI_LUE,KHMER_SYMBOLS,BUGINESE,TAI_THAM,COMBINING_DIACRITICAL_MARKS_EXTENDED,BALINESE,SUNDANESE,BATAK,LEPCHA,OL_CHIKI,CYRILLIC_EXTENDED_C,GEORGIAN_EXTENDED,SUNDANESE_SUPPLEMENT,VEDIC_EXTENSIONS,PHONETIC_EXTENSIONS,PHONETIC_EXTENSIONS_SUPPLEMENT,COMBINING_DIACRITICAL_MARKS_SUPPLEMENT,LATIN_EXTENDED_ADDITIONAL,GREEK_EXTENDED,GENERAL_PUNCTUATION,SUPERSCRIPTS_AND_SUBSCRIPTS,CURRENCY_SYMBOLS,COMBINING_MARKS_FOR_SYMBOLS,LETTERLIKE_SYMBOLS,NUMBER_FORMS,ARROWS,MATHEMATICAL_OPERATORS,MISCELLANEOUS_TECHNICAL,CONTROL_PICTURES,OPTICAL_CHARACTER_RECOGNITION,ENCLOSED_ALPHANUMERICS,BOX_DRAWING,BLOCK_ELEMENTS,GEOMETRIC_SHAPES,MISCELLANEOUS_SYMBOLS,DINGBATS,MISCELLANEOUS_MATHEMATICAL_SYMBOLS_A,SUPPLEMENTAL_ARROWS_A,BRAILLE_PATTERNS,SUPPLEMENTAL_ARROWS_B,MISCELLANEOUS_MATHEMATICAL_SYMBOLS_B,SUPPLEMENTAL_MATHEMATICAL_OPERATORS,MISCELLANEOUS_SYMBOLS_AND_ARROWS,GLAGOLITIC,LATIN_EXTENDED_C,COPTIC,GEORGIAN_SUPPLEMENT,TIFINAGH,ETHIOPIC_EXTENDED,CYRILLIC_EXTENDED_A,SUPPLEMENTAL_PUNCTUATION,CJK_RADICALS_SUPPLEMENT,KANGXI_RADICALS,IDEOGRAPHIC_DESCRIPTION_CHARACTERS,CJK_SYMBOLS_AND_PUNCTUATION,HIRAGANA,KATAKANA,BOPOMOFO,HANGUL_COMPATIBILITY_JAMO,KANBUN,BOPOMOFO_EXTENDED,CJK_STROKES,KATAKANA_PHONETIC_EXTENSIONS,ENCLOSED_CJK_LETTERS_AND_MONTHS,CJK_COMPATIBILITY,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A,YIJING_HEXAGRAM_SYMBOLS,CJK_UNIFIED_IDEOGRAPHS,YI_SYLLABLES,YI_RADICALS,LISU,VAI,CYRILLIC_EXTENDED_B,BAMUM,MODIFIER_TONE_LETTERS,LATIN_EXTENDED_D,SYLOTI_NAGRI,COMMON_INDIC_NUMBER_FORMS,PHAGS_PA,SAURASHTRA,DEVANAGARI_EXTENDED,KAYAH_LI,REJANG,HANGUL_JAMO_EXTENDED_A,JAVANESE,MYANMAR_EXTENDED_B,CHAM,MYANMAR_EXTENDED_A,TAI_VIET,MEETEI_MAYEK_EXTENSIONS,ETHIOPIC_EXTENDED_A,LATIN_EXTENDED_E,CHEROKEE_SUPPLEMENT,MEETEI_MAYEK,HANGUL_SYLLABLES,HANGUL_JAMO_EXTENDED_B,HIGH_SURROGATES,HIGH_PRIVATE_USE_SURROGATES,LOW_SURROGATES,PRIVATE_USE_AREA,CJK_COMPATIBILITY_IDEOGRAPHS,ALPHABETIC_PRESENTATION_FORMS,ARABIC_PRESENTATION_FORMS_A,VARIATION_SELECTORS,VERTICAL_FORMS,COMBINING_HALF_MARKS,CJK_COMPATIBILITY_FORMS,SMALL_FORM_VARIANTS,ARABIC_PRESENTATION_FORMS_B,HALFWIDTH_AND_FULLWIDTH_FORMS,SPECIALS,LINEAR_B_SYLLABARY,LINEAR_B_IDEOGRAMS,AEGEAN_NUMBERS,ANCIENT_GREEK_NUMBERS,ANCIENT_SYMBOLS,PHAISTOS_DISC,LYCIAN,CARIAN,COPTIC_EPACT_NUMBERS,OLD_ITALIC,GOTHIC,OLD_PERMIC,UGARITIC,OLD_PERSIAN,DESERET,SHAVIAN,OSMANYA,OSAGE,ELBASAN,CAUCASIAN_ALBANIAN,VITHKUQI,TODHRI,LINEAR_A,LATIN_EXTENDED_F,CYPRIOT_SYLLABARY,IMPERIAL_ARAMAIC,PALMYRENE,NABATAEAN,HATRAN,PHOENICIAN,LYDIAN,MEROITIC_HIEROGLYPHS,MEROITIC_CURSIVE,KHAROSHTHI,OLD_SOUTH_ARABIAN,OLD_NORTH_ARABIAN,MANICHAEAN,AVESTAN,INSCRIPTIONAL_PARTHIAN,INSCRIPTIONAL_PAHLAVI,PSALTER_PAHLAVI,OLD_TURKIC,OLD_HUNGARIAN,HANIFI_ROHINGYA,GARAY,RUMI_NUMERAL_SYMBOLS,YEZIDI,ARABIC_EXTENDED_C,OLD_SOGDIAN,SOGDIAN,OLD_UYGHUR,CHORASMIAN,ELYMAIC,BRAHMI,KAITHI,SORA_SOMPENG,CHAKMA,MAHAJANI,SHARADA,SINHALA_ARCHAIC_NUMBERS,KHOJKI,MULTANI,KHUDAWADI,GRANTHA,TULU_TIGALARI,NEWA,TIRHUTA,SIDDHAM,MODI,MONGOLIAN_SUPPLEMENT,TAKRI,MYANMAR_EXTENDED_C,AHOM,DOGRA,WARANG_CITI,DIVES_AKURU,NANDINAGARI,ZANABAZAR_SQUARE,SOYOMBO,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED_A,PAU_CIN_HAU,DEVANAGARI_EXTENDED_A,SUNUWAR,BHAIKSUKI,MARCHEN,MASARAM_GONDI,GUNJALA_GONDI,MAKASAR,KAWI,LISU_SUPPLEMENT,TAMIL_SUPPLEMENT,CUNEIFORM,CUNEIFORM_NUMBERS_AND_PUNCTUATION,EARLY_DYNASTIC_CUNEIFORM,CYPRO_MINOAN,EGYPTIAN_HIEROGLYPHS,EGYPTIAN_HIEROGLYPH_FORMAT_CONTROLS,EGYPTIAN_HIEROGLYPHS_EXTENDED_A,ANATOLIAN_HIEROGLYPHS,GURUNG_KHEMA,BAMUM_SUPPLEMENT,MRO,TANGSA,BASSA_VAH,PAHAWH_HMONG,KIRAT_RAI,MEDEFAIDRIN,MIAO,IDEOGRAPHIC_SYMBOLS_AND_PUNCTUATION,TANGUT,TANGUT_COMPONENTS,KHITAN_SMALL_SCRIPT,TANGUT_SUPPLEMENT,KANA_EXTENDED_B,KANA_SUPPLEMENT,KANA_EXTENDED_A,SMALL_KANA_EXTENSION,NUSHU,DUPLOYAN,SHORTHAND_FORMAT_CONTROLS,SYMBOLS_FOR_LEGACY_COMPUTING_SUPPLEMENT,ZNAMENNY_MUSICAL_NOTATION,BYZANTINE_MUSICAL_SYMBOLS,MUSICAL_SYMBOLS,ANCIENT_GREEK_MUSICAL_NOTATION,KAKTOVIK_NUMERALS,MAYAN_NUMERALS,TAI_XUAN_JING_SYMBOLS,COUNTING_ROD_NUMERALS,MATHEMATICAL_ALPHANUMERIC_SYMBOLS,SUTTON_SIGNWRITING,LATIN_EXTENDED_G,GLAGOLITIC_SUPPLEMENT,CYRILLIC_EXTENDED_D,NYIAKENG_PUACHUE_HMONG,TOTO,WANCHO,NAG_MUNDARI,OL_ONAL,ETHIOPIC_EXTENDED_B,MENDE_KIKAKUI,ADLAM,INDIC_SIYAQ_NUMBERS,OTTOMAN_SIYAQ_NUMBERS,ARABIC_MATHEMATICAL_ALPHABETIC_SYMBOLS,MAHJONG_TILES,DOMINO_TILES,PLAYING_CARDS,ENCLOSED_ALPHANUMERIC_SUPPLEMENT,ENCLOSED_IDEOGRAPHIC_SUPPLEMENT,MISCELLANEOUS_SYMBOLS_AND_PICTOGRAPHS,EMOTICONS,ORNAMENTAL_DINGBATS,TRANSPORT_AND_MAP_SYMBOLS,ALCHEMICAL_SYMBOLS,GEOMETRIC_SHAPES_EXTENDED,SUPPLEMENTAL_ARROWS_C,SUPPLEMENTAL_SYMBOLS_AND_PICTOGRAPHS,CHESS_SYMBOLS,SYMBOLS_AND_PICTOGRAPHS_EXTENDED_A,SYMBOLS_FOR_LEGACY_COMPUTING,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_C,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_D,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_E,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_F,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_I,CJK_COMPATIBILITY_IDEOGRAPHS_SUPPLEMENT,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_G,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_H,TAGS,VARIATION_SELECTORS_SUPPLEMENT,SUPPLEMENTARY_PRIVATE_USE_AREA_A,SUPPLEMENTARY_PRIVATE_USE_AREA_B";
-const UD_BLKC="BASIC_LATIN,LATIN_1_SUPPLEMENT,LATIN_EXTENDED_A,LATIN_EXTENDED_B,IPA_EXTENSIONS,SPACING_MODIFIER_LETTERS,COMBINING_DIACRITICAL_MARKS,GREEK,CYRILLIC,ARMENIAN,HEBREW,ARABIC,DEVANAGARI,BENGALI,GURMUKHI,GUJARATI,ORIYA,TAMIL,TELUGU,KANNADA,MALAYALAM,THAI,LAO,TIBETAN,GEORGIAN,HANGUL_JAMO,LATIN_EXTENDED_ADDITIONAL,GREEK_EXTENDED,GENERAL_PUNCTUATION,SUPERSCRIPTS_AND_SUBSCRIPTS,CURRENCY_SYMBOLS,COMBINING_MARKS_FOR_SYMBOLS,LETTERLIKE_SYMBOLS,NUMBER_FORMS,ARROWS,MATHEMATICAL_OPERATORS,MISCELLANEOUS_TECHNICAL,CONTROL_PICTURES,OPTICAL_CHARACTER_RECOGNITION,ENCLOSED_ALPHANUMERICS,BOX_DRAWING,BLOCK_ELEMENTS,GEOMETRIC_SHAPES,MISCELLANEOUS_SYMBOLS,DINGBATS,CJK_SYMBOLS_AND_PUNCTUATION,HIRAGANA,KATAKANA,BOPOMOFO,HANGUL_COMPATIBILITY_JAMO,KANBUN,ENCLOSED_CJK_LETTERS_AND_MONTHS,CJK_COMPATIBILITY,CJK_UNIFIED_IDEOGRAPHS,HANGUL_SYLLABLES,PRIVATE_USE_AREA,CJK_COMPATIBILITY_IDEOGRAPHS,ALPHABETIC_PRESENTATION_FORMS,ARABIC_PRESENTATION_FORMS_A,COMBINING_HALF_MARKS,CJK_COMPATIBILITY_FORMS,SMALL_FORM_VARIANTS,ARABIC_PRESENTATION_FORMS_B,HALFWIDTH_AND_FULLWIDTH_FORMS,SPECIALS,SURROGATES_AREA,SYRIAC,THAANA,SINHALA,MYANMAR,ETHIOPIC,CHEROKEE,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS,OGHAM,RUNIC,KHMER,MONGOLIAN,BRAILLE_PATTERNS,CJK_RADICALS_SUPPLEMENT,KANGXI_RADICALS,IDEOGRAPHIC_DESCRIPTION_CHARACTERS,BOPOMOFO_EXTENDED,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A,YI_SYLLABLES,YI_RADICALS,CYRILLIC_SUPPLEMENTARY,TAGALOG,HANUNOO,BUHID,TAGBANWA,LIMBU,TAI_LE,KHMER_SYMBOLS,PHONETIC_EXTENSIONS,MISCELLANEOUS_MATHEMATICAL_SYMBOLS_A,SUPPLEMENTAL_ARROWS_A,SUPPLEMENTAL_ARROWS_B,MISCELLANEOUS_MATHEMATICAL_SYMBOLS_B,SUPPLEMENTAL_MATHEMATICAL_OPERATORS,MISCELLANEOUS_SYMBOLS_AND_ARROWS,KATAKANA_PHONETIC_EXTENSIONS,YIJING_HEXAGRAM_SYMBOLS,VARIATION_SELECTORS,LINEAR_B_SYLLABARY,LINEAR_B_IDEOGRAMS,AEGEAN_NUMBERS,OLD_ITALIC,GOTHIC,UGARITIC,DESERET,SHAVIAN,OSMANYA,CYPRIOT_SYLLABARY,BYZANTINE_MUSICAL_SYMBOLS,MUSICAL_SYMBOLS,TAI_XUAN_JING_SYMBOLS,MATHEMATICAL_ALPHANUMERIC_SYMBOLS,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B,CJK_COMPATIBILITY_IDEOGRAPHS_SUPPLEMENT,TAGS,VARIATION_SELECTORS_SUPPLEMENT,SUPPLEMENTARY_PRIVATE_USE_AREA_A,SUPPLEMENTARY_PRIVATE_USE_AREA_B,HIGH_SURROGATES,HIGH_PRIVATE_USE_SURROGATES,LOW_SURROGATES,ARABIC_SUPPLEMENT,NKO,SAMARITAN,MANDAIC,ETHIOPIC_SUPPLEMENT,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED,NEW_TAI_LUE,BUGINESE,TAI_THAM,BALINESE,SUNDANESE,BATAK,LEPCHA,OL_CHIKI,VEDIC_EXTENSIONS,PHONETIC_EXTENSIONS_SUPPLEMENT,COMBINING_DIACRITICAL_MARKS_SUPPLEMENT,GLAGOLITIC,LATIN_EXTENDED_C,COPTIC,GEORGIAN_SUPPLEMENT,TIFINAGH,ETHIOPIC_EXTENDED,CYRILLIC_EXTENDED_A,SUPPLEMENTAL_PUNCTUATION,CJK_STROKES,LISU,VAI,CYRILLIC_EXTENDED_B,BAMUM,MODIFIER_TONE_LETTERS,LATIN_EXTENDED_D,SYLOTI_NAGRI,COMMON_INDIC_NUMBER_FORMS,PHAGS_PA,SAURASHTRA,DEVANAGARI_EXTENDED,KAYAH_LI,REJANG,HANGUL_JAMO_EXTENDED_A,JAVANESE,CHAM,MYANMAR_EXTENDED_A,TAI_VIET,ETHIOPIC_EXTENDED_A,MEETEI_MAYEK,HANGUL_JAMO_EXTENDED_B,VERTICAL_FORMS,ANCIENT_GREEK_NUMBERS,ANCIENT_SYMBOLS,PHAISTOS_DISC,LYCIAN,CARIAN,OLD_PERSIAN,IMPERIAL_ARAMAIC,PHOENICIAN,LYDIAN,KHAROSHTHI,OLD_SOUTH_ARABIAN,AVESTAN,INSCRIPTIONAL_PARTHIAN,INSCRIPTIONAL_PAHLAVI,OLD_TURKIC,RUMI_NUMERAL_SYMBOLS,BRAHMI,KAITHI,CUNEIFORM,CUNEIFORM_NUMBERS_AND_PUNCTUATION,EGYPTIAN_HIEROGLYPHS,BAMUM_SUPPLEMENT,KANA_SUPPLEMENT,ANCIENT_GREEK_MUSICAL_NOTATION,COUNTING_ROD_NUMERALS,MAHJONG_TILES,DOMINO_TILES,PLAYING_CARDS,ENCLOSED_ALPHANUMERIC_SUPPLEMENT,ENCLOSED_IDEOGRAPHIC_SUPPLEMENT,MISCELLANEOUS_SYMBOLS_AND_PICTOGRAPHS,EMOTICONS,TRANSPORT_AND_MAP_SYMBOLS,ALCHEMICAL_SYMBOLS,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_C,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_D,ARABIC_EXTENDED_A,SUNDANESE_SUPPLEMENT,MEETEI_MAYEK_EXTENSIONS,MEROITIC_HIEROGLYPHS,MEROITIC_CURSIVE,SORA_SOMPENG,CHAKMA,SHARADA,TAKRI,MIAO,ARABIC_MATHEMATICAL_ALPHABETIC_SYMBOLS,COMBINING_DIACRITICAL_MARKS_EXTENDED,MYANMAR_EXTENDED_B,LATIN_EXTENDED_E,COPTIC_EPACT_NUMBERS,OLD_PERMIC,ELBASAN,CAUCASIAN_ALBANIAN,LINEAR_A,PALMYRENE,NABATAEAN,OLD_NORTH_ARABIAN,MANICHAEAN,PSALTER_PAHLAVI,MAHAJANI,SINHALA_ARCHAIC_NUMBERS,KHOJKI,KHUDAWADI,GRANTHA,TIRHUTA,SIDDHAM,MODI,WARANG_CITI,PAU_CIN_HAU,MRO,BASSA_VAH,PAHAWH_HMONG,DUPLOYAN,SHORTHAND_FORMAT_CONTROLS,MENDE_KIKAKUI,ORNAMENTAL_DINGBATS,GEOMETRIC_SHAPES_EXTENDED,SUPPLEMENTAL_ARROWS_C,CHEROKEE_SUPPLEMENT,HATRAN,OLD_HUNGARIAN,MULTANI,AHOM,EARLY_DYNASTIC_CUNEIFORM,ANATOLIAN_HIEROGLYPHS,SUTTON_SIGNWRITING,SUPPLEMENTAL_SYMBOLS_AND_PICTOGRAPHS,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_E,SYRIAC_SUPPLEMENT,CYRILLIC_EXTENDED_C,OSAGE,NEWA,MONGOLIAN_SUPPLEMENT,MARCHEN,IDEOGRAPHIC_SYMBOLS_AND_PUNCTUATION,TANGUT,TANGUT_COMPONENTS,KANA_EXTENDED_A,GLAGOLITIC_SUPPLEMENT,ADLAM,MASARAM_GONDI,ZANABAZAR_SQUARE,NUSHU,SOYOMBO,BHAIKSUKI,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_F,GEORGIAN_EXTENDED,HANIFI_ROHINGYA,OLD_SOGDIAN,SOGDIAN,DOGRA,GUNJALA_GONDI,MAKASAR,MEDEFAIDRIN,MAYAN_NUMERALS,INDIC_SIYAQ_NUMBERS,CHESS_SYMBOLS,ELYMAIC,NANDINAGARI,TAMIL_SUPPLEMENT,EGYPTIAN_HIEROGLYPH_FORMAT_CONTROLS,SMALL_KANA_EXTENSION,NYIAKENG_PUACHUE_HMONG,WANCHO,OTTOMAN_SIYAQ_NUMBERS,SYMBOLS_AND_PICTOGRAPHS_EXTENDED_A,YEZIDI,CHORASMIAN,DIVES_AKURU,LISU_SUPPLEMENT,KHITAN_SMALL_SCRIPT,TANGUT_SUPPLEMENT,SYMBOLS_FOR_LEGACY_COMPUTING,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_G,ARABIC_EXTENDED_B,VITHKUQI,LATIN_EXTENDED_F,OLD_UYGHUR,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED_A,CYPRO_MINOAN,TANGSA,KANA_EXTENDED_B,ZNAMENNY_MUSICAL_NOTATION,LATIN_EXTENDED_G,TOTO,ETHIOPIC_EXTENDED_B,ARABIC_EXTENDED_C,DEVANAGARI_EXTENDED_A,KAWI,KAKTOVIK_NUMERALS,CYRILLIC_EXTENDED_D,NAG_MUNDARI,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_H,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_I,TODHRI,GARAY,TULU_TIGALARI,MYANMAR_EXTENDED_C,SUNUWAR,EGYPTIAN_HIEROGLYPHS_EXTENDED_A,GURUNG_KHEMA,KIRAT_RAI,SYMBOLS_FOR_LEGACY_COMPUTING_SUPPLEMENT,OL_ONAL,";
-const UD_BLKA="BASIC LATIN=BASIC_LATIN;BASICLATIN=BASIC_LATIN;LATIN-1 SUPPLEMENT=LATIN_1_SUPPLEMENT;LATIN-1SUPPLEMENT=LATIN_1_SUPPLEMENT;LATIN EXTENDED-A=LATIN_EXTENDED_A;LATINEXTENDED-A=LATIN_EXTENDED_A;LATIN EXTENDED-B=LATIN_EXTENDED_B;LATINEXTENDED-B=LATIN_EXTENDED_B;IPA EXTENSIONS=IPA_EXTENSIONS;IPAEXTENSIONS=IPA_EXTENSIONS;SPACING MODIFIER LETTERS=SPACING_MODIFIER_LETTERS;SPACINGMODIFIERLETTERS=SPACING_MODIFIER_LETTERS;COMBINING DIACRITICAL MARKS=COMBINING_DIACRITICAL_MARKS;COMBININGDIACRITICALMARKS=COMBINING_DIACRITICAL_MARKS;GREEK AND COPTIC=GREEK;GREEKANDCOPTIC=GREEK;HANGUL JAMO=HANGUL_JAMO;HANGULJAMO=HANGUL_JAMO;LATIN EXTENDED ADDITIONAL=LATIN_EXTENDED_ADDITIONAL;LATINEXTENDEDADDITIONAL=LATIN_EXTENDED_ADDITIONAL;GREEK EXTENDED=GREEK_EXTENDED;GREEKEXTENDED=GREEK_EXTENDED;GENERAL PUNCTUATION=GENERAL_PUNCTUATION;GENERALPUNCTUATION=GENERAL_PUNCTUATION;SUPERSCRIPTS AND SUBSCRIPTS=SUPERSCRIPTS_AND_SUBSCRIPTS;SUPERSCRIPTSANDSUBSCRIPTS=SUPERSCRIPTS_AND_SUBSCRIPTS;CURRENCY SYMBOLS=CURRENCY_SYMBOLS;CURRENCYSYMBOLS=CURRENCY_SYMBOLS;COMBINING DIACRITICAL MARKS FOR SYMBOLS=COMBINING_MARKS_FOR_SYMBOLS;COMBININGDIACRITICALMARKSFORSYMBOLS=COMBINING_MARKS_FOR_SYMBOLS;COMBINING MARKS FOR SYMBOLS=COMBINING_MARKS_FOR_SYMBOLS;COMBININGMARKSFORSYMBOLS=COMBINING_MARKS_FOR_SYMBOLS;LETTERLIKE SYMBOLS=LETTERLIKE_SYMBOLS;LETTERLIKESYMBOLS=LETTERLIKE_SYMBOLS;NUMBER FORMS=NUMBER_FORMS;NUMBERFORMS=NUMBER_FORMS;MATHEMATICAL OPERATORS=MATHEMATICAL_OPERATORS;MATHEMATICALOPERATORS=MATHEMATICAL_OPERATORS;MISCELLANEOUS TECHNICAL=MISCELLANEOUS_TECHNICAL;MISCELLANEOUSTECHNICAL=MISCELLANEOUS_TECHNICAL;CONTROL PICTURES=CONTROL_PICTURES;CONTROLPICTURES=CONTROL_PICTURES;OPTICAL CHARACTER RECOGNITION=OPTICAL_CHARACTER_RECOGNITION;OPTICALCHARACTERRECOGNITION=OPTICAL_CHARACTER_RECOGNITION;ENCLOSED ALPHANUMERICS=ENCLOSED_ALPHANUMERICS;ENCLOSEDALPHANUMERICS=ENCLOSED_ALPHANUMERICS;BOX DRAWING=BOX_DRAWING;BOXDRAWING=BOX_DRAWING;BLOCK ELEMENTS=BLOCK_ELEMENTS;BLOCKELEMENTS=BLOCK_ELEMENTS;GEOMETRIC SHAPES=GEOMETRIC_SHAPES;GEOMETRICSHAPES=GEOMETRIC_SHAPES;MISCELLANEOUS SYMBOLS=MISCELLANEOUS_SYMBOLS;MISCELLANEOUSSYMBOLS=MISCELLANEOUS_SYMBOLS;CJK SYMBOLS AND PUNCTUATION=CJK_SYMBOLS_AND_PUNCTUATION;CJKSYMBOLSANDPUNCTUATION=CJK_SYMBOLS_AND_PUNCTUATION;HANGUL COMPATIBILITY JAMO=HANGUL_COMPATIBILITY_JAMO;HANGULCOMPATIBILITYJAMO=HANGUL_COMPATIBILITY_JAMO;ENCLOSED CJK LETTERS AND MONTHS=ENCLOSED_CJK_LETTERS_AND_MONTHS;ENCLOSEDCJKLETTERSANDMONTHS=ENCLOSED_CJK_LETTERS_AND_MONTHS;CJK COMPATIBILITY=CJK_COMPATIBILITY;CJKCOMPATIBILITY=CJK_COMPATIBILITY;CJK UNIFIED IDEOGRAPHS=CJK_UNIFIED_IDEOGRAPHS;CJKUNIFIEDIDEOGRAPHS=CJK_UNIFIED_IDEOGRAPHS;HANGUL SYLLABLES=HANGUL_SYLLABLES;HANGULSYLLABLES=HANGUL_SYLLABLES;PRIVATE USE AREA=PRIVATE_USE_AREA;PRIVATEUSEAREA=PRIVATE_USE_AREA;CJK COMPATIBILITY IDEOGRAPHS=CJK_COMPATIBILITY_IDEOGRAPHS;CJKCOMPATIBILITYIDEOGRAPHS=CJK_COMPATIBILITY_IDEOGRAPHS;ALPHABETIC PRESENTATION FORMS=ALPHABETIC_PRESENTATION_FORMS;ALPHABETICPRESENTATIONFORMS=ALPHABETIC_PRESENTATION_FORMS;ARABIC PRESENTATION FORMS-A=ARABIC_PRESENTATION_FORMS_A;ARABICPRESENTATIONFORMS-A=ARABIC_PRESENTATION_FORMS_A;COMBINING HALF MARKS=COMBINING_HALF_MARKS;COMBININGHALFMARKS=COMBINING_HALF_MARKS;CJK COMPATIBILITY FORMS=CJK_COMPATIBILITY_FORMS;CJKCOMPATIBILITYFORMS=CJK_COMPATIBILITY_FORMS;SMALL FORM VARIANTS=SMALL_FORM_VARIANTS;SMALLFORMVARIANTS=SMALL_FORM_VARIANTS;ARABIC PRESENTATION FORMS-B=ARABIC_PRESENTATION_FORMS_B;ARABICPRESENTATIONFORMS-B=ARABIC_PRESENTATION_FORMS_B;HALFWIDTH AND FULLWIDTH FORMS=HALFWIDTH_AND_FULLWIDTH_FORMS;HALFWIDTHANDFULLWIDTHFORMS=HALFWIDTH_AND_FULLWIDTH_FORMS;UNIFIED CANADIAN ABORIGINAL SYLLABICS=UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS;UNIFIEDCANADIANABORIGINALSYLLABICS=UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS;BRAILLE PATTERNS=BRAILLE_PATTERNS;BRAILLEPATTERNS=BRAILLE_PATTERNS;CJK RADICALS SUPPLEMENT=CJK_RADICALS_SUPPLEMENT;CJKRADICALSSUPPLEMENT=CJK_RADICALS_SUPPLEMENT;KANGXI RADICALS=KANGXI_RADICALS;KANGXIRADICALS=KANGXI_RADICALS;IDEOGRAPHIC DESCRIPTION CHARACTERS=IDEOGRAPHIC_DESCRIPTION_CHARACTERS;IDEOGRAPHICDESCRIPTIONCHARACTERS=IDEOGRAPHIC_DESCRIPTION_CHARACTERS;BOPOMOFO EXTENDED=BOPOMOFO_EXTENDED;BOPOMOFOEXTENDED=BOPOMOFO_EXTENDED;CJK UNIFIED IDEOGRAPHS EXTENSION A=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A;CJKUNIFIEDIDEOGRAPHSEXTENSIONA=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A;YI SYLLABLES=YI_SYLLABLES;YISYLLABLES=YI_SYLLABLES;YI RADICALS=YI_RADICALS;YIRADICALS=YI_RADICALS;CYRILLIC SUPPLEMENTARY=CYRILLIC_SUPPLEMENTARY;CYRILLICSUPPLEMENTARY=CYRILLIC_SUPPLEMENTARY;CYRILLIC SUPPLEMENT=CYRILLIC_SUPPLEMENTARY;CYRILLICSUPPLEMENT=CYRILLIC_SUPPLEMENTARY;TAI LE=TAI_LE;TAILE=TAI_LE;KHMER SYMBOLS=KHMER_SYMBOLS;KHMERSYMBOLS=KHMER_SYMBOLS;PHONETIC EXTENSIONS=PHONETIC_EXTENSIONS;PHONETICEXTENSIONS=PHONETIC_EXTENSIONS;MISCELLANEOUS MATHEMATICAL SYMBOLS-A=MISCELLANEOUS_MATHEMATICAL_SYMBOLS_A;MISCELLANEOUSMATHEMATICALSYMBOLS-A=MISCELLANEOUS_MATHEMATICAL_SYMBOLS_A;SUPPLEMENTAL ARROWS-A=SUPPLEMENTAL_ARROWS_A;SUPPLEMENTALARROWS-A=SUPPLEMENTAL_ARROWS_A;SUPPLEMENTAL ARROWS-B=SUPPLEMENTAL_ARROWS_B;SUPPLEMENTALARROWS-B=SUPPLEMENTAL_ARROWS_B;MISCELLANEOUS MATHEMATICAL SYMBOLS-B=MISCELLANEOUS_MATHEMATICAL_SYMBOLS_B;MISCELLANEOUSMATHEMATICALSYMBOLS-B=MISCELLANEOUS_MATHEMATICAL_SYMBOLS_B;SUPPLEMENTAL MATHEMATICAL OPERATORS=SUPPLEMENTAL_MATHEMATICAL_OPERATORS;SUPPLEMENTALMATHEMATICALOPERATORS=SUPPLEMENTAL_MATHEMATICAL_OPERATORS;MISCELLANEOUS SYMBOLS AND ARROWS=MISCELLANEOUS_SYMBOLS_AND_ARROWS;MISCELLANEOUSSYMBOLSANDARROWS=MISCELLANEOUS_SYMBOLS_AND_ARROWS;KATAKANA PHONETIC EXTENSIONS=KATAKANA_PHONETIC_EXTENSIONS;KATAKANAPHONETICEXTENSIONS=KATAKANA_PHONETIC_EXTENSIONS;YIJING HEXAGRAM SYMBOLS=YIJING_HEXAGRAM_SYMBOLS;YIJINGHEXAGRAMSYMBOLS=YIJING_HEXAGRAM_SYMBOLS;VARIATION SELECTORS=VARIATION_SELECTORS;VARIATIONSELECTORS=VARIATION_SELECTORS;LINEAR B SYLLABARY=LINEAR_B_SYLLABARY;LINEARBSYLLABARY=LINEAR_B_SYLLABARY;LINEAR B IDEOGRAMS=LINEAR_B_IDEOGRAMS;LINEARBIDEOGRAMS=LINEAR_B_IDEOGRAMS;AEGEAN NUMBERS=AEGEAN_NUMBERS;AEGEANNUMBERS=AEGEAN_NUMBERS;OLD ITALIC=OLD_ITALIC;OLDITALIC=OLD_ITALIC;CYPRIOT SYLLABARY=CYPRIOT_SYLLABARY;CYPRIOTSYLLABARY=CYPRIOT_SYLLABARY;BYZANTINE MUSICAL SYMBOLS=BYZANTINE_MUSICAL_SYMBOLS;BYZANTINEMUSICALSYMBOLS=BYZANTINE_MUSICAL_SYMBOLS;MUSICAL SYMBOLS=MUSICAL_SYMBOLS;MUSICALSYMBOLS=MUSICAL_SYMBOLS;TAI XUAN JING SYMBOLS=TAI_XUAN_JING_SYMBOLS;TAIXUANJINGSYMBOLS=TAI_XUAN_JING_SYMBOLS;MATHEMATICAL ALPHANUMERIC SYMBOLS=MATHEMATICAL_ALPHANUMERIC_SYMBOLS;MATHEMATICALALPHANUMERICSYMBOLS=MATHEMATICAL_ALPHANUMERIC_SYMBOLS;CJK UNIFIED IDEOGRAPHS EXTENSION B=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B;CJKUNIFIEDIDEOGRAPHSEXTENSIONB=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B;CJK COMPATIBILITY IDEOGRAPHS SUPPLEMENT=CJK_COMPATIBILITY_IDEOGRAPHS_SUPPLEMENT;CJKCOMPATIBILITYIDEOGRAPHSSUPPLEMENT=CJK_COMPATIBILITY_IDEOGRAPHS_SUPPLEMENT;VARIATION SELECTORS SUPPLEMENT=VARIATION_SELECTORS_SUPPLEMENT;VARIATIONSELECTORSSUPPLEMENT=VARIATION_SELECTORS_SUPPLEMENT;SUPPLEMENTARY PRIVATE USE AREA-A=SUPPLEMENTARY_PRIVATE_USE_AREA_A;SUPPLEMENTARYPRIVATEUSEAREA-A=SUPPLEMENTARY_PRIVATE_USE_AREA_A;SUPPLEMENTARY PRIVATE USE AREA-B=SUPPLEMENTARY_PRIVATE_USE_AREA_B;SUPPLEMENTARYPRIVATEUSEAREA-B=SUPPLEMENTARY_PRIVATE_USE_AREA_B;HIGH SURROGATES=HIGH_SURROGATES;HIGHSURROGATES=HIGH_SURROGATES;HIGH PRIVATE USE SURROGATES=HIGH_PRIVATE_USE_SURROGATES;HIGHPRIVATEUSESURROGATES=HIGH_PRIVATE_USE_SURROGATES;LOW SURROGATES=LOW_SURROGATES;LOWSURROGATES=LOW_SURROGATES;ARABIC SUPPLEMENT=ARABIC_SUPPLEMENT;ARABICSUPPLEMENT=ARABIC_SUPPLEMENT;ETHIOPIC SUPPLEMENT=ETHIOPIC_SUPPLEMENT;ETHIOPICSUPPLEMENT=ETHIOPIC_SUPPLEMENT;UNIFIED CANADIAN ABORIGINAL SYLLABICS EXTENDED=UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED;UNIFIEDCANADIANABORIGINALSYLLABICSEXTENDED=UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED;NEW TAI LUE=NEW_TAI_LUE;NEWTAILUE=NEW_TAI_LUE;TAI THAM=TAI_THAM;TAITHAM=TAI_THAM;OL CHIKI=OL_CHIKI;OLCHIKI=OL_CHIKI;VEDIC EXTENSIONS=VEDIC_EXTENSIONS;VEDICEXTENSIONS=VEDIC_EXTENSIONS;PHONETIC EXTENSIONS SUPPLEMENT=PHONETIC_EXTENSIONS_SUPPLEMENT;PHONETICEXTENSIONSSUPPLEMENT=PHONETIC_EXTENSIONS_SUPPLEMENT;COMBINING DIACRITICAL MARKS SUPPLEMENT=COMBINING_DIACRITICAL_MARKS_SUPPLEMENT;COMBININGDIACRITICALMARKSSUPPLEMENT=COMBINING_DIACRITICAL_MARKS_SUPPLEMENT;LATIN EXTENDED-C=LATIN_EXTENDED_C;LATINEXTENDED-C=LATIN_EXTENDED_C;GEORGIAN SUPPLEMENT=GEORGIAN_SUPPLEMENT;GEORGIANSUPPLEMENT=GEORGIAN_SUPPLEMENT;ETHIOPIC EXTENDED=ETHIOPIC_EXTENDED;ETHIOPICEXTENDED=ETHIOPIC_EXTENDED;CYRILLIC EXTENDED-A=CYRILLIC_EXTENDED_A;CYRILLICEXTENDED-A=CYRILLIC_EXTENDED_A;SUPPLEMENTAL PUNCTUATION=SUPPLEMENTAL_PUNCTUATION;SUPPLEMENTALPUNCTUATION=SUPPLEMENTAL_PUNCTUATION;CJK STROKES=CJK_STROKES;CJKSTROKES=CJK_STROKES;CYRILLIC EXTENDED-B=CYRILLIC_EXTENDED_B;CYRILLICEXTENDED-B=CYRILLIC_EXTENDED_B;MODIFIER TONE LETTERS=MODIFIER_TONE_LETTERS;MODIFIERTONELETTERS=MODIFIER_TONE_LETTERS;LATIN EXTENDED-D=LATIN_EXTENDED_D;LATINEXTENDED-D=LATIN_EXTENDED_D;SYLOTI NAGRI=SYLOTI_NAGRI;SYLOTINAGRI=SYLOTI_NAGRI;COMMON INDIC NUMBER FORMS=COMMON_INDIC_NUMBER_FORMS;COMMONINDICNUMBERFORMS=COMMON_INDIC_NUMBER_FORMS;PHAGS-PA=PHAGS_PA;DEVANAGARI EXTENDED=DEVANAGARI_EXTENDED;DEVANAGARIEXTENDED=DEVANAGARI_EXTENDED;KAYAH LI=KAYAH_LI;KAYAHLI=KAYAH_LI;HANGUL JAMO EXTENDED-A=HANGUL_JAMO_EXTENDED_A;HANGULJAMOEXTENDED-A=HANGUL_JAMO_EXTENDED_A;MYANMAR EXTENDED-A=MYANMAR_EXTENDED_A;MYANMAREXTENDED-A=MYANMAR_EXTENDED_A;TAI VIET=TAI_VIET;TAIVIET=TAI_VIET;ETHIOPIC EXTENDED-A=ETHIOPIC_EXTENDED_A;ETHIOPICEXTENDED-A=ETHIOPIC_EXTENDED_A;MEETEI MAYEK=MEETEI_MAYEK;MEETEIMAYEK=MEETEI_MAYEK;HANGUL JAMO EXTENDED-B=HANGUL_JAMO_EXTENDED_B;HANGULJAMOEXTENDED-B=HANGUL_JAMO_EXTENDED_B;VERTICAL FORMS=VERTICAL_FORMS;VERTICALFORMS=VERTICAL_FORMS;ANCIENT GREEK NUMBERS=ANCIENT_GREEK_NUMBERS;ANCIENTGREEKNUMBERS=ANCIENT_GREEK_NUMBERS;ANCIENT SYMBOLS=ANCIENT_SYMBOLS;ANCIENTSYMBOLS=ANCIENT_SYMBOLS;PHAISTOS DISC=PHAISTOS_DISC;PHAISTOSDISC=PHAISTOS_DISC;OLD PERSIAN=OLD_PERSIAN;OLDPERSIAN=OLD_PERSIAN;IMPERIAL ARAMAIC=IMPERIAL_ARAMAIC;IMPERIALARAMAIC=IMPERIAL_ARAMAIC;OLD SOUTH ARABIAN=OLD_SOUTH_ARABIAN;OLDSOUTHARABIAN=OLD_SOUTH_ARABIAN;INSCRIPTIONAL PARTHIAN=INSCRIPTIONAL_PARTHIAN;INSCRIPTIONALPARTHIAN=INSCRIPTIONAL_PARTHIAN;INSCRIPTIONAL PAHLAVI=INSCRIPTIONAL_PAHLAVI;INSCRIPTIONALPAHLAVI=INSCRIPTIONAL_PAHLAVI;OLD TURKIC=OLD_TURKIC;OLDTURKIC=OLD_TURKIC;RUMI NUMERAL SYMBOLS=RUMI_NUMERAL_SYMBOLS;RUMINUMERALSYMBOLS=RUMI_NUMERAL_SYMBOLS;CUNEIFORM NUMBERS AND PUNCTUATION=CUNEIFORM_NUMBERS_AND_PUNCTUATION;CUNEIFORMNUMBERSANDPUNCTUATION=CUNEIFORM_NUMBERS_AND_PUNCTUATION;EGYPTIAN HIEROGLYPHS=EGYPTIAN_HIEROGLYPHS;EGYPTIANHIEROGLYPHS=EGYPTIAN_HIEROGLYPHS;BAMUM SUPPLEMENT=BAMUM_SUPPLEMENT;BAMUMSUPPLEMENT=BAMUM_SUPPLEMENT;KANA SUPPLEMENT=KANA_SUPPLEMENT;KANASUPPLEMENT=KANA_SUPPLEMENT;ANCIENT GREEK MUSICAL NOTATION=ANCIENT_GREEK_MUSICAL_NOTATION;ANCIENTGREEKMUSICALNOTATION=ANCIENT_GREEK_MUSICAL_NOTATION;COUNTING ROD NUMERALS=COUNTING_ROD_NUMERALS;COUNTINGRODNUMERALS=COUNTING_ROD_NUMERALS;MAHJONG TILES=MAHJONG_TILES;MAHJONGTILES=MAHJONG_TILES;DOMINO TILES=DOMINO_TILES;DOMINOTILES=DOMINO_TILES;PLAYING CARDS=PLAYING_CARDS;PLAYINGCARDS=PLAYING_CARDS;ENCLOSED ALPHANUMERIC SUPPLEMENT=ENCLOSED_ALPHANUMERIC_SUPPLEMENT;ENCLOSEDALPHANUMERICSUPPLEMENT=ENCLOSED_ALPHANUMERIC_SUPPLEMENT;ENCLOSED IDEOGRAPHIC SUPPLEMENT=ENCLOSED_IDEOGRAPHIC_SUPPLEMENT;ENCLOSEDIDEOGRAPHICSUPPLEMENT=ENCLOSED_IDEOGRAPHIC_SUPPLEMENT;MISCELLANEOUS SYMBOLS AND PICTOGRAPHS=MISCELLANEOUS_SYMBOLS_AND_PICTOGRAPHS;MISCELLANEOUSSYMBOLSANDPICTOGRAPHS=MISCELLANEOUS_SYMBOLS_AND_PICTOGRAPHS;TRANSPORT AND MAP SYMBOLS=TRANSPORT_AND_MAP_SYMBOLS;TRANSPORTANDMAPSYMBOLS=TRANSPORT_AND_MAP_SYMBOLS;ALCHEMICAL SYMBOLS=ALCHEMICAL_SYMBOLS;ALCHEMICALSYMBOLS=ALCHEMICAL_SYMBOLS;CJK UNIFIED IDEOGRAPHS EXTENSION C=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_C;CJKUNIFIEDIDEOGRAPHSEXTENSIONC=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_C;CJK UNIFIED IDEOGRAPHS EXTENSION D=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_D;CJKUNIFIEDIDEOGRAPHSEXTENSIOND=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_D;ARABIC EXTENDED-A=ARABIC_EXTENDED_A;ARABICEXTENDED-A=ARABIC_EXTENDED_A;SUNDANESE SUPPLEMENT=SUNDANESE_SUPPLEMENT;SUNDANESESUPPLEMENT=SUNDANESE_SUPPLEMENT;MEETEI MAYEK EXTENSIONS=MEETEI_MAYEK_EXTENSIONS;MEETEIMAYEKEXTENSIONS=MEETEI_MAYEK_EXTENSIONS;MEROITIC HIEROGLYPHS=MEROITIC_HIEROGLYPHS;MEROITICHIEROGLYPHS=MEROITIC_HIEROGLYPHS;MEROITIC CURSIVE=MEROITIC_CURSIVE;MEROITICCURSIVE=MEROITIC_CURSIVE;SORA SOMPENG=SORA_SOMPENG;SORASOMPENG=SORA_SOMPENG;ARABIC MATHEMATICAL ALPHABETIC SYMBOLS=ARABIC_MATHEMATICAL_ALPHABETIC_SYMBOLS;ARABICMATHEMATICALALPHABETICSYMBOLS=ARABIC_MATHEMATICAL_ALPHABETIC_SYMBOLS;COMBINING DIACRITICAL MARKS EXTENDED=COMBINING_DIACRITICAL_MARKS_EXTENDED;COMBININGDIACRITICALMARKSEXTENDED=COMBINING_DIACRITICAL_MARKS_EXTENDED;MYANMAR EXTENDED-B=MYANMAR_EXTENDED_B;MYANMAREXTENDED-B=MYANMAR_EXTENDED_B;LATIN EXTENDED-E=LATIN_EXTENDED_E;LATINEXTENDED-E=LATIN_EXTENDED_E;COPTIC EPACT NUMBERS=COPTIC_EPACT_NUMBERS;COPTICEPACTNUMBERS=COPTIC_EPACT_NUMBERS;OLD PERMIC=OLD_PERMIC;OLDPERMIC=OLD_PERMIC;CAUCASIAN ALBANIAN=CAUCASIAN_ALBANIAN;CAUCASIANALBANIAN=CAUCASIAN_ALBANIAN;LINEAR A=LINEAR_A;LINEARA=LINEAR_A;OLD NORTH ARABIAN=OLD_NORTH_ARABIAN;OLDNORTHARABIAN=OLD_NORTH_ARABIAN;PSALTER PAHLAVI=PSALTER_PAHLAVI;PSALTERPAHLAVI=PSALTER_PAHLAVI;SINHALA ARCHAIC NUMBERS=SINHALA_ARCHAIC_NUMBERS;SINHALAARCHAICNUMBERS=SINHALA_ARCHAIC_NUMBERS;WARANG CITI=WARANG_CITI;WARANGCITI=WARANG_CITI;PAU CIN HAU=PAU_CIN_HAU;PAUCINHAU=PAU_CIN_HAU;BASSA VAH=BASSA_VAH;BASSAVAH=BASSA_VAH;PAHAWH HMONG=PAHAWH_HMONG;PAHAWHHMONG=PAHAWH_HMONG;SHORTHAND FORMAT CONTROLS=SHORTHAND_FORMAT_CONTROLS;SHORTHANDFORMATCONTROLS=SHORTHAND_FORMAT_CONTROLS;MENDE KIKAKUI=MENDE_KIKAKUI;MENDEKIKAKUI=MENDE_KIKAKUI;ORNAMENTAL DINGBATS=ORNAMENTAL_DINGBATS;ORNAMENTALDINGBATS=ORNAMENTAL_DINGBATS;GEOMETRIC SHAPES EXTENDED=GEOMETRIC_SHAPES_EXTENDED;GEOMETRICSHAPESEXTENDED=GEOMETRIC_SHAPES_EXTENDED;SUPPLEMENTAL ARROWS-C=SUPPLEMENTAL_ARROWS_C;SUPPLEMENTALARROWS-C=SUPPLEMENTAL_ARROWS_C;CHEROKEE SUPPLEMENT=CHEROKEE_SUPPLEMENT;CHEROKEESUPPLEMENT=CHEROKEE_SUPPLEMENT;OLD HUNGARIAN=OLD_HUNGARIAN;OLDHUNGARIAN=OLD_HUNGARIAN;EARLY DYNASTIC CUNEIFORM=EARLY_DYNASTIC_CUNEIFORM;EARLYDYNASTICCUNEIFORM=EARLY_DYNASTIC_CUNEIFORM;ANATOLIAN HIEROGLYPHS=ANATOLIAN_HIEROGLYPHS;ANATOLIANHIEROGLYPHS=ANATOLIAN_HIEROGLYPHS;SUTTON SIGNWRITING=SUTTON_SIGNWRITING;SUTTONSIGNWRITING=SUTTON_SIGNWRITING;SUPPLEMENTAL SYMBOLS AND PICTOGRAPHS=SUPPLEMENTAL_SYMBOLS_AND_PICTOGRAPHS;SUPPLEMENTALSYMBOLSANDPICTOGRAPHS=SUPPLEMENTAL_SYMBOLS_AND_PICTOGRAPHS;CJK UNIFIED IDEOGRAPHS EXTENSION E=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_E;CJKUNIFIEDIDEOGRAPHSEXTENSIONE=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_E;SYRIAC SUPPLEMENT=SYRIAC_SUPPLEMENT;SYRIACSUPPLEMENT=SYRIAC_SUPPLEMENT;CYRILLIC EXTENDED-C=CYRILLIC_EXTENDED_C;CYRILLICEXTENDED-C=CYRILLIC_EXTENDED_C;MONGOLIAN SUPPLEMENT=MONGOLIAN_SUPPLEMENT;MONGOLIANSUPPLEMENT=MONGOLIAN_SUPPLEMENT;IDEOGRAPHIC SYMBOLS AND PUNCTUATION=IDEOGRAPHIC_SYMBOLS_AND_PUNCTUATION;IDEOGRAPHICSYMBOLSANDPUNCTUATION=IDEOGRAPHIC_SYMBOLS_AND_PUNCTUATION;TANGUT COMPONENTS=TANGUT_COMPONENTS;TANGUTCOMPONENTS=TANGUT_COMPONENTS;KANA EXTENDED-A=KANA_EXTENDED_A;KANAEXTENDED-A=KANA_EXTENDED_A;GLAGOLITIC SUPPLEMENT=GLAGOLITIC_SUPPLEMENT;GLAGOLITICSUPPLEMENT=GLAGOLITIC_SUPPLEMENT;MASARAM GONDI=MASARAM_GONDI;MASARAMGONDI=MASARAM_GONDI;ZANABAZAR SQUARE=ZANABAZAR_SQUARE;ZANABAZARSQUARE=ZANABAZAR_SQUARE;CJK UNIFIED IDEOGRAPHS EXTENSION F=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_F;CJKUNIFIEDIDEOGRAPHSEXTENSIONF=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_F;GEORGIAN EXTENDED=GEORGIAN_EXTENDED;GEORGIANEXTENDED=GEORGIAN_EXTENDED;HANIFI ROHINGYA=HANIFI_ROHINGYA;HANIFIROHINGYA=HANIFI_ROHINGYA;OLD SOGDIAN=OLD_SOGDIAN;OLDSOGDIAN=OLD_SOGDIAN;GUNJALA GONDI=GUNJALA_GONDI;GUNJALAGONDI=GUNJALA_GONDI;MAYAN NUMERALS=MAYAN_NUMERALS;MAYANNUMERALS=MAYAN_NUMERALS;INDIC SIYAQ NUMBERS=INDIC_SIYAQ_NUMBERS;INDICSIYAQNUMBERS=INDIC_SIYAQ_NUMBERS;CHESS SYMBOLS=CHESS_SYMBOLS;CHESSSYMBOLS=CHESS_SYMBOLS;TAMIL SUPPLEMENT=TAMIL_SUPPLEMENT;TAMILSUPPLEMENT=TAMIL_SUPPLEMENT;EGYPTIAN HIEROGLYPH FORMAT CONTROLS=EGYPTIAN_HIEROGLYPH_FORMAT_CONTROLS;EGYPTIANHIEROGLYPHFORMATCONTROLS=EGYPTIAN_HIEROGLYPH_FORMAT_CONTROLS;SMALL KANA EXTENSION=SMALL_KANA_EXTENSION;SMALLKANAEXTENSION=SMALL_KANA_EXTENSION;NYIAKENG PUACHUE HMONG=NYIAKENG_PUACHUE_HMONG;NYIAKENGPUACHUEHMONG=NYIAKENG_PUACHUE_HMONG;OTTOMAN SIYAQ NUMBERS=OTTOMAN_SIYAQ_NUMBERS;OTTOMANSIYAQNUMBERS=OTTOMAN_SIYAQ_NUMBERS;SYMBOLS AND PICTOGRAPHS EXTENDED-A=SYMBOLS_AND_PICTOGRAPHS_EXTENDED_A;SYMBOLSANDPICTOGRAPHSEXTENDED-A=SYMBOLS_AND_PICTOGRAPHS_EXTENDED_A;DIVES AKURU=DIVES_AKURU;DIVESAKURU=DIVES_AKURU;LISU SUPPLEMENT=LISU_SUPPLEMENT;LISUSUPPLEMENT=LISU_SUPPLEMENT;KHITAN SMALL SCRIPT=KHITAN_SMALL_SCRIPT;KHITANSMALLSCRIPT=KHITAN_SMALL_SCRIPT;TANGUT SUPPLEMENT=TANGUT_SUPPLEMENT;TANGUTSUPPLEMENT=TANGUT_SUPPLEMENT;SYMBOLS FOR LEGACY COMPUTING=SYMBOLS_FOR_LEGACY_COMPUTING;SYMBOLSFORLEGACYCOMPUTING=SYMBOLS_FOR_LEGACY_COMPUTING;CJK UNIFIED IDEOGRAPHS EXTENSION G=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_G;CJKUNIFIEDIDEOGRAPHSEXTENSIONG=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_G;ARABIC EXTENDED-B=ARABIC_EXTENDED_B;ARABICEXTENDED-B=ARABIC_EXTENDED_B;LATIN EXTENDED-F=LATIN_EXTENDED_F;LATINEXTENDED-F=LATIN_EXTENDED_F;OLD UYGHUR=OLD_UYGHUR;OLDUYGHUR=OLD_UYGHUR;UNIFIED CANADIAN ABORIGINAL SYLLABICS EXTENDED-A=UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED_A;UNIFIEDCANADIANABORIGINALSYLLABICSEXTENDED-A=UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED_A;CYPRO-MINOAN=CYPRO_MINOAN;CYPRO-MINOAN=CYPRO_MINOAN;KANA EXTENDED-B=KANA_EXTENDED_B;KANAEXTENDED-B=KANA_EXTENDED_B;ZNAMENNY MUSICAL NOTATION=ZNAMENNY_MUSICAL_NOTATION;ZNAMENNYMUSICALNOTATION=ZNAMENNY_MUSICAL_NOTATION;LATIN EXTENDED-G=LATIN_EXTENDED_G;LATINEXTENDED-G=LATIN_EXTENDED_G;ETHIOPIC EXTENDED-B=ETHIOPIC_EXTENDED_B;ETHIOPICEXTENDED-B=ETHIOPIC_EXTENDED_B;ARABIC EXTENDED-C=ARABIC_EXTENDED_C;ARABICEXTENDED-C=ARABIC_EXTENDED_C;DEVANAGARI EXTENDED-A=DEVANAGARI_EXTENDED_A;DEVANAGARIEXTENDED-A=DEVANAGARI_EXTENDED_A;KAKTOVIK NUMERALS=KAKTOVIK_NUMERALS;KAKTOVIKNUMERALS=KAKTOVIK_NUMERALS;CYRILLIC EXTENDED-D=CYRILLIC_EXTENDED_D;CYRILLICEXTENDED-D=CYRILLIC_EXTENDED_D;NAG MUNDARI=NAG_MUNDARI;NAGMUNDARI=NAG_MUNDARI;CJK UNIFIED IDEOGRAPHS EXTENSION H=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_H;CJKUNIFIEDIDEOGRAPHSEXTENSIONH=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_H;CJK UNIFIED IDEOGRAPHS EXTENSION I=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_I;CJKUNIFIEDIDEOGRAPHSEXTENSIONI=CJK_UNIFIED_IDEOGRAPHS_EXTENSION_I;TULU-TIGALARI=TULU_TIGALARI;MYANMAR EXTENDED-C=MYANMAR_EXTENDED_C;MYANMAREXTENDED-C=MYANMAR_EXTENDED_C;EGYPTIAN HIEROGLYPHS EXTENDED-A=EGYPTIAN_HIEROGLYPHS_EXTENDED_A;EGYPTIANHIEROGLYPHSEXTENDED-A=EGYPTIAN_HIEROGLYPHS_EXTENDED_A;GURUNG KHEMA=GURUNG_KHEMA;GURUNGKHEMA=GURUNG_KHEMA;KIRAT RAI=KIRAT_RAI;KIRATRAI=KIRAT_RAI;SYMBOLS FOR LEGACY COMPUTING SUPPLEMENT=SYMBOLS_FOR_LEGACY_COMPUTING_SUPPLEMENT;SYMBOLSFORLEGACYCOMPUTINGSUPPLEMENT=SYMBOLS_FOR_LEGACY_COMPUTING_SUPPLEMENT;OL ONAL=OL_ONAL;OLONAL=OL_ONAL;";
+// JDK declaration order with hyphens retained for official block aliases.
+const UD_BLKC="BASIC_LATIN,LATIN-1_SUPPLEMENT,LATIN_EXTENDED-A,LATIN_EXTENDED-B,IPA_EXTENSIONS,SPACING_MODIFIER_LETTERS,COMBINING_DIACRITICAL_MARKS,GREEK,CYRILLIC,ARMENIAN,HEBREW,ARABIC,DEVANAGARI,BENGALI,GURMUKHI,GUJARATI,ORIYA,TAMIL,TELUGU,KANNADA,MALAYALAM,THAI,LAO,TIBETAN,GEORGIAN,HANGUL_JAMO,LATIN_EXTENDED_ADDITIONAL,GREEK_EXTENDED,GENERAL_PUNCTUATION,SUPERSCRIPTS_AND_SUBSCRIPTS,CURRENCY_SYMBOLS,COMBINING_MARKS_FOR_SYMBOLS,LETTERLIKE_SYMBOLS,NUMBER_FORMS,ARROWS,MATHEMATICAL_OPERATORS,MISCELLANEOUS_TECHNICAL,CONTROL_PICTURES,OPTICAL_CHARACTER_RECOGNITION,ENCLOSED_ALPHANUMERICS,BOX_DRAWING,BLOCK_ELEMENTS,GEOMETRIC_SHAPES,MISCELLANEOUS_SYMBOLS,DINGBATS,CJK_SYMBOLS_AND_PUNCTUATION,HIRAGANA,KATAKANA,BOPOMOFO,HANGUL_COMPATIBILITY_JAMO,KANBUN,ENCLOSED_CJK_LETTERS_AND_MONTHS,CJK_COMPATIBILITY,CJK_UNIFIED_IDEOGRAPHS,HANGUL_SYLLABLES,PRIVATE_USE_AREA,CJK_COMPATIBILITY_IDEOGRAPHS,ALPHABETIC_PRESENTATION_FORMS,ARABIC_PRESENTATION_FORMS-A,COMBINING_HALF_MARKS,CJK_COMPATIBILITY_FORMS,SMALL_FORM_VARIANTS,ARABIC_PRESENTATION_FORMS-B,HALFWIDTH_AND_FULLWIDTH_FORMS,SPECIALS,SURROGATES_AREA,SYRIAC,THAANA,SINHALA,MYANMAR,ETHIOPIC,CHEROKEE,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS,OGHAM,RUNIC,KHMER,MONGOLIAN,BRAILLE_PATTERNS,CJK_RADICALS_SUPPLEMENT,KANGXI_RADICALS,IDEOGRAPHIC_DESCRIPTION_CHARACTERS,BOPOMOFO_EXTENDED,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A,YI_SYLLABLES,YI_RADICALS,CYRILLIC_SUPPLEMENTARY,TAGALOG,HANUNOO,BUHID,TAGBANWA,LIMBU,TAI_LE,KHMER_SYMBOLS,PHONETIC_EXTENSIONS,MISCELLANEOUS_MATHEMATICAL_SYMBOLS-A,SUPPLEMENTAL_ARROWS-A,SUPPLEMENTAL_ARROWS-B,MISCELLANEOUS_MATHEMATICAL_SYMBOLS-B,SUPPLEMENTAL_MATHEMATICAL_OPERATORS,MISCELLANEOUS_SYMBOLS_AND_ARROWS,KATAKANA_PHONETIC_EXTENSIONS,YIJING_HEXAGRAM_SYMBOLS,VARIATION_SELECTORS,LINEAR_B_SYLLABARY,LINEAR_B_IDEOGRAMS,AEGEAN_NUMBERS,OLD_ITALIC,GOTHIC,UGARITIC,DESERET,SHAVIAN,OSMANYA,CYPRIOT_SYLLABARY,BYZANTINE_MUSICAL_SYMBOLS,MUSICAL_SYMBOLS,TAI_XUAN_JING_SYMBOLS,MATHEMATICAL_ALPHANUMERIC_SYMBOLS,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B,CJK_COMPATIBILITY_IDEOGRAPHS_SUPPLEMENT,TAGS,VARIATION_SELECTORS_SUPPLEMENT,SUPPLEMENTARY_PRIVATE_USE_AREA-A,SUPPLEMENTARY_PRIVATE_USE_AREA-B,HIGH_SURROGATES,HIGH_PRIVATE_USE_SURROGATES,LOW_SURROGATES,ARABIC_SUPPLEMENT,NKO,SAMARITAN,MANDAIC,ETHIOPIC_SUPPLEMENT,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED,NEW_TAI_LUE,BUGINESE,TAI_THAM,BALINESE,SUNDANESE,BATAK,LEPCHA,OL_CHIKI,VEDIC_EXTENSIONS,PHONETIC_EXTENSIONS_SUPPLEMENT,COMBINING_DIACRITICAL_MARKS_SUPPLEMENT,GLAGOLITIC,LATIN_EXTENDED-C,COPTIC,GEORGIAN_SUPPLEMENT,TIFINAGH,ETHIOPIC_EXTENDED,CYRILLIC_EXTENDED-A,SUPPLEMENTAL_PUNCTUATION,CJK_STROKES,LISU,VAI,CYRILLIC_EXTENDED-B,BAMUM,MODIFIER_TONE_LETTERS,LATIN_EXTENDED-D,SYLOTI_NAGRI,COMMON_INDIC_NUMBER_FORMS,PHAGS-PA,SAURASHTRA,DEVANAGARI_EXTENDED,KAYAH_LI,REJANG,HANGUL_JAMO_EXTENDED-A,JAVANESE,CHAM,MYANMAR_EXTENDED-A,TAI_VIET,ETHIOPIC_EXTENDED-A,MEETEI_MAYEK,HANGUL_JAMO_EXTENDED-B,VERTICAL_FORMS,ANCIENT_GREEK_NUMBERS,ANCIENT_SYMBOLS,PHAISTOS_DISC,LYCIAN,CARIAN,OLD_PERSIAN,IMPERIAL_ARAMAIC,PHOENICIAN,LYDIAN,KHAROSHTHI,OLD_SOUTH_ARABIAN,AVESTAN,INSCRIPTIONAL_PARTHIAN,INSCRIPTIONAL_PAHLAVI,OLD_TURKIC,RUMI_NUMERAL_SYMBOLS,BRAHMI,KAITHI,CUNEIFORM,CUNEIFORM_NUMBERS_AND_PUNCTUATION,EGYPTIAN_HIEROGLYPHS,BAMUM_SUPPLEMENT,KANA_SUPPLEMENT,ANCIENT_GREEK_MUSICAL_NOTATION,COUNTING_ROD_NUMERALS,MAHJONG_TILES,DOMINO_TILES,PLAYING_CARDS,ENCLOSED_ALPHANUMERIC_SUPPLEMENT,ENCLOSED_IDEOGRAPHIC_SUPPLEMENT,MISCELLANEOUS_SYMBOLS_AND_PICTOGRAPHS,EMOTICONS,TRANSPORT_AND_MAP_SYMBOLS,ALCHEMICAL_SYMBOLS,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_C,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_D,ARABIC_EXTENDED-A,SUNDANESE_SUPPLEMENT,MEETEI_MAYEK_EXTENSIONS,MEROITIC_HIEROGLYPHS,MEROITIC_CURSIVE,SORA_SOMPENG,CHAKMA,SHARADA,TAKRI,MIAO,ARABIC_MATHEMATICAL_ALPHABETIC_SYMBOLS,COMBINING_DIACRITICAL_MARKS_EXTENDED,MYANMAR_EXTENDED-B,LATIN_EXTENDED-E,COPTIC_EPACT_NUMBERS,OLD_PERMIC,ELBASAN,CAUCASIAN_ALBANIAN,LINEAR_A,PALMYRENE,NABATAEAN,OLD_NORTH_ARABIAN,MANICHAEAN,PSALTER_PAHLAVI,MAHAJANI,SINHALA_ARCHAIC_NUMBERS,KHOJKI,KHUDAWADI,GRANTHA,TIRHUTA,SIDDHAM,MODI,WARANG_CITI,PAU_CIN_HAU,MRO,BASSA_VAH,PAHAWH_HMONG,DUPLOYAN,SHORTHAND_FORMAT_CONTROLS,MENDE_KIKAKUI,ORNAMENTAL_DINGBATS,GEOMETRIC_SHAPES_EXTENDED,SUPPLEMENTAL_ARROWS-C,CHEROKEE_SUPPLEMENT,HATRAN,OLD_HUNGARIAN,MULTANI,AHOM,EARLY_DYNASTIC_CUNEIFORM,ANATOLIAN_HIEROGLYPHS,SUTTON_SIGNWRITING,SUPPLEMENTAL_SYMBOLS_AND_PICTOGRAPHS,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_E,SYRIAC_SUPPLEMENT,CYRILLIC_EXTENDED-C,OSAGE,NEWA,MONGOLIAN_SUPPLEMENT,MARCHEN,IDEOGRAPHIC_SYMBOLS_AND_PUNCTUATION,TANGUT,TANGUT_COMPONENTS,KANA_EXTENDED-A,GLAGOLITIC_SUPPLEMENT,ADLAM,MASARAM_GONDI,ZANABAZAR_SQUARE,NUSHU,SOYOMBO,BHAIKSUKI,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_F,GEORGIAN_EXTENDED,HANIFI_ROHINGYA,OLD_SOGDIAN,SOGDIAN,DOGRA,GUNJALA_GONDI,MAKASAR,MEDEFAIDRIN,MAYAN_NUMERALS,INDIC_SIYAQ_NUMBERS,CHESS_SYMBOLS,ELYMAIC,NANDINAGARI,TAMIL_SUPPLEMENT,EGYPTIAN_HIEROGLYPH_FORMAT_CONTROLS,SMALL_KANA_EXTENSION,NYIAKENG_PUACHUE_HMONG,WANCHO,OTTOMAN_SIYAQ_NUMBERS,SYMBOLS_AND_PICTOGRAPHS_EXTENDED-A,YEZIDI,CHORASMIAN,DIVES_AKURU,LISU_SUPPLEMENT,KHITAN_SMALL_SCRIPT,TANGUT_SUPPLEMENT,SYMBOLS_FOR_LEGACY_COMPUTING,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_G,ARABIC_EXTENDED-B,VITHKUQI,LATIN_EXTENDED-F,OLD_UYGHUR,UNIFIED_CANADIAN_ABORIGINAL_SYLLABICS_EXTENDED-A,CYPRO-MINOAN,TANGSA,KANA_EXTENDED-B,ZNAMENNY_MUSICAL_NOTATION,LATIN_EXTENDED-G,TOTO,ETHIOPIC_EXTENDED-B,ARABIC_EXTENDED-C,DEVANAGARI_EXTENDED-A,KAWI,KAKTOVIK_NUMERALS,CYRILLIC_EXTENDED-D,NAG_MUNDARI,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_H,CJK_UNIFIED_IDEOGRAPHS_EXTENSION_I,TODHRI,GARAY,TULU-TIGALARI,MYANMAR_EXTENDED-C,SUNUWAR,EGYPTIAN_HIEROGLYPHS_EXTENDED-A,GURUNG_KHEMA,KIRAT_RAI,SYMBOLS_FOR_LEGACY_COMPUTING_SUPPLEMENT,OL_ONAL";
+// Range table order differs from declaration order.
+const UD_BLKN="0,1,2,3,4,5,6,7,8,85,9,10,11,66,126,67,127,128,129,263,309,210,12,13,14,15,16,17,18,19,20,68,21,22,23,69,24,25,70,130,71,72,73,74,86,87,88,89,75,76,131,90,91,132,92,133,134,221,135,136,137,138,139,264,281,211,140,93,141,142,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,94,95,77,96,97,98,99,143,144,145,146,147,148,149,150,78,79,80,45,46,47,48,49,50,81,151,100,51,52,82,101,53,83,84,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,222,167,168,169,212,170,223,253,171,54,172,123,124,125,55,56,57,58,102,173,59,60,61,62,63,64,103,104,105,174,175,176,177,178,224,106,107,225,108,179,109,110,111,265,226,227,310,329,228,311,112,180,229,230,254,181,182,213,214,183,184,231,232,185,186,187,233,188,255,282,330,189,301,321,283,284,312,302,292,190,191,215,216,234,217,235,236,256,237,238,331,266,239,240,241,267,218,332,257,285,242,303,293,276,278,313,243,322,333,279,268,275,286,287,323,304,294,192,193,258,314,194,295,334,259,335,195,244,315,245,246,336,288,219,269,270,271,305,306,316,196,272,296,277,247,248,337,317,113,114,197,324,289,115,198,116,260,318,273,325,297,319,298,326,338,320,249,274,290,299,220,199,200,201,202,203,204,205,250,206,207,251,252,261,291,300,307,117,208,209,262,280,328,118,308,327,119,120,121,122";
 const UD_SCR="X20Q160Q1l1011F01150N110V110XE1d1051502Y1K0m3e14210322g54210124g512101210321g5121g5K21g5$12Es1G2b432e1f531g5c142g5o142g5341g5t158g5R54g565Bg556106610E6103610W1610A6Be1Q61e1i3610Y16E71g5y172g537m16o18Eg5x1X22g53X2k1o22g5Fo21g5Sp22g51p21g5B75g5V61g5265g5h2610T6n294e1F920Q94A1g58A2g52A2g5MA1g57A1g51A3g54A2g59A2g52A2g54A8g51A4g52A1g55A2g5PA2g53B1g56B4g52B2g5MB1g57B1g52B1g52B1g52B2g51B1g55B4g52B2g53B3g51B7g54B1g51B7g5HBAg53C1g59C1g53C1g5MC1g57C1g52C1g55C2g5AC1g53C1g53C2g51CFg54C2g5CC7g57C1g53D1g58D2g52D2g5MD1g57D1g52D1g55D2g59D2g52D2g53D7g53D4g52D1g55D2g5IDAg52E1g56E3g53E1g54E3g52E1g51E1g52E3g52E3g53E3g5CE4g55E3g53E1g54E2g51E6g51EEg5LE5g5DF1g53F1g5NF1g5GF2g59F1g53F1g54F7g52F1g53F2g51F2g54F2g5AF7g59FDG1g53G1g5NG1g5AG1g55G2g59G1g53G1g54G7g52G6g52G1g54G2g5AG1g53GCg5DH1g53H1g5p1H1g53H1g56H4g5GH2g5QH1g53I1g5II3g5OI1g59I1g51I2g57I3g51I4g56I1g51I1g58I6g5AI2g53ICg5w1J4g510SJb1g52K1g51K1g55K1g5OK1g51K1g5NK2g55K1g51K1g57K1g5AK2g54KW1g5e2L1g5a1L4g5d1L1g5a1L1g5FL1g57L402Lb1g5W5Mc1N1g51N5g51N2g5h1N104NW8Of2P1g54P2g57P1g51P1g54P2g5f1P1g54P2g5X1P1g54P2g57P1g51P1g54P2g5FP1g5v1P1g54P2g5Z2P2g5W1P3g5QP6g5s2Q2g56Q2g5WKRTS3g5h2T30BT7g5Mf19g51f1Lg1209g5Kh1Cg5Di11g53i11g52i1Cg5_2U2g5AU6g5AU6g52V201V10KV6g5v2V7g5h1V5g5c2RAg5Vj11g5Cj14g5Cj14g51j13g5Cj1Uk12g55k1Bg5i1t14g5Qt16g5Bt13g52t1W1USr12g52r1$1k21g5Tk22g5Bk26g5Ak26g5Ek22g5Ve1n1g5j2z11g5o1z1W2Y2q1Z28g54Z2u1a23g5Fa23g53a2m1b2B35g5h1N2g53N8Y28g53e110De1107e1401e1601e1302e1105g5c115213n11524152D113c2112W2e1W81M22g5622g5c122g5622g5821g5121g5121g5121g5V22g5r121g5F21g5E22g5621g5J22g5321g5921g5C02e1t201g5B0112g5B011F01g5D13g5X10Fg5X1e1Fg5c101230216011R011H0f11304g5wK0Mg5B0Lg5WT0W8q1qJ02g5W101g5f30W3u1W11q3s15g57s1c1N1g51N5g51N2g5u1v17g52v1Eg51v1NP9g57P1g57P1g57P1g57P1g57P1g57P1g57P1g57P1g5W13_20Y1g5QZ11g5v2Z1Cg5s6Z1Qg5L01Z1101Z1P09Z14e12O804Z1401g5s2W12g52e1203W110w2X1203X15g5h1Y11g5_2O1g5G0W1Y1c109g510GX1VO1g5W20VOn20l1X110u2X1e50Wk6Z1W20WmKZ1ja1a13g5t1a19g5m1q2i9c2Kg5W33u2r28g5Y10c3130Z212g5211g5111g581Lg5E1j1w13g5A06g5u1W28g5c2d28g5Cd26g5W19k1e2101e2a1f2Bg51f2TO3g5k2s21g510As24g52s2VM1g5t1j29g5Ej22g5Aj22g54j2W1MZ2l2Og55l2Nt2Ag56P2g56P2g56P9g57P1g57P1g5h1110911241204g5m2Qk1t22g5At26g5azAOCg5NO4g5n1Oae8g5kBZ12g5g3Z1c1g571Cg5545g5Q51g5551g5151g5251g5251g5A5p36Gg5hB620m262g5s167g516W1g5G6Ge1A06g5Ee123Z101g5J01g5404g5561g5d462g5101g5W10Q160Q1B0AX110j1X120VO3g56O2g56O2g56O2g53O3g5701g570Ag5502g5Cl11g5Ql11g5Jl11g52l11g5Fl12g5El1Y1g5x3l15g5304g5j103g590l221g5D03g512l1g5j101e1Y4g5Tg23g5n1h2Fg51e1R04g5a1b19g53b1Rc15g5h1t35g5Um11g51m1a1x14g5Ex1g1g5m2d1m1n1Uo12g5Ao16g5a1d44g5a1d44g5e1f38g5q1c3Bg51c3By41g5Fy41g57y41g52y41g5By41g5Fy41g57y41g52y43g5q1Z5Cg5t9j39g5Mj3Ag58j3Og5611g5g111g591b2g56p12g51p11g5i1p11g52p13g51p12g51p1Mu21g59u2W1r3Vq38g59q3m1g5J$31g52$35g55$3S$13g51$1Qi25g51i2W2g5W1$2OW34g5KW32g5k1W34y11g52y15g58y11g53y11g5Ty12g53y14g5Ay17g59y17g5W1v2W1p3W1g5d1l34g5Cl39g5s1m23g57m2Mw22g58w2Jx25g58x2Iu37g54u3Cg57u3m2g5f2y2t1g5p1X4Dg5p1X47g56X4e1j48g5Aj46g5c1a53g5Ta58g52a5m6g5V61g5g1u41g53u42g52u4Gg536t1g546e1k48g5g1l4Mg5Qz4c1g5Sv4Kg5Nq49g5k2z24g5a1z29g51z2Z2_2Ag51_22g5PX37g5AX36g5r1Y31g5IY38g5d1k39g5W3Z31g5KIBg5Ii31g5l1i3_1g57W41g51W41g54W41g5FW41g5BW46g5x1w35g5Aw36g54g31g58g32g52g32g5Mg31g57g31g52g31g55g31g51e19g32g52g32g53g32g51g36g51g35g57g32g57g33g55g3Bg5Ab51g51b52g51b51g5c1b51g5Ab51g51b52g51b51g54b51g5Ab51g52b58g52b5Tg5y2c41g55c4Ug5e2x38g5Ax3c5g5s1v32g5c1v3Y1g5b2n3Bg5An36g5DVJg5w1a36g5Aa36g5KMSg5Rz32g5Fz34g5Nz3v5g5y1m4a3g5p2y3Cg51y37w42g51w42g58w41g52w41g5Uw41g52w42g5Cw49g5Aw4c2g58r42g5k1r42g5Br4Rg5e2i48g5p2h4Dg5GRv1s37g5A9s5g5Y1c5Eg5Ac56g59a41g5j1a41g5Ea4Ag5Ta43g5W1b42g5Mb41g5Eb4f2g57f41g52f41g5i1f43g51f41g52f41g59f48g5Af46g56n41g52n41g5b1n41g52n41g56n47g5An4s9g5Po47g5HX51g5f1X53g5TX5r2g51q2Fg5o1EDg51EwS_1c3g5l3_11g55_1Bg5a6_1io2g5Z3_4Dg5sY1n2Ag5xy3n25g5dI_3vr6g5w1d5cs1g5vHr27g5Vo31g5Ao34g52o3l2$41g5A$46g5Ud32g56d3Ag5c2h3Ag5Ah31g57h31g5Lh35g5Jh3mDg5w1e5c6g5x2p4b3g5h2b34g5v1b37g5Hb3W2g51e41g42Z11x4Bg52Z1Eg5u$5e48g5WOe4sEx4f1g51x49e4dt8g54X11g57X11g52X11g51X1$8W13X1Fg51W1Tg53W12g51X1Eg54X18g5iCg4ae2g5h3e35g5De33g59e37g5Ae32g54e340yw3g5w706g5qD0i2g5k1e12g5Ne19g5q30y1g5s70Ag5d102g5_103e1H08e1207e1U04e1z10Lg5c22w3g5K0Cg5K0Cg5t209g5P0d4g5r201g5d201g5202g5102g5202g5401g5C01g5101g5701g5X201g5402g5801g5701g5S01g5401g5501g5103g5701g5qA02g5a902g5o10iKY4Fg55Y41g5FY4mY1g5V16g561r6g57u11g5Hu12g57u11g52u11g55u15g5_13X1g513m3g5j1s43g5Es42g5As44g52s4WAg5VW5Hg5w1t45g51t4mEg5g1Y5s6g5h1f54g51f5WFg57P1g54P1g52P1g5FP1g5b6m32g5Gm3f1g5i2Z44g5AZ44g52Z4nOg5a20i2g5z10Y6g5461g5R61g5261g5162g5161g5A61g5461g5161g5166g5164g5161g5161g5161g5361g5261g5162g5161g5161g5161g5161g5161g5261g5162g5461g5761g5461g5461g5161g5A61g5H65g5361g5561g5H6q1g526k8g5i104g5a30Cg5F02g5F01g5F01g5b10Ag5k50u1g5Q01W120Dg5i104g5907g520Eg560w4g5uU04g5H03g5D03g5t304g5$206g5C04g510Fg5C04g5u108g5A06g5e108g5U02g5C04g520_1g5qA0Cg5E02g5D03g5A05g5u107g5F02g5B06g5907g5p401g5c30cW1g5Wtf1Z1W1g5wX4Z16g5_6Z12g5Yq5Z1Eg5nf7Z1Fg5kJZ1Yj2g5_GZ1Yl1g5hw4Z15g5WZ4Z1nYtLg510Ug5W30W4g5m7e1mm$5g5";
 const UD_SCRN="COMMON,LATIN,GREEK,CYRILLIC,ARMENIAN,HEBREW,ARABIC,SYRIAC,THAANA,DEVANAGARI,BENGALI,GURMUKHI,GUJARATI,ORIYA,TAMIL,TELUGU,KANNADA,MALAYALAM,SINHALA,THAI,LAO,TIBETAN,MYANMAR,GEORGIAN,HANGUL,ETHIOPIC,CHEROKEE,CANADIAN_ABORIGINAL,OGHAM,RUNIC,KHMER,MONGOLIAN,HIRAGANA,KATAKANA,BOPOMOFO,HAN,YI,OLD_ITALIC,GOTHIC,DESERET,INHERITED,TAGALOG,HANUNOO,BUHID,TAGBANWA,LIMBU,TAI_LE,LINEAR_B,UGARITIC,SHAVIAN,OSMANYA,CYPRIOT,BRAILLE,BUGINESE,COPTIC,NEW_TAI_LUE,GLAGOLITIC,TIFINAGH,SYLOTI_NAGRI,OLD_PERSIAN,KHAROSHTHI,BALINESE,CUNEIFORM,PHOENICIAN,PHAGS_PA,NKO,SUNDANESE,BATAK,LEPCHA,OL_CHIKI,VAI,SAURASHTRA,KAYAH_LI,REJANG,LYCIAN,CARIAN,LYDIAN,CHAM,TAI_THAM,TAI_VIET,AVESTAN,EGYPTIAN_HIEROGLYPHS,SAMARITAN,MANDAIC,LISU,BAMUM,JAVANESE,MEETEI_MAYEK,IMPERIAL_ARAMAIC,OLD_SOUTH_ARABIAN,INSCRIPTIONAL_PARTHIAN,INSCRIPTIONAL_PAHLAVI,OLD_TURKIC,BRAHMI,KAITHI,MEROITIC_HIEROGLYPHS,MEROITIC_CURSIVE,SORA_SOMPENG,CHAKMA,SHARADA,TAKRI,MIAO,CAUCASIAN_ALBANIAN,BASSA_VAH,DUPLOYAN,ELBASAN,GRANTHA,PAHAWH_HMONG,KHOJKI,LINEAR_A,MAHAJANI,MANICHAEAN,MENDE_KIKAKUI,MODI,MRO,OLD_NORTH_ARABIAN,NABATAEAN,PALMYRENE,PAU_CIN_HAU,OLD_PERMIC,PSALTER_PAHLAVI,SIDDHAM,KHUDAWADI,TIRHUTA,WARANG_CITI,AHOM,ANATOLIAN_HIEROGLYPHS,HATRAN,MULTANI,OLD_HUNGARIAN,SIGNWRITING,ADLAM,BHAIKSUKI,MARCHEN,NEWA,OSAGE,TANGUT,MASARAM_GONDI,NUSHU,SOYOMBO,ZANABAZAR_SQUARE,HANIFI_ROHINGYA,OLD_SOGDIAN,SOGDIAN,DOGRA,GUNJALA_GONDI,MAKASAR,MEDEFAIDRIN,ELYMAIC,NANDINAGARI,NYIAKENG_PUACHUE_HMONG,WANCHO,YEZIDI,CHORASMIAN,DIVES_AKURU,KHITAN_SMALL_SCRIPT,VITHKUQI,OLD_UYGHUR,CYPRO_MINOAN,TANGSA,TOTO,KAWI,NAG_MUNDARI,TODHRI,GARAY,TULU_TIGALARI,SUNUWAR,GURUNG_KHEMA,KIRAT_RAI,OL_ONAL,UNKNOWN,";
 const UD_SCRA="ADLM=ADLAM;AGHB=CAUCASIAN_ALBANIAN;AHOM=AHOM;ARAB=ARABIC;ARMI=IMPERIAL_ARAMAIC;ARMN=ARMENIAN;AVST=AVESTAN;BALI=BALINESE;BAMU=BAMUM;BASS=BASSA_VAH;BATK=BATAK;BENG=BENGALI;BHKS=BHAIKSUKI;BOPO=BOPOMOFO;BRAH=BRAHMI;BRAI=BRAILLE;BUGI=BUGINESE;BUHD=BUHID;CAKM=CHAKMA;CANS=CANADIAN_ABORIGINAL;CARI=CARIAN;CHAM=CHAM;CHER=CHEROKEE;CHRS=CHORASMIAN;COPT=COPTIC;CPMN=CYPRO_MINOAN;CPRT=CYPRIOT;CYRL=CYRILLIC;DEVA=DEVANAGARI;DIAK=DIVES_AKURU;DOGR=DOGRA;DSRT=DESERET;DUPL=DUPLOYAN;EGYP=EGYPTIAN_HIEROGLYPHS;ELBA=ELBASAN;ELYM=ELYMAIC;ETHI=ETHIOPIC;GARA=GARAY;GEOR=GEORGIAN;GLAG=GLAGOLITIC;GONG=GUNJALA_GONDI;GONM=MASARAM_GONDI;GOTH=GOTHIC;GRAN=GRANTHA;GREK=GREEK;GUJR=GUJARATI;GUKH=GURUNG_KHEMA;GURU=GURMUKHI;HANG=HANGUL;HANI=HAN;HANO=HANUNOO;HATR=HATRAN;HEBR=HEBREW;HIRA=HIRAGANA;HLUW=ANATOLIAN_HIEROGLYPHS;HMNG=PAHAWH_HMONG;HMNP=NYIAKENG_PUACHUE_HMONG;HUNG=OLD_HUNGARIAN;ITAL=OLD_ITALIC;JAVA=JAVANESE;KALI=KAYAH_LI;KANA=KATAKANA;KAWI=KAWI;KHAR=KHAROSHTHI;KHMR=KHMER;KHOJ=KHOJKI;KITS=KHITAN_SMALL_SCRIPT;KNDA=KANNADA;KRAI=KIRAT_RAI;KTHI=KAITHI;LANA=TAI_THAM;LAOO=LAO;LATN=LATIN;LEPC=LEPCHA;LIMB=LIMBU;LINA=LINEAR_A;LINB=LINEAR_B;LISU=LISU;LYCI=LYCIAN;LYDI=LYDIAN;MAHJ=MAHAJANI;MAKA=MAKASAR;MAND=MANDAIC;MANI=MANICHAEAN;MARC=MARCHEN;MEDF=MEDEFAIDRIN;MEND=MENDE_KIKAKUI;MERC=MEROITIC_CURSIVE;MERO=MEROITIC_HIEROGLYPHS;MLYM=MALAYALAM;MODI=MODI;MONG=MONGOLIAN;MROO=MRO;MTEI=MEETEI_MAYEK;MULT=MULTANI;MYMR=MYANMAR;NAGM=NAG_MUNDARI;NAND=NANDINAGARI;NARB=OLD_NORTH_ARABIAN;NBAT=NABATAEAN;NEWA=NEWA;NKOO=NKO;NSHU=NUSHU;OGAM=OGHAM;OLCK=OL_CHIKI;ONAO=OL_ONAL;ORKH=OLD_TURKIC;ORYA=ORIYA;OSGE=OSAGE;OSMA=OSMANYA;OUGR=OLD_UYGHUR;PALM=PALMYRENE;PAUC=PAU_CIN_HAU;PERM=OLD_PERMIC;PHAG=PHAGS_PA;PHLI=INSCRIPTIONAL_PAHLAVI;PHLP=PSALTER_PAHLAVI;PHNX=PHOENICIAN;PLRD=MIAO;PRTI=INSCRIPTIONAL_PARTHIAN;RJNG=REJANG;ROHG=HANIFI_ROHINGYA;RUNR=RUNIC;SAMR=SAMARITAN;SARB=OLD_SOUTH_ARABIAN;SAUR=SAURASHTRA;SGNW=SIGNWRITING;SHAW=SHAVIAN;SHRD=SHARADA;SIDD=SIDDHAM;SIND=KHUDAWADI;SINH=SINHALA;SOGD=SOGDIAN;SOGO=OLD_SOGDIAN;SORA=SORA_SOMPENG;SOYO=SOYOMBO;SUND=SUNDANESE;SUNU=SUNUWAR;SYLO=SYLOTI_NAGRI;SYRC=SYRIAC;TAGB=TAGBANWA;TAKR=TAKRI;TALE=TAI_LE;TALU=NEW_TAI_LUE;TAML=TAMIL;TANG=TANGUT;TAVT=TAI_VIET;TELU=TELUGU;TFNG=TIFINAGH;TGLG=TAGALOG;THAA=THAANA;THAI=THAI;TIBT=TIBETAN;TIRH=TIRHUTA;TNSA=TANGSA;TODR=TODHRI;TOTO=TOTO;TUTG=TULU_TIGALARI;UGAR=UGARITIC;VAII=VAI;VITH=VITHKUQI;WARA=WARANG_CITI;WCHO=WANCHO;XPEO=OLD_PERSIAN;XSUX=CUNEIFORM;YEZI=YEZIDI;YIII=YI;ZANB=ZANABAZAR_SQUARE;ZINH=INHERITED;ZYYY=COMMON;ZZZZ=UNKNOWN;";
@@ -45855,11 +46434,19 @@ const aChk=(a,i)=>{if(i<0||i>=a.length)throw _mEx(_JL+"ArrayIndexOutOfBoundsExce
 // ---- Character.UnicodeBlock (all JDK 25 blocks, forName aliases) ----
 const UBc=_JL+"Character$UnicodeBlock";
 const ubDef=NC(UBc),ubOld=(ubDef&&ubDef.staticFields)||{};
-const ubConst=UD_BLKC.split(",").filter(Boolean),ubIdx=UD_BLKN.split(",");
-const ubObj=Object.create(null),ubSf={},ubMap=Object.create(null);
-for(let i=0;i<ubConst.length;i++){const nm=ubConst[i],o=ubOld[nm];const b=(o&&typeof o==="object"&&o._name===nm)?o:{__cls:UBc,_name:nm};ubObj[nm]=b;ubSf[nm]=b;ubMap[nm]=b;}
-{const al=UD_BLKA.split(";");for(let i=0;i<al.length;i++){const kv=al[i];if(!kv)continue;const p=kv.indexOf("=");const b=ubObj[kv.substring(p+1)];if(b)ubMap[kv.substring(0,p)]=b;}}
-const blkOf=(cp)=>{const i=rleAt(blkT(),cp);return i===0?null:(ubObj[ubIdx[i-1]]||null);};
+const ubConst=UD_BLKC.split(","),ubSf={},ubMap=Object.create(null);
+function alias(name,b){ubMap[name]=ubMap[name.replace(/ /g,"")]=b;}
+for(let i=0;i<ubConst.length;i++){
+const display=ubConst[i],nm=display.replace(/-/g,"_"),o=ubOld[nm];
+const b=(o&&typeof o==="object"&&o._name===nm)?o:{__cls:UBc,_name:nm};
+ubConst[i]=ubSf[nm]=ubMap[nm]=b;
+if(nm!=="SURROGATES_AREA"&&nm.includes("_"))alias(display.replace(/_/g," "),b);}
+// Previously renamed blocks also have historical spellings.
+alias("GREEK AND COPTIC",ubSf.GREEK);
+alias("COMBINING DIACRITICAL MARKS FOR SYMBOLS",ubSf.COMBINING_MARKS_FOR_SYMBOLS);
+alias("CYRILLIC SUPPLEMENT",ubSf.CYRILLIC_SUPPLEMENTARY);
+const ubIdx=UD_BLKN.split(",").map(i=>ubConst[i]);
+const blkOf=(cp)=>ubIdx[rleAt(blkT(),cp)-1]||null;
 // ---- String case mapping (JDK String/StringLatin1/StringUTF16 + ConditionalSpecialCasing) ----
 const NONASCII=/[^\x00-\x7f]/,NONL1=/[^\x00-\xff]/;
 let SUPM=null;
@@ -45924,6 +46511,65 @@ const jTrim=(s)=>{let a=0,b=s.length;while(a<b&&s.charCodeAt(a)<=32)a++;while(b>
 // ---- Character statics ----
 const C16=(f)=>function(c){return f(c&0xffff);};
 const CI=(f)=>function(c){return f(c|0);};
+// Only the mod class pack carries the explicit JDK character names.
+// Keep one decoded page. A reverse query adds an index of code points
+// without permanently retaining all the name strings.
+let nameTable;
+function characterNames(){
+if(nameTable!==undefined)return nameTable;
+const pack=getMcClassPack();
+if(!pack)return null;
+const file=pack.dir.entries.get("jdk/names.wcn");
+if(!file)return nameTable=null;
+const bytes=extractZipEntry(pack.dir,file,false),pages=new Uint32Array(0x110000>>>7);
+const half=i=>(bytes[i]<<8)|bytes[i+1];
+const bad=()=>{throw new Error("Malformed JDK character name table");};
+if(half(0)!==0x5743||half(2)!==0x4e31)bad();
+let capacity=0;
+for(let i=4;i<bytes.length;){
+const page=half(i),size=half(i+2);
+if(size<128||i+4+size>bytes.length||page>=pages.length||pages[page])bad();
+pages[page]=i+4;
+capacity+=128;
+i+=4+size;}
+let recent=-1,names,index;
+function readPage(page){
+if(recent===page)return names;
+const at=pages[page];
+if(!at)return null;
+const data=decodeUtf8Bytes(bytes.subarray(at,at+half(at-2))),out=new Array(128);
+let i=0,last="";
+for(let j=0;j<128;j++){
+const tag=data.charCodeAt(i++);
+if(tag===0)continue;
+const suffix=data.charCodeAt(i++);
+if(!(tag>0&&tag<=last.length+1&&i+suffix<=data.length))bad();
+last=out[j]=last.slice(0,tag-1)+data.slice(i,i+suffix);
+i+=suffix;}
+if(i!==data.length)bad();
+recent=page;
+return names=out;}
+function get(cp){
+const page=readPage(cp>>>7);
+return page?page[cp&127]:null;}
+function hash(s){
+let h=0;
+for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+return(h^(h>>>16))&(index.length-1);}
+function lookup(s){
+if(!index){
+index=new Uint32Array(1<<(32-Math.clz32(capacity)));
+for(let p=0;p<pages.length;p++)if(pages[p]){
+const row=readPage(p);
+for(let i=0;i<128;i++)if(row[i]){
+let k=hash(row[i]);
+while(index[k])k=(k+1)&(index.length-1);
+index[k]=(p<<7)+i+1;}}}
+for(let k=hash(s);index[k];k=(k+1)&(index.length-1)){
+const cp=index[k]-1;
+if(get(cp)===s)return cp;}
+return -1;}
+return nameTable={get,lookup};}
 const chT={
 "isLetter(C)Z":C16(cLetter),"isLetter(I)Z":CI(cLetter),
 "isDigit(C)Z":C16(cIsDigit),"isDigit(I)Z":CI(cIsDigit),
@@ -45956,8 +46602,14 @@ const chT={
 "toChars(I)[C"(cp){cp|=0;if(cp>=0&&cp<0x10000){const a=mkCA(1);a[0]=cp;return a;}if(cp>=0x10000&&cp<=0x10ffff){const a=mkCA(2);a[0]=0xD800+((cp-0x10000)>>10);a[1]=0xDC00+((cp-0x10000)&0x3ff);return a;}throw badCp(cp);},
 "toChars(I[CI)I"(cp,dst,di){cp|=0;di|=0;if(cp>=0&&cp<0x10000){if(dst==null)throw npe('Cannot store to char array because "dst" is null');aChk(dst,di);dst[di]=cp;return 1;}if(cp>=0x10000&&cp<=0x10ffff){if(dst==null)throw npe('Cannot store to char array because "dst" is null');aChk(dst,di+1);dst[di+1]=0xDC00+((cp-0x10000)&0x3ff);aChk(dst,di);dst[di]=0xD800+((cp-0x10000)>>10);return 2;}throw badCp(cp);},
 "toString(I)Ljava/lang/String;"(cp){cp|=0;const t=cpStr(cp);if(t===null)throw badCp(cp);return t;},
-"getName(I)Ljava/lang/String;"(cp){cp|=0;if(cp<0||cp>0x10ffff)throw badCp(cp);if(gType(cp)===0)return null;const b=blkOf(cp),h=cp.toString(16).toUpperCase();return b?b._name.replace(/_/g," ")+" "+h:h;},
-"codePointOf(Ljava/lang/String;)I"(nm){if(nm==null)throw npe('Cannot invoke "String.trim()" because "name" is null');const n=strUp(jTrim(S(nm)),"");const off=n.lastIndexOf(" ");if(off!==-1){try{const cp=pIntCore(n,off+1,n.length,16,true);if(cp>=0&&cp<=0x10ffff&&n===chT["getName(I)Ljava/lang/String;"](cp))return cp;}catch(_e){}}throw IAEx("Unrecognized character name :"+n);}};
+"getName(I)Ljava/lang/String;"(cp){cp|=0;if(cp<0||cp>0x10ffff)throw badCp(cp);if(gType(cp)===0)return null;
+const t=characterNames(),found=t&&t.get(cp);if(found)return found;
+const b=blkOf(cp),h=cp.toString(16).toUpperCase();return b?b._name.replace(/_/g," ")+" "+h:h;},
+"codePointOf(Ljava/lang/String;)I"(nm){if(nm==null)throw npe('Cannot invoke "String.trim()" because "name" is null');const n=strUp(jTrim(S(nm)),"");const off=n.lastIndexOf(" ");if(off!==-1){
+const cp=parseInt(n.slice(off+1),16);
+if(cp>=0&&cp<=0x10ffff&&n===chT["getName(I)Ljava/lang/String;"](cp))return cp;}
+const t=characterNames(),found=t?t.lookup(n):-1;if(found>=0)return found;
+throw IAEx("Unrecognized character name :"+n);}};
 regStatics(_JLC,chT);
 _reg(UBc,{staticFields:ubSf,staticMethods:{
 ["of(C)L"+UBc+";"](c){return blkOf(c&0xffff);},
@@ -48470,6 +49122,26 @@ installSupertypes(rt);
 rt._deferInvalidate=prevDefer;
 if(!prevDefer)rt._invalidateCaches();}}
 function formatJavaPrintf(rt,fmt,args,loc,sink){
+const text=String(fmt);
+let at=text.indexOf("%");
+if(at<0){
+if(!sink)return text;
+if(text.length)sink.fixed(text,0,text.length);
+return"";}
+// Mixin builds signatures this way. Only string arguments can be read
+// twice without invoking Java code or changing the order of exceptions.
+if(!sink&&args){
+let pos=0,i=0,result="";
+for(;;){
+const c=text.charCodeAt(at+1);
+if(c===115&&i<args.length&&typeof args[i]==="string")result+=text.slice(pos,at)+args[i++];
+else if(c===37||c===110)result+=text.slice(pos,at)+(c===37?"%":"\n");
+else break;
+pos=at+2;
+at=text.indexOf("%",pos);
+if(at<0)return result+text.slice(pos);}}
+return formatConversions(rt,text,args,loc,sink);}
+function formatConversions(rt,text,args,loc,sink){
 // java.util.Formatter semantics: HALF_UP rounding from the shortest decimal digits, 2+ digit exponents,
 // Java %g rules, %h/%H, %<s reuse, ( , + space 0 # - flags, Byte/Short two's complement for %x/%o.
 const argv=args||_EA;
@@ -48551,23 +49223,20 @@ const numOf=function(raw){
 if(raw&&typeof raw==="object"&&raw.__cls==="java/math/BigDecimal")return Number(rt.asJsString(rt.invokeVirtual(raw,"toString","()Ljava/lang/String;",_EA)));
 return Number(_unbox(raw));};
 const re=/%(\d+\$)?([-#+ 0,(<]*)(\d+)?(\.\d+)?([tT])?([a-zA-Z%])|%/g;
-const text=String(fmt);
-const unknownConv=function(s){return rt.makeException(_JU+"UnknownFormatConversionException","Conversion = '"+s+"'");};
-const VALID_CONV="bBhHsScCdoxXeEfgGaAn%";
-// Formatter.parse: the whole format is read before anything is written, so what it refuses comes first
-const parseCheck=function(){
-const r2=new RegExp(re.source,"g");
-let pm;
-while((pm=r2.exec(text))!==null){
-if(pm[6]===undefined)throw unknownConv(pm.index+1<text.length?text.charAt(pm.index+1):"%");
-if(!pm[5]&&VALID_CONV.indexOf(pm[6])<0)throw unknownConv(pm[6]);}};
+// Parse before invoking Java code. A bad suffix must reject the format even
+// when an earlier conversion would have called an object's toString().
+const plan=[];
+let spec;
+while((spec=re.exec(text))!==null){
+if(!spec[6]||(!spec[5]&&"bBhHsScCdoxXeEfgGaAn%".indexOf(spec[6])<0)){
+const bad=spec[6]||text.charAt(spec.index+1)||"%";
+throw rt.makeException(_JU+"UnknownFormatConversionException","Conversion = '"+bad+"'");}
+plan.push(spec);}
 // what pad() put around a specifier's text, and the kind of piece it is: 0 justified text, 1 the line separator,
 // 2 written by a Formattable itself
 let padN=0,padRight=false,kind=0;
-const one=function(m,posStr,flagStr,widthStr,precStr,dt,conv,at){
+const one=function(m,posStr,flagStr,widthStr,precStr,dt,conv){
 padN=0;kind=0;
-if(conv===undefined)throw unknownConv(at+1<text.length?text.charAt(at+1):"%");
-if(!dt&&VALID_CONV.indexOf(conv)<0)throw unknownConv(conv);
 const fl=flagStr||"";
 const width=widthStr?parseInt(widthStr,10):-1;
 const prec=precStr?parseInt(precStr.slice(1),10):-1;
@@ -48708,21 +49377,21 @@ break;}
 default:
 throw rt.makeException(_JU+"UnknownFormatConversionException","Conversion = '"+conv+"'");}
 return out;};
-if(!sink){
-try{return text.replace(re,one);}
-catch(e){parseCheck();throw e;}}
-parseCheck();
-let last=0,sm;
-while((sm=re.exec(text))!==null){
-const end=re.lastIndex;
-if(sm.index>last)sink.fixed(text,last,sm.index);
-const r=one(sm[0],sm[1],sm[2],sm[3],sm[4],sm[5],sm[6],sm.index);
-re.lastIndex=end;
-if(kind===1)sink.line();
-else if(kind===0){if(padN>0)sink.text(padRight?r.substring(0,r.length-padN):r.substring(padN),padN,padRight);else sink.text(r,0,false);}
-last=end;}
-if(last<text.length)sink.fixed(text,last,text.length);
-return"";}
+let last=0,result="";
+for(let i=0;i<plan.length;i++){
+const sm=plan[i],at=sm.index;
+if(at>last){
+if(sink)sink.fixed(text,last,at);
+else result+=text.slice(last,at);}
+last=at+sm[0].length;
+const r=one(sm[0],sm[1],sm[2],sm[3],sm[4],sm[5],sm[6]);
+if(!sink)result+=r;
+else if(kind===1)sink.line();
+else if(kind===0){if(padN>0)sink.text(padRight?r.substring(0,r.length-padN):r.substring(padN),padN,padRight);else sink.text(r,0,false);}}
+if(last<text.length){
+if(sink)sink.fixed(text,last,text.length);
+else result+=text.slice(last);}
+return result;}
 function _hexFloat(ax,prec){
 if(ax===0)return"0x0.0p0";
 const dv=new DataView(new ArrayBuffer(8));
@@ -48822,9 +49491,12 @@ const memberAliasHierCache=new Map();
 let memberAliasHierCount=0;
 const MEMBER_ALIAS_HIER_CAP=262144;
 const fieldSlotCache=new Map();
+let fieldSlotCount=0;
 const lazyNativeResolvers=[];
 const resolvingLazyNatives=new Set();
 const accessWideners={classes:new Set(),methods:new Set(),fields:new Set()};
+// Only walk members of named owners. Bit 1 covers fields, bit 2 methods.
+const wideMembers=new Map();
 const resolvedNameCache=new Map();
 const canonDescCache=new Map();
 const assignCache=new Map();
@@ -49172,9 +49844,7 @@ rt._cacheEpoch=cacheEpoch;
 if(fieldLayoutChanged!==false){
 fieldLayoutEpoch++;
 rt._fieldLayoutEpoch=fieldLayoutEpoch;
-fieldSlotCache.clear();}
-resolvedNameCache.clear();
-canonDescCache.clear();
+fieldSlotCache.clear();fieldSlotCount=0;}
 memberAliasHierCache.clear();memberAliasHierCount=0;
 assignCache.clear();
 assignCacheCount=0;
@@ -49347,7 +50017,7 @@ found=this._getCompiledOrNativeMethod(tCls,mh.name,mh.descriptor,null,null);
 }else{
 const r0=lt.captured&&lt.captured[0];
 const rCls=r0?this._resolveClassNoInit(this._getClassName(r0)):tCls;
-found=this._lookupMethodHierarchy(rCls,mh.name,mh.descriptor,true);}
+found=lookupVirtualHandle(this,rCls,mh,targetObj.__lambdaSite&&targetObj.__lambdaSite.cls.name);}
 if(found&&found.fn&&found.fn.__isCompiled&&found.fn.__methodDef&&found.fn.__methodDef.code&&!(found.fn.__methodDef._weaves&&found.fn.__methodDef._weaves.length)){
 return makeBgFrame(found.fn.__clsObj,found.fn.__methodDef,lt.captured||_EA);}
 return null;}
@@ -49699,7 +50369,9 @@ if(!mid)return;
 const t=getModTelemetry(mid);
 if(t){
 t.hookSkips=(t.hookSkips|0)+1;
-t.lastHookError=(hookName?(hookName+": "):"")+String(errMsg||"");}},
+const message=(hookName?(hookName+": "):"")+String(errMsg||"");
+if(t.lastHookError!==message)reportModIssue(this.__side==="SERVER"?"server":"client",loadedModsById.get(mid)||{id:mid},"Running "+(hookName||"Java hook"),errMsg);
+t.lastHookError=message;}},
 _recordStubEvent(kind,sig){
 const target=this.currentModId?getModTelemetry(this.currentModId):globalStubStats;
 if(!target)return;
@@ -49782,6 +50454,9 @@ if(mid){
 const mo=getModOwned(mid);
 if(mo&&mo.lazyResources)mo.lazyResources.add(clean);}}},
 _gameResource(path){
+if(path==="joptsimple/ExceptionMessages.properties"||path==="joptsimple/HelpFormatterMessages.properties"){
+const pack=getMcClassPack(),meta=pack&&pack.dir.entries.get(path);
+return meta?extractZipEntry(pack.dir,meta,false):null;}
 if(path!=="version.json"&&!path.startsWith("assets/")&&!path.startsWith("data/"))return null;
 if(path.endsWith(".json")){
 const pack=getMcClassPack(),meta=pack&&pack.dir.entries.get(path);
@@ -50304,6 +50979,10 @@ const from=String(fromName).replace(/\./g,"/");
 const to=String(toName).replace(/\./g,"/");
 if(from&&to&&from!==to&&aliases.get(from)!==to){
 aliases.set(from,to);
+// Class and descriptor mappings only depend on class aliases. Update even
+// in a batch so a subsequent member mapping sees the new owner immediately.
+if(resolvedNameCache.size)resolvedNameCache.clear();
+if(canonDescCache.size)canonDescCache.clear();
 if(!this._deferInvalidate)invalidateCaches();}},
 registerMemberAlias(owner,fromName,toName,desc){
 const ownKey=owner==="*"?"*":String(owner).replace(/\./g,"/");
@@ -50399,6 +51078,7 @@ resolveClassName(name){
 if(!name)return"";
 const cached=resolvedNameCache.get(name);
 if(cached!==undefined)return cached;
+if(resolvedNameCache.size>=32768)resolvedNameCache.clear();
 let cur=name.indexOf(".")>=0?String(name).replace(/\./g,"/"):String(name);
 if(cur.charCodeAt(0)===91){
 let dims=0;
@@ -50485,9 +51165,17 @@ canonicalizeDescriptor(desc){
 if(!desc||desc.indexOf("L")===-1)return desc;
 const cached=canonDescCache.get(desc);
 if(cached!==undefined)return cached;
-const self=this;
-const res=desc.replace(/L([^;]+);/g,function(_m,cn){
-return"L"+self.resolveClassName(cn)+";";});
+let res="",last=0;
+for(let i=desc.indexOf("L");i>=0;){
+const end=desc.indexOf(";",++i);
+if(end<0)break;
+if(i===end){i=desc.indexOf("L",end+1);continue;}
+const name=desc.slice(i,end),owner=this.resolveClassName(name);
+if(owner!==name){
+res+=desc.slice(last,i)+owner;
+last=end;}
+i=desc.indexOf("L",end+1);}
+res=last?res+desc.slice(last):desc;
 if(canonDescCache.size<32768)canonDescCache.set(desc,res);
 return res;},
 registerNativeClass(internalName,def){
@@ -50611,13 +51299,14 @@ const cn=this.resolveClassName(parsedClass.name);
 const rawCn=parsedClass.name;
 if(accessWideners.classes.size>0&&(accessWideners.classes.has(cn)||accessWideners.classes.has(rawCn))){
 parsedClass.accessFlags=(parsedClass.accessFlags&~(ACC_PRIVATE|ACC_PROTECTED|ACC_FINAL))|ACC_PUBLIC;}
-if(accessWideners.fields.size>0&&parsedClass.fields){
+const kinds=wideMembers.get(cn)|(cn===rawCn?0:wideMembers.get(rawCn));
+if((kinds&1)&&parsedClass.fields){
 for(let i=0;i<parsedClass.fields.length;i++){
 const f=parsedClass.fields[i];
 const fn=this.resolveMemberAliasInHierarchy(cn,f.name,f.descriptor);
 if(accessWideners.fields.has(cn+"."+f.name)||accessWideners.fields.has(rawCn+"."+f.name)||accessWideners.fields.has(cn+"."+fn)||accessWideners.fields.has(cn+"."+f.name+":"+f.descriptor)){
 f.accessFlags=(f.accessFlags&~(ACC_PRIVATE|ACC_PROTECTED|ACC_FINAL))|ACC_PUBLIC;}}}
-if(accessWideners.methods.size>0&&parsedClass.methods){
+if((kinds&2)&&parsedClass.methods){
 for(let i=0;i<parsedClass.methods.length;i++){
 const m=parsedClass.methods[i];
 const mn=this.resolveMemberAliasInHierarchy(cn,m.name,m.descriptor);
@@ -50627,6 +51316,7 @@ m.accessFlags=(m.accessFlags&~(ACC_PRIVATE|ACC_PROTECTED|ACC_FINAL))|ACC_PUBLIC;
 loadAccessWidener(text){
 const raw=String(text||"");
 const lines=raw.split(/\r?\n/);
+const changed=new Set();
 let applied=0;
 for(let i=0;i<lines.length;i++){
 const hash=lines[i].indexOf("#");
@@ -50642,26 +51332,27 @@ if(!owner)continue;
 if(kind==="class"){
 accessWideners.classes.add(owner);
 if(parts[2]!==owner)accessWideners.classes.add(parts[2]);
-const ex=rawMapGet.call(definedClasses,owner);
-if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);
-applied++;
+
 }else if(kind==="field"&&parts[3]){
+wideMembers.set(owner,wideMembers.get(owner)|1);
 const desc=parts[4]||"";
 const rName=this.resolveMemberAliasInHierarchy(owner,parts[3],desc||undefined);
 accessWideners.fields.add(owner+"."+rName);
 accessWideners.fields.add(owner+"."+parts[3]);
 if(desc)accessWideners.fields.add(owner+"."+rName+":"+this.canonicalizeDescriptor(desc));
-const ex=rawMapGet.call(definedClasses,owner);
-if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);
-applied++;
+
 }else if(kind==="method"&&parts[3]&&parts[4]){
+wideMembers.set(owner,wideMembers.get(owner)|2);
 const rName=this.resolveMemberAliasInHierarchy(owner,parts[3],parts[4]);
 const cd=this.canonicalizeDescriptor(parts[4]);
 accessWideners.methods.add(owner+"."+rName+cd);
 accessWideners.methods.add(owner+"."+parts[3]+parts[4]);
+}else continue;
+changed.add(owner);applied++;}
+// Revisit already defined classes once per file, after collecting all the rules.
+for(const owner of changed){
 const ex=rawMapGet.call(definedClasses,owner);
-if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);
-applied++;}}
+if(ex&&ex.parsed)this._applyAccessWidener(ex.parsed);}
 if(applied>0&&!this._deferInvalidate)invalidateCaches(false);
 return applied;},
 runPhase(phaseName,opts){
@@ -50869,7 +51560,11 @@ isAuthProtectedMember(cn,memberName){return isAuthProtectedMemberName(cn,memberN
 isAuthProtectedUrl(urlOrHost){return isAuthProtectedUrl(urlOrHost);},
 scrubAuthText(text){return scrubAuthText(text);},
 _ensureInitialized(cls){
-if(!cls||cls.initState===2||cls.initState===1){
+if(!cls||cls.initState===1)return;
+if(cls.initState===2){
+// An adopted class leaves its initializer with Wasm. It still has to
+// run before a translated subclass can register any static state.
+if(cls._eng!==undefined)this._engine.initialize(cls);
 return;}
 if(cls.initState===3){
 const ncdf=this.makeException(_JL+"NoClassDefFoundError","Could not initialize class "+String(cls.name||"").replace(/\//g,"."));
@@ -50878,30 +51573,31 @@ throw ncdf;}
 cls.initState=1;
 const savedSd=_CH.sd;
 try{
-if(cls.superName){
+if(!cls.isInterface&&cls.superName){
 const sup=this._resolveClassNoInit(cls.superName);
-if(sup&&sup!==cls){
-this._ensureInitialized(sup);}}
+if(sup&&sup!==cls)this._ensureInitialized(sup);}
 if(!cls.isInterface&&cls.interfaces&&cls.interfaces.length>0){
-const iQueue=cls.interfaces.slice();
-const iSeen=new Set();
-for(let qi=0;qi<iQueue.length;qi++){
-const iName=iQueue[qi];
-if(!iName||iSeen.has(iName))continue;
-iSeen.add(iName);
-const icls=this._resolveClassNoInit(iName);
-if(!icls)continue;
-if(icls.interfaces&&icls.interfaces.length>0){
-for(let k=0;k<icls.interfaces.length;k++)iQueue.push(icls.interfaces[k]);}
-if(icls.isInterface&&(icls.initState===0||icls.initState===3)&&icls.methodDefs){
-const mks=_OK(icls.methodDefs);
-let hasDef=false;
-for(let m=0;m<mks.length;m++){
-const md=icls.methodDefs[mks[m]];
+// JVMS 5.5 enumerates default-bearing superinterfaces depth first, in
+// declaration order, ancestors before descendants. A direct use of an
+// interface does not initialize any of its superinterfaces.
+const pending=cls.interfaces.slice().reverse(),seen=new Set();
+while(pending.length){
+const next=pending.pop();
+if(typeof next==="string"){
+if(seen.has(next))continue;
+seen.add(next);
+const it=this._resolveClassNoInit(next);
+if(!it||!it.isInterface)continue;
+pending.push(it);
+const parents=it.interfaces;
+if(parents)for(let i=parents.length-1;i>=0;i--)pending.push(parents[i]);
+continue;}
+if((next.initState===2&&next._eng===undefined)||!next.methodDefs)continue;
+for(const key of _OK(next.methodDefs)){
+const md=next.methodDefs[key];
 if(md&&md.name!=="<clinit>"&&(md.accessFlags&(ACC_ABSTRACT|ACC_STATIC|ACC_PRIVATE))===0){
-hasDef=true;
-break;}}
-if(hasDef)this._ensureInitialized(icls);}}}
+this._ensureInitialized(next);
+break;}}}}
 const clinitDef=cls.methodDefs&&cls.methodDefs["<clinit>()V"];
 if(clinitDef){
 let fn=cls.methods["<clinit>()V"];
@@ -50914,7 +51610,7 @@ delete cls.methodDefs["<clinit>()V"];}
 cls.initState=2;
 }catch(err){
 _CH.sd=savedSd;
-if(cls._fromMcPack&&!(err&&(err.__jvmStepLimit||err.__bgYield))){
+if(cls._fromMcPack&&!cls._restoredInit&&!(err&&(err.__jvmStepLimit||err.__bgYield))){
 // A vanilla static initializer that trips over a missing facade member keeps whatever it set;
 // failing the class would break every mod that touches it, which the stub it replaces never did.
 cls.initState=2;
@@ -51089,13 +51785,13 @@ const methodDefs=cls.methodDefs;
 const wrapHit=function(fn,key){
 const md=methodDefs&&_HOP.call(methodDefs,key)?methodDefs[key]:null;
 if(md)return{fn,owner:cls,accessFlags:md.accessFlags|0,isAbstract:((md.accessFlags&ACC_ABSTRACT)!==0)&&!md.code};
-return{fn,owner:cls,isAbstract:!!(fn&&fn.name==="abstractMethodTrap")};};
+return{fn,owner:cls,isAbstract:!!(fn&&fn.__abstractMethodTrap)};};
 const k0=(preKey&&rName===name)?preKey:(rName+desc);
 if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,k0)){
 return{fn:cls.staticMethods[k0],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,k0)){
 const fn=methods[k0];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,k0);}}
 const d0=tryCompileMethodDef(this,cls,methods,methodDefs,k0,skipAbstract);
 if(d0)return d0;
@@ -51105,7 +51801,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,kRaw)){
 return{fn:cls.staticMethods[kRaw],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,kRaw)){
 const fn=methods[kRaw];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,kRaw);}}
 const dRaw=tryCompileMethodDef(this,cls,methods,methodDefs,kRaw,skipAbstract);
 if(dRaw)return dRaw;}
@@ -51116,7 +51812,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,k1)){
 return{fn:cls.staticMethods[k1],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,k1)){
 const fn=methods[k1];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,k1);}}
 const d1=tryCompileMethodDef(this,cls,methods,methodDefs,k1,skipAbstract);
 if(d1)return d1;
@@ -51126,7 +51822,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,k2)){
 return{fn:cls.staticMethods[k2],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,k2)){
 const fn=methods[k2];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap")){
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap)){
 return wrapHit(fn,k2);}}
 const d2=tryCompileMethodDef(this,cls,methods,methodDefs,k2,skipAbstract);
 if(d2)return d2;}}
@@ -51160,7 +51856,7 @@ if(!cls.isNative&&cls.staticMethods&&_HOP.call(cls.staticMethods,rawKey)){
 return{fn:cls.staticMethods[rawKey],owner:cls,accessFlags:ACC_PUBLIC|ACC_STATIC,isAbstract:false};}
 if(methods&&_HOP.call(methods,rawKey)){
 const fn=methods[rawKey];
-if(!(skipAbstract&&fn&&fn.name==="abstractMethodTrap"))return wrapHit(fn,rawKey);}
+if(!(skipAbstract&&fn&&fn.__abstractMethodTrap))return wrapHit(fn,rawKey);}
 const dc=tryCompileMethodDef(this,cls,methods,methodDefs,rawKey,skipAbstract);
 if(dc)return dc;}}
 if(cd.indexOf("L")>=0&&methods){
@@ -51181,7 +51877,7 @@ if(!_HOP.call(cm,ck))cm[ck]=methods[mk];}}
 cls._canonMethods=cm;
 cls._canonMethodsEpoch=cacheEpoch;}
 const fnC=cm[rName+cd]||(rName!==name?cm[name+cd]:null);
-if(fnC&&!(skipAbstract&&fnC.name==="abstractMethodTrap"))return{fn:fnC,owner:cls};}
+if(fnC&&!(skipAbstract&&fnC.__abstractMethodTrap))return{fn:fnC,owner:cls};}
 if(cls.isNative&&methods){
 // A call through an interface or supertype names the method with that type's return (Appendable.append(C)
 // returns Appendable); javac gives the real class a bridge method for it. A facade that keys only its own
@@ -51219,7 +51915,7 @@ const wd=cd.slice(rp0+1);
 const wn=wd.charCodeAt(0)===76?wd.slice(1,-1):wd;
 for(let i=0;i<cands.length;i+=2){
 const fnP=cands[i+1];
-if(skipAbstract&&fnP&&fnP.name==="abstractMethodTrap")continue;
+if(skipAbstract&&fnP&&fnP.__abstractMethodTrap)continue;
 if(fnP&&(cands[i]===wn||this._isAssignableFrom(cands[i],wn)))return{fn:fnP,owner:cls};}}}
 const ovMap=_HOP.call(methods,"__overloads")?methods.__overloads:null;
 const selfRt=this;
@@ -51269,7 +51965,7 @@ const useNoDeclKey=!!(searchInterfaces&&!isSpecial&&!canonDecl&&!startCls.isNati
 // With the engine: for an object that lives here, the classes the engine puts between its own and the JDK's are not
 // there (this._pastEngine), and that answer is kept apart.
 const pastEngine=this._pastEngine===true;
-const cacheKey=(pastEngine?"\x04":"")+(isSpecial?("\x01"+baseKey):(isIfaceCall&&!startCls.isNative?("\x03"+baseKey):(useDeclKey?(canonDecl+"\0"+baseKey):(useNoDeclKey?("\x02"+baseKey):baseKey))));
+const cacheKey=(pastEngine?"\x04":"")+(isSpecial?("\x01"+baseKey):(isIfaceCall&&!startCls.isNative?("\x03"+(canonDecl||"")+"\0"+baseKey):(useDeclKey?(canonDecl+"\0"+baseKey):(useNoDeclKey?("\x02"+baseKey):baseKey))));
 const checkPrivAccess=function(selfRt,hit){
 if(callerClsName&&hit&&hit.owner&&!hit.owner.isNative&&hit.accessFlags!==undefined&&(hit.accessFlags&ACC_PRIVATE)!==0){
 if(!areNestmates(selfRt,callerClsName,hit.owner.name)){
@@ -51285,11 +51981,13 @@ if(cached!==undefined)return cached;}
 const canonDesc=desc.indexOf("L")>=0?this.canonicalizeDescriptor(desc):desc;
 if(searchInterfaces&&!isSpecial&&canonDecl){
 const declCls=this._resolveClassNoInit(canonDecl);
-if(declCls&&!declCls.isInterface&&!declCls.isNative){
+if(declCls&&!declCls.isNative){
+// Private interface methods belong to the named interface only.
 let dCur=declCls,dDepth=0,resolvedDecl=null;
 while(dCur&&dDepth++<64){
 const dh=this._getCompiledOrNativeMethod(dCur,name,desc,canonDesc,baseKey,false);
 if(dh){resolvedDecl=dh;break;}
+if(dCur.isInterface)break;
 dCur=dCur.superName?this._resolveClassNoInit(dCur.superName):null;}
 if(resolvedDecl&&resolvedDecl.owner&&!resolvedDecl.owner.isNative&&resolvedDecl.accessFlags!==undefined){
 const rf=resolvedDecl.accessFlags;
@@ -52099,11 +52797,31 @@ cls._mixinTargets=tgts;
 return tgts;},
 _resolveFieldSlot(ownerName,fieldName,desc,runtimeClsName){
 if(!ownerName||!fieldName)return fieldName;
-const cacheKey=ownerName+"\0"+fieldName+"\0"+(desc||"")+"\0"+(runtimeClsName||"");
-const cachedSlot=fieldSlotCache.get(cacheKey);
-if(cachedSlot!==undefined)return cachedSlot;
+// Most owner and field pairs see just one descriptor and receiver.
+// Keep that case inline. Field hiding, overloads and Mixin targets still
+// use all four components, without concatenating names on every access.
+const byField=fieldSlotCache.get(ownerName);
+const hit=byField&&byField.get(fieldName);
+if(hit){
+if(hit.desc===desc&&hit.type===runtimeClsName)return hit.slot;
+if(hit.more){
+const byType=hit.more.get(desc);
+if(byType){const slot=byType.get(runtimeClsName);if(slot!==undefined)return slot;}}}
 const putSlot=function(res){
-if(fieldSlotCache.size<16384)fieldSlotCache.set(cacheKey,res);
+if(fieldSlotCount>=16384)return res;
+// Resolving the class can materialize a pending definition and clear the cache.
+let fields=fieldSlotCache.get(ownerName);
+if(!fields){fields=new Map();fieldSlotCache.set(ownerName,fields);}
+const entry=fields.get(fieldName);
+if(!entry)fields.set(fieldName,{desc,type:runtimeClsName,slot:res,more:null});
+else if(entry.desc===desc&&entry.type===runtimeClsName){entry.slot=res;return res;}
+else{
+const extra=entry.more||(entry.more=new Map());
+let types=extra.get(desc);
+if(!types){types=new Map();extra.set(desc,types);}
+if(types.has(runtimeClsName))fieldSlotCount--;
+types.set(runtimeClsName,res);}
+fieldSlotCount++;
 return res;};
 let startCls=this._resolveClassNoInit(ownerName);
 if(!startCls)return putSlot(fieldName);
@@ -52212,7 +52930,7 @@ _hasConcreteMethodOnIface(clsName,name,desc){
 const cls=this._resolveClassNoInit(clsName);
 if(!cls||cls.isNative)return false;
 const found=this._lookupMethodHierarchy(cls,name,desc,true);
-return!!(found&&found.fn&&found.fn.name!=="abstractMethodTrap");},
+return!!(found&&found.fn&&!found.fn.__abstractMethodTrap);},
 _invokeLambdaProxy(obj,name,desc,args,declaredOwner){
 const map=obj.__samMethodMap;
 if(!map)return null;
@@ -52262,7 +52980,7 @@ if(bvcD!==undefined){const hit=bvcD.get(bvOwner);if(hit!==undefined)return this.
 const rName=declaredOwner?this.resolveMemberAliasInHierarchy(declaredOwner,name,desc):this.resolveMemberAliasInHierarchy(clsName,name,desc);
 if(cls.name===_JLI+"MethodHandle"&&(rName==="invoke"||rName==="invokeExact")){
 const callRetDesc=desc?parseMethodDescriptor(desc).ret:null;
-return this._invokeMethodHandleObj(obj,a,callRetDesc);}
+return this._invokeMethodHandleObj(obj,a,callRetDesc,desc,rName==="invokeExact");}
 const found=this._lookupMethodHierarchy(cls,rName,desc,true,null,declaredOwner||null,false)
 ||(rName!==name?this._lookupMethodHierarchy(cls,name,desc,true,null,declaredOwner||null,false):null);
 if(found){
@@ -52351,10 +53069,8 @@ if(bic===undefined||cls.__bicEpoch!==cacheEpoch){bic=new Map();cls.__bic=bic;cls
 let bicN=bic.get(name),bicD=bicN!==undefined?bicN.get(desc):undefined;
 if(bicD!==undefined){const hit=bicD.get(owner);if(hit!==undefined)return this._callFound(hit,obj,a,desc);}
 const rName=this.resolveMemberAliasInHierarchy(owner,name,desc);
-let found=this._lookupMethodHierarchy(cls,rName,desc,true,null,null,false,true)
-||(rName!==name?this._lookupMethodHierarchy(cls,name,desc,true,null,null,false,true):null)
-||this._lookupMethodHierarchy(this._resolveClassNoInit(owner),rName,desc,true,null,null,false,true);
-if(found&&found.fn&&found.fn.name==="abstractMethodTrap"&&(cls.isStub||cls.isNative||this._hasStubAncestor(cls))){
+let found=lookupVirtualTarget(this,cls,owner,name,desc,rName,true,null,null);
+if(found&&found.fn&&found.fn.__abstractMethodTrap&&(cls.isStub||cls.isNative||this._hasStubAncestor(cls))){
 found=null;}
 if(found){
 if(bicN===undefined){bicN=new Map();bic.set(name,bicN);}
@@ -52977,59 +53693,25 @@ vIsStr:false,
 vInv:null,
 vEpoch:0,
 makeProxy,
-makeCap0:null,
-makeCap1:null,
-makeCap2:null,
-makeCap3:null,
-makeCap4:null};
-if(canFast&&samIface!==_JL+"Runnable"){
+make:null};
+if(canFast&&samIface!==_JL+"Runnable"&&implN+startIdx<=18){
 const implDescStr=implMh.descriptor;
-const bindFixedFast=function(getInv,checkRecvNull){
-if(capNPlan===0){
-if(samNPlan===0)plan.makeCap0=function(){return makeProxy(function lambdaF00(){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,_EA,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaF01(a0){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===2)plan.makeCap0=function(){return makeProxy(function lambdaF02(a0,a1){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,[a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,a1);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap0=function(){return makeProxy(function lambdaF0N(...a){const inv=getInv();if(!inv)return self._invokeMethodHandle(implMh,a,allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,...a);}catch(e){_CH.sd=s;throw e;}});};
-}else if(capNPlan===1){
-if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaF10(){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaF11(a0){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===2)plan.makeCap1=function(c0){return makeProxy(function lambdaF12(a0,a1){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,a0,a1],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0,a1);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap1=function(c0){return makeProxy(function lambdaF1N(...a){const inv=getInv();if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}catch(e){_CH.sd=s;throw e;}});};
-}else if(capNPlan===2){
-plan.makeCap2=function(c0,c1){
-return makeProxy(function lambdaF2N(...a){
-const inv=getInv();
-if(!inv||(checkRecvNull&&c0==null))return self._invokeMethodHandle(implMh,[c0,c1,...a],allCallDescs,samParsed.ret);
-const s=_CH.sd;
-try{return inv(self,c0,c1,...a);}catch(e){_CH.sd=s;throw e;}});};}};
-if(kind===6&&implN<=7){
-const getStaticInv=function(){
+const bind=function(lookup){
+const fallback=function(values){return self._invokeMethodHandle(implMh,values,allCallDescs,samParsed.ret);};
+plan.make=lambdaFactory(capNPlan,samNPlan,kind)(self,lookup,fallback,makeProxy,_CH);};
+if(kind===6||(kind===7&&capNPlan>=1)){
+const special=kind===7;
+bind(function(){
 if(plan.invEpoch===cacheEpoch&&plan.inv)return plan.inv;
-const tCls=self.loadClass(implMh.owner);
-const rName=self.resolveMemberAlias(implMh.owner,implMh.name);
-const found=self._lookupMethodHierarchy(tCls,rName,implMh.descriptor,false)
-||(rName!==implMh.name?self._lookupMethodHierarchy(tCls,implMh.name,implMh.descriptor,false):null);
+const tCls=special?self._resolveClassNoInit(implMh.owner):self.loadClass(implMh.owner);
+const found=lookupDirectHandle(self,tCls,implMh);
 if(!found)return null;
-const inv=makeStaticInvoker(found,implN,implDescStr);
-if(tCls.initState===2){
+const inv=special?makeInstanceInvoker(found,implN,implDescStr):makeStaticInvoker(found,implN,implDescStr);
+if(special||tCls.initState===2){
 plan.inv=inv;
 plan.invEpoch=cacheEpoch;}
-return inv;};
-bindFixedFast(getStaticInv,false);
-}else if(kind===7&&implN<=6&&capNPlan>=1){
-const getSpecialInv=function(){
-if(plan.invEpoch===cacheEpoch&&plan.inv)return plan.inv;
-const tCls=self.loadClass(implMh.owner);
-const rName=self.resolveMemberAlias(implMh.owner,implMh.name);
-const found=self._lookupMethodHierarchy(tCls,rName,implMh.descriptor,true)
-||(rName!==implMh.name?self._lookupMethodHierarchy(tCls,implMh.name,implMh.descriptor,true):null);
-if(!found)return null;
-const inv=makeInstanceInvoker(found,implN,implDescStr);
-plan.inv=inv;
-plan.invEpoch=cacheEpoch;
-return inv;};
-bindFixedFast(getSpecialInv,true);
-}else if((kind===5||kind===9)&&implN<=3){
+return inv;});
+}else if(kind===5||kind===9){
 const getVirtInv=function(recv){
 if(recv==null)return null;
 if(plan.vEpoch===cacheEpoch&&plan.vInv&&((recv.__cls===plan.vCls&&!recv.__samMethodMap&&!recv.__proxyHandler)||(typeof recv==="string"&&plan.vIsStr))){
@@ -53037,12 +53719,8 @@ return plan.vInv;}
 if(recv.__samMethodMap||recv.__proxyHandler)return null;
 const rClsName=self._getClassName(recv);
 const rCls=self._resolveClassNoInit(rClsName);
-const rName=implMh.owner?self.resolveMemberAlias(implMh.owner,implMh.name):self.resolveMemberAlias(rClsName,implMh.name);
-let found=self._lookupMethodHierarchy(rCls,rName,implMh.descriptor,true)
-||(rName!==implMh.name?self._lookupMethodHierarchy(rCls,implMh.name,implMh.descriptor,true):null);
-if(!found&&kind===9){
-found=self._lookupMethodHierarchy(self._resolveClassNoInit(implMh.owner),rName,implMh.descriptor,true);}
-if(!found)return null;
+const found=lookupVirtualHandle(self,rCls,implMh,cls.name);
+if(!found||found.isAbstract||(found.owner&&!found.owner.isNative&&(found.accessFlags&ACC_STATIC)))return null;
 const inv=makeInstanceInvoker(found,implN,implDescStr);
 if(typeof recv==="string"){
 plan.vCls=_STR;
@@ -53055,15 +53733,9 @@ plan.vIsStr=false;
 plan.vInv=inv;
 plan.vEpoch=cacheEpoch;}
 return inv;};
-if(capNPlan===1){
-if(samNPlan===0)plan.makeCap1=function(c0){return makeProxy(function lambdaV10(){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0);}catch(e){_CH.sd=s;throw e;}});};
-else if(samNPlan===1)plan.makeCap1=function(c0){return makeProxy(function lambdaV11(a0){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,a0);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap1=function(c0){return makeProxy(function lambdaV1N(...a){const inv=getVirtInv(c0);if(!inv)return self._invokeMethodHandle(implMh,[c0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,c0,...a);}catch(e){_CH.sd=s;throw e;}});};
-}else if(capNPlan===0&&samNPlan>=1){
-if(samNPlan===1)plan.makeCap0=function(){return makeProxy(function lambdaV01(a0){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0);}catch(e){_CH.sd=s;throw e;}});};
-else plan.makeCap0=function(){return makeProxy(function lambdaV0N(a0,...a){const inv=getVirtInv(a0);if(!inv)return self._invokeMethodHandle(implMh,[a0,...a],allCallDescs,samParsed.ret);const s=_CH.sd;try{return inv(self,a0,...a);}catch(e){_CH.sd=s;throw e;}});};}}}
-if(samIface!==_JL+"Runnable"&&capNPlan>=1&&capNPlan<=4&&!plan["makeCap"+capNPlan]){
-plan["makeCap"+capNPlan]=function(...caps){
+bind(getVirtInv);}}
+if(samIface!==_JL+"Runnable"&&capNPlan>=1&&capNPlan<=18&&!plan.make){
+plan.make=function(...caps){
 return makeProxy(function lambdaAdapt(){
 const callArgs=new Array(capNPlan+arguments.length);
 for(let i=0;i<capNPlan;i++)callArgs[i]=caps[i];
@@ -53080,18 +53752,10 @@ samName,
 samDesc:samType.descriptor,
 instDesc:instType.descriptor};}}
 const capN=args.length;
-if(capN===1&&plan.makeCap1){
-return plan.makeCap1(args[0]);}
-if(capN===2&&plan.makeCap2){
-return plan.makeCap2(args[0],args[1]);}
-if(capN===3&&plan.makeCap3){
-return plan.makeCap3(args[0],args[1],args[2]);}
-if(capN===4&&plan.makeCap4){
-return plan.makeCap4(args[0],args[1],args[2],args[3]);}
-if(capN===0&&plan.makeCap0){
-const proxy0=plan.makeCap0();
-site.cachedTarget=proxy0;
-return proxy0;}
+if(plan.make){
+const created=plan.make(...args);
+if(capN===0)site.cachedTarget=created;
+return created;}
 const self=this;
 const implMh=plan.implMh;
 const samParsed=plan.samParsed;
@@ -53171,11 +53835,16 @@ const simple=recDollar>=0?recBase.slice(recDollar+1).replace(/^\d+/,""):recBase;
 const namesRaw=bsm.args[1]&&bsm.args[1].value?String(bsm.args[1].value):"";
 const compNames=namesRaw.length>0?namesRaw.split(";"):[];
 const getters=bsm.args.slice(2);
-const compDescs=new Array(getters.length);
+// A record call site uses the same invalidatable field and virtual
+// caches as ordinary bytecode. Component values can change on each call.
+const compDescs=new Array(getters.length),calls=[];
+const eq=indy.name==="equals";
 for(let i=0;i<getters.length;i++){
 const g=getters[i];
-compDescs[i]=!g?"Ljava/lang/Object;":(g.referenceKind<=2?g.descriptor:parseMethodDescriptor(g.descriptor).ret);}
-om={simple,compNames,getters,compDescs};
+const d=compDescs[i]=!g?_LO:(g.referenceKind<=2?g.descriptor:parseMethodDescriptor(g.descriptor).ret);
+if(g&&g.referenceKind===1)getters[i]=makeGetFieldIcObj(g);
+if(d.length>1&&(eq||indy.name==="hashCode"))calls[i]=makeVirtualIc(null,indy.name,eq?_DOZ:"()I",null,eq?1:0,false);}
+om={simple,compNames,getters,compDescs,calls};
 site._omPlan=om;}
 const getters=om.getters;
 const compDescs=om.compDescs;
@@ -53185,7 +53854,7 @@ const target=args[0];
 const parts=new Array(getters.length);
 for(let i=0;i<getters.length;i++){
 const g=getters[i];
-const v=!g?null:(g.referenceKind===1?this.getField(target,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[target],null,null));
+const v=recordComponent(this,g,target);
 parts[i]=(compNames[i]||("f"+i))+"="+this.jvmToString(v,compDescs[i]);}
 return om.simple+"["+parts.join(", ")+"]";}
 if(indy.name==="equals"){
@@ -53193,11 +53862,12 @@ const a=args[0];
 const b=args[1];
 if(a===b)return 1;
 if(b==null||this._getClassName(a)!==this._getClassName(b))return 0;
-for(let i=0;i<getters.length;i++){
+// JDK ObjectMethods nests each comparison outside the preceding ones.
+for(let i=getters.length-1;i>=0;i--){
 const d=compDescs[i];
 const g=getters[i];
-const va=!g?null:(g.referenceKind===1?this.getField(a,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[a],null,null));
-const vb=!g?null:(g.referenceKind===1?this.getField(b,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[b],null,null));
+const va=recordComponent(this,g,a);
+const vb=recordComponent(this,g,b);
 if(d==="F"||d==="D"){
 if(!Object.is(va,vb))return 0;
 continue;}
@@ -53208,9 +53878,12 @@ if(va===vb)continue;
 if(d.charCodeAt(0)===91)return 0;
 if(va==null||vb==null)return 0;
 if(typeof va==="string"||va.__cls===_STR){
-if(this.asJsString(va)!==this.asJsString(vb))return 0;
+if((typeof vb!=="string"&&vb.__cls!==_STR)||this.asJsString(va)!==this.asJsString(vb))return 0;
 }else if(typeof va==="object"){
-if(!this.invokeVirtual(va,"equals",_DOZ,[vb]))return 0;
+const ic=om.calls[i];
+if(!ic||va.__proxyHandler||va.__samMethodMap){
+if(!this.invokeVirtual(va,"equals",_DOZ,[vb]))return 0;}
+else if(!(va.__cls===ic.cls&&ic.fn?ic.fn(this,va,vb):_CH.icVirt1(this,ic,va,vb)))return 0;
 }else{
 return 0;}}
 return 1;}
@@ -53220,7 +53893,7 @@ let h=0;
 for(let i=0;i<getters.length;i++){
 const d=compDescs[i];
 const g=getters[i];
-const v=!g?null:(g.referenceKind===1?this.getField(target,g.owner,g.name,g.descriptor):this._invokeMethodHandle(g,[target],null,null));
+const v=recordComponent(this,g,target);
 let ch=0;
 if(d==="Z")ch=v?1231:1237;
 else if(d==="F")ch=javaFloatHashCode(v);
@@ -53231,7 +53904,10 @@ else if(v==null)ch=0;
 else if(typeof v==="string")ch=javaStringHashCode(v);
 else if(typeof v==="bigint")ch=Number(BigInt.asIntN(32,v^(BigInt.asUintN(64,v)>>32n)));
 else if(typeof v==="number")ch=v|0;
-else if(typeof v==="object")ch=this.invokeVirtual(v,"hashCode","()I",_EA)|0;
+else if(typeof v==="object"){
+const ic=om.calls[i];
+if(!ic||v.__proxyHandler||v.__samMethodMap)ch=this.invokeVirtual(v,"hashCode","()I",_EA)|0;
+else ch=(v.__cls===ic.cls&&ic.fn?ic.fn(this,v):_CH.icVirt0(this,ic,v))|0;}
 h=(Math.imul(31,h)+ch)|0;}
 return h;}}
 if(bOwner===_JL+"runtime/SwitchBootstraps"){
@@ -54149,6 +54825,9 @@ contact:primary.displayURL?{homepage:String(primary.displayURL)}:{},
 license:String(root.license||primary.license||""),
 custom:{},
 _tomlMods:modsList};}
+// Fabric exposes dependencies in declaration order, including across kinds.
+function dependencyKeys(json){
+return json?_OK(json).filter(k=>k==="depends"||k==="recommends"||k==="suggests"||k==="conflicts"||k==="breaks"):_EA;}
 function parseModDescriptorFromZip(dir,errorsOut){
 const fmjMeta=dir.entries.get("fabric.mod.json");
 if(fmjMeta){
@@ -54558,7 +55237,7 @@ version:subVer,
 description:ij.description?String(ij.description):"",
 environment:ij.environment?String(ij.environment):"*",
 custom:ij.custom||{},
-depends:ij.depends||{},
+_dependencyKeys:dependencyKeys(ij),depends:ij.depends||{},
 breaks:ij.breaks||{},
 recommends:ij.recommends||{},
 suggests:ij.suggests||{},
@@ -54761,7 +55440,7 @@ _batchToken:options._batchToken||0,
 environment:(modJson&&modJson.environment)?String(modJson.environment):"*",
 side:loadSide,
 custom:(modJson&&modJson.custom)||{},
-depends:(modJson&&modJson.depends)||{},
+_dependencyKeys:dependencyKeys(modJson),depends:(modJson&&modJson.depends)||{},
 breaks:(modJson&&modJson.breaks)||{},
 recommends:(modJson&&modJson.recommends)||{},
 suggests:(modJson&&modJson.suggests)||{},
@@ -64286,6 +64965,14 @@ if(typeof o!=="object")return o===e||!!U.javaEquals(rt,o,e);
 if(o.__cls===STR)return eqOf(str(o),e);
 if(isIdentEq(o))return o===e;
 return!!iv(o,"equals",DOZ,[e]);}
+// Object keys can be mutable. Cache only the virtual dispatch, never
+// the comparison or its hash. Reenter the bridge for proxy receivers.
+const hashSite=makeVirtualIc(null,"hashCode","()I",null,0,false);
+const equalSite=makeVirtualIc(null,"equals",DOZ,null,1,false);
+function keyEquals(key,other){
+if(defined(key)&&key.__cls!==STR&&!key.__proxyHandler&&!key.__samMethodMap)
+return !!(key.__cls===equalSite.cls&&equalSite.fn?equalSite.fn(rt,key,other):_CH.icVirt1(rt,equalSite,key,other));
+return U.javaEquals(rt,key,other);}
 // Objects.equals
 function oeq(a,b){return a===b||(a!==null&&a!==undefined&&eqOf(a,b));}
 function hashOf(o){
@@ -64296,6 +64983,8 @@ if(typeof o==="number")return o|0;
 if(typeof o==="bigint")return Number(BigInt.asIntN(32,o^(BigInt.asUintN(64,o)>>32n)));
 if(typeof o==="boolean")return o?1231:1237;
 return 0;}
+if(defined(o)&&!o.__proxyHandler&&!o.__samMethodMap)
+return (o.__cls===hashSite.cls&&hashSite.fn?hashSite.fn(rt,o):_CH.icVirt0(rt,hashSite,o))|0;
 return iv(o,"hashCode","()I")|0;}
 // String.valueOf
 function sOf(e){
@@ -65192,7 +65881,7 @@ reg(LL,{replace:true,superName:ASL,interfaces:[LIST,DEQ,QUE,JL+"Cloneable","java
 reg(ABL_SUB,{superName:JU+"SubList",interfaces:[LIST],methods:Object.assign({},subM,{
 "subList(II)Ljava/util/List;"(f,t){f|=0;t|=0;ckSub(f,t,this._subLen);return mkSub(this._root,this,f,t,ABL_SUB);}})});
 
-const K={A,setA,bump,eqOf,oeq,hashOf,sOf,natCmp,cmpFn,sortArr,elems,each,has,sizeOf,objArr,intoArr,viaGen,idxOf,lastIdxOf,hashRange,showRange,cceOf,cbk,cloneObj,isIdentEq,defined,ckSub,mkSub,
+const K={A,setA,bump,eqOf,oeq,hashOf,keyEquals,sOf,natCmp,cmpFn,sortArr,elems,each,has,sizeOf,objArr,intoArr,viaGen,idxOf,lastIdxOf,hashRange,showRange,cceOf,cbk,cloneObj,isIdentEq,defined,ckSub,mkSub,
 oob,posOob,cme,nsee,ise,uoe,ii,tb,B,reg,looseOf,colToString,subM,ABL_SUB,AL_SUB,alM,llM,VALUES,cmpNpe};
 rt.__ju=K;
 installJdkUtil2(rt,K);
@@ -67309,7 +67998,7 @@ function installJdkUtil4(rt,K){
 const J=rt._jio,BC=rt.__bridgeCtx,U=BC&&BC._ju;
 if(!J||!U||typeof U.setAdd!=="function")return;
 const ex=J.ex,iv=J.iv,isA=J.isA,npe=J.npe,str=J.str;
-const{eqOf,oeq,hashOf,sOf,each,sizeOf,objArr,intoArr,viaGen,cbk,cloneObj,cme,nsee,ise,uoe,ii,tb,B,reg,showRange}=K;
+const{eqOf,oeq,hashOf,keyEquals,sOf,each,sizeOf,objArr,intoArr,viaGen,cbk,cloneObj,cme,nsee,ise,uoe,ii,tb,B,reg,showRange}=K;
 const JU="java/util/",JL="java/lang/",JUF="java/util/function/",LO="Ljava/lang/Object;";
 const HM=JU+"HashMap",LHM=JU+"LinkedHashMap",HS=JU+"HashSet",LHS=JU+"LinkedHashSet",AL=JU+"ArrayList";
 const MAP=JU+"Map",ENT=JU+"Map$Entry",SET=JU+"Set",COL=JU+"Collection",ITER=JU+"Iterator",ITB=JL+"Iterable";
@@ -67422,6 +68111,8 @@ if(d!==undefined&&d.get!==undefined)return;
 c._je=c._ja;
 Object.defineProperty(c,n0,flatAcc);
 if(c._jm)Object.defineProperty(c,"_arr",flatAcc);}
+// Drop _je after switching to segments. Keeping a second reference to the
+// old flat view would retain removed keys and values after _jy changes.
 // a collection that grew large: its two arrays are cut into segments of about SEG_NEW items
 function goMulti(c){
 const x=KX[c._jk],a=c._ja,hh=c._jh,n=a.length,R=x.ranks(c),need=Math.ceil(n/SEG_NEW);
@@ -67437,7 +68128,7 @@ const hi=g===S-1?n:x.lower(c,hh,(g+1)<<w);
 const sa=a.slice(lo,hi);
 sa.h=hh.slice(lo,hi);
 js[g]=sa;lo=hi;}
-c._js=js;c._jw=w;c._jn=n;c._jz=S*SEG_AVG;c._jy=a;c._jd=false;c._ja=null;c._jh=null;}
+c._js=js;c._jw=w;c._jn=n;c._jz=S*SEG_AVG;c._jy=a;c._jd=false;c._ja=null;c._jh=null;c._je=null;}
 // segments that grew long are cut in two
 function splitSegs(c){
 const w=c._jw;
@@ -67695,7 +68386,10 @@ else{
 let j=i;
 while(j<n&&(hh[j]&mask)===b)j++;
 const at=mode===1?i:j;
-if(at===n){a.push(item);hh.push(s);}else{a.splice(at,0,item);hh.splice(at,0,s);}
+// Keep the small parallel arrays in step. Splicing separately also
+// allocates two unused arrays on each non-tail insertion.
+for(let p=n;p>at;p--){a[p]=a[p-1];hh[p]=hh[p-1];}
+a[at]=item;hh[at]=s;
 // a bucket that long becomes a tree, or, in a small table, the table grows instead
 if(j-i>=(mode===1?7:8)){
 if(c._jc<64)resize(c);
@@ -67713,25 +68407,31 @@ segOf(c,b);
 const a=WA,hh=WH,n=a.length;
 for(let i=lowerB(hh,mask,b);i<n&&(hh[i]&mask)===b;i++)if(a[i]===item)return i;
 return c._js===null?a.indexOf(item):-1;}
-// the same for an element that equals e
+// the same for a set element or a map key that equals e
 function locateEq(c,e,s){
 if(c._jc===0)return -1;
 const mask=c._jc-1,b=s&mask;
 segOf(c,b);
-const a=WA,hh=WH,n=a.length;
-for(let i=lowerB(hh,mask,b);i<n&&(hh[i]&mask)===b;i++){const y=a[i];if(y===e||U.javaEquals(rt,y,e))return i;}
+const a=WA,hh=WH,g=WG,n=a.length;
+for(let i=lowerB(hh,mask,b);i<n&&(hh[i]&mask)===b;i++){
+if(hh[i]!==s)continue;
+const key=c._jm?a[i]:ek(a[i]);
+if(e===key||keyEquals(e,key)){
+// equals() can look in another collection and change the current segment.
+WA=a;WH=hh;WG=g;return i;}}
 return -1;}
 // takes the item at i of the arrays a and hh out. movable: as remove does it (a small tree becomes a plain bucket,
 // the root moves to the front); not movable: as an iterator's remove does it
 function unplace(c,a,hh,i,movable){
 const trees=c._jb,multi=c._js!==null;
 if(multi){c._jn--;c._jy=null;}
+const item=a[i],b=hh[i]&(c._jc-1);
+for(let p=i+1;p<a.length;p++){a[p-1]=a[p];hh[p-1]=hh[p];}
+a.pop();hh.pop();
 if(trees===undefined){
-if(i===a.length-1){a.pop();hh.pop();}else{a.splice(i,1);hh.splice(i,1);}
 if(multi&&c._jn===0)toSingle(c);
 return;}
-const mask=c._jc-1,b=hh[i]&mask,item=a[i];
-if(i===a.length-1){a.pop();hh.pop();}else{a.splice(i,1);hh.splice(i,1);}
+const mask=c._jc-1;
 const t=trees.get(b);
 if(t!==undefined){
 const lo=lowerB(hh,mask,b);
@@ -67846,7 +68546,7 @@ PG=WG;PI=j;return true;}
 // numbers each, so that taking one out moves a few hundred places; an item that moves to the end gets a new number.
 const LW=Math.max(1,31-Math.clz32(SEG_AVG));
 let AT=0;
-function lGo(c){
+function lGo(c,keepIndex){
 const a=c._ja,n=a.length,w=LW,S=((n-1)>>>w)+1,isMap=!c._jm;
 goAcc(c);
 const js=new Array(S);
@@ -67854,11 +68554,12 @@ for(let g=0;g<S;g++){
 const lo=g<<w,hi=Math.min(n,lo+(1<<w)),sa=a.slice(lo,hi),h=new Array(hi-lo);
 for(let i=lo;i<hi;i++){h[i-lo]=i;if(isMap){const p=a[i];if(p!==null&&typeof p==="object"&&p._key===undefined)p[3]=i;}}
 sa.h=h;js[g]=sa;}
-c._js=js;c._jw=w;c._jn=n;c._jz=2147483647;c._jy=a;c._jd=false;c._ja=null;c._jh=null;
+c._js=js;c._jw=w;c._jn=n;c._jz=2147483647;c._jy=a;c._jd=false;c._ja=null;c._jh=null;c._je=null;
 // the next number; the first segment that may hold an item; how many numbers below the next one are not in use
 c._ji=n;c._j0=0;c._jg=0;
-// the bridge's index of a set remembers where an element lies: by its number from now on
-if(c._jm)U.setResetIdx(c);}
+// A normal growth keeps the same ordinal numbers. Keep the original
+// insertion hashes too. Only a renumber or an adoption needs new hints.
+if(c._jm&&!keepIndex)U.setResetIdx(c);}
 // the numbers are given anew, 0 to n-1 in order
 function lRenum(c){
 const js=c._js,f=new Array(c._jn);
@@ -67877,7 +68578,7 @@ const a=c._ja;
 if(!c._jm&&item!==null&&typeof item==="object"&&item._key===undefined)item[2]=a.length;
 AT=a.length;
 a.push(item);
-if(a.length>SEG_GO)lGo(c);
+if(a.length>SEG_GO)lGo(c,true);
 return;}
 const q=c._ji++,g=q>>>c._jw;
 while(js.length<=g){const e=[];e.h=[];js.push(e);}
@@ -67906,18 +68607,19 @@ function lFindEq(c,e,loc){
 const js=c._js;
 if(js===null){
 const a=c._ja,n=a.length;
-WA=a;WH=null;WG=0;
-if(loc>=0&&loc<n){const y=a[loc];if(y===e||U.javaEquals(rt,y,e))return loc;}
-for(let p=0;p<n;p++){const y=a[p];if(y===e||U.javaEquals(rt,y,e))return p;}
+// An equality callback may inspect another collection. Publish the
+// matched array only after that callback returns, as for segments.
+if(loc>=0&&loc<n){const y=a[loc];if(y===e||U.javaEquals(rt,e,y)){WA=a;WH=null;WG=0;return loc;}}
+for(let p=0;p<n;p++){const y=a[p];if(y===e||U.javaEquals(rt,e,y)){WA=a;WH=null;WG=0;return p;}}
 return -1;}
 if(loc>=0){
 const g=loc>>>c._jw;
 if(g<js.length){
 const sa=js[g],i=lowerQ(sa.h,loc);
-if(i<sa.length&&sa.h[i]===loc){const y=sa[i];if(y===e||U.javaEquals(rt,y,e)){WA=sa;WH=sa.h;WG=g;return i;}}}}
+if(i<sa.length&&sa.h[i]===loc){const y=sa[i];if(y===e||U.javaEquals(rt,e,y)){WA=sa;WH=sa.h;WG=g;return i;}}}}
 for(let g=0;g<js.length;g++){
 const sa=js[g];
-for(let p=0;p<sa.length;p++){const y=sa[p];if(y===e||U.javaEquals(rt,y,e)){WA=sa;WH=sa.h;WG=g;return p;}}}
+for(let p=0;p<sa.length;p++){const y=sa[p];if(y===e||U.javaEquals(rt,e,y)){WA=sa;WH=sa.h;WG=g;return p;}}}
 return -1;}
 function lDel(c,a,hh,i,movable){
 const js=c._js;
@@ -67974,7 +68676,9 @@ return true;},
 at:0,
 // how many items a collection of this module holds
 n(c){return c._js===null?c._ja.length:c._jn;},
-ins(m,pair,k,mode){const x=KX[m._jk],s=x.hash(k);pair[3]=s;x.ins(m,pair,k,s,mode);m._mc++;return live(m);},
+ins(m,pair,k,mode,hash){
+const x=KX[m._jk],s=m._jk===1&&hash!==undefined?hash^(hash>>>16):x.hash(k);
+pair[3]=s;x.ins(m,pair,k,s,mode);m._mc++;return live(m);},
 del(m,entry,fixed){
 const x=KX[m._jk];
 if(x.rm){if(x.rm(m,entry,fixed))m._mc++;return live(m);}
@@ -67990,6 +68694,24 @@ const k=s._jk;
 if(k===undefined){if(kindOfCls(s.__cls)<0){s._jk=-1;return false;}SS(s);return true;}
 if(k<0)return false;
 SS(s);
+return true;},
+// The same hash table orders map entries. Search the matching
+// segment directly instead of building a second object index.
+tableFind(m,k,hash){
+MS(m);
+if(m._jc===0)return null;
+const i=locateEq(m,k,hash===undefined?spreadOf(k):hash^(hash>>>16));
+return i<0?null:WA[i];},
+// The table already stores the full spread hash of each element. Looking
+// there avoids a second index, a second hash on insert and accidentally
+// rehashing a cursor that has moved since its first insertion.
+tableSet(s,e,add){
+SS(s);
+const h=spreadOf(e);
+if(locateEq(s,e,h)>=0)return !add;
+if(!add)return false;
+place(s,e,e,h,0);
+s._mc++;
 return true;},
 sadd(s,e){const x=KX[s._jk];AT=0;x.ins(s,e,e,x.hash(e),0);this.at=AT;s._mc++;return live(s);},
 sdel(s,e,fixed,loc){
@@ -68072,14 +68794,17 @@ MS(m);
 if(live(m)===0)return;
 const first=lFirst(m);
 if(tb(iv(m,"removeEldestEntry","(Ljava/util/Map$Entry;)Z",[nodeOf(m,first)])))removeKey(m,nul(ek(first)),false);}
+// Keep a lookup hash in the call frame. A callback may reenter this
+// map or move its key before insertion. Primitive keys use the fast index.
+function putHash(k){return k!==null&&typeof k==="object"&&k.__cls!==STR?hcode(k):undefined;}
 function mPut(m,k,v,onlyIfAbsent,evict){
-const e=U.mapFindEntry(m,k);
+const hash=putHash(k),e=U.mapFindEntry(m,k,hash);
 if(e!==null){
 const old=ev(e);
 if(!onlyIfAbsent||isNull(old))sev(e,v);
 if(m._jk===0)access(m,e);
 return nul(old);}
-const p=U.mapInsertEntry(m,k,v,0);
+const p=U.mapInsertEntry(m,k,v,0,hash);
 if(m._jk===0){
 if(m._jp===1)lFront(m,p);
 if(evict)afterInsert(m);}
@@ -68206,14 +68931,14 @@ U.mapResetIdx(this);},
 "computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;"(k,f){
 if(isNull(f))throw npe();
 pre(this);
-const e=U.mapFindEntry(this,k);
+const hash=putHash(k),e=U.mapFindEntry(this,k,hash);
 if(e!==null){const ov=ev(e);if(!isNull(ov)){if(this._jk===0)access(this,e);return ov;}}
 const mc=this._mc;
 const v=call1(f,k);
 if(mc!==this._mc)throw cme();
 if(v===null)return null;
 if(e!==null){sev(e,v);if(this._jk===0)access(this,e);return v;}
-U.mapInsertEntry(this,k,v,1);
+U.mapInsertEntry(this,k,v,1,hash);
 this._mc=mc+1;
 if(this._jk===0)afterInsert(this);
 return v;},
@@ -68233,7 +68958,7 @@ return null;},
 "compute(Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;"(k,f){
 if(isNull(f))throw npe();
 pre(this);
-const e=U.mapFindEntry(this,k);
+const hash=putHash(k),e=U.mapFindEntry(this,k,hash);
 const ov=e!==null?nul(ev(e)):null;
 const mc=this._mc;
 const v=call2(f,k,ov);
@@ -68242,14 +68967,14 @@ if(e!==null){
 if(v!==null){sev(e,v);if(this._jk===0)access(this,e);}
 else removeKey(this,k,false);}
 else if(v!==null){
-U.mapInsertEntry(this,k,v,1);
+U.mapInsertEntry(this,k,v,1,hash);
 this._mc=mc+1;
 if(this._jk===0)afterInsert(this);}
 return v;},
 "merge(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;"(k,val,f){
 if(isNull(val)||isNull(f))throw npe();
 pre(this);
-const e=U.mapFindEntry(this,k);
+const hash=putHash(k),e=U.mapFindEntry(this,k,hash);
 if(e!==null){
 const ov=ev(e);
 let v=val;
@@ -68257,7 +68982,7 @@ if(!isNull(ov)){const mc=this._mc;v=call2(f,ov,val);if(mc!==this._mc)throw cme()
 if(v!==null){sev(e,v);if(this._jk===0)access(this,e);}
 else removeKey(this,k,false);
 return v;}
-U.mapInsertEntry(this,k,val,1);
+U.mapInsertEntry(this,k,val,1,hash);
 if(this._jk===0)afterInsert(this);
 return val;},
 "forEach(Ljava/util/function/BiConsumer;)V"(f){
@@ -72685,12 +73410,20 @@ const INSN_SIZE="111111111111111123233222221111111111111111111111111111222221111
 // Classes of the JDK and its neighbours whose objects the engine shares: the constructor that makes one with a given
 // state, and the method that tells the state.
 const _ATM=_JUC+"atomic/Atomic",_MUT="org/apache/commons/lang3/mutable/Mutable";
+const ENGINE_DF="java/text/DecimalFormat",ENGINE_DFS=ENGINE_DF+"Symbols";
+// DecimalFormat clones its symbols. Copy every property exposed by TeaVM in
+// either direction, including changes made after selecting the locale.
+function copyDecimalSymbols(rt,source,set){
+for(const k of ["ZeroDigit","GroupingSeparator","PerMill","Percent","DecimalSeparator","Digit","PatternSeparator","MinusSign","MonetaryDecimalSeparator","NaN","Infinity","ExponentSeparator"]){
+const d=k==="NaN"||k==="Infinity"||k==="ExponentSeparator"?_DSTR:"C";
+set("set"+k,"("+d+")V",rt.invokeVirtual(source,"get"+k,"()"+d,_EA));}}
 const ENGINE_SHARED={[_ATM+"Integer"]:["(I)V","get","()I"],[_ATM+"Long"]:["(J)V","get","()J"],[_ATM+"Boolean"]:["(Z)V","get","()Z"],
 [_ATM+"Reference"]:["(Ljava/lang/Object;)V","get",_DO],[_MUT+"Int"]:["(I)V","intValue","()I"],[_MUT+"Long"]:["(J)V","longValue","()J"],
 [_MUT+"Float"]:["(F)V","floatValue","()F"],[_MUT+"Double"]:["(D)V","doubleValue","()D"],[_MUT+"Boolean"]:["(Z)V","booleanValue","()Z"],
 [_MUT+"Object"]:["(Ljava/lang/Object;)V","getValue",_DO],[_JL+"ref/WeakReference"]:["(Ljava/lang/Object;)V","get",_DO],
 [_JL+"ref/SoftReference"]:["(Ljava/lang/Object;)V","get",_DO],[_JUC+"locks/ReentrantLock"]:["()V"],[_JUC+"locks/ReentrantReadWriteLock"]:["()V"],
-[_JUC+"CountDownLatch"]:["(I)V","getCount","()J"],[_JUC+"Semaphore"]:["(I)V","availablePermits","()I"],["java/text/DecimalFormat"]:["(Ljava/lang/String;)V","toPattern","()Ljava/lang/String;"]};
+[_JUC+"CountDownLatch"]:["(I)V","getCount","()J"],[_JUC+"Semaphore"]:["(I)V","availablePermits","()I"],
+[ENGINE_DF]:["(Ljava/lang/String;)V","toPattern","()Ljava/lang/String;"],[ENGINE_DFS]:["(Ljava/util/Locale;)V","getLocale","()Ljava/util/Locale;"]};
 /** The same for collections: made empty, then filled. */
 const ENGINE_FILLED=["ArrayList","LinkedList","ArrayDeque","HashSet","LinkedHashSet","TreeSet","PriorityQueue","HashMap","LinkedHashMap","IdentityHashMap","WeakHashMap",
 "TreeMap","Properties","concurrent/ConcurrentHashMap","concurrent/ConcurrentLinkedQueue","concurrent/CopyOnWriteArrayList","concurrent/LinkedBlockingQueue"].map(function(n){return _JU+n;});
@@ -72705,14 +73438,14 @@ const LIBRARY_KEPT=new Set([]);
 const ENGINE_PORT="net/minecraft/client/web/";
 const ENGINE_NS="web/engine/",_LPN="com/google/gson/internal/LazilyParsedNumber";
 const _DSTR="Ljava/lang/String;";
-function engineKind(d){
-switch(d.charCodeAt(0)){
+function engineKind(d,i=0){
+switch(d.charCodeAt(i)){
 case 90:case 66:case 67:case 83:case 73:return"I";
 case 74:return"J";
 case 70:return"F";
 case 68:return"D";
 case 86:return"V";
-default:return d===_DSTR?"S":"L";}}
+default:return d.startsWith(_DSTR,i)?"S":"L";}}
 function createEngineMode(rt,int,table,opts){
 const{nativeClasses,definedClasses,rawMapGet,classObjects}=int;
 const log=opts.log||function(){};
@@ -72747,10 +73480,12 @@ if((ms[i+3]&1)===0)continue;
 const d=ms[i+1];
 let s=shapeOfDesc[d];
 if(s<0){
-const p=parseMethodDescriptor(ST[d]);
-let k="";
-for(let j=0;j<p.params.length;j++)k+=engineKind(p.params[j]);
-s=shapeOfDesc[d]=shapeId(k+"_"+engineKind(p.ret));}
+// Installation only needs the Wasm kinds. Leave parameter lists out of
+// the descriptor cache until a caller actually asks for the method.
+const desc=ST[d];
+let k="",j=1;
+for(;j<desc.length&&desc.charCodeAt(j)!==41;j=descriptorEnd(desc,j))k+=engineKind(desc,j);
+s=shapeOfDesc[d]=shapeId(k+"_"+engineKind(desc,j+1));}
 mShape[id]=s;
 mSlot[id]=shapeUsed[s]++;}
 for(let i=0,id=fBase[c];i<fs.length;i+=4,id++){
@@ -72786,7 +73521,13 @@ records.set(id,m);}
 return m;}
 const isTable=function(name){return classNo.has(name);};
 /** Whether the game or a library of it brings this class. */
-const hasFile=function(name){const ci=classNo.get(name);return ci!==undefined&&!isJdk(ci)||classBytes(name)!==null;};
+function hasFile(name){
+const ci=classNo.get(name);
+if(ci!==undefined&&!isJdk(ci))return true;
+if(opts.classBytes||opts.officialBytes)return classBytes(name)!==null;
+const pack=getMcClassPack();
+return!!pack&&(pack.dir.entries.has(name+".class")||
+portOf(name)!==null&&pack.dir.entries.has("port/"+name+".class"));}
 /** The class of a name nobody brings: Mixin makes some up while it changes others. */
 function generated(name){
 if(!opts.generate||asking.has(name))return null;
@@ -72800,7 +73541,7 @@ const isJdk=function(ci){return CL[ci][3]===1;};
 /** Whether this is a class of a library the pack brings as it is (Guava, Apache Commons). Its own class file then
     runs here, as on a JVM: a stand-in would only be like it. LIBRARY_KEPT names what stays a stand-in. */
 function ownFile(name){
-if(!(name.startsWith("com/google/common/")||name.startsWith("com/google/thirdparty/")||name.startsWith("org/apache/commons/")))return false;
+if(!(name.startsWith("com/google/common/")||name.startsWith("com/google/thirdparty/")||name.startsWith("org/apache/commons/")||name.startsWith("joptsimple/")))return false;
 if(LIBRARY_KEPT.has(name)||opts.keepStandIns===true)return false;
 if(opts.classBytes)return classBytes(name)!==null;
 const pack=getMcClassPack();
@@ -72912,8 +73653,10 @@ outBy["com/mojang/authlib/GameProfile"]=function(v){return keep(v,E.x_profile(re
 const textOut=function(kind){return function(v){return keep(v,E.x_parse(kind,str(call(v,"toString","()Ljava/lang/String;"))));};};
 outBy[_JI+"File"]=textOut(-35);
 outBy["java/net/URI"]=textOut(-36);
-outBy["java/time/Duration"]=textOut(-38);
-outBy["java/time/Instant"]=textOut(-39);
+const timeOut=function(kind,seconds){return function(v){
+return keep(v,E.x_time(kind,big(call(v,seconds,"()J")),call(v,"getNano","()I")));};};
+outBy["java/time/Duration"]=timeOut(-38,"getSeconds");
+outBy["java/time/Instant"]=timeOut(-39,"getEpochSecond");
 outBy[_JU+"Locale"]=textOut(-40);
 outBy[_LPN]=textOut(-43);
 outBy["java/math/BigInteger"]=textOut(-44);
@@ -72938,6 +73681,9 @@ const held=call(v,how[1],how[2]);
 args.push(how[0]==="(I)V"?Number(held):held);}
 const o={__cls:cn,__e:E["a_"+(n>>8)](n&255,null,null)};
 stub(id)(rt,[o,...args]);
+if(cn===ENGINE_DFS)copyDecimalSymbols(rt,v,(k,d,x)=>stub(keysOf(ci).get(k+d))(rt,[o,x]));
+else if(cn===ENGINE_DF&&classNo.has(ENGINE_DFS))
+stub(keysOf(ci).get("setDecimalFormatSymbols(Ljava/text/DecimalFormatSymbols;)V"))(rt,[o,call(v,"getDecimalFormatSymbols","()Ljava/text/DecimalFormatSymbols;")]);
 const kind=COLLECTION_KIND[E.x_class(o.__e)]||"Object",fill=ENGINE_BUILDERS[cn];
 if(fill!==undefined){
 const all=call(v,fill[0],fill[1]),add=stub(keysOf(ci).get(fill[2])),pairs=fill[2].startsWith("put(");
@@ -72954,7 +73700,7 @@ const x=rt.invokeInterface(it,_JU+"Iterator","next",_DO,_EA);
 rt.invokeInterface(f,_MAP,"put",_DOOO,[rt.invokeInterface(x,_JU+"Map$Entry","getKey",_DO,_EA),rt.invokeInterface(x,_JU+"Map$Entry","getValue",_DO,_EA)]);}
 }else for(let it=call(v,"iterator","()Ljava/util/Iterator;");rt.invokeInterface(it,_JU+"Iterator","hasNext","()Z",_EA);)
 rt.invokeInterface(f,_COL,"add",_DOZ,[rt.invokeInterface(it,_JU+"Iterator","next",_DO,_EA)]);}
-for(const k of _OK(v))if(k!=="__cls")v[k]=undefined;
+for(const k of _OK(v))if(k!=="__cls"&&(cn!==ENGINE_DFS||k!=="_nfs"))v[k]=undefined;
 v.__cls=itsClass(o.__e,kind).name;
 return keep(v,o.__e);}
 /** Classes that cross by what they are rather than by their exact name: subclasses and the JDK's hidden ones. */
@@ -73370,8 +74116,8 @@ case-34:return keep2(rt.invokeStatic(_JNF+"Path","of","(Ljava/lang/String;[Ljava
 case-35:return ofText(_JI+"File",e);
 case-36:return keep2(rt.invokeStatic("java/net/URI","create","(Ljava/lang/String;)Ljava/net/URI;",[E.x_text(e)]),e);
 case-37:return keep2(rt.invokeStatic(_JU+"regex/Pattern","compile","(Ljava/lang/String;I)Ljava/util/regex/Pattern;",[E.x_text(e),E.x_patternFlags(e)]),e);
-case-38:return keep2(rt.invokeStatic("java/time/Duration","parse","(Ljava/lang/CharSequence;)Ljava/time/Duration;",[E.x_text(e)]),e);
-case-39:return keep2(rt.invokeStatic("java/time/Instant","parse","(Ljava/lang/CharSequence;)Ljava/time/Instant;",[E.x_text(e)]),e);
+case-38:return keep2(rt.invokeStatic("java/time/Duration","ofSeconds","(JJ)Ljava/time/Duration;",[E.x_timeSeconds(e),BigInt(E.x_timeNanos(e))]),e);
+case-39:return keep2(rt.invokeStatic("java/time/Instant","ofEpochSecond","(JJ)Ljava/time/Instant;",[E.x_timeSeconds(e),BigInt(E.x_timeNanos(e))]),e);
 case-40:return keep2(rt.invokeStatic(_JU+"Locale","forLanguageTag","(Ljava/lang/String;)Ljava/util/Locale;",[String(E.x_text(e)).replace(/_/g,"-")]),e);
 case-41:return keep2(rt.invokeStatic("com/google/common/hash/HashCode","fromString","(Ljava/lang/String;)Lcom/google/common/hash/HashCode;",[E.x_text(e)]),e);
 case-43:return ofText(_LPN,e);
@@ -73571,6 +74317,15 @@ function farArgs(params){
 let far=null;
 for(let i=0;i<params.length;i++)if(!crosses(params[i]))(far||(far=[])).push(i);
 return far;}
+// A split Mixin calls web$own$ directly. For an argument the engine
+// cannot represent, run the complete transformed method instead. Decide
+// before the first injection, so callbacks and return paths run once.
+function compileSplit(c,md){
+const split={...md,_unsplit:null};
+const s=compileJvmMethod(rt,c,split);
+if(!s||!s.__isCompiled)return s;
+const far=farArgs(parseMethodDescriptor(md.descriptor).params);
+return far===null?s:eitherWay(c,{...split,code:md._unsplit},s,far);}
 /** A method with such an argument: with a value of JavaScript's it runs here, from its bytecode. */
 function eitherWay(c,md,s,far){
 const off=(md.accessFlags&ACC_STATIC)!==0?0:1;
@@ -73584,6 +74339,7 @@ return local(r,a);}}
 return s(r,a);};
 const fn=function(r,a){return run(r,a||_EA);};
 fn.__isCompiled=true;
+if(s.__jvmRetCode!==undefined)fn.__jvmRetCode=s.__jvmRetCode;
 if(parseMethodDescriptor(md.descriptor).params.length+off<=18)fn.__direct=function(r,...a){return run(r,a);};
 else fn.__arrayDirect=fn;
 return fn;}
@@ -73717,6 +74473,20 @@ if(n<=18)fn.__direct=direct;
 else fn.__arrayDirect=fn;
 fn.__engine=true;
 return fn;}
+// A translated component can have no concrete array class in the engine.
+// Preserve Java's component type, partial stores, reuse and null terminator.
+function collectionArray(r,to,values){
+if(to==null)throw r.makeException(_NPE,null);
+const n=values.length,d=to.length<n?r._newObjectArray(typeOfArray(to),n):to;
+for(let i=0;i<n;i++)_CH.aastore(r,d,i,values[i]);
+if(d.length>n)_CH.aastore(r,d,n,null);
+return d;}
+function collectionStub(fn){
+return compiledFn(function(r,self,to){
+if(to==null||typeOfArray(to)===_OBJ||!r.isInstanceOf(self,_COL))return fn(r,self,to);
+// Ask the same implementation for its elements using a type the engine
+// can represent. Check each store against the caller's actual array here.
+return collectionArray(r,to,fn(r,self,r._newObjectArray(_OBJ,0)));});}
 const stubOf=new Map();
 function stub(id){
 let s=stubOf.get(id);
@@ -73725,6 +74495,9 @@ const m=methodOf(id);
 if((m.bits&1)===0)return null;
 const post=m.name==="<init>"&&classDef(m.ci)._engThrow?fillError:null;
 s=makeStub(entry(mShape[id],mSlot[id]),mSlot[id]&255,m.params,m.ret,(m.access&ACC_STATIC)!==0,m.access,post);
+if(m.name==="toArray"&&m.desc==="([Ljava/lang/Object;)[Ljava/lang/Object;"&&(m.access&ACC_STATIC)===0){
+s=collectionStub(s.__direct);
+s.__engine=true;}
 s.__engineId=id;
 stubOf.set(id,s);}
 return s;}
@@ -73807,12 +74580,24 @@ const name=ST[CL[ci][0]],p=counterpart(ci,k),made=keysOf(ci).get("web$made()V");
 const bits=p===null?0:methodOf(p.id).bits,back=backOf.get(ci);
 return{returns:bits>>4,other:back!==undefined&&back.has(k),maker:back!==undefined&&back.get(k)||null,partial:name==="net/minecraft/client/Minecraft"&&k.startsWith("<init>")||opts.notHere!==undefined&&opts.notHere(name,k),
 made:made!==undefined&&(methodOf(made).bits&2)!==0,blocked:(bits&11)===2,never:(bits&8)!==0||p===null&&originalOnly(name,k),
-sites:sitesOf(ci,name,k)};}
+sites:sitesOf(ci,name,k),captures:capturesOf(ci,name,k)};}
+function capturesOf(ci,name,k){
+const entries=table.captures&&table.captures[name+"."+k];
+if(!entries)return undefined;
+const target=keysOf(ci).get(k);
+if(target===undefined||(methodOf(target).bits&11)!==3)return undefined;
+for(const row of entries){
+const id=keysOf(ci).get(row[2]);
+if(id===undefined||(methodOf(id).bits&11)!==3)return undefined;}
+return entries;}
 /** The places inside a body that only the engine can run: the method it calls there and what each place is. */
 function sitesOf(ci,name,k){
 const list=table.sites===undefined?undefined:table.sites[name+"."+k];
 if(list===undefined||keysOf(ci).get(list[0])===undefined)return undefined;
-return{hook:list[0],keys:list.slice(1),wrong:function(mine,theirs){
+return{hook:list[0],keys:list.slice(1),factory:function(ordinal,desc){
+const name=list[0].slice(0,list[0].indexOf("("))+"$new"+ordinal;
+const id=keysOf(ci).get(name+desc);
+return id!==undefined&&(methodOf(id).bits&2)!==0?name:null;},wrong:function(mine,theirs){
 let at=0;
 while(at<mine.length&&at<theirs.length&&mine[at]===theirs[at])at++;
 mixins.sitesWrong.push(name+"."+k);
@@ -73868,7 +74653,10 @@ if(up&&up.startsWith(ENGINE_PORT)&&!classNo.has(up)){
 // A class of the port nobody here knows: the engine answers what its objects are.
 c.superName=_OBJ;
 c._engSample=null;
-}else if(up&&up!==_OBJ&&!classNo.has(up)){
+}else if(up&&up!==_OBJ&&(!classNo.has(up)||isJdk(classNo.get(up)))){
+// A JDK table row exposes callable methods, but the runtime still owns
+// that class. Insert the base for engine collections in both cases so
+// inherited mutations reach the same storage as the engine's reads.
 if(rt._isAssignableFrom(up,_JL+"Throwable"))c._engThrow=true;
 else{const b=jdkBase(up);if(b!==null)c.superName=b;}
 }else if(up&&classNo.has(up)){
@@ -73948,17 +74736,29 @@ mixins.held.push(key);
 log("kept here: "+key+", with "+n+" methods that read it");}
 /** Whether a value is JavaScript's own: not an object the engine made. */
 const isOurs=function(v){return v!=null&&typeof v==="object"&&(v.__e===undefined||v.__ev!==undefined);};
-/** Has the engine run the initializer of a class, by reading one of its static fields. */
+/** Force active use without invoking the initializer body a second time.
+    A class with no initializer of its own may still have a parent with one. */
 function makeReady(c){
-if(c._engReady===true)return;
+if(c._engReady===true||E===null||isJdk(c._eng))return;
 c._engReady=true;
+try{
+if(!c.isInterface&&c.superName&&classNo.has(c.superName)){
+rt._ensureInitialized(rt._resolveClassNoInit(c.superName));}
+if(typeof E.x_initializeClass==="function"){
+E.x_initializeClass(classRefOrNull(c.name));
+return;}
+// Older engines only expose active use through static fields.
 const ci=c._eng,F=CL[ci][6];
 for(let i=0;i<F.length;i+=4){
 if((F[i+2]&ACC_STATIC)===0)continue;
 const g=getterOf(fBase[ci]+(i>>2),engineKind(ST[F[i+1]]));
 if(g===null)continue;
-try{g.f(g.lo,null);}catch(x){throw fromThrow(x);}
-return;}}
+g.f(g.lo,null);
+return;}
+}catch(x){
+c.initState=3;
+c.initError=fromThrow(x);
+throw c.initError;}}
 /** Before a watched method runs: the classes it reads such fields of get ready, which is when a field is kept here
     and its readers change hands. Whoever did not change hands runs in the engine as before. */
 function ready(id){
@@ -74099,7 +74899,10 @@ const f=c.instanceFieldDefs[i],id=c._engFields.get(f.name+"\0"+f.descriptor);
 const slot=dup.has(f.name)?f.name+"\0"+c.name+"\0"+f.descriptor:taken.has(f.name)?f.name+"\0"+c.name:f.name;
 dup.add(f.name);
 if(id===undefined||fGet[id]<0){
-const lost=c._engLost!==undefined&&!isReservedFieldKey(slot)?c._engLost.get(f.name+"\0"+f.descriptor):undefined;
+// A public, bridge-owned getter may also supply a missing field. No raw
+// engine field is exported, even to code reading a Mixin shadow directly.
+const lost=isReservedFieldKey(slot)?undefined:here.get(c.name+"."+f.name+":"+f.descriptor)||
+(c._engLost===undefined?undefined:c._engLost.get(f.name+"\0"+f.descriptor));
 if(lost===undefined)(c._engAdded||(c._engAdded=[])).push([slot,defaultValueForDesc(f.descriptor)]);
 else Object.defineProperty(p,slot,{configurable:true,enumerable:false,
 get(){const v=lost(this);Object.defineProperty(this,slot,{value:v,writable:true,configurable:true,enumerable:true});return v;},
@@ -74345,7 +75148,16 @@ if(p!==undefined)return p;
 const base=baseOf(c);
 p={ref:E.x_peerClass(16),calls:new Map(),cls:c};
 peers.set(c.name,p);
-const own=ownKeys(c,base);
+const all=interfacesOf(c,new Map()),own=ownKeys(c,base,all);
+function ownOf(m){
+const o=own.get(m.key);
+if(!o||o.hit!==null)return o;
+// Use normal JVM selection, including class precedence, re-abstraction
+// and conflicting defaults. Keep the engine's own implementations native.
+const h=rt._lookupMethodHierarchy(c,m.name,m.desc,true);
+if(h&&!h.isAbstract&&h.owner&&h.owner.isInterface&&h.owner._eng===undefined&&!h.owner.isNative){
+o.owner=h.owner;o.hit=h;return o;}
+own.delete(m.key);}
 if(base!==undefined){
 // Of the methods with one name and descriptor only the one the engine would run for this object counts.
 const got=new Set();
@@ -74361,25 +75173,29 @@ if((access&ACC_STATIC)!==0)continue;
 const md=u.methodDefs[k];
 const flags=md?md.accessFlags:access;
 if((flags&ACC_PRIVATE)!==0)continue;
-if((flags&(ACC_PUBLIC|ACC_PROTECTED))===0&&pack(u.name)!==pack(own.get(k).owner.name))continue;
+const m=methodOf(id),o=ownOf(m);
+if(!o||((flags&(ACC_PUBLIC|ACC_PROTECTED))===0&&pack(u.name)!==pack(o.owner.name)))continue;
 got.add(k);
 E.x_peerAdd(p.ref,id);
-p.calls.set(id,runner(own.get(k).hit,methodOf(id)));}}
+p.calls.set(id,runner(o.hit,m));}}
 u=u.superName?rt._resolveClassNoInit(u.superName):null;}}
-addInterfaces(p,interfacesOf(c,new Map()),function(m){return own.get(m.key);});
+addInterfaces(p,all,ownOf);
 return p;}
-/** The instance methods a mod class and the mod classes above it declare: the nearest of each. */
-function ownKeys(c,base){
+/** Methods declared by translated classes take priority. A translated
+    subinterface may also override an engine default, including one with
+    a synthetic class forwarder. Resolve such candidates only on demand. */
+function ownKeys(c,base,all){
 const own=new Map();
-for(let u=c,d=0;u&&u!==base&&u.name!==_OBJ&&d<64;d++){
-if(u.methodDefs){
+function collect(u,defaults){
+if(!u.methodDefs)return;
 for(const k in u.methodDefs){
 const md=u.methodDefs[k];
 if(own.has(k)||(md.accessFlags&(ACC_STATIC|ACC_ABSTRACT|ACC_PRIVATE))!==0||md.name.charCodeAt(0)===60)continue;
-const owner=u;
-own.set(k,{owner,hit:null});
-own.get(k).hit=function(){return rt._getCompiledOrNativeMethod(owner,md.name,md.descriptor,null,null,false);};}}
+own.set(k,{owner:u,hit:defaults?null:function(){return rt._getCompiledOrNativeMethod(u,md.name,md.descriptor,null,null,false);}});}}
+for(let u=c,d=0;u&&u!==base&&u.name!==_OBJ&&d<64;d++){
+collect(u,false);
 u=u.superName?rt._resolveClassNoInit(u.superName):null;}
+for(const i of all.values())if(i._eng===undefined&&!i.isNative)collect(i,true);
 return own;}
 /** A default that only goes through iterator() (spliterator(), stream(), parallelStream()) and returns an interface
     the engine has no row for: a JavaScript version would hand the engine an object it cannot call, so the engine
@@ -74742,15 +75558,12 @@ const a=items(o),t=r._newObjectArray(_OBJ,a.length);
 for(let i=0;i<a.length;i++)t[i]=a[i];
 return t;});
 m["toArray([Ljava/lang/Object;)[Ljava/lang/Object;"]=compiledFn(function(r,o,to){
-const a=items(o);
-let t=to;
-if(to.length<a.length)t=r._newObjectArray(typeOfArray(to),a.length);
-else if(to.length>a.length)t[a.length]=null;
-for(let i=0;i<a.length;i++)t[i]=a[i];
-return t;});
+if(to==null)throw r.makeException(_NPE,null);
+return collectionArray(r,to,items(o));});
 m["toArray(Ljava/util/function/IntFunction;)[Ljava/lang/Object;"]=compiledFn(function(r,o,f){
-const a=items(o),t=r.invokeInterface(f,_JUF+"IntFunction","apply","(I)Ljava/lang/Object;",[0]);
-return m["toArray([Ljava/lang/Object;)[Ljava/lang/Object;"].__direct(r,o,t.length>=a.length?t:r._newObjectArray(typeOfArray(t),a.length));});
+const to=r.invokeInterface(f,_JUF+"IntFunction","apply","(I)Ljava/lang/Object;",[0]);
+if(to==null)throw r.makeException(_NPE,null);
+return collectionArray(r,to,items(o));});
 const copy=function(r,o){
 const a=items(o),l=r.newInstance(_AL,_EA);
 for(let i=0;i<a.length;i++)r.invokeVirtual(l,"add",_DOZ,[a[i]]);
@@ -74841,7 +75654,7 @@ for(const[k,id]of keysOf(ci)){
 const m=methodOf(id);
 if((m.bits&1)===0||(m.access&(ACC_STATIC|ACC_ABSTRACT))!==ACC_ABSTRACT)continue;
 const here=_HOP.call(c.methods,k)?c.methods[k]:_HOP.call(c.methods,m.name)?c.methods[m.name]:null;
-const had=here!==null&&here.name!=="abstractMethodTrap"?{fn:here,owner:c,accessFlags:ACC_PUBLIC}:null;
+const had=here!==null&&!here.__abstractMethodTrap?{fn:here,owner:c,accessFlags:ACC_PUBLIC}:null;
 Object.defineProperty(c.methods,k,{configurable:true,enumerable:true,get(){
 let s=stub(id);
 if(had!==null){
@@ -74867,33 +75680,59 @@ replaceMethod(ci,id,fn);}
 // no compatible engine entry. Reconnect direct callers *after* all targets
 // have been transformed. Never replace a caller already changed by a mixin.
 function restoreCallers(){
-const sources=new Map();
-for(const key of Object.keys(mixins.bytecodeOnly)){
-const dot=key.indexOf("."),mine=portOf(key.slice(0,dot)),method=key.slice(dot+1);
-for(const line of mine[5]||_EA){
-const [target,name,k]=line.split(" ");
-if(target!==method||rt.isAuthProtectedClass(name))continue;
+const sources=new Map(),initialized=new Set();
+function restoredBody(name,k){
+if(rt.isAuthProtectedClass(name))return false;
 const ci=classNo.get(name);
-if(ci===undefined||isJdk(ci))continue;
+if(ci===undefined||isJdk(ci))return false;
 const id=keysOf(ci).get(k);
-if(id===undefined||(methodOf(id).bits&3)!==3)continue;
+if(id===undefined||(methodOf(id).bits&3)!==3)return false;
 const c=classDef(ci),set=changed.get(c);
-if(!c||!c.methodDefs[k]||set&&set.has(k))continue;
+if(!c||!c.methodDefs[k]||set&&set.has(k))return false;
 let source=sources.get(name);
 if(!source){
 const raw=officialBytes(name);
-if(!raw)continue;
+if(!raw)return false;
 const parsed=parseClass(raw);
 // Constant-pool indexes are relative to the original class, even though
 // field and method resolution must continue to use the live class.
 source=_OA(Object.create(c),{parsed,cp:parsed.cp,bootstrapMethods:parsed.bootstrapMethods});
 sources.set(name,source);}
 const md=source.parsed.methods.find(m=>m.name+m.descriptor===k);
-if(!md||!md.code||md.accessFlags&0x0020)continue;
-c.methodDefs[k]=_OA({},md,{_source:source});
+if(!md||!md.code||md.accessFlags&0x0020)return false;
+return _OA({},md,{_source:source});}
+function restore(name,k,body){
+const c=classDef(classNo.get(name));
+c.methodDefs[k]=body;
 forget(c,k);
 redirect(name,[k]);
-mixins.restoredCallers.push(name+"."+k);}}
+mixins.restoredCallers.push(name+"."+k);}
+for(const key of Object.keys(mixins.bytecodeOnly)){
+const dot=key.indexOf("."),owner=key.slice(0,dot),mine=portOf(owner),method=key.slice(dot+1);
+// A removed initializer may be the sole caller of a transformed helper.
+// Restore it lazily with all of its declared readers. Never replay an
+// existing engine initializer or use an independent copy of its fields.
+if(mine[6]&&mine[6].includes(method)&&!initialized.has(owner)){
+const ci=classNo.get(owner),init="<clinit>()V";
+const c=ci===undefined||isJdk(ci)||rt.isAuthProtectedClass(owner)?null:classDef(ci);
+if(!c||!c._engInit||!c._engInit.code||!originalOnly(owner,init)||keysOf(ci).has("web$init()V")||
+!mine[7]||!mine[7].length||c.initState!==2||c._engReady)throw Error("Cannot restore initializer for "+owner);
+const readers=mine[7].map(function(k){
+const body=restoredBody(owner,k);
+if(!body||!(body.accessFlags&ACC_STATIC))throw Error("Cannot restore initializer reader "+owner+"."+k);
+return body;});
+for(let i=0;i<readers.length;i++)restore(owner,mine[7][i],readers[i]);
+c.methodDefs[init]=c._engInit;
+c._engInit=null;
+c._restoredInit=true;
+c.initState=0;
+initialized.add(owner);
+mixins.restoredCallers.push(owner+"."+init);}
+for(const line of mine[5]||_EA){
+const [target,name,k]=line.split(" ");
+if(target===method){
+const body=restoredBody(name,k);
+if(body)restore(name,k,body);}}}
 if(mixins.restoredCallers.length)rt._invalidateCaches(false);}
 /** Hands the methods of a class whose bytecode changed over to JavaScript. */
 function redirect(name,keys){
@@ -74905,7 +75744,8 @@ if(set===undefined)changed.set(c,set=new Set());
 for(const k of keys){
 set.add(k);
 const at=counterpart(ci,k);
-if(at===null&&originalOnly(name,k)&&c.methodDefs[k]&&c.methodDefs[k].code){
+if(at===null&&originalOnly(name,k)&&(c.methodDefs[k]&&c.methodDefs[k].code||
+k==="<clinit>()V"&&c._engInit&&c._engInit.code&&portOf(name)[6]&&portOf(name)[6].includes(k))){
 // Restored callers reach this descriptor directly in translated bytecode.
 // A zero count means that this run has not demonstrated the fallback.
 mixins.bytecodeOnly[name+"."+k]=0;
@@ -74919,6 +75759,8 @@ const id=at.id,isStatic=(methodOf(id).access&ACC_STATIC)!==0;
 let f=null;
 if(counts!==null)counts.set(name+"."+k,0);
 const direct=function(r,self,...a){
+// A native active use bypasses the translated invokestatic instruction.
+if(isStatic&&c._restoredInit&&c.initState!==2)r._ensureInitialized(c);
 if(counts!==null)counts.set(name+"."+k,counts.get(name+"."+k)+1);
 if(f===null){
 const md=k==="<clinit>()V"?c._engInit:c.methodDefs[k];
@@ -74976,7 +75818,12 @@ const s=stub(m.id);
 return s.__direct!==undefined?s.__direct:function(r,...a){return s(r,a);};}
 const here=new Map();
 /** Gives a method an answer of JavaScript: (rt, self, ...arguments). */
-function answer(cls,key,f){here.set(cls+"."+key,compiledFn(f));}
+function answer(cls,key,f,field){
+here.set(cls+"."+key,compiledFn(f));
+if(field!==undefined){
+const pos=key.indexOf("()");
+if(pos<1||key.endsWith(")V"))throw Error("Expected a getter for "+field);
+here.set(cls+"."+field+":"+key.slice(pos+2),function(self){return f(rt,self);});}}
 /** The answer for a method of a class that is not the engine's. */
 const given=function(c,md){const f=here.size===0?undefined:here.get(c.name+"."+md.name+md.descriptor);return f===undefined?null:f;};
 const blocked=function(what){return compiledFn(function(){throw rt.makeException(_JL+"SecurityException",what+" is not for mods");});};
@@ -74990,6 +75837,28 @@ const full=off===0?[]:[a[0]],given=at.given;
 for(let i=0;i<m.params.length;i++)full.push(given!==null?given[i]:defaultValueForDesc(m.params[i]));
 for(let i=0;i<at.pos.length;i++)full[at.pos[i]+off]=a[i+off];
 return s(r,full);});}
+// A javac enum's array-copy accessor does no work beyond cloning the
+// current backing array. Read it through the live engine getter each
+// time and return a new Java array, avoiding a throwaway Wasm clone.
+function copiedConstants(c,md,fallback){
+if((CL[c._eng][2]&ACC_ENUM)===0||md.accessFlags!==(ACC_PUBLIC|ACC_STATIC)||!c._engFields)return null;
+const type="[L"+c.name+";",b=md.code.bytes,cp=c.cp;
+if(!cp||md.descriptor!=="()"+type||b.length!==10||b[0]!==178||b[3]!==182||b[6]!==192||b[9]!==176||md.code.exceptionTable.length)return null;
+const field=cp[b[1]<<8|b[2]],copy=cp[b[4]<<8|b[5]],cast=cp[b[7]<<8|b[8]];
+if(!field||field.tag!==9||field.owner!==c.name||field.descriptor!==type||
+!copy||copy.tag!==10||copy.owner!==type||copy.name!=="clone"||copy.descriptor!=="()Ljava/lang/Object;"||
+!cast||cast.tag!==7||cast.name!==type)return null;
+const i=c._engFields.get(field.name+"\0"+type);
+if(i===undefined||(CL[c._eng][6][(i-fBase[c._eng])*4+2]&(ACC_STATIC|ACC_FINAL))!==(ACC_STATIC|ACC_FINAL))return null;
+const g=getterOf(i,"L");
+if(!g)return null;
+return compiledFn(function(r){
+let a;
+try{a=g.f(g.lo,null);}catch(x){throw fromThrow(x);}
+if(a===null)return fallback(r,_EA);
+const out=a.slice();
+out.__cls=a.__cls;out.__elemType=a.__elemType;
+return out;});}
 /** The engine's version of a method, or null if JavaScript runs it from its bytecode. */
 function compile(c,md){
 if(md._own!==undefined)return ownBody(counterpart(c._eng,md._own))||blocked(c.name+"."+md._own);
@@ -75024,6 +75893,7 @@ if(md.name.startsWith("lambda$")&&isBack(c._eng,k))return null;
 const s=stub(id),far=s!==null&&md.code?farArgs(methodOf(id).params):null;
 let fn=far===null?s:eitherWay(c,md,s,far);
 if(fn!==null&&md.code){
+if(md.name==="values"&&!watched.has(id)&&!replaced.has(id))fn=copiedConstants(c,md,fn)||fn;
 if(c._engBelow===true&&(md.accessFlags&ACC_STATIC)===0)fn=hereOr(c,md,fn);
 if(watched.has(id))fn=readyFirst(c,md,k,id,fn);}
 return fn;}
@@ -75045,8 +75915,9 @@ if(opts.onLack)opts.onLack(n+from);
 else if(typeof console!=="undefined"&&console.warn)console.warn("[mods] The engine has no "+n+" for mods"+from);}
 return{
 lacking,lacks,
+initialize:makeReady,
 options:opts,classBytes,officialBytes,portOf,mixins,hasFile,generated,
-isTable,owns,resolve,compile,given,allocFor,sampleIs,arraySet,arrayPut,redirect,restoreCallers,replace,relayout,answer,drain,imports,
+isTable,owns,resolve,compile,compileSplit,given,allocFor,sampleIs,arraySet,arrayPut,redirect,restoreCallers,replace,relayout,answer,drain,imports,
 /** The engine's own body of a method, to call as (rt, [self,] ...arguments), or null if it has none for calls from here. */
 own(name,key){
 const ci=classNo.get(name),id=ci===undefined?undefined:keysOf(ci).get(key),s=id===undefined?null:stub(id);
@@ -75099,7 +75970,7 @@ const url=typeof g.__minecraftMixinPackUrl==="string"&&g.__minecraftMixinPackUrl
 :typeof g.__minecraftBase==="string"&&/^https?:/i.test(g.__minecraftBase)?new URL("mixin-classes.zip",g.__minecraftBase).href:null;
 if(url===null)return null;
 for(let t=0;t<3&&bytes===null;t++){try{bytes=readMcClassPackUrl(url);}catch(x){if(t===2)throw x;}}}
-return MIXIN_PACK={dir:scanZipDirectory(bytes)};}
+return MIXIN_PACK={dir:classDirectory(bytes)};}
 // ---- Reading bytecode.
 function insnSize(b,p){
 const op=b[p];
@@ -75167,6 +76038,127 @@ const op=b[at[i]];
 if(op===0xBB)open++;
 else if(op===0xB7&&cp[u2At(b,at[i]+1)].name==="<init>"&&--open<0)return i;}
 return-1;}
+/** A wrapped NEW becomes a null placeholder. Its DUP and the argument expression stay in the body, and
+    the replacement of invokespecial consumes both placeholders and the arguments. Pair nested allocations
+    before splitting so neither half is mistaken for a void injection. */
+function wrappedCreations(x,ox,cp,sup,b,at,runs){
+const edits=new Map(),pairs=new Map(),open=[];
+let i=0,j=0,ordinal=0;
+for(let n=0;n<runs.length;n++){
+const [op,size]=runs[n];
+if(op==="+"&&runs[n+1]&&runs[n+1][0]==="-"&&runs[n+1][1]===1)edits.set(i,[j,j+size]);
+if(op!=="+")i+=size;
+if(op!=="-")j+=size;}
+for(let k=sup+1;k<ox.length-1;k++){
+const p=ox[k];
+if(x[p]===0xBB){open.push([k,ordinal++]);continue;}
+if(x[p]!==0xB7)continue;
+const call=cp[u2At(x,p+1)];
+if(call.name!=="<init>"||!open.length)continue;
+const [start,n]=open.pop(),a=edits.get(start),end=edits.get(k);
+if(!a||!end||a[1]!==a[0]+1||b[at[a[0]]]!==0x01||x[ox[start+1]]!==0x59||b[at[a[1]]]!==0x59
+||cp[u2At(x,ox[start]+1)].name!==call.owner)continue;
+const pair={start,ordinal:n,call,end};
+pairs.set(start,pair);
+pairs.set(k,pair);}
+return pairs;}
+/** Execute the inserted bytecode unchanged. Only its input stack and return to the engine are new. */
+function creationMethod(name,desc,args,call,b,at,block,md){
+const out=[0x01,0x59],table=[];
+let slot=args;
+for(const p of parseMethodDescriptor(call.descriptor).params){
+out.push(p==="J"?0x16:p==="F"?0x17:p==="D"?0x18:p.length>1?0x19:0x15,slot);
+slot+=p==="J"||p==="D"?2:1;}
+const from=at[block[0]],to=at[block[1]],off=out.length-from;
+for(let p=from;p<to;p++)out.push(b[p]);
+for(const h of md.code.exceptionTable)if(h.startPc>=from&&h.endPc<=to&&h.startPc<h.endPc)
+table.push({startPc:h.startPc+off,endPc:h.endPc+off,handlerPc:h.handlerPc+off,catchType:h.catchType});
+out.push(0xB0);
+return{name,descriptor:desc,accessFlags:0x1002,annotations:[],code:{bytes:new Uint8Array(out),exceptionTable:table,
+maxStack:Math.max(md.code.maxStack,slot+2),maxLocals:Math.max(md.code.maxLocals,slot)}};}
+/**
+ * Lift a straight-line callback to a typed hook at the same call in the
+ * engine. The hook supplies live locals after the enclosing parameters.
+ * Any computation or write beyond loads and void calls keeps the whole
+ * method in the translator. In particular no stack value, writable local
+ * or cancellation result can cross this boundary.
+ */
+function capturedMethod(cls,old,md,x,ox,b,at,block,entry,runs,oldCp){
+const[index,key,hook,slots]=entry,cut=hook.indexOf("(");
+if(!Number.isInteger(index)||index<0||index>=ox.length-1||(key[0]!=="A"&&key[0]!=="B")||
+key.slice(1)!==siteKeyAt(oldCp,x,ox[index])||old.descriptor!==md.descriptor||cut<=0||
+(md.accessFlags&ACC_STATIC)!==0)return null;
+const desc=hook.slice(cut),d=parseMethodDescriptor(desc),source=parseMethodDescriptor(old.descriptor);
+if(d.ret!=="V"||d.params.length!==source.params.length+slots.length||d.paramSlots>=255)return null;
+const offset=new Map([[0,[0,"L"+cls.name+";"]]]);
+let pos=1;
+for(let j=0;j<d.params.length;j++){
+const type=d.params[j],first=j<source.params.length;
+if(first&&type!==source.params[j])return null;
+const n=first?pos:slots[j-source.params.length];
+if(!Number.isInteger(n)||!first&&n<=source.paramSlots||n<0||n+(isCat2Desc(type)?2:1)>old.code.maxLocals||offset.has(n))return null;
+offset.set(n,[pos,type]);
+pos+=isCat2Desc(type)?2:1;}
+// The inserted block must run inside exactly the engine call's exception
+// regions. Index handler destinations by retained instruction, not byte PC.
+const retained=[],dest=new Map();
+let i=0,j=0;
+for(const[kind,count]of runs){
+if(kind==="-")return null;
+if(kind==="=")for(let n=0;n<count;n++){
+retained[i]=j;
+dest.set(at[j++],i++);}
+else j+=count;}
+const point=at[retained[index]];
+if(i!==ox.length-1||j!==at.length-1||b[point]!==x[ox[index]]||
+key.slice(1)!==siteKeyAt(cls.cp,b,point))return null;
+const from=at[block[0]],to=at[block[1]];
+const before=old.code.exceptionTable.filter(h=>h.startPc<=ox[index]&&h.endPc>ox[index]);
+const after=md.code.exceptionTable.filter(h=>h.startPc<to&&h.endPc>from);
+if(before.length!==after.length)return null;
+for(let n=0;n<before.length;n++){
+const p=before[n],q=after[n];
+if(q.startPc>from||q.endPc<to||p.catchType!==q.catchType||ox.indexOf(p.handlerPc)!==dest.get(q.handlerPc))return null;}
+// Neither version may branch into the callback or across its boundary.
+const boundary=key[0]==="B"?index:index+1;
+for(let n=0;n<retained.length;n++){
+const op=x[ox[n]],p=at[retained[n]];
+if(op===0xAA||op===0xAB||op===0xC8||op===0xC9||op===0xA9)return null;
+if(op>=0x99&&op<=0xA8||op===0xC6||op===0xC7){
+const pc=p+s2At(b,p+1);
+const target=ox.indexOf(ox[n]+s2At(x,ox[n]+1));
+if(b[p]!==op||pc>=from&&pc<=to||target===boundary||dest.get(pc)!==target)return null;}}
+const out=[],stack=[];
+let calls=0;
+for(let k=block[0];k<block[1];k++){
+const p=at[k],op=b[p],l=localOf(b,p);
+if(l&&l[1]===0){
+const arg=offset.get(l[0]);
+if(!arg)return null;
+const[slot,type]=arg;
+const want=type==="J"?0x16:type==="F"?0x17:type==="D"?0x18:type.length>1?0x19:0x15;
+const load=op===0xC4?b[p+1]:op>=0x1A&&op<=0x2D?0x15+((op-0x1A)>>2):op;
+if(load!==want)return null;
+out.push(want,slot);
+stack.push(type);}
+else if(op===1){out.push(op);stack.push(null);}
+else if(op===0xB6||op===0xB7||op===0xB8){
+const ref=cls.cp[u2At(b,p+1)];
+if(!ref||ref.owner!==cls.name||ref.name.startsWith("<"))return null;
+const callee=parseMethodDescriptor(ref.descriptor);
+if(callee.ret!=="V"||stack.length!==callee.params.length+(op===0xB8?0:1))return null;
+if(op!==0xB8&&stack.shift()!=="L"+cls.name+";")return null;
+for(let n=0;n<stack.length;n++){
+const type=callee.params[n];
+if(stack[n]===null?type.length===1:type!==stack[n])return null;}
+stack.length=0;
+out.push(op,b[p+1],b[p+2]);
+calls++;}
+else return null;}
+if(!calls||stack.length)return null;
+out.push(0xB1);
+return{name:hook.slice(0,cut),descriptor:desc,accessFlags:0x1001,annotations:[],code:{bytes:new Uint8Array(out),
+exceptionTable:[],maxStack:md.code.maxStack,maxLocals:pos}};}
 /**
  * The code of a method with one call of the engine's own body in place of the instructions that were kept, or null
  * when that would not be the same. cls: the changed class as parsed, its constants get a few more; old: the method the
@@ -75191,8 +76183,15 @@ const returns=numberOf.size;
 if(returns===0)return null;
 // The place of the engine's body between two old instructions, or -1: before a call, field or new object, behind a
 // call or field, or behind the variable a call's result went to. Counted as the engine counts them.
-const placed=[];
-let placeAt=null;
+const placed=[],creations=[],captured=[];
+let captures=null;
+if(o.captures&&!o.other&&!isStatic&&!ctor&&o.oldCp){
+captures=new Map();
+for(const row of o.captures){
+const index=row[0]+(row[1][0]==="A"?1:0);
+if(captures.has(index))return null;
+captures.set(index,row);}}
+let placeAt=null,pairs=null;
 if(o.sites&&o.oldCp&&!isStatic){
 const sup=ctor?superCall(o.oldCp,x,ox):-1;
 if(!ctor||sup>=0){
@@ -75227,6 +76226,7 @@ if(nthStored[k]>=0)mine.push("S"+keys[k]);
 mine.push("A"+keys[k]);}
 let same=mine.length===o.sites.length;
 for(let k=0;same&&k<mine.length;k++)same=mine[k]===o.sites[k];
+if(same&&text.indexOf("-")!==-1)pairs=wrappedCreations(x,ox,o.oldCp,sup,b,at,runs);
 if(!same){if(o.sitesWrong)o.sitesWrong(mine,o.sites);}
 else placeAt=function(i){
 let s=-1;
@@ -75257,6 +76257,7 @@ for(let k=0;k<runs.length;k++){
 const[kind,n]=runs[k];
 if(kind==="-"){
 if(!o.partial)return null;
+if(n!==1||!pairs||!pairs.has(i))left.push("unmatched removal at instruction "+i+" ("+n+")");
 i+=n;
 continue;}
 if(kind==="="){
@@ -75265,7 +76266,13 @@ j+=n;
 continue;}
 const block=[j,j+n];
 j+=n;
-if(i===0&&!ctor)head.push(block);
+const pair=pairs&&pairs.get(i);
+if(pair){if(i!==pair.start)creations.push(pair);}
+else if(captures&&captures.has(i)){
+const method=capturedMethod(cls,old,md,x,ox,b,at,block,captures.get(i),runs,o.oldCp);
+if(!method)return null;
+captured.push({method,calls:callsIn(cls,b,at,block)});}
+else if(i===0&&!ctor)head.push(block);
 else if(ctor&&i>0&&superCall(cls.cp,b,at.slice(0,block[0]+1))===i-1)made.push(block);
 else if(numberOf.has(i)&&!ends.has(numberOf.get(i)))ends.set(numberOf.get(i),block);
 else{
@@ -75304,6 +76311,12 @@ else if(!skip(block))return null;}
 return r;};
 const heads=fits(head,false);
 if(heads===null)return null;
+const factories=captured;
+for(const {ordinal,call,end} of creations){
+const desc=old.descriptor.slice(0,old.descriptor.indexOf(")"))+call.descriptor.slice(1,-1)+"L"+call.owner+";";
+const name=o.factory&&o.factory(ordinal,desc);
+if(name&&inside(end)&&alone(end))factories.push({method:creationMethod(name,desc,args,call,b,at,end,md),calls:callsIn(cls,b,at,end)});
+else if(!skip(end))return null;}
 const sites=[];
 for(const[s,block]of placed){
 if(inside(block)&&alone(block))sites.push({site:s,b,at,block,md,args,calls:callsIn(cls,b,at,block)});
@@ -75392,7 +76405,7 @@ piece(block);
 out.push(back);}
 cases.forEach(function(g,n){put(q+12+n*4,start[g+1]);});}
 return{bytes:new Uint8Array(out),exceptionTable:table,maxStack:Math.max(md.code.maxStack,slot+2)+1,maxLocals:Math.max(md.code.maxLocals,slot),
-left,sites,apart:apart.map(function(block){return{b,at,block,md,oldMax};})};}
+left,sites,factories,apart:apart.map(function(block){return{b,at,block,md,oldMax};})};}
 /** The number of a method reference among the constants of a class, a new one if need be. */
 function methodRef(cls,name,desc){
 let n=cls.cp.findIndex(function(c){return c!==null&&c!==undefined&&c.tag===10&&c.name===name&&c.descriptor===desc;});
@@ -75442,7 +76455,7 @@ return true;}
  */
 function planClass(before,after,edits,about){
 const had=new Map(),now=new Map(),changed=[],added=[],own=new Set(),left=[],whole=[],made=[],makers=new Set(),sites=new Map();
-const placed=[];
+const placed=[],factories=[];
 let split=0;
 for(let i=0;i<before.methods.length;i++)had.set(before.methods[i].name+before.methods[i].descriptor,before.methods[i]);
 for(let i=0;i<after.methods.length;i++)now.set(after.methods[i].name+after.methods[i].descriptor,after.methods[i]);
@@ -75474,8 +76487,8 @@ const i=tries.findIndex(function(t){return t.k===k;});
 if(i>=0)tries.splice(i,1);
 else if(!changed.includes(k))changed.push(k);
 if(!whole.includes(k))whole.push(k);}
-const run=function(t,apart){return splitMethod(after,t.old,t.md,t.text,{returns:t.info.returns,partial:t.info.partial,other:t.info.other,made:apart,
-sites:t.info.sites?t.info.sites.keys:undefined,oldCp:before.cp,sitesWrong:t.info.sites?t.info.sites.wrong:undefined});};
+const run=function(t,apart){return splitMethod(after,t.old,t.md,t.text,{returns:t.info.returns,partial:t.info.partial,other:t.info.other,made:apart,factory:t.info.sites&&t.info.sites.factory,
+sites:t.info.sites?t.info.sites.keys:undefined,captures:t.info.captures,oldCp:before.cp,sitesWrong:t.info.sites?t.info.sites.wrong:undefined});};
 const ctors=tries.filter(function(t){return t.old.name==="<init>"&&supers.includes(t.md);});
 let apart=ctors.length!==0&&ctors.length===supers.length&&ctors[0].info.made===true;
 if(apart){
@@ -75487,16 +76500,20 @@ for(const t of tries){
 const r=run(t,apart&&ctors.includes(t));
 if(r===null){whole.push(t.k);continue;}
 for(const n of r.left)left.push([t.k,n]);
+for(const u of r.factories){factories.push(u.method);placed.push([t.k,u.calls]);}
 for(const u of r.sites){
 const a=sites.get(t.info.sites.hook);
 if(a===undefined)sites.set(t.info.sites.hook,[u]);
 else a.push(u);
 placed.push([t.k,u.calls]);}
+// Resolve parameter classes only when compiling, outside the transformer.
+const first=t.md.descriptor.indexOf("L");
+if(first>=0&&first<t.md.descriptor.indexOf(")"))t.md._unsplit=t.md.code;
 t.md.code=r;
 own.add(t.from);
 split++;}
 return{changed,added,own,split,whole,left,made:made.length===0?null:madeMethod(made),
-site:Array.from(sites,function(u){return siteMethod(u[0],u[1]);}),placed};}
+site:Array.from(sites,function(u){return siteMethod(u[0],u[1]);}).concat(factories),placed};}
 /**
  * What mixins put inside a body that only the engine can run, as the method the engine calls at each place: hook is
  * its name and descriptor, which takes what the body took and then the number of the place.
@@ -75550,7 +76567,7 @@ function createEngineMixins(rt,o){
 const EM=rt._engine,WM=MIXIN_NS+"WebMixin",HN=MIXIN_NS+"JsHost",pack=getMixinPack();
 const targets=new Set(),dropped=[],busy=[],early=new Set(),times=Object.create(null);
 const modOf=new Map();
-let owned=[],ready=false,applied=0;
+let owned=[],ready=false,applied=0,launcher=null;
 const clock=function(){return typeof performance!=="undefined"?performance.now():Date.now();};
 const java=function(name,desc,args){return rt.invokeStatic(WM,name,desc,args);};
 const signed=function(b){
@@ -75571,7 +76588,7 @@ for(let i=0;i<MIXIN_FOREIGN.length;i++)if(n.startsWith(MIXIN_FOREIGN[i])){rt.nat
 const asm={"Implementation-Version":"9.10.1"};
 for(const[path,meta]of pack.dir.entries){
 if(path.startsWith("jdk/")||!path.endsWith(".class"))continue;
-rt._registerLazyClass(path.slice(0,-6),{comp:pack.dir.bytes.subarray(meta.dataStart,meta.dataEnd),method:meta.method,uncompSize:meta.uncompSize,modId:MIXIN_LIB,
+rt._registerLazyClass(path.slice(0,-6),{classPack:pack.dir,meta,modId:MIXIN_LIB,
 pkgAttrs:path.startsWith("org/objectweb/asm/")?asm:null,sourceJar:"mixin.jar"},MIXIN_LIB);}
 const service=(MIXIN_NS+"WebMixinService").replace(/\//g,".");
 rt._registerServiceProvider("org.spongepowered.asm.service.IMixinService",service,MIXIN_LIB);
@@ -75579,6 +76596,13 @@ rt._registerServiceProvider("org.spongepowered.asm.service.IMixinServiceBootstra
 rt._registerServiceProvider("org.spongepowered.asm.service.IGlobalPropertyService",service+"$Properties",MIXIN_LIB);
 rt._resolveClassNoInit(HN);
 rt.addMethod(HN,"classBytes","(Ljava/lang/String;)[B",function(n){const b=classBytes(n);return b?signed(b):null;});
+rt.addMethod(HN,"developmentMode","()I",function(){
+const loader="net/fabricmc/loader/api/FabricLoader",ci="org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
+if(!ready||!rt.nativeClasses.has(loader)||targets.has(loader)||targets.has("net/fabricmc/loader/impl/FabricLoaderImpl")||
+targets.has(ci)||targets.has(ci+"Returnable"))return -1;
+const instance=rt.invokeStatic(loader,"getInstance","()L"+loader+";",_EA);
+const mode=rt.invokeInterface(instance,loader,"isDevelopmentEnvironment","()Z",_EA);
+return mode===0||mode===false?0:mode===1||mode===true?1:-1;});
 rt.addMethod(HN,"officialBytes","(Ljava/lang/String;)[B",function(n){const b=portOf(n)===null?null:EM.officialBytes(n);return b?signed(b):null;});
 rt.addMethod(HN,"changed","(Ljava/lang/String;)[Ljava/lang/String;",function(n){
 const p=portOf(n);
@@ -75660,6 +76684,7 @@ busy.push(n);
 try{
 const out=java("transform","(Ljava/lang/String;[B)[B",[n.replace(/\//g,"."),input]);
 if(out===input||out===null)return raw;
+if(n===SERVER_MAIN)launcher=EM.options.edits();
 applied++;
 return new Uint8Array(out.buffer,out.byteOffset,out.byteLength);
 }catch(x){
@@ -75674,7 +76699,7 @@ function generate(n){
 if(!ready||busy.length!==0&&n.startsWith("java/"))return null;
 const b=java("generate","(Ljava/lang/String;)[B",[n.replace(/\//g,".")]);
 return b===null?null:new Uint8Array(b.buffer,b.byteOffset,b.byteLength);}
-return{arm,transform,generate,classBytes,targets,dropped,early,times,get applied(){return applied;},get packages(){return owned;}};}
+return{arm,transform,generate,classBytes,targets,dropped,early,times,get applied(){return applied;},get launcher(){return launcher;},get packages(){return owned;}};}
 /*engine-fabric-v1*/
 // Fabric API writes the classes that call an event's listeners with the JDK's class-file generator. Here the same
 // classes are put together directly; everything else of its event code runs as it is.
@@ -75997,7 +77022,7 @@ out=next;}}
 function info(m){
 const j=m.json;
 return{id:m.id,name:j.name?String(j.name):m.id,version:m.version,description:j.description?String(j.description):"",loader:String(j._loader||"fabric"),
-environment:j.environment?String(j.environment):"*",side,custom:j.custom||{},depends:j.depends||{},breaks:j.breaks||{},recommends:j.recommends||{},
+environment:j.environment?String(j.environment):"*",side,custom:j.custom||{},_dependencyKeys:dependencyKeys(j),depends:j.depends||{},breaks:j.breaks||{},recommends:j.recommends||{},
 suggests:j.suggests||{},conflicts:j.conflicts||{},icon:j.icon||null,authors:_IA(j.authors)?j.authors:[],contributors:_IA(j.contributors)?j.contributors:[],
 contact:j.contact||{},license:j.license||"",provides:_IA(j.provides)?j.provides:[],accessWidener:typeof j.accessWidener==="string"?j.accessWidener:null,
 fileName:m.file,parentModId:m.parent!==null?m.parent.id:null,nestedModIds:nestedOf(m).filter(function(n){return byId.get(n.id)===n;}).map(function(n){return n.id;}),
@@ -76026,7 +77051,7 @@ const wide=_IA(m.json.accessWidener)?m.json.accessWidener:[m.json.accessWidener]
 for(let i=0;i<wide.length;i++){
 if(typeof wide[i]!=="string"||!wide[i].trim())continue;
 const path=wide[i].trim().replace(/^\/+/,""),meta=m.dir.entries.get(path);
-if(!meta){m.errors.push("Missing "+path);continue;}
+if(!meta){problem(m,"Reading access widener","Missing "+path);continue;}
 const text=decodeUtf8Bytes(extractZipEntry(m.dir,meta,false));
 rt.loadAccessWidener(text);
 tweak(text);}
@@ -76135,7 +77160,7 @@ return m===undefined?undefined:listFiles(m,path,deep);}};
 // ---- Entrypoints.
 /** Runs one kind of entrypoint of every mod, in order: (stage, interface, method). */
 function invoke(key,type,method){
-const list=(rt._modEntrypoints&&rt._modEntrypoints.get(key)||[]).slice(),prev=rt.currentModId;
+const list=entries(key).slice(),prev=rt.currentModId;
 let n=0;
 for(let i=0;i<list.length;i++){
 const e=list[i],m=byId.get(e.modId);
@@ -76164,7 +77189,31 @@ try{return instance(e,type);}catch(x){
 const j=rt.makeException(FLA+"EntrypointException","Exception while loading entries for entrypoint '"+key+"' provided by '"+e.modId+"'");
 j.cause=rt.wrapException(x);
 throw j;}}
-const entries=function(key){return rt._modEntrypoints&&rt._modEntrypoints.get(key)||[];};
+// The bridge exposes EntrypointStorage to Java reflection. A pre-launch
+// initializer can add a NewEntry after discovery, including for a later
+// side-specific phase. Keep the instance cache shared with API lookups.
+const extraEntries=new WeakMap();
+function entries(key){
+const declared=rt._modEntrypoints&&rt._modEntrypoints.get(key)||_EA;
+const loader=rt.__bridgeCtx&&rt.__bridgeCtx.fabricLoaderSingleton;
+const map=loader&&loader.entrypointStorage&&loader.entrypointStorage.entryMap;
+if(!map)return declared;
+const list=rt.invokeInterface(map,_MAP,"get",_DOO,[key]);
+if(!list)return declared;
+const n=rt.invokeInterface(list,_JU+"List","size","()I",_EA);
+if(!n)return declared;
+const result=declared.slice();
+for(let i=0;i<n;i++){
+const raw=rt.invokeInterface(list,_JU+"List","get","(I)Ljava/lang/Object;",[i]);
+if(!raw||!raw._mod||!raw._mod._meta||raw._value==null)throw badEntry("Invalid entrypoint in "+key+" at "+i);
+let e=extraEntries.get(raw);
+if(!e){
+const modId=String(raw._mod._meta._id);
+if(!byId.has(modId))throw badEntry("Unknown entrypoint provider "+modId+" for "+key);
+e={modId,spec:rt.asJsString(raw._value),stored:raw};
+extraEntries.set(raw,e);}
+result.push(e);}
+return result;}
 /** The parts of the loader's interface for mods that depend on where mods and their files are. */
 function installApi(){
 const own=function(cn,methods){
@@ -76215,11 +77264,12 @@ own(FLA+"entrypoint/EntrypointContainer",{
 const containers=function(key,type){
 const t=type?type._internalName:null;
 return entries(key).map(function(e){return{__cls:FLA+"entrypoint/EntrypointContainer",_key:key,_entry:e,_type:t};});};
-const loaderMethods={
+const queries={
 "getEntrypointContainers(Ljava/lang/String;Ljava/lang/Class;)Ljava/util/List;"(key,type){return listOf(containers(String(key),type));},
 "getEntrypoints(Ljava/lang/String;Ljava/lang/Class;)Ljava/util/List;"(key,type){
 const k=String(key),t=type?type._internalName:null;
-return listOf(entries(k).map(function(e){return entryOf(k,e,t);}));},
+return listOf(entries(k).map(function(e){return entryOf(k,e,t);}));}};
+const loaderMethods={...queries,
 "invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V"(key,type,f){
 const k=String(key),t=type?type._internalName:null;
 let bad=null;
@@ -76231,34 +77281,35 @@ else{bad=rt.makeException(_JL+"RuntimeException","Could not execute entrypoint s
 if(bad!==null)throw bad;}};
 own(FLA+"FabricLoader",loaderMethods);
 own("net/fabricmc/loader/impl/FabricLoaderImpl",loaderMethods);
+own("net/fabricmc/loader/impl/entrypoint/EntrypointStorage",{...queries,
+"hasEntrypoints(Ljava/lang/String;)Z"(key){return entries(String(key)).length?1:0;}});
 own("net/fabricmc/loader/FabricLoader",loaderMethods);}
 function create(e,type){
 const adapter=String(e.adapter||"default");
-if(adapter!=="default"&&!adapter.startsWith("kotlin")){
-const a=adapters.get(adapter);
-if(a===undefined)throw badEntry("Could not find adapter '"+adapter+"' (mod "+e.modId+"!)");
-if(a!==null){
+let a=e.stored&&e.stored._adapter;
+if(adapter!=="default"){
+a=adapters.get(adapter);
+if(a===undefined)throw badEntry("Could not find adapter '"+adapter+"' (mod "+e.modId+"!)");}
+if(a&&a.__cls!=="net/fabricmc/loader/impl/util/DefaultLanguageAdapter"){
 return rt.invokeInterface(a,FLA+"LanguageAdapter","create","(Lnet/fabricmc/loader/api/ModContainer;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;",
-[container(e.modId),e.spec,rt.getClassObject(type)]);}}
+[e.stored?e.stored._mod:container(e.modId),e.spec,rt.getClassObject(type)]);}
 const parts=String(e.spec).split("::");
 if(parts.length>2)throw badEntry("Invalid handle format: "+e.spec);
-const cn=parts[0].trim().replace(/\./g,"/"),c=rt.loadClass(cn),kotlin=adapter.startsWith("kotlin");
+const cn=parts[0].trim().replace(/\./g,"/"),c=rt.loadClass(cn);
 if(!c||c.isStub)throw rt.makeException(_JL+"ClassNotFoundException",parts[0]);
-const only=kotlin?kotlinObject(c):null;
 if(parts.length===1){
 if(type!==null&&!rt._isAssignableFrom(c.name,type))throw badEntry("Class "+parts[0]+" cannot be cast to "+type.replace(/\//g,".")+"!");
-return only!==null?only:rt.newInstance(cn,_EA);}
+return rt.newInstance(cn,_EA);}
 const name=parts[1].trim(),defs=[];
 for(const k in c.methodDefs)if(c.methodDefs[k].name===name)defs.push(c.methodDefs[k]);
-if(only===null||defs.length===0){
 const f=c.parsed?c.parsed.fields.find(function(x){return x.name===name;}):null;
 if(f){
-if((f.accessFlags&ACC_STATIC)===0&&only===null)throw badEntry("Field "+e.spec+" must be static!");
+if((f.accessFlags&ACC_STATIC)===0)throw badEntry("Field "+e.spec+" must be static!");
 if(defs.length)throw badEntry("Ambiguous "+e.spec+" - refers to both field and method!");
-return(f.accessFlags&ACC_STATIC)!==0?rt.getStatic(cn,name,f.descriptor):rt.getField(only,name,f.descriptor);}}
+return rt.getStatic(cn,name,f.descriptor);}
 if(defs.length===0)throw badEntry("Could not find "+e.spec+"!");
 if(defs.length>1)throw badEntry("Found multiple method entries of name "+e.spec+"!");
-const md=defs[0],isStatic=(md.accessFlags&ACC_STATIC)!==0,self=isStatic?null:only!==null?only:rt.newInstance(cn,_EA);
+const md=defs[0],isStatic=(md.accessFlags&ACC_STATIC)!==0,self=isStatic?null:rt.newInstance(cn,_EA);
 return handle(type,md,cn,self);}
 // The loader's own entrypoint interfaces have no class file here; their one method each:
 const ENTRY_METHODS={"net/fabricmc/api/ModInitializer":"onInitialize","net/fabricmc/api/ClientModInitializer":"onInitializeClient",
@@ -76282,24 +77333,22 @@ const map=Object.create(null);
 map[samName]=true;
 map[samName+samDesc]=true;
 return{__cls:type,__interfaces:[type],__samName:samName,__jsCallable:call,__samMethodMap:map};}
-function kotlinObject(c){
-const f=c.parsed?c.parsed.fields.find(function(x){return x.name==="INSTANCE"&&(x.accessFlags&ACC_STATIC)!==0&&x.descriptor==="L"+c.name+";";}):null;
-return f?rt.getStatic(c.name,"INSTANCE",f.descriptor):null;}
 /** Makes the objects that turn other languages' entrypoints into Java's; a mod may do all its work in there. */
 function setUpAdapters(){
 for(const m of mods){
 const l=m.json.languageAdapters;
 if(!l||typeof l!=="object")continue;
 for(const name of _OK(l)){
-if(name==="default"||adapters.has(name)){m.errors.push("Duplicate language adapter key: "+name);continue;}
-// Kotlin's own would need the whole reflection library for what create() does here.
-if(name.startsWith("kotlin")){adapters.set(name,null);continue;}
+if(name==="default"||adapters.has(name)){problem(m,"Loading language adapter","Duplicate language adapter key: "+name);continue;}
 const prev=rt.currentModId;
 rt.currentModId=m.id;
 try{adapters.set(name,rt.newInstance(String(l[name]).replace(/\./g,"/"),_EA));}
 catch(x){failed(m.id,"Language adapter "+name,x);}
 finally{rt.currentModId=prev;}}}}
 /** Remembers that something of a mod went wrong. */
+function problem(m,where,detail){
+m.errors.push(detail);
+if(opts.onError)opts.onError(m.id,where,detail);}
 function failed(id,what,x){
 if(opts.onError)opts.onError(id,what,x);
 const m=byId.get(id),text=what+" failed: "+formatErrorShort(x);
@@ -76427,7 +77476,7 @@ if(getMixinPack()===null)say("The Mixin library is missing: mods cannot change t
 else{
 mixins=createEngineMixins(rt,{configs,side,say});
 mixins.arm();
-for(const d of mixins.dropped){const m=byId.get(d.modId);if(m)m.errors.push("Mixin "+d.config+":"+d.mixin+(d.target?" into "+d.target:"")+" left out: "+d.reason);}}}
+for(const d of mixins.dropped){const m=byId.get(d.modId);if(m)problem(m,"Applying Mixin","Mixin "+d.config+":"+d.mixin+(d.target?" into "+d.target:"")+" left out: "+d.reason);}}}
 invoke("preLaunch","net/fabricmc/loader/api/entrypoint/PreLaunchEntrypoint","onPreLaunch");
 const list=[];
 for(let i=0;i<jars.length;i++){if(jars[i]){const r=record(of.get(i),jars[i],i);byFile.set(r.filename,r);list.push(r);}}
@@ -76520,11 +77569,16 @@ const r=IDBKeyRange.bound(p+ENGINE_MODS,p+end,false,true);
 return Promise.all([os.getAllKeys(r),os.getAll(r)].map(function(q){return new Promise(function(ok,bad){q.onsuccess=function(){ok(q.result);};q.onerror=function(){bad(q.error);};});}));};
 Promise.all([ask(""),ask("\x01")]).then(function(v){finish(modFiles(v[0],v[1],states));},function(){finish([]);});
 }catch(_e){finish([]);}};});}
-/** The files mods keep under /config, from the page's storage: [{path,bytes}]. The folders the game fills itself
+// Match the engine file bridge's filter. Root data has its own IndexedDB range
+// so a file with the same name under /config remains independent.
+function gameDataFile(name){
+return typeof name==="string"&&/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:dat|nbt)$/.test(name)
+&&!/auth-vault|auth_vault|webcraft_vault|ms_token|microsoft_token|launcher_accounts/i.test(name);}
+/** The files mods keep under /config or directly in the game folder, from the page's storage. The folders the game fills itself
     (the jars, shader packs, mods of worlds) and the names kept from mods are left where they are; the keys are read
     first so that nothing of those is loaded. */
 function storedConfigs(){
-const ROOT="/config/",END="/config0",MAX=8388608;
+const ROOT="/config/",DATA="/_game-data/",MAX=8388608;
 const mine=function(rel){
 return rel!==""&&!/^(mods|shaderpacks|world-mods|weblod)(\/|$)/.test(rel)
 &&!/auth-vault|auth_vault|webcraft_vault|ms_token|microsoft_token|launcher_accounts/i.test(rel);};
@@ -76541,14 +77595,20 @@ try{
 const os=db.transaction("files","readonly").objectStore("files");
 const wait=function(q){return new Promise(function(ok,bad){q.onsuccess=function(){ok(q.result);};q.onerror=function(){bad(q.error);};});};
 const bytes=function(v){return v instanceof ArrayBuffer?new Uint8Array(v):new Uint8Array(v.buffer,v.byteOffset,v.byteLength);};
-Promise.all([wait(os.getAllKeys(IDBKeyRange.bound(ROOT,END,false,true))),wait(os.getAllKeys(IDBKeyRange.bound("\x01"+ROOT,"\x01"+END,false,true)))]).then(function(keys){
+const keys=function(prefix){return wait(os.getAllKeys(IDBKeyRange.bound(prefix,prefix.slice(0,-1)+"0",false,true)));};
+const path=function(s){
+if(s.startsWith(DATA)){const name=s.slice(DATA.length);return gameDataFile(name)?"/"+name:null;}
+if(!s.startsWith(ROOT))return null;
+const rel=s.slice(ROOT.length);
+return mine(rel)&&!/(?:^|\/)\.{0,2}(?:\/|$)|[\\\x00-\x1f]/.test(rel)?rel:null;};
+Promise.all([keys(ROOT),keys("\x01"+ROOT),keys(DATA),keys("\x01"+DATA)]).then(function(lists){
 const jobs=[],files=new Map(),parts=new Map();
-for(const k of keys[0]){
-const rel=String(k).slice(ROOT.length);
-if(mine(rel))jobs.push(wait(os.get(k)).then(function(v){if(v!=null)files.set(rel,bytes(v));}));}
-for(const k of keys[1]){
-const s=String(k),at=s.lastIndexOf("\x01"),rel=s.slice(1+ROOT.length,at);
-if(at<=1||!mine(rel))continue;
+for(const group of [lists[0],lists[2]])for(const k of group){
+const rel=path(String(k));
+if(rel!==null)jobs.push(wait(os.get(k)).then(function(v){if(v!=null)files.set(rel,bytes(v));}));}
+for(const group of [lists[1],lists[3]])for(const k of group){
+const s=String(k),at=s.lastIndexOf("\x01"),rel=path(s.slice(1,at));
+if(at<=1||rel===null||!/^\d+$/.test(s.slice(at+1)))continue;
 jobs.push(wait(os.get(k)).then(function(v){
 if(v==null)return;
 let p=parts.get(rel);
@@ -76559,12 +77619,13 @@ for(const[rel,p]of parts){
 p.sort(function(a,b){return a[0]-b[0];});
 let n=0;
 for(const x of p)n+=x[1].length;
+if(n>MAX||p.some(function(x,i){return x[0]!==i;})){files.delete(rel);continue;}
 const all=new Uint8Array(n);
 n=0;
 for(const x of p){all.set(x[1],n);n+=x[1].length;}
 files.set(rel,all);}
 const out=[];
-for(const[rel,b]of files)if(b.length<=MAX)out.push({path:rel,bytes:b});
+for(const[rel,b]of files)if(b.length<=MAX)out.push(rel[0]==="/"?{path:rel.slice(1),gameData:true,bytes:b}:{path:rel,bytes:b});
 out.sort(function(a,b){return a.path<b.path?-1:a.path>b.path?1:0;});
 finish(out);});}).catch(function(){finish([]);});
 }catch(_e){finish([]);}};});}
@@ -76624,7 +77685,6 @@ function serverStart(rt,warn){
 const D=_MC+"server/dedicated/DedicatedServer",W=_MC+"client/web/WebWorkerServer",K="initServer()Z";
 const CIR="org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable",HD="(L"+CIR+";)V";
 const own=rt._engine.own(W,K);
-if(own===null)return 0;
 const c=rt._resolveClassNoInit(D),md=c&&c.methodDefs?c.methodDefs[K]:null,b=md&&md.code?md.code.bytes:null,at=b?insnStarts(b):null;
 if(!at||!c.cp)return 0;
 const before=[],after=[];
@@ -76635,49 +77695,305 @@ if(op!==0xB6&&op!==0xB7&&op!==0xB8)continue;
 const r=c.cp[u2At(b,at[k]+1)];
 if(!r||typeof r.name!=="string")continue;
 if(r.name==="loadLevel"||r.name===OWN_BODY+"initServer"){list=after;continue;}
-if(r.owner===D&&r.descriptor===HD&&r.name.startsWith("handler$")&&before.indexOf(r.name)<0&&after.indexOf(r.name)<0)list.push(r.name);}
-if(before.length+after.length===0)return 0;
+if(r.owner!==D||!r.name.startsWith("handler$"))continue;
+if(r.descriptor!==HD||own===null){
+const key=D+"."+r.name+r.descriptor;
+rt._engine.mixins.unhooked.push(key);
+warn("A mod's hook into the start of the server did not run here: "+key);
+continue;}
+if(before.indexOf(r.name)<0&&after.indexOf(r.name)<0)list.push(r.name);}
+// The launcher also runs after loader startup. Install this binding even
+// when the only injection needs a local created by the server factory.
+const launcher=rt._modLoader&&rt._modLoader.mixins;
+if(!own||before.length+after.length===0&&!(launcher&&launcher.targets.has(SERVER_MAIN)))return 0;
 const call=function(r,self,name,value){
 const cir=r.newInstance(CIR);
 if(value===undefined)r.invokeSpecial(cir,CIR,"<init>","(Ljava/lang/String;Z)V",["initServer",1]);
 else r.invokeSpecial(cir,CIR,"<init>","(Ljava/lang/String;ZZ)V",["initServer",1,value?1:0]);
 r.invokeSpecial(self,D,name,HD,[cir]);
 return cir;};
-const result=function(r,cir,v){try{return r.invokeVirtual(cir,"getReturnValueZ","()Z",_EA)?1:0;}catch(x){return v;}};
-rt._engine.replace(W,K,function(r,self){
+const result=function(r,cir){return r.invokeVirtual(cir,"getReturnValueZ","()Z",_EA)?1:0;};
+const startWorker=function(r,self){
+if(r._workerServices)r._workerServices(self);
 for(const n of before){
 try{
 const cir=call(r,self,n,undefined);
-if(r.invokeVirtual(cir,"isCancelled","()Z",_EA))return result(r,cir,0);
+if(r.invokeVirtual(cir,"isCancelled","()Z",_EA))return result(r,cir);
 }catch(x){warn("A mod's hook into the start of the server did not run here: "+n,x);}}
 let v=own(r,self)?1:0;
 for(const n of after){
-try{v=result(r,call(r,self,n,v),v);}catch(x){warn("A mod's hook into the start of the server did not run here: "+n,x);}}
-return v;});
+try{v=result(r,call(r,self,n,v));}catch(x){warn("A mod's hook into the start of the server did not run here: "+n,x);}}
+return v;};
+// The native loop uses the Wasm dispatch table. A translated runServer
+// resolves initServer directly, so it needs the same wrapper. own() calls
+// the engine body without dispatching into the wrapper again.
+rt._engine.replace(W,K,startWorker);
+rt._engine.answer(W,K,startWorker);
 return before.length+after.length;}
+// The worker's entry point starts mods after Bootstrap.bootStrap, at the
+// same boundary as the server launcher. Keep just the instructions Mixin
+// inserted between bootstrap and settings or just before construction
+// of the launcher's server directory. Separate callbacks after the
+// Services assignment run when the worker has its own offline Services.
+// Opening storage and reporting a pack load failure have their own worker
+// dispatch points. No launcher, CLI, service or file setup runs here.
+const SERVER_MAIN=_MC+"server/Main",MAIN_KEY="main([Ljava/lang/String;)V";
+const SERVER_SERVICES="L"+_MC+"server/Services;";
+const STORAGE_SOURCE=_MC+"world/level/storage/LevelStorageSource",WORLD_ACCESS="L"+STORAGE_SOURCE+"$LevelStorageAccess;";
+const PACK_ERROR="Ljava/lang/Exception;";
+function workerEntry(c,edits,hooks){
+const md=c.methodDefs[MAIN_KEY];
+if(!md||!md.code||!(md.accessFlags&ACC_STATIC)||edits.length%3!==0)throw Error("Invalid server launcher");
+const b=md.code.bytes,at=insnStarts(b),cp=c.cp;
+const key=SERVER_MAIN+"."+MAIN_KEY;
+let text=null;
+for(let i=0;i<edits.length;i+=3)if(edits[i]===MAIN_KEY&&edits[i+1]===MAIN_KEY)text=edits[i+2];
+if(!at||!text)throw Error("Cannot locate the server launcher injections");
+const ci="org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
+const factory="M"+_MC+"server/Services.create(Lcom/mojang/authlib/services/MinecraftServicesDiscoveryService;Ljava/io/File;)"+SERVER_SERVICES;
+const accept=function(start,end,slot,type){
+const vars=new Set([0]);
+if(slot>0)vars.add(slot);
+const callback="L"+ci+";"+(slot>0?type:"")+")V";
+let calls=0;
+for(let k=start;k<end;k++){
+const p=at[k],op=b[p],l=localOf(b,p);
+if(l){
+const type=op===0xC4?b[p+1]:op;
+if(l[0]>=md.code.maxLocals||!(type===0x19||type===0x3A||(type>=0x2A&&type<=0x2D)||(type>=0x4B&&type<=0x4E)))return false;
+if(l[1]===1&&l[0]!==0&&l[0]!==slot)vars.add(l[0]);
+else if(l[1]!==0||!vars.has(l[0]))return false;
+continue;}
+if(op===0x01||op===0x03||op===0x04||op===0x59||op===0xB1)continue;
+if(op===0x12||op===0x13){
+const s=cp[op===0x12?b[p+1]:u2At(b,p+1)];
+if(!s||s.tag!==8)return false;
+continue;}
+if(op===0x99||op===0x9A){
+const target=p+s2At(b,p+1);
+if(target<=p||target>at[end]||!at.includes(target))return false;
+continue;}
+const ref=siteKeyAt(cp,b,p);
+if(ref==="N"+ci||ref==="M"+ci+".<init>(Ljava/lang/String;Z)V"||ref==="M"+ci+".isCancelled()Z")continue;
+if(op!==0xB8)return false;
+const call=cp[u2At(b,p+1)];
+if(!call||call.owner!==SERVER_MAIN||!call.name.startsWith("handler$")||
+(call.descriptor!=="("+callback&&call.descriptor!=="([Ljava/lang/String;"+callback))return false;
+if(slot>0){
+const last=k>start?localOf(b,at[k-1]):null;
+if(!last||last[0]!==slot||last[1]!==0)return false;}
+const target=c.methodDefs[call.name+call.descriptor];
+if(!target||!(target.accessFlags&ACC_STATIC))return false;
+calls++;}
+return calls>0;};
+const localRef=function(i,store){
+const p=at[i],op=b[p]===0xC4?b[p+1]:b[p];
+if(store?op===0x3A||op>=0x4B&&op<=0x4E:op===0x19||op>=0x2A&&op<=0x2D){
+const slot=localOf(b,p)[0];
+if(slot>0&&slot<md.code.maxLocals)return slot;}
+return -1;};
+// The worker has no CLI. A callback before constructing the server's
+// root directory can use the empty arguments and its CallbackInfo, never
+// the desktop path, OptionSet, or unfinished File on the operand stack.
+// Require the exact value flow into the subsequent Services factory.
+const beforeDirectory=function(start,end){
+if(start<6||end+5>=at.length-1)return false;
+const dir=localRef(end+1,true),p=at[start-1];
+return dir>0&&localRef(end+4,false)===dir&&b[at[end+5]]===0xB8&&siteKeyAt(cp,b,at[end+5])===factory&&
+b[at[end]]===0xB7&&siteKeyAt(cp,b,at[end])==="Mjava/io/File.<init>(Ljava/lang/String;)V"&&
+b[p]===0xC0&&cp[u2At(b,p+1)]?.name===_STR&&b[at[start-2]]===0xB6&&
+siteKeyAt(cp,b,at[start-2])==="Mjoptsimple/OptionSet.valueOf(Ljoptsimple/OptionSpec;)Ljava/lang/Object;"&&
+localRef(start-3,false)>0&&localRef(start-4,false)>0&&b[at[start-5]]===0x59&&
+siteKeyAt(cp,b,at[start-6])==="Njava/io/File";};
+// Only a chain of static (access)->access expressions directly between
+// the factory and its assignment. Keep the output of each for the next.
+const accessCalls=function(start,end){
+if(start<1||b[at[start-1]]!==0xB6||localRef(end,true)<1||
+siteKeyAt(cp,b,at[start-1])!=="M"+STORAGE_SOURCE+".validateAndCreateAccess(Ljava/lang/String;)"+WORLD_ACCESS)return null;
+const calls=[];
+for(let i=start;i<end;i++){
+const p=at[i],ref=b[p]===0xB8&&cp[u2At(b,p+1)];
+if(!ref||ref.owner!==SERVER_MAIN||!ref.name.startsWith("modifyExpressionValue$")||
+ref.descriptor!=="("+WORLD_ACCESS+")"+WORLD_ACCESS)return null;
+const target=c.methodDefs[ref.name+ref.descriptor];
+if(!target||!(target.accessFlags&ACC_STATIC))return null;
+calls.push(ref);}
+return calls;};
+// The launcher's warning consumes LOGGER, a message, and the original
+// exception. Require the catch to cover pack configuration and a WorldStem
+// result so unrelated warning handlers cannot be relocated here.
+const errorLocal=function(start,end){
+if(start<4||b[at[end]]!==0xB9||b[at[end+1]]!==0xB1||
+siteKeyAt(cp,b,at[end])!=="Morg/slf4j/Logger.warn(Ljava/lang/String;Ljava/lang/Throwable;)V"||
+b[at[start-3]]!==0xB2||siteKeyAt(cp,b,at[start-3])!=="F"+SERVER_MAIN+".LOGGER:Lorg/slf4j/Logger;")return -1;
+const p=at[start-2],msg=b[p]===0x12?cp[b[p+1]]:b[p]===0x13?cp[u2At(b,p+1)]:null;
+const slot=localRef(start-4,true);
+if(!msg||msg.tag!==8||slot<1||localRef(start-1,false)!==slot)return -1;
+for(const h of md.code.exceptionTable){
+if(h.handlerPc!==at[start-4]||h.catchType!=="java/lang/Exception")continue;
+let config=false;
+for(let i=at.indexOf(h.startPc);i>=0&&i<start-4&&at[i]<h.endPc;i++){
+const p=at[i],ref=cp[u2At(b,p+1)];
+if(b[p]===0xB8&&ref&&ref.owner===SERVER_MAIN&&ref.name==="loadOrCreateConfig"&&
+ref.descriptor.endsWith(")L"+_MC+"server/WorldLoader$InitConfig;"))config=true;
+if(config&&b[p]===0xC0&&ref&&ref.name===_MC+"server/WorldStem")return slot;}}
+return -1;};
+// A cancellation returns from main. Leave a zero below each callback's
+// operands so an early return reports cancellation instead of falling through.
+const before=[0x03],early=[0x03],late=[0x03],storage=[0x03],failure=[0x03],placed=[];
+// In Main the saves path is already on the stack when createDefault
+// receives it. Only independent callbacks may cross to the worker. The
+// validator rejects code that reads that path or other desktop locals.
+const beforeStorage=function(start,end){
+return start>0&&end+1<at.length-1&&b[at[start-1]]===0xB6&&
+siteKeyAt(cp,b,at[start-1])==="Mjava/io/File.toPath()Ljava/nio/file/Path;"&&b[at[end]]===0xB8&&
+siteKeyAt(cp,b,at[end])==="M"+STORAGE_SOURCE+".createDefault(Ljava/nio/file/Path;)L"+STORAGE_SOURCE+";"&&
+localRef(end+1,true)>0;};
+let access=null;
+let k=0,phase=0,slot=-1;
+for(const [op,n]of editRuns(text)){
+if(!Number.isSafeInteger(n)||n<=0)throw Error("Invalid server launcher edit length");
+if(op==="-"){
+slot=-1;
+hooks.left.push([key,"removed "+n+" instructions"]);
+continue;}
+const end=k+n;
+if(end>=at.length)throw Error("Invalid launcher edit range");
+if(op==="+"){
+const what=callsIn(c,b,at,[k,end]);
+const chain=phase===2&&!access&&accessCalls(k,end);
+if(chain){
+access=chain;
+placed.push([key,what]);
+k=end;
+slot=-1;
+continue;}
+const error=phase===2&&failure.length===1?errorLocal(k,end):-1;
+if(error>0)slot=error;
+const opening=phase===2&&slot<1&&beforeStorage(k,end);
+if((phase!==1&&slot<1&&!opening&&!(phase===2&&beforeDirectory(k,end)))||!accept(k,end,slot,error>0?PACK_ERROR:SERVER_SERVICES)){
+hooks.left.push([key,what]);
+k=end;
+slot=-1;
+continue;}
+// The loader starts just before the launcher's timer call. An injection
+// shifted back one instruction lands at Bootstrap.validate. It must run
+// before entrypoints can register content. Unshifted callbacks at the
+// timer can freeze the registries and must still run afterwards.
+const setup=phase===1&&b[at[end]]===0xB8&&siteKeyAt(cp,b,at[end])==="M"+_MC+"server/Bootstrap.validate()V";
+const out=error>0?failure:slot>0?late:opening?storage:setup?before:early;
+// Store the method's second argument in the original local. All copied
+// instructions retain their lengths, including short branches.
+if(slot>0&&out.length===1){
+out.push(0x2B);
+const i=error>0?k-4:k-1;
+for(let p=at[i];p<at[i+1];p++)out.push(b[p]);}
+for(;k<end;k++){
+const p=at[k];
+if(b[p]===0xB1)out.push(0xAC);
+else for(let i=p;i<at[k+1];i++)out.push(b[i]);}
+placed.push([key,what]);
+}else if(op==="="){
+slot=-1;
+for(;k<end;k++){
+const ref=siteKeyAt(cp,b,at[k]);
+if(ref==="M"+_MC+"server/Bootstrap.bootStrap()V")phase=1;
+if(ref==="N"+_MC+"server/dedicated/DedicatedServerSettings"&&phase===1)phase=2;}
+if(phase===2&&n>=2&&siteKeyAt(cp,b,at[end-2])===factory)slot=localRef(end-1,true);
+}else throw Error("Invalid server launcher edits");}
+if(k!==at.length-1||phase!==2)throw Error("Missing server bootstrap or settings boundary");
+if(!placed.length)return null;
+hooks.placed.push(...placed);
+const make=function(out,name,extra){
+if(out.length===1)return null;
+out.push(0x57,0x04,0xAC);
+return{name,descriptor:"([Ljava/lang/String;"+extra+")Z",accessFlags:ACC_STATIC|0x1000,annotations:[],
+code:{bytes:new Uint8Array(out),exceptionTable:[],maxStack:md.code.maxStack+1,maxLocals:md.code.maxLocals}};};
+return{before:make(before,"web$beforeMods",""),early:make(early,"web$bootstrap",""),late:make(late,"web$services",SERVER_SERVICES),
+storage:make(storage,"web$beforeStorage",""),access,failure:make(failure,"web$packFailure",PACK_ERROR)};}
+function startWorkerMods(rt,mixins,start){
+if(!mixins||!mixins.targets.has(SERVER_MAIN))return start();
+const c=rt._resolveClassNoInit(SERVER_MAIN);
+if(!c._fromMcPack||!mixins.launcher)throw Error("Server launcher could not be transformed");
+const entry=workerEntry(c,mixins.launcher,rt._engine.mixins);
+if(!entry)return start();
+rt._ensureInitialized(c);
+const args=rt._newObjectArray(_STR,0);
+if(entry.before&&!rt.compileMethod(c,entry.before)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");
+start();
+if(entry.early&&!rt.compileMethod(c,entry.early)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");
+const worker=_MC+"client/web/WebWorkerServer",hooks=rt._engine.mixins,counts=hooks.bytecodeOnly;
+if(entry.storage){
+// The worker may open many worlds, but the dedicated launcher runs once.
+// Preserve a failed initialization so a retry cannot skip the failure.
+const run=rt.compileMethod(c,entry.storage),key="beforeWorldStorage()V",hit=worker+"."+key;
+counts[hit]=0;
+let attempted=false,failure;
+rt._engine.replace(worker,key,function(){
+if(counts[hit])return;
+if(attempted)throw failure;
+attempted=true;
+try{
+if(!run(rt,[args]))throw Error("World storage setup cancelled by a mod");
+counts[hit]++;
+}catch(x){
+failure=x;
+reportModIssue("server",null,"Preparing modded world storage",x);
+throw x;}});}
+if(entry.access){
+const key="worldAccess("+WORLD_ACCESS+")"+WORLD_ACCESS,hit=worker+"."+key;
+counts[hit]=0;
+rt._engine.replace(worker,key,function(r,self,value){
+for(const call of entry.access)value=r.invokeStatic(SERVER_MAIN,call.name,call.descriptor,[value]);
+if(value!=null)counts[hit]++;
+return value;});}
+if(entry.failure){
+const run=rt.compileMethod(c,entry.failure);
+// An exceptional path need not run in a healthy world. Record it
+// separately and preserve the failure even if the mod cancels main.
+hooks.packFailures=0;
+rt._engine.replace(worker,"packLoadFailure("+PACK_ERROR+")"+PACK_ERROR,function(r,self,error){
+run(r,[args,error]);
+hooks.packFailures++;
+return error;});}
+if(!entry.late)return;
+const run=rt.compileMethod(c,entry.late),key=SERVER_MAIN+"."+entry.late.name+entry.late.descriptor;
+counts[key]=0;
+rt._workerServices=function(server){
+const services=rt.invokeVirtual(server,"services","()"+SERVER_SERVICES,_EA);
+if(!services)throw Error("Missing worker server services");
+if(!run(rt,[args,services]))throw Error("Server startup cancelled by a mod");
+counts[key]++;};}
 /** Makes the runtime for an engine that is about to be loaded. */
 function engineMods(parts){
 const side=String(parts.side||"client").toLowerCase()==="server"?"server":"client",jars=parts.jars||[];
 const warn=function(text,x){if(typeof console!=="undefined"&&console.warn)console.warn("[mods] "+text,x&&x.stack||(x===undefined?"":formatErrorShort(x)));};
 let rt=null,records=[];
 /** The game has come to the point where its loader starts the mods. */
+let launched=false;
 const started=function(){
 const l=rt._modLoader;
-if(!l)return;
-l.start();
-if(!l.byId.has("fabric-registry-sync-v0"))return;
-// The registry part of Fabric API adds these to the game's main method, which nothing calls in a browser, and to
-// the client's constructor right behind this start: where that one runs in its place, it does them itself.
-if(rt._engine.mixins.placed.some(function(p){return p[1].indexOf("fabric-registry-sync-v0$afterModInit")>=0;}))return;
-const steps=[["net/minecraft/core/registries/BuiltInRegistries","bootStrap"],["net/fabricmc/fabric/impl/registry/sync/trackers/vanilla/BlockInitTracker","postFreeze"],["net/minecraft/world/item/CreativeModeTabs","validate"]];
-for(const s of steps){
-try{rt.invokeStatic(s[0],s[1],"()V",_EA);}catch(x){l.failed("fabric-registry-sync-v0",s[1],x);}}};
+if(!l||launched)return;
+launched=true;
+if(side==="server")startWorkerMods(rt,l.mixins,l.start);
+else l.start();};
 globalScope.__minecraftEngineMode={table:parts.table,log:parts.log||_NOOP,count:parts.count===true,
 profile:function(id,name){return rt.__bridgeCtx._engineProfile(id,name);},
-onStart:function(kind){try{started();}catch(x){warn("Starting the mods failed",x);}if(parts.onStart)parts.onStart(kind,rt);},
-onJsError:parts.onJsError||function(x){warn("An error in JavaScript reached the game",x);},
-onTrap:parts.onTrap||function(x){warn("The engine stopped a call",x);}};
+onStart:function(kind){
+try{started();}catch(x){if(parts.onError)parts.onError("Mod loader","Starting mod callbacks",x);throw x;}
+if(parts.onStart)parts.onStart(kind,rt);},
+onJsError:parts.onJsError||function(x){
+if(parts.onError&&rt&&rt.currentModId)parts.onError(rt.currentModId,"Calling JavaScript",x);
+warn("An error in JavaScript reached the game",x);},
+onTrap:parts.onTrap||function(x){
+if(parts.onError)parts.onError(rt&&rt.currentModId||"Mod engine","Calling WebAssembly",x);
+warn("The engine stopped a call",x);}};
 rt=side==="server"?getServerRuntime({}):getSharedRuntime();
+// The integrated server runs a separate JVM. Fabric API normally skips
+// registry sync for a local owner because desktop singleplayer shares IDs.
+// Request the real configuration handshake and its round-trip ID checks on
+// both sides before any initializer can read the property.
+rt.invokeStatic("java/lang/System","setProperty","(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",["fabric.registry.debug","true"]);
 return{runtime:rt,side,
 /** The engine's imports, before it is put together. */
 imports:function(i){rt._engine.install(i);},
@@ -76691,7 +78007,8 @@ if(!fs||typeof fs.hasEngine!=="function"||!fs.hasEngine())return 0;
 let n=0;
 for(const f of list||[]){
 try{
-const p="/config/"+f.path;
+if(f.gameData===true&&!gameDataFile(f.path))throw new Error("Invalid game data filename");
+const p=(f.gameData===true?"/":"/config/")+f.path;
 fs.writeBytes(p,f.bytes,false);
 n++;
 }catch(x){warn("A config file could not be put in place: "+f.path,x);}}
@@ -76713,6 +78030,30 @@ get records(){return records;}};}
 // with gzip is unpacked here.
 const ENGINE_SESSION_KEY="minecraft.webmods.session",ENGINE_TRIES_KEY="minecraft.webmods.engineTries",ENGINE_LAST_KEY="minecraft.webmods.engineLast",ENGINE_MAX_TRIES=3;
 const engineHeldByFile=new Map();
+// Report only attributed failures. Never serialize a runtime, file, stack or configuration.
+function reportModIssue(side,mod,stage,error){
+try{
+const g=globalScope,shell=g.MinecraftWeb,worker=side==="server"&&typeof g.document==="undefined"&&typeof g.postMessage==="function";
+if(!worker&&!(shell&&typeof shell.modFailure==="function"))return;
+const name=mod&&(mod.json&&mod.json.name||mod.name||mod.id);
+const issue={side,mod:String(name||"Mod loader").slice(0,100),version:String(mod&&mod.version||"").slice(0,48),
+stage:String(stage).slice(0,170),detail:formatErrorShort(error).slice(0,1024)};
+if(worker){
+// A broken callback could run every tick. Bound both messages and retained strings.
+const site=engineSiteNow();
+if(site){
+const sent=site.reported||(site.reported=new Set());
+if(sent.size>=16)return;
+const key=issue.mod+"\n"+issue.stage+"\n"+issue.detail;
+if(sent.has(key))return;
+sent.add(key);}
+g.postMessage({__webcraftModFailure:issue});}
+else shell.modFailure(issue);
+}catch(_e){/* A diagnostic must never replace the original exception. */}}
+function reportModPlan(side,r){
+const state=r.status||r.runtimeStatus;
+if(state==="error"||state==="inactive")reportModIssue(side,r,state==="error"?"Reading mod archive":"Checking requirements",r.reason||r.runtimeReason);}
+
 /** How this page stands with mods, or null on a site without an engine for them: {mode,detail,side,files,asked,open}.
     mode "engine": the mods in files run; "none": there was none to start; "off", "safe", "failed": held back, and
     detail says why. asked are the mod files this start was to run (the stored choice, or the one given for this
@@ -76728,15 +78069,48 @@ const ds=new DecompressionStream("gzip"),w=ds.writable.getWriter();
 w.write(u).catch(_NOOP);
 w.close().catch(_NOOP);
 return new Response(ds.readable).arrayBuffer().then(function(b){return new Uint8Array(b);});}
+/** Read into the final buffer, including when a host decodes gzip before
+    delivery. Inspect the magic across chunk boundaries instead of relying
+    on the URL, MIME type or Content-Encoding. */
+async function engineBytes(response,size){
+if(!response.body||!Number.isSafeInteger(size)||size<=0||size>268435456){
+const u=new Uint8Array(await response.arrayBuffer());
+return u.length>2&&u[0]===0x1F&&u[1]===0x8B?engineGunzip(u):u;}
+const reader=response.body.getReader(),first=[];
+let magic=0,n=0;
+while(n<2){
+const chunk=await reader.read();
+if(chunk.done)throw new Error("Truncated engine download");
+const b=chunk.value;
+if(!b.length)continue;
+first.push(b);
+for(let i=0;i<b.length&&n<2;i++,n++)magic=(magic<<8)|b[i];}
+let stream=new ReadableStream({
+start(controller){for(const b of first)controller.enqueue(b);},
+async pull(controller){
+const chunk=await reader.read();
+if(chunk.done)controller.close();
+else controller.enqueue(chunk.value);},
+cancel(reason){return reader.cancel(reason);}});
+if(magic===0x1f8b)stream=stream.pipeThrough(new DecompressionStream("gzip"));
+const source=stream.getReader(),out=new Uint8Array(size);
+let p=0;
+for(;;){
+const {value,done}=await source.read();
+if(done)break;
+if(p+value.length>size){
+const e=new Error("Oversized engine download");
+source.cancel(e).catch(_NOOP);
+throw e;}
+out.set(value,p);p+=value.length;}
+if(p!==size)throw new Error("Truncated engine download");
+return out;}
 /** One of the site's files, as bytes or as the value of its JSON text. */
-function enginePart(url,json){
-return fetch(url).then(function(r){
+async function enginePart(url,json,size){
+const r=await fetch(url);
 if(!r.ok)throw new Error(String(url).slice(0,120)+": HTTP "+r.status);
-return r.arrayBuffer();
-}).then(function(b){
-const u=new Uint8Array(b);
-return u.length>2&&u[0]===0x1F&&u[1]===0x8B?engineGunzip(u):u;
-}).then(function(u){return json?JSON.parse(new TextDecoder("utf-8").decode(u)):u;});}
+const u=await engineBytes(r,size);
+return json?JSON.parse(new TextDecoder("utf-8").decode(u)):u;}
 function engineTries(v){
 try{
 const ls=globalScope.localStorage;
@@ -76749,7 +78123,8 @@ function engineTitle(){
 const s=engineSiteNow();
 if(s!==null&&s.side==="client")engineTries(0);}
 /** Gives up an engine with mods that did not start, so that the page can go on with the plain one. */
-function engineAbandon(site,x){
+function engineAbandon(site,x,stage){
+if(site.mode!=="failed")reportModIssue(site.side,null,stage,x);
 site.mode="failed";
 site.detail=x&&x.__cls?String(x.__cls).replace(/\//g,".")+(x.detailMessage?": "+x.detailMessage:""):formatErrorShort(x);
 site.files={};
@@ -76758,6 +78133,15 @@ if(site.side==="server")serverRuntime=null;else sharedRuntime=null;
 loadedModsById.clear();
 loadedModsByFilename.clear();
 modsEpoch=(modsEpoch+1)|0;}
+// WebWorkerBoot accepts two strictly ordered progress messages. Neither
+// message announces READY or enables the transport.
+function modBootProgress(g,worker,phase){
+if(!worker||typeof g.postMessage!=="function")return;
+// Include the completion time (48-bit little-endian Unix milliseconds).
+// The main thread may not dispatch this event until after client startup.
+const data=new Uint8Array(8);data[0]=5;data[1]=phase;
+for(let i=2,t=Date.now();i<8;i++,t=Math.floor(t/256))data[i]=t;
+g.postMessage({ch:"BOOT",dat:data.buffer});}
 function engineBegin(o){
 const g=globalScope,worker=o.worker===true,side=worker?"server":"client",parts={};
 // Addresses a worker can use as well.
@@ -76765,6 +78149,7 @@ for(const k of _OK(o.parts||{})){
 const v=o.parts[k];
 if(typeof v!=="string"||v==="")continue;
 try{parts[k]=worker||!g.location?v:new URL(v,g.location.href).href;}catch(_e){parts[k]=v;}}
+const sizes=parts.sizes=o.parts&&o.parts.sizes||{};
 g.__minecraftEngineParts=parts;
 const site={mode:"none",detail:"",side,files:{},asked:{},open:"",fabric:false};
 g.__minecraftEngineSite=site;
@@ -76783,17 +78168,21 @@ const held=!worker&&session&&typeof session.held==="string"?session.held:null;
 const last=function(on){if(!worker)try{if(on)g.localStorage.setItem(ENGINE_LAST_KEY,"1");else g.localStorage.removeItem(ENGINE_LAST_KEY);}catch(_e){}};
 const prep=(o.off===true||held!==null?Promise.resolve([]):storedMods(states)).then(function(jars){
 if(o.off===true){site.mode="off";site.detail="Started without mods, as the address asks";return null;}
-if(held!==null){site.mode="failed";site.detail=held;return null;}
+if(held!==null){site.mode="failed";site.detail=held;reportModIssue(side,null,"Previous mod start",held);return null;}
 if(!worker){
 for(const j of jars)site.asked[j.filename]=true;
 if(jars.length===0)return null;
-const runs=function(s){return createEngineLoader(null).plan(jars,{side:s}).some(function(r){return r.status==="active";});};
-if(!runs("client")&&!runs("server"))return null;
+const plan=createEngineLoader(null).plan(jars,{side});
+const active=function(r){return r.status==="active";};
+if(!plan.some(active)&&!createEngineLoader(null).plan(jars,{side:"server"}).some(active)){
+for(const r of plan)reportModPlan(side,r);
+return null;}
 const n=engineTries();
 if(n>=ENGINE_MAX_TRIES){
 engineTries(0);
 site.mode="safe";
 site.detail="The mods did not start "+n+" times in a row, so the game started without them";
+reportModIssue(side,null,"Repeated startup failure",site.detail);
 return null;}
 engineTries(n+1);
 const asks=createEngineLoader(null).lacksFabric(jars,{side:"client"})||createEngineLoader(null).lacksFabric(jars,{side:"server"});
@@ -76801,10 +78190,11 @@ site.fabric=asks!==""&&typeof parts.fabric==="string";
 if(asks!=="")say(site.fabric?"adding Fabric API: "+asks:"Fabric API is missing and this site has none to add: "+asks);
 }else site.fabric=o.fabric===true&&typeof parts.fabric==="string";
 const fabric=site.fabric?enginePart(parts.fabric,false):Promise.resolve(null);
-return Promise.all([enginePart(parts.table,true),enginePart(parts.classes,false),enginePart(parts.mixins,false),storedConfigs(),fabric]).then(function(v){
+return Promise.all([enginePart(parts.table,true,sizes.table),enginePart(parts.classes,false,sizes.classes),enginePart(parts.mixins,false,sizes.mixins),storedConfigs(),fabric]).then(function(v){
 g.__minecraftMcClassPack=v[1];
 g.__minecraftMixinPack=v[2];
 if(v[4]!==null)jars.push({filename:"fabric-api.jar",bytes:v[4],bundled:true});
+modBootProgress(g,worker,1);
 say("parts are here, "+jars.length+" mod file(s)"+(v[4]!==null?", Fabric API added":""));
 return{table:v[0],jars,configs:v[3]};});});
 // The engine with mods is loaded here; any other one as before.
@@ -76819,12 +78209,17 @@ if(!mine(src))return real.call(T,src,options);
 return prep.then(function(p){
 if(p===null)throw new Error("There are no mods to start this engine with");
 const m=engineMods({side,table:p.table,jars:p.jars,
-onError:function(id,where,x){if(typeof console!=="undefined"&&console.error)console.error("[mods] "+id+" "+where+": "+(x&&x.__cls?String(x.__cls).replace(/\//g,".")+": "+x.detailMessage:formatErrorShort(x)));}});
+onError:function(id,where,x){
+const l=site.engine&&site.engine.runtime._modLoader;
+reportModIssue(side,l&&l.byId.get(id)||{id},where,x);
+if(typeof console!=="undefined"&&console.error)console.error("[mods] "+id+" "+where+": "+(x&&x.__cls?String(x.__cls).replace(/\//g,".")+": "+x.detailMessage:formatErrorShort(x)));}});
 site.engine=m;
 const opts=_OA({},options||{},{installImports:function(i){if(options&&options.installImports)options.installImports(i);m.imports(i);}});
 return real.call(T,src,opts).then(function(tv){
 m.attach(tv.instance.exports);
 const put=m.configs(p.configs),records=m.load(),L=m.runtime._modLoader;
+for(const r of records)if(r&&!r.skippedDuplicate)reportModPlan(side,r);
+if(L&&L.aside)for(const mod of L.aside.values())if(mod.parent)reportModIssue(side,mod,"Checking requirements",mod.aside);
 for(const j of p.jars)if(j.bundled!==true)site.files[j.filename]=true;
 // The files whose mod runs here, and whether a mod is among them that hands every mod's assets and data to the game
 // (the resource loader of Fabric API) or brings the shared tags: the game then has the real files, as on an install
@@ -76834,11 +78229,12 @@ for(const r of records)if(r&&typeof r.filename==="string"&&r.runtimeStatus==="ac
 site.packs=!!(L&&L.byId&&(L.byId.has("fabric-resource-loader-v0")||L.byId.has("fabric-resource-loader-v1")));
 site.tags=!!(L&&L.byId&&L.byId.has("fabric-convention-tags-v2"));
 site.mode="engine";
+modBootProgress(g,worker,2);
 say("started with "+(L?L.mods.length:0)+" mod(s), "+put+" config file(s)"+(L&&L.mixins?", mixins left out "+L.mixins.dropped.length:""));
 for(const r of records)if(r.errors&&r.errors.length&&typeof console!=="undefined"&&console.warn)console.warn("[mods] "+r.id+": "+r.errors.slice(0,6).join(" | "));
 return tv;});
 }).catch(function(x){
-engineAbandon(site,x);
+engineAbandon(site,x,"Starting mod engine");
 if(typeof console!=="undefined"&&console.error)console.error("[mods] The game could not start with mods: "+site.detail,x&&x.stack||"");
 throw x;});};
 return prep.then(function(p){
@@ -76861,7 +78257,7 @@ try{Object.defineProperty(g,"__minecraftWorkerServerRuntime",{configurable:true,
 get:function(){return site.mode==="failed"?(was===null?undefined:was):all;},set:_NOOP});}catch(_e){g.__minecraftWorkerServerRuntime=all;}
 return{wasm:parts.wasm};});
 }).catch(function(x){
-engineAbandon(site,x);
+engineAbandon(site,x,"Preparing mods");
 if(typeof console!=="undefined"&&console.error)console.error("[mods] The mods could not be prepared: "+site.detail,x&&x.stack||"");
 throw x;});}
 /** What the page is told about mod files while the engine that runs here has none of them: set aside ones say so,
@@ -76878,6 +78274,7 @@ const fixed=p.status==="error"||p.status==="inactive"&&!(p.needs&&p.needs.length
 const r={ok:fixed&&p.status==="inactive",engineRecord:true,held:true,id:p.id,name:p.name,version:p.version,filename:j.filename,classesLoaded:0,methodsCompiled:0,entrypointsRun:[],
 mixinsAttached:0,mixinsUnsupported:0,unsupportedTargets:[],needsRestart:!fixed,setAside:fixed&&p.status==="inactive",
 runtimeStatus:fixed?p.status:"restart",runtimeReason:fixed?p.reason:why,errors:fixed&&p.status==="inactive"?[]:[fixed?p.reason:why],summary:fixed?p.reason:why};
+if(fixed&&site.mode!=="off"&&site.mode!=="failed"&&site.mode!=="safe")reportModPlan(site.side,p);
 engineHeldByFile.set(j.filename,r);
 if(p.id)engineHeldByFile.set(p.id,r);
 return r;});}

@@ -432,6 +432,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		int semanticKind;   // K_COLOR, K_DEPTH, ...
 		int semanticIndex;  // colortex idx, depth idx, custom tex view handle, etc.
 		int customSamplerHandle;
+		int initialView;
 		boolean unfilterable;
 
 		SamplerSlot(final String name, final int texBinding, final int sampBinding, final int wgslKind, final String viewDim) {
@@ -530,6 +531,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		boolean marksScene;
 		boolean hasCustomAlphaTest;
 		boolean hasDiscard;
+		int postStage;
 		int outputLocMask;
 		int postOrderIndex = -1;
 		int[] drawBuffers = EMPTY_INTS;
@@ -920,6 +922,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 	private boolean[] fullScreenWritten;
 	private int translucentReadWriteMask;
 	private final boolean[] flipped = new boolean[ShaderPack.MAX_COLOR_TARGETS];
+	private final ShaderPack.StageWrites stageWrites = new ShaderPack.StageWrites();
 	private int staleColorMainMask;
 	private int staleColorAltMask;
 	private int staleShadowColorMask;
@@ -1940,7 +1943,8 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 		pass.dynamicBlocks = dynBlocks.toArray(new BlockSlot[0]);
 
 		// Honor Naga's hasSampler:false when texelFetch-only compacts out sampler binding
-		String stage = stageOf(pass.name);
+		String stage = ShaderPack.stageOf(pass.name);
+		pass.postStage = ShaderPack.postStage(stage);
 		if (meta.has("samplers") && meta.get("samplers").isJsonArray()) {
 			JsonArray arr = meta.getAsJsonArray("samplers");
 			List<SamplerSlot> sList = new ArrayList<>(arr.size());
@@ -3020,6 +3024,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 			this.ensureSize(w, h);
 			this.clearTargetsForFrame(uniforms, this.directScene || this.hasPreparePasses);
 			Arrays.fill(this.flipped, false);
+			this.stageWrites.reset();
 
 			// Run prepare* fullscreen passes before shadow/terrain/entities (Iris order)
 			if (this.hasPreparePasses) {
@@ -3350,6 +3355,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 			if (!this.prepareRanThisFrame) {
 				this.clearTargetsForFrame(uniforms, this.hasPreparePasses);
 				Arrays.fill(this.flipped, false);
+				this.stageWrites.reset();
 				this.sceneTargetPrepared = false;
 				for (int i = 0, n = this.passes.size(); i < n; i++) {
 					WgpuPass p = this.passes.get(i);
@@ -3603,6 +3609,7 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 			Target writtenTarget = this.targets[idx];
 			int writtenTex = this.scratchTexHandles[i];
 			int bit = 1 << idx;
+			this.stageWrites.publish(p.postStage, bit, i, p.outputLocMask, p.flipMask, p.flipValue);
 			if (writtenTarget.altTex != writtenTarget.mainTex && ((p.flipMask & bit) == 0 || (p.flipValue & bit) != 0)) {
 				this.flipped[idx] = !this.flipped[idx];
 			}
@@ -3681,6 +3688,9 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 			SamplerSlot s = p.samplers[i];
 			if (s.semanticKind == K_COLOR) {
 				int idx = s.semanticIndex;
+				if (s.initialView != 0 && this.stageWrites.initial(p.postStage, idx)) {
+					continue;
+				}
 				Target t = (idx >= 0 && idx < this.targets.length) ? this.targets[idx] : null;
 				if (t != null && t.mipmap && (p.mipmapMask & (1 << idx)) != 0) {
 					int tex = this.readableColorTex(t);
@@ -4494,8 +4504,11 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 
 		for (int i = 0; i < pass.samplers.length; i++) {
 			SamplerSlot s = pass.samplers[i];
-			int view = this.resolveSamplerView(s, vanillaTexHandles, attachedColorTexHandles, attachedColorCount);
-			int samp = s.sampBinding >= 0 ? this.resolveSamplerHandle(pass, s, vanillaSampHandles) : 0;
+			boolean initial = s.initialView != 0 && this.stageWrites.initial(pass.postStage, s.semanticIndex);
+			int view = initial ? s.initialView
+				: this.resolveSamplerView(s, vanillaTexHandles, attachedColorTexHandles, attachedColorCount);
+			int samp = s.sampBinding < 0 ? 0 : initial && !s.unfilterable ? s.customSamplerHandle
+				: this.resolveSamplerHandle(pass, s, vanillaSampHandles);
 			key[kn++] = view;
 			key[kn++] = samp;
 			keyHash = (keyHash ^ view) * 0x01000193;
@@ -4878,18 +4891,22 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 			return;
 		}
 		Integer customView = this.customViewBySampler.get(stage + ":" + name);
-		if (customView == null && "final".equals(stage)) {
+		boolean inheritComposite = customView == null && "final".equals(stage);
+		if (inheritComposite) {
 			customView = this.customViewBySampler.get("composite:" + name);
 		} else if (customView == null && "shadow".equals(stage)) {
 			customView = this.customViewBySampler.get("gbuffers:" + name);
 		}
-		if (customView != null) {
-			slot.semanticKind = K_CUSTOM;
-			slot.semanticIndex = customView;
-			slot.customSamplerHandle = this.samplerForCustomView(customView);
-			return;
-		}
 		int color = ShaderPack.colorTargetIndex(name);
+		if (customView != null) {
+			slot.customSamplerHandle = this.samplerForCustomView(customView);
+			if (color < 0 || !(inheritComposite || ShaderPack.isPostTexture(stage))) {
+				slot.semanticKind = K_CUSTOM;
+				slot.semanticIndex = customView;
+				return;
+			}
+			slot.initialView = customView;
+		}
 		if (color >= 0) {
 			Target t = this.target(color);
 			slot.semanticKind = K_COLOR;
@@ -6116,25 +6133,6 @@ public final class WebGpuShaderPackRuntime implements ShaderPackBackend, WebGpuP
 			return EMPTY_INTS;
 		}
 		return prog.drawBuffers;
-	}
-
-	private static String stageOf(final String pass) {
-		if ("final".equals(pass)) {
-			return "final";
-		}
-		if (pass.startsWith("shadow")) {
-			return "shadow";
-		}
-		if (pass.startsWith("gbuffers_")) {
-			return "gbuffers";
-		}
-		if (pass.startsWith("prepare")) {
-			return "prepare";
-		}
-		if (pass.startsWith("deferred")) {
-			return "deferred";
-		}
-		return "composite";
 	}
 
 	private static int classifyBlockKind(final String name) {

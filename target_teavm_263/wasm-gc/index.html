@@ -792,8 +792,8 @@
 				if (window.EaglerJvmTranslator && window.EaglerJvmBridge) { return Promise.resolve(true); }
 				if (!jvmModsPromise) {
 					jvmModsPromise = Promise.all([loadScriptsOrdered([
-						"minecraft-web-jvm-translator.js",
-						"minecraft-web-jvm-bridge.js"
+						window.__minecraftEngineParts && window.__minecraftEngineParts.translator || "minecraft-web-jvm-translator.js",
+						window.__minecraftEngineParts && window.__minecraftEngineParts.bridge || "minecraft-web-jvm-bridge.js"
 					]), fetchMcClassPack()]).then(function (res) {
 						var ok = res[0];
 						var loaded = !!(ok && ok[0] && ok[1] && window.EaglerJvmTranslator && window.EaglerJvmBridge);
@@ -1331,14 +1331,18 @@
 					// in it; a start that fails goes on with the plain engine.
 					var engineMods = null;
 					if (!requestedProfile && window.__minecraftEngineParts && window.__minecraftEngineWanted) {
+						var engineNoMods = /[?&]nomods=1(?:[&]|$)/.test(location.search || "");
 						try {
 							if (await window.__minecraftEnsureJvmMods() && typeof window.EaglerJvmTranslator.engineBegin === "function") {
 								engineMods = await window.EaglerJvmTranslator.engineBegin({
 									parts: window.__minecraftEngineParts,
-									off: /[?&]nomods=1(?:[&]|$)/.test(location.search || "")
+									off: engineNoMods
 								});
+							} else if (!engineNoMods) {
+								throw new Error("The Java mod runtime did not load");
 							}
 						} catch (engineErr) {
+							if (!engineNoMods && shell.modBootFailure) shell.modBootFailure("Preparing mods", engineErr);
 							console.error("[26.3-wasm-gc] the mods could not be prepared; starting without them", engineErr);
 							engineMods = null;
 						}
@@ -1358,6 +1362,7 @@
 					function fallbackToVanilla(reason) {
 						if (fallbackTriggered) { return; }
 						fallbackTriggered = true;
+						if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", reason, requestedProfile);
 						if (engineMods) {
 							engineMods = null;
 							console.error("[26.3-wasm-gc] the mods failed to start; going on without them", reason);

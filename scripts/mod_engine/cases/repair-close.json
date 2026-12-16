@@ -1,0 +1,28 @@
+[
+  {
+    "block": "easyanvils:minecraft/anvil",
+    "screen": "ModAnvilScreen",
+    "inputs": [
+      {
+        "index": 0,
+        "item": "minecraft:iron_pickaxe",
+        "damage": 180
+      },
+      {
+        "index": 1,
+        "item": "minecraft:iron_ingot"
+      }
+    ],
+    "result": {
+      "index": 2,
+      "item": "minecraft:iron_pickaxe",
+      "repair": true,
+      "hotbar": {
+        "slot": 1,
+        "cost": 1,
+        "variant": "easyanvils:minecraft/chipped_anvil"
+      }
+    },
+    "item": "minecraft:anvil"
+  }
+]

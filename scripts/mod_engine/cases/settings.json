@@ -1,0 +1,38 @@
+{
+  "files": {
+    "betterdays-common.toml": "[time]\ndaySpeed = 2.0\nnightSpeed = 2.0\n"
+  },
+  "clockRate": 2,
+  "hotkeys": [
+    {
+      "keys": [
+        "A",
+        "C"
+      ],
+      "screen": "MaLiLibConfigGui",
+      "edit": {
+        "file": "malilib.json",
+        "point": [
+          204,
+          126
+        ],
+        "path": [
+          "Generic",
+          "enableActionbarMessages",
+          "enabled"
+        ],
+        "expected": false
+      }
+    }
+  ],
+  "worldToggle": {
+    "offset": [
+      -12,
+      0
+    ],
+    "before": "Add to Favorites",
+    "after": "Remove from Favorites",
+    "reload": true,
+    "dataFile": "cherishedworlds-favorites.dat"
+  }
+}

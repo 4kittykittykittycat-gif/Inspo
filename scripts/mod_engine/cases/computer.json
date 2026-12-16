@@ -1,0 +1,24 @@
+[
+  {
+    "grid": [
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:redstone",
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:glass_pane",
+      "minecraft:stone"
+    ],
+    "output": "computercraft:computer_normal",
+    "table": true,
+    "place": true,
+    "computer": {
+      "screen": "dan200/computercraft/client/gui/ComputerScreen",
+      "owner": "dan200/computercraft/client/gui/AbstractComputerScreen",
+      "terminal": "dan200/computercraft/core/terminal/Terminal",
+      "buffer": "dan200/computercraft/core/terminal/TextBuffer"
+    }
+  }
+]

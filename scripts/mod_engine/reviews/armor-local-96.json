@@ -1,0 +1,123 @@
+{
+  "build": "local-96",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-32/minecraft-web-jvm-translator.js": "a9ea482c7824430e09b19802fecd509670211afd3bb642cf7e29895e65281a5d",
+    "build/site-astra-32/wasm-gc/classes263m.wasm": "b3392030ff967720eb5d8e30e6fddb4efe06f47877f6796c7c5e796accd1d30b",
+    "build/pack-local-96/armor.json": "a86024756b41b2c847a4fbc6c34596968767e043e9d39c2cd7446adb316b28ab",
+    "build/pack-local-96/armor.log": "53aa369c15c7fc0854e14f29edba35f8a241f39bb251c1f2b8acf5ac99457720",
+    "build/pack-local-96/armor-recipe-1.jpg": "bc7ad6c90bc258e32e0ec70d7c5f9c1b386abab25848c63be7a0d8d51dd0fef5",
+    "build/pack-local-96/armor-crafted-1.jpg": "bb96168a3a7bb599f8a6877d3adb82d9aa456303258690b8b8a6b6eda64baa04",
+    "build/pack-local-96/armor-armor-before.jpg": "97f2b1e67c063a856f010d1eae44db39bce7e2eb6b2373253bd745d0c80545f0",
+    "build/pack-local-96/armor-armor-head.jpg": "9e314affe49d0b4c26815863b4665d0edda1102edb9e3a4f1538e25ce798f98d",
+    "build/pack-local-96/armor-armor-chest.jpg": "2f86c5aaee5325853c6b01790b958697c5fd0de625a9e5e7e80ae165626e73ee",
+    "build/pack-local-96/armor-armor-legs.jpg": "9db9e96378683c95894b4b90baf4d40ea047421a92f6bcafed8f35cdecf6267e",
+    "build/pack-local-96/armor-armor-feet.jpg": "ad74f69548f58df222396576ea6b87b5ae172e36f36ac2642505945743eab62b",
+    "build/pack-local-96/armor-armor-equipped.jpg": "46396d800393c377f965d00e6be303add19ec5880fb73939ccc984cca018cbe0",
+    "build/pack-local-96/armor-pause.jpg": "aa75b2fcab8263f43eb41c13bdfc663cf97baa6886823e985734c59dd31ae856",
+    "build/pack-local-96/armor-world-list.jpg": "4196e169ab370b70030db55d49d8395d9077f38be48395e78d154791765fb5cd",
+    "build/pack-local-96/armor-armor-restored.jpg": "a746f46d203c830df7bc5b02ea5cdd349bf9c6df602c6e4199d9614e094ea29d",
+    "build/pack-local-96/armor-armor-hud.jpg": "a2fa19ab0abbf53541c877cdb11fbf5989160c0fce7ce9d8b5634bd1bc93c92a"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8295/?webgl&seed=8675309",
+    "build": "local-96",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          null,
+          "minecraft:bone"
+        ],
+        "output": "immersive_armors:bone_helmet",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      }
+    ],
+    "profileJoin": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "armor": [
+      {
+        "slot": "head",
+        "item": "immersive_armors:bone_helmet",
+        "crafted": true
+      },
+      {
+        "slot": "chest",
+        "item": "advancednetherite:netherite_diamond_chestplate",
+        "crafted": false
+      },
+      {
+        "slot": "legs",
+        "item": "dragonloot:dragon_leggings",
+        "crafted": false
+      },
+      {
+        "slot": "feet",
+        "item": "minecraft:iron_boots",
+        "crafted": false
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "immersive-armors": {
+      "evidence": "build/pack-local-96/armor.json",
+      "observation": "The survival player crafted a Bone Helmet, moved that exact output from slot 18 to the head and gained one armor point. The helmet rendered on the player and remained equipped on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "advanced-netherite": {
+      "evidence": "build/pack-local-96/armor.json",
+      "observation": "The Netherite-Diamond Chestplate showed +9 armor in the tooltip. Equipping it alongside the crafted helmet increased the server and client values from one to ten. Its inventory icon and turquoise trim appeared after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "dragonloot": {
+      "evidence": "build/pack-local-96/armor.json",
+      "observation": "Dragon Scale Leggings added nine points with the helmet and chestplate equipped. Iron boots brought the total to 21. The server reconfirmed all four slots and both sides still reported 21 after reload. The player model showed the leggings.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-32",
+    "files": 5146,
+    "sha256": "8bb45cfe7b51b29f75ea62bacdcda13408b64fe1253c324fd8c4693ed6420963"
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "build": "local-286-gallery",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-70",
+    "files": 5146,
+    "sha256": "419a492ee063993528acb9d92930f180d833dbe4794f53ac7d991839ed2e1e57"
+  },
+  "files": {
+    "build/site-astra-70/minecraft-web-jvm-translator.js": "048da25abeaa828af04d55f456c2aacf050d152fa0cfa3098aad4aaf0e6fdc5f",
+    "build/site-astra-70/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-286-gallery/gallery-create.jpg": "13404919ad145bba17a084211881e3a3c28d57ad9460ba34fbd81c309c4e27d4",
+    "build/pack-local-286-gallery/gallery-gallery-collected-1.jpg": "baec09f5ffefcfd12dd53b011f5638e51a48b400de9a534743f094b8e8d86586",
+    "build/pack-local-286-gallery/gallery-gallery-collected-2.jpg": "dc9897d5c82eaea508ab067e5108f64432bf708e604ef786f933b45e83dd0d6b",
+    "build/pack-local-286-gallery/gallery-gallery-collected-3.jpg": "ab45625e855fe5835132afb86db0f41efdeeb5a6af547b0ef776930c0bfda60d",
+    "build/pack-local-286-gallery/gallery-gallery-mounted-1.jpg": "347375c5007de7c9924249b63c5bd7e25a34388f3bfa6b1dba8daedd8d14c895",
+    "build/pack-local-286-gallery/gallery-gallery-mounted-2.jpg": "1691fdbfef9dfba0f4ae677c26237c61843473026e3140e5f23ad4f41a4ea885",
+    "build/pack-local-286-gallery/gallery-gallery-mounted-3.jpg": "fc8972fe9e9ac8177fef085b453f672d1610c8a707132745c5b8ab2816cfc07a",
+    "build/pack-local-286-gallery/gallery-gallery-pause.jpg": "21aee9b12a47f7677e98e2d8c950ddd498459952e16dc60b44da40e30a7d8eae",
+    "build/pack-local-286-gallery/gallery-gallery-reopened.jpg": "7615ac4cb929fa8caec17bb0db478b8d980fd875f96209309b2cb45ecc4cfd94",
+    "build/pack-local-286-gallery/gallery-gallery-restored-1.jpg": "347375c5007de7c9924249b63c5bd7e25a34388f3bfa6b1dba8daedd8d14c895",
+    "build/pack-local-286-gallery/gallery-gallery-restored-2.jpg": "1691fdbfef9dfba0f4ae677c26237c61843473026e3140e5f23ad4f41a4ea885",
+    "build/pack-local-286-gallery/gallery-gallery-restored-3.jpg": "fc8972fe9e9ac8177fef085b453f672d1610c8a707132745c5b8ab2816cfc07a",
+    "build/pack-local-286-gallery/gallery-gallery-saved.jpg": "d8df0d5ba15f7e471b470c4700689e847d7a16eb37a34aaf6f7496c84e8cff37",
+    "build/pack-local-286-gallery/gallery-gallery-world-list.jpg": "3ae258173b46a42b95d9793eecab4ac308ec91cb8cb39337904a29de047498d4",
+    "build/pack-local-286-gallery/gallery-interactions-methods.json": "411fdd4bfe73bf04dd455a1035fee3135c4c832e1b6228660a1d7a44c4ed00d0",
+    "build/pack-local-286-gallery/gallery-interactions.cpuprofile": "2c7fdddc4275a6b3edc61c4943a5b567e31f96c1da5bb05c2ee46b9310ba1ff6",
+    "build/pack-local-286-gallery/gallery-inventory.jpg": "4ac27202af72f2da470d6e0d0d7d03b3adc48e1df4b58a74f1ae8ec7f68d7dfd",
+    "build/pack-local-286-gallery/gallery-join-methods.json": "9c57af499c2c0485d123fecab301e3e95210322eae6291642ec6b8a37abcd32d",
+    "build/pack-local-286-gallery/gallery-join.cpuprofile": "248c646633dcf9ad6bd27cc369393f38cd469ff8b54ec9e9e53c26afc7bd912a",
+    "build/pack-local-286-gallery/gallery-server-methods.json": "ec753364024e809f038c46e651092fc02ef07d204d7efba5b331a781613c8260",
+    "build/pack-local-286-gallery/gallery-server.cpuprofile": "40235f9a7e656d12672a9a72f487085467a6a6db3510b6deedd85a9932e5246f",
+    "build/pack-local-286-gallery/gallery-serverPlay-methods.json": "6e377b2e1a471789e3bef9077fae834b3d663d1cc1799f414f3ca83607cd7058",
+    "build/pack-local-286-gallery/gallery-serverPlay.cpuprofile": "52ccf799c453b8010aff948e59ae064b4031669b9efa4641add0ff4ef98ee04d",
+    "build/pack-local-286-gallery/gallery-superflat.jpg": "5d7e8cfa038a38676aca584583ef1c255ef411b6c0154b8df4b64512073a0481",
+    "build/pack-local-286-gallery/gallery-title.jpg": "ca92af9ca05ba9284dab3d8d4c18d7348a1d83ebf4f10f76a3eaf426a6035dfc",
+    "build/pack-local-286-gallery/gallery-world.jpg": "4f4e2c0dcd6025caac0f10b158bc5ea5fce4de220a6fe532f6c0c0c16245056d",
+    "build/pack-local-286-gallery/gallery.json": "0cceeabd2aa4f5f4cc86487d4d165e49033e259d490fd179dcdab32ebe550284",
+    "build/pack-local-286-gallery/gallery.log": "3b33e1bb1a94d5f4d56d52df9bf9ae4e2f215f63b9ad066a6037010d2b1812e3"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8333/?webgl&seed=8675309",
+    "build": "local-286-gallery",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "gallery": [
+      {
+        "variant": "mcwpaintings:tropical_fish",
+        "width": 1,
+        "height": 1
+      },
+      {
+        "variant": "mcwpaintings:taiga_medium",
+        "width": 3,
+        "height": 1
+      },
+      {
+        "variant": "mcwpaintings:wither_rose",
+        "width": 3,
+        "height": 3
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "macaws-paintings": {
+      "evidence": "build/pack-local-286-gallery/gallery.json",
+      "observation": "The player mounted Tropical Fish (1×1), Taiga Medium (3×1) and Wither Rose (3×3) in survival. All three pictures matched the archive artwork before and after reopening. Server variants, positions, dimensions and UUIDs persisted. Each break left a bare wall and the player collected exactly one more painting, ending with three.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-286-gallery/gallery.json",
+      "observation": "Both sides dispatched tick events and handled networking. Both connections exchanged the Fabric protocol, custom ingredient data and accepted attachments. The three custom painting variants were still synchronized after the second login.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$119.onEndTick",
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Loop$124.onEndTick",
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.handle",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$79.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$75.onEndTick",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle",
+        "net/fabricmc/fabric/impl/networking/server/ServerConfigurationNetworkAddon.handle"
+      ]
+    }
+  }
+}

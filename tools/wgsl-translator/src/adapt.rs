@@ -668,7 +668,8 @@ pub fn adapt(vertex: &str, fragment: &str) -> Result<Adapted, String> {
                 free - 1
             }
         };
-        outputs.push(Located { name: out.name.clone(), ty: out.ty.clone(), location });
+        let ty = if out.array.is_empty() { color_output(&out.ty).0 } else { &out.ty };
+        outputs.push(Located { name: out.name.clone(), ty: ty.to_owned(), location });
     }
 
     let shared = Shared { uniforms: &uniforms, blocks: &blocks, samplers: &samplers, varying_at: &varying_at, attributes: &attributes, outputs: &outputs };
@@ -717,6 +718,24 @@ impl Edits<'_> {
         }
         out.push_str(&self.src[at..]);
         out
+    }
+}
+
+// WebGPU requires at least as many components as the attachment format.
+// A logical RGB target can use RGBA storage. Supply the default missing
+// channels at the boundary so the pack still reads and writes its own type.
+fn color_output(ty: &str) -> (&str, &str) {
+    match ty {
+        "float" => ("vec4", ", 0.0, 0.0, 1.0"),
+        "vec2" => ("vec4", ", 0.0, 1.0"),
+        "vec3" => ("vec4", ", 1.0"),
+        "int" => ("ivec4", ", 0, 0, 1"),
+        "ivec2" => ("ivec4", ", 0, 1"),
+        "ivec3" => ("ivec4", ", 1"),
+        "uint" => ("uvec4", ", 0u, 0u, 1u"),
+        "uvec2" => ("uvec4", ", 0u, 1u"),
+        "uvec3" => ("uvec4", ", 1u"),
+        _ => (ty, ""),
     }
 }
 
@@ -787,7 +806,13 @@ fn rewrite(scan: &Scan, vertex: bool, shared: &Shared) -> Result<String, String>
                     if vertex == input {
                         // an attribute, or a fragment output
                         let list = if vertex { shared.attributes } else { shared.outputs };
-                        let location = list.iter().find(|l| l.name == name).unwrap().location;
+                        let slot = list.iter().find(|l| l.name == name).unwrap();
+                        let location = slot.location;
+                        if !input && slot.ty != io.ty {
+                            write!(text, "{} {name}; layout(location = {location}) out {} mcw_color_{location}; ", io.ty, slot.ty).unwrap();
+                            write!(after_main, "mcw_color_{location} = {}({name}{}); ", slot.ty, color_output(&io.ty).1).unwrap();
+                            continue;
+                        }
                         let dir = if input { "in" } else { "out" };
                         write!(text, "layout(location = {location}) {}{dir} {} {name}{}; ", io.interp, io.ty, io.array).unwrap();
                         continue;

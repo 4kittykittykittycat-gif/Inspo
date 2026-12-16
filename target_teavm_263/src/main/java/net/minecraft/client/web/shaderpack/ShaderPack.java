@@ -337,6 +337,55 @@ public final class ShaderPack {
 		return -1;
 	}
 
+	static String stageOf(final String pass) {
+		if ("final".equals(pass)) {
+			return "final";
+		}
+		if (pass.startsWith("shadow")) {
+			return "shadow";
+		}
+		if (pass.startsWith("gbuffers_")) {
+			return "gbuffers";
+		}
+		if (pass.startsWith("prepare")) {
+			return "prepare";
+		}
+		if (pass.startsWith("deferred")) {
+			return "deferred";
+		}
+		return "composite";
+	}
+
+	// Custom colortex images supply the input to a post-processing stage.
+	// Once a pass publishes that target, later passes need its result, even
+	// after an even number of flips. The final pass inherits composite inputs.
+	static int postStage(final String stage) {
+		return "prepare".equals(stage) ? 0 : "deferred".equals(stage) ? 1 : 2;
+	}
+
+	static boolean isPostTexture(final String stage) {
+		return "prepare".equals(stage) || "deferred".equals(stage) || "composite".equals(stage);
+	}
+
+	static final class StageWrites {
+		private final int[] written = new int[3];
+
+		void reset() {
+			this.written[0] = this.written[1] = this.written[2] = 0;
+		}
+
+		boolean initial(final int stage, final int target) {
+			return (this.written[stage] & (1 << target)) == 0;
+		}
+
+		void publish(final int stage, final int bit, final int slot, final int outputs,
+			final int flipMask, final int flipValue) {
+			if ((outputs & (1 << slot)) != 0 && ((flipMask & bit) == 0 || (flipValue & bit) != 0)) {
+				this.written[stage] |= bit;
+			}
+		}
+	}
+
 	public static int shadowColorTargetIndex(final String name) {
 		if (name == null) {
 			return -1;

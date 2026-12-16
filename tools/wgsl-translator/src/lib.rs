@@ -6,6 +6,7 @@
 //! leaves it (a GLSL ES 3.00 vertex and fragment stage, see [`adapt`]).
 
 pub mod adapt;
+mod component_args;
 
 use std::collections::HashSet;
 use std::fmt::Write;
@@ -204,6 +205,7 @@ fn finish_inner(mut module: naga::Module, source: &str, what: &str, compact: boo
     let mut info = validate(&module, source, what)?;
     let ubo = extract_ubo_layout(&module);
     if compact {
+        component_args::lower(&mut module, &info);
         naga::compact::compact(&mut module, naga::compact::KeepUnused::No);
         info = validate(&module, source, what)?;
     }
@@ -636,6 +638,60 @@ void main() {
             "implicit textureSample forbidden in vertex WGSL:\n{}",
             prog.vertex.wgsl
         );
+    }
+
+    #[test]
+    fn narrow_fragment_outputs_keep_their_type_inside_the_shader() {
+        let vs = "#version 300 es\nvoid main() { gl_Position = vec4(0.0); }";
+        let fs = r#"#version 300 es
+            layout(location = 0) out vec3 normal;
+            layout(location = 1) out uvec2 data;
+            layout(location = 2) out float weight;
+            layout(location = 3) out vec4 color;
+            void main() {
+                normal = gl_FragCoord.xyz;
+                data = uvec2(3u, 8u);
+                weight = dot(normal, normal);
+                color = vec4(normal, weight);
+                if (weight < 1.0) return;
+                normal *= 0.5;
+            }"#;
+        let prog = program_to_wgsl(vs, fs).expect("narrow outputs should work on RGBA attachments");
+        let frag = &prog.adapted.fragment;
+        assert!(frag.contains("vec4(normal, 1.0)"));
+        assert!(frag.contains("uvec4(data, 0u, 1u)"));
+        assert!(frag.contains("vec4(weight, 0.0, 0.0, 1.0)"));
+        assert!(frag.contains("out vec4 color;"));
+        assert_eq!(prog.fragment.outputs, vec![0, 1, 2, 3]);
+        assert_eq!(prog.adapted.outputs[1].ty, "uvec4");
+    }
+
+    #[test]
+    fn component_arguments_copy_back_before_using_the_return_value() {
+        let vs = "#version 300 es\nvoid main() { gl_Position = vec4(0.0); }";
+        let fs = r#"#version 300 es
+            precision highp float;
+            layout(location = 0) out vec4 color;
+            float change(inout float gain, out float limit) {
+                gain *= 0.5;
+                limit = gain + 1.0;
+                return limit;
+            }
+            void main() {
+                vec4 value = gl_FragCoord;
+                if (value.x > 0.0) {
+                    float total = change(value.y, value.z);
+                    value.w = total + value.y;
+                }
+                color = value;
+            }"#;
+        let program = program_to_wgsl(vs, fs).unwrap();
+        let wgsl = &program.fragment.wgsl;
+        let call = wgsl.lines().find(|s| s.contains("change(") && !s.contains("fn ")).unwrap();
+        assert!(call.contains('&') && !call.contains(".y") && !call.contains(".z"), "{call}");
+        let rest = wgsl.split_once(call).unwrap().1;
+        assert!(rest.contains(".y = ") && rest.contains(".z = "), "{rest}");
+        naga::front::wgsl::parse_str(wgsl).expect("WGSL must accept the emitted pointer arguments");
     }
 
     #[test]

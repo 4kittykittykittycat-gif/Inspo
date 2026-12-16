@@ -1,0 +1,117 @@
+{
+  "build": "local-89",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-31/minecraft-web-jvm-translator.js": "fb9f6065a91cff0ee835b4d40a2ad1635f96ac5f6373ac49112431c7fa6126d8",
+    "build/site-astra-31/wasm-gc/classes263m.wasm": "e930beb45a5eea59c3fdbfa03b4714719bdeede49fc0d69ec0220bd0f7ccb109",
+    "build/pack-local-89/wildlife.json": "1e2350fcb28cbca92afdd4bee8dd2f634e7ae852f15c9b03cac0cf570f95baff",
+    "build/pack-local-89/wildlife.log": "1c21d9449f2012d84ed8cf5b20dbf5c25f3ef027ccd5da0192aed977162d20e3",
+    "build/pack-local-89/wildlife-saved.jpg": "a1544221e9c114cb54c7f3271eed1e3167619849c0eddc66093a9bc5b15e3568",
+    "build/pack-local-89/wildlife-reopened.jpg": "fbd3f78feb857f16b88ffea540d495e2c10e6bdf46529c26817b196d61b5a129",
+    "build/pack-local-89/wildlife-animal-4-moved.jpg": "2d106086b3c84c2495fb9feeba3ee2de3d22017ad365ff716cc299e37390051a",
+    "build/pack-local-89/wildlife-animal-6-moved.jpg": "81bc2a8d6e0e26feb99175f0bff58bd579295d227dc8e4e97202df08a22e75ac",
+    "build/pack-local-89/wildlife-animal-1.jpg": "8c0f5e2302f9062b6212b0bbd3cca932948aee2ffc09a41e5ad34ad8d92e7aeb",
+    "build/pack-local-89/wildlife-animal-1-named.jpg": "d941597107b6dc11830aa7249129c21a433f5dae325055848cb8160447e911fc",
+    "build/pack-local-89/wildlife-animal-1-restored.jpg": "ccf1d464105cf8f7af41fb0c8396dd407805e786407dba1f22ac79a04fd9be33",
+    "build/pack-local-89/wildlife-animal-2.jpg": "f61847bcddec30e93f06f1a9ceccd2a4a63b40c7d17e592510290e081e93b8df",
+    "build/pack-local-89/wildlife-animal-2-named.jpg": "5d12ffea02e90ca2ff024c35016a3fbf8942481baeef6c1753f98f290bf3cbf3",
+    "build/pack-local-89/wildlife-animal-2-restored.jpg": "7f2da71588f5f685566571c8d8b8f73d00f5bbe83842f9a1ab6501ab49233622",
+    "build/pack-local-89/wildlife-animal-3.jpg": "36d64af50d1fa494fb8cc64b767a08f4c305984c1edd968f39700ba49f78140d",
+    "build/pack-local-89/wildlife-animal-3-named.jpg": "1fc213fccea5cc1c2d6ad4cbfcc9cba7c4e54c0e9c1ef80abbb3ac1f7f006a1c",
+    "build/pack-local-89/wildlife-animal-3-restored.jpg": "9f25493ddb5bab77e03207ae0943311da06273ddf61bb2ce6d89cecd161137b8",
+    "build/pack-local-89/wildlife-animal-4.jpg": "b1325bd523749add6a4128c6e56a9fc46f53c5cb6c85a5a99edb51b46c597bb7",
+    "build/pack-local-89/wildlife-animal-4-named.jpg": "cd30bcb49ca208d49b651edf288b772be76e34a5b5694308248cb04ed861f4f1",
+    "build/pack-local-89/wildlife-animal-4-restored.jpg": "797d558e75dc07b393af8f55472baf54556c8deb7b96339a6ea2a6255646ce11",
+    "build/pack-local-89/wildlife-animal-5.jpg": "eb57620d37a44902d8e86dada36e834c0a055b73dd145f07d497c05ec3221cfd",
+    "build/pack-local-89/wildlife-animal-5-named.jpg": "c29b0c44877702918064a9e856d9e38dd5e89663a3f23850c17445a5c54c436e",
+    "build/pack-local-89/wildlife-animal-5-restored.jpg": "cecddf1f438f4890acf51924b3bd13ce455ab429998b572e3999b231e8a232da",
+    "build/pack-local-89/wildlife-animal-6.jpg": "b6c5fb902d5cc7a22ba05bed0859dda0cf5c89721f49809c61aab7d5e6d2d949",
+    "build/pack-local-89/wildlife-animal-6-named.jpg": "b6c58e83ce35f6089b45ab046b73a45ee3352cd919ce458e39870a72e925d6ca",
+    "build/pack-local-89/wildlife-animal-6-restored.jpg": "7b262badcc29e8b99893d8349c8da1944568b6ac7f03cae6a19408634ca75c3c",
+    "build/pack-local-89/wildlife-animal-7.jpg": "ea75fc0e2c5892e0e531a286f7ad1dec45462882e3dd424132e585aabefb2032",
+    "build/pack-local-89/wildlife-animal-7-named.jpg": "870d12dffeed45ffe4e51c75f4c8d4118436932d18099e0722631649739b072a",
+    "build/pack-local-89/wildlife-animal-7-restored.jpg": "5177b502f7eebb407966cbd2ac30d46c44e05656851cd1f7f5e258ab4c198871"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8294/?webgl&seed=8675309",
+    "build": "local-89",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "registryCheck": true,
+    "frames": true,
+    "superflat": true,
+    "entities": [
+      {
+        "type": "minecraft:cow",
+        "egg": "minecraft:cow_spawn_egg"
+      },
+      {
+        "type": "naturalist:snake",
+        "egg": "naturalist:snake_spawn_egg"
+      },
+      {
+        "type": "naturalist:hedgehog",
+        "egg": "naturalist:hedgehog_spawn_egg"
+      },
+      {
+        "type": "naturalist:capybara",
+        "egg": "naturalist:capybara_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "naturalist:deer",
+        "egg": "naturalist:deer_spawn_egg"
+      },
+      {
+        "type": "promenade:capybara",
+        "egg": "promenade:capybara_spawn_egg",
+        "walk": true
+      },
+      {
+        "type": "promenade:duck",
+        "egg": "promenade:duck_spawn_egg"
+      }
+    ],
+    "waitTicking": true
+  },
+  "targets": {
+    "naturalist": {
+      "evidence": "build/pack-local-89/wildlife.json",
+      "observation": "Survival spawn eggs and name tags worked on a snake, hedgehog, capybara and deer. All four were visible and targetable with the same names and UUIDs after rejoining. The server confirmed capybara movement and the client walk counter advanced from 0 to 1.418.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "promenade": {
+      "evidence": "build/pack-local-89/wildlife.json",
+      "observation": "Spawned a capybara and duck in survival. Both rendered with their own models and kept their names and UUIDs through a reload. The capybara moved on the server and its walk counter advanced from 9.495 to 11.553. Its renderer was distinct from the Naturalist capybara's.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-31",
+    "files": 5146,
+    "sha256": "cf60474f1704a511c0636c17fa4eaf6b797a28ffc2703a15f4945c0cad2dd263"
+  }
+}

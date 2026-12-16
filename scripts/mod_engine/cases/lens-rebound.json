@@ -1,0 +1,8 @@
+[
+  {
+    "kind": "zoom",
+    "binding": "zoomify.key.zoom",
+    "assign": "J",
+    "toggle": false
+  }
+]

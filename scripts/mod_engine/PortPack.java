@@ -39,8 +39,8 @@ import org.objectweb.asm.tree.TypeInsnNode;
 
 /**
  * Class files of the classes this port patches, for mixins: Mojang's bytecode, with the port's in the methods it changed.
- * Arguments: the official jar, the list of changed methods, the output zip, the engine's rules (a "local" method runs from
- * Mojang's bytecode, so it keeps that body), then jars and folders of the port's classes.
+ * Arguments: the official jar, the list of changed methods, the output zip, the engine's rules, then jars and folders of
+ * the port's classes. Both local rules use bytecode. "local" keeps the original, "local-port" requires the browser body.
  */
 public final class PortPack {
 	private static final Map<String, byte[]> PORT = new HashMap<>();
@@ -58,7 +58,10 @@ public final class PortPack {
 	/** Official methods retained in the pack whose descriptor no longer exists in the port. */
 	private static final Map<String, List<String>> ORIGINAL_ONLY = new TreeMap<>();
 	private static final Map<String, Set<String>> CALLERS = new TreeMap<>();
+	private static final Map<String, Set<String>> INIT_READERS = new TreeMap<>();
+	private static final Map<String, Set<String>> INIT_TRIGGERS = new TreeMap<>();
 	private static final Set<String> LOCAL = new HashSet<>();
+	private static final Set<String> LOCAL_PORT = new HashSet<>();
 	private static int kept, replaced, added, whole, portOnly, dragged;
 
 	private PortPack() {
@@ -79,9 +82,27 @@ public final class PortPack {
 			for (int i = 2; part[0].equals("local") && i < part.length; i++) {
 				LOCAL.add(part[1] + "." + part[i]);
 			}
+			if (part[0].equals("local-port")) {
+				if (part.length != 3) throw new IllegalArgumentException("Expected local-port CLASS METHOD");
+				tops.add(top(part[1]));
+				LOCAL_PORT.add(part[1] + "." + part[2]);
+			}
+			if (part[0].equals("init-reader")) {
+				if (part.length != 3) throw new IllegalArgumentException("Expected init-reader CLASS METHOD_DESCRIPTOR");
+				tops.add(top(part[1]));
+				INIT_READERS.computeIfAbsent(part[1], key -> new TreeSet<>()).add(part[2]);
+			}
 		}
 		for (int i = 4; i < args.length; i++) {
 			read(Path.of(args[i]), tops, PORT);
+		}
+		for (String rule : LOCAL_PORT) {
+			String owner = rule.substring(0, rule.lastIndexOf('.')), name = rule.substring(owner.length() + 1);
+			if (LOCAL.contains(rule)) throw new IllegalArgumentException("Conflicting local rules for " + rule);
+			if (!PORT.containsKey(owner) || node(PORT.get(owner), 0).methods.stream()
+					.noneMatch(m -> m.name.equals(name) && m.instructions.size() > 0)) {
+				throw new IllegalArgumentException("Missing local browser body for " + rule);
+			}
 		}
 		read(Path.of(args[0]), tops, OFFICIAL);
 		for (Map<String, byte[]> side : List.of(OFFICIAL, PORT)) {
@@ -118,6 +139,9 @@ public final class PortPack {
 					result.put(name, merge(node(official, 0), node(port, 0)));
 				}
 			}
+		}
+		for (String owner : INIT_READERS.keySet()) {
+			if (!INIT_TRIGGERS.containsKey(owner)) throw new IllegalArgumentException("No merged initializer in " + owner);
 		}
 		write(Path.of(args[2]), result);
 		System.out.println("classes " + result.size() + ", only in the port " + portOnly + ", taken whole " + whole + ", renumbered " + MOVED.size());
@@ -214,6 +238,7 @@ public final class PortPack {
 		Map<String, MethodNode> theirs = new LinkedHashMap<>(), ours = new LinkedHashMap<>();
 		official.methods.forEach(method -> theirs.put(method.name + method.desc, method));
 		port.methods.forEach(method -> ours.put(method.name + method.desc, method));
+		if (INIT_READERS.containsKey(official.name)) indexInitializer(official.name, theirs, ours);
 		Lambdas lambdas = new Lambdas(official.name, theirs, ours, names);
 		List<MethodNode> methods = new ArrayList<>();
 		List<String> changes = REPLACED.computeIfAbsent(official.name, key -> new ArrayList<>());
@@ -222,6 +247,10 @@ public final class PortPack {
 				continue;
 			}
 			MethodNode method = entry.getValue(), other = ours.get(entry.getKey());
+			boolean localPort = LOCAL_PORT.contains(official.name + "." + method.name);
+			if (localPort && (other == null || other.instructions.size() == 0)) {
+				throw new IllegalArgumentException("Missing local browser overload " + official.name + "." + entry.getKey());
+			}
 			if (other == null) {
 				if (method.instructions.size() != 0) {
 					ORIGINAL_ONLY.computeIfAbsent(official.name, key -> new ArrayList<>()).add(entry.getKey());
@@ -229,7 +258,7 @@ public final class PortPack {
 				lambdas.keep(method, null, methods);
 				continue;
 			}
-			boolean changed = CHANGED.contains(official.name + "." + entry.getKey());
+			boolean changed = localPort || CHANGED.contains(official.name + "." + entry.getKey());
 			if (!changed && strays(method, theirs, new HashSet<>())) {
 				changed = true;
 				dragged++;
@@ -322,6 +351,44 @@ public final class PortPack {
 				}
 			}
 		}
+	}
+
+	// Some ports move static setup into a lazy holder. If a Mixin changes
+	// the old setup, the listed accessors must see the values it actually
+	// produced. Only index a removed initializer, direct calls to private
+	// class helpers and readers of the fields it writes. Never infer a hook
+	// on the basis of a common method name or run two initializer bodies.
+	private static void indexInitializer(String owner, Map<String, MethodNode> original, Map<String, MethodNode> port) {
+		String init = "<clinit>()V";
+		if (!original.containsKey(init) || port.containsKey(init))
+			throw new IllegalArgumentException("Expected a removed initializer in " + owner);
+		Set<String> triggers = new TreeSet<>(), fields = new HashSet<>();
+		triggers.add(init);
+		for (AbstractInsnNode insn : original.get(init).instructions) {
+			if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.PUTSTATIC && field.owner.equals(owner))
+				fields.add(field.name + " " + field.desc);
+			if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC && call.owner.equals(owner)) {
+				String key = call.name + call.desc;
+				MethodNode body = original.get(key);
+				if (body != null && (body.access & Opcodes.ACC_PRIVATE) != 0 && !port.containsKey(key) && body.instructions.size() > 0)
+					triggers.add(key);
+			}
+		}
+		for (String key : INIT_READERS.get(owner)) {
+			MethodNode reader = original.get(key), local = port.get(key);
+			int forbidden = Opcodes.ACC_NATIVE | Opcodes.ACC_ABSTRACT | Opcodes.ACC_SYNCHRONIZED;
+			if (reader == null || local == null || !reader.desc.startsWith("()") ||
+					(reader.access & (Opcodes.ACC_STATIC | forbidden)) != Opcodes.ACC_STATIC ||
+					(local.access & (Opcodes.ACC_STATIC | forbidden)) != Opcodes.ACC_STATIC)
+				throw new IllegalArgumentException("Expected a static reader " + owner + "." + key);
+			boolean reads = false;
+			for (AbstractInsnNode insn : reader.instructions) {
+				if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC && field.owner.equals(owner)
+						&& fields.contains(field.name + " " + field.desc)) reads = true;
+			}
+			if (!reads) throw new IllegalArgumentException("No initialized field read by " + owner + "." + key);
+		}
+		INIT_TRIGGERS.put(owner, triggers);
 	}
 
 	private static boolean strays(MethodNode method, Map<String, MethodNode> all, Set<String> seen) {
@@ -499,6 +566,11 @@ public final class PortPack {
 					json.append(",[\"").append(String.join("\",\"", ORIGINAL_ONLY.get(name))).append("\"]");
 					if (CALLERS.containsKey(name)) {
 						json.append(",[\"").append(String.join("\",\"", CALLERS.get(name))).append("\"]");
+					}
+					if (INIT_TRIGGERS.containsKey(name)) {
+						if (!CALLERS.containsKey(name)) json.append(",[]");
+						json.append(",[\"").append(String.join("\",\"", INIT_TRIGGERS.get(name))).append("\"]");
+						json.append(",[\"").append(String.join("\",\"", INIT_READERS.get(name))).append("\"]");
 					}
 				}
 				json.append(']');

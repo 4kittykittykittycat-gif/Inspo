@@ -1,0 +1,21 @@
+{
+  "chunk": [
+    -9,
+    -1
+  ],
+  "radius": 1,
+  "biome": "minecraft:plains",
+  "dimension": "lostcities:lostcity",
+  "blocks": [
+    "minecraft:light_gray_concrete"
+  ],
+  "inspect": {
+    "command": "lostcities debug",
+    "fields": {
+      "chunkX": "-9",
+      "chunkZ": "-1",
+      "isCity": "true",
+      "getCityStyle()": "lcmt:*"
+    }
+  }
+}

@@ -1,0 +1,268 @@
+{
+  "build": "local-152",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-42/minecraft-web-jvm-translator.js": "f7cbc6aa75cd3c6411c74a5ea65a4bdb339790618aac7abba279ada20a4344b0",
+    "build/site-astra-42/wasm-gc/classes263m.wasm": "0b3367b3a8d8e4cbd07f5f71ddd8913c4e2b9b3de1f9690c2f093ee2bbca8780",
+    "build/pack-local-152/market.json": "a0d22228607535920cb976e004f44d6744c71d06991ce3b64c84a48de058fbd8",
+    "build/pack-local-152/market.log": "242c683b10ca115e36bb69ee10b7635621e40771fad2ec13a1f1e54c775b6997",
+    "build/pack-local-152/market-join.cpuprofile": "9f82d2a1699bda8d48120ea6a2d0dea13d518792954acacb3156552bef6bb89a",
+    "build/pack-local-152/market-join-methods.json": "6bc5846d636010d9c2d345d28275cf75fca3292464470acb4b63c90e042301d3",
+    "build/pack-local-152/market-server.cpuprofile": "4e2beab6cdfebe25ff115fb07c6b97cf2148b64f5b408ae77233239c88353da2",
+    "build/pack-local-152/market-server-methods.json": "98c885321630add6f1de59c355f02d5e12462586ff93b94f7037031e3c353484",
+    "build/pack-local-152/market-interactions.cpuprofile": "ec9f987a6f0da0f14167b91cc3a743998ecfb4517902bc6bc264c57c502c19b3",
+    "build/pack-local-152/market-interactions-methods.json": "a2cb7089e94d3e3dd3f1e3060a11a42aa03aaae02b06310cbc131d33108f0dcc",
+    "build/pack-local-152/market-serverPlay.cpuprofile": "103c7de3a9a750a6a9550f4dd687e46c4a7d0a9ab25c12d964872e4d8a381819",
+    "build/pack-local-152/market-serverPlay-methods.json": "5263324dbe0366ed27ef87aae2613b7e7def7f7769e8f827cddbdc738e347eec",
+    "build/pack-local-152/market-market-direct.jpg": "f08348d10e051ca3db9f5ec55007594f4374f58121521271416354a72a4a66b3",
+    "build/pack-local-152/market-market-refreshed.jpg": "160e24a07b548462bd739fa8194bd0a0bebcfd25868a88761d15d504bc801031",
+    "build/pack-local-152/market-market-open.jpg": "70d1461dc26ac5889a02f96e3193eb50877ae40069c4f9865105cb83e5d6d22a",
+    "build/pack-local-152/market-market-preview.jpg": "ac682a1a4e0c09e18dd4905fd5d152e6738c7c8a2d139446f79e66a08b49d482",
+    "build/pack-local-152/market-market-taken.jpg": "6e21506c3ff255908f8c9a3c9ff7b40e369bdbc4fe071ec4e101ecb7667c6670",
+    "build/pack-local-152/market-market-restored.jpg": "4dda74d4f0b5b58b1c70ef9e511120139dcedcfce5b2505e0264463ed16acb35",
+    "build/pack-local-152/market-world-list.jpg": "2254fdbda25a46ea633e5c69d096cd7441f7f288c6926472cf3ad6867ffd5a41",
+    "build/pack-local-152/market-reopened.jpg": "28fff1f01b7b21bb3e6efd8ddaf4aed2b41bdc25022a8ea2aa113602b51e681f"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8305/?webgl&seed=8675309",
+    "build": "local-152",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.7.jar",
+      "sha256": "5598f31feca52e4ed49addcc3218f7946f07a34f4d330f9c7199b0a38fa8b18f"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "market": {
+      "job": "villagersplus:oceanographer_table",
+      "profession": "villagersplus:oceanographer",
+      "offers": [
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 3
+          },
+          "result": {
+            "id": "minecraft:sea_pickle",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 5
+          },
+          "result": {
+            "id": "minecraft:water_bucket",
+            "count": 1
+          },
+          "xp": 5
+        },
+        {
+          "cost": {
+            "id": "minecraft:seagrass",
+            "count": 4
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:kelp",
+            "count": 8
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 2
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:fish_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:diet_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:calm_food",
+            "count": 1
+          },
+          "xp": 2
+        }
+      ],
+      "post": {
+        "block": "tradingpost:trading_post",
+        "screen": "TradingPostScreen"
+      },
+      "refresh": "CycleTradesButton"
+    },
+    "superflat": true
+  },
+  "targets": {
+    "villagersplus": {
+      "evidence": "build/pack-local-152/market.json",
+      "observation": "A survival player placed the Oceanographer Table at (9,220,7). An unemployed villager acquired the Oceanographer profession with water bucket and diet food offers. After cycling and selling four seagrass the original villager reopened with one XP and one use of the completed trade.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/lion/villagersplus/blocks/OceanographerTableBlock.newBlockEntity",
+        "com/lion/villagersplus/blockentities/OceanographerTableBlockEntity.getUpdatePacket"
+      ]
+    },
+    "trade-cycling": {
+      "evidence": "build/pack-local-152/market.json",
+      "observation": "One press of the active Cycle Trades button at zero XP changed both novice offers to seagrass and calm food. The newly offered exchange succeeded through the nearby trading block and the changed list persisted.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.extractContents"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/TradeCyclingMod.onCycleTrades"
+      ]
+    },
+    "trading-post": {
+      "evidence": "build/pack-local-152/market.json",
+      "observation": "TradingPostScreen at (10,220,6) showed the changed offers. The active offer button moved four seagrass into the payment slot. The player took one emerald and received What a Deal. The emerald and the trader's single use were confirmed on both sides of the save.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.mouseClicked",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.notifyTrade"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-152/market.json",
+      "observation": "The server broadcast the merchant data through the library. The client received the offers, populated its new trading screen and sent the selection. Inventory and villager experience agreed on reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/NetworkingHelper.toServerboundPacket",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-152/market.json",
+      "observation": "The server synchronized pending configs and the client received them on initial join and rejoin. Puzzles Lib processed config events and the Trading Post completed a persisted exchange with the changed offer.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl$FabricConfigDataHolderImpl.onModConfig"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-152/market.json",
+      "observation": "The server built registry maps and the client entered play. The 48,315 state IDs agreed before play and after the market reload. The refresh packet reached the server and changed the player's visible trades.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/FabricTradeCyclingMod.lambda$registerPacket$0"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-42",
+    "files": 5146,
+    "sha256": "b8303c6a77b132b573806ed630b6d2fdfdcd9b8778a42354361a32ad30703a4e"
+  }
+}

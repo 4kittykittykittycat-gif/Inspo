@@ -58,10 +58,13 @@ final class Edits {
 		Map<AbstractInsnNode, int[]> places = new IdentityHashMap<>();
 		for (MethodNode method : node.methods) {
 			Integer index = known.remove(method);
+			AbstractInsnNode[] before = index == null ? null : bodies.get(index);
+			if (before != null && same(before, method.instructions)) {
+				continue;
+			}
 			AbstractInsnNode[] insns = instructions(method);
 			if (index != null) {
-				AbstractInsnNode[] before = bodies.get(index);
-				if (same(before, insns)) {
+				if (CallbackOptimizer.fold(node, method, before, insns, keys)) {
 					continue;
 				}
 				remember(places, index);
@@ -79,16 +82,16 @@ final class Edits {
 		return result;
 	}
 
-	private static boolean same(AbstractInsnNode[] a, AbstractInsnNode[] b) {
-		if (a.length != b.length) {
-			return false;
-		}
-		for (int i = 0; i < a.length; i++) {
-			if (a[i] != b[i]) {
+	// Compare the same sequence as instructions(), without allocating a second
+	// snapshot for every untouched method. A moved or replaced node still counts.
+	private static boolean same(AbstractInsnNode[] before, InsnList list) {
+		int i = 0;
+		for (AbstractInsnNode insn = list.getFirst(); insn != null; insn = insn.getNext()) {
+			if (insn.getOpcode() >= 0 && (i == before.length || before[i++] != insn)) {
 				return false;
 			}
 		}
-		return true;
+		return i == before.length;
 	}
 
 	private void remember(Map<AbstractInsnNode, int[]> places, int method) {

@@ -1,0 +1,35 @@
+[
+  {
+    "type": "minecraft:cow"
+  },
+  {
+    "type": "naturalist:snake"
+  },
+  {
+    "type": "naturalist:hedgehog"
+  },
+  {
+    "type": "naturalist:capybara",
+    "walk": true
+  },
+  {
+    "type": "naturalist:deer"
+  },
+  {
+    "type": "promenade:capybara",
+    "walk": true
+  },
+  {
+    "type": "promenade:duck"
+  },
+  {
+    "type": "ecologics:squirrel",
+    "walk": true
+  },
+  {
+    "type": "ecologics:penguin"
+  },
+  {
+    "type": "ecologics:coconut_crab"
+  }
+]

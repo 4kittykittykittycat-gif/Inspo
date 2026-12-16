@@ -882,9 +882,11 @@ if(typeof v==="bigint"){ctx.longMode.useBigInt=true;}}}
 var FS_PREFIX="eagler.jvmfs.";
 var FS_DIRS_KEY="eagler.jvmfs.__dirs__";
 function normalizePath(p){
-var s=String(p==null?"":p).replace(/\\/g,"/").trim();
-if(!s){return "/";}
-var parts=s.split("/");
+// Already normalized resource paths make repeated trips through the file APIs.
+var s=String(p==null?"":p).trim();
+if(!s||s==="/")return "/";
+if(!/(?:\\|^\.|\/[/.]|\/$)/.test(s))return s[0]==="/"?s:"/"+s;
+var parts=s.replace(/\\/g,"/").split("/");
 var out=[];
 for(var i=0;i<parts.length;i++){
 var seg=parts[i];
@@ -4529,6 +4531,7 @@ var exceptionSubclasses=[
 [_JN+"file/NoSuchFileException",_JN+"file/FileSystemException"],
 [_GJ+"JsonParseException",_JL+"RuntimeException"],
 [_GJ+"JsonSyntaxException",_GJ+"JsonParseException"],
+[_GJ+"JsonIOException",_GJ+"JsonParseException"],
 ["java/security/GeneralSecurityException",_JL+"Exception"],
 ["java/security/NoSuchAlgorithmException","java/security/GeneralSecurityException"],
 ["java/security/NoSuchProviderException","java/security/GeneralSecurityException"],
@@ -4671,6 +4674,10 @@ function inferMethodHandleDesc(mh){
 if(!mh)return "()Ljava/lang/Object;";
 if(mh._methodType&&mh._methodType._descriptor)return mh._methodType._descriptor;
 if(mh._descriptor)return mh._descriptor;
+if(mh._reflectFieldSet||mh._reflectFieldGet){
+var field=mh._reflectFieldSet||mh._reflectFieldGet;
+var receiver=(field._accessFlags&8)?"":"L"+field._owner+";";
+return "("+receiver+(mh._reflectFieldSet?field._descriptor+")V":")"+field._descriptor);}
 if(mh._reflectCtor){
 var cp=parseInvokeDesc(mh._reflectCtor._descriptor||"()V");
 var ownerD="L"+String(mh._reflectCtor._owner||_JL+"Object")+";";
@@ -4756,18 +4763,11 @@ rt.registerNativeClass(_JL+"invoke/MethodHandle",{
 methods:{
 "type()Ljava/lang/invoke/MethodType;"(){
 return makeMethodTypeObj(inferMethodHandleDesc(this));},
+"bindTo(Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(value){
+return makeInsertArgsHandle(this,0,[value],true);},
 "asType(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(newType){
-return{
-__cls:_JL+"invoke/MethodHandle",
-_mh:this._mh||null,
-_jsFn:this._jsFn||null,
-_isSpecial:!!this._isSpecial,
-_reflectMethod:this._reflectMethod||null,
-_reflectCtor:this._reflectCtor||null,
-_reflectFieldGet:this._reflectFieldGet||null,
-_reflectFieldSet:this._reflectFieldSet||null,
-_boundArgs:this._boundArgs?this._boundArgs.slice():[],
-_methodType:newType||makeMethodTypeObj(inferMethodHandleDesc(this))};},
+if(!newType)throw rt.makeException(_JL+"NullPointerException");
+return convertHandleType(this,newType._descriptor,false);},
 "toString()Ljava/lang/String;"(){
 return "MethodHandle"+inferMethodHandleDesc(this);}}});
 function checkLookupMethodExists(refc,name,desc,isCtor,wantStatic){
@@ -4817,21 +4817,158 @@ var c=rt._makeReflectCtor(cn0,{name:"<init>",descriptor:desc,accessFlags:0x0001,
 var cp=parseInvokeDesc(desc);
 var ctorMt=makeMethodTypeObj("("+cp.params.join("")+")L"+cn0+";");
 return{__cls:_JL+"invoke/MethodHandle",_reflectCtor:c,_boundArgs:[],_methodType:ctorMt};}}});
-function makeDropArgsHandle(target,pos,dropDescs){
-var tDesc=inferMethodHandleDesc(target);
-var tp=parseInvokeDesc(tDesc);
-var newParams=tp.params.slice();
-var pIdx=Math.max(0,Math.min(toInt(pos),newParams.length));
-Array.prototype.splice.apply(newParams,[pIdx,0].concat(dropDescs));
-var dropCount=dropDescs.length;
-return{
-__cls:_JL+"invoke/MethodHandle",
-_methodType:makeMethodTypeObj("("+newParams.join("")+")"+tp.ret),
-_boundArgs:[],
-_jsFn(){
-var arr=Array.prototype.slice.call(arguments);
-arr.splice(pIdx,dropCount);
-return invokeMhObj(target,arr,tp.ret);}};}
+function handleSignature(target){
+if(!target)throw rt.makeException(_JL+"NullPointerException");
+return parseInvokeDesc(inferMethodHandleDesc(target));}
+function adaptedHandle(params,ret,fn){
+return{__cls:_JL+"invoke/MethodHandle",_descriptor:"("+params.join("")+")"+ret,_boundArgs:[],_jsFn:fn};}
+var wideningTypes={Boolean:"Z",Byte:"BSIJFD",Short:"SIJFD",Character:"CIJFD",Integer:"IJFD",Long:"JFD",Float:"FD",Double:"D"};
+// A typed combinator calls its target with the target's own signature.
+// Retagging the outer handle would lose the primitive kind (notably Z,
+// which the VM stores as 0/1) before the next filter gets its Object.
+function handleConversion(from,to){
+if(from===to||to==="V"||from==="V")return true;
+var f=from.length===1,t=to.length===1;
+if(!f&&!t)return true;
+var ref=f?to:from;
+var name=ref[0]==="L"?ref.slice(1,-1):ref;
+for(var key in wideningTypes){
+var types=wideningTypes[key];
+if(f&&types[0]!==from||t&&!types.includes(to))continue;
+if(f&&t||rt._isAssignableFrom(_JL+key,name))return true;}
+return false;}
+function handleValue(value,from,to){
+if(to==="V")return undefined;
+if(from==="V")return to.length>1?null:to==="J"?0n:0;
+if(from===to)return value;
+if(from.length===1)return rt._adaptValue(value,from,to);
+if(to.length!==1&&rt._isAssignableFrom(from[0]==="L"?from.slice(1,-1):from,to[0]==="L"?to.slice(1,-1):to))return value;
+return boundValue(to,value);}
+rt._handleDesc=inferMethodHandleDesc;
+rt._convertHandle=convertHandleType;
+function convertHandleType(target,next,exact){
+if(!target)throw rt.makeException(_JL+"NullPointerException");
+var desc=inferMethodHandleDesc(target);
+if(desc===next)return target;
+if(exact)throw rt.makeException(_JL+"invoke/WrongMethodTypeException","Expected "+desc+" got "+next);
+if(target._lastAdapter&&target._lastAdapter._descriptor===next)return target._lastAdapter;
+var a=parseInvokeDesc(desc),b=parseInvokeDesc(next),n=a.params.length;
+if(n!==b.params.length||!handleConversion(a.ret,b.ret)||
+!a.params.every(function(d,i){return handleConversion(b.params[i],d);}))
+throw rt.makeException(_JL+"invoke/WrongMethodTypeException","Cannot convert "+desc+" to "+next);
+return target._lastAdapter=adaptedHandle(b.params,b.ret,function(){
+var args=new Array(n);
+for(var i=0;i<n;i++)args[i]=handleValue(arguments[i],b.params[i],a.params[i]);
+return handleValue(invokeMhObj(target,args,a.ret),a.ret,b.ret);});}
+function boundValue(type,value){
+if(type.length===1){
+if(value==null)throw rt.makeException(_JL+"NullPointerException");
+var cls=value.__cls||"",simple=cls.startsWith(_JL)?cls.slice(_JL.length):"";
+var allowed=wideningTypes[simple];
+if(typeof allowed!=="string"||!allowed.includes(type))
+throw rt.makeException(_JL+"ClassCastException","Cannot bind "+cls+" to "+type);
+return rt._adaptValue(value,"Ljava/lang/Object;",type);}
+var name=type[0]==="L"?type.slice(1,-1):type;
+if(value!=null&&!rt.isInstanceOf(value,name))
+throw rt.makeException(_JL+"ClassCastException","Cannot bind to "+type);
+return value;}
+function makeInsertArgsHandle(target,pos,values,bindFirst){
+var tp=handleSignature(target);
+if(!values)throw rt.makeException(_JL+"NullPointerException");
+if(pos<0||pos+values.length>tp.params.length||bindFirst&&tp.params[0].length===1)
+throw rt.makeException(_JL+"IllegalArgumentException","Invalid bound parameters");
+if(!values.length)return target;
+var fixed=new Array(values.length);
+for(var i=0;i<values.length;i++)fixed[i]=boundValue(tp.params[pos+i],values[i]);
+var params=tp.params.slice(0,pos).concat(tp.params.slice(pos+fixed.length));
+return adaptedHandle(params,tp.ret,function(){
+var args=new Array(arguments.length+fixed.length),i=0,j=0;
+for(;i<pos;i++)args[i]=arguments[i];
+for(;j<fixed.length;j++)args[i+j]=fixed[j];
+for(;i<arguments.length;i++)args[i+j]=arguments[i];
+return invokeMhObj(target,args,tp.ret);});}
+function makeFoldHandle(target,pos,combiner){
+var tp=handleSignature(target),cp=handleSignature(combiner);
+var skip=cp.ret==="V"?0:1;
+if(pos<0||pos+skip+cp.params.length>tp.params.length||skip&&tp.params[pos]!==cp.ret||
+cp.params.some((d,i)=>d!==tp.params[pos+skip+i]))
+throw rt.makeException(_JL+"IllegalArgumentException","Incompatible fold parameters");
+var params=tp.params.slice();
+if(skip)params.splice(pos,1);
+return adaptedHandle(params,tp.ret,function(){
+var args=Array.prototype.slice.call(arguments);
+var value=invokeMhObj(combiner,args.slice(pos,pos+cp.params.length),cp.ret);
+if(skip)args.splice(pos,0,value);
+return invokeMhObj(target,args,tp.ret);});}
+function makeDropArgsHandle(target,pos,types){
+if(!target||!types)throw rt.makeException(_JL+"NullPointerException");
+var tp=parseInvokeDesc(inferMethodHandleDesc(target));
+var pIdx=toInt(pos),dropCount=types.length;
+if(pIdx<0||pIdx>tp.params.length||dropCount+tp.params.length>254)
+throw rt.makeException(_JL+"IllegalArgumentException","Invalid dropped arguments");
+if(!dropCount)return target;
+var newParams=tp.params.slice(0,pIdx);
+for(var i=0;i<dropCount;i++){
+if(types[i]==null)throw rt.makeException(_JL+"NullPointerException");
+var d=invokeClassObjToDesc(types[i]);
+if(d==="V")throw rt.makeException(_JL+"IllegalArgumentException","void parameter");
+newParams.push(d);}
+newParams=newParams.concat(tp.params.slice(pIdx));
+// A MethodHandle invocation also needs a slot for the receiver.
+if(newParams.length>127){
+var slots=newParams.length;
+for(var j=0;j<newParams.length;j++)if(newParams[j]==="J"||newParams[j]==="D")slots++;
+if(slots>254)throw rt.makeException(_JL+"IllegalArgumentException","Too many parameter slots");}
+return adaptedHandle(newParams,tp.ret,function(){
+var args=new Array(tp.params.length);
+for(var i=0;i<args.length;i++)args[i]=arguments[i<pIdx?i:i+dropCount];
+return invokeMhObj(target,args,tp.ret);});}
+// A wrapper can have several overloads with one abstract method name.
+// Keep the original target private and build each typed adapter once.
+var handleWrappers=new WeakMap();
+function wrapperData(o){
+var info=handleWrappers.get(o);
+if(!info)throw rt.makeException(_JL+"IllegalArgumentException","Not a wrapper instance");
+return info;}
+function wrapperMethod(m,target){
+var h=convertHandleType(target,m._descriptor,false),ret=parseInvokeDesc(m._descriptor).ret;
+return function(){
+try{return invokeMhObj(h,Array.prototype.slice.call(arguments),ret);}
+catch(x){
+if(!x||!x.__cls||rt.isInstanceOf(x,_JL+"RuntimeException")||rt.isInstanceOf(x,_JL+"Error")||
+(m._exceptions||[]).some(function(t){return rt.isInstanceOf(x,t);}))throw x;
+var e=rt.makeException(_JL+"reflect/UndeclaredThrowableException");
+e.cause=x;
+throw e;}};}
+rt.registerNativeClass(_JL+"invoke/MethodHandleProxies",{staticMethods:{
+"asInterfaceInstance(Ljava/lang/Class;Ljava/lang/invoke/MethodHandle;)Ljava/lang/Object;"(type,target){
+if(!type)throw rt.makeException(_JL+"NullPointerException");
+var cn=type._internalName;
+if(!rt.invokeVirtual(type,"isInterface","()Z",[])||!(rt.invokeVirtual(type,"getModifiers","()I",[])&1)||
+rt.invokeVirtual(type,"isSealed","()Z",[]))
+throw rt.makeException(_JL+"IllegalArgumentException","Expected public unsealed interface");
+var methods=rt.invokeVirtual(type,"getMethods","()[Ljava/lang/reflect/Method;",[]);
+var selected=[],name=null;
+for(var i=0;i<methods.length;i++){
+var m=methods[i],key=m._name+m._descriptor;
+if(!(m._accessFlags&1024)||key==="equals(Ljava/lang/Object;)Z"||key==="hashCode()I"||key==="toString()Ljava/lang/String;")continue;
+if(name!==null&&name!==m._name)throw rt.makeException(_JL+"IllegalArgumentException","Multiple abstract method names");
+name=m._name;
+selected.push(m);}
+if(!name)throw rt.makeException(_JL+"IllegalArgumentException","No abstract method");
+var map=Object.create(null),obj={__cls:cn,__interfaces:[cn],__samName:name,__samMethodMap:map};
+// Object's identity methods still win if the interface redeclares them.
+var base=rt.nativeClasses.get(_JL+"Object").methods;
+for(var key of ["equals(Ljava/lang/Object;)Z","hashCode()I","toString()Ljava/lang/String;"])map[key]=base[key]||base[key.slice(0,key.indexOf("("))];
+for(var j=0;j<selected.length;j++){
+var method=selected[j];
+map[name+method._descriptor]=wrapperMethod(method,target);}
+if(selected.length===1)obj.__jsCallable=map[name+selected[0]._descriptor];
+handleWrappers.set(obj,{type,target});
+return obj;},
+"isWrapperInstance(Ljava/lang/Object;)Z"(x){return handleWrappers.has(x)?1:0;},
+"wrapperInstanceTarget(Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(x){return wrapperData(x).target;},
+"wrapperInstanceType(Ljava/lang/Object;)Ljava/lang/Class;"(x){return wrapperData(x).type;}}});
 rt.registerNativeClass(_JL+"invoke/MethodHandles",{
 methods:{
 "invoker(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(mt){
@@ -4842,7 +4979,7 @@ _methodType:makeMethodTypeObj("(Ljava/lang/invoke/MethodHandle;"+p.params.join("
 _boundArgs:[],
 _jsFn(targetMh){
 var rest=Array.prototype.slice.call(arguments,1);
-return invokeMhObj(targetMh,rest,p.ret);}};},
+return invokeMhObj(convertHandleType(targetMh,mt._descriptor,false),rest,p.ret);}};},
 "exactInvoker(Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"(mt){
 var p=parseInvokeDesc(mt&&mt._descriptor);
 return{
@@ -4851,27 +4988,25 @@ _methodType:makeMethodTypeObj("(Ljava/lang/invoke/MethodHandle;"+p.params.join("
 _boundArgs:[],
 _jsFn(targetMh){
 var rest=Array.prototype.slice.call(arguments,1);
-return invokeMhObj(targetMh,rest,p.ret);}};},
+return invokeMhObj(convertHandleType(targetMh,mt._descriptor,true),rest,p.ret);}};},
 "dropArguments(Ljava/lang/invoke/MethodHandle;I[Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;"(target,pos,valueTypes){
-var ds=[];
-if(valueTypes){for(var i=0;i<valueTypes.length;i++)ds.push(invokeClassObjToDesc(valueTypes[i]));}
-return makeDropArgsHandle(target,pos,ds);},
+return makeDropArgsHandle(target,pos,unwrapArray(valueTypes));},
 "dropArguments(Ljava/lang/invoke/MethodHandle;ILjava/util/List;)Ljava/lang/invoke/MethodHandle;"(target,pos,valueList){
-var arr=valueList?ctx.toJsArray(valueList):[];
-var ds=[];
-for(var i=0;i<arr.length;i++)ds.push(invokeClassObjToDesc(arr[i]));
-return makeDropArgsHandle(target,pos,ds);},
+var arr=valueList&&rt.invokeInterface(valueList,_JU+"List","toArray","()[Ljava/lang/Object;",[]);
+return makeDropArgsHandle(target,pos,unwrapArray(arr));},
+"insertArguments(Ljava/lang/invoke/MethodHandle;I[Ljava/lang/Object;)Ljava/lang/invoke/MethodHandle;"(target,pos,values){
+return makeInsertArgsHandle(target,toInt(pos),unwrapArray(values),false);},
+"foldArguments(Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,combiner){
+return makeFoldHandle(target,0,combiner);},
+"foldArguments(Ljava/lang/invoke/MethodHandle;ILjava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,pos,combiner){
+return makeFoldHandle(target,toInt(pos),combiner);},
 "filterReturnValue(Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,filter){
-var tp=parseInvokeDesc(inferMethodHandleDesc(target));
-var fp=parseInvokeDesc(inferMethodHandleDesc(filter));
-return{
-__cls:_JL+"invoke/MethodHandle",
-_methodType:makeMethodTypeObj("("+tp.params.join("")+")"+fp.ret),
-_boundArgs:[],
-_jsFn(){
+var tp=handleSignature(target),fp=handleSignature(filter);
+if(tp.ret==="V"?fp.params.length!==0:fp.params.length!==1||fp.params[0]!==tp.ret)
+throw rt.makeException(_JL+"IllegalArgumentException","Incompatible return filter");
+return adaptedHandle(tp.params,fp.ret,function(){
 var res=invokeMhObj(target,Array.prototype.slice.call(arguments),tp.ret);
-var fArgs=fp.params.length===0?[]:[res];
-return invokeMhObj(filter,fArgs,fp.ret);}};},
+return invokeMhObj(filter,fp.params.length===0?[]:[res],fp.ret);});},
 "catchException(Ljava/lang/invoke/MethodHandle;Ljava/lang/Class;Ljava/lang/invoke/MethodHandle;)Ljava/lang/invoke/MethodHandle;"(target,exType,handler){
 var tp=parseInvokeDesc(inferMethodHandleDesc(target));
 var hp=parseInvokeDesc(inferMethodHandleDesc(handler));
@@ -7972,7 +8107,19 @@ _idEqCache[c]=res;
 return res===1;}
 function normMapKey(k,isId){
 return(!isId&&k!==null&&typeof k==="object"&&k.__cls===_JL+"String")?toJsStr(k):k;}
-function mapEnsureIdx(self){
+function entryHash(self,pair,k){
+// HashMap stores the spread separately from its key. The spread is
+// its own inverse. In a linked table slot 3 represents order instead.
+if(self._jk===1&&typeof pair[3]==="number")return pair[3]^(pair[3]>>>16);
+if(self._jk===0&&pair._key===undefined){
+if(pair[5]===undefined)pair[5]=javaHashCode(rt,k);
+return pair[5];}
+return javaHashCode(rt,k);}
+function mapEnsureIdx(self,mixed){
+// LinkedHashMap has insertion order instead of table segments. When a
+// lookup key supplies equals(), include direct keys in its hash search.
+// A string-only table still has just the direct index.
+if(mixed&&self._idx&&(!self._buckets||!self._buckets.mixed))mapResetIdx(self);
 var curEp=rt?(rt._cacheEpoch|0):0;
 // a large map of the collections module counts its entries itself; its array is made only when asked for
 if(self._js&&self._idx&&self._idxCount===self._jn&&self._idxEpoch===curEp){return self._idx;}
@@ -7981,13 +8128,15 @@ if(self._idx&&self._idxCount===es.length&&self._idxEpoch===curEp){return self._i
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var idx=new Map();
 var buckets=isId?null:new Map();
+if(mixed)buckets.mixed=true;
 for(var i=0,n=es.length;i<n;i++){
 var e=es[i];
 if(e._key===undefined){e[2]=i;}
 var k=normMapKey(e._key===undefined?e[0]:e._key,isId);
-if(isId||isIdentityEqKey(k)){
-idx.set(k,e);}else{
-var h=javaHashCode(rt,k);
+var direct=isId||isIdentityEqKey(k);
+if(direct)idx.set(k,e);
+if(!direct||mixed){
+var h=entryHash(self,e,k);
 var b=buckets.get(h);
 if(!b){buckets.set(h,[e]);}
 else{b.push(e);}}}
@@ -7996,7 +8145,9 @@ self._buckets=buckets;
 self._idxCount=es.length;
 self._idxEpoch=curEp;
 return idx;}
-function mapFindEntry(self,key){
+function mapFindEntry(self,key,hash){
+if(self._jk===1&&key!==null&&typeof key==="object"&&key.__cls!==_JL+"String"&&ctx._hx&&ctx._hx.tableFind)
+return ctx._hx.tableFind(self,key,hash);
 var es=null,len;
 if(self._js){len=self._jn;}else{
 es=self._entries;
@@ -8006,6 +8157,14 @@ if(len===0){return null;}
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var nk=normMapKey(key,isId);
 if(es!==null&&len<=6&&!self._idx){
+// A small table can use the spread hash already recorded by the
+// collection module. Never invoke equals for a different full hash.
+if((self._jk===1||self._jk===0)&&nk!==null&&typeof nk==="object"&&!isIdentityEqKey(nk)){
+var h0=hash===undefined?javaHashCode(rt,nk):hash;
+for(var j0=0;j0<len;j0++){
+var p0=es[j0],k0=p0._key===undefined?p0[0]:p0._key;
+if(entryHash(self,p0,k0)===h0&&(k0===nk||javaEquals(rt,nk,k0)))return p0;}
+return null;}
 for(var i0=0;i0<len;i0++){
 var e0=es[i0];
 if(normMapKey(e0._key===undefined?e0[0]:e0._key,isId)===nk){return e0;}}
@@ -8014,25 +8173,28 @@ for(var i=0;i<len;i++){
 var ei=es[i];
 if(javaEquals(rt,ei._key===undefined?ei[0]:ei._key,nk)){return ei;}}
 return null;}
-var idx=mapEnsureIdx(self);
+var idx=mapEnsureIdx(self,!isId&&self._jk===0&&!isIdentityEqKey(nk));
 var hit=idx.get(nk);
 if(hit!==undefined){return hit;}
 if(isId){return null;}
 var buckets=self._buckets;
 if(!buckets||buckets.size===0||isIdentityEqKey(nk)){return null;}
-var b=buckets.get(javaHashCode(rt,nk));
+var b=buckets.get(hash===undefined?javaHashCode(rt,nk):hash);
 if(!b){return null;}
 for(var j=0,bl=b.length;j<bl;j++){
 var bj=b[j];
 var bjk=bj._key===undefined?bj[0]:bj._key;
-if(bjk===nk||javaEquals(rt,bjk,nk)){return bj;}}
+if(bjk===nk||javaEquals(rt,nk,bjk)){return bj;}}
 return null;}
-function mapInsertEntry(self,k,v,mode){
+function mapInsertEntry(self,k,v,mode,hash){
 var hx=ctx._hx,pair,n;
 // a HashMap keeps its entries in the order of its table: the collections module places the new one
 if(hx!==undefined&&self._jk!==-1&&hx.own(self)){
 pair=[k,v,0,0,undefined];
-n=hx.ins(self,pair,k,mode|0);}else{
+// In a linked map slot 3 records insertion order rather than a spread.
+if(self._jk===0&&k!==null&&typeof k==="object"&&!isJavaString(k)&&!isIdentityEqKey(k))
+pair[5]=hash===undefined?javaHashCode(rt,k):hash;
+n=hx.ins(self,pair,k,mode|0,hash);}else{
 var es=self._entries||mapEntries(self);
 pair=[k,v,es.length];
 es.push(pair);
@@ -8042,9 +8204,10 @@ var curEp=rt?(rt._cacheEpoch|0):0;
 if(self._idx&&self._idxCount===n-1&&self._idxEpoch===curEp){
 var isId=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var nk=normMapKey(k,isId);
-if(isId||isIdentityEqKey(nk)){
-self._idx.set(nk,pair);}else{
-var h=javaHashCode(rt,nk);
+var direct=isId||isIdentityEqKey(nk);
+if(direct)self._idx.set(nk,pair);
+if(!direct||self._buckets&&self._buckets.mixed){
+var h=entryHash(self,pair,nk);
 var b=self._buckets.get(h);
 if(!b){self._buckets.set(h,[pair]);}
 else{b.push(pair);}}
@@ -8084,8 +8247,9 @@ if(self._idxEpoch!==curEp){
 mapResetIdx(self);}else{
 var isIdD=self._isId!==undefined?self._isId:isIdentityMapObj(self);
 var ek=normMapKey(entry._key===undefined?entry[0]:entry._key,isIdD);
-if(!self._idx.delete(ek)&&self._buckets&&self._buckets.size>0){
-var h=javaHashCode(rt,ek);
+var fast=self._idx.delete(ek);
+if(self._buckets&&self._buckets.size>0&&(!fast||self._buckets.mixed)){
+var h=entryHash(self,entry,ek);
 var b=self._buckets.get(h);
 if(b){
 var bi=b.indexOf(entry);
@@ -8490,7 +8654,9 @@ var buckets=new Map();
 for(var i=0;i<a.length;i++){
 var el=normSetKey(a[i]);
 if(el===null||el===undefined||typeof el!=="object"){idx.set(el,i);}
-else{
+// HashSet already indexes object keys by their insertion hashes. The
+// fast primitive index must not rehash those objects in a mixed set.
+else if(self._jk!==1){
 var h=javaHashCode(rt,el);
 var b=buckets.get(h);
 if(!b){buckets.set(h,[[el,i]]);}
@@ -8499,19 +8665,21 @@ self._setIdx=idx;
 self._setBuckets=buckets;
 self._setIdxCount=a.length;
 return idx;}
-function setHasEl(self,e){
+function setHasEl(self,e,hash){
+if(self._jk===1&&ctx._hx&&e!==null&&typeof e==="object"&&e.__cls!==_JL+"String")
+return ctx._hx.tableSet(self,e,false);
 var a=null,len;
 if(self._js){len=self._jn;}else{a=arrOf(self);len=a.length;}
 if(len===0){return false;}
 var ne=normSetKey(e);
 if(a!==null&&len<=6&&!self._setIdx){
-for(var i=0;i<a.length;i++){if(javaEquals(rt,a[i],ne)){return true;}}
+for(var i=0;i<a.length;i++){if(javaEquals(rt,ne,a[i])){return true;}}
 return false;}
 var idx=setEnsureIdx(self);
 if(ne===null||ne===undefined||typeof ne!=="object"){return idx.has(ne);}
-var b=self._setBuckets.get(javaHashCode(rt,ne));
+var b=self._setBuckets.get(hash===undefined?javaHashCode(rt,ne):hash);
 if(!b){return false;}
-for(var j=0;j<b.length;j++){if(javaEquals(rt,b[j][0],ne)){return true;}}
+for(var j=0;j<b.length;j++){if(javaEquals(rt,ne,b[j][0])){return true;}}
 return false;}
 function setResetIdx(self){self._setIdx=null;self._setBuckets=null;self._setIdxCount=-1;}
 var setMethods=Object.assign({},listMethods);
@@ -8528,7 +8696,15 @@ if(a&&typeof a==="object"){setMethods["<init>(Ljava/util/Collection;)V"].call(th
 setMethods["contains(Ljava/lang/Object;)Z"]=function(e){return setHasEl(this,e);};
 setMethods["contains"]=setMethods["contains(Ljava/lang/Object;)Z"];
 setMethods["add(Ljava/lang/Object;)Z"]=function(e){
-if(setHasEl(this,e)){return false;}
+if(this._jk===1&&ctx._hx&&e!==null&&typeof e==="object"&&e.__cls!==_JL+"String"){
+var added=ctx._hx.tableSet(this,e,true);
+if(added&&this._setIdx)this._setIdxCount++;
+return added;}
+var hash;
+if(this._jk===0&&e!==null&&typeof e==="object"&&!isJavaString(e)&&!isIdentityEqKey(e)){
+if(!this._setIdx)setEnsureIdx(this);
+hash=javaHashCode(rt,e);}
+if(setHasEl(this,e,hash)){return false;}
 var hxA=ctx._hx,pos,nA,loc;
 if(hxA!==undefined&&this._jk!==-1&&hxA.sown(this)){pos=hxA.n(this);nA=hxA.sadd(this,e);loc=hxA.at;}else{
 var a=arrOf(this);
@@ -8540,7 +8716,7 @@ if(this._setIdx&&this._setIdxCount===pos){
 var neA=normSetKey(e);
 if(neA===null||neA===undefined||typeof neA!=="object"){this._setIdx.set(neA,loc);}
 else{
-var h=javaHashCode(rt,neA);
+var h=hash===undefined?javaHashCode(rt,neA):hash;
 var b=this._setBuckets.get(h);
 if(!b){this._setBuckets.set(h,[[neA,loc]]);}
 else{b.push([neA,loc]);}}
@@ -8555,17 +8731,17 @@ var n0=hxR.n(this);
 if(n0===0){return false;}
 var k0=normSetKey(e);
 var prim0=(k0===null||k0===undefined||typeof k0!=="object");
-var live0=!!(this._setIdx&&this._setIdxCount===n0);
+var live0=!!(this._setIdx&&this._setIdxCount===n0&&(this._jk!==1||prim0));
 var h0=0,b0=null,bi0=-1,loc0=-1;
 if(live0){
 if(prim0){loc0=this._setIdx.get(k0);if(loc0===undefined){return false;}}else{
 h0=javaHashCode(rt,k0);
 b0=this._setBuckets.get(h0);
 if(!b0){return false;}
-for(var q0=0;q0<b0.length;q0++){if(javaEquals(rt,b0[q0][0],k0)){bi0=q0;break;}}
+for(var q0=0;q0<b0.length;q0++){if(javaEquals(rt,k0,b0[q0][0])){bi0=q0;break;}}
 if(bi0<0){return false;}
 loc0=b0[bi0][1];}}
-var n1=hxR.sdel(this,e,fixed,loc0);
+var n1=hxR.sdel(this,b0?b0[bi0][0]:e,fixed,loc0);
 if(n1<0){return false;}
 if(live0){
 if(prim0){this._setIdx.delete(k0);}else if(b0.length===1){this._setBuckets.delete(h0);}else{b0[bi0]=b0[b0.length-1];b0.pop();}
@@ -12133,6 +12309,21 @@ var writer=dst._writer||dst;
 if(typeof writer.write==="function"){writer.write(out);return;}
 if(typeof writer.append==="function"){writer.append(out);return;}}
 return out;};
+function gsonAppend(src,dst,type){
+if(dst==null){throw rt.makeException(_JL+"NullPointerException",null);}
+var out=gsonMethods.toJson.call(this,src,type);
+try{
+// A bare JS call can choose write(int) instead of write(String).
+if(rt.isInstanceOf(dst,_JI+"Writer")){rt.invokeVirtual(dst,"write","(Ljava/lang/String;)V",[out]);}
+else{rt.invokeInterface(dst,_JL+"Appendable","append","(Ljava/lang/CharSequence;)Ljava/lang/Appendable;",[out]);}}
+catch(e){
+if(!rt.isInstanceOf(e,_JI+"IOException")){throw e;}
+var ex=rt.makeException(_GJ+"JsonIOException",javaToString(rt,e));
+ex.cause=ex._cause=e;
+throw ex;}}
+gsonMethods["toJson(Ljava/lang/Object;Ljava/lang/Appendable;)V"]=gsonAppend;
+gsonMethods["toJson(Lcom/google/gson/JsonElement;Ljava/lang/Appendable;)V"]=gsonAppend;
+gsonMethods["toJson(Ljava/lang/Object;Ljava/lang/reflect/Type;Ljava/lang/Appendable;)V"]=function(src,type,dst){gsonAppend.call(this,src,dst,type);};
 gsonMethods.toJsonTree=function(src){return jsToJsonElement(javaObjToJsData(src,!!this._serializeNulls,[],this));};
 gsonMethods.fromJson=function(src,classOfT){
 if(src===null||src===undefined){return null;}
@@ -12616,7 +12807,10 @@ var oRaw=other&&other._rawType?other._rawType:guavaTypeToRawClass(other&&other._
 try{
 return toBool(rt.invokeVirtual(myRaw,"isAssignableFrom","(Ljava/lang/Class;)Z",[oRaw]));}catch(_eSup){return myRaw===oRaw;}});
 guavaTtMethods.resolveType=function(t){
-return makeGuavaTypeToken(t);};
+if(t==null)throw rt.makeException(_JL+"NullPointerException",null);
+if(t.__cls===_JL+"Class")return makeGuavaTypeToken(t);
+if(!this._resolver)this._resolver=rt._genericResolver(this._type);
+return makeGuavaTypeToken(this._resolver(t));};
 guavaTtMethods.where=function(){
 return this;};
 guavaTtMethods.getTypes=function(){
@@ -16448,7 +16642,7 @@ engine.answer(_MC+"Minecraft","getUser()Lnet/minecraft/client/User;",function(){
 engine.answer(_MC+"Minecraft","getProfileKeyPairManager()Lnet/minecraft/client/multiplayer/ProfileKeyPairManager;",RET_NULL);
 engine.answer(_M+"world/entity/player/Player","getGameProfile()Lcom/mojang/authlib/GameProfile;",function(r,self){
 if(!self._profile){self._profile=ctx._engineProfile(r.invokeVirtual(self,"getUUID","()Ljava/util/UUID;",[]),r.asJsString(r.invokeVirtual(self,"getPlainTextName","()Ljava/lang/String;",[])));}
-return self._profile;});}
+return self._profile;},"gameProfile");}
 function installFabricAndBrigadier(ctx){var _R=ctx.regClass,_O=ctx.makeObj,_SF=ctx.setStaticField,_ND=ctx.nativeDefs,parseIdentifier=ctx.parseIdentifier;
 var rt=ctx.rt;
 ctx.regIfaces([_F+"api/ModInitializer",_F+"api/ClientModInitializer",_F+"api/DedicatedServerModInitializer",_F+"api/Environment"]);
@@ -16599,13 +16793,6 @@ var lic=this._license;
 var arr=Array.isArray(lic)?lic.map(String):(typeof lic==="string"&&lic?[lic]:[]);
 return _O(_JU+"ArrayList",{_arr:arr});},
 getProvides(){return _O(_JU+"ArrayList",{_arr:Array.isArray(this._provides)?this._provides.map(String):[]});},
-getDependencies(){
-var out=[];
-if(this._depends&&typeof this._depends==="object"){
-var ks=Object.keys(this._depends);
-for(var i=0;i<ks.length;i++){
-out.push(_O(_F+"loader/api/metadata/ModDependency",{_modId:ks[i],_range:String(this._depends[ks[i]]||"*")}));}}
-return _O(_JU+"ArrayList",{_arr:out});},
 getIconPath(size){
 if(typeof this._icon==="string"&&this._icon){return optOfVal(ctx,this._icon);}
 if(this._icon&&typeof this._icon==="object"){
@@ -16862,7 +17049,10 @@ return resolveEntrypointContainerInstance({_spec:specStr,_resolved:false,_instan
 var BUILTIN_MODS=[
 {id:"minecraft",name:"Minecraft",version:"26.3",description:"Minecraft 26.3 Browser Edition",loader:"builtin"},
 {id:"java",name:"OpenJDK",version:"25",description:"minecraft-web In-Browser JVM",loader:"builtin"},
-{id:"fabricloader",name:"Fabric Loader",version:"0.19.5",description:"In-Browser Fabric Loader Bridge"},
+{id:"fabricloader",name:"Fabric Loader",version:"0.19.5",description:"In-Browser Fabric Loader Bridge"}];
+// Standalone bridge modules only fill gaps. A registered container owns
+// its metadata, aliases and resource paths.
+var FALLBACK_MODS=rt&&rt._engine?[]:[
 {id:"fabric",name:"Fabric API",version:"0.167.0+26.3",description:"In-Browser Fabric API Bridge"},
 {id:"fabric-api",name:"Fabric API",version:"0.167.0+26.3",description:"In-Browser Fabric API Bridge"},
 {id:"fabric-api-base",name:"Fabric API Base",version:"2.0.6",description:""},
@@ -16963,6 +17153,7 @@ _contributors:Array.isArray(m.contributors)?m.contributors:null,
 _contact:(m.contact&&typeof m.contact==="object")?m.contact:null,
 _license:m.license||null,
 _provides:Array.isArray(m.provides)?m.provides:null,
+_dependencyKeys:m._dependencyKeys||Object.keys(m),
 _depends:(m.depends&&typeof m.depends==="object")?m.depends:null,
 _breaks:(m.breaks&&typeof m.breaks==="object")?m.breaks:null,/*fabric-dep-kinds-v1*/
 _recommends:(m.recommends&&typeof m.recommends==="object")?m.recommends:null,
@@ -16988,6 +17179,7 @@ for(var t=0;t<trMods.length;t++){addMod(trMods[t]);}}
 if(emMods){
 for(var k=0;k<emMods.length;k++){
 if(emMods[k]&&emMods[k].enabled){addMod(emMods[k]);}}}
+for(var i=0;i<FALLBACK_MODS.length;i++){addMod(FALLBACK_MODS[i],true);}
 ctx._modContainerCache={list:out,byId:byId};
 ctx._modContainerCacheKey=key;
 return ctx._modContainerCache;}
@@ -17139,18 +17331,24 @@ _R(_F+"loader/impl/util/DefaultLanguageAdapter",{
 interfaces:[_F+"loader/api/LanguageAdapter"],
 statics:{INSTANCE:defaultLangAdapterSingleton},
 methods:_ND[_F+"loader/api/LanguageAdapter"].methods});
+_R(_F+"loader/impl/metadata/EntrypointMetadata",{isInterface:true});
 _R(_F+"loader/impl/entrypoint/EntrypointStorage",{
 fields:{entryMap:null},
 methods:{
 add(mod,key,meta,adapters){
+var metadata=_F+"loader/impl/metadata/EntrypointMetadata",map=_JU+"Map",get="(Ljava/lang/Object;)Ljava/lang/Object;";
+var adName=rt.invokeInterface(meta,metadata,"getAdapter","()Ljava/lang/String;",[]);
+if(!rt.invokeInterface(adapters,map,"containsKey","(Ljava/lang/Object;)Z",[adName]))
+throw rt.makeException(_JL+"Exception","Could not find adapter '"+toJsStr(adName)+"' (mod "+mod._meta._id+"!)");
+var ad=rt.invokeInterface(adapters,map,"get",get,[adName]);
+var val=rt.invokeInterface(meta,metadata,"getValue","()Ljava/lang/String;",[]);
 if(!this.entryMap){this.entryMap=_O(_JU+"HashMap",{_entries:[]});}
-var k=toJsStr(key||"");
-var lst=this.entryMap.get(k);
-if(!lst){lst=_O(_JU+"ArrayList",{_arr:[]});this.entryMap.put(k,lst);}
-var val=(meta&&typeof meta.getValue==="function")?toJsStr(meta.getValue()):toJsStr(meta||"");
-var adName=(meta&&typeof meta.getAdapter==="function")?toJsStr(meta.getAdapter()):"default";
-var ad=(adapters&&typeof adapters.get==="function"&&adapters.get(adName))||defaultLangAdapterSingleton;
-if(lst&&Array.isArray(lst._arr)){lst._arr.push(_O(_F+"loader/impl/entrypoint/EntrypointStorage$NewEntry",{_mod:mod,_adapter:ad,_value:val}));}},
+var lst=rt.invokeInterface(this.entryMap,map,"get",get,[key]);
+if(!lst){
+lst=_O(_JU+"ArrayList",{_arr:[]});
+rt.invokeInterface(this.entryMap,map,"put","(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",[key,lst]);}
+var entry=_O(_F+"loader/impl/entrypoint/EntrypointStorage$NewEntry",{_mod:mod,_adapter:ad,_value:val});
+rt.invokeInterface(lst,_JU+"List","add","(Ljava/lang/Object;)Z",[entry]);},
 getEntrypointContainers(k,t){return flMethods.getEntrypointContainers.call(this,k,t);},
 getEntrypoints(k,t){return flMethods.getEntrypoints.call(this,k,t);}}});
 _R(_F+"loader/impl/entrypoint/EntrypointStorage$NewEntry",{
@@ -25266,7 +25464,6 @@ var mc=arguments.length>=3?b:a;
 var sc=arguments.length>=3?c:b;
 return _O(_MO+"particles/ParticleType",{_overrideLimiter:ovr,_codec:mc||null,_streamCodec:sc||null});}}});
 _R(_M+"util/thread/ReentrantBlockableEventLoop",{superName:_M+"util/thread/BlockableEventLoop",methods:{"<init>"(n){this._name=toJsStr(n||"");},isSameThread:RET_TRUE,runningTask:RET_FALSE,execute(r){if(r){invokeJavaCallback(rt,r,"run","()V",[]);}}}});
-_R(_F+"loader/api/metadata/ModDependency",{isInterface:true,methods:{getModId(){return this._modId||"";},getVersionRequirements(){return makeJavaList(ctx,[]);},matches:RET_TRUE}});
 var mezzValMethods={
 get(){return this._val!==undefined?this._val:this._def;},
 getValue(){return this._val!==undefined?this._val:this._def;},
@@ -61118,23 +61315,6 @@ getActualProgress(){return Math.fround(1.0);},
 isDone:RET_TRUE,
 checkExceptions:NOOP_FN}});
 if(rt&&typeof rt.registerNativeClass==="function"){
-var wrGetDataElems=function(x,y,w,h,outData){
-var ix=toInt(x),iy=toInt(y),iw=Math.max(0,toInt(w)),ih=Math.max(0,toInt(h));
-var pw=this._width|0,ph=this._height|0,px=this._pixels;
-var nPix=iw*ih;
-if(outData&&outData instanceof Int8Array){
-var bi=0;
-for(var j=0;j<ih;j++){for(var i=0;i<iw;i++){
-var argb=(px&&iy+j>=0&&iy+j<ph&&ix+i>=0&&ix+i<pw)?(px[(iy+j)*pw+(ix+i)]|0):0;
-if(bi+3<outData.length){outData[bi++]=(argb>>>16)&0xff;outData[bi++]=(argb>>>8)&0xff;outData[bi++]=argb&0xff;outData[bi++]=(argb>>>24)&0xff;}}}
-return outData;}
-var out=(outData&&outData instanceof Int32Array)?outData:new Int32Array(nPix);
-out.__cls="[I";
-var k=0;
-for(var j2=0;j2<ih;j2++){for(var i2=0;i2<iw;i2++){
-out[k++]=(px&&iy+j2>=0&&iy+j2<ph&&ix+i2>=0&&ix+i2<pw)?(px[(iy+j2)*pw+(ix+i2)]|0):0;}}
-return out;};
-rt.registerNativeClass("java/awt/image/WritableRaster",{methods:{getDataElements:wrGetDataElems,"getDataElements(IIIILjava/lang/Object;)Ljava/lang/Object;":wrGetDataElems}});
 rt.registerNativeClass("java/awt/Dimension",{
 fields:{width:0,height:0},
 methods:{
@@ -61144,86 +61324,7 @@ methods:{
 getWidth(){return this.width|0;},"getWidth()D"(){return this.width|0;},
 getHeight(){return this.height|0;},"getHeight()D"(){return this.height|0;},
 setSize(w,h){this.width=toInt(w);this.height=toInt(h);}}});
-rt.registerNativeClass("java/awt/Rectangle",{
-superName:"java/awt/geom/Rectangle2D",interfaces:["java/io/Serializable","java/lang/Cloneable"],
-methods:{
-setLocation(x,y){this.x=toInt(x);this.y=toInt(y);},
-"setLocation(II)V"(x,y){this.x=toInt(x);this.y=toInt(y);},
-setSize(w,h){this.width=toInt(w);this.height=toInt(h);},
-"setSize(II)V"(w,h){this.width=toInt(w);this.height=toInt(h);},
-getSize(){return{__cls:"java/awt/Dimension",width:this.width|0,height:this.height|0};},
-"getSize()Ljava/awt/Dimension;"(){return{__cls:"java/awt/Dimension",width:this.width|0,height:this.height|0};}}});
-rt.registerNativeClass("javax/imageio/ImageReader",{methods:{isSeekForwardOnly:RET_FALSE,"isSeekForwardOnly()Z":RET_ZERO}});
-rt.registerNativeClass("javax/imageio/ImageIO",{staticMethods:{scanForPlugins:NOOP_FN,"scanForPlugins()V":NOOP_FN}});
-rt.registerNativeClass("javax/imageio/spi/IIOServiceProvider",{methods:{"<init>":NOOP_FN}});
-rt.registerNativeClass("javax/imageio/spi/ImageReaderWriterSpi",{superName:"javax/imageio/spi/IIOServiceProvider",methods:{"<init>":NOOP_FN}});
-rt.registerNativeClass("javax/imageio/spi/ImageReaderSpi",{superName:"javax/imageio/spi/ImageReaderWriterSpi",methods:{"<init>":NOOP_FN,
-createReaderInstance(){return rt.invokeVirtual(this,"createReaderInstance","(Ljava/lang/Object;)Ljavax/imageio/ImageReader;",[null]);},
-"createReaderInstance()Ljavax/imageio/ImageReader;"(){return rt.invokeVirtual(this,"createReaderInstance","(Ljava/lang/Object;)Ljavax/imageio/ImageReader;",[null]);}}});
-var parseWebpDims=function(b){
-if(!b||b.length<20){return{w:1,h:1};}
-if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50){
-var tag=String.fromCharCode(b[12],b[13],b[14],b[15]);
-if(tag==="VP8X"&&b.length>=30){
-var wx=((b[24]|(b[25]<<8)|(b[26]<<16))+1)|0;
-var hx=((b[27]|(b[28]<<8)|(b[29]<<16))+1)|0;
-if(wx>0&&hx>0&&wx<=4096&&hx<=4096){return{w:wx,h:hx};}}
-if(tag==="VP8L"&&b.length>=25&&b[20]===0x2f){
-var bits=(b[21]|(b[22]<<8)|(b[23]<<16)|(b[24]<<24))>>>0;
-var wl=((bits&0x3fff)+1)|0,hl=(((bits>>>14)&0x3fff)+1)|0;
-if(wl>0&&hl>0&&wl<=4096&&hl<=4096){return{w:wl,h:hl};}}
-if(tag==="VP8 "&&b.length>=30&&b[23]===0x9d&&b[24]===0x01&&b[25]===0x2a){
-var w8=((b[26]|(b[27]<<8))&0x3fff)|0,h8=((b[28]|(b[29]<<8))&0x3fff)|0;
-if(w8>0&&h8>0&&w8<=4096&&h8<=4096){return{w:w8,h:h8};}}}
-return{w:1,h:1};};
-var webpSetInp=function(inp){
-this._input=inp||null;
-var raw=null;
-if(inp&&typeof inp==="object"){
-if(inp._bytes&&inp._bytes.length){raw=inp._bytes;}
-else if(inp._data&&inp._data.length){raw=inp._data;}
-else if(inp._buf&&inp._buf.length){raw=inp._buf;}
-else if(typeof inp.read==="function"){
-var hdr=new Int8Array(32);hdr.__cls="[B";
-var n=rt.invokeVirtual(inp,"read","([B)I",[hdr])|0;
-if(n>0){raw=new Uint8Array(hdr.buffer,0,n);}
-if(typeof inp.seek==="function"){rt.invokeVirtual(inp,"seek","(J)V",[makeLong(ctx,0)]);}}}
-var d=parseWebpDims(raw);
-this._w=d.w;this._h=d.h;
-var rect={__cls:"java/awt/Rectangle",x:0,y:0,width:d.w,height:d.h};
-var af={__cls:"com/twelvemonkeys/imageio/plugins/webp/AnimationFrame",duration:100,bounds:rect};
-this.frames=makeJavaList(ctx,[af]);};
-var webpReadImg=function(){
-var w=(this._w>0&&this._w<=4096)?this._w:1,h=(this._h>0&&this._h<=4096)?this._h:1;
-var px=new Int32Array(w*h);px.__cls="[I";
-return{__cls:"java/awt/image/BufferedImage",_width:w,_height:h,_type:2,_pixels:px};};
-rt.registerNativeClass("com/twelvemonkeys/imageio/plugins/webp/AnimationFrame",{
-fields:{duration:100,bounds:null},methods:{"<init>":NOOP_FN}});
-rt.registerNativeClass("com/twelvemonkeys/imageio/plugins/webp/WebPImageReader",{
-superName:"javax/imageio/ImageReader",
-fields:{frames:null},
-methods:{
-"<init>":NOOP_FN,
-setInput:webpSetInp,"setInput(Ljava/lang/Object;)V":webpSetInp,"setInput(Ljava/lang/Object;Z)V":webpSetInp,"setInput(Ljava/lang/Object;ZZ)V":webpSetInp,
-getInput(){return this._input||null;},
-getFormatName(){return "webp";},
-getMinIndex:RET_ZERO,
-isSeekForwardOnly:RET_FALSE,"isSeekForwardOnly()Z":RET_ZERO,
-getNumImages(){return 1;},"getNumImages(Z)I"(){return 1;},
-getWidth(){return(this._w>0?this._w:1)|0;},"getWidth(I)I"(){return(this._w>0?this._w:1)|0;},
-getHeight(){return(this._h>0?this._h:1)|0;},"getHeight(I)I"(){return(this._h>0?this._h:1)|0;},
-getDefaultReadParam(){return{__cls:"javax/imageio/ImageReadParam"};},
-read:webpReadImg,"read(I)Ljava/awt/image/BufferedImage;":webpReadImg,"read(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;":webpReadImg,
-getImageMetadata:RET_NULL,getStreamMetadata:RET_NULL,
-reset(){this._input=null;},dispose(){this._input=null;this._disposed=true;}}});
-var mkWebpReader=function(){return{__cls:"com/twelvemonkeys/imageio/plugins/webp/WebPImageReader",_format:"webp",_w:1,_h:1,_input:null,frames:makeJavaList(ctx,[])};};
-rt.registerNativeClass("com/twelvemonkeys/imageio/plugins/webp/WebPImageReaderSpi",{
-superName:"javax/imageio/spi/ImageReaderSpi",
-methods:{
-"<init>":NOOP_FN,
-createReaderInstance:mkWebpReader,
-"createReaderInstance()Ljavax/imageio/ImageReader;":mkWebpReader,
-"createReaderInstance(Ljava/lang/Object;)Ljavax/imageio/ImageReader;":mkWebpReader}});}
+}
 _R(_MS+"packs/resources/IoSupplier",{
 isInterface:true,
 methods:{get(){return typeof this._fn==="function"?this._fn():null;}}});
@@ -67386,6 +67487,14 @@ var tk=due[ti];
 if(!tk.running&&!tk.future._done&&nowMs>=tk.nextRunMs){ran++;tk.run();}}
 for(var i=tasks.length-1;i>=0;i--){if(tasks[i].future._done){tasks.splice(i,1);}}
 return ran;}
+// The worker caches its hook mask across ticks. A thread may outlive
+// the hook that started it, or start without any tick callback installed.
+function serverWorkEpoch(ctx0){
+var pending=!!(ctx0.rt&&ctx0.rt._bgThreads&&ctx0.rt._bgThreads.length);
+if(pending!==!!ctx0._serverBgPending){
+ctx0._serverBgPending=pending;
+ctx0._hookEpoch=((ctx0._hookEpoch|0)+1)|0;}
+return ctx0._hookEpoch|0;}
 function stepBgThreadsForEvent(ctx0,kind){
 if(ctx0&&ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0&&(kind==="prepareTick"||kind==="frameStart")){runScheduledTasks(ctx0,false);}
 var rt0=ctx0&&ctx0.rt;
@@ -67413,6 +67522,10 @@ stepBgSlicesBounded(rt0,low?2:3,low?2.0:3.5);}else{
 try{rt0.stepBackgroundThreads(low?0.75:1.5);}catch(_eBgF){}}
 return;}
 if(kind==="prepareTick"){
+// Server workers never render a frame or advance the client join counter.
+if(ctx0._envSide==="SERVER"){
+rt0.stepBackgroundThreads(low?0.75:1.5);
+return;}
 if((ctx0._worldJoinTicks|0)<=2||ctx0._bgLastFrameStartTick===curTick||ctx0._bgLastFrameStartTick===(curTick-1)){
 return;}
 if(ctx0._lastBgStepMs>0&&(now-ctx0._lastBgStepMs)<12&&ctx0._bgLastStepTick===curTick){
@@ -67757,6 +67870,11 @@ if(ctx._hudRenderFns.length===0&&!ctx._activeModScreen&&!hasRegisteredHooks(ctx,
 clearHudOverlayForCtx(ctx);}}
 if(rt&&typeof rt==="object"){
 rt.__bridgeCtx=ctx;
+// An engine worker already runs the game's Fabric tick events. Advance
+// only the work queue here, bound to this runtime rather than a global.
+rt.__stepEngineThreads=ctx._envSide==="SERVER"?function(){
+if(rt._bgThreads.length||(ctx._scheduledTasks&&ctx._scheduledTasks.length)){
+stepBgThreadsForEvent(ctx,"prepareTick");}}:null;
 ctx._modResById=new Map();
 ctx._modLazyById=new Map();
 ctx._modResOwners=new Map();
@@ -68260,7 +68378,7 @@ return ext;},
 getServerHookBitmask(){
 var ctx0=activeBridgeCtx;
 if(!ctx0){return 0;}
-var ep=ctx0._hookEpoch|0;
+var ep=serverWorkEpoch(ctx0);
 if(ctx0._serverHookMaskEpoch===ep){return ctx0._serverHookMaskCached|0;}
 var mask=0;
 for(var i=0;i<SERVER_HOOK_BIT_GROUPS.length;i++){
@@ -68269,12 +68387,13 @@ for(var j=0;j<grp.length;j++){
 if(hasRegisteredHooks(ctx0,grp[j])){mask|=(1<<i);break;}}}
 if((ctx0._netC2S&&Object.keys(ctx0._netC2S).length>0)||(ctx0._netCfgC2S&&Object.keys(ctx0._netCfgC2S).length>0)){
 mask|=(1<<11);}
-if(ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0){mask|=1;}
+if(ctx0._serverBgPending||(ctx0._scheduledTasks&&ctx0._scheduledTasks.length>0)){mask|=1;}
 ctx0._serverHookMaskCached=mask|0;
 ctx0._serverHookMaskEpoch=ep;
 return mask|0;},
 getHookEpoch(){
-return activeBridgeCtx?(activeBridgeCtx._hookEpoch|0):0;},
+var c=activeBridgeCtx;
+return !c?0:c._envSide==="SERVER"?serverWorkEpoch(c):c._hookEpoch|0;},
 hasAnyRealHooks(){
 var ctx0=activeBridgeCtx;
 if(!ctx0){return false;}

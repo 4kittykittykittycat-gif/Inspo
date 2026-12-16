@@ -1,0 +1,10 @@
+[
+  {
+    "grid": [
+      null,
+      "minecraft:iron_ingot",
+      "minecraft:stick"
+    ],
+    "output": "rechiseled:chisel"
+  }
+]

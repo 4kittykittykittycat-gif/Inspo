@@ -450,6 +450,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		boolean marksScene;
 		boolean hasCustomAlphaTest;
 		boolean hasDiscard;
+		int postStage;
 		int outputLocMask;
 		float scaleX = 1.0F;
 		float scaleY = 1.0F;
@@ -805,6 +806,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 	}
 
 	private final boolean[] flipped = new boolean[ShaderPack.MAX_COLOR_TARGETS];
+	private final ShaderPack.StageWrites stageWrites = new ShaderPack.StageWrites();
 	private final int[] scratchColors = new int[8];
 	private final int[] scratchInvalidate = new int[8];
 	public final List<String> log = new ArrayList<>();
@@ -3374,6 +3376,8 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			}
 		}
 		// World programs share units 0..2 with vanilla's Sampler0/Sampler1/Sampler2
+		String stage = ShaderPack.stageOf(name);
+		pass.postStage = ShaderPack.postStage(stage);
 		int unit = world ? 3 : 0;
 		for (Object[] u : GlApi.activeUniforms(program)) {
 			String uname = (String) u[0];
@@ -3393,9 +3397,11 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			if (isSampler(type)) {
 				int[] binding = world && (uname.equals("normals") || uname.equals("specular"))
 					? new int[] {uname.equals("normals") ? K_FLAT_NORMAL : K_BLACK, 0}
-					: this.samplerBinding(uname, type, internal, stageOf(name));
+					: this.samplerBinding(uname, type, internal, stage);
 				GlApi.glUniform1i(location, unit);
-				pass.samplers.add(new int[] {unit, binding[0], binding[1], type});
+				pass.samplers.add(binding.length > 2
+					? new int[] {unit, binding[0], binding[1], type, binding[2]}
+					: new int[] {unit, binding[0], binding[1], type});
 				unit++;
 				continue;
 			}
@@ -3746,25 +3752,6 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			|| type == 36293 || (type >= 36298 && type <= 36311);
 	}
 
-	private static String stageOf(final String pass) {
-		if (pass.equals("final")) {
-			return "final";
-		}
-		if (pass.startsWith("shadow")) {
-			return "shadow";
-		}
-		if (pass.startsWith("gbuffers_")) {
-			return "gbuffers";
-		}
-		if (pass.startsWith("prepare")) {
-			return "prepare";
-		}
-		if (pass.startsWith("deferred")) {
-			return "deferred";
-		}
-		return "composite";
-	}
-
 	private int[] samplerBinding(final String name, final int type, final boolean internal, final String stage) {
 		if (internal) {
 			if (name.equals("iris_SceneColor")) {
@@ -3781,18 +3768,19 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			return new int[] {K_BLOCK_ID, 0};
 		}
 		Integer custom = this.customBySampler.get(stage + ":" + name);
-		if (custom == null && stage.equals("final")) {
+		boolean inheritComposite = custom == null && stage.equals("final");
+		if (inheritComposite) {
 			custom = this.customBySampler.get("composite:" + name);
 		} else if (custom == null && stage.equals("shadow")) {
 			custom = this.customBySampler.get("gbuffers:" + name);
 		}
-		if (custom != null) {
+		int color = ShaderPack.colorTargetIndex(name);
+		if (custom != null && (color < 0 || !(inheritComposite || ShaderPack.isPostTexture(stage)))) {
 			return new int[] {K_CUSTOM, custom};
 		}
-		int color = ShaderPack.colorTargetIndex(name);
 		if (color >= 0) {
 			this.target(color);
-			return new int[] {K_COLOR, color};
+			return custom == null ? new int[] {K_COLOR, color} : new int[] {K_COLOR, color, custom};
 		}
 		int shadowColor = ShaderPack.shadowColorTargetIndex(name);
 		if (shadowColor >= 0) {
@@ -4275,6 +4263,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 		if (!this.prepareRanThisFrame) {
 			this.clearTargetsForFrame(uniforms, this.hasPreparePasses);
 			Arrays.fill(this.flipped, false);
+			this.stageWrites.reset();
 			this.sceneTargetPrepared = false;
 			for (int i = 0, n = this.passes.size(); i < n; i++) {
 				Pass p = this.passes.get(i);
@@ -4386,6 +4375,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			this.ensureSize(w, h);
 			this.clearTargetsForFrame(uniforms, this.directScene || this.hasPreparePasses);
 			Arrays.fill(this.flipped, false);
+			this.stageWrites.reset();
 
 			if (this.hasPreparePasses) {
 				GlStateManager._glBindVertexArray(this.vao);
@@ -5460,6 +5450,7 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			Target t = this.targets[idx];
 			int writtenTex = this.scratchColors[i];
 			int bit = 1 << idx;
+			this.stageWrites.publish(p.postStage, bit, i, p.outputLocMask, p.flipMask, p.flipValue);
 			if (t.alt != t.main && ((p.flipMask & bit) == 0 || (p.flipValue & bit) != 0)) {
 				this.flipped[idx] = !this.flipped[idx];
 			}
@@ -5561,6 +5552,11 @@ public final class ShaderPackRuntime implements ShaderPackBackend {
 			boolean mips = false;
 			switch (s[1]) {
 				case K_COLOR: {
+					if (s.length > 4 && this.stageWrites.initial(p.postStage, s[2])) {
+						tex = s[4];
+						samplerObj = this.customSamplerFor(tex);
+						break;
+					}
 					Target t = this.targets[p == this.copy ? this.copySource : s[2]];
 					tex = this.flipped[t.index] ? t.alt : t.main;
 					boolean wantMip = p != this.copy && (p.mipmapMask & (1 << t.index)) != 0;

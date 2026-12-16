@@ -1,0 +1,10 @@
+{
+  "item": "waystones:andesite_waystone",
+  "edit": "WaystoneEditScreen",
+  "select": "WaystoneSelectionScreen",
+  "save": "Save",
+  "names": [
+    "alder",
+    "birch"
+  ]
+}

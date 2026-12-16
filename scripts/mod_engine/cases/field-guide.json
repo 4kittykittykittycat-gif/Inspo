@@ -1,0 +1,23 @@
+[
+  {
+    "grid": [
+      "minecraft:book",
+      "minecraft:ender_eye",
+      "adventurez:orc_skin"
+    ],
+    "output": "adventurez:handbook"
+  },
+  {
+    "grid": [
+      null,
+      null,
+      "minecraft:bone",
+      null,
+      "minecraft:stick",
+      null,
+      "minecraft:stick"
+    ],
+    "output": "immersive_melodies:flute",
+    "table": true
+  }
+]

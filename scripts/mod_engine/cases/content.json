@@ -1,0 +1,129 @@
+{
+  "options": {
+    "item": "minecraft:stick",
+    "world-probe": "build/world-probe-1.8.jar",
+    "superflat": true,
+    "profile-us": 5000
+  },
+  "packs": [
+    {
+      "name": "town",
+      "slugs": [
+        "connected-glass",
+        "beautify-refabricated",
+        "ecologics",
+        "villagersplus",
+        "enchanting-infuser",
+        "fabric-api",
+        "macaws-paths-and-pavings",
+        "macaws-roofs",
+        "macaws-bridges",
+        "macaws-fences-and-walls",
+        "macaws-holidays",
+        "moar-concrete",
+        "macaws-furniture",
+        "macaws-stairs",
+        "macaws-lights-and-lamps",
+        "stoneworks",
+        "crate-delight",
+        "macaws-trapdoors",
+        "macaws-doors",
+        "macaws-windows"
+      ],
+      "options": {
+        "recipes": "scripts/mod_engine/cases/town.json",
+        "profile-startup": true,
+        "profile-server": true,
+        "profile-join": true
+      }
+    },
+    {
+      "name": "outfitter",
+      "slugs": [
+        "farmers-delight-refabricated",
+        "ubes-delight",
+        "rightclickharvest",
+        "universal-bone-meal",
+        "jamlib",
+        "puzzles-lib",
+        "forge-config-api-port",
+        "fabric-api",
+        "immersive-armors",
+        "advanced-netherite",
+        "dragonloot",
+        "cloth-config",
+        "status-effect-bars",
+        "statuseffecttimer",
+        "held-item-info",
+        "inventoryhudplus",
+        "shulkerboxtooltip",
+        "durability-tooltip",
+        "tool-stats",
+        "legendary-tooltips",
+        "enchantment-descriptions",
+        "item-borders",
+        "appleskin",
+        "prickle",
+        "iceberg",
+        "prism-lib",
+        "supermartijn642s-config-lib"
+      ],
+      "options": {
+        "recipes": "scripts/mod_engine/cases/gear.json",
+        "armor": "scripts/mod_engine/cases/armor.json",
+        "crops": "scripts/mod_engine/cases/crops.json",
+        "display": true,
+        "event-listeners": true,
+        "profile-interactions": true,
+        "profile-join": true
+      }
+    },
+    {
+      "name": "trades",
+      "slugs": [
+        "villagersplus",
+        "trading-post",
+        "trade-cycling",
+        "puzzles-lib",
+        "forge-config-api-port",
+        "fabric-api",
+        "enchanting-infuser",
+        "visual-workbench",
+        "easy-anvils",
+        "nether-chested"
+      ],
+      "options": {
+        "stations": "scripts/mod_engine/cases/service.json",
+        "market": "scripts/mod_engine/cases/market.json",
+        "profile-server": true,
+        "profile-join": true,
+        "profile-interactions": true,
+        "profile-server-play": true,
+        "check-factories": true
+      }
+    },
+    {
+      "name": "pasture",
+      "slugs": [
+        "naturalist",
+        "promenade",
+        "fabric-api",
+        "snow-real-magic",
+        "kiwi",
+        "bl4cks-sit",
+        "carry-on",
+        "ecologics",
+        "forge-config-api-port"
+      ],
+      "options": {
+        "uses": "scripts/mod_engine/cases/snow.json",
+        "handling": "scripts/mod_engine/cases/relocate.json",
+        "entities": "scripts/mod_engine/cases/livestock.json",
+        "wait-ticking": true,
+        "profile-join": true,
+        "profile-server": true,
+        "profile-interactions": true
+      }
+    }
+  ]
+}

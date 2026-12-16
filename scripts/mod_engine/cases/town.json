@@ -1,0 +1,314 @@
+[
+  {
+    "table": true,
+    "grid": [
+      "minecraft:glass",
+      "minecraft:glass",
+      null,
+      "minecraft:glass",
+      "minecraft:glass",
+      null
+    ],
+    "output": "connectedglass:borderless_glass",
+    "count": 4,
+    "place": true,
+    "pair": true
+  },
+  {
+    "table": true,
+    "grid": [
+      "minecraft:flower_pot",
+      "minecraft:flower_pot"
+    ],
+    "output": "beautify:multi_flower_pot",
+    "count": 1,
+    "place": true
+  },
+  {
+    "table": true,
+    "grid": [
+      "minecraft:ice",
+      "minecraft:ice",
+      null,
+      "minecraft:ice",
+      "minecraft:ice",
+      null
+    ],
+    "output": "ecologics:ice_bricks",
+    "count": 4,
+    "place": true
+  },
+  {
+    "table": true,
+    "grid": [
+      "minecraft:glass",
+      "minecraft:glass",
+      "minecraft:glass",
+      "minecraft:glass",
+      null,
+      "minecraft:glass",
+      "minecraft:glass",
+      "minecraft:glass",
+      "minecraft:glass"
+    ],
+    "output": "villagersplus:oceanographer_table",
+    "count": 1,
+    "place": true
+  },
+  {
+    "table": true,
+    "grid": [
+      null,
+      "minecraft:book",
+      null,
+      "minecraft:amethyst_shard",
+      "minecraft:crying_obsidian",
+      "minecraft:amethyst_shard",
+      "minecraft:crying_obsidian",
+      "minecraft:enchanting_table",
+      "minecraft:crying_obsidian"
+    ],
+    "output": "enchantinginfuser:enchanting_infuser",
+    "count": 1,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:oak_slab"
+    ],
+    "output": "mcwpaths:oak_planks_path",
+    "count": 3,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      null,
+      "minecraft:oak_log",
+      null,
+      "minecraft:oak_log",
+      "minecraft:stick",
+      null
+    ],
+    "output": "mcwroofs:oak_roof",
+    "count": 2,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:oak_fence",
+      null,
+      "minecraft:oak_fence",
+      "minecraft:oak_slab",
+      "minecraft:oak_slab",
+      "minecraft:oak_slab"
+    ],
+    "output": "mcwbridges:oak_log_bridge_middle",
+    "count": 4,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:oak_log",
+      "minecraft:stick",
+      "minecraft:oak_log",
+      "minecraft:stick",
+      "minecraft:oak_log",
+      "minecraft:stick"
+    ],
+    "output": "mcwfences:oak_horse_fence",
+    "count": 3,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "mcwholidays:red_candy_cane_block",
+      "mcwholidays:red_candy_cane_block",
+      "mcwholidays:red_candy_cane_block",
+      "mcwholidays:red_candy_cane_block",
+      "minecraft:blue_dye",
+      "mcwholidays:red_candy_cane_block",
+      "mcwholidays:red_candy_cane_block",
+      "mcwholidays:red_candy_cane_block",
+      "mcwholidays:red_candy_cane_block"
+    ],
+    "output": "mcwholidays:blue_candy_cane_block",
+    "count": 8,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:blue_concrete",
+      "minecraft:blue_concrete",
+      null,
+      "minecraft:blue_concrete",
+      "minecraft:blue_concrete",
+      null,
+      null,
+      null,
+      null
+    ],
+    "output": "moarconcrete:blue_concrete_bricks",
+    "count": 4,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:oak_log",
+      null,
+      null,
+      "minecraft:oak_log",
+      null,
+      null,
+      "minecraft:oak_fence",
+      null,
+      null
+    ],
+    "output": "mcwfurnitures:oak_stool_chair",
+    "count": 1,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:stripped_oak_log",
+      null,
+      null,
+      null,
+      "minecraft:stripped_oak_log",
+      null,
+      null,
+      null,
+      "minecraft:stripped_oak_log"
+    ],
+    "output": "mcwstairs:oak_loft_stairs",
+    "count": 3,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:torch",
+      null,
+      null,
+      "minecraft:oak_fence",
+      null,
+      null
+    ],
+    "output": "mcwlights:oak_tiki_torch",
+    "count": 1,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:stone",
+      "minecraft:stone"
+    ],
+    "output": "stoneworks:stone_wall",
+    "count": 6,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:apple",
+      "minecraft:apple",
+      "minecraft:apple",
+      "minecraft:apple",
+      "minecraft:apple",
+      "minecraft:apple",
+      "minecraft:apple",
+      "minecraft:apple",
+      "minecraft:apple"
+    ],
+    "output": "cratedelight:apple_crate",
+    "count": 1,
+    "eat": false,
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "minecraft:oak_log",
+      "minecraft:stick",
+      "minecraft:oak_log",
+      "minecraft:stick",
+      "minecraft:stick",
+      "minecraft:stick",
+      "minecraft:oak_log",
+      "minecraft:stick",
+      "minecraft:oak_log"
+    ],
+    "output": "mcwtrpdoors:oak_ranch_trapdoor",
+    "count": 2,
+    "eat": false,
+    "table": true,
+    "place": true,
+    "toggle": {
+      "property": "open",
+      "before": "false",
+      "after": "true"
+    }
+  },
+  {
+    "grid": [
+      "minecraft:iron_bars",
+      "minecraft:iron_bars",
+      null,
+      "minecraft:oak_planks",
+      "minecraft:oak_planks",
+      null,
+      "minecraft:oak_planks",
+      "minecraft:oak_planks",
+      null
+    ],
+    "output": "mcwdoors:oak_stable_door",
+    "count": 3,
+    "eat": false,
+    "table": true,
+    "place": true,
+    "toggle": {
+      "property": "open",
+      "before": "false",
+      "after": "true"
+    }
+  },
+  {
+    "grid": [
+      null,
+      "mcwwindows:window_base",
+      null,
+      "mcwwindows:window_base",
+      "minecraft:oak_log",
+      "mcwwindows:window_base",
+      null,
+      "mcwwindows:window_base",
+      null
+    ],
+    "output": "mcwwindows:oak_window",
+    "count": 4,
+    "eat": false,
+    "table": true,
+    "place": true
+  }
+]

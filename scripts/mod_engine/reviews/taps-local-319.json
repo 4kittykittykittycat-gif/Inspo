@@ -1,0 +1,215 @@
+{
+  "build": "local-319-taps",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-80",
+    "files": 5220,
+    "sha256": "18245c9af43a14c3598e946ece446d9dced141ab012db8916e4a3e87c3244758"
+  },
+  "files": {
+    "build/site-astra-80/minecraft-web-jvm-translator.js": "364370b1d6f57bd653bb184c32971050fda9d64f29813ed7d9d9927045a80805",
+    "build/site-astra-80/wasm-gc/classes263m.wasm": "09677dd8d047bfb02bc05bcc3e32b893c712684ddd12378569f15293449e8456",
+    "build/pack-local-319-taps/taps-built-1.jpg": "33556491ace8679b262420fbc398a23a913aba89a99a1a94a4c832839ccfe0c1",
+    "build/pack-local-319-taps/taps-built-2.jpg": "338cbbd9e0c9cf09383b881753d58b6a989df7373b1cf17127e31a9a3e8e04dd",
+    "build/pack-local-319-taps/taps-built-3.jpg": "9c9c46655fc94f80a0c51ba5ce3663f1d1dc88cebcdf3f4a1e1d734c3620e613",
+    "build/pack-local-319-taps/taps-changed-2.jpg": "23f275e205f998d2f62c6f5346fd1d6667403928d652b99c44981db54513d4e7",
+    "build/pack-local-319-taps/taps-changed-3.jpg": "1a16823b0442bee60e60c2861cf15bf063d555dc26e9d899ea47b4e76b9aee94",
+    "build/pack-local-319-taps/taps-crafted-1.jpg": "b50c2b43979ef02f12929ac3a8e5d44466344a2d23c247f567f6fc80578858db",
+    "build/pack-local-319-taps/taps-crafted-2.jpg": "65259aac31e61bcd1d62f809acdd26d7f86cc5ab06ac27cc241fed2a84af7d50",
+    "build/pack-local-319-taps/taps-crafted-3.jpg": "7eb6fe263e174927004012bdbb17dba96f7b05cabfd0877b6487e551451c61a7",
+    "build/pack-local-319-taps/taps-create-methods.json": "fa34e9bce9b3ea3bfe8f5175a4c75e39f7f8543af0e2ed0388b789d67942d09b",
+    "build/pack-local-319-taps/taps-create.cpuprofile": "4eaea3669cb8fc161cb25661b9f74e36562957e19c0e2479ab9ee9ff868cb9ce",
+    "build/pack-local-319-taps/taps-create.jpg": "e5e224ccab3d1e387741719cc918438e86f28f3ebd8a1e0d1e0c2b1f9f9bbdbf",
+    "build/pack-local-319-taps/taps-interactions-methods.json": "ac190b077892cd63ba2211da6784c46f4968345fa6359a8b20f9c295415ceac8",
+    "build/pack-local-319-taps/taps-interactions.cpuprofile": "173e96452296436acd38d13cf1e5bdbd0e62ca8f11d0853f895262d605e0406c",
+    "build/pack-local-319-taps/taps-inventory.jpg": "860fcf1061b642a65f87c7ca177717602c5153438413de178788658b58d55d15",
+    "build/pack-local-319-taps/taps-join-methods.json": "b83a756b5c70cd6d6e763eb8b03aeee49397a635d0c2855a5590c6e8f6138ede",
+    "build/pack-local-319-taps/taps-join.cpuprofile": "a148297e6ce1d1d6a5c6703fc4e2c26e0ba7e0c24a72c689439e65ed334bd8c3",
+    "build/pack-local-319-taps/taps-pair-1.jpg": "b0eaed813d9ece10d84b7d54106cefab99b6cccc213ecfbb611604421394e6d2",
+    "build/pack-local-319-taps/taps-recipe-1.jpg": "00420e9dbc441dc78c4062fa5405896a96cd1b047666a4b6433caf39e81a467e",
+    "build/pack-local-319-taps/taps-recipe-2.jpg": "cc8993cc3b64f20155c7fcbb3c128e90c9e282ac27ec51cd4c8d7570ba89800a",
+    "build/pack-local-319-taps/taps-recipe-3.jpg": "a0315b9fcf3353e656a34cc6e48bfbbe6a3b17413e2fdde5d356732679cacafe",
+    "build/pack-local-319-taps/taps-removed-1.jpg": "c14e6dcb9140bcac820e2dd22347c83d8b844f01c4bd93ba9d9e74c36fff5b14",
+    "build/pack-local-319-taps/taps-removed-2.jpg": "715d655c120c0da7781c3e04d64752f03b0e6ad12073b5f50434ecb92e98f60f",
+    "build/pack-local-319-taps/taps-removed-3.jpg": "945dd048713d25bc63b9bd9907f57a422c6cc22b66a0a9c1ea51a8a83beffd17",
+    "build/pack-local-319-taps/taps-server-methods.json": "8a4d34aa38470db0e4db75bfe6379cc676b4ec5b7518219cb9ced2c4613ea965",
+    "build/pack-local-319-taps/taps-server.cpuprofile": "f3d32064a61cdd25a4e6258ddeca29c99f953b0533bd5dfb74dbda5416b53685",
+    "build/pack-local-319-taps/taps-serverPlay-methods.json": "4a17ba6f347bb7d87e697bd2d17d5b6c4ab3920e848cfffec2b8796175315b3c",
+    "build/pack-local-319-taps/taps-serverPlay.cpuprofile": "f9c898bff1f2c450b8795cb59b6001e6c8f16d8031485ed8bf14a8a389aaaede",
+    "build/pack-local-319-taps/taps-single-1.jpg": "5accd4f38f70d65deab6e1e9b7fddf2bdbf01d855b1569bab7190ac2e1a70dac",
+    "build/pack-local-319-taps/taps-startup-methods.json": "ad8b0074f3839f6d8eab9e3731134feb3699e0e975bc6da43296d17d12f08e30",
+    "build/pack-local-319-taps/taps-startup.cpuprofile": "dbfae42d2d329878797a5ad09700554f16bfef63e0c8b336e10b14ab3fc5bd0f",
+    "build/pack-local-319-taps/taps-superflat.jpg": "f3c4e5fb338b11c817c2760034fd75ba66ec22abecc4bad27cf50948aa7b8e18",
+    "build/pack-local-319-taps/taps-title.jpg": "bc89815585426d01706f98527bba7e2507d4fffa98e7641cb480036604d38b31",
+    "build/pack-local-319-taps/taps-world.jpg": "0b42881b5af3f5b6e7ebc6b94cc352ede109d86ad349bf0376b92bd684d00e45",
+    "build/pack-local-319-taps/taps.json": "26d01353ae92a3ddfb8785bb75485149a4704430cfedc5c31da3cac7acfa66e9",
+    "build/pack-local-319-taps/taps.log": "67524848e67c3d545f89c6096139cc25d6a654fa3b2e0949b0ef526667849c77"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8343/?webgl&seed=8675309",
+    "build": "local-319-taps",
+    "settle": 25,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          null
+        ],
+        "output": "connectedglass:borderless_glass",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "pair": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log"
+        ],
+        "output": "mcwtrpdoors:oak_ranch_trapdoor",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      },
+      {
+        "grid": [
+          "minecraft:iron_bars",
+          "minecraft:iron_bars",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null
+        ],
+        "output": "mcwdoors:oak_stable_door",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      }
+    ],
+    "recipeProgress": true,
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "profileCreate": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true
+  },
+  "targets": {
+    "macaws-trapdoors": {
+      "evidence": "build/pack-local-319-taps/taps.json",
+      "observation": "The player crafted two oak ranch trapdoors and placed one. The crossed panel rose on use and the second tap restored the closed state. The server confirmed both transitions, one remaining item and the empty space after removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/kikoz/mcwtrpdoors/util/ToolTip.appendHoverText"
+      ]
+    },
+    "macaws-doors": {
+      "evidence": "build/pack-local-319-taps/taps.json",
+      "observation": "The oak stable door recipe yielded three. The placed door opened at server tick 2027 and closed at 2063. Each tap produced one use on each side. The server counted two remaining doors and confirmed removal. The shape and item use methods ran during the test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/kikoz/mcwdoors/objects/StableDoor.getShape"
+      ],
+      "serverPlayMethods": [
+        "net/kikoz/mcwdoors/objects/JapaneseDoors.useWithoutItem",
+        "net/kikoz/mcwdoors/objects/StableDoor.getCollisionShape"
+      ]
+    },
+    "connected-glass": {
+      "evidence": "build/pack-local-319-taps/taps.json",
+      "observation": "Four crafted glass blocks supplied the pair at −1, 220, −8 and 0, 220, −8. The join disappeared from the shared face. On removing the neighbor the remaining block regained its edge at the same camera angle. The server confirmed two items left and both removals.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-319-taps/taps.json",
+      "observation": "The server constructed the synchronized registry map and the client handled the ready signal. The initial and final checks agreed on 2,327 items, 1,929 blocks, 161 entity types and 70,767 block states. The networking callbacks ran on both sides while crafting and placing blocks.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-registry-sync-v0"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "interactionMethods": [
+        "net/minecraft/network/PacketDecoder.wrapMethod$zkm000$fabric-networking-api-v1$wrapWithContext"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/network/PacketEncoder.wrapMethod$zig000$fabric-networking-api-v1$wrapWithContext"
+      ]
+    }
+  }
+}

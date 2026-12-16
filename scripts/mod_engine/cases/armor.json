@@ -1,0 +1,19 @@
+[
+  {
+    "slot": "head",
+    "item": "immersive_armors:bone_helmet",
+    "crafted": true
+  },
+  {
+    "slot": "chest",
+    "item": "advancednetherite:netherite_diamond_chestplate"
+  },
+  {
+    "slot": "legs",
+    "item": "dragonloot:dragon_leggings"
+  },
+  {
+    "slot": "feet",
+    "item": "minecraft:iron_boots"
+  }
+]

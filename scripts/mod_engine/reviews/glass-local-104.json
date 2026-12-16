@@ -1,0 +1,72 @@
+{
+  "build": "local-104",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-39/minecraft-web-jvm-translator.js": "669d64b00170ee8f753bf39c72cdf8332b4ec18a556159f3757069df13105e76",
+    "build/site-astra-39/wasm-gc/classes263m.wasm": "b3392030ff967720eb5d8e30e6fddb4efe06f47877f6796c7c5e796accd1d30b",
+    "build/pack-local-104/glass.json": "adcb9f6a5039b69348cae73e718eaab9cd59328b18bb958d71c92c2ad9d4738f",
+    "build/pack-local-104/glass.log": "c1b0ae64759524ac41b185c73b87b4da0c835d0f720ff1daff9d2361b0e62260",
+    "build/pack-local-104/glass-recipe-1.jpg": "ac9a6dd4904a5b5e7dcf07bebaaa1405d91d52be0ae48ca1368e177124d6fab8",
+    "build/pack-local-104/glass-crafted-1.jpg": "7e025a54116a4d4951c19b71d0d5f44af18660237e25fc7e8ea69115309122d7",
+    "build/pack-local-104/glass-built-1.jpg": "24bbd58d7d143aae8f0055cb14ea2ef4cdd888911e4d42500cf0c1b33e81d9b7",
+    "build/pack-local-104/glass-pair-1.jpg": "b0a413177f4fa003d3e65c7680d54f28de7e9ff4ace9d5d78fd1849a1080ad08",
+    "build/pack-local-104/glass-single-1.jpg": "97283451d5ea670d51a461a84250c14357138ee2c4b693e253187d9357971cc3",
+    "build/pack-local-104/glass-removed-1.jpg": "30ff1be903dde5baf79e13cdf7fe6493c32a5e96c236c2f706f2079b2f392ca9"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8302/?webgl&seed=8675309",
+    "build": "local-104",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          null
+        ],
+        "output": "connectedglass:borderless_glass",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "pair": true
+      }
+    ],
+    "profileStartup": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "superflat": true
+  },
+  "targets": {
+    "connected-glass": {
+      "evidence": "build/pack-local-104/glass.json",
+      "observation": "Four crafted borderless glass blocks yielded a continuous outline across two adjacent placements at -7 and -6, 220, -9. The edge returned on the surviving block when the neighbor was removed. Both inventory changes and removals passed. The server left a launcher callback unbound.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-39",
+    "files": 5147,
+    "sha256": "80222627addb21839d8a94eac02cb5bc7ad2e36b0847347b81f760fb7493d9dc"
+  }
+}

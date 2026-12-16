@@ -1,6 +1,7 @@
 import java.io.*; import java.net.URI; import java.nio.file.*; import java.util.*; import java.util.zip.*;
 import org.objectweb.asm.*;
-/** Writes signature-only copies of java.base classes: headers, fields and methods, no code. */
+/** Writes java.base signatures for Mixin's type checker. The optional second
+ * archive contains real java.compiler APIs for the executable class path. */
 public class JdkStubs {
 	public static void main(String[] a) throws Exception {
 		FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/")); Path root = fs.getPath("/modules/java.base/java"); int n = 0; long total = 0;
@@ -21,5 +22,17 @@ public class JdkStubs {
 			}
 		}
 		System.out.println(n + " classes, " + total + " bytes, zip " + new File(a[0]).length());
+		if (a.length > 1) compilerApi(fs.getPath("/modules/java.compiler"), a[1]);
+	}
+
+	private static void compilerApi(Path root, String path) throws IOException {
+		try (var out = new ZipOutputStream(new FileOutputStream(path));
+				var walk = Files.walk(root.resolve("javax"))) {
+			for (Path p : (Iterable<Path>) walk.filter(x -> x.toString().endsWith(".class")).sorted()::iterator) {
+				out.putNextEntry(new ZipEntry(root.relativize(p).toString()));
+				Files.copy(p, out);
+				out.closeEntry();
+			}
+		}
 	}
 }

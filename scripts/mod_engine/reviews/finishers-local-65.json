@@ -1,0 +1,210 @@
+{
+  "build": "local-65",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-28/minecraft-web-jvm-translator.js": "c874f5746e9162f2bd739c195f3a9b62b38737d9c4157c38a40777ca6aa95e5c",
+    "build/site-astra-28/wasm-gc/classes263m.wasm": "610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12",
+    "build/pack-local-65/finishers.json": "bbdcc485345d4665011b4c1d4c26d80449ce253c7931c804d4b472a9c7cf5102",
+    "build/pack-local-65/finishers.log": "52454d304aa317adc4cc98ba2949c1f2b9b6d4a0294614fc8c5e6ada6d4c90bb",
+    "build/pack-local-65/finishers-recipe-1.jpg": "95caa16d149b7de2fd3c9b78933ea8324d7e067b43b5079e58322f65f72f8e56",
+    "build/pack-local-65/finishers-crafted-1.jpg": "dd5e4976a0284afa731139cb8693427b63ed4e94b3a982a5574ed1b6ece66551",
+    "build/pack-local-65/finishers-built-1.jpg": "b02de130446d2b24ce358ea234f43b35e79880f9da2377b7fb4732e6c31a8c66",
+    "build/pack-local-65/finishers-removed-1.jpg": "b25fa432dabd1df4c4fe965d9df8ccecbe67133edbb04c8e61c72519bd9c6c2c",
+    "build/pack-local-65/finishers-recipe-2.jpg": "33554808e797d48ff94e9fe45abdff631ec2370a59459d0dab04790e90a42517",
+    "build/pack-local-65/finishers-crafted-2.jpg": "0d3c55fc53171d31acc2fdd65f0bf22a1fa7ab6638c77f4915c8ca3170cc96c9",
+    "build/pack-local-65/finishers-built-2.jpg": "8058d1903dd476138514f1b0b2f845a613509bdd42c3ef86a32bc0f842f9de04",
+    "build/pack-local-65/finishers-removed-2.jpg": "dabd868160f3bf3d3cf8687e560a7ac9eceadd43e0287021660f196b67d5bcde",
+    "build/pack-local-65/finishers-recipe-3.jpg": "492e36c862d5663060e61309658a8c878472f39ef48b984f34771daf3c8c5226",
+    "build/pack-local-65/finishers-crafted-3.jpg": "4a210f1d4080eec8555f0539ca939d03f95ee04b7ed50cc596a3de9d37449ec3",
+    "build/pack-local-65/finishers-built-3.jpg": "2fb60a2c7608b248838af23e50f93cbf43b8c759a5600ba3d2c1cd5b20386aa4",
+    "build/pack-local-65/finishers-changed-3.jpg": "97c9d9a28192c6e76779d9f1d304c01f9dde3423e73ffe7a24f63b22f3cfb5a5",
+    "build/pack-local-65/finishers-removed-3.jpg": "590e58c713178b3d63ae8f1c1e755661193ab0448ebb56b41b90c5bc224f020c",
+    "build/pack-local-65/finishers-recipe-4.jpg": "64e48a047ca3ed350866ce7f0f7399b2f05943d03de63b7178c9579807198a4d",
+    "build/pack-local-65/finishers-crafted-4.jpg": "5ff579d65b32c08a9e5de32ddb662c4a47f494f5450a7a00231a6daa6fa5c732",
+    "build/pack-local-65/finishers-built-4.jpg": "ed93925879d36cc1d2da661a3acf3eb0376a0c312e37463c25446100792e9d26",
+    "build/pack-local-65/finishers-changed-4.jpg": "fa4ec37a6680235644c2534ebfb9115b6fbdb1417e753aa9157af37c50332326",
+    "build/pack-local-65/finishers-removed-4.jpg": "b75c0a934333acad9fa461601b0df73abf3eddcc591da1a09a12cab3f78af743",
+    "build/pack-local-65/finishers-recipe-5.jpg": "6d82a2dcecd0e656e97e92bd3d81cb537c6faf329033013c42dac17592c4ebfb",
+    "build/pack-local-65/finishers-crafted-5.jpg": "65f4ef899f7c7c0292e9fbeb9ddbb28593d0de9064e24c195f428f2bd3f8216a",
+    "build/pack-local-65/finishers-built-5.jpg": "965a612dbd820b495fe6534a1a47ab43cd2ace4607db1a218d3e7168c4670048",
+    "build/pack-local-65/finishers-removed-5.jpg": "ad05ce3bed7a1c49c5797b0c28a8a9e989b16c30408e223d459d80c4a0916bfe"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8291/?webgl&seed=8675309",
+    "build": "local-65",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone"
+        ],
+        "output": "stoneworks:stone_wall",
+        "count": 6,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple"
+        ],
+        "output": "cratedelight:apple_crate",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log"
+        ],
+        "output": "mcwtrpdoors:oak_ranch_trapdoor",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      },
+      {
+        "grid": [
+          "minecraft:iron_bars",
+          "minecraft:iron_bars",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null
+        ],
+        "output": "mcwdoors:oak_stable_door",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      },
+      {
+        "grid": [
+          null,
+          "mcwwindows:window_base",
+          null,
+          "mcwwindows:window_base",
+          "minecraft:oak_log",
+          "mcwwindows:window_base",
+          null,
+          "mcwwindows:window_base",
+          null
+        ],
+        "output": "mcwwindows:oak_window",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "registryCheck": true,
+    "frames": true
+  },
+  "targets": {
+    "stoneworks": {
+      "evidence": "build/pack-local-65/finishers.json",
+      "observation": "Six stone made six walls at the survival table. One placement left five in inventory. The stone post rendered and the server and client confirmed removal in creative.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "crate-delight": {
+      "evidence": "build/pack-local-65/finishers.json",
+      "observation": "Nine apples made one crate. The placed crate showed apples inside a wooden rim, used the sole item and was removed in creative. Both sides agreed on placement and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-trapdoors": {
+      "evidence": "build/pack-local-65/finishers.json",
+      "observation": "The table produced two oak ranch trapdoors. Placing one left one. The crossed planks moved from horizontal to upright and back on right clicks. The server confirmed both open states and removal in creative.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-doors": {
+      "evidence": "build/pack-local-65/finishers.json",
+      "observation": "Iron bars and planks made three oak stable doors. Placing one left two. Right clicks swung the lower panel open and closed. The server confirmed the property changes and both sides saw removal in creative.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-windows": {
+      "evidence": "build/pack-local-65/finishers.json",
+      "observation": "Four window bases and an oak log made four oak windows. One placement left three. The frame and glass were visible. Both sides confirmed removal in creative. Separate window bar and iron bar warnings match a missing item texture and particle reference in the locked archive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-28",
+    "files": 5146,
+    "sha256": "2453d91539efdee08501c10846a1f0feab119b5d18a0cbb55f64574e33a57cd2"
+  }
+}

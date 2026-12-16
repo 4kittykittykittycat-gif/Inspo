@@ -1,0 +1,153 @@
+{
+  "build": "local-298-smithy",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-72",
+    "files": 5146,
+    "sha256": "e5906565b5bd41f17b74a6ad9a4c3826e83d44c30f746114f8cfc9bc120c645a"
+  },
+  "files": {
+    "build/site-astra-72/minecraft-web-jvm-translator.js": "baf35c3b3d8088d4019c424f54624077beb4441d96b52d864699d1e55bbce2da",
+    "build/site-astra-72/wasm-gc/classes263m.wasm": "979474258ab2ef19e7f2924e005c01d1dedb2c4505e3633a11030f8c4b4ac0d4",
+    "build/pack-local-298-smithy/smithy-create.jpg": "ee11183fdeff7bd1864e22456931a237b368d1304a5c34af503a7fd30435591a",
+    "build/pack-local-298-smithy/smithy-interactions-methods.json": "d7583cdacd7c77f12269f1dd5d0264dc52722250e1ebe73b634f46136ee928da",
+    "build/pack-local-298-smithy/smithy-interactions.cpuprofile": "00b3d6684ff98ff061b1c18d6f8fa1970a57596dfa62a46b6f54708a3e331011",
+    "build/pack-local-298-smithy/smithy-inventory.jpg": "751f614df101600d7341b26d1e51a962efb6e14999b0d23d2e7f52e0d2a00002",
+    "build/pack-local-298-smithy/smithy-join-methods.json": "4a76e88fb18c1cc2cfb440a243acda27e2870d8f70151f10b2c82d74393538e4",
+    "build/pack-local-298-smithy/smithy-join.cpuprofile": "0931b05cc9f7132e13836a673427857ea41e9d01caecf81c130d854a8d284d08",
+    "build/pack-local-298-smithy/smithy-server-methods.json": "f27b4833e90ea7993bd3b067b6c79c58dc4d10bb8db18d840517127f1f855f55",
+    "build/pack-local-298-smithy/smithy-server.cpuprofile": "3cb8b645a4964b7dd41ef0c00430877694b0f3ff39ac6d5eb69cbef4a6b4204b",
+    "build/pack-local-298-smithy/smithy-serverPlay-methods.json": "61dd6944fb80690df7dc37fee68cefecdf6f6e6fb3e89713a97bbe016d2df968",
+    "build/pack-local-298-smithy/smithy-serverPlay.cpuprofile": "717fd1e73264f1f0e5fcb9136de9a2eac92c8fb0946b5fd7b9c3cd8ecf3c16c4",
+    "build/pack-local-298-smithy/smithy-smith-equip.jpg": "bcab6ac75ac0500781025a53b124b3f0686fbbaec7562973a961c512a344c280",
+    "build/pack-local-298-smithy/smithy-smith-forge.jpg": "5c92b1e88d3384d849d0937bc11bbe9659705e0d6740f01aa91f02d35ccec667",
+    "build/pack-local-298-smithy/smithy-smith-inventory-restored.jpg": "938aae9450ed8f79819d13f539b7fe04987b0fdb02bcef1815bb4c1995d9988a",
+    "build/pack-local-298-smithy/smithy-smith-pause.jpg": "fe4fb07164edbc41d89425a44efce709461bc00df9b4675c3364305f46ee98d5",
+    "build/pack-local-298-smithy/smithy-smith-preview.jpg": "9d0aa28bcabf9083f5434d7e369a075ef8887d869ced8b7483817ba530ef7e23",
+    "build/pack-local-298-smithy/smithy-smith-remove.jpg": "6db70b7d269bce91726ad190dbc28043c6b552158b8343db71e7691699365c8e",
+    "build/pack-local-298-smithy/smithy-smith-reopened.jpg": "89526a9e4bf8014e0f18354755cd43f6ac0062081e54912c948fc9c841045e51",
+    "build/pack-local-298-smithy/smithy-smith-restored.jpg": "51d7a7a0a6e1165097572a1e2ce8bef20492b97d7272e361eb8a0cbe12d175e2",
+    "build/pack-local-298-smithy/smithy-smith-saved.jpg": "58727aefc6516cf4fe5b7162fac599f3fcabd4e989aaf74eafb341f0f4cc57bc",
+    "build/pack-local-298-smithy/smithy-smith-world-list.jpg": "348b2a30703b0bfbbd97a1aaedfdc3b932de9f6fd02a3555b5bf3606c2f44605",
+    "build/pack-local-298-smithy/smithy-smith-worn.jpg": "1f33ec273208b74e38e7bd0fde5bad1ef22c82b41aed7bfd5d110ea321ec637b",
+    "build/pack-local-298-smithy/smithy-superflat.jpg": "85b6b965d0bca8569e20eeca3c56d37c33ac1d5086da9385003872062d9934c0",
+    "build/pack-local-298-smithy/smithy-title.jpg": "65d438e56b82a4448888b9044ef5752276edfed4fd4d779a6e1e0314ae3b125a",
+    "build/pack-local-298-smithy/smithy-world.jpg": "15387854b7c18252506be5126c57d4db911f4093e4ba504d6e7685b88d09febd",
+    "build/pack-local-298-smithy/smithy.json": "8ee562a5570d01defee99645b9d2bbd1af1aca1f9fb1e09b361754bce7d7e8b7",
+    "build/pack-local-298-smithy/smithy.log": "ca64e0ade1bcfc84f599e287be346f6daf35b63ee58813058fe7dc8fc5e22818"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8335/?webgl&seed=8675309",
+    "build": "local-298-smithy",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "smithing": {
+      "base": "minecraft:elytra",
+      "addition": "minecraft:glow_ink_sac",
+      "output": "minecraft:elytra",
+      "flag": "elytratrims:glow",
+      "slot": "chest"
+    },
+    "superflat": true
+  },
+  "targets": {
+    "elytra-trims": {
+      "evidence": "build/pack-local-298-smithy/smithy.json",
+      "observation": "The smithing preview added Glowing and consumed the elytra and glow ink sac. The server confirmed the new custom data on the equipped chest slot before and after reload. Removing it put the flagged elytra back in inventory. The wings rendered but chat obscured part of the view and there was no plain comparison under the same lighting.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "dev/kikugie/elytratrims/render/ETRenderingActionsKt.renderDecorators",
+        "net/minecraft/client/renderer/entity/layers/EquipmentLayerRenderer.handler$zzg000$elytratrims$renderElytraTrimsDecorationsPost",
+        "dev/kikugie/elytratrims/render/impl/ETColorRenderer.render",
+        "net/minecraft/client/gui/screens/inventory/SmithingScreen.handler$zzh000$elytratrims$useDoohickeyManagerIfModifyingElytra",
+        "dev/kikugie/elytratrims/render/impl/ETColorRenderer.determineColor"
+      ],
+      "serverPlayMethods": [
+        "dev/kikugie/elytratrims/item/ItemFlagAccessorKt.addCustomFlag",
+        "dev/kikugie/elytratrims/item/ItemFlagAccessorKt.setCustomFlag",
+        "dev/kikugie/elytratrims/item/ETItemFlag.set",
+        "dev/kikugie/elytratrims/recipe/ETSmithingRecipe$FlagRecipe.assemble",
+        "net/minecraft/world/item/crafting/RecipeMap.modifyExpressionValue$zzc000$elytratrims$injectDynamicElytraTrimsRecipes"
+      ]
+    },
+    "fabric-language-kotlin": {
+      "evidence": "build/pack-local-298-smithy/smithy.json",
+      "observation": "The required Kotlin runtime handled lazy properties, maps and sequence iteration while smithing and rendering the persistent item. Both listed mod entrypoints use ordinary Fabric classes. No Kotlin adapter call was established on this distribution.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "methods": [
+        "kotlin/SynchronizedLazyImpl.getValue"
+      ],
+      "interactionMethods": [
+        "kotlin/SynchronizedLazyImpl.getValue",
+        "kotlin/collections/builders/MapBuilder.findKey",
+        "kotlin/collections/builders/MapBuilder.get"
+      ],
+      "serverPlayMethods": [
+        "kotlin/sequences/FilteringSequence$iterator$1.<init>",
+        "kotlin/sequences/FilteringSequence.iterator"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-298-smithy/smithy.json",
+      "observation": "Both network endpoints ran through reconnect. Split server packets reached the client merger, the registry maps matched at both checks and the equipped elytra retained its custom data when taken back off.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-registry-sync-v0"
+      ],
+      "methods": [
+        "net/minecraft/network/PacketDecoder.wrapMethod$zlf000$fabric-networking-api-v1$wrapWithContext",
+        "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl.handler$zln000$fabric-networking-api-v1$onCustomPayload"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketMerger.decode",
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketMerger.decodePacket"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketSplitter.encode",
+        "net/fabricmc/fabric/impl/networking/splitter/FabricPacketMerger.decode",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient"
+      ]
+    }
+  }
+}

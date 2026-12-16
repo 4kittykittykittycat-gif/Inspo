@@ -1,0 +1,204 @@
+{
+  "build": "local-228-amber",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-57",
+    "files": 5146,
+    "sha256": "a77c9d8e96b5c75d1d55025b0c064d34f2b948afeef9ded019804ad8166d2736"
+  },
+  "files": {
+    "build/site-astra-57/minecraft-web-jvm-translator.js": "838e0d2c82f3a001c034be1b9eee5f872dbd22fdba0e750f006f030b5578218c",
+    "build/site-astra-57/wasm-gc/classes263m.wasm": "22f5774d25926044825a1e4868467aff685b6cee85cfa9139365c57e5074c33a",
+    "build/pack-local-228-amber/amber-built-1.jpg": "4f97bfc125a70e554530120606c27a0930f16f5bf0ccc446d97da487e1c6b734",
+    "build/pack-local-228-amber/amber-built-2.jpg": "7496f084318d05da26f0c550c7ea8bb9395059483919b4a7e205e24755479b36",
+    "build/pack-local-228-amber/amber-crafted-1.jpg": "560633d8a8fc0a44720b8e3bf6ce92b673bc03c6cb0f060d115fade84814a0bc",
+    "build/pack-local-228-amber/amber-crafted-2.jpg": "8de0d8999fac0789037e4e301efd2a4b515220b18d993932534af2d4d52e0949",
+    "build/pack-local-228-amber/amber-create.jpg": "b22d16df617d67c5eb49c5a0d8b734b41ddd589abc9a0d1dff4b34941e16ecc2",
+    "build/pack-local-228-amber/amber-detail-3.jpg": "45c2c9e42ead237bf430e5abed8527e36230423f24c4d9d1a98367835a060f15",
+    "build/pack-local-228-amber/amber-dimension-1.jpg": "0afb81ed38b9f2c0be758a517011c2b37b038dbd5ea90b26bfbdc495f9258b85",
+    "build/pack-local-228-amber/amber-experimental.jpg": "8fcb643db7f4907ef38787d88fe20fd2270b1497c3a2e38fc162febbfa0b9fc5",
+    "build/pack-local-228-amber/amber-interactions-methods.json": "2be3477a89c224e5172bf88da8a27beca82e150a03a9a7f9ce1ee09746ed4128",
+    "build/pack-local-228-amber/amber-interactions.cpuprofile": "b37e70b95c265f4074bfab98f7103a8894ab87a64e1c4eb912af9fe388bce9e0",
+    "build/pack-local-228-amber/amber-inventory.jpg": "88a2d9db0f33902873f82bfc2a61685097068186c64702426cf98abfe5b63594",
+    "build/pack-local-228-amber/amber-join-methods.json": "dd31a5aeb474550ebb93992cbca52edf688d6601cf1cdcf67ef1991cbb460c81",
+    "build/pack-local-228-amber/amber-join.cpuprofile": "fe5b29cade1f037ab418bbd9a94c950b12008db455c50b545f01f9a8ceb326c5",
+    "build/pack-local-228-amber/amber-recipe-1.jpg": "30490732a474b95c1493ff8b564a0e6e8f7e6686cc3f0e0081163ca30ffe0541",
+    "build/pack-local-228-amber/amber-recipe-2.jpg": "4fe8c03be3d53ee5d2ea5419263b9ff27b2d025305a08d7b15f0fa7a39c29364",
+    "build/pack-local-228-amber/amber-removed-1.jpg": "704c0b798bbb7dffc2c8604855d7a0c23071d60be09f981a0a22e1e9ab69f53e",
+    "build/pack-local-228-amber/amber-removed-2.jpg": "8cbb013c6dadaf0e7cfc21ede34f45f82b17715e8e304723d9a57a29c5cde809",
+    "build/pack-local-228-amber/amber-server-methods.json": "aa8eb8f4a78d75e4bfbc2d4f30223f14b6c04b9f2de3006103d01cca0902d938",
+    "build/pack-local-228-amber/amber-server.cpuprofile": "f6d83f070664d91207297af76b5f204afbb34836202c76d0b68ff9b98d1f64a9",
+    "build/pack-local-228-amber/amber-serverPlay-methods.json": "553467135e71501755ed2e6b85585f77aefd85c9df9fa15123188f08fa23a409",
+    "build/pack-local-228-amber/amber-serverPlay.cpuprofile": "d86a95900b301a00b40e433d222c8a1307e04224ed57844d2242c99563db14e2",
+    "build/pack-local-228-amber/amber-startup-methods.json": "c0aa4d3e358b2192820243f089dad9bd7d2c4eb8ae50b6e6817a3c89dea0d161",
+    "build/pack-local-228-amber/amber-startup.cpuprofile": "a60d8b0b19b654432874ad801f01394b06e04bfd1610809d2c37127261d6adca",
+    "build/pack-local-228-amber/amber-startup.jpg": "ffc64755c7700f6613e71da2321b0f699fa11942ccffa7949cc4c8684a460013",
+    "build/pack-local-228-amber/amber-title.jpg": "1ecbf3f75495c1bc8fe53e5d610ed0fe5be13e1673b2ba6cee5e6675a970de17",
+    "build/pack-local-228-amber/amber-visit-2.jpg": "48e1ebf13e152991c92db95ece639915b76561708f5b8e330262f9fca87c39c0",
+    "build/pack-local-228-amber/amber-visit-3.jpg": "7b52e289122567b7d2ff8ed3d6aaacc0920ad6acd8354728a907f2b07474a97a",
+    "build/pack-local-228-amber/amber-world.jpg": "7e1bdfe88df0fb745a296c932c371aa17ebbf7017d441720a124e41d98dd6cc1",
+    "build/pack-local-228-amber/amber.json": "e1f73477f6f7503f3ffa76023af8460059d87ae60fa1992d75b58b0a8f0cc20d",
+    "build/pack-local-228-amber/amber.log": "b86cdeccc6113b7fbbb8941142c3a7cfcf8e2744a28d9f89c57b196ae994bf34"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8320/?webgl&seed=8675309",
+    "build": "local-228-amber",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "betterend:aeridium",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [
+      {
+        "kind": "dimension",
+        "query": "minecraft:the_end"
+      },
+      {
+        "kind": "biome",
+        "query": "betterend:chorus_forest"
+      },
+      {
+        "kind": "structure",
+        "query": "betterend:chorus_forest_ruins"
+      }
+    ],
+    "recipes": [
+      {
+        "grid": [
+          "betterend:amber_gem",
+          "betterend:amber_gem",
+          null,
+          "betterend:amber_gem",
+          "betterend:amber_gem"
+        ],
+        "output": "betterend:amber_block",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot",
+          "betterend:aeternium_ingot"
+        ],
+        "output": "betterend:aeternium_block",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "dismiss": "WelcomeScreen",
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "templates": {
+      "archives": {
+        "better-end-26.302.2.jar": "61dc3d9d4ad738a854b5f72417d680f039172c8823fec9423dfb15e9d591de6c"
+      },
+      "sha256": "b861cfcd95d55a573fdab0ea25809299a5c4d3ddfc84264be499b6b54d37f4c8",
+      "size": 123
+    }
+  },
+  "targets": {
+    "bclib": {
+      "evidence": "build/pack-local-228-amber/amber.json",
+      "observation": "The worker generated the End using recursive shape fills and distance transforms. Atmospheric fog was active on join and while viewing Chorus Forest and its generated ruins. The two crafting sequences and independent structure checks completed in the same world.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "org/betterx/bclib/client/render/CustomFogRenderer.applyAtmosphericFog",
+        "net/minecraft/client/renderer/fog/environment/AtmosphericFogEnvironment.handler$zbh000$bclib$applyBiomeFog",
+        "org/betterx/bclib/client/render/CustomFogRenderer.getFogDensity"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/renderer/fog/environment/AtmosphericFogEnvironment.handler$zbh000$bclib$applyBiomeFog",
+        "org/betterx/bclib/client/render/CustomFogRenderer.applyAtmosphericFog"
+      ],
+      "serverPlayMethods": [
+        "org/betterx/bclib/sdf/SDF.fillRecursive",
+        "org/betterx/bclib/sdf/SDF.fillRecursiveIgnore",
+        "org/betterx/bclib/sdf/operator/SDFUnion.getDistance",
+        "org/betterx/bclib/sdf/operator/SDFRotation.getDistance",
+        "org/betterx/bclib/sdf/operator/SDFTranslate.getDistance"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-228-amber/amber.json",
+      "observation": "Registry synchronization agreed on 2,508 items and 2,063 blocks. Client and server block callbacks ran for both survival placement and removal sequences before the End visit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-events-interaction-v0"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.configureClient",
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zje000$fabric-events-interaction-v0$interactBlock",
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zje000$fabric-events-interaction-v0$attackBlock"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zhj000$fabric-events-interaction-v0$interactBlock",
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zhj000$fabric-events-interaction-v0$breakBlock"
+      ]
+    },
+    "betterend": {
+      "evidence": "build/pack-local-228-amber/amber.json",
+      "observation": "Crafted, placed in survival and removed an amber block and an aeternium block. Visited Chorus Forest and its ruins under the rendered End sky. All 26 sampled positions matched ruins_3 and the server confirmed six. Thirteen debug models refer to textures missing from the locked BetterEnd archive, leaving the asset check incomplete.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "serverPlayMethods": [
+        "org/betterx/betterend/world/structures/features/FeatureBaseStructure.lambda$findVoidGenerationPoint$0",
+        "org/betterx/betterend/world/structures/piece/VoxelPiece.<init>",
+        "org/betterx/betterend/world/structures/features/GiantIceStarStructure.lambda$generatePieces$0",
+        "org/betterx/betterend/world/structures/features/GiantIceStarStructure.generatePieces",
+        "org/betterx/betterend/world/features/terrain/caves/CaveSurfaceCoatFeature.place"
+      ],
+      "interactionMethods": [
+        "org/betterx/betterend/client/render/BetterEndSkyRenderer.startMain",
+        "net/minecraft/client/sounds/MusicManager.handler$zdh000$betterend$be_onTick",
+        "org/betterx/betterend/client/render/BetterEndSkyRenderer.renderTexturedMesh"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "item": "minecraft:oak_slab",
+    "block": "minecraft:oak_slab",
+    "state": {
+      "type": "bottom"
+    }
+  },
+  {
+    "item": "minecraft:snow",
+    "block": "snowrealmagic:slab",
+    "reload": true
+  }
+]

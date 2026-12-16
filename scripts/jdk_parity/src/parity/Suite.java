@@ -37,6 +37,26 @@ public final class Suite {
 		}
 	}
 
+	// Java compilers include a receiver and wide captured arguments in the
+	// lambda bootstrap. Exercise these through real invokeinterface calls.
+	private static class Adjuster {
+		int adjust(int x) { return x + 3; }
+	}
+
+	private static final class Offset extends Adjuster {
+		@Override int adjust(int x) { return x - 7; }
+
+		IntUnaryOperator base() { return super::adjust; }
+
+		LongUnaryOperator join(long a, long b, int c, double d, int e, String text) {
+			return value -> value + a - b + (long) d + adjust(c) - e + text.length();
+		}
+
+		Function<Integer, Integer> boxed(int a, int b, int c, int d, int e) {
+			return x -> adjust(x) + a - b + c - d + e;
+		}
+	}
+
 	// ---- user-defined collection types (default methods must come from the JDK interfaces) ----
 	static final class EnclosingProbe {
 		final Class<?> kind;
@@ -99,6 +119,20 @@ public final class Suite {
 	}
 
 	record Named<T>(String name, T value) {}
+
+	// Observe the actual order and short-circuit behavior of ObjectMethods.
+	static final class Part {
+		static String seen;
+		final int key;
+		Part(int key) { this.key = key; }
+		@Override public int hashCode() { seen += key; return key; }
+		@Override public boolean equals(Object other) {
+			seen += key;
+			return other instanceof Part p && p.key == key;
+		}
+	}
+	record Key(Part first, Part second, Part third) {}
+	record Measures(boolean enabled, byte b, char c, short n, long id, float f, double d) {}
 
 	enum Planet {
 		MERCURY(3.303e+23, 2.4397e6), EARTH(5.976e+24, 6.37814e6) {
@@ -308,6 +342,24 @@ public final class Suite {
 			Callable<String> call = () -> "called";
 			p("callable", call.call());
 		});
+		c("lambda.captures", () -> {
+			Offset child = new Offset();
+			ToIntBiFunction<Adjuster, Integer> virtual = Adjuster::adjust;
+			IntUnaryOperator base = child.base();
+			p("lambda.receivers", virtual.applyAsInt(child, 8) + " " + base.applyAsInt(8)
+				+ " " + virtual.applyAsInt(new Adjuster(), 8) + " " + virtual.applyAsInt(child, 9));
+			LongUnaryOperator a = child.join(1L << 49, 4L, 1, -3.1, 8, "left");
+			LongUnaryOperator b = child.join(11L, 1L << 42, 3, 5.9, 10, "right");
+			p("lambda.wide", a.applyAsLong(3L) + " " + b.applyAsLong(-12L) + " " + a.applyAsLong(4L));
+			Function<Integer, Integer> f = child.boxed(3, 11, 16, 20, 23);
+			p("lambda.box", f.apply(19));
+			try {
+				f.apply(null);
+				p("lambda.null", "no exception");
+			} catch (NullPointerException expected) {
+				p("lambda.null", f.apply(41));
+			}
+		});
 		c("comparator", () -> {
 			List<Point> pts = new ArrayList<>(List.of(new Point(3, 1), new Point(-1, 0), new Point(2, 2), new Point(0, -4), new Point(1, 1)));
 			pts.sort(Comparator.comparingInt(Point::x));
@@ -366,6 +418,37 @@ public final class Suite {
 			p("st.collectingAndThen", words.stream().collect(Collectors.collectingAndThen(Collectors.toList(), List::size)));
 			p("st.summingDouble", words.stream().collect(Collectors.summingDouble(w -> w.length() / 2.0)));
 			p("st.unmodifiable", Stream.of(1, 2).toList().getClass().getSimpleName().isEmpty());
+		});
+		c("longBuilder", () -> {
+			LongStream.Builder b = LongStream.builder();
+			LongConsumer sink = b;
+			sink.accept(Long.MIN_VALUE);
+			p("st.lb.same", b.add(0).add(9007199254740993L).add(Long.MAX_VALUE) == b);
+			LongStream stream = b.build();
+			try { b.add(42); p("st.lb.add", "accepted"); }
+			catch (IllegalStateException expected) { p("st.lb.add", "closed"); }
+			p("st.lb.array", Arrays.toString(stream.toArray()));
+			try { b.build(); p("st.lb.build", "reused"); }
+			catch (IllegalStateException expected) { p("st.lb.build", "closed"); }
+			p("st.lb.empty", LongStream.builder().build().count());
+		});
+		c("intBuilder", () -> {
+			IntStream.Builder b = IntStream.builder().add(1).add(-2);
+			IntConsumer sink = b;
+			sink.accept(Integer.MAX_VALUE);
+			p("st.ib.boxed", b.build().filter(n -> n > 0).boxed().toList());
+			try { sink.accept(42); p("st.ib.accept", "accepted"); }
+			catch (IllegalStateException expected) { p("st.ib.accept", "closed"); }
+			p("st.ib.one", IntStream.builder().add(5).build().sum());
+		});
+		c("doubleBuilder", () -> {
+			DoubleStream.Builder b = DoubleStream.builder();
+			DoubleConsumer sink = b;
+			sink.accept(-0.0);
+			double[] data = b.add(0.25).add(Double.NaN).add(Double.POSITIVE_INFINITY).build().toArray();
+			p("st.db.array", Arrays.toString(data));
+			try { b.build(); p("st.db.build", "reused"); }
+			catch (IllegalStateException expected) { p("st.db.build", "closed"); }
 		});
 		c("optional", () -> {
 			Optional<String> o = Optional.of("val"), e = Optional.empty();
@@ -450,6 +533,33 @@ public final class Suite {
 			p("rec", a + " " + a.equals(b) + " " + (a.hashCode() == b.hashCode()) + " " + a.x() + " " + new Named<>("n", List.of(1)));
 			try { new Point(-2000, 0); } catch (IllegalArgumentException e) { p("rec.compact", e.getMessage()); }
 			p("rec.hash", new Point(3, 4).hashCode() + " " + new Named<>("k", 5).hashCode() + " " + Objects.hash(1, "a", null) + " " + Arrays.hashCode(new int[] {1, 2}) + " " + List.of(1, 2).hashCode() + " " + Map.of("a", 1).hashCode() + " " + Set.of(3).hashCode() + " " + Boolean.TRUE.hashCode());
+		});
+		c("record access", () -> {
+			Key key = new Key(new Part(1), new Part(2), new Part(3));
+			for (int i = 0; i <= 3; i++) {
+				Key other = new Key(new Part(i == 1 ? 11 : 1), new Part(i == 2 ? 12 : 2), new Part(i == 3 ? 13 : 3));
+				Part.seen = "";
+				p("rec.order." + i, key.equals(other) + ":" + Part.seen);
+			}
+			Part.seen = "";
+			p("rec.twice", key.hashCode() + ":" + key.hashCode() + ":" + Part.seen);
+			Named<Object> text = new Named<>("n", "4");
+			p("rec.types", text.equals(new Named<>("n", 4)) + " " + text.equals(new Named<>("n", new StringBuilder("4"))) +
+				" " + text.equals(new Named<>("n", new String("4"))));
+			int[] arr = {1};
+			Named<Object> array = new Named<>("n", arr);
+			p("rec.array", array.equals(new Named<>("n", arr)) + " " + array.equals(new Named<>("n", arr.clone())));
+			Measures base = new Measures(true, (byte)-8, 'Z', (short)-222, -723459058172L, Float.NaN, -0.0);
+			p("rec.primitives", base.hashCode() + " " + base.equals(
+				new Measures(true, (byte)-8, 'Z', (short)-222, -723459058172L, Float.NaN, 0.0)));
+			int sum = 0;
+			for (int i = 0; i < 3; i++) {
+				for (Object value : new Object[]{"k", 5, 0x10000000aL, 1.25, 2.5f, false, List.of(4), Map.of("k", 4), null}) {
+					Named<Object> first = new Named<>("k", value);
+					if (first.equals(new Named<>("k", value))) sum = 31*sum + first.hashCode();
+				}
+			}
+			p("rec.polymorphic", sum);
 		});
 		c("enums", () -> {
 			p("enum", Arrays.toString(Planet.values()) + " " + Planet.valueOf("EARTH").ordinal() + " " + Planet.EARTH.label() + " " + Planet.MERCURY.label() + " " + Planet.EARTH.getDeclaringClass().getSimpleName() + " " + Planet.EARTH.compareTo(Planet.MERCURY));

@@ -1,0 +1,514 @@
+{
+  "build": "local-272-joinery",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-67",
+    "files": 5146,
+    "sha256": "405cc6bbfcd744b07e55ceeb10573caf26467df435645404279a5dfaad2f8274"
+  },
+  "files": {
+    "build/site-astra-67/minecraft-web-jvm-translator.js": "7fd83a40df9c1ae301a5242e6297b928e145808bc6a3ebd483382c2b27b652b6",
+    "build/site-astra-67/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-272-joinery/joinery-animal-1-named.jpg": "5a855c47fccbc0092d5e88e14507e9d869b16cea2d0581436e4054d49a4c0837",
+    "build/pack-local-272-joinery/joinery-animal-1-restored.jpg": "cbdeffda5c468824381b974dce7c663d20b45a93fe20f960e9d1fa704a757e72",
+    "build/pack-local-272-joinery/joinery-animal-1.jpg": "36fd7e3a581ea686a9fdf587a396698388989f2ab3d28c9dfac2f54bec1cca50",
+    "build/pack-local-272-joinery/joinery-animal-2-named.jpg": "fc5f92813f98b9588f62e338f5476cfd6431be19e96cca1980ccd67339637ea0",
+    "build/pack-local-272-joinery/joinery-animal-2-restored.jpg": "27ae151fe4b9208c496f4b5e9cb60a4b40d2cd5fe09d3e3d4eae36d3b433d127",
+    "build/pack-local-272-joinery/joinery-animal-2.jpg": "dc1f811202bbaab2c0c62c9814cfa4c7d30df28f3a4a2b861b1c5a227a8ba5cf",
+    "build/pack-local-272-joinery/joinery-animal-3-named.jpg": "16e45442bda8d584bec054ab34c0f6b94096ae5fbc9cc33af3c73876c4ffa24f",
+    "build/pack-local-272-joinery/joinery-animal-3-restored.jpg": "3e3f888b44dc71b0cd57bd2a0741d346d311d63bf3ea04cb650eda75af273f7b",
+    "build/pack-local-272-joinery/joinery-animal-3.jpg": "4191b6578252afbf39794baa58bce7bb91af76b3495e822f9746567810828f8c",
+    "build/pack-local-272-joinery/joinery-animal-4-named.jpg": "fe9b92ee33615c1a6e450ce00e7652dec8ede276c91cc0ddb393e513b843f66e",
+    "build/pack-local-272-joinery/joinery-animal-4-restored.jpg": "ecb5987fc837b99c7ec4d35788fa53cf66b9b164a5d584fb1d9c6de2b08e8a96",
+    "build/pack-local-272-joinery/joinery-animal-4.jpg": "467adfac69bfa2e3de5e09d54de58bcd6c436cf2215ce32986808b034575fabe",
+    "build/pack-local-272-joinery/joinery-animal-5-named.jpg": "16ce0a14c7a5178bd44c36f1fa1bf9afc1d5244f7aba72b1b7f013574cb184fe",
+    "build/pack-local-272-joinery/joinery-animal-5-restored.jpg": "16e08c3170617895638b430e5b52ba773c21731ac485823db20ec435770de5a2",
+    "build/pack-local-272-joinery/joinery-animal-5.jpg": "c4a7612a57e925230076ad69e615169b095a9b427588608c79f9b96ecd915cd8",
+    "build/pack-local-272-joinery/joinery-animal-6-named.jpg": "12149e6acc7930fe445932ea9b29f11d51bef209c1496a79c556b730f352fa00",
+    "build/pack-local-272-joinery/joinery-animal-6-restored.jpg": "09c53ab8684dc2b6ac95a058b33eee7523c04c32e2fa610ffb8578a8752c3bd6",
+    "build/pack-local-272-joinery/joinery-animal-6.jpg": "bfd73f435faf6b26edff05306f0c825ebb733c3ffb45a5ec084eebed30ca2185",
+    "build/pack-local-272-joinery/joinery-built-1.jpg": "99df54cde0215e699b7c3c2eec95c31b0e50f65d9611220457cac174046515b5",
+    "build/pack-local-272-joinery/joinery-built-2.jpg": "f64b35206b9bdc11a921a5d969ef6f61a206490e1538b61d295727ce25d0c976",
+    "build/pack-local-272-joinery/joinery-crafted-1.jpg": "768c2ee27257fc86acf41224582f6b2a19a5d91c81426638368c26c7fe6f1c75",
+    "build/pack-local-272-joinery/joinery-crafted-2.jpg": "3e6b952e480a6a065981fb09be21ca9405d9ba5c21a647c41addec4d97fad3b3",
+    "build/pack-local-272-joinery/joinery-create-methods.json": "9b1d348d09fe2afe0226f27d034832bdd65fc296e306ed9df14aeaa28e3b225c",
+    "build/pack-local-272-joinery/joinery-create.cpuprofile": "10741b76f5398fea16ed090bfaf6b982fcee5dfedded44e5c506df012ed32161",
+    "build/pack-local-272-joinery/joinery-create.jpg": "751cf6cc03a562b547680a55d12e24d16fc9135324c60116215335e83084cc20",
+    "build/pack-local-272-joinery/joinery-interactions-methods.json": "7409b09a98628196fcbab1629fb4bdf947e1234fd41734da929730e5fc7c159c",
+    "build/pack-local-272-joinery/joinery-interactions.cpuprofile": "a9a416c6ae5c6e54f5e6f644d153b67c55c0949dfe0cea5f8fa42f0b8473d850",
+    "build/pack-local-272-joinery/joinery-inventory.jpg": "dc03979c2ae90e2c6549d887f5f19527cc383c846d51f0b2c54a2296ef7e3e18",
+    "build/pack-local-272-joinery/joinery-join-methods.json": "9fcb70b2cac953d3137a1892951d0f312f79fb5c5e71eeaa3bc4b12ce28c33d2",
+    "build/pack-local-272-joinery/joinery-join.cpuprofile": "d304ca71d5849110fe5e322a3a05f03bbadf7c71fc1abfd892df6bea96b9c9ab",
+    "build/pack-local-272-joinery/joinery-pair-1-active.jpg": "d8285a5830818ebd3ab6dea9958dcaf2391da29eb13d85b260e98517f25aee7d",
+    "build/pack-local-272-joinery/joinery-pair-1-joined.jpg": "5732bcd4d7213c124cd65e41a1d2657a0929f592efd7446c677739621f17c633",
+    "build/pack-local-272-joinery/joinery-pair-1-separated.jpg": "fff6dcb07a7a128a2a4ec60c31dd03d274c5df19aa110819016df9a1430a299d",
+    "build/pack-local-272-joinery/joinery-pair-1.jpg": "50b2f33b824d24ae3639b455e0f6d738968d57716aff78e3e69300bfb91cf988",
+    "build/pack-local-272-joinery/joinery-pair-2-joined.jpg": "e9dc85a1d374f89b482974390d8d5b89870100044fbadbfb4320382af30c870c",
+    "build/pack-local-272-joinery/joinery-pair-2-separated.jpg": "406db3dd0d37163bd11968e51328419f85e2ab9aaa4e4d9ba4a09ac3e764308d",
+    "build/pack-local-272-joinery/joinery-pair-3-joined.jpg": "668059cf6482494e8b2d348d1ce09cfa3031c3233817d805e6ca063b3f84570f",
+    "build/pack-local-272-joinery/joinery-pair-3-separated.jpg": "e12355379a8a770c4bfc59e8cd390bb5bbb0e3901acf472f3e590054f29717e0",
+    "build/pack-local-272-joinery/joinery-pair-4-joined.jpg": "5802d0e819a5076e9a95a3867cc66e12b5c323f8ba9ee5cb234d9cd29c4823b9",
+    "build/pack-local-272-joinery/joinery-pair-4-separated.jpg": "e2a12454e6ccd2a323e643239e6289fb9bd49b7c215bb2b24227a3ea46681b65",
+    "build/pack-local-272-joinery/joinery-pause.jpg": "6f361357f6388bc49d59ae2c93fd068aab301662fb8e16052172db86e4dd756f",
+    "build/pack-local-272-joinery/joinery-recipe-1.jpg": "5ea0aeea9fdc4aa47ffddc12bd1a9f1c8ac167c4794426477cffd6e6cdb55c0f",
+    "build/pack-local-272-joinery/joinery-recipe-2.jpg": "446dc1720626b4e5c9b79cd784a8eea626fe9262e00a3777dfcc8d71c627692e",
+    "build/pack-local-272-joinery/joinery-removed-1.jpg": "7fa88187aad45c1c23abba2aa9b0ac512b88fadd4b96c8bded291024b594bd94",
+    "build/pack-local-272-joinery/joinery-removed-2.jpg": "37b6dcc328fa7ad3cb1f81e50717c3ae4df6892356cdc7249c87ecf92fc1d363",
+    "build/pack-local-272-joinery/joinery-reopened.jpg": "ef97239af83db3bc54c6e67db80b0c946c2a88be6a09ee05989608c1f6eb3e17",
+    "build/pack-local-272-joinery/joinery-saved.jpg": "95fb65ec660f3407631b1e20a929c96095f5722c01d3ca7ecbd05f9ca4b4f26d",
+    "build/pack-local-272-joinery/joinery-server-methods.json": "a40b10bc9361a63396dce39877e7f9542c013d4366c6a7c65436d178f87dfeb8",
+    "build/pack-local-272-joinery/joinery-server.cpuprofile": "a2f0378f5e52d54d373f22c18f6656e30f58220d421111c18e6508f87b681958",
+    "build/pack-local-272-joinery/joinery-serverPlay-methods.json": "b587f9545092a54e3a34832672586557e5afee92992a41617f8d160f7365e803",
+    "build/pack-local-272-joinery/joinery-serverPlay.cpuprofile": "4595ce4ea39e2eb07a3a6ec0e0047c0f7a48797d8ad2845f9fa635a82728551e",
+    "build/pack-local-272-joinery/joinery-single-1.jpg": "fb3193eed6eadaabc656a2769543e955ea512ff37aa0bef34102bf0a7c94d8f5",
+    "build/pack-local-272-joinery/joinery-slab-1-double.jpg": "ac68b15dd9bbec9356ee7b0a006a95eb73f94fc7721b2b7c86a98cfa67218e91",
+    "build/pack-local-272-joinery/joinery-slab-1-removed.jpg": "24432ed8e5579140592298be815dfd1eb4167b077ceecd2db69023c8defa829c",
+    "build/pack-local-272-joinery/joinery-slab-1-single.jpg": "5e60448f63b00b873ef2e019cd66a9c872c477507521084e40d1ac35579570c1",
+    "build/pack-local-272-joinery/joinery-slab-2-double.jpg": "7340fa995ccac58f53fa137389a539ea6bbfc27abd049022fc9670681f13d354",
+    "build/pack-local-272-joinery/joinery-slab-2-removed.jpg": "21b5e828926a861055b8b0ded10e21355a0e645a542b9137a8d54b356a3ce46f",
+    "build/pack-local-272-joinery/joinery-slab-2-single.jpg": "8696c5cab2551679d7f2d2bbe856ebe833b76268f3f0643d250e3950847e7108",
+    "build/pack-local-272-joinery/joinery-slab-3-double.jpg": "72eca315a5c8cc5d4d9fcb5242d1f61e1b3e93a7857da6463a8356a90e08d3c5",
+    "build/pack-local-272-joinery/joinery-slab-3-removed.jpg": "950e6fb855f0c65d70cf9223c17416924468ddb5cbbf440303f1f63d9986a5b0",
+    "build/pack-local-272-joinery/joinery-slab-3-single.jpg": "0d284936aa329bdd09415f1a47611c6036371fd80c725bdd72c5bc40ed13045f",
+    "build/pack-local-272-joinery/joinery-slab-4-double.jpg": "7185fe585d10f1a71bc2dc641f7b5840cada584e22f49eac646c5d1f271d0802",
+    "build/pack-local-272-joinery/joinery-slab-4-removed.jpg": "6d580cec1649550326fcab9bda8858bbe881f438b2cce969559b7505a1990ca4",
+    "build/pack-local-272-joinery/joinery-slab-4-single.jpg": "4903da46ff733ebbe578038015c31d224d372ffba8051b5f6dfa71b6c947b12a",
+    "build/pack-local-272-joinery/joinery-superflat.jpg": "b926f689e38e2ae9c517eaec4f069e448e782ab3ef3e775a16339f5c2a60edef",
+    "build/pack-local-272-joinery/joinery-title.jpg": "29cfb0e10a6a144f181d90855ff9f143543db715aebad46ea581824a75d0dbee",
+    "build/pack-local-272-joinery/joinery-world-list.jpg": "b75da12311dd0ebaf1d2f9133f643688414ed19e6ac9aa5937a7eda43d9f7154",
+    "build/pack-local-272-joinery/joinery-world.jpg": "914e9aba113a1910afcddbae4d7d3bb173ccfe0eb642306cdd8eabc0f262afce",
+    "build/pack-local-272-joinery/joinery.json": "afdfdd9dc9abf8fa5a42845ed00e487eaa437596626ef80b29b736e927add05f",
+    "build/pack-local-272-joinery/joinery.log": "105581e47e1a6d7cb82c3814105291ff85ba1a7a39b49a2378d62ce742f254e9"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8330/?webgl&seed=8675309",
+    "build": "local-272-joinery",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          null
+        ],
+        "output": "connectedglass:borderless_glass",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "pair": true
+      },
+      {
+        "grid": [
+          "minecraft:flower_pot",
+          "minecraft:flower_pot"
+        ],
+        "output": "beautify:multi_flower_pot",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      }
+    ],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "profileCreate": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "pairs": [
+      {
+        "item": "minecraft:oak_door",
+        "block": "minecraft:oak_door",
+        "toggle": "open"
+      },
+      {
+        "item": "minecraft:oak_fence",
+        "block": "diagonalfences:minecraft/oak_fence",
+        "diagonal": [
+          "north_west",
+          "south_east"
+        ]
+      },
+      {
+        "item": "minecraft:cobblestone_wall",
+        "block": "diagonalwalls:minecraft/cobblestone_wall",
+        "diagonal": [
+          "north_west",
+          "south_east"
+        ]
+      },
+      {
+        "item": "minecraft:glass_pane",
+        "block": "diagonalwindows:minecraft/glass_pane",
+        "diagonal": [
+          "north_west",
+          "south_east"
+        ]
+      }
+    ],
+    "slabs": [
+      {
+        "block": "minecraft:oak_slab",
+        "tool": "minecraft:iron_axe"
+      },
+      {
+        "block": "minecraft:stone_slab",
+        "tool": "minecraft:iron_pickaxe"
+      }
+    ],
+    "superflat": true,
+    "entities": [
+      {
+        "type": "minecraft:chicken",
+        "egg": "minecraft:chicken_spawn_egg"
+      },
+      {
+        "type": "graveyard:crow",
+        "egg": "graveyard:crow_spawn_egg"
+      },
+      {
+        "type": "graveyard:magpie",
+        "egg": "graveyard:magpie_spawn_egg"
+      },
+      {
+        "type": "graveyard:raven",
+        "egg": "graveyard:raven_spawn_egg"
+      },
+      {
+        "type": "mutantmonsters:spider_pig",
+        "egg": "mutantmonsters:spider_pig_spawn_egg"
+      },
+      {
+        "type": "mutantmonsters:mutant_snow_golem",
+        "egg": "mutantmonsters:mutant_snow_golem_spawn_egg"
+      }
+    ],
+    "waitTicking": true
+  },
+  "targets": {
+    "diagonal-fences": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Two oak fences formed a diagonal rail. The northwest and southeast flags became true on opposite pieces, cleared on separation and the remaining post was removed. Both sides processed diagonal collision shapes.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider.lambda$_makeShapes$0",
+        "fuzs/diagonalblocks/common/api/v2/block/StarCollisionBlock._makeLegacyShapes",
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider._makeLegacyShapes"
+      ],
+      "serverPlayMethods": [
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider.lambda$_makeShapes$0",
+        "fuzs/diagonalblocks/common/api/v2/block/StarCollisionBlock._makeLegacyShapes"
+      ],
+      "serverMethods": [
+        "fuzs/diagonalblocks/common/impl/handler/DiagonalBlockHandler.onTagsUpdated",
+        "fuzs/diagonalblocks/common/impl/handler/DiagonalBlockHandler.onServerResourcesLoad"
+      ]
+    },
+    "diagonal-walls": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "The two cobblestone walls joined across the diagonal. The angled stone span rendered with opposite northwest and southeast states and disappeared after breaking the neighbor. The final post was also removed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider.lambda$_makeShapes$0",
+        "fuzs/diagonalblocks/common/api/v2/block/StarCollisionBlock._makeLegacyShapes",
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider._makeLegacyShapes"
+      ],
+      "serverPlayMethods": [
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider.lambda$_makeShapes$0",
+        "fuzs/diagonalblocks/common/api/v2/block/StarCollisionBlock._makeLegacyShapes"
+      ]
+    },
+    "diagonal-windows": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Two glass panes formed a diagonal with opposite northwest and southeast flags. The connecting glass and edges rendered only while joined. After separating the panes the remaining narrow end cap was visible and the final crosshair hit and removal succeeded.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider.lambda$_makeShapes$0",
+        "fuzs/diagonalblocks/common/api/v2/block/StarCollisionBlock._makeLegacyShapes",
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider._makeLegacyShapes"
+      ],
+      "serverPlayMethods": [
+        "fuzs/diagonalblocks/common/api/v2/block/StarShapeProvider.lambda$_makeShapes$0",
+        "fuzs/diagonalblocks/common/api/v2/block/StarCollisionBlock._makeLegacyShapes"
+      ]
+    },
+    "connected-glass": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Crafted Connecting Glass from plain glass in the workbench. A single block showed its border. Adding its neighbor removed the interior edge. Both blocks came back out of the world.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "beautify-refabricated": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Assembled the Flower Pot Cluster on the crafting grid and took the result. Placed the crafted multi-item model in survival, inspected the distinct pots and confirmed removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "double-doors": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "One click on the closed oak pair opened both leaves. One further click closed both. Both hinges remained in the expected positions through the open and reset images. The two door callbacks ran during the trial.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.handler$zfo000$doubledoors$useWithoutItem",
+        "com/serilum/doubledoors_common_fabric/events/DoorEvent.onDoorClick"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.handler$zec000$doubledoors$useWithoutItem",
+        "com/serilum/doubledoors/ModFabric.lambda$loadEvents$0"
+      ]
+    },
+    "collective": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Collective handled actual client use and server block tracking during the double-door test. Both doors followed one click in each direction and the pair separated cleanly.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/natamus/collective/CollectiveFabricClient.lambda$registerEvents$0",
+        "com/natamus/collective_common_fabric/events/CollectiveClientEvents.onClientTick",
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zen000$collective$MultiPlayerGameMode_useItemOn",
+        "net/minecraft/world/entity/player/Player.handler$zdk000$collective$Player_getDestroySpeed"
+      ],
+      "serverPlayMethods": [
+        "com/natamus/collective_common_fabric/features/PlayerPlacedBlocksFeature.onWorldTick",
+        "com/natamus/collective_common_fabric/features/PlayerPlacedBlocksFeature.forgetBrokenBlocks",
+        "net/minecraft/server/level/ServerPlayer.handler$zde000$collective$ServerPlayer_tick"
+      ]
+    },
+    "kleeslabs": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Separated the top and bottom halves of doubled oak and stone slabs with the appropriate axe and pickaxe. Each first hit left the opposite half on both sides. Each second hit cleared the site and all eight halves were collected.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/blay09/mods/kleeslabs/client/KleeSlabsClient.onDrawBlockHighlight",
+        "net/blay09/mods/kleeslabs/KleeSlabs.isPlayerKleeSlabbing"
+      ],
+      "serverPlayMethods": [
+        "net/blay09/mods/kleeslabs/BlockBreakHandler.onBreakBlock",
+        "net/blay09/mods/kleeslabs/BlockBreakHandler.rayTrace"
+      ]
+    },
+    "balm": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "KleeSlabs ran through Balm's item use and event mappings. Top and bottom hits left opposite halves on both materials. The server break callbacks, client highlights and exact recovered counts agreed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/Minecraft.wrapOperation$zbl000$balm$startUseItemOn",
+        "net/minecraft/client/Minecraft.md972b1a$balm$lambda$startUseItemOn$0$1"
+      ],
+      "serverPlayMethods": [
+        "net/blay09/mods/balm/fabric/platform/event/internal/FabricBalmEventMappings.lambda$bind$36",
+        "net/blay09/mods/balm/fabric/platform/event/internal/FabricBalmSupplementalEvents.lambda$static$7"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Puzzles Lib dispatched events on both sides as the diagonal block handlers built the live fence, wall and pane connections. The corresponding rail, stone span and window disappeared after separation.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$1.handleInvocation",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory.invokeFast"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$1.handleInvocation",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory.invokeFast"
+      ],
+      "serverMethods": [
+        "fuzs/diagonalblocks/common/impl/handler/DiagonalBlockHandler.onTagsUpdated",
+        "fuzs/diagonalblocks/common/impl/handler/DiagonalBlockHandler.onServerResourcesLoad"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "The server loaded and sent mod configuration. The client received and applied the synchronized values during play, including the rejoin. All three configured diagonal block families connected and separated correctly.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/neoforged/fml/config/ConfigTracker.acceptSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.lambda$receiveSyncedConfig$0"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/handler/ServerLifecycleHandler.onServerStarting",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs",
+        "fuzs/forgeconfigapiport/fabric/impl/core/ModConfigEventsHelper$ConfigEvents.lambda$createLoadingEvent$1"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "Fabric client and server event loops and play networking ran while the player changed block connections, split slabs and named six creatures. The server sent configuration and the client applied it on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Loop$128.onEndTick",
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$127.onEndTick",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$67.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Loop$68.onEndTick",
+        "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking.canSend",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ],
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ]
+    },
+    "geckolib": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "The live geo renderer extracted creature states and evaluated the animation controllers. Crow, magpie and raven were visibly airborne, perched or moving in the pens. The named birds kept their identities and renderers after rejoining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/geckolib/renderer/GeoEntityRenderer.createRenderState",
+        "com/geckolib/renderer/GeoEntityRenderer.extractRenderState",
+        "com/geckolib/animation/AnimationProcessor.extractControllerStates",
+        "com/geckolib/animation/AnimationController.extractControllerState",
+        "com/geckolib/animation/AnimationController.checkControllerState"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/inventory/AbstractContainerMenu.wrapOperation$bbh000$geckolib$allowLazyStackIdParity"
+      ]
+    },
+    "the-graveyard-fabric": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "The three spawned birds survived rejoining. Visitor2, Visitor3 and Visitor4 retained their UUIDs, names and distinct models while moving in the pens. The mod's structures and major encounters remain untested here.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "com/lion/graveyard/entities/CorvidEntity.tick",
+        "com/lion/graveyard/entities/animation/AnimationClock$ClockController.extractControllerState"
+      ],
+      "serverPlayMethods": [
+        "com/lion/graveyard/entities/CorvidEntity.tick"
+      ]
+    },
+    "mutant-monsters": {
+      "evidence": "build/pack-local-272-joinery/joinery.json",
+      "observation": "The spider pig and mutant snow golem ticked after spawning, took name tags, rendered and retained their identities on reload. The pack does not establish either creature's special abilities.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "fuzs/mutantmonsters/common/client/renderer/entity/layers/CreeperMinionOnShoulderLayer.onExtractEntityRenderState",
+        "fuzs/mutantmonsters/common/world/entity/mutant/MutantSnowGolem.tick"
+      ],
+      "serverPlayMethods": [
+        "fuzs/mutantmonsters/common/world/entity/mutant/MutantSnowGolem.tick",
+        "fuzs/mutantmonsters/common/world/entity/mutant/SpiderPig.tick"
+      ]
+    }
+  }
+}

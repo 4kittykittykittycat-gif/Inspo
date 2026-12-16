@@ -1,0 +1,79 @@
+{
+  "build": "local-113",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-34/minecraft-web-jvm-translator.js": "5bf2f69014a8bd0f0fe6f972e808fa7984fb3aaabc78a358b01c1c2cdcf1df9e",
+    "build/site-astra-34/wasm-gc/classes263m.wasm": "b17508d03e1aefcccc6b0cd38663bfb0b3b779b1c482084d98bccc486409bb6f",
+    "build/pack-local-113/config.json": "eb82b5120eb99b4936df532fbae335151b5e7e7d0d833e0bc36e40b4ae5c8271",
+    "build/pack-local-113/config.log": "2f8488fc6af224397e1181d1d359c30fb68db3e05fc28b04bab4b32ecfeffcfb",
+    "build/pack-local-113/config-hotkey-1.jpg": "ccdfe4feaf448b06107a39c4170555ed831146b884cbafa57469507a25f0970e",
+    "build/pack-local-113/config-edited-1.jpg": "1b2c85230de5f3eccffaf5577818a02f8349959f329a84047bc84ffb3ac835b7",
+    "build/pack-local-113/config-world-before.jpg": "0ff63b09451e8dd076c91873421e4926f89949b87c59b54c56da6b5ec0fee7e7",
+    "build/pack-local-113/config-world-after.jpg": "2c07fc63be8b2983c0c87175a1431910d7df1f5c37212aef5ba73dd91e40c8fc",
+    "build/pack-local-113/config-world-restored.jpg": "e8c3e5992af276a65a366a167f45b0d0d95adf792f673c4cc90c3f15516a1532",
+    "build/pack-local-113/config-reopened.jpg": "a730a922a42cd90d68a9c66501b19e9d2f1e411a3999f7419caa51b2d9b6598c",
+    "build/pack-local-113/config-restored-1.jpg": "af15d9136bf214f4efde438016f45c2fd31f89fc7885c4e03153df6d99adbb87"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8297/?webgl&seed=8675309",
+    "build": "local-113",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.6.jar",
+      "sha256": "92577ef2213f873dcae7fa7b752b0434694ce888eb52d48be5062d3f3be4d88d"
+    },
+    "visits": [],
+    "recipes": [],
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "scenario": "3f7d0aac6426eb7bcf7dbee31f52de2a0093655aa6b0e04daa0f134a92266264"
+  },
+  "targets": {
+    "malilib": {
+      "evidence": "build/pack-local-113/config.json",
+      "observation": "A+C opened MaLiLibConfigGui. Pressing enableActionbarMessages changed the visible control from true to false and saved false in malilib.json. After reloading the whole page and rejoining, the shortcut opened the same screen with the saved control still false.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "cherished-worlds": {
+      "evidence": "build/pack-local-113/config.json",
+      "observation": "The favorite star changed from Add to Favorites to Remove from Favorites. The world retained the star and tooltip after the page reload. All three copies of the 32-byte saved data had the same SHA-256 and the world reopened.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "betterdays": {
+      "evidence": "build/pack-local-113/config.json",
+      "observation": "With daySpeed and nightSpeed configured to 2, client day time advanced from 2291 to 2507 in 108 game ticks after one clock correction. Independently the integrated server advanced from 2319 to 2479 in 80 ticks. Both measured rates were 2.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-34",
+    "files": 5146,
+    "sha256": "9d02ed0b928fcf465acec28928e6a2c4e79a5c58d79812980aaaa13504134818"
+  }
+}

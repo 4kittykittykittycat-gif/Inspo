@@ -1,0 +1,28 @@
+[
+  {
+    "grid": [
+      "minecraft:acacia_log",
+      null,
+      null,
+      "minecraft:acacia_fence"
+    ],
+    "output": "mcwfurnitures:acacia_coffee_table",
+    "table": true,
+    "place": true
+  },
+  {
+    "grid": [
+      "farmersdelight:cabbage_crate"
+    ],
+    "output": "farmersdelight:cabbage",
+    "count": 9
+  },
+  {
+    "grid": [
+      "minecraft:bread",
+      "farmersdelight:beef_patty"
+    ],
+    "output": "moredelight:simple_hamburger",
+    "eat": true
+  }
+]

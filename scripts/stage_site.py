@@ -861,6 +861,12 @@ def _apply_relays_to_net_js(args, data):
     src = data.decode("utf-8")
     relays_arg = getattr(args, "relays", None)
     no_relays = getattr(args, "no_relays", False)
+    if no_relays:
+        if relays_arg:
+            raise StageError("Choose either --relays or --no-relays")
+        if encode_relays.count_relays(src):
+            return encode_relays.patch_source(src, []).encode("utf-8"), 0, "", True
+        return data, 0, "", False
     if relays_arg:
         rpath = Path(relays_arg)
         if not rpath.is_file():
@@ -873,12 +879,10 @@ def _apply_relays_to_net_js(args, data):
     existing = encode_relays.count_relays(src)
     if existing > 0:
         return data, existing, "minecraft-web-net.js", False
-    default_file = REPO / "relays.local.txt"
-    if not no_relays and default_file.is_file():
-        entries = encode_relays.load_file(str(default_file))
-        if entries:
-            patched = encode_relays.patch_source(src, entries)
-            return patched.encode("utf-8"), len(entries), "relays.local.txt", True
+    entries, filename = encode_relays.local_entries(REPO)
+    if entries:
+        patched = encode_relays.patch_source(src, entries)
+        return patched.encode("utf-8"), len(entries), filename, True
     return data, 0, "", False
 
 def _minify_css_bytes(data):
@@ -930,6 +934,7 @@ def stage_mod_engine(args, out):
             raise StageError("--mod-engine: %s is missing in %s" % (name, folder))
     sys.path.insert(0, str(HERE))
     from serve_minecraft_web import gzip_best
+    from mod_engine import class_pack
     use_cache = not getattr(args, "no_cache", False)
     wasm = (folder / MOD_ENGINE_WASM).read_bytes()
     if wasm[:4] != b"\0asm":
@@ -943,21 +948,32 @@ def stage_mod_engine(args, out):
     engine.mkdir(exist_ok=True)
     parts = {"wasm": "wasm-gc/%s?v=%s" % (MOD_ENGINE_WASM, tag), "runtime": "wasm-gc/" + ENGINE_FILES[1],
              "simd": "minecraft-web-simd-kernels.js", "translator": "minecraft-web-jvm-translator.js",
-             "bridge": "minecraft-web-jvm-bridge.js"}
+             "bridge": "minecraft-web-jvm-bridge.js", "sizes": {}}
     sizes = []
     for key, name in MOD_ENGINE_PARTS:
         data = (folder / name).read_bytes()
         digest = sha256(data)
-        cpath = (STAGE_CACHE / ("modengine-%s.gz" % digest[:24])) if use_cache else None
+        # Keep prepare.py's ordinary ZIP archives. Only the staged downloads
+        # share class constants. Cache by source bytes and format version.
+        classes = key in ("classes", "mixins")
+        variant = "wcp%d-" % class_pack.MAGIC[-1] if classes else ""
+        cpath = (STAGE_CACHE / ("modengine-%s%s.gz" % (variant, digest[:24]))) if use_cache else None
         if cpath is not None and cpath.is_file():
             packed = cpath.read_bytes()
         else:
+            if classes:
+                data = class_pack.pack(data)
             packed = gzip_best(data)
             if cpath is not None:
                 cache_write_bytes(cpath, packed)
+        if classes:
+            name = Path(name).with_suffix(".wcp").name
+            digest = sha256(packed)
         (engine / (name + ".gz")).write_bytes(packed)
         parts[key] = "engine/%s.gz?v=%s-%s" % (name, tag, digest[:12])
-        sizes.append("%s %s (%s gzipped)" % (name, megabytes(len(data)), megabytes(len(packed))))
+        expanded = int.from_bytes(packed[-4:], "little")
+        parts["sizes"][key] = expanded
+        sizes.append("%s %s (%s gzipped)" % (name, megabytes(expanded), megabytes(len(packed))))
     fabric = folder / MOD_ENGINE_FABRIC
     if fabric.is_file():
         data = fabric.read_bytes()
@@ -1057,6 +1073,12 @@ def stage_page(args, jar, out, work):
     if html.count(ENGINE_PARTS_MARK) != 1:
         raise StageError("index.html has no place for the mod engine's addresses (%s)" % ENGINE_PARTS_MARK)
     engine_parts = getattr(args, "engine_parts", None)
+    if engine_parts:
+        # Both the client and server need the decoder matching this build.
+        engine_parts = dict(engine_parts)
+        for key in ("translator", "bridge"):
+            file = engine_parts[key]
+            engine_parts[key] = file + "?v=" + sha256((out / file).read_bytes())[:12]
     html = html.replace(ENGINE_PARTS_MARK, compact_json(engine_parts).decode("utf-8") if engine_parts else "null")
     experiments = getattr(args, "experiments", ()) or ()
     exp_content = ",".join(experiments)
@@ -1589,9 +1611,9 @@ def main():
                         help="do not minify staged site/*.js with uglify-js even when present")
     parser.add_argument("--relays", type=Path, default=None,
                         help="bake obfuscated built-in relays from this file into staged minecraft-web-net.js "
-                             "(default: auto-uses relays.local.txt if present and template has none)")
+                             "(default: use local relay settings if the template has none)")
     parser.add_argument("--no-relays", action="store_true",
-                        help="do not auto-load relays.local.txt when staging minecraft-web-net.js")
+                        help="stage with an empty built-in relay table")
     parser.add_argument("--no-cache", action="store_true",
                         help="ignore and do not update build/stage-cache/")
     parser.add_argument("--raw-assets", action="store_true",

@@ -316,6 +316,21 @@ public final class WebWorkerServer extends MinecraftServer {
 
 	private static final YieldCallback COMPLETE_PENDING_OPEN = WebWorkerServer::completePendingOpen;
 
+	// Engine mods start with the worker. WebWorkerLifecycle sends an empty
+	// server mod list in this mode, so the legacy tick dispatcher stays off.
+	// Bind once per server. A vanilla server has no callback or JS tick cost.
+	@org.teavm.jso.JSBody(script = "var site = typeof self !== 'undefined' && self.__minecraftEngineSite;"
+		+ "var rt = site && site.engine && site.engine.runtime;"
+		+ "return rt && typeof rt.__stepEngineThreads === 'function' ? rt.__stepEngineThreads : null;")
+	private static native org.teavm.jso.JSObject jsEngineThreadStep();
+
+	// TeaVM converts a JSFunctor return through functionAsObject before Java
+	// can check for null. Keep the optional reference raw until it is present.
+	@org.teavm.jso.JSBody(params = {"step"}, script = "step();")
+	private static native void runEngineThreadStep(org.teavm.jso.JSObject step);
+
+	private final org.teavm.jso.JSObject engineThreadStep = jsEngineThreadStep();
+
 	@org.teavm.jso.JSBody(params = {"cb"}, script = "self.setTimeout(function() { cb(); }, 0);")
 	private static native void yieldOnce(YieldCallback cb);
 
@@ -368,6 +383,20 @@ public final class WebWorkerServer extends MinecraftServer {
 		}
 	}
 
+	// Dispatch points for server launcher injections. The worker has no CLI
+	// or dedicated-server Main stack. The mod engine weaves these methods
+	// before linking. The plain engine needs no launcher callbacks.
+	private static void beforeWorldStorage() {
+	}
+
+	private static LevelStorageSource.LevelStorageAccess worldAccess(final LevelStorageSource.LevelStorageAccess access) {
+		return access;
+	}
+
+	private static Exception packLoadFailure(final Exception failure) {
+		return failure;
+	}
+
 	private static PendingOpen prepareOpen(final WebLifecycleMsg.OpenSpec spec) throws Exception {
 		if (current != null || pendingOpen != null) {
 			throw new IllegalStateException("a world is already open in this worker");
@@ -378,8 +407,17 @@ public final class WebWorkerServer extends MinecraftServer {
 			throw new IllegalStateException("A world is already saved in the folder \"" + spec.levelId
 				+ "\". Nothing was changed: please create the world again");
 		}
-		LevelStorageSource levelSource = LevelStorageSource.createDefault(Path.of(WebSaves.SAVES));
-		LevelStorageSource.LevelStorageAccess access = levelSource.createAccess(spec.levelId);
+		final Path savesPath = Path.of(WebSaves.SAVES);
+		beforeWorldStorage();
+		LevelStorageSource levelSource = LevelStorageSource.createDefault(savesPath);
+		final LevelStorageSource.LevelStorageAccess opened = levelSource.createAccess(spec.levelId);
+		final LevelStorageSource.LevelStorageAccess access;
+		try {
+			access = java.util.Objects.requireNonNull(worldAccess(opened), "Missing world storage");
+		} catch (Throwable failure) {
+			opened.safeClose();
+			throw failure;
+		}
 		if (!spec.packNames.isEmpty()) {
 			try {
 				String dir = access.getLevelPath(net.minecraft.world.level.storage.LevelResource.DATAPACK_DIR)
@@ -414,8 +452,11 @@ public final class WebWorkerServer extends MinecraftServer {
 		try {
 			stem = spec.create ? createStem(access, spec, packRepository) : openStem(access, spec, packRepository);
 		} catch (Exception e) {
-			access.safeClose();
-			throw e;
+			try {
+				throw packLoadFailure(e);
+			} finally {
+				access.safeClose();
+			}
 		}
 		try {
 			java.nio.file.Path worldModsPath = access.getLevelPath(net.minecraft.world.level.storage.LevelResource.ROOT)
@@ -1246,6 +1287,13 @@ public final class WebWorkerServer extends MinecraftServer {
 		if (WebWorkerTransport.queryInt("prewarm", 1) == 0) {
 			return;
 		}
+		// The trusted vanilla repository cannot resolve tags or registry entries
+		// supplied by the running mods. Their built-in packs are added by the
+		// world repository, whose selection also fails isVanillaDefault below.
+		// Wait for that repository before binding any of those holders.
+		if (!jsEngineRunsWithPacks().isEmpty()) {
+			return;
+		}
 		if (WebPackResources.structuresPending()) {
 			if (!prewarmAwaitingStructures) {
 				prewarmAwaitingStructures = true;
@@ -1516,6 +1564,8 @@ public final class WebWorkerServer extends MinecraftServer {
 					bindServerModCommands(this);
 				}
 				WebWorkerServerHostV2.tickServerFast(this, tc);
+			} else if (this.engineThreadStep != null) {
+				runEngineThreadStep(this.engineThreadStep);
 			}
 			this.tickLan();
 			this.savePlayersInTurn();

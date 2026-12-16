@@ -1,0 +1,154 @@
+{
+  "build": "local-196-field",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-52",
+    "files": 5146,
+    "sha256": "224397b7fb00ae1ff89ecc7a4b5d3456c3b6a9eb63b18a1437a0343f3475c39a"
+  },
+  "files": {
+    "build/site-astra-52/minecraft-web-jvm-translator.js": "9f826c6e585fa79a1d82452affde390ef4dae85e7ba576506e578c327b5ad079",
+    "build/site-astra-52/wasm-gc/classes263m.wasm": "0d012f6aed104e75112c69cdd9cc838389f574eb17ca3360f8bc91057f886a6b",
+    "build/pack-local-196-field/field-create.jpg": "b24d433ffc34a941b6961d0b4b24953d505fcf413cf0009076d8f613c4766cf9",
+    "build/pack-local-196-field/field-field-after.jpg": "4cbe89826e014914fa224a9d9f26d15013c44b38870c3b76ad25dc149955516b",
+    "build/pack-local-196-field/field-field-before.jpg": "d438cdf9b5b4bd77c3f83ece60a6a73c40ac4283401d7c8b1024c556f3020271",
+    "build/pack-local-196-field/field-interactions-methods.json": "ac60de4832c3fc2227c6d3faef54216d2409c2e9292e597c8374b393504b02b5",
+    "build/pack-local-196-field/field-interactions.cpuprofile": "aa4dbae70a44893258f2c784baee22658216c2d9f2bdd8cd7a5951d69bbac281",
+    "build/pack-local-196-field/field-inventory.jpg": "015dc00c2a4a60f479dc802b942f205bc5fd72181cfc854a2a6242c7b7ef4c00",
+    "build/pack-local-196-field/field-join-methods.json": "8ca9df70673fc7e5a2d8e0493de2ab0356fde4eb624ab793087f7976066d8259",
+    "build/pack-local-196-field/field-join.cpuprofile": "f66310faf933fcc171f4d743213c0e1709b93b148116b3a6b21b84b76e0eeb0c",
+    "build/pack-local-196-field/field-server-methods.json": "05859657647ebb76325d3c137d4612cb44c008b872e5fdc46413d856266f2f7a",
+    "build/pack-local-196-field/field-server.cpuprofile": "230c750e6e9e354eed1dd572909ed3d4ee8b6ee042cf0eaa69a0df61103cc7cb",
+    "build/pack-local-196-field/field-serverPlay-methods.json": "e9089bee8c22439129273c5c6afc6bff1955bd6c7a82f95b1ba69bc4ff0559f0",
+    "build/pack-local-196-field/field-serverPlay.cpuprofile": "5dfaa790a7f688bb8e9e29dd497996176472e8f490ab8bdf072434ed585f25e8",
+    "build/pack-local-196-field/field-superflat.jpg": "39ca03e09eeb0640ac9124e43872dc1886fe8f99ae6a1ebea9e0392d652cefd0",
+    "build/pack-local-196-field/field-title.jpg": "cd436fe982bba9fff6fdf68629e3e398715650117089fd4b007a3784d3e9c201",
+    "build/pack-local-196-field/field-trunk-after.jpg": "795bb25880962fc2ab69431dd429ea93767715b3f05cd293d26c3b243bb679a5",
+    "build/pack-local-196-field/field-trunk-before.jpg": "ef47c0d85f1fe6716aec0c401df932221b1abd1bf5ee5286a468c76bd0cf9f59",
+    "build/pack-local-196-field/field-trunk-control-after.jpg": "e30ab2702616c42bb486362b3a732a12220918354d46ced0bd05817fda904853",
+    "build/pack-local-196-field/field-trunk-control-before.jpg": "4fab12ada1fe85f4cce413d7fcc55fe7371818c0494f48aa0247424992c6f0aa",
+    "build/pack-local-196-field/field-world.jpg": "cb381d219fe9c01c241ae3bc2514c741480ae4d3e1fa7fa5cdbfaf51f48c4f68",
+    "build/pack-local-196-field/field.json": "382e98571916ae922acfba73b448de54005a4fe7cd48a1d19c9ebe5f0593315a",
+    "build/pack-local-196-field/field.log": "a77375b40c3b8506f97576fb6550602ab3e93b31b609c7d4b68c011ae555a417"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8315/?webgl&seed=8675309",
+    "build": "local-196-field",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.11.jar",
+      "sha256": "4e5d9aa3616aa11a4212bf96bbb73a70b872ec2e6581d8331ebfc15976143bd6"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "harvest": {
+      "field": true,
+      "tree": {
+        "crouch": false,
+        "replant": false,
+        "damage": 6
+      }
+    },
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "fallingtree": {
+      "evidence": "build/pack-local-196-field/field.json",
+      "observation": "Both realms reported matching axe hits. The server still saw Shift and crouch at the first break on tick 2672. One log fell, costing one durability. Standing on the repeat, the server broke six logs at tick 3159. The leaves cleared, the axe took six damage, no sapling replaced the trunk and the inventory grew from one to seven logs.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fr/rakambda/fallingtree/common/tree/TreeHandler.getBreakSpeed",
+        "fr/rakambda/fallingtree/common/FallingTreeCommon.isPlayerInRightState"
+      ],
+      "serverPlayMethods": [
+        "fr/rakambda/fallingtree/fabric/event/BlockBreakListener.beforeBlockBreak",
+        "fr/rakambda/fallingtree/common/FallingTreeCommon.isPlayerInRightState",
+        "fr/rakambda/fallingtree/common/tree/breaking/InstantaneousTreeBreakingHandler.breakTree",
+        "fr/rakambda/fallingtree/common/leaf/LeafBreakingHandler.onServerTick"
+      ]
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-196-field/field.json",
+      "observation": "A single survival right click with a diamond hoe reset all eight ripe wheat plants to age zero. The immature plant remained at age three. Both sides matched every stage and the player's wheat count rose from zero to eight. The server recorded eight hoe breaks on tick 2163.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.completeHarvest",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.dropStacks"
+      ]
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-196-field/field.json",
+      "observation": "Cancellable block interactions dispatched on both sides. The harvest listener executed in the same profiles and the survival plot yielded eight wheat while preserving the immature plant.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ],
+      "serverPlayMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-196-field/field.json",
+      "observation": "The client emitted both axe attacks. The server dispatched the block break events with the same stance and tool. All eight ripe plants received break events and the age-three control remained. Registry hashes matched on both sides before and after the test, including 35,723 block states.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-events-interaction-v0"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/multiplayer/MultiPlayerGameMode.handler$zfm000$fabric-events-interaction-v0$attackBlock"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/server/level/ServerPlayerGameMode.handler$zep000$fabric-events-interaction-v0$breakBlock"
+      ]
+    }
+  }
+}

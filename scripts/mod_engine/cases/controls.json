@@ -1,0 +1,50 @@
+{
+  "packs": [
+    {
+      "name": "seasons",
+      "slugs": [
+        "serene-seasons",
+        "seasonhud-fabric",
+        "snow-under-trees",
+        "snow-real-magic",
+        "kiwi",
+        "glitchcore",
+        "forge-config-api-port",
+        "fabric-api"
+      ],
+      "options": {
+        "world-probe": "build/world-probe-1.8.jar",
+        "superflat": true,
+        "item": "sereneseasons:season_sensor",
+        "signals": "scripts/mod_engine/cases/winter.json",
+        "uses": "scripts/mod_engine/cases/snow.json",
+        "profile-interactions": true,
+        "profile-server": true,
+        "canopy": true
+      }
+    },
+    {
+      "name": "stations",
+      "slugs": [
+        "visual-workbench",
+        "easy-anvils",
+        "easy-magic",
+        "nether-chested",
+        "puzzles-lib",
+        "forge-config-api-port",
+        "fabric-api"
+      ],
+      "options": {
+        "superflat": true,
+        "item": "minecraft:stick",
+        "stations": "scripts/mod_engine/cases/stations.json",
+        "world-probe": "build/world-probe-1.8.jar",
+        "profile-join": true,
+        "profile-server": true,
+        "event-listeners": true,
+        "check-factories": true,
+        "profile-interactions": true
+      }
+    }
+  ]
+}

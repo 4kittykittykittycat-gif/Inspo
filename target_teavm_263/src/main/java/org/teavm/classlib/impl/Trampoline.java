@@ -3,6 +3,7 @@
 package org.teavm.classlib.impl;
 
 import java.util.ArrayDeque;
+import java.util.List;
 
 public final class Trampoline {
 	private static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
@@ -12,7 +13,66 @@ public final class Trampoline {
 	private static int collapses;
 	private static boolean preferDeferred = true;
 
+	// A completion can go through Wasm, a JavaScript continuation and back
+	// into Wasm. Even a few hundred stages can exhaust the browser stack.
+	// Keep short chains inline, then use a separate, synchronous work list.
+	// Never drain unrelated executor tasks just to finish a dependency.
+	private static final int INLINE_COMPLETIONS = 8;
+	private static int completionDepth;
+	private static final ArrayDeque<Runnable> CONTINUATIONS = new ArrayDeque<>();
+
 	private Trampoline() {
+	}
+
+	private static void enqueueCompletions(Runnable first, List<Runnable> rest) {
+		// Run a child's callbacks before its parent's remaining siblings.
+		if (rest != null) {
+			for (int i = rest.size() - 1; i >= 0; i--) {
+				CONTINUATIONS.addFirst(rest.get(i));
+			}
+		}
+		CONTINUATIONS.addFirst(first);
+	}
+
+	public static void runCompletions(Runnable first, List<Runnable> rest) {
+		if (completionDepth == INLINE_COMPLETIONS) {
+			enqueueCompletions(first, rest);
+			return;
+		}
+		completionDepth++;
+		try {
+			if (completionDepth == INLINE_COMPLETIONS) {
+				enqueueCompletions(first, rest);
+				drainCompletions();
+				return;
+			}
+			first.run();
+			if (rest != null) {
+				for (int i = 0, n = rest.size(); i < n; i++) {
+					rest.get(i).run();
+				}
+			}
+		} finally {
+			completionDepth--;
+		}
+	}
+
+	private static void drainCompletions() {
+		// User functions complete their stages exceptionally. A failure
+		// outside a function (for example executor rejection) must not strand
+		// already queued callbacks or make them fire in an unrelated chain.
+		Throwable failure = null;
+		Runnable task;
+		while ((task = CONTINUATIONS.poll()) != null) {
+			try {
+				task.run();
+			} catch (RuntimeException | Error ex) {
+				if (failure == null) failure = ex;
+				else if (failure != ex) failure.addSuppressed(ex);
+			}
+		}
+		if (failure instanceof RuntimeException ex) throw ex;
+		if (failure instanceof Error err) throw err;
 	}
 
 	public static void drainInline() {
@@ -41,6 +101,11 @@ public final class Trampoline {
 	public static void drainUntilDone(final java.util.function.BooleanSupplier done) {
 		boolean collapsed = false;
 		while (!done.getAsBoolean()) {
+			// A callback itself can join a dependent through either JVM.
+			if (completionDepth == INLINE_COMPLETIONS && !CONTINUATIONS.isEmpty()) {
+				CONTINUATIONS.removeFirst().run();
+				continue;
+			}
 			Runnable task = PENDING.poll();
 			if (task == null) {
 				task = pollDeferred();

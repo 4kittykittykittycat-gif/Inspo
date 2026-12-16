@@ -1,0 +1,4 @@
+[
+  {"item":"justhammers:diamond_hammer","action":"mine"},
+  {"item":"wands:diamond_wand","action":"extend","cycle":{"key":"v","field":"mode","steps":3}}
+]

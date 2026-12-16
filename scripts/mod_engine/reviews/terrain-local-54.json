@@ -1,0 +1,134 @@
+{
+  "build": "local-54",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-24/minecraft-web-jvm-translator.js": "2a02e314b5ff1fe31fa28341c53858cb0aecf0b068be19c9b5bfb8a575cc483c",
+    "build/site-astra-24/wasm-gc/classes263m.wasm": "610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12",
+    "build/pack-local-54/terrain.json": "9bac5b8fb01c818d0397dcfb80499e6c9b004d8eb43e141761dfdfd743e7c08c",
+    "build/pack-local-54/terrain.log": "8dc8d65f704a127cace16baecd6e9b8c813ec24b1f6c4c0235ef3247b8160649",
+    "build/pack-local-54/terrain-menu-1-open.jpg": "e6cb13efee33d4de479121e1bd2efe2e7f1e511ef1baeb286b1b9d81040bd981",
+    "build/pack-local-54/terrain-menu-1-result.jpg": "381c6b12a612dc470de0cd3d4628de4cc4413ba6cd7a21f18b3a90ee50908199",
+    "build/pack-local-54/terrain-attachment-1-initial.jpg": "25da3907ccd9ecf2330c27266dfdae379731769d9d26e5239bac05c86854a24d",
+    "build/pack-local-54/terrain-attachment-1-restored.jpg": "33dbcf40f832a8866124e54ccaab8cdcb56d63783289e78b9486792feb99db9b",
+    "build/pack-local-54/terrain-visit-1.jpg": "c01db2e826f977a31b4e458dd1c12636e4fe9c2428f2b64ac708f918e97219b1",
+    "build/pack-local-54/terrain-visit-2.jpg": "f604d9cf66ad9c3cd06021b852613f0a25dcd98763d13a5956d2b1b9e1429eeb",
+    "build/pack-local-54/terrain-detail-2.jpg": "20bcd973a7519221c797efb228c6ff6396ff9153f576677aa96efdf544a744ff",
+    "build/pack-local-54/terrain-visit-3.jpg": "1ab42502793b7a16e6faa9e8247610b90f7e3d254d3978187ff07373cc2c3e35",
+    "build/pack-local-54/terrain-detail-3.jpg": "8788e67852729d754f41d7b98c9ba54ea713f3f0d0bfb5a2447c8a23c1debf83",
+    "build/pack-local-54/terrain-visit-4.jpg": "0b2de4efb3300903a51b855f08ae334426a998f08d51a73409b7c3838ac7f9e7",
+    "build/pack-local-54/terrain-detail-4.jpg": "a10c59b12f4c52b8feb2f902806884acda2653044c2689ff1de672035d52b90b",
+    "build/pack-local-54/terrain-placed.jpg": "d4941f17c365c32bbe5c33ecf9165fa2838aaeb62f1a36c318b615e66fa3bd1c"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8287/?webgl&seed=8675309",
+    "build": "local-54",
+    "settle": 5,
+    "interact": true,
+    "play": true,
+    "storage": false,
+    "requestedItem": "",
+    "probe": {
+      "file": "world-probe-1.5.jar",
+      "sha256": "d52c5f3802981bdbb3a9fded255e8b97d6b7ac39738a7321432b4945a1705f03"
+    },
+    "visits": [
+      {
+        "kind": "biome",
+        "query": "terralith:forested_highlands"
+      },
+      {
+        "kind": "structure",
+        "query": "nova_structures:wild_ruin"
+      },
+      {
+        "kind": "structure",
+        "query": "towns_and_towers:village_ocean"
+      },
+      {
+        "kind": "structure",
+        "query": "towns_and_towers:village_forest"
+      }
+    ],
+    "recipes": [],
+    "menus": "c8dd7123d3da7908d4c9e461ef93983ff4b2f7b8720978da9762ce274bf5fb99",
+    "frames": true,
+    "waitTicking": true,
+    "templates": {
+      "archives": {
+        "Terralith_26.3_v2.6.5+26.3.jar": "ad953bdd258d23b85c6e5955d14fed89a525e50c68a80ac5cd652573068d0ca4",
+        "dungeons-and-taverns-6.2.0.jar": "d499e378524e116c17f1d74315f3914b7373e30bf009fc6e71b97061d7b6bc7e",
+        "t_and_t-fabric-neoforge-1.13.13.jar": "2336815d788efc2dfcd545986cfb507c4a9dc026da1c1aaf646305f58a74155c"
+      },
+      "sha256": "8850f22ecd76d9f5da363d22dfeeaf875a43a6a9e79b5d34215d597531681b36",
+      "size": 6439
+    },
+    "placedTemplate": "kaisyn:village/sparse_jungle_polynesian/houses/sparse_jungle_cartographer_and_library_1"
+  },
+  "targets": {
+    "terralith": {
+      "evidence": "build/pack-local-54/terrain.json",
+      "observation": "The integrated server located Forested Highlands. The client and server confirmed it at a terrain sample. The observer recorded clay and leaf litter in generated chunks. The tree canopy rendered on the visit. Both sides agreed on Bryce Canyon at -1086,80,-1856 during a later trip. The player placed and broke oak planks at the remote platform. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "natures-compass": {
+      "evidence": "build/pack-local-54/terrain.json",
+      "observation": "The real menu filtered to Forested Highlands. Search changed the server stack to state 2 with terralith:forested_highlands at 24,19. The HUD showed Found and those coordinates. The biome was independently located at 26,23 and confirmed on the visit. The result persisted on the HUD after reopening. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "towns-and-towers": {
+      "evidence": "build/pack-local-54/terrain.json",
+      "observation": "The data-only server pack generated ocean and forest villages with 46 and 124 pieces. The escort ship had sails, villagers and 64 of 64 matching samples. The forest center had 13 exact matches out of 15. Both substitutions were grass to gravel, permitted by the street_forest processor. Six server block checks passed at each site. A separate jungle library frame retained UUID, compass, UP facing and attachment block after reopening. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "dungeons-and-taverns": {
+      "evidence": "build/pack-local-54/terrain.json",
+      "observation": "The active data pack generated wild_ruin_12 at 48,65,96 rotated 180 degrees. All 12 sampled blocks matched the independent archive coordinates, including the redstone ore pattern, with six server confirmations. The pack lost two chain stacks in a generated crafter at 137,-1,151. Retest after migration.",
+      "stages": {
+        "classLoading": "inapplicable",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "lithostitched": {
+      "evidence": "build/pack-local-54/terrain.json",
+      "observation": "The library ran in both realms, registered its world generation types and loaded as a server pack with Terralith. A direct test of a particular modifier is still needed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-24",
+    "files": 5146,
+    "sha256": "6f608bc32f226168275b469ad1a396104dc48e2f1e773e1f26d0d61bd1c1aeb7"
+  }
+}

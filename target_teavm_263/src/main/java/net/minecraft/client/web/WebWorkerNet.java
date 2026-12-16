@@ -23,7 +23,6 @@ public final class WebWorkerNet {
 	private static final WebWorkerBoot BOOT = new WebWorkerBoot();
 	private static boolean pageReady;
 	private static boolean failed;
-	private static final int BOOT_TIMEOUT_MS = 180000;
 	private static final TimeoutCallback BOOT_TIMEOUT_LAST_CHANCE = () -> finishBootTimeout();
 	private static final TimeoutCallback BOOT_TIMEOUT = () -> {
 		if (!stillWaitingForBoot()) {
@@ -86,7 +85,14 @@ public final class WebWorkerNet {
 		if (!stillWaitingForBoot()) {
 			return;
 		}
-		INBOUND.offer(WebWorkerBoot.CHANNEL, WebWorkerBoot.timeout());
+		// A server loading mods can spend the full interval in different
+		// phases. Only completed work advances the last-progress timestamp.
+		int remaining = BOOT.remainingMillis(System.nanoTime());
+		if (remaining > 0) {
+			setTimeout(BOOT_TIMEOUT, remaining);
+		} else {
+			INBOUND.offer(WebWorkerBoot.CHANNEL, WebWorkerBoot.timeout());
+		}
 	}
 
 	private WebWorkerNet() {
@@ -124,7 +130,7 @@ public final class WebWorkerNet {
 			WebWorkerTransport.receive(spawned, INBOUND);
 			WebWorkerTransport.onError(spawned,
 				() -> INBOUND.offer(WebWorkerBoot.CHANNEL, WebWorkerBoot.failed()));
-			setTimeout(BOOT_TIMEOUT, BOOT_TIMEOUT_MS);
+			setTimeout(BOOT_TIMEOUT, WebWorkerBoot.TIMEOUT_MS);
 		} catch (Throwable e) {
 			System.out.println("[26.3-web] worker could not start: " + e);
 			disableWorker();

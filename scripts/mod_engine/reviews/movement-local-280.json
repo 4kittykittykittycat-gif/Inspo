@@ -1,0 +1,238 @@
+{
+  "build": "local-280-movement",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-70",
+    "files": 5146,
+    "sha256": "419a492ee063993528acb9d92930f180d833dbe4794f53ac7d991839ed2e1e57"
+  },
+  "files": {
+    "build/site-astra-70/minecraft-web-jvm-translator.js": "048da25abeaa828af04d55f456c2aacf050d152fa0cfa3098aad4aaf0e6fdc5f",
+    "build/site-astra-70/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-280-movement/movement-binding-crawl-after.jpg": "3319f3533a8ff3f2a2d3c6cf3fb5c4a8772d5e86d06eb61374129b200fd22117",
+    "build/pack-local-280-movement/movement-binding-crawl-before.jpg": "52c70a8aeb9bc0dcdb1e37b533f0e44f33a4aaa6de7719fd1debd06e8db0cad3",
+    "build/pack-local-280-movement/movement-create.jpg": "00368cf55d4626a76947ef4f6ffc7d86dbf58751397b763be3f2527121268816",
+    "build/pack-local-280-movement/movement-interactions-methods.json": "347776e47b4f76a9a95bdaaf007dbd888f3fbfef667b5b3efae4e63b6cecfd3a",
+    "build/pack-local-280-movement/movement-interactions.cpuprofile": "9b8a352ced8c56b89162a7a943445189b374199e6220108ad73c1310297f8568",
+    "build/pack-local-280-movement/movement-inventory.jpg": "2dbd475d4fc808a36864ab462a03a3fb17bad3fdbf3e4d78ae066418a7f4a71c",
+    "build/pack-local-280-movement/movement-join-methods.json": "ce938c58ea908333837f2da9811a587d016ea0d99949cde27b2203b1a0580218",
+    "build/pack-local-280-movement/movement-join.cpuprofile": "93ab6b3bba8d65a8ed9530eff63ff67bac3e0deecb2f922acbd842759e5f3d42",
+    "build/pack-local-280-movement/movement-ladder-ground-0.jpg": "bb970eecbce7b530a52a96a191185f5337917f3171a48ae2fb1ed70a73551aed",
+    "build/pack-local-280-movement/movement-ladder-ground-89.jpg": "de8f7d7a09c21d7be474667889336fce6f2036dff0209f03e7522eacc2f9c3ad",
+    "build/pack-local-280-movement/movement-ladder-lane.jpg": "5782588811f49700306db528f1253d531e3b01376f6ec7fdb166be73f6b5abe9",
+    "build/pack-local-280-movement/movement-ladder-top-0.jpg": "dcd6697043e8ccf7dc2ecb2f68ae6db0ee823784fbfcafc53d0655c108b14700",
+    "build/pack-local-280-movement/movement-ladder-top-89.jpg": "639c6e99a78b07122093f87e504f0e1057ff4d5d78d92555509e37ff714aab11",
+    "build/pack-local-280-movement/movement-motion-fence-blocked.jpg": "5e4e069031aef70d9abb1ad44a9c535b2d08cfc0f64bfbcd4f28fa0aba835a73",
+    "build/pack-local-280-movement/movement-motion-fence-landed.jpg": "a14f4ec4832d950b84fb20ea9e042822ce819d63c4bfedc5048057a4619f837a",
+    "build/pack-local-280-movement/movement-motion-fence-start.jpg": "e0d65efe308939a9d42f4a45f1139bf33f93c3c51e24d9800fc5c77150ba5125",
+    "build/pack-local-280-movement/movement-motion-inventory-closed.jpg": "4be4501c3490c376e390ff07721459f34f5b83685327e58370c22849708a832a",
+    "build/pack-local-280-movement/movement-motion-inventory-moved.jpg": "67dacbdcbbc428d2346ff306fea1872e3d6e271f583ab9dcd3e56addea089444",
+    "build/pack-local-280-movement/movement-motion-inventory-open.jpg": "22d35c70fceb226e646b5f2e14eef4dd0bfe8526463180c176ea2709f8e4902b",
+    "build/pack-local-280-movement/movement-motion-low.jpg": "1d74decfb2cb2e79b372abe46b4305f95a664ab44ac5c287eecd46a62fec3b63",
+    "build/pack-local-280-movement/movement-motion-plain-landed.jpg": "a073c84a97fdaec0550cd5311f42a705a7e9929ceaa3818e344cfacde5144298",
+    "build/pack-local-280-movement/movement-motion-plain-start.jpg": "ec3756d6304fdaaf673b49e20a4125635b0becba5ba2e61daca4f120e3b8dd7a",
+    "build/pack-local-280-movement/movement-motion-standing.jpg": "606cda3ddf8e0f760043a1a54d20bec328b914ab27da9bd9cfc755ce93265518",
+    "build/pack-local-280-movement/movement-motion-tunnel.jpg": "e26462537fa8175ae2974109388947ec1c89231e7f15aa0862b3b12ba80b5955",
+    "build/pack-local-280-movement/movement-motion-upright.jpg": "bf226d1d51acf52d073f766a4b4fc88bab080ccf63e6457372811871b1c08ab0",
+    "build/pack-local-280-movement/movement-server-methods.json": "1a73d1358fee64348246ca672aa89f0b2722b7a44fc5d50909b4faba630fdb9b",
+    "build/pack-local-280-movement/movement-server.cpuprofile": "e5718afa1c529b9cd4683296e8528fc8d17f512411c52af7cc44d0a5abec7487",
+    "build/pack-local-280-movement/movement-serverPlay-methods.json": "554027c83a3d260bfac0df2e3421a358ca0ead887c86b7646912faa9b1df6c47",
+    "build/pack-local-280-movement/movement-serverPlay.cpuprofile": "edbbbc7d9751a149aadadae80cc8c41d84ebb95fde4aab0659bdd206616440ac",
+    "build/pack-local-280-movement/movement-superflat.jpg": "6339ca83d5399a45860a47931698ed41ac9cd7920d9e3b022d39607b2673b266",
+    "build/pack-local-280-movement/movement-title.jpg": "a5a92bbb37173da901cd7c759a4abc889ae44fac76e93cf7058325bd8304767f",
+    "build/pack-local-280-movement/movement-world.jpg": "d52ec3f506a4624371cc635a5dde8651b725ff6ec275b9d96882b070b1f5a94a",
+    "build/pack-local-280-movement/movement.json": "a362becf1cdd00d96339dd9a7fcc81c85390fe46c967e124be761335967386df",
+    "build/pack-local-280-movement/movement.log": "5ead7bf6f524db2c9224e1047cff370061cfa8350802fb8de34289e5e9b728c0"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8333/?webgl&seed=8675309",
+    "build": "local-280-movement",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "movement": {
+      "inventory": true,
+      "fence": true,
+      "ladder": true,
+      "crawl": {
+        "binding": "key.crawl",
+        "assign": [
+          "J",
+          "M"
+        ],
+        "pose": "CRAWLING"
+      }
+    },
+    "superflat": true
+  },
+  "targets": {
+    "invmove": {
+      "evidence": "build/pack-local-280-movement/movement.json",
+      "observation": "Pressed W while the inventory was visible. Both ends showed the inventory screen and server-confirmed survival positions at Z 7.5 and 12.7. Closing the inventory kept the player at 12.7. The input wrapper and screen movement decision ran during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/player/LocalPlayer.wrapOperation$bfo000$invmove$onTick",
+        "me/pieking1215/invmove/InvMove.onInputUpdate",
+        "me/pieking1215/invmove/InvMove.allowMovementInScreen",
+        "me/pieking1215/invmove/module/VanillaModule.shouldAllowMovement"
+      ]
+    },
+    "jump-over-fences": {
+      "evidence": "build/pack-local-280-movement/movement.json",
+      "observation": "Space on a flat lane reached a peak of 1.252 blocks. Forward movement alone stopped at the intact fence at Z 8.075. The next jump reached 1.538 blocks, crossed the fence at height 1.500, landed back at Y 220 beyond the fence, and reached the server-confirmed end at Z 12.7.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/kreezcraft/jumpoverfences/callback/PlayerJumpCallback.lambda$static$1",
+        "net/minecraft/world/entity/LivingEntity.handler$bga000$jumpoverfences$jumpFromGround"
+      ]
+    },
+    "crawl": {
+      "evidence": "build/pack-local-280-movement/movement.json",
+      "observation": "Assigned Crawl from unbound to J using the controls. Standing stopped at Z 8.7. Holding J and walking changed the pose to CRAWLING and the eye height from 1.62 to 0.50, reached Z 10.7 in the one-block-high passage and later stood upright at Z 12.7. Server checks confirmed each stop. The controls hook was woven but was absent from the CPU samples. The saved binding and the client and server pose hooks confirm the action.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/minecraft/client/player/LocalPlayer.handler$zzi000$crawl$beforeSuperAiStep",
+        "net/minecraft/world/entity/LivingEntity.modifyExpressionValue$zzd000$crawl$updateSwimAmount",
+        "ru/fewizz/crawl/fabric/CrawlInitializer.lambda$onInitialize$1",
+        "net/minecraft/client/renderer/entity/player/AvatarRenderer.handler$zzf000$crawl$onUpdateRenderState"
+      ],
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/player/Player.modify$zzd000$crawl$onPreUpdatePlayerPose",
+        "ru/fewizz/crawl/Crawl.onCrawlRequestFromClient",
+        "ru/fewizz/crawl/fabric/CrawlInitializer.lambda$onInitialize$0",
+        "net/minecraft/world/entity/Entity.modifyReturnValue$zzb000$crawl$isDiscrete"
+      ],
+      "merged": [
+        {
+          "side": "client",
+          "mixin": "ru/fewizz/crawl/client/mixin/ControlsScreenMixin",
+          "target": "net/minecraft/client/gui/screens/options/controls/ControlsScreen",
+          "method": "modifyReturnValue$zzg000$crawl$getOptionsWithCrawl([Lnet/minecraft/client/OptionInstance;Lnet/minecraft/client/Options;)[Lnet/minecraft/client/OptionInstance;"
+        }
+      ]
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-280-movement/movement.json",
+      "observation": "The client ran the entrypoint and defined 31 classes. The key assignment screen in this test was the game controls screen. No configuration form from this library was exercised.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-280-movement/movement.json",
+      "observation": "The client sent play packets and the server executed the networking handler and end-tick callbacks during the physical movement test. The integrated server agreed at all twelve lane stops, including both inventory positions and the crawl passage.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-lifecycle-events-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking.send"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$79.onEndTick",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ]
+    },
+    "better-climbing": {
+      "evidence": "build/pack-local-280-movement/movement.json",
+      "observation": "The same ladder took 72 ticks to climb from Y 220 to 242.2 each time. Looking level, the descent took 148 ticks at 0.15 blocks per tick. Looking 89 degrees down reduced it to 48 ticks. Server queries confirmed the top and bottom of each trip. All five client hooks merged, with four sampled during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "merged": [
+        {
+          "side": "client",
+          "mixin": "artemis/better_climbing/mixin/LivingEntityMixin",
+          "target": "net/minecraft/world/entity/LivingEntity",
+          "method": "wrapOperation$zza000$better_climbing$modifyHorizontalMovementWhenClimbing(DDDLcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)D"
+        },
+        {
+          "side": "client",
+          "mixin": "artemis/better_climbing/mixin/LivingEntityMixin",
+          "target": "net/minecraft/world/entity/LivingEntity",
+          "method": "wrapOperation$zza000$better_climbing$modifyVerticalMovementWhenClimbing(DDLcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)D"
+        },
+        {
+          "side": "client",
+          "mixin": "artemis/better_climbing/mixin/LivingEntityMixin",
+          "target": "net/minecraft/world/entity/LivingEntity",
+          "method": "handler$zza000$better_climbing$incrementClimbTimer(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V"
+        },
+        {
+          "side": "client",
+          "mixin": "artemis/better_climbing/mixin/LivingEntityMixin",
+          "target": "net/minecraft/world/entity/LivingEntity",
+          "method": "modify$zza000$better_climbing$allowJumpingInLadderAndSpeedUpClimbing(D)D"
+        },
+        {
+          "side": "client",
+          "mixin": "artemis/better_climbing/mixin/LivingEntityMixin",
+          "target": "net/minecraft/world/entity/LivingEntity",
+          "method": "wrapOperation$zza000$better_climbing$cancelNonDeliberateCollission(Lnet/minecraft/world/entity/LivingEntity;Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;)Z"
+        }
+      ],
+      "interactionMethods": [
+        "net/minecraft/world/entity/LivingEntity.wrapOperation$zza000$better_climbing$modifyHorizontalMovementWhenClimbing",
+        "net/minecraft/world/entity/LivingEntity.wrapOperation$zza000$better_climbing$modifyVerticalMovementWhenClimbing",
+        "net/minecraft/world/entity/LivingEntity.handler$zza000$better_climbing$incrementClimbTimer",
+        "net/minecraft/world/entity/LivingEntity.wrapOperation$zza000$better_climbing$cancelNonDeliberateCollission"
+      ]
+    }
+  }
+}

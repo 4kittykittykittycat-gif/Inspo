@@ -1,0 +1,176 @@
+{
+  "build": "local-278-lens",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-69",
+    "files": 5146,
+    "sha256": "8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879"
+  },
+  "files": {
+    "build/site-astra-69/minecraft-web-jvm-translator.js": "97960e190ab42003bc631dc049dd7475a5436621a03964ff0efff81a48cb2427",
+    "build/site-astra-69/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-278-lens/lens-binding-1-after.jpg": "7692290332585974f792ae46f5b49575bc7aa4ca4bcf9f4ed8ce4342bd178c28",
+    "build/pack-local-278-lens/lens-binding-1-before.jpg": "d3c221639b6f4dca8d7b1c7d70ea1bd7be578a49d52c8e38925ec199b1b5fdbe",
+    "build/pack-local-278-lens/lens-create.jpg": "8b2102f7b7ffe7d58744c3b5db2f1a20c48fcabe2508ba5a928cbfd410619362",
+    "build/pack-local-278-lens/lens-input-1-active.jpg": "8d8702b3889395e1330f0e88f15e8bbbcbc02f02dbb27feeab85afa2649995e5",
+    "build/pack-local-278-lens/lens-input-1-before.jpg": "c32eb8685464e049e1b8d7715d769acf8140a6fd8a6551467ccf389330c2c683",
+    "build/pack-local-278-lens/lens-input-1-restored.jpg": "c32eb8685464e049e1b8d7715d769acf8140a6fd8a6551467ccf389330c2c683",
+    "build/pack-local-278-lens/lens-interactions-methods.json": "a4a52770ab73c8a13439f2d51fd872407aa4a826c72b97e453e1348a91f34ffc",
+    "build/pack-local-278-lens/lens-interactions.cpuprofile": "db845fbf96e38e3e8e405d65158816a0bf14111ea35e57853c6977e71fc6a7da",
+    "build/pack-local-278-lens/lens-inventory.jpg": "9ecbac665bd7679e4b64499af589707e24bdf603a3a12f4be71748b4ff904765",
+    "build/pack-local-278-lens/lens-join-methods.json": "a597ce2564ac7f0b249229ea9266cbadd9b93b43dc498798e873425a4c42df00",
+    "build/pack-local-278-lens/lens-join.cpuprofile": "033486ef0945ea67e75ed112dcb3620b0d5a1c511a469a4c0f0b5e03bdb816a7",
+    "build/pack-local-278-lens/lens-server-methods.json": "dcde7ba57b073bda4769a24ddf1657072e95259850cef6a7e52ca0f395720fff",
+    "build/pack-local-278-lens/lens-server.cpuprofile": "943c178f268ba4c296fc784db261ce4be6e0a356c4f6d3c235fae85644e59e86",
+    "build/pack-local-278-lens/lens-serverPlay-methods.json": "f442976d23726ec4b3a979bac558c0b71d1b77885cdb8eda497428682b9762ab",
+    "build/pack-local-278-lens/lens-serverPlay.cpuprofile": "5fb0096c0967095ce5225ca519c6811523caf746bd18f06a6b8b78a8aac47297",
+    "build/pack-local-278-lens/lens-startup-methods.json": "f6084f46cf4d8cf8fef3cdd142db309ae7765c3b3327a9066b94aad5b42ec0ba",
+    "build/pack-local-278-lens/lens-startup.cpuprofile": "cea257d03f3303715efc7ed003d523b512955439b24b2ffaf25ae63efd1b5dfd",
+    "build/pack-local-278-lens/lens-superflat.jpg": "b90275239ba1dd48083f17fbf811fcc4e2e0e06fde52a4275b52d73a36fc9d2d",
+    "build/pack-local-278-lens/lens-title.jpg": "6214eee7470b0df3017f70974204cbf10a00126cadba8719459e1e7b90c3e244",
+    "build/pack-local-278-lens/lens-world.jpg": "5123e02de0f8902c518e897c854f91c006183f6cb7cbd44bf6b736c7319e355a",
+    "build/pack-local-278-lens/lens.json": "6e025171238a5733258affa5b27c28c6936af9f4f15094227e3dc582f0b87387",
+    "build/pack-local-278-lens/lens.log": "338a1243161858f4f8380899ac4a79fe6b583e87e441a6d78b290d0494e468ee"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8332/?webgl&seed=8675309",
+    "build": "local-278-lens",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "keyTrials": [
+      {
+        "kind": "zoom",
+        "binding": "zoomify.key.zoom",
+        "assign": "J",
+        "toggle": false
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "zoomify": {
+      "evidence": "build/pack-local-278-lens/lens.json",
+      "observation": "Reassigned the shared C binding to J in Controls. Holding J increased the rendered target size and changed FOV from 70 to 17.5. Releasing J returned both the view and measured FOV to baseline. Client initialization, tick and zoom helper calls were sampled.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "startupMethods": [
+        "dev/isxander/zoomify/fabric/ZoomifyBootstrap.onInitializeClient",
+        "dev/isxander/zoomify/config/ZoomifySettings.<clinit>",
+        "dev/isxander/zoomify/Zoomify$onInitializeClient$2.invoke",
+        "dev/isxander/zoomify/config/ZoomifySettings.<init>"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/gui/Hud.wrapMethod$bfk000$zoomify$preventHudRender",
+        "dev/isxander/zoomify/Zoomify$onInitializeClient$2.invoke",
+        "dev/isxander/zoomify/fabric/FabricZoomifyPlatform.onClientTickEnd$invoke",
+        "dev/isxander/zoomify/Zoomify.tick",
+        "dev/isxander/zoomify/Zoomify.access$tick",
+        "dev/isxander/zoomify/zoom/ZoomHelper.tick$default"
+      ]
+    },
+    "fabric-language-kotlin": {
+      "evidence": "build/pack-local-278-lens/lens.json",
+      "observation": "The client invoked the declared Kotlin adapter to initialize Zoomify. Its Kotlin callback, property references and settings reads ran during the measured fourfold zoom and release. Neither side declares a standalone initializer for the language module.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "startupMethods": [
+        "net/fabricmc/language/kotlin/KotlinAdapter.create",
+        "dev/isxander/zoomify/fabric/ZoomifyBootstrap.onInitializeClient"
+      ],
+      "interactionMethods": [
+        "kotlin/jvm/internal/MutablePropertyReference0.invoke",
+        "dev/isxander/zoomify/Zoomify$onInitializeClient$2.invoke",
+        "dev/isxander/yacl3/config/v3/AbstractReadonlyConfigEntry.get",
+        "dev/isxander/yacl3/config/v3/KotlinExtsKt.getValue",
+        "dev/isxander/yacl3/config/v3/KotlinExtsKt.register$lambda$0$0"
+      ],
+      "methods": [
+        "kotlin/jvm/internal/MutablePropertyReference0.invoke",
+        "kotlin/ranges/RangesKt___RangesKt.coerceIn",
+        "kotlin/jvm/internal/Intrinsics.checkNotNullParameter"
+      ]
+    },
+    "yacl": {
+      "evidence": "build/pack-local-278-lens/lens.json",
+      "observation": "The configuration handler and Gson serializer loaded, and Kotlin delegates read configuration during the zoom. The settings screen and saving a changed setting still need a separate interaction.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "startupMethods": [
+        "dev/isxander/yacl3/platform/PlatformEntrypoint.onInitializeClient",
+        "dev/isxander/yacl3/config/v2/impl/ConfigClassHandlerImpl.load",
+        "dev/isxander/yacl3/config/v2/impl/serializer/GsonConfigSerializer.loadSafely"
+      ],
+      "methods": [
+        "dev/isxander/yacl3/config/v3/KotlinExtsKt.getValue",
+        "dev/isxander/yacl3/config/v3/AbstractReadonlyConfigEntry.get",
+        "dev/isxander/yacl3/config/v3/KotlinExtsKt.register$lambda$0$0"
+      ],
+      "interactionMethods": [
+        "dev/isxander/yacl3/config/v3/AbstractReadonlyConfigEntry.get",
+        "dev/isxander/yacl3/config/v3/KotlinExtsKt.getValue",
+        "dev/isxander/yacl3/config/v3/KotlinExtsKt.register$lambda$0$0"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-278-lens/lens.json",
+      "observation": "Sampled HUD and end tick dispatch on the client and tick and chunk generation on the server. The remapped key held and released a working zoom in the integrated world.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-lifecycle-events-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/rendering/hud/HudElementRegistryImpl$RootLayer.extractRenderState",
+        "net/fabricmc/fabric/api/client/event/lifecycle/v1/FabricEvent$Invoker$117.onEndTick",
+        "net/fabricmc/fabric/api/event/EventFactory.create"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$79.onEndTick",
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$63.onChunkGenerate"
+      ]
+    }
+  }
+}

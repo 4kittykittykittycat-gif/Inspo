@@ -1,0 +1,123 @@
+[
+  {
+    "block": "animal_feeding_trough:feeding_trough",
+    "screen": "FeedingTroughScreen",
+    "inputs": [
+      {
+        "index": 0,
+        "item": "minecraft:wheat",
+        "count": 3
+      }
+    ],
+    "activity": {
+      "kind": "breed",
+      "entity": "minecraft:cow"
+    }
+  },
+  {
+    "block": "barteringstation:bartering_station",
+    "screen": "BarteringStationScreen",
+    "inputs": [
+      {
+        "index": 0,
+        "item": "minecraft:gold_ingot"
+      }
+    ],
+    "activity": {
+      "kind": "exchange",
+      "entity": "minecraft:piglin",
+      "rewards": [
+        {
+          "id": "minecraft:enchanted_book",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "minecraft:iron_boots",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "minecraft:potion",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "minecraft:splash_potion",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "minecraft:iron_nugget",
+          "min": 10,
+          "max": 36
+        },
+        {
+          "id": "minecraft:ender_pearl",
+          "min": 2,
+          "max": 4
+        },
+        {
+          "id": "minecraft:dried_ghast",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "minecraft:string",
+          "min": 3,
+          "max": 9
+        },
+        {
+          "id": "minecraft:quartz",
+          "min": 5,
+          "max": 12
+        },
+        {
+          "id": "minecraft:obsidian",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "minecraft:crying_obsidian",
+          "min": 1,
+          "max": 3
+        },
+        {
+          "id": "minecraft:fire_charge",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "minecraft:leather",
+          "min": 2,
+          "max": 4
+        },
+        {
+          "id": "minecraft:soul_sand",
+          "min": 2,
+          "max": 8
+        },
+        {
+          "id": "minecraft:nether_brick",
+          "min": 2,
+          "max": 8
+        },
+        {
+          "id": "minecraft:spectral_arrow",
+          "min": 6,
+          "max": 12
+        },
+        {
+          "id": "minecraft:gravel",
+          "min": 8,
+          "max": 16
+        },
+        {
+          "id": "minecraft:blackstone",
+          "min": 8,
+          "max": 16
+        }
+      ]
+    }
+  }
+]

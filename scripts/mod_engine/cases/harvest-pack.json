@@ -1,0 +1,47 @@
+{
+  "packs": [
+    {
+      "name": "harvest",
+      "slugs": [
+        "tree-harvester",
+        "collective",
+        "rightclickharvest",
+        "jamlib",
+        "fabric-api"
+      ],
+      "options": {
+        "superflat": true,
+        "item": "minecraft:stick",
+        "world-probe": "build/world-probe-1.11.jar",
+        "profile-server": true,
+        "profile-join": true,
+        "profile-interactions": true,
+        "profile-server-play": true,
+        "profile-us": 2000,
+        "wait-ticking": true,
+        "harvest": "scripts/mod_engine/cases/harvest.json"
+      }
+    },
+    {
+      "name": "field",
+      "slugs": [
+        "fallingtree",
+        "rightclickharvest",
+        "jamlib",
+        "fabric-api"
+      ],
+      "options": {
+        "superflat": true,
+        "item": "minecraft:stick",
+        "world-probe": "build/world-probe-1.11.jar",
+        "profile-server": true,
+        "profile-join": true,
+        "profile-interactions": true,
+        "profile-server-play": true,
+        "profile-us": 2000,
+        "wait-ticking": true,
+        "harvest": "scripts/mod_engine/cases/field.json"
+      }
+    }
+  ]
+}

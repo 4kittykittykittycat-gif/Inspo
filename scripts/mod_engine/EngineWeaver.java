@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,6 +36,8 @@ import org.objectweb.asm.tree.InnerClassNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -84,7 +87,7 @@ public final class EngineWeaver {
         String name, desc, args;
         char ret;
         int access, id = -1, size, returns;
-        boolean table, woven, synthetic, calls, js, initializer, opened, above, local, counted, made;
+        boolean table, woven, synthetic, calls, js, initializer, opened, above, local, counted, made, factory;
         Cls forwards;
 
         boolean isStatic() {
@@ -180,6 +183,8 @@ public final class EngineWeaver {
     /** The method each of them calls at its places, by the same key: its name and descriptor. */
     final Map<String, String[]> siteHooks = new HashMap<>();
     final Map<String, List<String>> siteClasses = new HashMap<>();
+    final Map<String, List<Capture>> captures = new LinkedHashMap<>();
+    final Set<String> captureClasses = new HashSet<>();
     final Map<String, Set<String>> only = new HashMap<>();
     final Set<String> readOnly = new HashSet<>();
     final Map<String, Integer> startKinds = new HashMap<>();
@@ -230,15 +235,24 @@ public final class EngineWeaver {
                 case "deny" -> denied.add(part[1] + "." + part[2]);
                 case "only" -> only.computeIfAbsent(part[1], name -> new HashSet<>()).addAll(List.of(part).subList(2, part.length));
                 case "readonly" -> readOnly.add(part[1]);
-                case "local" -> locals.add(part[1] + "." + part[2]);
+                case "local", "local-port" -> locals.add(part[1] + "." + part[2]);
                 case "open" -> opened.add(part[1] + "." + part[2]);
                 case "start" -> {
                     starts.put(part[1], part[2]);
                     startKinds.put(part[1], Integer.valueOf(part[3]));
                 }
-                case "mixin" -> {
+                case "mixin", "init-reader" -> {
                     (part[2].endsWith("*") ? mixinPrefixes : mixinTargets).add(part[1] + "." + part[2]);
                     mixinClasses.add(part[1]);
+                }
+                case "capture" -> {
+                    if (part.length < 5) throw new IllegalArgumentException("Missing capture locals in " + line);
+                    var list = captures.computeIfAbsent(part[1] + "." + part[2], k -> new ArrayList<>());
+                    if (list.stream().anyMatch(c -> c.anchor.equals(part[3]))) {
+                        throw new IllegalArgumentException("Duplicate capture in " + line);
+                    }
+                    list.add(new Capture(part[3], List.of(part).subList(4, part.length)));
+                    captureClasses.add(part[1]);
                 }
                 case "sites" -> {
                     // The method called at each place takes what the method itself took, then the number of the place:
@@ -754,7 +768,7 @@ public final class EngineWeaver {
             || mixinPrefixes.stream().anyMatch(rule -> full.startsWith(rule.substring(0, rule.length() - 1)));
     }
 
-    void number() {
+    void number() throws IOException {
         tableClasses.sort((a, b) -> a.name.compareTo(b.name));
         for (int i = 0; i < tableClasses.size(); i++) {
             tableClasses.get(i).index = i;
@@ -772,11 +786,29 @@ public final class EngineWeaver {
                 begun.synthetic = begun.made = begun.calls = true;
             }
             // Places inside a body that JavaScript cannot run in its place, where what mixins put there runs.
-            if (!frozen && cls.program && !cls.isInterface() && siteClasses.containsKey(cls.name)) {
-                for (String key : siteClasses.get(cls.name)) {
+            if (!frozen && cls.program && !cls.isInterface()
+                    && (siteClasses.containsKey(cls.name) || captureClasses.contains(cls.name))) {
+                ClassNode original = new ClassNode();
+                new ClassReader(cls.source.read(cls.name + ".class")).accept(original, ClassReader.SKIP_FRAMES);
+                int count = 0;
+                for (MethodNode body : original.methods) {
+                    String key = cls.name + "." + body.name + body.desc;
+                    List<Capture> list = captures.get(key);
+                    if (list == null) continue;
+                    if (sites.containsKey(key) || !cls.methods.containsKey(body.name + body.desc)) {
+                        throw new IllegalStateException("Unsupported capture in " + key);
+                    }
+                    for (Capture capture : list) capture.register(cls, body, "web$capture" + count++);
+                }
+                for (String key : siteClasses.getOrDefault(cls.name, List.of())) {
                     String[] hook = siteHooks.get(key);
                     Mth site = method(cls, Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, hook[0], hook[1]);
                     site.synthetic = site.made = site.calls = true;
+                    for (MethodNode body : original.methods) {
+                        if (key.equals(cls.name + "." + body.name + body.desc)) {
+                            registerFactories(cls, body, hook[0]);
+                        }
+                    }
                 }
             }
             boolean hooked = !cls.jdk && !cls.narrow && cls.program && (cls.access & Opcodes.ACC_SYNTHETIC) == 0
@@ -811,6 +843,11 @@ public final class EngineWeaver {
                 }
                 method.id = ids.size();
                 ids.add(method);
+                if (method.factory) {
+                    // Dispatch-only. There is no callable method behind this number.
+                    method.local = method.woven = true;
+                    continue;
+                }
                 method.js = hasJs(Type.getMethodType(method.desc));
                 // The existing local bit tells the translator to run the class
                 // file's body. A woven entry with neither a call nor a local
@@ -819,6 +856,15 @@ public final class EngineWeaver {
                 method.table = !hookOnly && !denied.contains(cls.name + "." + method.name) && !method.local && !method.js
                     && (named == null || cls.narrow ? (method.access & Opcodes.ACC_NATIVE) == 0
                         : named.contains(method.name) || method.initializer);
+                // A native Collector is opaque to translated streams. Keep
+                // all four callbacks in the runtime that consumes them.
+                // Only substitute actual, otherwise callable factory bodies.
+                if (method.table && !cls.jdk && method.isStatic() && !method.synthetic
+                        && (method.access & (Opcodes.ACC_NATIVE | Opcodes.ACC_ABSTRACT)) == 0
+                        && method.desc.endsWith(")Ljava/util/stream/Collector;")) {
+                    method.local = true;
+                    method.table = false;
+                }
                 if ((method.access & (Opcodes.ACC_NATIVE | Opcodes.ACC_BRIDGE)) != 0 || cls.jdk || method.js || method.initializer) {
                     continue;
                 }
@@ -900,6 +946,12 @@ public final class EngineWeaver {
 
     /** Hands a call to JavaScript and returns what it answers: the arguments are in the local slots, the object first. */
     void dispatch(MethodVisitor mv, Mth method) {
+        dispatch(mv, method, Integer.MAX_VALUE, 0);
+        mv.visitInsn(Type.getReturnType(method.desc).getOpcode(Opcodes.IRETURN));
+    }
+
+    /** Site operands follow the enclosing parameters in the hook descriptor, but live in fresh slots in the body. */
+    void dispatch(MethodVisitor mv, Mth method, int firstOperand, int scratch) {
         importShapes.add(method.args + ">" + method.ret);
         constant(mv, method.id);
         int slot = 0;
@@ -911,7 +963,7 @@ public final class EngineWeaver {
             slot = 1;
         }
         for (Type argument : Type.getArgumentTypes(method.desc)) {
-            mv.visitVarInsn(argument.getOpcode(Opcodes.ILOAD), slot);
+            mv.visitVarInsn(argument.getOpcode(Opcodes.ILOAD), slot < firstOperand ? slot : scratch + slot - firstOperand);
             slot += argument.getSize();
             toJs(mv, argument);
         }
@@ -924,7 +976,6 @@ public final class EngineWeaver {
             case Type.CHAR -> mv.visitInsn(Opcodes.I2C);
             default -> { }
         }
-        mv.visitInsn(result.getOpcode(Opcodes.IRETURN));
     }
 
     static void flag(MethodVisitor mv, Cls cls) {
@@ -981,6 +1032,7 @@ public final class EngineWeaver {
 
     static void query(MethodInsnNode call, String owner, String name, String desc) {
         call.setOpcode(Opcodes.INVOKESTATIC);
+        call.itf = false;
         call.owner = owner;
         call.name = name;
         call.desc = desc;
@@ -1023,11 +1075,15 @@ public final class EngineWeaver {
     /** Asks for the class of an object so that mod objects answer with their own. */
     void adapt(Cls cls, MethodNode method) {
         for (AbstractInsnNode insn : method.instructions.toArray()) {
-            if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKEVIRTUAL && !call.owner.startsWith("[")) {
+            if (!(insn instanceof MethodInsnNode call) || call.owner.startsWith("[")) continue;
+            // An interface-typed receiver can use invokeinterface even for Object.getClass().
+            // In particular, SyncedDataHolder must identify the same class as the data key.
+            if ((call.getOpcode() == Opcodes.INVOKEVIRTUAL || call.getOpcode() == Opcodes.INVOKEINTERFACE)
+                    && call.name.equals("getClass") && call.desc.equals("()" + LCLASS)) {
+                query(call, H, "classOf", "(" + LOBJ + ")" + LCLASS);
+            } else if (call.getOpcode() == Opcodes.INVOKEVIRTUAL) {
                 Cls owner = load(call.owner);
-                if (call.name.equals("getClass") && call.desc.equals("()" + LCLASS)) {
-                    query(call, H, "classOf", "(" + LOBJ + ")" + LCLASS);
-                } else if (call.name.equals("getSuperclass") && call.owner.equals(CLASS)) {
+                if (call.name.equals("getSuperclass") && call.owner.equals(CLASS)) {
                     query(call, WEBCLASS, "superclassOf", "(" + LCLASS + ")" + LCLASS);
                 } else if (call.name.equals("isAssignableFrom") && call.owner.equals(CLASS)) {
                     query(call, WEBCLASS, "assignable", "(" + LCLASS + LCLASS + ")Z");
@@ -1201,6 +1257,96 @@ public final class EngineWeaver {
         method.maxStack++;
     }
 
+    /** A read-only view of named locals at one call. Slots belong to the unmodified method. */
+    static final class Capture {
+        final String anchor;
+        final List<String> names;
+        final List<Integer> slots = new ArrayList<>();
+        final List<Type> types = new ArrayList<>();
+        int index = -1;
+        Mth hook;
+        boolean inserted;
+
+        Capture(String anchor, List<String> names) {
+            if (!anchor.startsWith("BM") && !anchor.startsWith("AM") || names.isEmpty()
+                    || new HashSet<>(names).size() != names.size()) {
+                throw new IllegalArgumentException("Invalid capture " + anchor + " " + names);
+            }
+            this.anchor = anchor;
+            this.names = names;
+        }
+
+        private boolean matches(AbstractInsnNode insn) {
+            return insn instanceof MethodInsnNode call && !call.name.startsWith("<")
+                && anchor.substring(1).equals(siteKey(call));
+        }
+
+        // Resolve debug variable scopes on the exact class used to generate the engine.
+        // Named values are required and the hook descriptor carries their actual types.
+        void register(Cls cls, MethodNode body, String hookName) {
+            if (index >= 0 || (body.access & Opcodes.ACC_STATIC) != 0 || body.name.startsWith("<")) {
+                throw new IllegalArgumentException("Unsupported capture method " + body.name);
+            }
+            int offset = 0, at = -1;
+            for (AbstractInsnNode insn : body.instructions) {
+                if (matches(insn)) {
+                    if (index >= 0) throw new IllegalArgumentException("Ambiguous capture " + anchor);
+                    index = offset;
+                    at = body.instructions.indexOf(insn);
+                }
+                if (insn.getOpcode() >= 0) offset++;
+            }
+            if (at < 0) throw new IllegalArgumentException("Missing call for " + anchor);
+            int first = locals(body.access, body.desc);
+            StringBuilder params = new StringBuilder(body.desc.substring(0, body.desc.indexOf(')')));
+            for (String name : names) {
+                int count = 0;
+                for (var local : body.localVariables) {
+                    if (!name.equals(local.name) || local.index < first ||
+                            body.instructions.indexOf(local.start) > at || body.instructions.indexOf(local.end) <= at) continue;
+                    if (slots.contains(local.index)) throw new IllegalArgumentException("Duplicate local " + name);
+                    slots.add(local.index);
+                    types.add(Type.getType(local.desc));
+                    params.append(local.desc);
+                    count++;
+                }
+                if (count != 1) throw new IllegalArgumentException("Expected one live " + name + " at " + anchor);
+            }
+            String desc = params.append(")V").toString();
+            if (cls.methods.containsKey(hookName + desc) || locals(0, desc) > 255)
+                throw new IllegalArgumentException("Invalid capture descriptor " + hookName + desc);
+            hook = method(cls, Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, hookName, desc);
+            hook.synthetic = hook.made = hook.calls = true;
+        }
+
+        // Gather every anchor before inserting calls so offsets remain those of the input.
+        AbstractInsnNode find(MethodNode body) {
+            int at = 0;
+            for (AbstractInsnNode insn : body.instructions) {
+                if (insn.getOpcode() < 0) continue;
+                if (at++ == index && matches(insn)) return insn;
+            }
+            throw new IllegalStateException("Moved capture " + anchor);
+        }
+
+        void insert(MethodNode body, AbstractInsnNode point) {
+            var code = new InsnList();
+            code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            int slot = 1;
+            for (Type arg : Type.getArgumentTypes(body.desc)) {
+                code.add(new VarInsnNode(arg.getOpcode(Opcodes.ILOAD), slot));
+                slot += arg.getSize();
+            }
+            for (int i = 0; i < slots.size(); i++)
+                code.add(new VarInsnNode(types.get(i).getOpcode(Opcodes.ILOAD), slots.get(i)));
+            code.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, hook.owner.name, hook.name, hook.desc, false));
+            if (anchor.charAt(0) == 'B') body.instructions.insertBefore(point, code);
+            else body.instructions.insert(point, code);
+            body.maxStack += locals(0, hook.desc);
+            inserted = true;
+        }
+    }
+
     /** What a mixin can point at: a call, a field or a new object. Null for anything else. */
     static String siteKey(AbstractInsnNode insn) {
         if (insn instanceof MethodInsnNode call) {
@@ -1220,17 +1366,95 @@ public final class EngineWeaver {
         return insn instanceof VarInsnNode store && store.getOpcode() >= Opcodes.ISTORE && store.getOpcode() <= Opcodes.ASTORE;
     }
 
+    /** Pair javac's NEW DUP with its own constructor, including nested argument expressions.
+     *  The ordinal is the position among NEW sites after the super call, as in the site table. */
+    static Map<MethodInsnNode, Integer> constructions(MethodNode body) {
+        record Allocation(String owner, int ordinal) { }
+        Map<MethodInsnNode, Integer> result = new LinkedHashMap<>();
+        ArrayDeque<Allocation> open = new ArrayDeque<>();
+        boolean ready = !body.name.equals("<init>");
+        int ordinal = 0;
+        for (AbstractInsnNode insn : body.instructions) {
+            if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW) {
+                AbstractInsnNode next = insn.getNext();
+                while (next != null && next.getOpcode() < 0) next = next.getNext();
+                boolean dup = next != null && next.getOpcode() == Opcodes.DUP;
+                open.push(new Allocation(type.desc, ready && dup ? ordinal : -1));
+                if (ready) ordinal++;
+            } else if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL
+                    && call.name.equals("<init>")) {
+                if (open.isEmpty()) {
+                    ready = true;
+                } else {
+                    Allocation creation = open.pop();
+                    if (!creation.owner.equals(call.owner)) return Map.of();
+                    if (creation.ordinal >= 0) result.put(call, creation.ordinal);
+                }
+            }
+        }
+        return open.isEmpty() ? result : Map.of();
+    }
+
+    static String factoryDescriptor(MethodNode body, MethodInsnNode call) {
+        return body.desc.substring(0, body.desc.indexOf(')')) + call.desc.substring(1, call.desc.length() - 1)
+            + "L" + call.owner + ";";
+    }
+
+    void registerFactories(Cls cls, MethodNode body, String hook) {
+        for (var entry : constructions(body).entrySet()) {
+            MethodInsnNode call = entry.getKey();
+            Cls target = classes.get(call.owner);
+            Set<String> named = only.get(call.owner);
+            String desc = factoryDescriptor(body, call);
+            if (target == null || !target.table || !target.program || target.narrow
+                    || !target.methods.containsKey("<init>" + call.desc) || named != null && !named.contains("<init>")
+                    || denied.contains(call.owner + ".<init>") || locals.contains(call.owner + ".<init>")
+                    || hasJs(Type.getMethodType(desc)) || locals(0, desc) > 255) continue;
+            String name = hook + "$new" + entry.getValue();
+            if (cls.methods.containsKey(name + desc)) throw new IllegalStateException("Duplicate site " + name);
+            Mth factory = method(cls, Opcodes.ACC_PRIVATE | Opcodes.ACC_SYNTHETIC, name, desc);
+            factory.factory = factory.synthetic = true;
+        }
+    }
+
+    /** A void site hook cannot wrap an allocation. Branch only for a replaced site, while its real operands
+     *  are on the stack. The two uninitialized references never cross into JavaScript. The other path still
+     *  runs the original constructor with the original arguments and does no conversions or boxing. */
+    void wrapConstruction(Cls cls, MethodNode body, MethodInsnNode call, Mth factory, int scratch) {
+        MethodNode code = new MethodNode(Opcodes.ASM9);
+        LabelNode original = new LabelNode(), done = new LabelNode();
+        flag(code, cls);
+        code.instructions.add(new JumpInsnNode(Opcodes.IFEQ, original));
+        constant(code, factory.id);
+        code.visitMethodInsn(Opcodes.INVOKESTATIC, H, "enterM", "(I)Z", false);
+        code.instructions.add(new JumpInsnNode(Opcodes.IFEQ, original));
+        Type[] args = Type.getArgumentTypes(call.desc);
+        int slot = scratch + locals(Opcodes.ACC_STATIC, call.desc);
+        body.maxLocals = Math.max(body.maxLocals, slot);
+        for (int i = args.length - 1; i >= 0; i--) {
+            slot -= args[i].getSize();
+            code.visitVarInsn(args[i].getOpcode(Opcodes.ISTORE), slot);
+        }
+        code.visitInsn(Opcodes.POP2);
+        dispatch(code, factory, locals(body.access, body.desc), scratch);
+        code.instructions.add(new JumpInsnNode(Opcodes.GOTO, done));
+        code.instructions.add(original);
+        body.instructions.insertBefore(call, code.instructions);
+        body.instructions.insert(call, done);
+    }
+
     /**
      * Calls the method for its places with a number before (B) and after (A) each call and field, before each new
      * object, and behind the variable a call's result goes to (S): the places where a mixin puts code that takes
      * nothing from the stack. In a constructor they begin behind the constructor of the class above. The keys tell
      * JavaScript which is which.
      */
-    static void sites(Cls cls, MethodNode method, String[] hook, List<String> keys) {
+    void sites(Cls cls, MethodNode method, String[] hook, List<String> keys) {
         if ((method.access & Opcodes.ACC_STATIC) != 0) {
             throw new IllegalArgumentException("No places in a static method: " + cls.name + "." + method.name);
         }
         Type[] params = Type.getArgumentTypes(method.desc);
+        Map<MethodInsnNode, Integer> creations = constructions(method);
         int width = 2;
         for (Type param : params) {
             width += param.getSize();
@@ -1263,7 +1487,15 @@ public final class EngineWeaver {
             }
             method.instructions.insert(insn, site(cls, params, hook, keys, "A" + key));
         }
-        method.maxStack += width;
+        int scratch = method.maxLocals;
+        for (var entry : creations.entrySet()) {
+            MethodInsnNode call = entry.getKey();
+            Mth factory = cls.methods.get(hook[0] + "$new" + entry.getValue() + factoryDescriptor(method, call));
+            if (factory != null && factory.factory) {
+                wrapConstruction(cls, method, call, factory, scratch);
+            }
+        }
+        method.maxStack += width + 4;
     }
 
     static InsnList site(Cls cls, Type[] params, String[] hook, List<String> keys, String key) {
@@ -1332,6 +1564,14 @@ public final class EngineWeaver {
         boolean game = cls.name.startsWith("net/minecraft/") || cls.name.startsWith("com/mojang/");
         boolean begun = cls.methods.containsKey(BEGUN + "()V");
         for (MethodNode method : List.copyOf(node.methods)) {
+            List<Capture> views = captures.get(cls.name + "." + method.name + method.desc);
+            if (views != null) {
+                if (cls.methods.get(method.name + method.desc).id < 0) {
+                    throw new IllegalStateException("Cannot capture an inaccessible method " + method.name);
+                }
+                var points = views.stream().map(v -> v.find(method)).toList();
+                for (int i = 0; i < views.size(); i++) views.get(i).insert(method, points.get(i));
+            }
             if (game) {
                 start(cls, method);
             }
@@ -1372,7 +1612,7 @@ public final class EngineWeaver {
             }
         }
         for (Mth method : cls.methods.values()) {
-            if (method.initializer) {
+            if (method.initializer || method.factory) {
                 continue;
             }
             if (method.synthetic && method.isAbstract()) {
@@ -1814,6 +2054,24 @@ public final class EngineWeaver {
         }
     }
 
+    // A translated subclass may initialize before any compiled constructor
+    // or field access. Invoke the same one-time initializer used by Wasm.
+    // TeaVM supplies this method on java.lang.Class. Referencing TClass
+    // directly from application code would miss the classlib intrinsics.
+    void classInitializer() throws IOException {
+        String name = PKG + "ClassInitExports";
+        ClassWriter cw = start(name, OBJ);
+        generate(cw, Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "x_initializeClass", "(" + LJSO + ")V", mv -> {
+            mv.visitVarInsn(Opcodes.ALOAD, 0);
+            mv.visitMethodInsn(Opcodes.INVOKESTATIC, REF, "in", "(" + LJSO + ")" + LOBJ, false);
+            mv.visitTypeInsn(Opcodes.CHECKCAST, CLASS);
+            mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, CLASS, "initialize", "()V", false);
+            mv.visitInsn(Opcodes.RETURN);
+        });
+        tableNames.add(name);
+        write(name, cw);
+    }
+
     // Table description for JavaScript.
 
     final Map<String, Integer> strings = new LinkedHashMap<>();
@@ -1918,6 +2176,27 @@ public final class EngineWeaver {
             text.append(']');
             comma = ",";
         }
+        text.append("},\"captures\":{");
+        comma = "";
+        for (var entry : captures.entrySet()) {
+            text.append(comma);
+            quote(text, entry.getKey());
+            text.append(":[");
+            String inner = "";
+            for (Capture capture : entry.getValue()) {
+                if (!capture.inserted || capture.hook.id < 0 || !capture.hook.woven) {
+                    throw new IllegalStateException("Missing capture in " + entry.getKey());
+                }
+                text.append(inner).append('[').append(capture.index).append(',');
+                quote(text, capture.anchor);
+                text.append(',');
+                quote(text, capture.hook.key());
+                text.append(',').append(capture.slots).append(']');
+                inner = ",";
+            }
+            text.append(']');
+            comma = ",";
+        }
         // Classes supplied only by the browser may have no class file in the
         // pack. Their compile-time constants have no callable field getter.
         text.append("},\"constants\":{");
@@ -1978,6 +2257,7 @@ public final class EngineWeaver {
         tables();
         allocations();
         literals();
+        classInitializer();
         fallbacks();
         imports();
         made();

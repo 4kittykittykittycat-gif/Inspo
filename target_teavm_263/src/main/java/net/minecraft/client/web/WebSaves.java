@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.teavm.classlib.java.nio.file.TVfs;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSFunctor;
@@ -29,6 +30,44 @@ public final class WebSaves {
 	static final String PACKS = "/resourcepacks";
 	static final String DOWNLOADS = "/downloads";
 	static final String CONFIG = "/config";
+
+	// An IndexedDB key range only. Keep files beside the game executable
+	// separate from identically named config files, worlds and jar mounts.
+	static final String GAME_DATA = "/_game-data";
+	private static Predicate<String> gameDataPath;
+
+	public static void trackGameData(Predicate<String> filter) {
+		gameDataPath = filter;
+	}
+
+	private static boolean tracksGameData() {
+		if (gameDataPath != null) {
+			for (String root : roots) {
+				if (CONFIG.equals(root)) return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean gameData(String path) {
+		return gameDataPath != null && path.indexOf('/', 1) < 0 && gameDataPath.test(path) && tracksGameData();
+	}
+
+	static String storagePath(String path) {
+		return gameData(path) ? GAME_DATA + path : path;
+	}
+
+	static String logicalPath(String key) {
+		if (key == null || !key.startsWith(GAME_DATA + "/")) return key;
+		String path = key.substring(GAME_DATA.length());
+		return gameData(path) ? path : null;
+	}
+
+	// Unsplit keys are removed on migration and deletion. Piece keys
+	// already include the store namespace and must be passed unchanged.
+	private static void remove(String key) {
+		removeStoredKey(key.startsWith("/") ? storagePath(key) : key);
+	}
 
 	private static final String[] ROOTS = {SAVES, PACKS, DOWNLOADS, CONFIG};
 
@@ -118,6 +157,7 @@ public final class WebSaves {
 			}
 			sb.append(roots[i]);
 		}
+		if (tracksGameData()) sb.append('\n').append(GAME_DATA);
 		return sb.toString();
 	}
 
@@ -228,7 +268,7 @@ public final class WebSaves {
 				return true;
 			}
 		}
-		return false;
+		return gameData(path);
 	}
 
 	public static void tick() {
@@ -470,19 +510,23 @@ public final class WebSaves {
 	}
 
 	static String pieceKey(final String path, final int index) {
-		return new StringBuilder().append('\u0001').append(path).append('\u0001')
+		return new StringBuilder().append('\u0001').append(storagePath(path)).append('\u0001')
 				.append(index).toString();
 	}
 
 	static String piecePath(final String key) {
+		if (key.startsWith(GAME_DATA + "/")) return logicalPath(key);
 		if (key.isEmpty() || key.charAt(0) != '\u0001') {
 			return null;
 		}
 		int split = key.lastIndexOf('\u0001');
-		return split <= 1 ? null : key.substring(1, split);
+		return split <= 1 ? null : logicalPath(key.substring(1, split));
 	}
 
 	static int pieceIndex(final String key) {
+		// Game data is written as pieces. A whole value in this range
+		// is a single first piece and must go through the same filter.
+		if (key.startsWith(GAME_DATA + "/")) return 0;
 		if (key.isEmpty() || key.charAt(0) != '\u0001') {
 			return -1;
 		}
@@ -673,7 +717,7 @@ public final class WebSaves {
 				return true;
 			}
 		}
-		return false;
+		return gameData(path);
 	}
 
 	static String normalizePath(final String path) {
@@ -964,6 +1008,17 @@ public final class WebSaves {
 	}
 
 	static void walk(final String path, final Map<String, long[]> out) {
+		// The page owns this small set of files. Never recurse from the
+		// root or walk the worker's saves to discover them.
+		if (CONFIG.equals(path) && tracksGameData()) {
+			String[] children = fs().getFile("/").listFiles();
+			if (children != null) {
+				for (String child : children) {
+					String key = "/" + child;
+					if (gameData(key) && fs().getFile(key).isFile()) walk(key, out);
+				}
+			}
+		}
 		VirtualFile file = fs().getFile(path);
 		if (file.isFile()) {
 			out.put(path, new long[]{file.length(), file.lastModified()});
@@ -1114,7 +1169,17 @@ public final class WebSaves {
 	@JSBody(params = {"name", "schema", "wipe", "rootsSpec", "onEntry", "onDone"}, script = ""
 		+ "var settled = false;"
 		+ "var timerId = 0;"
+		// Overlap the open with synchronous bootstrap. Rebase the deadline
+		// once, when the event loop can actually deliver the pending open.
+		+ "var firstTurn = setTimeout(function() {"
+		+ "  firstTurn = 0;"
+		+ "  if (settled) { return; }"
+		+ "  startedAt = Date.now();"
+		+ "  clearTimeout(timerId);"
+		+ "  timerId = setTimeout(deadline, openTimeoutMs);"
+		+ "}, 0);"
 		+ "var finish = function(ok) { if (settled) { return; }"
+		+ " if (firstTurn) { clearTimeout(firstTurn); firstTurn = 0; }"
 		+ " settled = true; if (timerId) { clearTimeout(timerId); timerId = 0; }"
 		+ " try { onDone(ok); } catch (e) {} };"
 		+ "var fail = function() { finish(false); };"
@@ -1248,7 +1313,7 @@ public final class WebSaves {
 		+ "  }"
 		+ "  tx.objectStore('files').delete(path);"
 		+ "} catch (e) {}")
-	private static native void remove(String path);
+	private static native void removeStoredKey(String path);
 
 	@JSBody(params = {}, script = "try { var s = globalThis.location && globalThis.location.search;"
 		+ " return !!s && /[?&]wipe=1/.test(s); } catch (e) { return false; }")

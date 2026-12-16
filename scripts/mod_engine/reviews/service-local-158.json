@@ -1,0 +1,280 @@
+{
+  "build": "local-158",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-45/minecraft-web-jvm-translator.js": "2e9ca7fa273c92659591fbf962d10998bb247d823c2b68582c81a0ab621a64a8",
+    "build/site-astra-45/wasm-gc/classes263m.wasm": "0b3367b3a8d8e4cbd07f5f71ddd8913c4e2b9b3de1f9690c2f093ee2bbca8780",
+    "build/pack-local-158/service.json": "5b4c0f534b0b25233b1a2ecf179cd54e7c39112204add8b04877824fed156939",
+    "build/pack-local-158/service.log": "ea97a84bd95f24dbedbea6560bb7145dca6fede046885c0fa7232cd396c4350c",
+    "build/pack-local-158/service-join.cpuprofile": "261157ff4ebd1f0439989406c7ecaf7a2d93d667768580e9591eeff71a440a16",
+    "build/pack-local-158/service-join-methods.json": "ba7345ab8de6912111c66df4d1aaa3e7f9283ea7c48fc833c20225844ff3c848",
+    "build/pack-local-158/service-server.cpuprofile": "1e2a9e242c536355749759e51deb7c4a2e97460d7392a67d8a677ca5a9899c8d",
+    "build/pack-local-158/service-server-methods.json": "0098360b3f855de8ba842763de5e388f4745263843ae8d20c45316ec8a4cf21b",
+    "build/pack-local-158/service-interactions.cpuprofile": "0339d8abaa68ed01e16c6e87881f94e487d9ef1f0992aa7982cbeb0748d3e0f0",
+    "build/pack-local-158/service-interactions-methods.json": "af0acafd0f2e5426f6553a2685ff3fd2eafaedf7e1394a2b2d6a5c1ec5e47308",
+    "build/pack-local-158/service-serverPlay.cpuprofile": "5c317e85f56f240dafab0b91137a3b91e39301b943ce83adb3410a4935b27e59",
+    "build/pack-local-158/service-serverPlay-methods.json": "3090b9731e77d4d2da67a116602499fc988d1797deedf5bfab88893bcb26ceae",
+    "build/pack-local-158/service-world.jpg": "50a74b9219654986ce204b3d468cba98841afd745fce6d4600d99bfea8ef97fc",
+    "build/pack-local-158/service-world-list.jpg": "bec3b95c937c8ce3491929b911519bdba1b48ccfc1483387bf34b20125e6f8eb",
+    "build/pack-local-158/service-reopened.jpg": "3e8fcb5dd94ffb07168dd80777951a46ce6692ef140648f79405b44e351d8365",
+    "build/pack-local-158/service-station-1-repaired.jpg": "27f0801da252cd67b30a4d616b75983b2bec8d501b86173f01a22c7949e9a49a",
+    "build/pack-local-158/service-station-1-filtered.jpg": "e9876f5851ee3b48f624f02e6903e89785f89d3e941fcfbca906b674a8faa6f8",
+    "build/pack-local-158/service-station-1-enchanted.jpg": "0ab23ff4cc57a5257dfac7fe15809de0fd3803ab23059b54457924fa8da81e1e",
+    "build/pack-local-158/service-station-1-loaded.jpg": "fc7a799650782e12bedc8aa7dceabc22327b4f8476b795e63f532ca9c8c88585",
+    "build/pack-local-158/service-station-1-restored.jpg": "fb7e9f95f109d5e3ed03ccec99928c799ee1a67eeb87b122efcfd12dff26c91c",
+    "build/pack-local-158/service-station-1-taken.jpg": "554e605ff21f5c01a12f57d0d06e657708c5e551f51924270d2369f71fba23b0",
+    "build/pack-local-158/service-station-2-loaded.jpg": "c02e915bf3f8add77936f735ea33d7819e6fce7816882111518b6c6459b77370",
+    "build/pack-local-158/service-station-2-restored.jpg": "96c4e4de144bd7a8943018379b6fbe3faa08b0afee1d8f30429d9be624dba966",
+    "build/pack-local-158/service-station-2-taken.jpg": "988ae8c1c02c7a60894c5e17778995983ff28dba0a7b2dca73e10e49e79d3ac8",
+    "build/pack-local-158/service-station-3-loaded.jpg": "f372c6099a97c5e439c05f71c667b303ad7f270acd432948e81a0f862aefa5a0",
+    "build/pack-local-158/service-station-3-restored.jpg": "d94cc73eca468aafb275a75e34010eb7c769caec4f74a7bf31490b8d471e5956",
+    "build/pack-local-158/service-station-3-taken.jpg": "7314ddd6f293bb5aee1afa4bf0f2d85ed07abd947d967ae16c392ce194b4ad19",
+    "build/pack-local-158/service-station-4-loaded.jpg": "050fa4567499660ed719c2eb6c0f51a5fb4646bd020c47ec83b0d538ee976354",
+    "build/pack-local-158/service-station-4-restored.jpg": "7ed0b756bf8d7e414250844bd3cca8b79d11115d4208ef81f41a251cd8675d44",
+    "build/pack-local-158/service-station-4-taken.jpg": "08305069a50316a6d844c6c9b887af71be3bd6b3e2b0870fc10141167d2c715a"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8308/?webgl&seed=8675309",
+    "build": "local-158",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "canvas": true,
+    "stations": [
+      {
+        "block": "enchantinginfuser:advanced_enchanting_infuser",
+        "screen": "InfuserScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:diamond_shovel",
+            "count": 1,
+            "damage": 120
+          }
+        ],
+        "service": {
+          "repair": {
+            "button": "InfuserRepairButton",
+            "levels": 2
+          },
+          "enchant": {
+            "button": "InfuserEnchantButton",
+            "id": "minecraft:efficiency",
+            "search": "Efficiency",
+            "add": "LevelBasedOperationButton$Add"
+          }
+        }
+      },
+      {
+        "block": "visualworkbench:minecraft/crafting_table",
+        "screen": "CraftingScreen",
+        "inputs": [
+          {
+            "index": 1,
+            "item": "minecraft:oak_log",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:crafting_table",
+        "result": {
+          "index": 0,
+          "item": "minecraft:oak_planks",
+          "count": 4,
+          "repair": false
+        }
+      },
+      {
+        "block": "easyanvils:minecraft/anvil",
+        "screen": "ModAnvilScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "damage": 180
+          },
+          {
+            "index": 1,
+            "item": "minecraft:iron_ingot",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:anvil",
+        "result": {
+          "index": 2,
+          "item": "minecraft:iron_pickaxe",
+          "count": 1,
+          "repair": true
+        }
+      },
+      {
+        "block": "netherchested:nether_chest",
+        "screen": "NetherChestScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          },
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          }
+        ]
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "enchanting-infuser": {
+      "evidence": "build/pack-local-158/service.json",
+      "observation": "The player repaired a diamond shovel with 120 damage, filtered the menu to Efficiency, added one level and applied it. XP levels decreased from 30 to 28 and then 26. The server confirmed zero damage and Efficiency I after rejoining and withdrawing the shovel.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/enchantinginfuser/common/client/gui/screens/inventory/InfuserScreen.refreshSearchResults"
+      ],
+      "serverPlayMethods": [
+        "fuzs/enchantinginfuser/common/world/inventory/InfuserMenu.calculateRepairCost"
+      ]
+    },
+    "visual-workbench": {
+      "evidence": "build/pack-local-158/service.json",
+      "observation": "The workbench renderer ran with the log stored. After reopening the world, the table showed the saved log and a result of four planks. The server confirmed the player took all four and cleared the table.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/visualworkbench/common/client/renderer/blockentity/CraftingTableBlockEntityRenderer.submit"
+      ],
+      "serverPlayMethods": [
+        "fuzs/visualworkbench/common/world/level/block/CraftingTableWithInventoryBlock.useWithoutItem"
+      ]
+    },
+    "easy-anvils": {
+      "evidence": "build/pack-local-158/service.json",
+      "observation": "An iron ingot and an iron pickaxe with 180 damage stayed in the placed anvil on reload. Claiming the one-level repair moved a pickaxe with 118 damage to player slot eleven and emptied both inputs.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/easyanvils/common/world/inventory/ModAnvilMenu.createAnvilResult"
+      ]
+    },
+    "nether-chested": {
+      "evidence": "build/pack-local-158/service.json",
+      "observation": "The Nether Chest combined two full stacks into a single slot of 128 quartz. The stored count survived reload. The player retrieved it as two stacks of 64 and the server reported an empty chest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.extractSlot"
+      ],
+      "serverPlayMethods": [
+        "fuzs/netherchested/common/world/level/block/NetherChestBlock.useWithoutItem"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-158/service.json",
+      "observation": "The server invoked the library's block entity creation and ticker callbacks in play. All four placed stations had working inventories and their contents were restored on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/block/v1/entity/TickingEntityBlock.newBlockEntity",
+        "fuzs/puzzleslib/common/api/block/v1/entity/TickingEntityBlock.lambda$getBlockEntityTicker$0"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-158/service.json",
+      "observation": "The server synchronized pending configuration on reopening and the client received and processed the settings packet during station use. The repaired and enchanted shovel kept its exact components on withdrawal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.lambda$receiveSyncedConfig$0"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-158/service.json",
+      "observation": "The client received configuration data and applied registry synchronization during rejoin. Registry hashes matched before and after station use for all 35,747 block states.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.receive"
+      ]
+    }
+  },
+  "site": {
+    "root": "build/site-astra-45",
+    "files": 5146,
+    "sha256": "dd838118d3fda877641ad427cdaabd85473f048840ecf38f66bf4072f29c206b"
+  }
+}

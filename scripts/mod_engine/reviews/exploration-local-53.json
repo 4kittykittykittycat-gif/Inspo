@@ -1,0 +1,134 @@
+{
+  "build": "local-53",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "files": {
+    "build/site-astra-23/minecraft-web-jvm-translator.js": "d9a761df5426316c1d307a1f238671383628282be6944291522b9a00ba520830",
+    "build/site-astra-23/wasm-gc/classes263m.wasm": "610d57022ccf3cc40483fe7a4b2ec231b9fdfa19eba0e832265cb22e2a798f12",
+    "build/pack-local-53/exploration.json": "826f568a005d9cde2e498e52acac46b6611399089a5575dac833b75edb92b489",
+    "build/pack-local-53/exploration.log": "939caf6a6b11e45252da6b1e28c176a3d2d1d615c5888f1bcf3e95fb17b28aa5",
+    "build/pack-local-53/exploration-menu-1-result.jpg": "8e90006c97ef18b248703557757a254da3f139112026e6c30139024a72de1fe5",
+    "build/pack-local-53/exploration-menu-2-result.jpg": "00047cc8b2546af86b5e3933e9221c90e0268b3013929993b8b4241481a147e3",
+    "build/pack-local-53/exploration-menu-3-hover.jpg": "64bf1449439e55311c951ece7699e7d4bdd5539eff5e76f27144c241a894360f",
+    "build/pack-local-53/exploration-menu-3-open.jpg": "0d62271a7569794a977c9b099fd7104028a06f3a0589b327a918be8c993a4d38",
+    "build/pack-local-53/exploration-menu-4-deposited.jpg": "aa11d21fa3baca9ea36b14e38fd7b4ff77eae49132fb9e54b37d95860178c282",
+    "build/pack-local-53/exploration-menu-4-reopened.jpg": "d82a5566cb4482b2d8b8954822149b7da3ac336c1fa9511ab309de5a81059639",
+    "build/pack-local-53/exploration-menu-4-withdrawn.jpg": "174a26ea29546d3810facf005194148f795f3c952a5cb053be32a070f370d2bf",
+    "build/pack-local-53/exploration-wrong-item-alder.jpg": "a427da171f683c026bc772b46da0f3eeed59fea29568a72378c221afa5243d41"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8286/?webgl&seed=8675309",
+    "build": "local-53",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.5.jar",
+      "sha256": "d52c5f3802981bdbb3a9fded255e8b97d6b7ac39738a7321432b4945a1705f03"
+    },
+    "visits": [
+      {
+        "kind": "biome",
+        "query": "biomesoplenty:orchard"
+      },
+      {
+        "kind": "structure",
+        "query": "minecraft:village_plains"
+      }
+    ],
+    "recipes": [],
+    "menus": "41cbc7081ebf2fafca858c91a48feaad550e2d3e7182378863076a73b59c70ee",
+    "registryCheck": true,
+    "frames": true,
+    "route": {
+      "item": "waystones:andesite_waystone",
+      "edit": "WaystoneEditScreen",
+      "select": "WaystoneSelectionScreen",
+      "save": "Save",
+      "names": [
+        "alder",
+        "birch"
+      ]
+    }
+  },
+  "targets": {
+    "natures-compass": {
+      "evidence": "build/pack-local-53/exploration.json",
+      "observation": "Filtered the menu to Orchard and searched. Server components changed to state 2 with biomesoplenty:orchard at 14,88 and the HUD showed Orchard at 14,88. The run stopped before visiting the result.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "explorers-compass": {
+      "evidence": "build/pack-local-53/exploration.json",
+      "observation": "Searching for Village Plains changed the stack to state 2 with minecraft:village_plains at 16,400. The HUD displayed Village Plains, 16,400 and distance 312. The route check stopped this run before the structure visit.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "jei": {
+      "evidence": "build/pack-local-53/exploration.json",
+      "observation": "R over bread opened RecipesGui. The Crafting page showed three wheat in one row and one bread output. The later route assertion stopped the pack before final loader and hook checks.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "travelersbackpack": {
+      "evidence": "build/pack-local-53/exploration.json",
+      "observation": "Moved three lapis into slot zero in BackpackScreen. After Save and Quit and reopening, withdrawing the stack restored the server count from zero to three with one control shard intact. The subsequent route check did not finish.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "waystones": {
+      "evidence": "build/pack-local-53/exploration.json",
+      "observation": "The worker confirmed an andesite waystone in the main hand. The test read the old amethyst shard before the replacement packet arrived. The screenshot already shows the waystone in slot seven. No route was attempted.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "biomes-o-plenty": {
+      "evidence": "build/pack-local-53/exploration.json",
+      "observation": "A server compass search found the orchard. The stop during route setup prevented a separate visit to the terrain. This archive declares no direct Fabric entrypoints on either side.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  },
+  "site": {
+    "root": "build/site-astra-23",
+    "files": 5146,
+    "sha256": "b69ed9c6656aaa44f920e1ef77632f7dce0e85e66e90dfc88c39be59299dd300"
+  }
+}

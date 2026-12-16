@@ -7,12 +7,18 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
+import java.util.Spliterators;
+import java.util.function.BiPredicate;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.teavm.classlib.java.nio.file.attribute.TBasicFileAttributes;
 import org.teavm.classlib.java.nio.file.attribute.TFileAttribute;
 import org.teavm.classlib.java.nio.file.attribute.TFileAttributeView;
@@ -264,8 +270,9 @@ public final class TFiles {
 	}
 
 	public static Stream<TPath> find(TPath start, int maxDepth,
-			java.util.function.BiPredicate<TPath, ?> matcher, TFileVisitOption... options) throws IOException {
-		return Stream.empty();
+			BiPredicate<TPath, TBasicFileAttributes> matcher, TFileVisitOption... options) throws IOException {
+		Objects.requireNonNull(matcher);
+		return walk(start, maxDepth, options).filter(path -> matcher.test(path, TVfs.attributes(TVfs.at(path))));
 	}
 
 	public static byte[] readAllBytes(TPath path) throws IOException {
@@ -380,21 +387,54 @@ public final class TFiles {
 	}
 
 	public static Stream<TPath> walk(TPath start, TFileVisitOption... options) throws IOException {
-		List<TPath> out = new ArrayList<>();
-		collect(start, out);
-		return out.stream();
+		return walk(start, Integer.MAX_VALUE, options);
 	}
 
-	private static void collect(TPath path, List<TPath> out) {
-		VirtualFile file = TVfs.at(path);
-		if (!TVfs.exists(file)) {
-			return;
-		}
-		out.add(path);
-		if (file.isDirectory()) {
-			for (String name : TVfs.children(file)) {
-				collect(path.resolve(name), out);
+	public static Stream<TPath> walk(TPath start, int maxDepth, TFileVisitOption... options) throws IOException {
+		if (maxDepth < 0) throw new IllegalArgumentException("Negative depth");
+		// The VFS has no symbolic links. FOLLOW_LINKS visits the same paths.
+		for (TFileVisitOption option : options) Objects.requireNonNull(option);
+		TVfs.requireExisting(start);
+		Iterator<TPath> paths = new Iterator<>() {
+			final ArrayDeque<Directory> parents = new ArrayDeque<>();
+			TPath next = start;
+
+			@Override
+			public boolean hasNext() {
+				while (next == null && !parents.isEmpty()) {
+					Directory dir = parents.peek();
+					if (dir.index == dir.names.length) {
+						parents.pop();
+					} else {
+						next = dir.path.resolve(dir.names[dir.index++]);
+					}
+				}
+				return next != null;
 			}
+
+			@Override
+			public TPath next() {
+				if (!hasNext()) throw new NoSuchElementException();
+				TPath path = next;
+				next = null;
+				if (parents.size() < maxDepth) {
+					VirtualFile file = TVfs.at(path);
+					if (file.isDirectory()) parents.push(new Directory(path, TVfs.children(file)));
+				}
+				return path;
+			}
+		};
+		return StreamSupport.stream(Spliterators.spliteratorUnknownSize(paths, 0), false);
+	}
+
+	private static final class Directory {
+		final TPath path;
+		final String[] names;
+		int index;
+
+		Directory(TPath path, String[] names) {
+			this.path = path;
+			this.names = names;
 		}
 	}
 

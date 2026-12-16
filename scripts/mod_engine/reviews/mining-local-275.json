@@ -1,0 +1,230 @@
+{
+  "build": "local-275-mining",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-69",
+    "files": 5146,
+    "sha256": "8aa26187855d6428341cbd6db60a8782750347297b067ddc1b9f3b215e36c879"
+  },
+  "files": {
+    "build/site-astra-69/minecraft-web-jvm-translator.js": "97960e190ab42003bc631dc049dd7475a5436621a03964ff0efff81a48cb2427",
+    "build/site-astra-69/wasm-gc/classes263m.wasm": "0830d339f5e181555cacf4f6468b2a3a4125aae0652152f0b8b6f5e35c4fdcf6",
+    "build/pack-local-275-mining/mining-create.jpg": "624e52f98ea10a464c480aac4ffc6e7932e7a1164873b30cc0e2f5fa15cd885e",
+    "build/pack-local-275-mining/mining-experimental.jpg": "29574e4a0e4dbd5de404b95c6678993250891e2e27d2ac5f522ba4271fa40c80",
+    "build/pack-local-275-mining/mining-interactions-methods.json": "bac1228fe7edb5318525a261208ae40f744e99eda0162db4495fc9c3efad78ec",
+    "build/pack-local-275-mining/mining-interactions.cpuprofile": "dc074737dad835680dcc0d1f82281cb987c45949febd15cf7b8ac44890bc5f66",
+    "build/pack-local-275-mining/mining-inventory.jpg": "72a427c59a02b30a808f50cdaade200ec7d558768d195d6a75178065cd28f1c0",
+    "build/pack-local-275-mining/mining-join-methods.json": "2d9b4de22d4c51b43aef9821540822cdd8a1a9e154473aaf0c9255857e0b25fd",
+    "build/pack-local-275-mining/mining-join.cpuprofile": "901189cb576ccee1ad3b6de1319b15ff34382b2cde195b868a6dc5f14a0696c9",
+    "build/pack-local-275-mining/mining-orbs-collected.jpg": "273f39f033861e6d30e80b329f60754f1cf5ad7837b7c428a8b931a62be113e4",
+    "build/pack-local-275-mining/mining-orbs-empty.jpg": "8603ef473caaeee65fb7b357573f474ab07d27870b29423b194b2150deb970b1",
+    "build/pack-local-275-mining/mining-orbs-merged.jpg": "27b2028f886aaeb8499688203d7879ffaff6851340ea7ce5f137143c887b06f1",
+    "build/pack-local-275-mining/mining-orbs-pause.jpg": "92c56d973f7409136e295ddceb1ba29afbc04cacd3eaa63ac00591e53d93fa2a",
+    "build/pack-local-275-mining/mining-orbs-reopened.jpg": "57362fe8c80d85a394fbf877aaea2575f2d2b73084a9b31ede337a1c5c36f2b6",
+    "build/pack-local-275-mining/mining-orbs-restored.jpg": "637b13230ef23614d704cc371039827370aa1ba4dadfec7cc0264a0def97a55f",
+    "build/pack-local-275-mining/mining-orbs-saved.jpg": "34fb90c714eeb15810600d72c273cf3e0de23418d5ae015ecbab369f2999fb0b",
+    "build/pack-local-275-mining/mining-orbs-single.jpg": "1b540314e5d773fab7648d2d4aababc8105e8eb3b36b4c964d39fc892d962a3f",
+    "build/pack-local-275-mining/mining-orbs-world-list.jpg": "4d85520996a84305461cf8bebf9dccdaa1fd5a5db25da35c47ceab08436f0388",
+    "build/pack-local-275-mining/mining-server-methods.json": "89f1f009704d6b996409d9c6d173e95e6b3f8c8fe76c8ef03c3b34221327a537",
+    "build/pack-local-275-mining/mining-server.cpuprofile": "f9f504ff24b6772ead8f3b34402a5d402dda639d2f73ce123af9f33c303a4e28",
+    "build/pack-local-275-mining/mining-serverPlay-methods.json": "2412d018dc4b5eb5f612ac868bec170ee8e586ec34baedd44874b2c483edfd68",
+    "build/pack-local-275-mining/mining-serverPlay.cpuprofile": "3c6f1b618d3d8f21d76ee976dabb0df7c44d3a90db221260c24d275dfc181136",
+    "build/pack-local-275-mining/mining-superflat.jpg": "f165a959ebfa5d57cc287750f0ba08fdc6af5a2095786c291c3606101acda187",
+    "build/pack-local-275-mining/mining-title.jpg": "7e03cd761bff26faba1b4caf01f80f5938b45412d8cbd1c210b646c890ec0042",
+    "build/pack-local-275-mining/mining-vein-1-after.jpg": "c6a91f5353b94829c6a20e5659ac0d7fdd4aafdc5dfe3df44aeed6ce127e8f71",
+    "build/pack-local-275-mining/mining-vein-1-before.jpg": "1019b7170960bd5d23e2f769ded50c5000557cd99a8076417560b0573a41bb62",
+    "build/pack-local-275-mining/mining-vein-2-after.jpg": "5de1c8b6df0840714563503ca17dc7971c13de1cd6a30819367c61b2277cd9f9",
+    "build/pack-local-275-mining/mining-vein-2-before.jpg": "f838d6d058033c6d6a878715ff167b8089c4e747bf8102c4d2b1b8b28f73187e",
+    "build/pack-local-275-mining/mining-vein-3-after.jpg": "71e160541192f767150173cb0d125ff94da1b4fe527d37d85d928b823bda45f5",
+    "build/pack-local-275-mining/mining-vein-3-before.jpg": "ebd926f19aec80de796e04094df61122b35d0ab8f15d9da933036e3e2a963b74",
+    "build/pack-local-275-mining/mining-vein-4-after.jpg": "cf13dba7968745a9d32b1ace72ced296c62520f0192ab45f2ea44a6b086a9a29",
+    "build/pack-local-275-mining/mining-vein-4-before.jpg": "dc60fcad4f1421696e9cfbddea2fd2d63cd8b7c286efaeb0329509b455631757",
+    "build/pack-local-275-mining/mining-world.jpg": "3bbbccc5648dbb34dfebcca1e7c0812f01991090e63f3e6da48a22164a10c2ae",
+    "build/pack-local-275-mining/mining.json": "3f910572db42f970a821290e6c83c661841b14966916eccd15edeafab3c8f3d0",
+    "build/pack-local-275-mining/mining.log": "9e607c20afc207b6b32e8f7d3504660c8fa740690a8287240939fd4d9ab7d5d7"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8332/?webgl&seed=8675309",
+    "build": "local-275-mining",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "vein": {
+      "binding": "key.veinminer_client.hold",
+      "enchantment": "veinminer_enchantment:veinminer"
+    },
+    "xpOrbs": true,
+    "superflat": true
+  },
+  "targets": {
+    "clumps": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "Survival started empty at zero XP. The first orb held two. Adding a separate three-point orb left exactly one five-point orb in the isolated cell. The saved five-point orb kept its UUID on rejoin. Collecting it removed the entity and raised XP from zero to five with progress 5/7. Server and client agreed throughout.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$readAdditionalSaveData",
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$addAdditionalSaveData",
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$merge",
+        "net/minecraft/world/entity/ExperienceOrb.handler$zza000$clumps$playerTouch"
+      ]
+    },
+    "pick-up-notifier": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "The bottom right showed a green orb icon and the yellow text 5x Experience Orb after collection. The notice was absent from the empty, single, merged and restored frames. A single restored orb gave the five points, confirmed separately on the server. The pickup handler and display entry renderer ran during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/pickupnotifier/common/client/handler/DrawEntriesHandler.onClientTick",
+        "fuzs/pickupnotifier/common/client/handler/DrawEntriesHandler.renderPickUpEntries",
+        "net/minecraft/client/multiplayer/ClientPacketListener.handler$bfd000$pickupnotifier$handleTakeItemEntity",
+        "fuzs/pickupnotifier/common/client/gui/entry/DisplayEntry.render"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "Client configuration lookups and event dispatch supported the live pickup HUD. The server also dispatched the sound event while the restored five-point orb was collected. The notice matched both the XP change and the orb value.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/common/api/config/v3/ConfigHolder.get",
+        "fuzs/puzzleslib/common/impl/config/ConfigHolderImpl.getHolder",
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$1.handleInvocation"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/fabric/api/event/v1/core/FabricEventFactory$2.handleInvocation",
+        "fuzs/puzzleslib/fabric/impl/event/FabricEventImplHelper.onPlaySound"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "Play networking delivered the physical hold and release changes during four survival block breaks. The before-block-break callbacks ran on the server, with the exact five-cell change only for the enabled enchanted trial.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-networking-api-v1",
+        "fabric-events-interaction-v0"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking.send"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/player/FabricEvent$Invoker$55.beforeBlockBreak",
+        "net/fabricmc/fabric/api/event/player/FabricEvent$Loop$56.beforeBlockBreak",
+        "net/fabricmc/fabric/impl/networking/AbstractChanneledNetworkAddon.handle"
+      ]
+    },
+    "veinminer": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "One survival hit with Y held and the enchanted pick removed exactly the five connected diamond ores. Both sides agreed on all nine cells, the detached ore remained, and the pick gained five damage. Walking the floor collected all five diamonds, increasing the total from two to seven with no loose diamonds. Each of the three controls broke one ore.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "de/miraculixx/veinminer/event/VeinMinerEvent.onBlockBreakBefore",
+        "de/miraculixx/veinminer/Veinminer.onInitialize$lambda$2",
+        "de/miraculixx/veinminer/event/VeinMinerEvent.veinmine",
+        "de/miraculixx/veinminer/pattern/Veinmining.veinmine"
+      ]
+    },
+    "veinminer-client": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "The physical Y hold binding sent a key change. Four one-hit trials with the same target gave one, one, five and one diamonds. Releasing Y after the successful vein stopped area mining even with the enchantment. Both the client key path and renderer ran during the trials.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/miraculixx/veinminerClient/KeyBindManager.tick",
+        "de/miraculixx/veinminerClient/KeyBindManager.checkBlockTarget",
+        "de/miraculixx/veinminerClient/network/NetworkManager.sendKeyPress",
+        "de/miraculixx/veinminerClient/KeyBindManager.setPressed",
+        "de/miraculixx/veinminerClient/render/BlockHighlightingRenderer.render"
+      ]
+    },
+    "veinminer-enchantment": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "The generated enchantment pack loaded and the server and held-item data both showed level one. Holding Y with an ordinary pick broke one diamond ore and used one durability, then the same key with the enchanted pick broke five and used five durability. Two released-key trials on enchanted picks broke one each.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverMethods": [
+        "de/miraculixx/veinminer/config/EnchantmentPackSource.loadPacks",
+        "de/miraculixx/veinminer/Veinminer.onInitialize$lambda$4",
+        "de/miraculixx/veinminer/EnchantmentPack.generate",
+        "de/miraculixx/veinminer/EnchantmentPack.write"
+      ]
+    },
+    "fabric-language-kotlin": {
+      "evidence": "build/pack-local-275-mining/mining.json",
+      "observation": "The outer module defined a class on each side and its standard library defined 209 client and 227 server classes. Kotlin sequences and continuations ran during mining. The three mining entrypoints use default Java declarations, so this run does not exercise an explicit Kotlin adapter call.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "serverPlayMethods": [
+        "kotlin/sequences/SequenceBuilderIterator.hasNext",
+        "kotlin/coroutines/jvm/internal/BaseContinuationImpl.resumeWith"
+      ]
+    }
+  }
+}

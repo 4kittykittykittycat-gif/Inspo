@@ -6,10 +6,13 @@
 // minecraft-web-jvm-translator.js + minecraft-web-jvm-bridge.js in a Node sandbox and diffs the
 // two outputs line by line. Any difference is a translator parity bug.
 //
-//   node scripts/jdk_parity_selfcheck.mjs [--jdk /path/to/jdk-25] [--release 21] [--only NumberSuite,TimeSuite] [--keep]
+//   node scripts/jdk_parity_selfcheck.mjs [--jdk /path/to/jdk-25] [--release 21] [--only NumberSuite,TimeSuite] [--keep] [--fiber | --both]
+// --both builds the test classes and runs the JVM once. The two mod executions
+// have separate runtimes, class packs, entry points, storage and timers.
 //
-// The sandbox gets the class pack (build/mc-classes.zip, or --mc-pack <zip>; --no-mc-pack for none),
+// The sandbox gets the class pack (build/mc-classes.zip, or --mc-pack <zip or wcp.gz>; --no-mc-pack for none),
 // as the page does, so library classes the pack carries (Gson) run from their real bytecode.
+// Use --strict with a current engine pack to fail on documented legacy deviations too.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -17,6 +20,7 @@ import vm from "node:vm";
 import zlib from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { indexResults } from "./jdk_parity/results.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..");
@@ -175,11 +179,14 @@ function writeZip(files) {
 
 function mcPackBytes() {
 	if (process.argv.includes("--no-mc-pack")) return null;
-	const p = path.resolve(arg("--mc-pack", process.env.JDK_PARITY_MC_PACK || path.join(REPO, "build", "mc-classes.zip")));
-	return fs.existsSync(p) ? new Uint8Array(fs.readFileSync(p)) : null;
+	const explicit = arg("--mc-pack", process.env.JDK_PARITY_MC_PACK);
+	if (process.argv.includes("--mc-pack") && (!explicit || explicit.startsWith("--"))) throw Error("Expected a class pack path");
+	const p = path.resolve(explicit || path.join(REPO, "build", "mc-classes.zip"));
+	if (!explicit && !fs.existsSync(p)) return null;
+	return new Uint8Array(fs.readFileSync(p));
 }
 
-function sandbox(lines) {
+function sandbox(lines, pack) {
 	const push = (...a) => lines.push(a.map(String).join(" "));
 	const timers = [];
 	const g = {
@@ -196,7 +203,7 @@ function sandbox(lines) {
 		setTimeout: (fn) => { timers.push(fn); return timers.length; },
 		setInterval: () => 0, clearTimeout() {}, clearInterval() {},
 		requestAnimationFrame: () => 0, cancelAnimationFrame() {},
-		__minecraftMcClassPack: mcPackBytes() || undefined,
+		__minecraftMcClassPack: pack?.slice(),
 	};
 	const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), clear: () => m.clear(), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }; };
 	g.localStorage = store();
@@ -212,15 +219,26 @@ function sandbox(lines) {
 }
 
 function main() {
+	const both = process.argv.includes("--both"), fiber = process.argv.includes("--fiber");
+	if (both && fiber) throw Error("Select --both or --fiber");
 	const work = fs.mkdtempSync(path.join(os.tmpdir(), "jdkparity-"));
+	try {
+		return prepare(work, both, fiber);
+	} finally {
+		if (!process.argv.includes("--keep")) fs.rmSync(work, { recursive: true, force: true });
+	}
+}
+
+function prepare(work, both, fiber) {
 	const stubCls = path.join(work, "stub");
 	const cls = path.join(work, "classes");
 	fs.mkdirSync(stubCls); fs.mkdirSync(cls);
-	const stubSrc = walk(path.join(HERE, "jdk_parity", "stub"), ".java");
+	const stubDir = path.join(HERE, "jdk_parity", "stub");
+	const stubSrc = walk(stubDir, ".java");
 	const guava = findGuava();
 	const failureAccess = guava ? findFailureAccess() : null;
 	const guavaCp = guava ? [guava, ...(failureAccess ? [failureAccess] : [])] : [];
-	const src = walk(path.join(HERE, "jdk_parity", "src"), ".java");
+	let src = walk(path.join(HERE, "jdk_parity", "src"), ".java");
 	if (guava) src.push(...walk(path.join(HERE, "jdk_parity", "src_guava"), ".java"));
 	else console.log("guava 33.6.0-jre jar not found: Guava checks skipped (pass --guava <jar>)");
 	const log4j = findLog4jApi();
@@ -242,13 +260,21 @@ function main() {
 	const libCp = [...guavaCp, ...(log4j ? [log4j] : []), ...(loader ? [loader] : []), ...(gson ? [gson] : []), ...(fastutil ? [fastutil] : []), ...(mcJar ? [mcJar, lang3] : [])];
 	const onlyAt = process.argv.indexOf("--only");
 	const only = onlyAt >= 0 ? process.argv[onlyAt + 1].split(",") : null;
-	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
+	const mains = ["parity.Suite", "parity.TimeSuite", "parity.NumberSuite", "parity.BigDecimalSuite", "parity.LangSuite", "parity.IoSuite", "parity.ImageSuite", "parity.UriSuite", "parity.CharsetSuite", "parity.BufferSuite", "parity.FutureSuite", "parity.HandleSuite", "parity.ConditionSuite", "parity.UpdaterSuite", "parity.DispatchSuite", ...(guava ? ["parity.GuavaSuite"] : []), ...(log4j ? ["parity.Log4jSuite"] : []), ...(loader ? ["parity.FabricSuite"] : []), ...(gson ? ["parity.GsonSuite"] : []), ...(fastutil ? ["parity.FastutilSuite"] : []), ...(mcJar ? ["parity.VanillaJsonSuite"] : [])]
 		.filter((m) => !only || only.includes(m.slice("parity.".length)));
+	if (!mains.length || (only && only.some(m => !mains.includes("parity." + m))))
+		throw Error("No tests or unavailable --only suite");
 	const entries = mains.map((m) => m.replace(/Suite$/, "Entry"));
+	// A focused run only needs its entrypoints and suites. Keep all shared
+	// fixture sources and leave the full run unchanged.
+	if (only) {
+		const selected = new Set([...mains, ...entries]);
+		src = src.filter(file => !/(?:Suite|Entry)\.java$/.test(file) ||
+			selected.has("parity." + path.basename(file, ".java")));
+	}
 	// --fiber: every suite runs inside one java.lang.Thread, so the translator executes it with its
 	// background-thread interpreter instead of the compiled main-thread path; the JVM output is the same.
-	const fiber = process.argv.includes("--fiber");
-	if (fiber) {
+	if (both || fiber) {
 		const genDir = path.join(work, "gen", "parity");
 		fs.mkdirSync(genDir, { recursive: true });
 		const calls = entries.map((e) => `\t\t\ttry { new ${e}().onInitialize(); } catch (Throwable ex) { System.out.println("PARITY|fiber.crash.${e}!" + ex); }`).join("\n");
@@ -257,33 +283,64 @@ function main() {
 		fs.writeFileSync(genFile, javaSrc);
 		src.push(genFile);
 	}
-	execFileSync(javac, ["--release", RELEASE, "-d", stubCls, ...stubSrc], { stdio: "inherit" });
-	execFileSync(javac, ["--release", RELEASE, "-encoding", "UTF-8", "-cp", [stubCls, ...libCp].join(path.delimiter), "-d", cls, ...src], { stdio: "inherit" });
+	// Compile the fixture and its compile-only API in one invocation. Only
+	// javac gets the cheaper HotSpot compilation tier. Every JVM serving as
+	// a reference below still runs separately with its normal compiler.
+	const releaseInfo = path.join(JDK, "release");
+	const fast = fs.existsSync(releaseInfo) && /^JVM_VARIANT="hotspot"$/im.test(fs.readFileSync(releaseInfo, "utf8"));
+	execFileSync(javac, [...(fast ? ["-J-XX:TieredStopAtLevel=1"] : []), "--release", RELEASE, "-encoding", "UTF-8",
+		"-cp", [stubCls, ...libCp].join(path.delimiter), "-d", cls, ...stubSrc, ...src], { stdio: "inherit" });
+	// Neither the reference class path nor the translated JAR may use stubs.
+	for (const file of stubSrc) {
+		const rel = path.relative(stubDir, file);
+		const from = path.join(cls, path.dirname(rel)), to = path.join(stubCls, path.dirname(rel));
+		const name = path.basename(rel, ".java");
+		fs.mkdirSync(to, { recursive: true });
+		fs.renameSync(path.join(from, name + ".class"), path.join(to, name + ".class"));
+		for (const inner of fs.readdirSync(from)) {
+			if (inner.startsWith(name + "$") && inner.endsWith(".class")) fs.renameSync(path.join(from, inner), path.join(to, inner));
+		}
+	}
 
 	const runCp = [cls, ...libCp].join(path.delimiter);
 	const expected = [];
 	for (const main of mains) {
+		const before = expected.length;
 		expected.push(...execFileSync(java, ["-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-cp", runCp, main], { encoding: "utf8", cwd: work })
 			.replace(/\r\n/g, "\n").split("\n").filter((l) => l.length));
+		if (expected.length === before) throw Error("No JVM output from " + main);
 	}
 
 	const files = walk(cls, ".class").map((p) => [path.relative(cls, p).split(path.sep).join("/"), fs.readFileSync(p)]);
+	const scripts = ["minecraft-web-jvm-translator.js", "minecraft-web-jvm-bridge.js"].map(f =>
+		new vm.Script(fs.readFileSync(path.join(WASM_GC, f), "utf8"), { filename: f }));
+	const pack = mcPackBytes();
+	let ok = true;
+	for (const mode of both ? [false, true] : [fiber]) {
+		if (both) console.log("Running " + (mode ? "fiber" : "direct") + " parity");
+		if (!compare(files, entries, scripts, pack, expected, mode)) ok = false;
+	}
+	return ok;
+}
+
+function compare(classes, entries, scripts, pack, expected, fiber) {
+	const files = classes.filter(([name]) => fiber || !/^parity\/FiberEntry(?:\$.*)?\.class$/.test(name));
 	files.push(["fabric.mod.json", Buffer.from(JSON.stringify({ schemaVersion: 1, id: "jdkparity", version: "1.0.0", name: "jdkparity", environment: "*", entrypoints: { main: fiber ? ["parity.FiberEntry"] : entries } }))]);
 	const jar = writeZip(files);
 
 	const lines = [];
-	const ctx = sandbox(lines);
-	for (const f of ["minecraft-web-jvm-translator.js", "minecraft-web-jvm-bridge.js"]) {
-		new vm.Script(fs.readFileSync(path.join(WASM_GC, f), "utf8"), { filename: f }).runInContext(ctx);
-	}
+	const ctx = sandbox(lines, pack);
+	for (const script of scripts) script.runInContext(ctx);
 	const T = ctx.EaglerJvmTranslator;
 	if (!T) throw new Error("translator did not install EaglerJvmTranslator");
 	ctx.__jar = new Uint8Array(jar);
 	const t0 = performance.now();
+	let complete = true;
 	try {
 		vm.runInContext(`EaglerJvmTranslator.loadJarBatch([{filename:"jdkparity.jar",bytes:__jar,opts:{id:"jdkparity",name:"jdkparity",version:"1.0.0",filename:"jdkparity.jar"}}],{side:"client"})`, ctx, { timeout: 120000 });
 	} catch (e) {
 		if (!e || e.code !== "ERR_SCRIPT_EXECUTION_TIMEOUT") throw e;
+		complete = false;
 		// a check that never returns: report where it stopped and diff what ran (the rest show as missing)
 		const got = lines.filter((l) => l.includes("PARITY|"));
 		console.log("translator run timed out after 120 s; last result line: " + (got.length ? got[got.length - 1].slice(got[got.length - 1].indexOf("PARITY|") + 7) : "(none)"));
@@ -299,7 +356,10 @@ function main() {
 			if (left === 0 && !vm.runInContext("(EaglerJvmTranslator.getSharedRuntime()._bgThreads||[]).some(function(f){return f&&!f.done;})", ctx)) break;
 		}
 		console.log(`fiber: ${startLines} result line(s) before the first step, ${steps} step(s)`);
-		if (!lines.some((l) => l.includes("PARITY-FIBER-DONE"))) console.log("fiber run did not finish (" + Math.round(performance.now() - t0) + " ms)");
+		if (!lines.some((l) => l.includes("PARITY-FIBER-DONE"))) {
+			complete = false;
+			console.log("fiber run did not finish (" + Math.round(performance.now() - t0) + " ms)");
+		}
 	}
 	const ms = Math.round(performance.now() - t0);
 	const actual = lines.filter((l) => l.includes("PARITY|")).map((l) => l.slice(l.indexOf("PARITY|") + 7));
@@ -307,14 +367,14 @@ function main() {
 	const rep = report ? JSON.parse(report) : null;
 
 	// Known differences from the JVM. Unexpected output still fails the check.
-	const DEVIATIONS = new Map([
-		["ch.name", { why: "Character.getName/codePointOf know only the block-plus-hex names: the 40k UnicodeData names would add about 120 KB to every page load, and no corpus mod calls them", tran: /^ch\.name!java\.lang\.IllegalArgumentException: Unrecognized character name :LATIN SMALL LETTER A$/ }],
+	const DEVIATIONS = new Map(process.argv.includes("--strict") ? [] : [
+		["ch.name", { why: "Legacy class packs lack the JDK character name table. Use --strict --mc-pack with the current engine classes", tran: /^ch\.name!java\.lang\.IllegalArgumentException: Unrecognized character name :LATIN SMALL LETTER A$/ }],
 	]);
 	let bad = 0;
 	let deviations = 0;
 	const max = Math.max(expected.length, actual.length);
-	const exp = new Map(expected.map((l) => [l.split(/[=!]/)[0], l]));
-	const act = new Map(actual.map((l) => [l.split(/[=!]/)[0], l]));
+	const exp = indexResults(expected);
+	const act = indexResults(actual);
 	for (const [k, e] of exp) {
 		const a = act.get(k);
 		if (a !== e) {
@@ -342,8 +402,7 @@ function main() {
 		for (const m of rep.topMissing.slice(0, 40)) console.log("  " + (m.sig || m[0]) + " x" + (m.count || m[1]));
 	}
 	console.log(`JDK_PARITY: ${exp.size - bad - deviations}/${exp.size} checks match, ${deviations} documented deviation(s), ${bad} mismatch(es) (${max} lines, translator ${ms} ms)`);
-	if (!process.argv.includes("--keep")) fs.rmSync(work, { recursive: true, force: true });
-	process.exit(bad ? 1 : 0);
+	return complete && !bad && !!rep && !rep.errors?.length;
 }
 
-main();
+process.exit(main() ? 0 : 1);

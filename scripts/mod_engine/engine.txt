@@ -10,13 +10,17 @@
 #   deny C M    this method or field has no entry
 #   only C M... nothing in this class has an entry but these methods and fields, which may be native
 #   readonly C  no setters for this class
-#   local C M   no entry either: JavaScript runs the method from its bytecode
+#   local C M   no native entry, JavaScript runs the original method bytecode
+#   local-port C M   no native entry, JavaScript runs the browser method bytecode
+#   init-reader C K   hook the named static accessor when a Mixin needs a removed initializer or one of its helpers
 #   mixin C M   this method always gets its check
 #   open C M    access wideners let mods override this small private or final method
 #   start C F K mods start in C after its constructor sets the field F, or after a method calls F (Class.name), or in
 #               front of the first such call when F begins with <; K says where
 #   sites C M   the method M (name and descriptor) of C tells JavaScript when it reaches each call, field and new object:
 #               for a body that cannot run in JavaScript, so that what mixins put inside it still runs in its place
+#   capture C M AMowner.name(desc)ret local...   after a unique call (BM for before), pass parameters and the named
+#               live locals to injected callbacks. Unsupported edits still use the complete translated method.
 # X is a class with its nested classes, a package ending in /, or a prefix ending in *.
 #   norow X     a class left out gets no entries at all
 # A class left out that extends one of the table still gets entries for the methods it overrides, and for what an
@@ -43,6 +47,9 @@ include fastutil.txt
 start net/minecraft/client/Minecraft <java/lang/Thread.currentThread 0
 # The client's constructor cannot run in JavaScript, and libraries of mods start themselves in the middle of it.
 sites net/minecraft/client/Minecraft <init>(Lnet/minecraft/client/main/GameConfig;)V
+# The two tag list operations occur once in the bytecode but run for thousands of resources per pack reload.
+capture net/minecraft/tags/TagLoader load(Lnet/minecraft/server/packs/resources/ResourceManager;)Ljava/util/Map; BMjava/util/List.clear()V id
+capture net/minecraft/tags/TagLoader load(Lnet/minecraft/server/packs/resources/ResourceManager;)Ljava/util/Map; AMjava/util/List.forEach(Ljava/util/function/Consumer;)V id parsedContents sourceId
 start net/minecraft/client/web/WebServerMain net/minecraft/server/Bootstrap.bootStrap 1
 start net/minecraft/client/web/WebGenWorker net/minecraft/server/Bootstrap.bootStrap 2
 
@@ -107,6 +114,8 @@ skip com/mojang/datafixers/types/
 skip com/mojang/datafixers/functions/
 skip com/mojang/datafixers/DataFixerUpper
 skip com/mojang/datafixers/DataFixerBuilder
+# Its anonymous Guava TypeToken needs the class file's generic superclass.
+skip com/mojang/datafixers/FunctionType$Instance$Mu
 skip com/mojang/datafixers/RewriteResult
 skip com/mojang/datafixers/View
 skip com/mojang/datafixers/TypedOptic
@@ -123,12 +132,23 @@ skip com/mojang/datafixers/TypedType
 table com/mojang/jtracy/
 keep net/minecraft/client/telemetry/
 only net/minecraft/client/telemetry/ClientTelemetryManager getOutsideSessionSender createWorldSessionManager close
+# Keep the private disabled-sender factory out of the native call table.
+# Mixins on it can run the port's bytecode. There is no service session.
+local-port net/minecraft/client/telemetry/ClientTelemetryManager createEventSender
 keep net/minecraft/client/multiplayer/chat/report/ReportEnvironment
 only net/minecraft/client/multiplayer/chat/report/ReportEnvironment local
+# Restored menu bodies delegate the decision to the existing browser callback.
+# Leave the report service, constructors, stored data and classes out of the pack.
+keep net/minecraft/client/multiplayer/chat/report/ReportingContext
+nopeer net/minecraft/client/multiplayer/chat/report/ReportingContext
+noweave net/minecraft/client/multiplayer/chat/report/ReportingContext
+only net/minecraft/client/multiplayer/chat/report/ReportingContext hasDraftReport draftReportHandled
 keep net/minecraft/util/profiling/jfr/JvmProfiler
 keep net/minecraft/util/profiling/jfr/Environment
 keep net/minecraft/util/profiling/jfr/callback/
 keep net/minecraft/util/datafix/DataFixers
+init-reader net/minecraft/util/datafix/DataFixers getDataFixer()Lcom/mojang/datafixers/DataFixer;
+init-reader net/minecraft/util/datafix/DataFixers getFileFixer()Lnet/minecraft/util/filefix/FileFixerUpper;
 keep net/minecraft/util/filefix/FileFixerUpper
 keep net/minecraft/util/filefix/FileFixException
 keep net/minecraft/util/filefix/AbortedFileFixException
@@ -180,6 +200,9 @@ noweave org/lwjgl/
 skip com/mojang/blaze3d/platform/NativeLibrariesBootstrap
 skip net/minecraft/util/Util$9
 local net/minecraft/util/Util blockUntilDone
+# These factories just call the supplied function. Let the caller's runtime
+# keep the object and its Java state throughout the initialization callback.
+local net/minecraft/util/Util make
 # Files are the mods' runtime's business: what the port refuses here runs there, down to the channel.
 local com/mojang/blaze3d/platform/NativeImage writeToFile
 
@@ -365,6 +388,7 @@ jdk java/lang/ref/Reference
 jdk java/lang/ref/SoftReference
 jdk java/lang/ref/WeakReference
 jdk java/text/DecimalFormat
+jdk java/text/DecimalFormatSymbols
 jdk java/util/ArrayDeque
 jdk java/util/ArrayList
 jdk java/util/EnumMap
@@ -442,6 +466,9 @@ mixin com/mojang/brigadier/context/ContextChain runExecutable
 # The server in its worker is the port's own class. What mods hook into the start of the official server classes
 # (DedicatedServer.initServer) is run around this one.
 mixin net/minecraft/client/web/WebWorkerServer initServer
+mixin net/minecraft/client/web/WebWorkerServer beforeWorldStorage
+mixin net/minecraft/client/web/WebWorkerServer worldAccess
+mixin net/minecraft/client/web/WebWorkerServer packLoadFailure
 include jdk_functions.txt
 include opened.txt
 include mixins.txt

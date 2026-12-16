@@ -1,0 +1,14 @@
+{
+  "input": "yuushya:pictor",
+  "count": 8,
+  "cuts": [
+    {
+      "output": "yuushya:bar_stool",
+      "count": 1
+    },
+    {
+      "output": "yuushya:bar_stool_raw_oak_wood",
+      "count": 1
+    }
+  ]
+}

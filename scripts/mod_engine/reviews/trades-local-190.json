@@ -1,0 +1,455 @@
+{
+  "build": "local-190-trades",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-52",
+    "files": 5146,
+    "sha256": "224397b7fb00ae1ff89ecc7a4b5d3456c3b6a9eb63b18a1437a0343f3475c39a"
+  },
+  "files": {
+    "build/site-astra-52/minecraft-web-jvm-translator.js": "9f826c6e585fa79a1d82452affde390ef4dae85e7ba576506e578c327b5ad079",
+    "build/site-astra-52/wasm-gc/classes263m.wasm": "0d012f6aed104e75112c69cdd9cc838389f574eb17ca3360f8bc91057f886a6b",
+    "build/pack-local-190-trades/trades-create-methods.json": "bba428431cccb7585a6237dbe218d9a843235ee790dc8a4dc8c830ee82932898",
+    "build/pack-local-190-trades/trades-create.cpuprofile": "4fbbf0578fbca3a6f6900b0b97036d56645d171622fea7b6f10f6c538a1531aa",
+    "build/pack-local-190-trades/trades-create.jpg": "a90a492369ffe2bcc6418ab3b61b68fbfc568cfee408750e8d36fc49cec4c1a1",
+    "build/pack-local-190-trades/trades-interactions-methods.json": "55b681f53246669d0c090fdde256e5d22e539271ccc4595338a7bf8e0bd9f378",
+    "build/pack-local-190-trades/trades-interactions.cpuprofile": "090ae0b3422c02bce1a89e59c7d734fe141681cfa58db952dac2fd9c2ae21050",
+    "build/pack-local-190-trades/trades-inventory.jpg": "5f63b9fbc769cc4a9c420241ae03d1e2a484a7f50aa7a19d1e2b267c5e3791d1",
+    "build/pack-local-190-trades/trades-join-methods.json": "20fd832cc3c91a2b2ee66bcbae0340e1b677cf4d8a75db589baf7397633d7cac",
+    "build/pack-local-190-trades/trades-join.cpuprofile": "cdc5ab749920050d95beffe1c3390ca320f64f5cd65389857d8c97d7bcc22244",
+    "build/pack-local-190-trades/trades-market-direct.jpg": "25b1de591e61d920a195ddcbb87dd59d0302666acda8616ea8656b38d5c2b20a",
+    "build/pack-local-190-trades/trades-market-open.jpg": "562ae7e57e1677595028899a1f3ac04db635cfba7ab38b0d5da1502d51e0fbf0",
+    "build/pack-local-190-trades/trades-market-preview.jpg": "98318b257c118d9f9c96208983ccfff2427e339dea551a9704ab1c65c55d2f02",
+    "build/pack-local-190-trades/trades-market-refreshed.jpg": "a6666e0b289f601ee2161413cb448e387fc94cac3854a241a3bb363c6431c4a7",
+    "build/pack-local-190-trades/trades-market-restored.jpg": "f2e4af94d7a4e0c608a9d846da4ebe949f9d1219d2ebfecd34330216f38ece0f",
+    "build/pack-local-190-trades/trades-market-taken.jpg": "1a87e9df839db19a3ab4ec5424870405d2ea7e7482ae0f76a479f7e944656c45",
+    "build/pack-local-190-trades/trades-pause.jpg": "ed427efd53ace23aca29f7e2fd2da9d893fe7d8ca704cf3cd8402cb35596ec98",
+    "build/pack-local-190-trades/trades-reopened.jpg": "30a7c9165035bca599dcdbb9502462fc413c3e5b5f7c1db008729618c1816cf2",
+    "build/pack-local-190-trades/trades-saved.jpg": "6cd5ade92e4165ab8f6dc7e63fb2456345697f9a9890ce45f343b4f61ec38c4c",
+    "build/pack-local-190-trades/trades-server-methods.json": "43568c2c5d19c2477c615638eecfd8238a9b42aebd0c3fe723daf75a49bd1354",
+    "build/pack-local-190-trades/trades-server.cpuprofile": "68f13085487008bb18cb09b8e959cbd8f812ebda0386d3dfefe65dc61af10242",
+    "build/pack-local-190-trades/trades-serverPlay-methods.json": "b35e47f3838bc0e6025234c2ba96294617676ac353d43ed721a718c2aea3416a",
+    "build/pack-local-190-trades/trades-serverPlay.cpuprofile": "2166e6d7f27b58780437a0f702f11e1253c502f8b364b5308da3c63e3d841d15",
+    "build/pack-local-190-trades/trades-station-1-closed.jpg": "7b012888af661748e7c01a6876d9f55e6d2722efd75a5fc8fe650de43e9f4cfc",
+    "build/pack-local-190-trades/trades-station-1-enchanted.jpg": "3aeb726f58632c17694a915effdb9dedc55889a0ccb77c67c41fb461385b8a02",
+    "build/pack-local-190-trades/trades-station-1-filtered.jpg": "bb148f668b8ea95d79b48d954eeb1c099be5b770bb673aa21e19933bf06957df",
+    "build/pack-local-190-trades/trades-station-1-loaded.jpg": "4e43b8050f7733ec441ef21da1a87eafbf51fa71b8d277d1eba7148433499f66",
+    "build/pack-local-190-trades/trades-station-1-repaired.jpg": "42fb188ea76eab8920feaed01645cc2e42ceb3e8a0c31bb2c4fdd21da90d20fc",
+    "build/pack-local-190-trades/trades-station-1-restored.jpg": "82fa8d1d70bf4d1439f50a526349b6b9c9cbbf952e93ef27c16575fcfd698621",
+    "build/pack-local-190-trades/trades-station-1-taken.jpg": "ffb99de1687720707711fa0a47f6d0036f906b4fa06333b3c41bf3c5bd1a9d61",
+    "build/pack-local-190-trades/trades-station-2-closed.jpg": "9adfd7c96ff808871657ce5dba032fc3b64a1c5d3ecb22a811fd19485766ee75",
+    "build/pack-local-190-trades/trades-station-2-loaded.jpg": "cba9ee16f481dd59205361a2fed5478f05c86da5d83d4b6de261f26a49a9c4b4",
+    "build/pack-local-190-trades/trades-station-2-restored.jpg": "e1a848337aa62dc2731efd2e3950002319665b12445ad8e064e462e6a27ddfa1",
+    "build/pack-local-190-trades/trades-station-2-taken.jpg": "1b8bd81e11ca18f3036bc5c6f2c08a9dd96ee0ca1f03a4a89d3aff6bc903a2f7",
+    "build/pack-local-190-trades/trades-station-3-closed.jpg": "af150fef5418430c826b1c20c34b6f3b97fcf3780555f03bbece8d47027c47d6",
+    "build/pack-local-190-trades/trades-station-3-loaded.jpg": "af83de8e80f17a6b14b07c6b91b13c18cda809ff098075286f5b3f4cd4c49131",
+    "build/pack-local-190-trades/trades-station-3-restored.jpg": "8f1453c5f72695de34cd0a85a39ec9035d8671c4f021abb21b4bb4a4af8be44d",
+    "build/pack-local-190-trades/trades-station-3-taken.jpg": "23de821000ab7a84ea5ceebb1b76d8a71c715025f79e31e4f119ea10f8a8e888",
+    "build/pack-local-190-trades/trades-station-4-closed.jpg": "3d94883d58d086856d7573851a6c9d2e94bfea0aa8f34f3ed7c1247c11f0afc0",
+    "build/pack-local-190-trades/trades-station-4-loaded.jpg": "bed8d1b37443d70095400a4e493273a04ade5846b5e915c3c1f1d1594bfabc5e",
+    "build/pack-local-190-trades/trades-station-4-restored.jpg": "841e036d6a45c98ccc3e170b823c96b4b4df70efce3b4461be96cda39d9c896e",
+    "build/pack-local-190-trades/trades-station-4-taken.jpg": "90f7f93877b6c5840e4ee2e0e4747bd9781768ef8c39140490671100243e9a6d",
+    "build/pack-local-190-trades/trades-superflat.jpg": "378e88cf6b1b3376929e343017342fd3a62ba48aac52a751ac6952052b9abdc7",
+    "build/pack-local-190-trades/trades-title.jpg": "b5e60f3e85f144f795fe9fc33ee5bd2019995e0d5cbe96065b8bb4461fcca90f",
+    "build/pack-local-190-trades/trades-world-list.jpg": "b65923d58defd37684d420f4354cf4b3edbeb951ee890183e7993b9b289e204f",
+    "build/pack-local-190-trades/trades-world.jpg": "8ebc66d6533a6bde7b66de2c5a63939de37a60828b41f2f17d70669c986fe695",
+    "build/pack-local-190-trades/trades.json": "eb8a9a99c8031eb443dd73e64f224abeddbe1d318afb9a902192bee3f870406e",
+    "build/pack-local-190-trades/trades.log": "c8ddede220c6bc5de512b7da0a7cad979a3d2ef1092aa769e416e23dd403ea71"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8315/?webgl&seed=8675309",
+    "build": "local-190-trades",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.8.jar",
+      "sha256": "bf8e9cb356d76ed0632c8ff82ab385462ae3c09c81c42d44e6af3e9f6dd46933"
+    },
+    "visits": [],
+    "recipes": [],
+    "profileJoin": true,
+    "profileCreate": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "stations": [
+      {
+        "block": "enchantinginfuser:advanced_enchanting_infuser",
+        "screen": "InfuserScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:diamond_shovel",
+            "count": 1,
+            "damage": 120
+          }
+        ],
+        "service": {
+          "repair": {
+            "button": "InfuserRepairButton",
+            "levels": 2
+          },
+          "enchant": {
+            "button": "InfuserEnchantButton",
+            "id": "minecraft:efficiency",
+            "search": "Efficiency",
+            "add": "LevelBasedOperationButton$Add"
+          }
+        }
+      },
+      {
+        "block": "visualworkbench:minecraft/crafting_table",
+        "screen": "CraftingScreen",
+        "inputs": [
+          {
+            "index": 1,
+            "item": "minecraft:oak_log",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:crafting_table",
+        "result": {
+          "index": 0,
+          "item": "minecraft:oak_planks",
+          "count": 4,
+          "repair": false
+        }
+      },
+      {
+        "block": "easyanvils:minecraft/anvil",
+        "screen": "ModAnvilScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "damage": 180
+          },
+          {
+            "index": 1,
+            "item": "minecraft:iron_ingot",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:anvil",
+        "result": {
+          "index": 2,
+          "item": "minecraft:iron_pickaxe",
+          "count": 1,
+          "repair": true
+        }
+      },
+      {
+        "block": "netherchested:nether_chest",
+        "screen": "NetherChestScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          },
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          }
+        ]
+      }
+    ],
+    "market": {
+      "job": "villagersplus:oceanographer_table",
+      "profession": "villagersplus:oceanographer",
+      "offers": [
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 3
+          },
+          "result": {
+            "id": "minecraft:sea_pickle",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 5
+          },
+          "result": {
+            "id": "minecraft:water_bucket",
+            "count": 1
+          },
+          "xp": 5
+        },
+        {
+          "cost": {
+            "id": "minecraft:seagrass",
+            "count": 4
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:kelp",
+            "count": 8
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 2
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:fish_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:diet_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:calm_food",
+            "count": 1
+          },
+          "xp": 2
+        }
+      ],
+      "post": {
+        "block": "tradingpost:trading_post",
+        "screen": "TradingPostScreen"
+      },
+      "refresh": "CycleTradesButton"
+    },
+    "superflat": true
+  },
+  "targets": {
+    "visual-workbench": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "The oak log appeared on the closed crafting table. After saving and rejoining, the input contained one log and the result slot showed four planks. The player crafted all four and the server confirmed the block inventory was empty.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/visualworkbench/common/client/renderer/blockentity/CraftingTableBlockEntityRenderer.submitFloatingItemList"
+      ]
+    },
+    "easy-anvils": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "An iron pickaxe and an ingot rendered on the anvil. The server kept both across a reload. The custom screen showed a cost of one level. Taking the result reduced damage from 180 to 118 and left no inputs.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/easyanvils/common/client/gui/screens/inventory/ModAnvilScreen.subInit",
+        "fuzs/easyanvils/common/client/renderer/blockentity/AnvilRenderer.extractRenderState"
+      ]
+    },
+    "nether-chested": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "The chest combined two deposits of 64 quartz. Its one occupied slot still showed 128 after load. A single pickup moved all 128 to the cursor. Deposits into player slots 12 and 13 left two stacks of 64 and an empty chest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.extractSlot",
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.mouseReleased"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "The server broadcast merchant data. The client payload callback and Trading Post offer builder ran. The post showed the two new offers, delivered fish food and retained one use of the selected trade after a reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/impl/core/context/PayloadTypesContextFabricImpl.lambda$register$0",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "The server synchronized pending configs and the client received them on initial join and rejoin. Puzzles Lib processed config events and the Trading Post completed a persisted exchange with the changed offer.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl$FabricConfigDataHolderImpl.onModConfig"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "The server prepared the registry maps. Client and server agreed on all 48,339 block states before the workstation checks and after reopening the market. The refresh packet reached the server and changed the offer in the client menu.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/FabricTradeCyclingMod.lambda$registerPacket$0"
+      ]
+    },
+    "villagersplus": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "A table placed at 0,220,8 assigned the Oceanographer job to an unemployed villager. After cycling the player bought VillagersPlus fish food. The same merchant UUID returned with two XP and a single use of that offer after reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/lion/villagersplus/blocks/OceanographerTableBlock.newBlockEntity"
+      ],
+      "interactionMethods": [
+        "com/lion/villagersplus/client/renderer/OceanographerTableBlockEntityRenderer.extractRenderState",
+        "com/lion/villagersplus/blockentities/OceanographerTableBlockEntity.clientTick"
+      ]
+    },
+    "trade-cycling": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "One click at zero XP replaced the kelp and sea pickle trades with fish food and diet food, each costing four emeralds. The server received the cycle packet. The new fish food offer worked and its use survived a reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.extractContents"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/TradeCyclingMod.onCycleTrades"
+      ]
+    },
+    "trading-post": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "The post at 1,220,7 listed the refreshed Oceanographer offers. Selecting fish food filled the payment slot with four emeralds. Taking the preview produced one fish food, triggered What a Deal and left zero emeralds. The item and the single trade use persisted.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.mouseClicked",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.notifyTrade"
+      ]
+    },
+    "enchanting-infuser": {
+      "evidence": "build/pack-local-190-trades/trades.json",
+      "observation": "Using the advanced infuser, the player repaired a diamond shovel from 120 damage to zero and filtered the menu for Efficiency. XP fell from 30 to 28 for repair and to 26 for Efficiency I. The player retrieved the undamaged enchanted shovel after reconnect.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/enchantinginfuser/common/world/inventory/InfuserMenu.clickRepairButton",
+        "fuzs/enchantinginfuser/common/world/inventory/InfuserMenu.sendEnchantments"
+      ],
+      "interactionMethods": [
+        "fuzs/enchantinginfuser/common/client/gui/screens/inventory/InfuserScreen.refreshSearchResults"
+      ]
+    }
+  }
+}

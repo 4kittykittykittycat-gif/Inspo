@@ -34,7 +34,7 @@ SKIP = ("com/mojang/authlib/", "com/mojang/realmsclient/", "net/minecraft/client
         "com/mojang/jtracy/", "com/mojang/logging/")
 LIBS = ("com/google/common/", "com/google/thirdparty/", "com/google/gson/", "org/apache/commons/lang3/",
         "org/apache/commons/io/", "org/apache/commons/codec/", "org/apache/commons/compress/",
-        "com/mojang/util/", "com/mojang/brigadier/",
+        "com/mojang/util/", "com/mojang/brigadier/", "joptsimple/",
         "com/mojang/serialization/", "com/mojang/datafixers/", "it/unimi/dsi/fastutil/", "org/joml/")
 
 
@@ -184,7 +184,7 @@ def ported(path, table, fastutil):
     return entries
 
 
-def build(jar, libs, table_path, out, report=True, ported_path=None, browser_classes=None):
+def build(jar, libs, table_path, out, report=True, ported_path=None, browser_classes=None, jdk_names=None):
     with open(table_path, encoding="utf-8") as h:
         t = json.load(h)
     table = {t["strings"][c[0]] for c in t["classes"] if c[3] != 1}
@@ -220,6 +220,12 @@ def build(jar, libs, table_path, out, report=True, ported_path=None, browser_cla
     # both realms see the same class path and Fabric container at startup.
     resources = {n: jars[0].read(n) for n in jars[0].namelist()
                  if n == "version.json" or (n.startswith(("data/", "assets/")) and n.endswith(".json"))} if out else {}
+    # Use the same archive that supplied the parser. Local-variable analysis
+    # needs the converter hierarchy, and the parser reads both message bundles.
+    if out and "joptsimple/OptionParser" in others:
+        parser = others["joptsimple/OptionParser"]
+        for key in ("joptsimple/ExceptionMessages.properties", "joptsimple/HelpFormatterMessages.properties"):
+            resources[key] = parser.read(key)
     for z in jars:
         z.close()
     if not out:
@@ -228,6 +234,9 @@ def build(jar, libs, table_path, out, report=True, ported_path=None, browser_cla
     ours.update(resources)
     who = readers(t, files, ours)
     ours["port/readers.json"] = json.dumps(who, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    if jdk_names:
+        with open(jdk_names, "rb") as data:
+            ours["jdk/names.wcn"] = data.read()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
         for name in sorted(files):
             z.writestr(zipfile.ZipInfo(name + ".class", (1980, 1, 1, 0, 0, 0)), files[name])
@@ -247,9 +256,11 @@ def main():
     ap.add_argument("--table", required=True)
     ap.add_argument("--ported")
     ap.add_argument("--browser-classes")
+    ap.add_argument("--jdk-names", help="Explicit character names generated from the target JDK")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    build(a.jar, a.lib, a.table, a.out, ported_path=a.ported, browser_classes=a.browser_classes)
+    build(a.jar, a.lib, a.table, a.out, ported_path=a.ported, browser_classes=a.browser_classes,
+          jdk_names=a.jdk_names)
     return 0
 
 
