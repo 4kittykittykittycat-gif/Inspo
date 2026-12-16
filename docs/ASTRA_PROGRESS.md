@@ -1973,6 +1973,14 @@ Unpaced WebGL now checks the oldest of three frame fences without blocking the e
 
 The patch composition, shader, WebGPU, SIMD, translator, bridge, world and Node checks passed. Keep VSync and WebGPU on their existing scheduling paths.
 
+## December 16 — smaller mod engine and offline builds
+
+When Binaryen and Node are available, `prepare.py` can shrink the optional engine in a temporary directory. It keeps observable traps and checks V8 compilation. Cache hits require the source, optimizer, scripts, flags, module and symbol map to match. Use `--no-wasm-opt` to keep the original. With Binaryen 134 the beta.41 module went from 64,108,438 to 55,358,560 bytes. Gzip went from 16,750,937 to 15,882,238 bytes and Brotli quality 4 from 16,114,355 to 14,606,155. The initial pass took about ten minutes on this host. Two runs of a five-mod shaping test with and without the optimizer on an earlier link had similar total CPU usage. Both variants produced a saved chisel selection and placed and broke the resulting blocks.
+
+Compact offline encodings now cover the engine too. With fast packing, silent audio, no relays and no shader packs, the same staged site produced 68,824,356 bytes in uutf4 and 82,057,914 in base64. The archive step took 8–15 seconds instead of 72 after avoiding another compression pass on already minified scripts. Two builds with a fixed SOURCE_DATE_EPOCH matched byte for byte. Checked cold, warm, worker fallback, vanilla and disabled-mod launches in Chromium across three encodings. In a separate real single-page test with the original engine over loopback HTTP, a damaged iron pickaxe and ingot survived an anvil save and reload. Taking the repaired tool moved it to the inventory. The page fetched no separate engine files. Browser policy blocked testing from a file URL.
+
+Eleven Python offline and preparation tests passed along with the translator, WebGPU, shader, SIMD, patch, world, bridge and Node checks. These packaging tests award no gameplay credit.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

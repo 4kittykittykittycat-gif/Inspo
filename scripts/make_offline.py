@@ -1565,7 +1565,11 @@ BOOT_SHELL = r""""use strict";
 			var warmExtraAssets = null, warmExtraIndex = null;
 			var sfxLoaderB64 = null, pendingOfflineCacheWrite = null, offlineCache = null, structKey = null;
 			var hasSfxMeta = !!document.querySelector('meta[name="minecraft-has-sfx"]');
-			var needLoaderLater = !!(hasSfxMeta || document.getElementById("p-sfx") || document.getElementById("p-limg"));
+			// Compact mod payloads are decoded on demand, including on warm starts
+			// where the vanilla streams and sounds may both be cached or absent.
+			var engineStream = engineWanted && !engineOff && document.getElementById("p-engine-wasm");
+			var needEngineLoader = engineStream && engineStream.getAttribute("data-enc") !== "b64";
+			var needLoaderLater = !!(needEngineLoader || hasSfxMeta || document.getElementById("p-sfx") || document.getElementById("p-limg"));
 
 			if (wasmEl && restEl) {
 				var cacheKey = getCacheKey();
@@ -1687,7 +1691,7 @@ BOOT_SHELL = r""""use strict";
 					removeEl(wasmEl); removeEl(restEl); removeEl(ppmdEl);
 					if (rest.assets && (rest.index || rest.index_bin)) {
 						removeEl(document.getElementById("p-limg"));
-						needLoaderLater = !!(hasSfxMeta || document.getElementById("p-sfx"));
+						needLoaderLater = !!(needEngineLoader || hasSfxMeta || document.getElementById("p-sfx"));
 					}
 					if (needLoaderLater) { sfxLoaderB64 = getLoaderInput(); }
 					else { window.__minecraftLoaderWasmBytes = null; removeEl(document.getElementById("p-loader")); }
@@ -3589,10 +3593,18 @@ window.__minecraftBootMain = async function (__ctx) {
 			runtime = "";
 			var splitWasm = /[?&]splitwasm(?:[=&]|$)/.test(location.search || "");
 			var engineMods = null, startingMods = engineWanted && !engineOff;
-			function engineData(name) {
-				var s = payload("p-engine-" + name);
+			async function engineData(name) {
+				var id = "p-engine-" + name;
+				var el = document.getElementById(id);
+				var enc = el && el.getAttribute("data-enc");
+				var s = payload(id);
 				if (!s) { throw new Error("Missing embedded mod engine part " + name); }
-				return b64(s);
+				if (!enc || enc === "b64") { return b64(s); }
+				var loader = getLoaderModPromise();
+				if ((name === "classes" || name === "wasm") && window.__minecraftDecodePayloadInWorker) {
+					return window.__minecraftDecodePayloadInWorker(s, enc, loader, "");
+				}
+				return window.__minecraftPayloadDecodeAsync(s, enc, loader);
 			}
 			function engineUrl(bytes, mime) {
 				return URL.createObjectURL(new Blob([bytes], { type: mime || "application/octet-stream" }));
@@ -3607,17 +3619,17 @@ window.__minecraftBootMain = async function (__ctx) {
 					// These URLs stay live for every integrated server of this page.
 					parts.translator = engineUrl(jvmModSources.translator, "text/javascript");
 					parts.bridge = engineUrl(jvmModSources.bridge, "text/javascript");
-					parts.table = engineUrl(engineData("table"));
-					parts.classes = engineUrl(engineData("classes"));
-					parts.mixins = engineUrl(engineData("mixins"));
-					if (meta.fabric) { parts.fabric = engineUrl(engineData("fabric")); }
+					parts.table = engineUrl(await engineData("table"));
+					parts.classes = engineUrl(await engineData("classes"));
+					parts.mixins = engineUrl(await engineData("mixins"));
+					if (meta.fabric) { parts.fabric = engineUrl(await engineData("fabric")); }
 				}
 				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, off: engineOff });
 			}
 			startingMods = !!engineMods;
 			if (engineMods) {
 				window.__minecraftEngineChosen = true;
-				var gz = new Blob([engineData("wasm")]);
+				var gz = new Blob([await engineData("wasm")]);
 				var stream = gz.stream().pipeThrough(new DecompressionStream("gzip"));
 				var response = new Response(stream, { headers: { "Content-Type": "application/wasm" } });
 				if (splitWasm || typeof WebAssembly.compileStreaming !== "function") {
@@ -4232,7 +4244,21 @@ def load_archive_from_bundle(path, verify_archive=False):
     return {"version": version, "meta": meta, "xz": xz_body, "xz_enc": xz_enc, "loader": loader_b64,
             "variant": inferred_variant}
 
+def _archive_timestamp():
+    # For reproducible release builds keep the clock out of the rest
+    # stream's digest and the corresponding browser cache key.
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch is not None:
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(int(epoch)))
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
 def _maybe_minify_js_bytes(raw_bytes):
+    # Uglify preserves newlines inside template strings. The staged JVM
+    # translator still contains hundreds of them on an otherwise single
+    # line. Avoid a second compressor pass on large dense scripts.
+    if len(raw_bytes) >= 256 * 1024 and raw_bytes.count(b"\n") * 1024 < len(raw_bytes):
+        return raw_bytes
     try:
         src = raw_bytes.decode("utf-8")
     except UnicodeDecodeError:
@@ -4412,7 +4438,7 @@ def build_archive(sounds_mode, xz_preset, xz_extreme, zig, shaderpacks_dir=None,
             "hasWgsl": bool(a_fast["has_wgsl"]),
             "wasmSha256": sha256(wasm), "runtimeSha256": sha256(runtime),
             "assetsSha256": a_fast["assets_sha"],
-            "built": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "built": _archive_timestamp(),
         }
         if experiments:
             meta["experiments"] = list(experiments)
@@ -4791,7 +4817,7 @@ def build_archive(sounds_mode, xz_preset, xz_extreme, zig, shaderpacks_dir=None,
     meta = {"version": version, "files": files, "objects": sha_map, "sounds": sounds_mode,
             "hasStructures": bool(struct_snbt), "hasWgsl": bool(a_cache["has_wgsl"]),
             "wasmSha256": sha256(wasm), "runtimeSha256": sha256(runtime), "assetsSha256": a_cache["assets_sha"],
-            "built": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            "built": _archive_timestamp()}
     if wasm_wsc05_flat is not None:
         meta["wsc"] = "v5"
     elif wasm_wsc04_flat is not None:
@@ -5503,8 +5529,16 @@ def render(fmt, parts, archive, variant, html_encoding="uutf4", xml_encoding="xu
     if parts.get("mod_engine"):
         engine_meta, engine_payloads = parts["mod_engine"]
         body.append(data("p-engine", engine_meta))
-        for key, encoded in engine_payloads.items():
-            body.append(data("p-engine-" + key, encoded, "b64"))
+        # Only split archives ship the compact transport decoder in p-boot.
+        # Preserve Base64 for fast, legacy and loader-free builds.
+        compact = use_p_boot and archive.get("loader") and active_enc in ("uutf4", "xutf3")
+        for key, raw in engine_payloads.items():
+            if compact:
+                encoded, enc = _encode_stream({"engine_packed": raw}, "engine", fmt,
+                                              html_encoding, xml_encoding, zig=zig)
+            else:
+                encoded, enc = base64.b64encode(raw).decode("ascii"), "b64"
+            body.append(data("p-engine-" + key, encoded, enc))
     if use_p_boot:
         wasm_text, wasm_enc = _encode_stream(archive, "wasm", fmt, html_encoding, xml_encoding, zig=zig)
         rest_text, rest_enc = _encode_stream(archive, "rest", fmt, html_encoding, xml_encoding, zig=zig)

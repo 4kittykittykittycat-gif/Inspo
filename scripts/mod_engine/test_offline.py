@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mod_engine import offline
@@ -66,9 +67,54 @@ class EnginePayload(unittest.TestCase):
                 meta, result = offline.collect(self.site)
                 self.assertEqual(json.loads(meta), {"sizes": parts["sizes"], "fabric": fabric})
                 self.assertEqual(set(result), {"classes", "mixins", "wasm", "table"} | ({"fabric"} if fabric else set()))
-                for key, encoded in result.items():
-                    data = base64.b64decode(encoded, validate=True)
+                for key, data in result.items():
+                    self.assertIsInstance(data, bytes)
                     self.assertEqual(data if key == "fabric" else gzip.decompress(data), self.files[key][1])
+
+    def test_reproducible_archive_timestamp(self):
+        import make_offline as bundle
+        with patch.dict(bundle.os.environ, {"SOURCE_DATE_EPOCH": "172801"}):
+            self.assertEqual(bundle._archive_timestamp(), "1970-01-03T00:00:01")
+
+    def test_skip_second_pass_over_dense_release_scripts(self):
+        import make_offline as bundle
+        dense = b"const s=`" + (b"a" * 8192 + b"\n") * 40 + b"`;"
+        source = b"function example() {\n    return 1;\n}\n" * 8000
+        with patch.object(bundle, "_minify_inline_js", return_value="min") as compress:
+            self.assertIs(bundle._maybe_minify_js_bytes(dense), dense)
+            compress.assert_not_called()
+            self.assertEqual(bundle._maybe_minify_js_bytes(source), b"min")
+            compress.assert_called_once()
+
+    def test_only_reuse_matching_module(self):
+        path = self.site / self.files["wasm"][0]
+        module = path.read_bytes() + bytes(4096)
+        valid = gzip.compress(module, compresslevel=9, mtime=123)
+        fallback = gzip.compress(module, compresslevel=6, mtime=0)
+        for sidecar in (valid, valid[:-1], valid + bytes(5), b"garbage",
+                        gzip.compress(module + b"more"), gzip.compress(b"old")):
+            path.with_suffix(".wasm.gz").write_bytes(sidecar)
+            self.assertEqual(offline._compress_module(path, module), valid if sidecar == valid else fallback)
+
+    def test_packed_page_transports(self):
+        import make_offline as bundle
+        self.write_page(json.dumps(self.parts))
+        engine = offline.collect(self.site)
+        page = {"css": "", "logo": "", "icon": "", "scripts": [], "mod_engine": engine}
+        raw = self.files["wasm"][1]
+        archive = {"version": "fixture", "meta": {"wasmSha256": hashlib.sha256(raw).hexdigest()},
+                   "loader": base64.b64encode(raw).decode("ascii"), "wasm_packed": raw, "rest_packed": b"test"}
+        # Avoid optional minifiers and the native codec on this tiny fixture.
+        with patch.object(bundle, "_minify_inline_js", lambda s: s), \
+                patch.object(bundle, "_pack_p_boot", lambda slots: "AA=="):
+            for fmt, encoding in (("html", "uutf4"), ("xhtml", "xutf3"), ("html", "b64")):
+                for has_loader in (True, False):
+                    doc = bundle.render(fmt, page, dict(archive, loader=archive["loader"] if has_loader else ""),
+                                        "test", html_encoding=encoding, xml_encoding=encoding, zig=None)
+                    for name, expected in engine[1].items():
+                        payload, enc = bundle._extract_script_payload_with_enc(doc, "p-engine-" + name)
+                        self.assertEqual(enc, encoding if has_loader else "b64")
+                        self.assertEqual(bundle._decode_payload_text(payload, enc), expected)
 
     def test_stale_or_external_parts(self):
         for key in self.files:

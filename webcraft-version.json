@@ -1,12 +1,21 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.40",
+  "version": "26.3.3-beta.41",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.41",
+      "date": "2026-12-16",
+      "changes": [
+        "Reduced the Java mod engine download when Binaryen and Node are available.",
+        "Reduced offline file sizes for modded builds using compact encoding.",
+        "Reused verified engine files when rebuilding with unchanged inputs."
+      ]
+    },
     {
       "version": "26.3.3-beta.40",
       "date": "2026-12-16",
