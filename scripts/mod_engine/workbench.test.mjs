@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {selectionBoxes,aimAngles,aimAtShape,selectInput,aim,aligned,waitForClient,prepareWorkbench} from "./workbench.mjs";
+import {selectionBoxes,aimAngles,aimAtShape,selectInput,aim,aligned,waitForClient,prepareWorkbench,useCraftedBlock} from "./workbench.mjs";
 
 test("waiting for generated pen floors keeps the client block assertion and a finite deadline",async()=>{
     for (const timeout of [undefined,60000]) {
@@ -57,6 +57,39 @@ test("an explicit table conversion needs a real empty-hand click and two matchin
     await assert.rejects(prepareWorkbench({...driver,ask:s=>s.endsWith("example:bench")?false:ask(s)},{}),
         /Server did not confirm/);
     await assert.rejects(prepareWorkbench({...driver,ask:async()=>true},{}),/empty hand/);
+});
+
+test("a placed block needs two distinct taps and a confirmed return to its initial state",async()=>{
+    const output="example:gate",station={position:[6,220,72],test:at};
+    async function run(refuseClose=false) {
+        let block="minecraft:air",open=false;
+        const inputs=[],checks=[];
+        const driver={
+            chat:async()=>{},key:async()=>{},sleep:async()=>{},shot:async()=>{},
+            waitEv:async()=>({target:at}),ev:async s=>s.includes("function selectionBoxes")?
+                {eye,centers:[[.5,.5,.5]]}:true,
+            ask:async s=>{
+                if (!s.startsWith("block ")) return true;
+                const id=s.split(" ").at(-1);
+                if (!id.includes("[")) return id===block;
+                checks.push(id);
+                return id===block+"[open="+open+"]";
+            },
+            press:async (button,hold)=>{
+                if (button==="left") { block="minecraft:air"; return; }
+                inputs.push([button,hold]);
+                if (block==="minecraft:air") block=output;
+                else if (!refuseClose || !open) open=!open;
+            }
+        };
+        const report={output,after:3,outputSlot:0,toggle:{property:"open",before:"false",after:"true"}};
+        await useCraftedBlock(driver,station,report,1,async()=>2);
+        assert.deepEqual(inputs,[["right",0],["right",0],["right",0]]);
+        assert.deepEqual(checks,[false,true,false].map(v=>output+"[open="+v+"]"));
+        assert.ok(report.placed && report.changed && report.reset && report.removed);
+    }
+    await run();
+    await assert.rejects(run(true),/did not return to starting state/);
 });
 
 const steps=[[.5,.21,.25],[.5,.72,.78]];

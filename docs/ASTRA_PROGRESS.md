@@ -1989,6 +1989,14 @@ Both execution modes on site 80 matched all 4,684 JDK 25 comparisons, with no ex
 
 District 310 stopped after the 21st recipe. The requested single right-click produced two client use events at ticks 10051 and 10055. The integrated server saw both uses and the stable door finished open. The required return to the original state failed. This run earns zero passes. The largest server backlog warning occurred during the inspection before the first world screenshot. Check profiler and registry observation overhead before interpreting that delay as game performance.
 
+## December 16 — single taps and registry scan timing
+
+The recipe driver now queues mouse press and release together for each single placement and toggle, then waits for both acknowledgements. A held mouse button can repeat after four client ticks. The server checks for consumption, changed state, return to the initial state and removal are unchanged. The regression test rejects a gate that stays open.
+
+[Taps 319](../scripts/mod_engine/reviews/taps-local-319.json) verified four targets on site 80. The ranch trapdoor responded once to each tap. The stable door opened at server tick 2027 and closed at 2063. Removing the adjacent glass block restored the edge in the fixed view. The entry and final registry comparisons covered 70,767 block states. These two settings and block tests total eight distinct reviewed passes on this distribution. The earlier failed district run remains excluded.
+
+The driver times the registry reads in both VMs and records the separate round trips including DevTools export. Check `registryInspections` against the game log before attributing an isolated pause to the application. Every numeric ID and reverse lookup still contributes to the original comparison.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

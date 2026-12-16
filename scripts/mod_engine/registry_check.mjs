@@ -1,5 +1,15 @@
 import {createHash} from "node:crypto";
 
+// A full scan runs synchronously inside each VM. Time it there so the
+// report distinguishes the pause from exporting the keys over DevTools.
+export function registryExpression(items) {
+    return `(() => {
+        const start = performance.now();
+        const keys = (${registryKeys})(globalThis.__minecraftEngineSite.engine.runtime,${JSON.stringify(items)});
+        return {keys,scanMs:performance.now()-start};
+    })()`;
+}
+
 // Runs independently on the client and integrated server after joining.
 // Walk the actual numeric table used for packet values, never keySet order.
 export function registryKeys(r,inspectItems=[]) {

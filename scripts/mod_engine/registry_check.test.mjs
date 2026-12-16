@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {registryKeys,compareRegistries} from "./registry_check.mjs";
+import {registryExpression,registryKeys,compareRegistries} from "./registry_check.mjs";
 
 const keys = {ITEM:["minecraft:air","example:stone","example:moss"],
     BLOCK:["minecraft:air","example:moss"],ENTITY_TYPE:["minecraft:pig"],
@@ -35,6 +35,12 @@ test("registry probe reads numeric order in a game context and checks the revers
     };
     const read=()=>runInNewContext("("+registryKeys+")(r)",{r});
     assert.deepEqual(JSON.parse(JSON.stringify(read())),{...keys,frozen});
+    const clock=[12.25,27.75];
+    const timed=runInNewContext(registryExpression([]),{
+        __minecraftEngineSite:{engine:{runtime:r}},performance:{now:()=>clock.shift()}
+    });
+    assert.equal(timed.scanMs,15.5);
+    assert.deepEqual(JSON.parse(JSON.stringify(timed.keys)),{...keys,frozen});
     const report=compareRegistries({...keys,frozen},read());
     assert.equal(report.matched,true);
     assert.equal(report.registries.ITEM.clientHash,report.registries.ITEM.serverHash);

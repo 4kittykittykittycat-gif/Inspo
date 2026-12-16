@@ -47,7 +47,7 @@ import {readStations,runStations} from "./stations.mjs";
 import {readMarket,checkMarket} from "./market.mjs";
 import {readLandscape,checkLandscape} from "./landscape.mjs";
 import {readRoute,travelRoute} from "./routes.mjs";
-import {registryKeys,compareRegistries} from "./registry_check.mjs";
+import {registryExpression,compareRegistries} from "./registry_check.mjs";
 import {placeTemplate} from "./attachments.mjs";
 import {drawerItem,faceStorage} from "./face_storage.mjs";
 import {readTerminal,terminalStorage} from "./terminal.mjs";
@@ -471,12 +471,20 @@ try {
 	};
 	const captureRegistry = async session => {
 		const items = stations.map(s=>s.item ?? s.block);
-		const expression = "("+registryKeys+")(globalThis.__minecraftEngineSite.engine.runtime,"+JSON.stringify(items)+")";
+		const expression = registryExpression(items);
+		const start = Date.now();
 		const client = await ev(expression);
+		const middle = Date.now();
 		const server = await raw("Runtime.evaluate",{returnByValue:true,expression},session);
+		const end = Date.now();
 		if (server.exceptionDetails) throw Error("Server registry inspection failed: "+
 			(server.exceptionDetails.exception?.description || server.exceptionDetails.text));
-		return compareRegistries(client,server.result.value);
+		// Keep both the entry and final reads, even after a shared reload.
+		(result.registryInspections ??= []).push({
+			client:{startMs:start-t0,scanMs:client.scanMs,replyMs:middle-start},
+			server:{startMs:middle-t0,scanMs:server.result.value.scanMs,replyMs:end-middle}
+		});
+		return compareRegistries(client.keys,server.result.value.keys);
 	};
 	const captureLoaders = async () => {
 		result.clientLoader = await ev("(" + loaderEvidence + ")(EaglerJvmTranslator.getSharedRuntime())");

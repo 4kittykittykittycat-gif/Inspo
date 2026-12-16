@@ -164,7 +164,9 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
     await waitEv(`EaglerMods.getState().player.mainHand === ${JSON.stringify(output)}`,15000,"holding crafted stack");
     if (!await ask("items entity @s weapon.mainhand " + output)) throw Error("Server did not equip crafted stack");
     report.floorHit = await aim(driver,position,0,60,[x,y-1,z]);
-    await press("right",90);
+    // Placement and toggles are single uses. Queue both mouse edges before
+    // a slow frame can turn a timed hold into four ticks of auto-repeat.
+    await press("right",0);
     report.placed = await is(output);
     if (!report.placed) throw Error("No placed " + output);
     await waitForClient(test,output,waitEv);
@@ -188,7 +190,7 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
         await waitEv(`EaglerMods.getState().player.mainHand === ${JSON.stringify(output)}`,15000,"holding second block");
         if (!await ask("items entity @s weapon.mainhand "+output)) throw Error("Missing second block");
         next.floor = await aim(driver,[x+1,y,z-1],0,60,[x+1,y-1,z]);
-        await press("right",90);
+        await press("right",0);
         if (!await check(output) || !await is(output)) throw Error("Server did not confirm the pair");
         await waitForClient(next.at,output,waitEv);
         next.remaining = await total();
@@ -209,14 +211,14 @@ export async function useCraftedBlock(driver,station,report,sequence,total) {
         const state = v=>output + "[" + toggle.property + "=" + v + "]";
         report.initialState = await is(state(toggle.before));
         if (!report.initialState) throw Error("Unexpected initial block state");
-        await press("right",90);
+        await press("right",0);
         report.changed = await is(state(toggle.after));
         if (!report.changed) throw Error("Right click did not toggle " + output);
         await sleep(800);
         await shot("changed-" + sequence);
         // An open door or trapdoor may no longer intersect the original ray.
         report.changedHit = await aimAtShape(driver,position,test);
-        await press("right",90);
+        await press("right",0);
         report.reset = await is(state(toggle.before));
         if (!report.reset) throw Error("Block did not return to starting state");
     }
