@@ -148,11 +148,6 @@ public final class WebWorkerLifecycle {
 		return spec;
 	}
 
-	private static void collectDataPacks(final WebLifecycleMsg.OpenSpec spec) {
-		collectUserDataPacks(spec);
-		net.minecraft.client.web.mods.WebMods.appendDataPacksTo(spec, WorldModProfile.getAllowedDataPackModFiles(spec.levelId));
-	}
-
 	/** The data packs chosen in the create world screen: they are gone once that screen is done with the request. */
 	private static void collectUserDataPacks(final WebLifecycleMsg.OpenSpec spec) {
 		java.nio.file.Path dir = net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.webDataPackDir;
@@ -182,6 +177,8 @@ public final class WebWorkerLifecycle {
 
 	private static WebLifecycleMsg.OpenSpec resumedSpec;
 	private static WebLifecycleMsg.OpenSpec confirmedSpec;
+	private static WebLifecycleMsg.OpenSpec queuedOpen;
+	private static boolean queuedHasUserPacks;
 
 	private static boolean hasUserDataPacks() {
 		java.nio.file.Path dir = net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.webDataPackDir;
@@ -318,9 +315,46 @@ public final class WebWorkerLifecycle {
 		}
 	}
 
+	private static void showWorkerUnavailable(final String detail) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft != null && minecraft.gui != null) {
+			String body = (detail == null || detail.isEmpty())
+				? "The integrated server worker failed to start. Check the browser console for details, or reload the page."
+				: "The integrated server worker failed to start: " + detail;
+			minecraft.gui.setScreen(new AlertScreen(
+				() -> minecraft.gui.setScreen(new TitleScreen()),
+				Component.literal("Singleplayer Unavailable"),
+				Component.literal(body)
+			));
+		}
+	}
+
+	static void onWorkerReady() {
+		WebLifecycleMsg.OpenSpec spec = queuedOpen;
+		if (spec == null) {
+			return;
+		}
+		queuedOpen = null;
+		System.out.println("[26.3-web] worker is now ready; opening queued world " + spec.levelId);
+		requestOpen(spec);
+	}
+
+	static void onWorkerFailed(final String detail) {
+		WebLifecycleMsg.OpenSpec spec = queuedOpen;
+		queuedOpen = null;
+		queuedHasUserPacks = false;
+		if (spec == null) {
+			return;
+		}
+		showWorkerUnavailable(detail);
+	}
+
 	public static void requestOpen(final WebLifecycleMsg.OpenSpec spec) {
-		if (!WebWorkerNet.pageStarted()) {
-			System.out.println("[26.3-web] cannot open a singleplayer world: server worker is not ready");
+		if (WebWorkerNet.hasFailed()) {
+			System.out.println("[26.3-web] cannot open a singleplayer world: server worker failed");
+			queuedOpen = null;
+			queuedHasUserPacks = false;
+			showWorkerUnavailable(WebWorkerNet.failureReason());
 			return;
 		}
 		LanServers.endLanModSession(0L);
@@ -328,10 +362,29 @@ public final class WebWorkerLifecycle {
 		if (engineHoldsWorld(spec)) {
 			return;
 		}
+		if (!WebWorkerNet.pageStarted()) {
+			System.out.println("[26.3-web] server worker is still starting; queuing open for " + spec.levelId);
+			if (spec.create && !queuedHasUserPacks && spec.packNames.isEmpty()) {
+				collectUserDataPacks(spec);
+				queuedHasUserPacks = true;
+			}
+			queuedOpen = spec;
+			Minecraft minecraft = Minecraft.getInstance();
+			if (minecraft != null) {
+				minecraft.setScreenAndShow(new GenericMessageScreen(Component.literal("Waiting for integrated server to finish loading...")));
+			}
+			return;
+		}
+		queuedOpen = null;
+		boolean hadUserPacks = queuedHasUserPacks;
+		queuedHasUserPacks = false;
 		WorldModProfile.setActiveWorldProfile(spec.levelId);
-		if (spec.create && (spec.packNames.isEmpty() || spec == confirmedSpec)) {
-			collectDataPacks(spec);
-		} else if (!spec.create && spec.packNames.isEmpty()) {
+		if (spec.create) {
+			if (!hadUserPacks && spec.packNames.isEmpty()) {
+				collectUserDataPacks(spec);
+			}
+			net.minecraft.client.web.mods.WebMods.appendDataPacksTo(spec, WorldModProfile.getAllowedDataPackModFiles(spec.levelId));
+		} else if (spec.packNames.isEmpty()) {
 			net.minecraft.client.web.mods.WebMods.appendDataPacksTo(spec, WorldModProfile.getAllowedDataPackModFiles(spec.levelId));
 		}
 		String worldMods = WorldModProfile.serializeForWorld(spec.levelId);

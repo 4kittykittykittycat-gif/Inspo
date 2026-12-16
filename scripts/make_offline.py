@@ -3606,25 +3606,33 @@ window.__minecraftBootMain = async function (__ctx) {
 				}
 				return window.__minecraftPayloadDecodeAsync(s, enc, loader);
 			}
-			function engineUrl(bytes, mime) {
-				return URL.createObjectURL(new Blob([bytes], { type: mime || "application/octet-stream" }));
-			}
 			if (engineWanted) {
 				if (!await window.__minecraftEnsureJvmMods() || typeof window.EaglerJvmTranslator.engineBegin !== "function") {
 					throw new Error("The embedded Java mod runtime did not load");
 				}
-				var meta = JSON.parse(payload("p-engine"));
-				var parts = { wasm: "embedded:classes263m.wasm", sizes: meta.sizes };
+				var engineMetaObj = JSON.parse(payload("p-engine"));
+				var parts = { wasm: "embedded:classes263m.wasm", sizes: engineMetaObj.sizes };
+				var rawEngine = null;
 				if (!engineOff) {
-					// These URLs stay live for every integrated server of this page.
-					parts.translator = engineUrl(jvmModSources.translator, "text/javascript");
-					parts.bridge = engineUrl(jvmModSources.bridge, "text/javascript");
-					parts.table = engineUrl(await engineData("table"));
-					parts.classes = engineUrl(await engineData("classes"));
-					parts.mixins = engineUrl(await engineData("mixins"));
-					if (meta.fabric) { parts.fabric = engineUrl(await engineData("fabric")); }
+					// Pass embedded payloads directly instead of blob: URLs so file:// integrated
+					// server workers receive them via postMessage without Chromium's opaque-origin block.
+					parts.translator = "embedded:minecraft-web-jvm-translator.js";
+					parts.bridge = "embedded:minecraft-web-jvm-bridge.js";
+					parts.table = "embedded:engine-table.json.gz";
+					parts.classes = "embedded:engine-classes.wcp.gz";
+					parts.mixins = "embedded:mixin-classes.wcp.gz";
+					if (engineMetaObj.fabric) { parts.fabric = "embedded:fabric-api.jar"; }
+					rawEngine = {
+						translator: jvmModSources.translator,
+						bridge: jvmModSources.bridge,
+						table: await engineData("table"),
+						classes: await engineData("classes"),
+						mixins: await engineData("mixins"),
+						fabric: engineMetaObj.fabric ? await engineData("fabric") : null
+					};
 				}
-				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, off: engineOff });
+				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, raw: rawEngine, off: engineOff });
+				rawEngine = null;
 			}
 			startingMods = !!engineMods;
 			if (engineMods) {

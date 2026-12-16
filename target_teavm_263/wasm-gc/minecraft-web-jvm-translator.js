@@ -2003,7 +2003,7 @@ if(_SH_KEYS[slot]===str)return _SH_VALS[slot];
 for(const e=n&~3;i<e;i+=4){
 h=(Math.imul(h,923521)+Math.imul(str.charCodeAt(i),29791)+Math.imul(str.charCodeAt(i+1),961)+Math.imul(str.charCodeAt(i+2),31)+str.charCodeAt(i+3))|0;}
 for(;i<n;i++)h=(Math.imul(31,h)+str.charCodeAt(i))|0;
-if(n<=256){
+if(n<=1024){
 _SH_KEYS[slot]=str;
 _SH_VALS[slot]=h;}
 return h;}
@@ -76562,12 +76562,14 @@ locals=Math.max(locals,u.md.code.maxLocals);}
 out.push(0xB1);
 return{name:"web$made",descriptor:"()V",accessFlags:0x1001,annotations:[],code:{bytes:new Uint8Array(out),exceptionTable:table,maxStack:stack,maxLocals:locals}};}
 // ---- The library itself.
-/** o: {configs:[{name,mod,level}], side, say(text,error)} */
+/** o: {configs:[{name,mod,level}], side, say(text,error), mixinCache?:{key,hit,save}} */
 function createEngineMixins(rt,o){
 const EM=rt._engine,WM=MIXIN_NS+"WebMixin",HN=MIXIN_NS+"JsHost",pack=getMixinPack();
 const targets=new Set(),dropped=[],busy=[],early=new Set(),times=Object.create(null);
 const modOf=new Map();
-let owned=[],ready=false,applied=0,launcher=null;
+const mc=o.mixinCache&&typeof o.mixinCache==="object"?o.mixinCache:null;
+const cachedMap=new Map(),extrasMap=new Map();
+let owned=[],ready=false,applied=0,launcher=null,liveReady=false,configErrors=0,inArm=false,lastCacheRec=undefined,saveTimer=null;
 const clock=function(){return typeof performance!=="undefined"?performance.now():Date.now();};
 const java=function(name,desc,args){return rt.invokeStatic(WM,name,desc,args);};
 const signed=function(b){
@@ -76627,15 +76629,41 @@ function reasonOf(x){
 let r=x;
 for(let i=0;i<16&&r&&r.cause&&r.cause!==r;i++)r=r.cause;
 return r?String(r.__cls||r.name||"").replace(/^.*\//,"")+": "+String(r.detailMessage||r.message||""):"";}
-/** Reads every configuration and changes the game's classes. Nothing of the game may have run before. */
-function arm(){
-const t0=clock(),defer=rt._deferInvalidate,mod=rt.currentModId;
-rt.currentModId=null;
+function collectExtras(){
+if(!liveReady)return;
 try{
-rt._deferInvalidate=true;
-try{install();}finally{
-rt._deferInvalidate=defer;
-rt._invalidateCaches();}
+const map=java("extras","()Ljava/util/Map;",_EA);
+if(!map)return;
+const es=rt.invokeInterface(map,_MAP,"entrySet","()Ljava/util/Set;",_EA);
+const it=rt.invokeInterface(es,_JU+"Set","iterator","()Ljava/util/Iterator;",_EA);
+while(rt.invokeInterface(it,_JU+"Iterator","hasNext","()Z",_EA)){
+const en=rt.invokeInterface(it,_JU+"Iterator","next","()Ljava/lang/Object;",_EA);
+const k=rt.asJsString(rt.invokeInterface(en,_MAP+"$Entry","getKey","()Ljava/lang/Object;",_EA));
+const v=rt.invokeInterface(en,_MAP+"$Entry","getValue","()Ljava/lang/Object;",_EA);
+if(k&&v&&v.buffer){
+const name=k.replace(/\./g,"/");
+if(!extrasMap.has(name))extrasMap.set(name,new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice());}}
+}catch(_e){}}
+function flushCache(){
+if(!mc||typeof mc.save!=="function"||early.size!==0||configErrors!==0)return;
+try{
+const transformed=[];
+for(const[k,v]of cachedMap){
+if(v===null)transformed.push([k,null]);
+else transformed.push([k,v.bytes,v.edits,v.base,v.restored]);}
+const extras=[];
+for(const[k,v]of extrasMap)extras.push([k,v]);
+mc.save(mc.key,{v:1,side:o.side,ts:Date.now(),targets:Array.from(targets),owned:owned.slice(),
+dropped:dropped.slice(),launcher:launcher?Array.from(launcher):null,transformed,extras});
+}catch(_e){}}
+function scheduleSaveCache(now){
+if(!mc||typeof mc.save!=="function"||early.size!==0||configErrors!==0)return;
+if(now){if(saveTimer!==null){clearTimeout(saveTimer);saveTimer=null;}flushCache();return;}
+if(saveTimer!==null)return;
+saveTimer=setTimeout(function(){saveTimer=null;flushCache();},1200);}
+function ensureLiveMixin(){
+if(liveReady)return;
+liveReady=true;
 java("start","(L"+WM+"$Host;Z)V",[rt.newInstance(HN,_EA),o.side==="client"?1:0]);
 const seen=new Set();
 for(let i=0;i<o.configs.length;i++){
@@ -76644,14 +76672,60 @@ if(seen.has(c.name)){o.say("Mixin config "+c.name+" of "+c.mod.id+" is already t
 seen.add(c.name);
 modOf.set(c.name,c.mod.id);
 try{java("addConfig","(Ljava/lang/String;Ljava/lang/String;I)V",[c.name,c.mod.id,c.level]);}catch(x){
+configErrors++;
 c.mod.errors.push("Mixin config "+c.name+": "+reasonOf(x));
 o.say("Mixin config "+c.name+" of "+c.mod.id+" cannot be read",x);}}
 java("finish","()V",_EA);
+const first="net/minecraft/SharedConstants";
+java("transform","(Ljava/lang/String;[B)[B",[first.replace(/\//g,"."),signed(EM.classBytes(first))]);}
+function getEdits(){return lastCacheRec!==undefined?(lastCacheRec?lastCacheRec.edits:null):java("edits","()[Ljava/lang/String;",_EA);}
+function getBase(){
+if(lastCacheRec!==undefined)return lastCacheRec?lastCacheRec.base:null;
+const b=java("base","()[B",_EA);
+return b===null?null:new Uint8Array(b.buffer,b.byteOffset,b.byteLength);}
+function getRestored(){return lastCacheRec!==undefined?(lastCacheRec?lastCacheRec.restored:null):java("restored","()[Ljava/lang/String;",_EA);}
+/** Reads every configuration and changes the game's classes. Nothing of the game may have run before. */
+function arm(){
+const t0=clock(),defer=rt._deferInvalidate,mod=rt.currentModId;
+rt.currentModId=null;
+inArm=true;
+try{
+rt._deferInvalidate=true;
+try{install();}finally{
+rt._deferInvalidate=defer;
+rt._invalidateCaches();}
+const hit=mc&&mc.hit&&mc.hit.v===1&&mc.hit.side===o.side&&_IA(mc.hit.targets)&&_IA(mc.hit.owned)&&_IA(mc.hit.transformed)?mc.hit:null;
+if(hit!==null){
+for(let i=0;i<hit.targets.length;i++)targets.add(hit.targets[i]);
+owned=hit.owned.slice();
+if(_IA(hit.dropped))for(let i=0;i<hit.dropped.length;i++)dropped.push(hit.dropped[i]);
+if(_IA(hit.launcher))launcher=hit.launcher.slice();
+for(let i=0;i<hit.transformed.length;i++){
+const row=hit.transformed[i];
+if(!row||typeof row[0]!=="string")continue;
+if(row[1]===null)cachedMap.set(row[0],null);
+else cachedMap.set(row[0],{bytes:row[1] instanceof Uint8Array?row[1]:new Uint8Array(row[1]),
+edits:row[2]||null,base:row[3]?(row[3] instanceof Uint8Array?row[3]:new Uint8Array(row[3])):null,restored:row[4]||null});}
+if(_IA(hit.extras))for(let i=0;i<hit.extras.length;i++){
+const row=hit.extras[i];
+if(row&&typeof row[0]==="string"&&row[1])extrasMap.set(row[0],row[1] instanceof Uint8Array?row[1]:new Uint8Array(row[1]));}
 const t1=clock();
 times.setup=t1-t0;
-// The first class asked for makes Mixin read all mixins.
-const first="net/minecraft/SharedConstants";
-java("transform","(Ljava/lang/String;[B)[B",[first.replace(/\//g,"."),signed(EM.classBytes(first))]);
+times.prepare=0;
+ready=true;
+EM.options.transform=transform;
+EM.options.edits=getEdits;
+EM.options.base=getBase;
+EM.options.restored=getRestored;
+EM.options.generate=generate;
+for(const n of targets)if(EM.isTable(n)&&!rt.isAuthProtectedClass(n))rt._resolveClassNoInit(n);
+EM.restoreCallers();
+times.apply=clock()-t1;
+if(typeof console!=="undefined"&&console.log)console.log("[mods] "+o.side+" mixin cache hit ("+applied+" classes in "+Math.round(times.apply)+" ms)");
+return;}
+ensureLiveMixin();
+const t1=clock();
+times.setup=t1-t0;
 const list=java("targets","()[Ljava/lang/String;",_EA),own=java("packages","()[Ljava/lang/String;",_EA);
 for(let i=0;i<list.length;i++)targets.add(list[i].replace(/\./g,"/"));
 owned=Array.from(own,function(p){return p.replace(/\./g,"/");});
@@ -76659,14 +76733,16 @@ const t2=clock();
 times.prepare=t2-t1;
 ready=true;
 EM.options.transform=transform;
-EM.options.edits=function(){return java("edits","()[Ljava/lang/String;",_EA);};
-EM.options.base=function(){const b=java("base","()[B",_EA);return b===null?null:new Uint8Array(b.buffer,b.byteOffset,b.byteLength);};
-EM.options.restored=function(){return java("restored","()[Ljava/lang/String;",_EA);};
+EM.options.edits=getEdits;
+EM.options.base=getBase;
+EM.options.restored=getRestored;
 EM.options.generate=generate;
 for(const n of targets)if(EM.isTable(n)&&!rt.isAuthProtectedClass(n))rt._resolveClassNoInit(n);
 EM.restoreCallers();
+collectExtras();
 times.apply=clock()-t2;
-}finally{rt.currentModId=mod;}}
+scheduleSaveCache(true);
+}finally{inArm=false;rt.currentModId=mod;}}
 function wants(n){
 if(targets.has(n))return true;
 for(let i=0;i<owned.length;i++)if(n.startsWith(owned[i]))return true;
@@ -76678,15 +76754,32 @@ if(busy.length!==0){
 // Asked for by code of a mod that runs while another class is being changed; Mixin cannot do two at once.
 if(targets.has(n)){early.add(n);o.say("Class "+n+" was used too early for its mixins (while changing "+busy[busy.length-1]+")");}
 return raw;}
+if(cachedMap.has(n)){
+const rec=cachedMap.get(n);
+lastCacheRec=rec;
+if(rec===null)return raw;
+if(n===SERVER_MAIN&&rec.edits)launcher=rec.edits;
+applied++;
+return rec.bytes;}
+lastCacheRec=undefined;
 const input=signed(raw),mod=rt.currentModId;
 rt.currentModId=null;
 busy.push(n);
 try{
+if(!liveReady)ensureLiveMixin();
 const out=java("transform","(Ljava/lang/String;[B)[B",[n.replace(/\//g,"."),input]);
-if(out===input||out===null)return raw;
-if(n===SERVER_MAIN)launcher=EM.options.edits();
+lastCacheRec=undefined;
+if(out===input||out===null){
+if(mc){cachedMap.set(n,null);if(!inArm)scheduleSaveCache(false);}
+return raw;}
+const outU8=new Uint8Array(out.buffer,out.byteOffset,out.byteLength);
+if(n===SERVER_MAIN)launcher=getEdits();
+if(mc){
+const ed=java("edits","()[Ljava/lang/String;",_EA),bs=java("base","()[B",_EA),rs=java("restored","()[Ljava/lang/String;",_EA);
+cachedMap.set(n,{bytes:outU8.slice(),edits:ed?Array.from(ed):null,base:bs?new Uint8Array(bs.buffer,bs.byteOffset,bs.byteLength).slice():null,restored:rs?Array.from(rs):null});
+if(!inArm){collectExtras();scheduleSaveCache(false);}}
 applied++;
-return new Uint8Array(out.buffer,out.byteOffset,out.byteLength);
+return outU8;
 }catch(x){
 dropped.push({target:n.replace(/\//g,"."),mixin:null,config:null,modId:null,reason:reasonOf(x)});
 o.say("Mixins of "+n+" failed",x);
@@ -76694,11 +76787,20 @@ return raw;
 }finally{
 busy.pop();
 rt.currentModId=mod;}}
+function isMixinSynthetic(n){
+return n.startsWith("org/spongepowered/asm/synthetic/")||n.startsWith("com/llamalad7/mixinextras/")||n.indexOf("$mixinextras$")>=0||n.indexOf("$Args$")>=0;}
 /** A class Mixin makes up itself, or null. */
 function generate(n){
 if(!ready||busy.length!==0&&n.startsWith("java/"))return null;
+if(extrasMap.has(n))return extrasMap.get(n);
+if(!liveReady){
+if(!isMixinSynthetic(n))return null;
+ensureLiveMixin();}
 const b=java("generate","(Ljava/lang/String;)[B",[n.replace(/\//g,".")]);
-return b===null?null:new Uint8Array(b.buffer,b.byteOffset,b.byteLength);}
+if(b===null)return null;
+const u8=new Uint8Array(b.buffer,b.byteOffset,b.byteLength);
+if(mc){extrasMap.set(n,u8.slice());if(!inArm)scheduleSaveCache(false);}
+return u8;}
 return{arm,transform,generate,classBytes,targets,dropped,early,times,get applied(){return applied;},get launcher(){return launcher;},get packages(){return owned;}};}
 /*engine-fabric-v1*/
 // Fabric API writes the classes that call an event's listeners with the JDK's class-file generator. Here the same
@@ -77474,7 +77576,7 @@ setUpAdapters();
 if(opts.mixins!==false){
 if(getMixinPack()===null)say("The Mixin library is missing: mods cannot change the game");
 else{
-mixins=createEngineMixins(rt,{configs,side,say});
+mixins=createEngineMixins(rt,{configs,side,say,mixinCache:opts.mixinCache});
 mixins.arm();
 for(const d of mixins.dropped){const m=byId.get(d.modId);if(m)problem(m,"Applying Mixin","Mixin "+d.config+":"+d.mixin+(d.target?" into "+d.target:"")+" left out: "+d.reason);}}}
 invoke("preLaunch","net/fabricmc/loader/api/entrypoint/PreLaunchEntrypoint","onPreLaunch");
@@ -78015,7 +78117,7 @@ n++;
 return n;},
 /** Reads the mods and changes the game's classes; has to be done before the game's main method runs. */
 load:function(){
-records=loadEngineMods(rt,jars,{side,onError:parts.onError});
+records=loadEngineMods(rt,jars,{side,onError:parts.onError,mixinCache:parts.mixinCache});
 if(rt._modLoader&&rt._modLoader.byId.size>0)try{modJarStreams(rt);}catch(x){warn("Files in mod jars cannot be opened by the game",x);}
 try{ownLoops(rt);if(side==="server")serverAlone(rt);}catch(x){warn("The start of the game's loops is not prepared for mods",x);}
 if(side==="server"&&rt._modLoader&&rt._modLoader.byId.size>0)try{const n=serverStart(rt,warn);if(n>0&&parts.log)parts.log("server start hooks of mods: "+n);}catch(x){warn("Hooks of mods into the start of the server are not in place",x);}
@@ -78105,12 +78207,82 @@ throw e;}
 out.set(value,p);p+=value.length;}
 if(p!==size)throw new Error("Truncated engine download");
 return out;}
-/** One of the site's files, as bytes or as the value of its JSON text. */
-async function enginePart(url,json,size){
+/** One of the site's files, as raw bytes (gunzipped if needed). */
+async function enginePartBytes(url,size){
 const r=await fetch(url);
 if(!r.ok)throw new Error(String(url).slice(0,120)+": HTTP "+r.status);
-const u=await engineBytes(r,size);
-return json?JSON.parse(new TextDecoder("utf-8").decode(u)):u;}
+return engineBytes(r,size);}
+async function engineRawBytes(raw,size){
+const u=raw instanceof Uint8Array?raw:new Uint8Array(raw);
+const out=u.length>2&&u[0]===0x1F&&u[1]===0x8B?await engineGunzip(u):u;
+if(Number.isSafeInteger(size)&&size>0&&out.length!==size)throw new Error("Engine payload size mismatch");
+return out;}
+const MIXIN_CACHE_DB="minecraft_web263_mxcache",MIXIN_CACHE_STORE="entries",MIXIN_CACHE_MAX=4;
+async function sha256Hex(u8){
+const c=globalScope.crypto;
+if(!c||!c.subtle||typeof c.subtle.digest!=="function")return null;
+const buf=await c.subtle.digest("SHA-256",u8);
+const b=new Uint8Array(buf);
+let out="";
+for(let i=0;i<b.length;i++)out+=(b[i]<16?"0":"")+b[i].toString(16);
+return out;}
+function openMixinCacheDb(){
+return new Promise(function(ok){
+const idb=globalScope.indexedDB;
+if(!idb){ok(null);return;}
+let rq;
+try{rq=idb.open(MIXIN_CACHE_DB,1);}catch(_e){ok(null);return;}
+rq.onupgradeneeded=function(){try{if(!rq.result.objectStoreNames.contains(MIXIN_CACHE_STORE))rq.result.createObjectStore(MIXIN_CACHE_STORE);}catch(_e){}};
+rq.onerror=function(){ok(null);};
+rq.onblocked=function(){ok(null);};
+rq.onsuccess=function(){ok(rq.result);};});}
+async function readMixinCache(key){
+if(!key)return null;
+const db=await openMixinCacheDb();
+if(!db)return null;
+return new Promise(function(ok){
+const finish=function(v){try{db.close();}catch(_e){}ok(v);};
+try{
+const rq=db.transaction(MIXIN_CACHE_STORE,"readonly").objectStore(MIXIN_CACHE_STORE).get(key);
+rq.onsuccess=function(){finish(rq.result||null);};
+rq.onerror=function(){finish(null);};
+}catch(_e){finish(null);}});}
+function writeMixinCache(key,entry){
+if(!key||!entry)return;
+openMixinCacheDb().then(function(db){
+if(!db)return;
+try{
+const tx=db.transaction(MIXIN_CACHE_STORE,"readwrite"),os=tx.objectStore(MIXIN_CACHE_STORE);
+os.put(entry,key);
+const ks=os.getAllKeys(),vs=os.getAll();
+tx.oncomplete=function(){try{db.close();}catch(_e){}};
+tx.onerror=function(){try{db.close();}catch(_e){}};
+tx.onabort=function(){try{db.close();}catch(_e){}};
+let keys=null,vals=null;
+const prune=function(){
+if(!keys||!vals||keys.length<=MIXIN_CACHE_MAX)return;
+const list=keys.map(function(k,i){return{k,ts:(vals[i]&&vals[i].ts)||0};});
+list.sort(function(a,b){return b.ts-a.ts;});
+for(let i=MIXIN_CACHE_MAX;i<list.length;i++)if(list[i].k!==key)try{os.delete(list[i].k);}catch(_e){}};
+ks.onsuccess=function(){keys=ks.result;prune();};
+vs.onsuccess=function(){vals=vs.result;prune();};
+}catch(_e){try{db.close();}catch(_e2){}}});}
+async function prepareMixinCache(g,side,tableU8,classesU8,mixinsU8,jars,givenDigests){
+const q=String(g.__minecraftQuery||(g.location&&g.location.search)||"");
+if(!g.indexedDB||/[?&]nomixincache=1(?:[&]|$)/.test(q))return{cache:null,digests:null};
+try{
+const pd=givenDigests||(await Promise.all([sha256Hex(tableU8),sha256Hex(classesU8),sha256Hex(mixinsU8)]));
+if(!pd||!pd[0]||!pd[1]||!pd[2])return{cache:null,digests:null};
+const sorted=jars.slice().sort(function(a,b){return a.filename<b.filename?-1:a.filename>b.filename?1:0;});
+const jarHashes=await Promise.all(sorted.map(function(j){return sha256Hex(toUint8Array(j.bytes));}));
+if(jarHashes.some(function(h){return!h;}))return{cache:null,digests:pd};
+const spec="mcweb-mxcache-v1|"+side+"|"+pd[0]+"|"+pd[1]+"|"+pd[2]+"|"+sorted.map(function(j,i){return j.filename+":"+j.bytes.length+":"+jarHashes[i];}).join(",");
+const keyHex=await sha256Hex(new TextEncoder().encode(spec));
+if(!keyHex)return{cache:null,digests:pd};
+const key="v1:"+side+":"+keyHex;
+const hit=await readMixinCache(key);
+return{cache:{key,hit,save:writeMixinCache},digests:pd};
+}catch(_e){return{cache:null,digests:null};}}
 function engineTries(v){
 try{
 const ls=globalScope.localStorage;
@@ -78166,9 +78338,11 @@ if(!worker&&states)site.set=states;
 if(!worker&&session&&typeof session.open==="string")site.open=session.open;
 const held=!worker&&session&&typeof session.held==="string"?session.held:null;
 const last=function(on){if(!worker)try{if(on)g.localStorage.setItem(ENGINE_LAST_KEY,"1");else g.localStorage.removeItem(ENGINE_LAST_KEY);}catch(_e){}};
-const prep=(o.off===true||held!==null?Promise.resolve([]):storedMods(states)).then(function(jars){
+const raw=o.raw&&typeof o.raw==="object"?o.raw:null;
+const prep=(o.off===true||held!==null?Promise.resolve([]):worker&&raw&&_IA(raw.jars)?Promise.resolve(raw.jars.slice()):storedMods(states)).then(function(jars){
 if(o.off===true){site.mode="off";site.detail="Started without mods, as the address asks";return null;}
 if(held!==null){site.mode="failed";site.detail=held;reportModIssue(side,null,"Previous mod start",held);return null;}
+const hasFabric=typeof parts.fabric==="string"||!!(raw&&raw.fabric);
 if(!worker){
 for(const j of jars)site.asked[j.filename]=true;
 if(jars.length===0)return null;
@@ -78186,17 +78360,27 @@ reportModIssue(side,null,"Repeated startup failure",site.detail);
 return null;}
 engineTries(n+1);
 const asks=createEngineLoader(null).lacksFabric(jars,{side:"client"})||createEngineLoader(null).lacksFabric(jars,{side:"server"});
-site.fabric=asks!==""&&typeof parts.fabric==="string";
+site.fabric=asks!==""&&hasFabric;
 if(asks!=="")say(site.fabric?"adding Fabric API: "+asks:"Fabric API is missing and this site has none to add: "+asks);
-}else site.fabric=o.fabric===true&&typeof parts.fabric==="string";
-const fabric=site.fabric?enginePart(parts.fabric,false):Promise.resolve(null);
-return Promise.all([enginePart(parts.table,true,sizes.table),enginePart(parts.classes,false,sizes.classes),enginePart(parts.mixins,false,sizes.mixins),storedConfigs(),fabric]).then(function(v){
+}else site.fabric=o.fabric===true&&hasFabric;
+const baseJars=jars.slice();
+const pTable=raw&&raw.table?engineRawBytes(raw.table,sizes.table):enginePartBytes(parts.table,sizes.table);
+const pClasses=raw&&raw.classes?engineRawBytes(raw.classes,sizes.classes):enginePartBytes(parts.classes,sizes.classes);
+const pMixins=raw&&raw.mixins?engineRawBytes(raw.mixins,sizes.mixins):enginePartBytes(parts.mixins,sizes.mixins);
+const pConfigs=worker&&raw&&_IA(raw.configs)?Promise.resolve(raw.configs):storedConfigs();
+const pFabric=site.fabric?(raw&&raw.fabric?engineRawBytes(raw.fabric):enginePartBytes(parts.fabric)):Promise.resolve(null);
+return Promise.all([pTable,pClasses,pMixins,pConfigs,pFabric]).then(async function(v){
+const tableObj=JSON.parse(new TextDecoder("utf-8").decode(v[0]));
 g.__minecraftMcClassPack=v[1];
 g.__minecraftMixinPack=v[2];
 if(v[4]!==null)jars.push({filename:"fabric-api.jar",bytes:v[4],bundled:true});
+const mx=await prepareMixinCache(g,side,v[0],v[1],v[2],jars,raw&&raw.digests||null);
+if(!worker&&raw){
+g.__minecraftWorkerEngineData={translator:raw.translator,bridge:raw.bridge,table:raw.table,classes:raw.classes,mixins:raw.mixins,fabric:site.fabric?raw.fabric:null,jars:baseJars,configs:v[3],digests:mx.digests};}
+else if(worker&&g.__minecraftWorkerEngineData){g.__minecraftWorkerEngineData=null;}
 modBootProgress(g,worker,1);
 say("parts are here, "+jars.length+" mod file(s)"+(v[4]!==null?", Fabric API added":""));
-return{table:v[0],jars,configs:v[3]};});});
+return{table:tableObj,jars,configs:v[3],mixinCache:mx.cache};});});
 // The engine with mods is loaded here; any other one as before.
 const T=g.TeaVM&&g.TeaVM.wasmGC,real=T?T.load:null;
 const mine=function(src){
@@ -78209,7 +78393,7 @@ if(!mine(src))return real.call(T,src,options);
 return prep.then(function(p){
 if(p===null)throw new Error("There are no mods to start this engine with");
 const m=engineMods({side,table:p.table,jars:p.jars,
-onError:function(id,where,x){
+mixinCache:p.mixinCache,onError:function(id,where,x){
 const l=site.engine&&site.engine.runtime._modLoader;
 reportModIssue(side,l&&l.byId.get(id)||{id},where,x);
 if(typeof console!=="undefined"&&console.error)console.error("[mods] "+id+" "+where+": "+(x&&x.__cls?String(x.__cls).replace(/\//g,".")+": "+x.detailMessage:formatErrorShort(x)));}});
@@ -78248,10 +78432,10 @@ const text=was!==null?Promise.resolve(was):fetch(parts.runtime).then(function(r)
 return text.then(function(src){
 const P=JSON.stringify({parts,states,fabric:site.fabric});
 const all=(was===null&&typeof parts.simd==="string"?"try{importScripts("+JSON.stringify(parts.simd)+");}catch(e){}\n":"")+src
-+"\n;(function(){var P="+P+";self.__minecraftGenWorkers=0;"
-+"if(!self.EaglerJvmTranslator){importScripts(P.parts.translator);}"
-+"if(!self.EaglerJvmBridge){importScripts(P.parts.bridge);}"
-+"self.EaglerJvmTranslator.engineBegin({parts:P.parts,worker:true,session:{set:P.states},fabric:P.fabric});})();\n";
++"\n;(function(){var P="+P+",D=self.__minecraftWorkerEngineData||null;self.__minecraftGenWorkers=0;"
++"if(!self.EaglerJvmTranslator){if(D&&typeof D.translator==='string'){(0,eval)(D.translator);}else{importScripts(P.parts.translator);}}"
++"if(!self.EaglerJvmBridge){if(D&&typeof D.bridge==='string'){(0,eval)(D.bridge);}else{importScripts(P.parts.bridge);}}"
++"self.EaglerJvmTranslator.engineBegin({parts:P.parts,raw:D,worker:true,session:{set:P.states},fabric:P.fabric});})();\n";
 site.workerStart=all;
 try{Object.defineProperty(g,"__minecraftWorkerServerRuntime",{configurable:true,enumerable:true,
 get:function(){return site.mode==="failed"?(was===null?undefined:was):all;},set:_NOOP});}catch(_e){g.__minecraftWorkerServerRuntime=all;}
