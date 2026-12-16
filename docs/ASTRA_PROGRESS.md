@@ -2016,6 +2016,20 @@ The samples can miss changes between reads. Concurrent compilation and packing a
 
 The three unmodified shader packs each displayed terrain, shadows and post-processing on WebGL and WebGPU. The WebGPU pass counts were 1/1, 14/14 and 16/16. The WebGL test also confirmed the Ctrl+D shortcut in a focused window, Ctrl+W in fullscreen, and Escape releasing capture. The regression suite passed 594 Node tests. Patch composition, GPU, SIMD, shader, translator and offline checks passed. One CPU-starved translator test timed out and passed at normal scheduling priority with the same limits.
 
+## December 16 — packaged beta 42
+
+Site 82 has SHA-256 `5054cea469500d7d078d14461a8828a45272681b1c97d2f73b2356a5991a4edb`. The packaged translator matched 4,684 of 4,684 JDK 25 results in each execution mode. The 64,108,543-byte mod engine shrank to 55,358,595 bytes. Gzip produced 15,882,257 bytes and Brotli quality 4 produced 14,606,101. The staged engine, bridge and translator matched the build outputs after decompression.
+
+With compilation and other browser jobs stopped, the 12-second motion test recorded 378 changed images on 7852f0e and 479 here with VSync off. The 95th percentile gap between changes fell from 67.69 ms to 27.73 ms. With VSync on the counts were 465 and 452 and the gaps were 28.76 ms and 41.23 ms. These are two runs under software rendering. They support the improvement with VSync off. They give no assurance of smoother VSync or physical GPU performance.
+
+[District 320](../scripts/mod_engine/reviews/district-local-320.json) finished in 877 seconds with **44 verified and 7 partial** out of 51 targets. The audit rechecked 175 files. Both loader snapshots contained all expected entry points. There were no dropped injections, worker crashes or runtime errors in the harness. Of 69 method searches from prior packs, 67 matched. The two absent packet wrapper names carry no credit.
+
+The player took 23 recipe outputs and placed and broke 19 different blocks. Each door and trapdoor toggle reached the server once. The save reopened in 81 seconds. The four stations kept a repaired Efficiency I shovel, an oak log with its four-plank output, both anvil inputs and 128 quartz. Withdrawing the quartz filled two slots. Taking the repaired pickaxe reduced damage from 180 to 118 and consumed one level. The villager still showed one sale for three emeralds and one XP. The mixed set still gave 21 armor. Harvesting mature garlic after rejoin produced two garlic and reset its age to zero.
+
+Macaw’s Windows logged two missing model resources. Inventory HUD logged an update exception and Prickle received HTTP 503. The run left the Tool Stats line, two configuration interfaces and Ecologics world generation unproven. All seven remain partial.
+
+The earlier 9,040 ms warning did not repeat with the compiler and other browsers stopped. Joining still produced warnings of 2,027 and 2,907 ms. The full test-only lookup covered 227,995 block states on each side. The server spent 3.48 seconds in the entry scan and 2.10 seconds in the final scan. The 4,216 and 3,101 ms warnings coincided with those inspections. Both snapshots matched. The windows between seconds 377 and 726 covered 6,960 server ticks averaging 18.25 ms, with a 625.3 ms maximum. After rejoining, seconds 806 through 858 covered 1,040 ticks averaging 19.31 ms, with a 203.4 ms maximum. Neither gameplay interval had a backlog warning. Single ticks can still stall.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
