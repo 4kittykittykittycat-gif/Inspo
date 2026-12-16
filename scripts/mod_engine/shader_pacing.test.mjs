@@ -4,7 +4,7 @@ import test from "node:test";
 
 const src = readFileSync(new URL(
     "../../target_teavm_263/src/main/java/net/minecraft/client/web/WebMain.java", import.meta.url), "utf8");
-const end = src.indexOf("private static native JSObject createPackPacer(");
+const end = src.indexOf("private static native JSObject createGlPacer(");
 const start = src.lastIndexOf('script = """', end);
 assert.ok(start >= 0 && end > start);
 const body = src.slice(start + 'script = """'.length, src.lastIndexOf('"""', end));
@@ -37,7 +37,7 @@ function setup() {
     return { gl, submit, active, document, queue, count:() => scheduled };
 }
 
-test("slow shader frames yield to the browser until the oldest GPU command completes", () => {
+test("slow WebGL frames yield to the browser until the oldest GPU command completes", () => {
     const s = setup();
     s.submit(); s.submit(); s.submit();
     assert.equal(s.count(), 2);
@@ -74,4 +74,8 @@ test("completed frames continue immediately and fence errors do not strand the g
     assert.equal(s.count(), 63);
     assert.equal(s.active.size, 0);
     assert.equal(s.queue.length, 0);
+});
+
+test("missing WebGL sync support retains browser scheduling", () => {
+    assert.equal(factory({}, () => assert.fail(), {}, {}), null);
 });

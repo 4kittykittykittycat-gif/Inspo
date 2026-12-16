@@ -1,12 +1,20 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.39",
+  "version": "26.3.3-beta.40",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.40",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed terrain crashes when translucent blocks require individual draws.",
+        "Reduced WebGL input lag when slow frames pile up with VSync off."
+      ]
+    },
     {
       "version": "26.3.3-beta.39",
       "date": "2026-12-16",

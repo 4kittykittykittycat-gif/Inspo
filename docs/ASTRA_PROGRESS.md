@@ -1965,6 +1965,14 @@ The first release check lost 17 background-thread results. Minification had chan
 
 In a four-pair trial, several direct callbacks with three or more captures fell from 0.78–2.18 µs to 0.02–0.04 µs each. Smaller calls were mixed. The broader benchmark varied under concurrent builds. No overall load-time or frame-rate multiplier follows from these measurements.
 
+## December 16 — WebGL frame pacing and terrain fallback
+
+A terrain section can still require a single draw with the multi-draw extension present. Switching absolute translucent indices off reproduced a render-pass exception on the previous engine. The new path checks the actual layer programs and draw requirements before deferring section data. The same scene kept drawing with the switch off and after restoring it. Rechecked all three shader packs, then disabled them. Fullscreen Chrome delivered Ctrl with W, A, S, D and 1 to the focused canvas.
+
+Unpaced WebGL now checks the oldest of three frame fences without blocking the event loop. With VSync off at 854×480, render distance 4, simulation distance 5 and seed 123456789, two 12-second Chromium movement tests against 7852f0e measured median animation callback intervals of 600–608 ms. Two completed runs here measured 66–67 ms. Returning to the title took 0.82–1.08 seconds versus 17.55–20.20 seconds. Cold titles took 5.79–6.40 seconds versus 4.84–4.97 seconds under concurrent build load. One additional run stopped at the save list. The next run reopened its world twice. These are software rendering results on llvmpipe. The callback interval cannot establish hardware FPS or input latency.
+
+The patch composition, shader, WebGPU, SIMD, translator, bridge, world and Node checks passed. Keep VSync and WebGPU on their existing scheduling paths.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

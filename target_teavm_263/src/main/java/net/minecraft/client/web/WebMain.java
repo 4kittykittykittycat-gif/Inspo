@@ -351,7 +351,7 @@ public class WebMain {
 		WebGL2RenderingContext gl = rawContext.cast();
 		GlApi.captureMode = capture;
 		GlApi.init(gl);
-		packPacer = createPackPacer(rawContext, SCHEDULE);
+		glPacer = createGlPacer(rawContext, SCHEDULE);
 		GlCompat.setup(gl.getExtension(JSString.valueOf("EXT_texture_filter_anisotropic")) != null);
 		return true;
 	}
@@ -397,7 +397,7 @@ public class WebMain {
 	private static long frameStartMs;
 	private static final FramePacer FRAME_PACER = new FramePacer();
 	private static JSObject pacerPort;
-	private static JSObject packPacer;
+	private static JSObject glPacer;
 
 	private static boolean visibilitySyncInstalled;
 	private static boolean pageHiddenCached;
@@ -437,9 +437,9 @@ public class WebMain {
 	private static void scheduleFrame() {
 		if (com.mojang.blaze3d.webgpu.WebGpuBackend.live()) {
 			paceGpuFrame(SCHEDULE);
-		} else if (packPacer != null && net.minecraft.client.web.shaderpack.ShaderPacks.isActive()
-			&& minecraft != null && (!minecraft.options.enableVsync().get() || trackedFramerateLimit() < 60)) {
-			pacePackFrame(packPacer);
+		} else if (glPacer != null && minecraft != null
+			&& (!minecraft.options.enableVsync().get() || trackedFramerateLimit() < 60)) {
+			paceGlFrame(glPacer);
 		} else {
 			scheduleReadyFrame();
 		}
@@ -520,10 +520,11 @@ public class WebMain {
 		""")
 	private static native void paceGpuFrame(FrameCallback cb);
 
-	// Without animation-frame pacing, a slow pack can queue seconds of GPU
+	// Without animation-frame pacing, a slow draw can queue seconds of GPU
 	// work ahead of input. Check the fence from two frames ago without
 	// blocking the main thread. The browser still controls vsynced frames.
 	@JSBody(params = {"gl", "resume"}, script = """
+		if (!gl.fenceSync || !gl.clientWaitSync || !gl.deleteSync) { return null; }
 		var oldest = null, latest = null, waiting = null;
 		function poll() {
 			if (gl.clientWaitSync(waiting, 0, 0) === gl.TIMEOUT_EXPIRED) {
@@ -542,10 +543,10 @@ public class WebMain {
 			if (waiting) { poll(); } else { resume(); }
 		};
 		""")
-	private static native JSObject createPackPacer(JSObject gl, FrameCallback resume);
+	private static native JSObject createGlPacer(JSObject gl, FrameCallback resume);
 
 	@JSBody(params = {"pace"}, script = "pace();")
-	private static native void pacePackFrame(JSObject pace);
+	private static native void paceGlFrame(JSObject pace);
 
 	@JSBody(params = {"cb"}, script = "var ch = new MessageChannel(); ch.port1.onmessage = function() { cb(); }; return ch.port2;")
 	private static native JSObject createPacerPort(FrameCallback cb);
