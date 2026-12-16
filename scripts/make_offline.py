@@ -3588,7 +3588,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			simdSrc = "";
 			runtime = "";
 			var splitWasm = /[?&]splitwasm(?:[=&]|$)/.test(location.search || "");
-			var engineMods = null;
+			var engineMods = null, startingMods = engineWanted && !engineOff;
 			function engineData(name) {
 				var s = payload("p-engine-" + name);
 				if (!s) { throw new Error("Missing embedded mod engine part " + name); }
@@ -3614,6 +3614,7 @@ window.__minecraftBootMain = async function (__ctx) {
 				}
 				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, off: engineOff });
 			}
+			startingMods = !!engineMods;
 			if (engineMods) {
 				window.__minecraftEngineChosen = true;
 				var gz = new Blob([engineData("wasm")]);
@@ -3716,6 +3717,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			};
 			var before = Promise.resolve(shell.beforeMain ? shell.beforeMain() : null).catch(function () {});
 			var teavm = (await Promise.all([TeaVM.wasmGC.load(module), before]))[0];
+			startingMods = false;
 			var rawV2Index = null;
 			if (assetsV2Promise) {
 				var v2Done = await assetsV2Promise;
@@ -3814,7 +3816,16 @@ window.__minecraftBootMain = async function (__ctx) {
 			stage("Starting", 100);
 			fitCanvas();
 			shell.engineStarting();
-			teavm.exports.main([]);
+			startingMods = !!engineMods;
+			var mainResult = teavm.exports.main([]);
+			if (engineMods && mainResult && typeof mainResult.catch === "function") {
+				mainResult.catch(function (err) {
+					if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", err);
+					shell.bootFailed(err);
+					console.error("[26.3-offline] modded game failed", err);
+				});
+			}
+			startingMods = false;
 			var offlineTitleNotified = false;
 			function notifyOfflineTitle() {
 				if (offlineTitleNotified) { return; }
@@ -4000,6 +4011,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			seedShaderPacks(shaderPacks, meta.shaderpacks);
 			shaderPacks = null;
 		} catch (error) {
+			if (startingMods && shell.modBootFailure) shell.modBootFailure("Starting game with mods", error);
 			shell.bootFailed(error);
 			console.error("[26.3-offline] startup failed", error);
 		}

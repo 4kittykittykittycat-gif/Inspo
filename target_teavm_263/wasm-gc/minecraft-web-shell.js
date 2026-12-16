@@ -481,6 +481,109 @@
 		window.WebSocket = Wrapped;
 	}
 
+	// Startup can fail before the translator is available. A failed engine site
+	// already reported its exception to the player.
+	T.modBootFailure = function (stage, error, profile) {
+		if (!profile && window.__minecraftEngineSite && window.__minecraftEngineSite.mode === "failed") return;
+		T.modFailure({ mod: profile || "Mod loader", stage: stage, detail: String(error && error.message || error || "Unknown error") });
+	};
+
+	// Only structured mod diagnostics enter the report. Copying is explicit.
+	// The invite is a plain external link without the report or a referrer.
+	T.modFailure = (function () {
+		var panel, list, status, manual, count, revision = 0, seen = new Map(), rows = [];
+		function clean(value, limit) {
+			return (typeof value === "string" ? value : "").slice(0, 2048)
+				.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, " ")
+				.replace(/\b(?:https?|wss?|turns?|stuns?|file|blob|data):\S+/gi, "[address]")
+				.replace(/(?:\b[a-z]:[\\/]|\/(?:home|Users|workspace|private|tmp|var|etc|root)\/)\S+/gi, "[path]")
+				.replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi, "[email]")
+				.replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[private]")
+				.replace(/\b(?:bearer|authorization|cookie|session[_-]?token|client[_-]?secret|(?:access|refresh|msa|mc|xbl|xsts|id)[_-]?token|token|sessionid|password|secret|api[_-]?key)\b["'\s:=]+[^\n]*/gi, "[private]")
+				.replace(/[a-z0-9+_-]{64,}={0,2}/gi, "[private]")
+				.replace(/\s+/g, " ").trim().slice(0, limit);
+		}
+		function copy() {
+			var at = revision, version = document.querySelector('meta[name="webcraft-version"]');
+			var report = "Webcraft " + clean(window.__webcraftVersion || (version && version.content), 48) +
+				"\n" + rows.join("\n\n");
+			function fallback() {
+				if (at !== revision || panel.hidden) return;
+				manual.value = report;
+				manual.hidden = false;
+				manual.focus();
+				manual.select();
+				status.textContent = "Clipboard unavailable. Select and copy the report below.";
+			}
+			try {
+				navigator.clipboard.writeText(report).then(function () {
+					if (at === revision) status.textContent = "Report copied. Review it before sharing.";
+				}, fallback);
+			} catch (e) { fallback(); }
+		}
+		function dismiss() {
+			revision++;
+			panel.hidden = true;
+			list.textContent = "";
+			manual.value = "";
+			rows.length = 0;
+		}
+		function build() {
+			count = el("strong", { id: "tc-mod-title" });
+			list = el("div", { class: "tc-mod-list", "aria-live": "polite", tabindex: "0" });
+			status = el("div", { class: "tc-mod-status", role: "status" });
+			manual = el("textarea", { readonly: "", "aria-label": "Mod error report", rows: "4" });
+			panel = el("section", { id: "tc-mod-error", class: "tc-toast", "aria-labelledby": count.id }, [
+				el("div", { class: "tc-mod-heading" }, [count, el("button", {
+					type: "button", text: "\u00d7", "aria-label": "Dismiss mod errors", onclick: dismiss
+				})]),
+				list, status, manual,
+				el("div", { class: "tc-toast-actions" }, [
+					el("button", { type: "button", class: "tc-btn tc-small", text: "Copy report", onclick: copy }),
+					el("a", { class: "tc-btn tc-small", href: "https://discord.gg/NraC6mKXZj",
+						text: "Join Webcraft Discord", target: "_blank", rel: "noopener noreferrer" })
+				])
+			]);
+			["keydown", "keyup", "pointerdown", "mousedown", "mouseup", "click", "wheel"].forEach(function (name) {
+				panel.addEventListener(name, function (e) {
+					if (name === "keydown" && e.key === "Escape") dismiss();
+					e.stopPropagation();
+				});
+			});
+			document.body.appendChild(panel);
+		}
+		return function (issue) {
+			if (!issue || typeof issue.detail !== "string" || !issue.detail) return;
+			var mod = clean(issue.mod, 100) || "Mod loader";
+			if (issue.version && issue.version !== "unknown") mod += " " + clean(issue.version, 48);
+			var phase = clean(issue.stage, 170) || "Loading";
+			var detail = clean(issue.detail, 700) || "Unknown error";
+			var side = issue.side === "server" ? "Server" : "Client";
+			var line = mod + " (" + side + ")\n" + phase + "\n" + detail;
+			var now = Date.now();
+			if (rows.indexOf(line) !== -1 || (seen.has(line) && now - seen.get(line) < 30000)) return;
+			if (seen.size >= 32) seen.delete(seen.keys().next().value);
+			seen.set(line, now);
+			if (rows.length >= 12) {
+				if (status) status.textContent = "Showing the first 12 errors. See the log for more.";
+				return;
+			}
+			rows.push(line);
+			revision++;
+			ready(function () {
+				if (!panel) build();
+				panel.hidden = false;
+				manual.hidden = true;
+				count.textContent = rows.length === 1 ? "Mod error" : rows.length + " mod errors";
+				status.textContent = "Need help? Copy the report and share it in Discord.";
+				list.appendChild(el("div", {}, [
+					el("strong", { text: mod }), el("span", { text: side }),
+					el("div", { text: phase }), el("div", { text: detail })
+				]));
+			});
+		};
+	})();
+
 	T.toast = function (title, body, actions, ms) {
 		ready(function () {
 			var stack = document.getElementById("tc-toasts") || document.body.appendChild(el("div", { id: "tc-toasts", "aria-live": "polite" }));

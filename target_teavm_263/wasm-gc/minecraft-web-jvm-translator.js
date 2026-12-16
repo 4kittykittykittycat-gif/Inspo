@@ -50357,7 +50357,9 @@ if(!mid)return;
 const t=getModTelemetry(mid);
 if(t){
 t.hookSkips=(t.hookSkips|0)+1;
-t.lastHookError=(hookName?(hookName+": "):"")+String(errMsg||"");}},
+const message=(hookName?(hookName+": "):"")+String(errMsg||"");
+if(t.lastHookError!==message)reportModIssue(this.__side==="SERVER"?"server":"client",loadedModsById.get(mid)||{id:mid},"Running "+(hookName||"Java hook"),errMsg);
+t.lastHookError=message;}},
 _recordStubEvent(kind,sig){
 const target=this.currentModId?getModTelemetry(this.currentModId):globalStubStats;
 if(!target)return;
@@ -77086,7 +77088,7 @@ const wide=_IA(m.json.accessWidener)?m.json.accessWidener:[m.json.accessWidener]
 for(let i=0;i<wide.length;i++){
 if(typeof wide[i]!=="string"||!wide[i].trim())continue;
 const path=wide[i].trim().replace(/^\/+/,""),meta=m.dir.entries.get(path);
-if(!meta){m.errors.push("Missing "+path);continue;}
+if(!meta){problem(m,"Reading access widener","Missing "+path);continue;}
 const text=decodeUtf8Bytes(extractZipEntry(m.dir,meta,false));
 rt.loadAccessWidener(text);
 tweak(text);}
@@ -77374,13 +77376,16 @@ for(const m of mods){
 const l=m.json.languageAdapters;
 if(!l||typeof l!=="object")continue;
 for(const name of _OK(l)){
-if(name==="default"||adapters.has(name)){m.errors.push("Duplicate language adapter key: "+name);continue;}
+if(name==="default"||adapters.has(name)){problem(m,"Loading language adapter","Duplicate language adapter key: "+name);continue;}
 const prev=rt.currentModId;
 rt.currentModId=m.id;
 try{adapters.set(name,rt.newInstance(String(l[name]).replace(/\./g,"/"),_EA));}
 catch(x){failed(m.id,"Language adapter "+name,x);}
 finally{rt.currentModId=prev;}}}}
 /** Remembers that something of a mod went wrong. */
+function problem(m,where,detail){
+m.errors.push(detail);
+if(opts.onError)opts.onError(m.id,where,detail);}
 function failed(id,what,x){
 if(opts.onError)opts.onError(id,what,x);
 const m=byId.get(id),text=what+" failed: "+formatErrorShort(x);
@@ -77508,7 +77513,7 @@ if(getMixinPack()===null)say("The Mixin library is missing: mods cannot change t
 else{
 mixins=createEngineMixins(rt,{configs,side,say});
 mixins.arm();
-for(const d of mixins.dropped){const m=byId.get(d.modId);if(m)m.errors.push("Mixin "+d.config+":"+d.mixin+(d.target?" into "+d.target:"")+" left out: "+d.reason);}}}
+for(const d of mixins.dropped){const m=byId.get(d.modId);if(m)problem(m,"Applying Mixin","Mixin "+d.config+":"+d.mixin+(d.target?" into "+d.target:"")+" left out: "+d.reason);}}}
 invoke("preLaunch","net/fabricmc/loader/api/entrypoint/PreLaunchEntrypoint","onPreLaunch");
 const list=[];
 for(let i=0;i<jars.length;i++){if(jars[i]){const r=record(of.get(i),jars[i],i);byFile.set(r.filename,r);list.push(r);}}
@@ -77872,7 +77877,15 @@ if(config&&b[p]===0xC0&&ref&&ref.name===_MC+"server/WorldStem")return slot;}}
 return -1;};
 // A cancellation returns from main. Leave a zero below each callback's
 // operands so an early return reports cancellation instead of falling through.
-const before=[0x03],early=[0x03],late=[0x03],failure=[0x03],placed=[];
+const before=[0x03],early=[0x03],late=[0x03],storage=[0x03],failure=[0x03],placed=[];
+// In Main the saves path is already on the stack when createDefault
+// receives it. Only independent callbacks may cross to the worker. The
+// validator rejects code that reads that path or other desktop locals.
+const beforeStorage=function(start,end){
+return start>0&&end+1<at.length-1&&b[at[start-1]]===0xB6&&
+siteKeyAt(cp,b,at[start-1])==="Mjava/io/File.toPath()Ljava/nio/file/Path;"&&b[at[end]]===0xB8&&
+siteKeyAt(cp,b,at[end])==="M"+STORAGE_SOURCE+".createDefault(Ljava/nio/file/Path;)L"+STORAGE_SOURCE+";"&&
+localRef(end+1,true)>0;};
 let access=null;
 let k=0,phase=0,slot=-1;
 for(const [op,n]of editRuns(text)){
@@ -77894,7 +77907,8 @@ slot=-1;
 continue;}
 const error=phase===2&&failure.length===1?errorLocal(k,end):-1;
 if(error>0)slot=error;
-if((phase!==1&&slot<1&&!(phase===2&&beforeDirectory(k,end)))||!accept(k,end,slot,error>0?PACK_ERROR:SERVER_SERVICES)){
+const opening=phase===2&&slot<1&&beforeStorage(k,end);
+if((phase!==1&&slot<1&&!opening&&!(phase===2&&beforeDirectory(k,end)))||!accept(k,end,slot,error>0?PACK_ERROR:SERVER_SERVICES)){
 hooks.left.push([key,what]);
 k=end;
 slot=-1;
@@ -77904,7 +77918,7 @@ continue;}
 // before entrypoints can register content. Unshifted callbacks at the
 // timer can freeze the registries and must still run afterwards.
 const setup=phase===1&&b[at[end]]===0xB8&&siteKeyAt(cp,b,at[end])==="M"+_MC+"server/Bootstrap.validate()V";
-const out=error>0?failure:slot>0?late:setup?before:early;
+const out=error>0?failure:slot>0?late:opening?storage:setup?before:early;
 // Store the method's second argument in the original local. All copied
 // instructions retain their lengths, including short branches.
 if(slot>0&&out.length===1){
@@ -77933,7 +77947,7 @@ out.push(0x57,0x04,0xAC);
 return{name,descriptor:"([Ljava/lang/String;"+extra+")Z",accessFlags:ACC_STATIC|0x1000,annotations:[],
 code:{bytes:new Uint8Array(out),exceptionTable:[],maxStack:md.code.maxStack+1,maxLocals:md.code.maxLocals}};};
 return{before:make(before,"web$beforeMods",""),early:make(early,"web$bootstrap",""),late:make(late,"web$services",SERVER_SERVICES),
-access,failure:make(failure,"web$packFailure",PACK_ERROR)};}
+storage:make(storage,"web$beforeStorage",""),access,failure:make(failure,"web$packFailure",PACK_ERROR)};}
 function startWorkerMods(rt,mixins,start){
 if(!mixins||!mixins.targets.has(SERVER_MAIN))return start();
 const c=rt._resolveClassNoInit(SERVER_MAIN);
@@ -77946,6 +77960,23 @@ if(entry.before&&!rt.compileMethod(c,entry.before)(rt,[args]))throw Error("Serve
 start();
 if(entry.early&&!rt.compileMethod(c,entry.early)(rt,[args]))throw Error("Server bootstrap cancelled by a mod");
 const worker=_MC+"client/web/WebWorkerServer",hooks=rt._engine.mixins,counts=hooks.bytecodeOnly;
+if(entry.storage){
+// The worker may open many worlds, but the dedicated launcher runs once.
+// Preserve a failed initialization so a retry cannot skip the failure.
+const run=rt.compileMethod(c,entry.storage),key="beforeWorldStorage()V",hit=worker+"."+key;
+counts[hit]=0;
+let attempted=false,failure;
+rt._engine.replace(worker,key,function(){
+if(counts[hit])return;
+if(attempted)throw failure;
+attempted=true;
+try{
+if(!run(rt,[args]))throw Error("World storage setup cancelled by a mod");
+counts[hit]++;
+}catch(x){
+failure=x;
+reportModIssue("server",null,"Preparing modded world storage",x);
+throw x;}});}
 if(entry.access){
 const key="worldAccess("+WORLD_ACCESS+")"+WORLD_ACCESS,hit=worker+"."+key;
 counts[hit]=0;
@@ -77985,9 +78016,15 @@ if(side==="server")startWorkerMods(rt,l.mixins,l.start);
 else l.start();};
 globalScope.__minecraftEngineMode={table:parts.table,log:parts.log||_NOOP,count:parts.count===true,
 profile:function(id,name){return rt.__bridgeCtx._engineProfile(id,name);},
-onStart:function(kind){started();if(parts.onStart)parts.onStart(kind,rt);},
-onJsError:parts.onJsError||function(x){warn("An error in JavaScript reached the game",x);},
-onTrap:parts.onTrap||function(x){warn("The engine stopped a call",x);}};
+onStart:function(kind){
+try{started();}catch(x){if(parts.onError)parts.onError("Mod loader","Starting mod callbacks",x);throw x;}
+if(parts.onStart)parts.onStart(kind,rt);},
+onJsError:parts.onJsError||function(x){
+if(parts.onError&&rt&&rt.currentModId)parts.onError(rt.currentModId,"Calling JavaScript",x);
+warn("An error in JavaScript reached the game",x);},
+onTrap:parts.onTrap||function(x){
+if(parts.onError)parts.onError(rt&&rt.currentModId||"Mod engine","Calling WebAssembly",x);
+warn("The engine stopped a call",x);}};
 rt=side==="server"?getServerRuntime({}):getSharedRuntime();
 // The integrated server runs a separate JVM. Fabric API normally skips
 // registry sync for a local owner because desktop singleplayer shares IDs.
@@ -78030,6 +78067,30 @@ get records(){return records;}};}
 // with gzip is unpacked here.
 const ENGINE_SESSION_KEY="minecraft.webmods.session",ENGINE_TRIES_KEY="minecraft.webmods.engineTries",ENGINE_LAST_KEY="minecraft.webmods.engineLast",ENGINE_MAX_TRIES=3;
 const engineHeldByFile=new Map();
+// Report only attributed failures. Never serialize a runtime, file, stack or configuration.
+function reportModIssue(side,mod,stage,error){
+try{
+const g=globalScope,shell=g.MinecraftWeb,worker=side==="server"&&typeof g.document==="undefined"&&typeof g.postMessage==="function";
+if(!worker&&!(shell&&typeof shell.modFailure==="function"))return;
+const name=mod&&(mod.json&&mod.json.name||mod.name||mod.id);
+const issue={side,mod:String(name||"Mod loader").slice(0,100),version:String(mod&&mod.version||"").slice(0,48),
+stage:String(stage).slice(0,170),detail:formatErrorShort(error).slice(0,1024)};
+if(worker){
+// A broken callback could run every tick. Bound both messages and retained strings.
+const site=engineSiteNow();
+if(site){
+const sent=site.reported||(site.reported=new Set());
+if(sent.size>=16)return;
+const key=issue.mod+"\n"+issue.stage+"\n"+issue.detail;
+if(sent.has(key))return;
+sent.add(key);}
+g.postMessage({__webcraftModFailure:issue});}
+else shell.modFailure(issue);
+}catch(_e){/* A diagnostic must never replace the original exception. */}}
+function reportModPlan(side,r){
+const state=r.status||r.runtimeStatus;
+if(state==="error"||state==="inactive")reportModIssue(side,r,state==="error"?"Reading mod archive":"Checking requirements",r.reason||r.runtimeReason);}
+
 /** How this page stands with mods, or null on a site without an engine for them: {mode,detail,side,files,asked,open}.
     mode "engine": the mods in files run; "none": there was none to start; "off", "safe", "failed": held back, and
     detail says why. asked are the mod files this start was to run (the stored choice, or the one given for this
@@ -78099,7 +78160,8 @@ function engineTitle(){
 const s=engineSiteNow();
 if(s!==null&&s.side==="client")engineTries(0);}
 /** Gives up an engine with mods that did not start, so that the page can go on with the plain one. */
-function engineAbandon(site,x){
+function engineAbandon(site,x,stage){
+if(site.mode!=="failed")reportModIssue(site.side,null,stage,x);
 site.mode="failed";
 site.detail=x&&x.__cls?String(x.__cls).replace(/\//g,".")+(x.detailMessage?": "+x.detailMessage:""):formatErrorShort(x);
 site.files={};
@@ -78143,17 +78205,21 @@ const held=!worker&&session&&typeof session.held==="string"?session.held:null;
 const last=function(on){if(!worker)try{if(on)g.localStorage.setItem(ENGINE_LAST_KEY,"1");else g.localStorage.removeItem(ENGINE_LAST_KEY);}catch(_e){}};
 const prep=(o.off===true||held!==null?Promise.resolve([]):storedMods(states)).then(function(jars){
 if(o.off===true){site.mode="off";site.detail="Started without mods, as the address asks";return null;}
-if(held!==null){site.mode="failed";site.detail=held;return null;}
+if(held!==null){site.mode="failed";site.detail=held;reportModIssue(side,null,"Previous mod start",held);return null;}
 if(!worker){
 for(const j of jars)site.asked[j.filename]=true;
 if(jars.length===0)return null;
-const runs=function(s){return createEngineLoader(null).plan(jars,{side:s}).some(function(r){return r.status==="active";});};
-if(!runs("client")&&!runs("server"))return null;
+const plan=createEngineLoader(null).plan(jars,{side});
+const active=function(r){return r.status==="active";};
+if(!plan.some(active)&&!createEngineLoader(null).plan(jars,{side:"server"}).some(active)){
+for(const r of plan)reportModPlan(side,r);
+return null;}
 const n=engineTries();
 if(n>=ENGINE_MAX_TRIES){
 engineTries(0);
 site.mode="safe";
 site.detail="The mods did not start "+n+" times in a row, so the game started without them";
+reportModIssue(side,null,"Repeated startup failure",site.detail);
 return null;}
 engineTries(n+1);
 const asks=createEngineLoader(null).lacksFabric(jars,{side:"client"})||createEngineLoader(null).lacksFabric(jars,{side:"server"});
@@ -78180,12 +78246,17 @@ if(!mine(src))return real.call(T,src,options);
 return prep.then(function(p){
 if(p===null)throw new Error("There are no mods to start this engine with");
 const m=engineMods({side,table:p.table,jars:p.jars,
-onError:function(id,where,x){if(typeof console!=="undefined"&&console.error)console.error("[mods] "+id+" "+where+": "+(x&&x.__cls?String(x.__cls).replace(/\//g,".")+": "+x.detailMessage:formatErrorShort(x)));}});
+onError:function(id,where,x){
+const l=site.engine&&site.engine.runtime._modLoader;
+reportModIssue(side,l&&l.byId.get(id)||{id},where,x);
+if(typeof console!=="undefined"&&console.error)console.error("[mods] "+id+" "+where+": "+(x&&x.__cls?String(x.__cls).replace(/\//g,".")+": "+x.detailMessage:formatErrorShort(x)));}});
 site.engine=m;
 const opts=_OA({},options||{},{installImports:function(i){if(options&&options.installImports)options.installImports(i);m.imports(i);}});
 return real.call(T,src,opts).then(function(tv){
 m.attach(tv.instance.exports);
 const put=m.configs(p.configs),records=m.load(),L=m.runtime._modLoader;
+for(const r of records)if(r&&!r.skippedDuplicate)reportModPlan(side,r);
+if(L&&L.aside)for(const mod of L.aside.values())if(mod.parent)reportModIssue(side,mod,"Checking requirements",mod.aside);
 for(const j of p.jars)if(j.bundled!==true)site.files[j.filename]=true;
 // The files whose mod runs here, and whether a mod is among them that hands every mod's assets and data to the game
 // (the resource loader of Fabric API) or brings the shared tags: the game then has the real files, as on an install
@@ -78200,7 +78271,7 @@ say("started with "+(L?L.mods.length:0)+" mod(s), "+put+" config file(s)"+(L&&L.
 for(const r of records)if(r.errors&&r.errors.length&&typeof console!=="undefined"&&console.warn)console.warn("[mods] "+r.id+": "+r.errors.slice(0,6).join(" | "));
 return tv;});
 }).catch(function(x){
-engineAbandon(site,x);
+engineAbandon(site,x,"Starting mod engine");
 if(typeof console!=="undefined"&&console.error)console.error("[mods] The game could not start with mods: "+site.detail,x&&x.stack||"");
 throw x;});};
 return prep.then(function(p){
@@ -78223,7 +78294,7 @@ try{Object.defineProperty(g,"__minecraftWorkerServerRuntime",{configurable:true,
 get:function(){return site.mode==="failed"?(was===null?undefined:was):all;},set:_NOOP});}catch(_e){g.__minecraftWorkerServerRuntime=all;}
 return{wasm:parts.wasm};});
 }).catch(function(x){
-engineAbandon(site,x);
+engineAbandon(site,x,"Preparing mods");
 if(typeof console!=="undefined"&&console.error)console.error("[mods] The mods could not be prepared: "+site.detail,x&&x.stack||"");
 throw x;});}
 /** What the page is told about mod files while the engine that runs here has none of them: set aside ones say so,
@@ -78240,6 +78311,7 @@ const fixed=p.status==="error"||p.status==="inactive"&&!(p.needs&&p.needs.length
 const r={ok:fixed&&p.status==="inactive",engineRecord:true,held:true,id:p.id,name:p.name,version:p.version,filename:j.filename,classesLoaded:0,methodsCompiled:0,entrypointsRun:[],
 mixinsAttached:0,mixinsUnsupported:0,unsupportedTargets:[],needsRestart:!fixed,setAside:fixed&&p.status==="inactive",
 runtimeStatus:fixed?p.status:"restart",runtimeReason:fixed?p.reason:why,errors:fixed&&p.status==="inactive"?[]:[fixed?p.reason:why],summary:fixed?p.reason:why};
+if(fixed&&site.mode!=="off"&&site.mode!=="failed"&&site.mode!=="safe")reportModPlan(site.side,p);
 engineHeldByFile.set(j.filename,r);
 if(p.id)engineHeldByFile.set(p.id,r);
 return r;});}

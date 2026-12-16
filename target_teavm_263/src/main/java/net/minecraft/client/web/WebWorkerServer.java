@@ -379,8 +379,11 @@ public final class WebWorkerServer extends MinecraftServer {
 	}
 
 	// Dispatch points for server launcher injections. The worker has no CLI
-	// or dedicated-server Main stack. Only the current world's storage and
-	// the exception from an unsuccessful pack load cross these boundaries.
+	// or dedicated-server Main stack. The mod engine weaves these methods
+	// before linking. The plain engine needs no launcher callbacks.
+	private static void beforeWorldStorage() {
+	}
+
 	private static LevelStorageSource.LevelStorageAccess worldAccess(final LevelStorageSource.LevelStorageAccess access) {
 		return access;
 	}
@@ -399,7 +402,9 @@ public final class WebWorkerServer extends MinecraftServer {
 			throw new IllegalStateException("A world is already saved in the folder \"" + spec.levelId
 				+ "\". Nothing was changed: please create the world again");
 		}
-		LevelStorageSource levelSource = LevelStorageSource.createDefault(Path.of(WebSaves.SAVES));
+		final Path savesPath = Path.of(WebSaves.SAVES);
+		beforeWorldStorage();
+		LevelStorageSource levelSource = LevelStorageSource.createDefault(savesPath);
 		final LevelStorageSource.LevelStorageAccess opened = levelSource.createAccess(spec.levelId);
 		final LevelStorageSource.LevelStorageAccess access;
 		try {

@@ -291,6 +291,65 @@ const access="L"+source+"$LevelStorageAccess;", error="Ljava/lang/Exception;";
 const shape=t=>"("+t+")"+t;
 const warning="(Ljava/lang/String;Ljava/lang/Throwable;)V";
 
+function withStorage({cancel=false,change=()=>{}}={}) {
+    const f=fixture({cancel}),{rt,cp,bytes,c,mixins}=f;
+    cp.push({tag:10,owner:"java/io/File",name:"toPath",descriptor:"()Ljava/nio/file/Path;"},
+        {tag:10,owner:source,name:"createDefault",descriptor:"(Ljava/nio/file/Path;)L"+source+";"});
+    // Move the two callbacks with a cancellation check in front of the storage factory.
+    const code=c.methodDefs[key].code;
+    code.bytes=Uint8Array.of(...bytes.slice(0,10),...bytes.slice(-5,-1),0x19,24,0xb6,0,11,
+        ...bytes.slice(10,-5),0xb8,0,12,0x3a,29,0xb1);
+    mixins.launcher[2]="=1+2=5+16=3";
+    rt._engine.replace=(who,method,handler)=>{
+        assert.equal(who,worker);
+        assert.equal(method,"beforeWorldStorage()V");
+        assert.equal(f.prepare,undefined);
+        f.prepare=()=>handler(rt,null);
+    };
+    change({cp,b:code.bytes,c});
+    return f;
+}
+
+test("the pre-storage launcher callbacks wait for the first open and run once per worker",()=>{
+    const f=withStorage();
+    f.run(()=>f.seen.push("register"));
+    assert.deepEqual(f.seen,["register","first"]);
+    assert.equal(f.hooks.left.length,0);
+    assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[0]);
+    f.prepare();
+    f.prepare();
+    assert.deepEqual(f.seen,["register","first","second","last"]);
+    assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[1]);
+});
+
+test("a cancelled or throwing launcher cannot be bypassed by opening another world",()=>{
+    for(const cancel of [false,true]){
+        const f=withStorage({cancel});
+        if(!cancel)f.c.methods["handler$last"+full]=()=>{f.seen.push("thrown");throw Error("storage error");};
+        f.run();
+        for(let i=0;i<2;i++)assert.throws(f.prepare,cancel?/cancelled/:/storage error/);
+        assert.deepEqual(f.seen,cancel?["first","second"]:["first","second","thrown"]);
+        assert.deepEqual(Object.values(f.hooks.bytecodeOnly),[0]);
+    }
+});
+
+test("pre-storage dispatch requires a proven site and an independent callback",()=>{
+    for(const change of [
+        ({cp})=>{cp[11].owner="fixture/File";},
+        ({cp})=>{cp[12].name="other";},
+        ({cp})=>{cp[12].descriptor="()L"+source+";";},
+        ({b})=>{b[b.length-6]=0xb6;},
+        ({b})=>{b[b.length-3]=0x19;},
+        ({b})=>{b[32]=24;} // read the desktop File local
+    ]){
+        const f=withStorage({change});
+        f.run();
+        assert.equal(f.prepare,undefined);
+        assert.equal(f.hooks.left.length,1);
+        assert.deepEqual(f.seen,["first"]);
+    }
+});
+
 function withWorld({cancel=false,fail="",change=()=>{}}={}) {
     const f=fixture(),{rt,c,cp,bytes,mixins,seen}=f,code=c.methodDefs[key].code;
     const handlers=new Map();

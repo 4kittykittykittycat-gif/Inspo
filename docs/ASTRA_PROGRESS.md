@@ -1931,6 +1931,14 @@ The seven partial reviews cover two missing window resources, an Inventory HUD u
 
 This branch incorporates upstream main through `7852f0e`. The district run used the frozen pre-integration site, so its observations cannot establish performance or compatibility on the merged runtime.
 
+## December 16 — In-game reports and the storage launcher
+
+The client displays a dismissible report for failed file reads, installs, Java or JavaScript startup, and attributed callbacks. Window and worker reports share a bounded notice. The copy button uses the clipboard or selects a read-only text fallback. The external invite carries no report data. A Chromium regression test loads a stored mod with a missing dependency and verifies clipboard denial, redaction, layout and dismissal. Run `python3 scripts/mod_engine/probe/check_mod_notice.py --chrome PATH` on the sources or add `--site` for a staged build.
+
+A dedicated server main injection at the call creating level storage went unplaced in the integrated worker. The worker had zero chiseling recipes while the client had 46. The engine now checks the file-to-path call, storage factory, result store and injected bytecode before moving a self-contained callback. It runs at the first storage open in the worker. Retries preserve cancellation and throwable identity. All 22 launcher unit tests passed. The original failed gameplay attempt remains uncredited pending another live test.
+
+`WebWorkerServer`, `engine.txt` and the mod engine need to be rebuilt together. The worker transports diagnostics independently of BOOT and game packets. The release notice, shared shell, CSS, installer and boot error paths also changed. Keep the directory and offline bootstraps aligned.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

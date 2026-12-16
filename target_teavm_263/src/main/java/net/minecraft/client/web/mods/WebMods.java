@@ -3369,7 +3369,9 @@ public final class WebMods {
 					status = msg == null || msg.isEmpty()
 						? (ok ? ("Installed modpack " + packLabel) : ("Modpack install failed: " + packLabel))
 						: msg;
-					toast(ok ? "Modpack installed" : "Modpack install failed", truncate(status, 92));
+					if (ok) {
+						toast("Modpack installed", truncate(status, 92));
+					}
 					notifyChanged();
 				});
 			return null;
@@ -3378,7 +3380,7 @@ public final class WebMods {
 		if (info.kind == ModJarInspector.ModKind.INVALID) {
 			ModJarInspector.clearUnzipCache();
 			status = "Could not add " + filename + ": " + info.compatibilitySummary;
-			toast("Could not add " + filename, info.compatibilitySummary);
+			reportModFailure(filename, "", "Reading mod file", info.compatibilitySummary);
 			return info.compatibilitySummary;
 		}
 
@@ -3411,7 +3413,7 @@ public final class WebMods {
 		} catch (Throwable e) {
 			ModJarInspector.clearUnzipCache();
 			status = "Could not store " + storedName + " (out of browser space?)";
-			toast("Could not add " + filename, "The browser refused to store it (out of space?)");
+			reportModFailure(filename, "", "Saving mod", "The browser refused to store this file. Check available space and storage permissions.");
 			return "store failed";
 		}
 
@@ -3456,7 +3458,6 @@ public final class WebMods {
 					toast("Added JS mod", info.displayTitle());
 				} else {
 					status = "JS error in " + storedName + ": " + mod.runtimeError;
-					toast("JS mod error: " + info.name, truncate(mod.runtimeError, 80));
 				}
 			} else if (info.kind == ModJarInspector.ModKind.DATA_ASSET_MOD) {
 				String extracted = extractModPacksInternal(mod, bytes, true);
@@ -5961,12 +5962,13 @@ public final class WebMods {
 			if (mod.jvmNeedsNative3DRenderer || "unsupported_3d".equals(mod.jvmRuntimeStatus)) {
 				String why = !mod.jvmRuntimeReason.isEmpty() ? mod.jvmRuntimeReason : "requires native 3D world/GPU shaders";
 				status = info.name + " [3D/GPU Unsupported]: " + why;
+				reportModFailure(info.name, info.version, "Renderer unavailable", why);
 			} else if ("error".equals(mod.jvmRuntimeStatus)) {
 				String why = !mod.jvmRuntimeReason.isEmpty() ? mod.jvmRuntimeReason
 					: (!mod.jvmLastHookError.isEmpty() ? mod.jvmLastHookError : "runtime hook errors");
 				status = "Java mod runtime error in " + info.name + ": " + why;
-				if (!quiet) {
-					toast("Java mod error: " + info.name, truncate(why, 72));
+				if (!jsEngineReport(mod.file)) {
+					reportModFailure(info.name, info.version, "Running Java mod", why);
 				}
 			} else if (!mod.jvmHasUnsupportedMixins && !"partial".equals(mod.jvmRuntimeStatus) && mod.jvmHookSkips == 0) {
 				status = "Loaded Java mod: " + info.name + " (offline translator: " + mod.jvmSummary + ")";
@@ -6009,9 +6011,6 @@ public final class WebMods {
 			jsImportFabricJar(mod.file, info.displayTitle(), Int8Array.copyFromJavaArray(bytes));
 		} else {
 			status = "Java mod error in " + info.name + ": " + mod.runtimeError;
-			if (!quiet) {
-				toast("Java mod error: " + info.name, truncate(mod.runtimeError, 80));
-			}
 		}
 	}
 
@@ -6102,6 +6101,10 @@ public final class WebMods {
 			mod.jvmSummary = summary == null ? "" : summary;
 			mod.runtimeError = (err == null || err.isEmpty()) ? "Offline Java translator could not load this mod" : err;
 			runningJvmFiles.remove(mod.file);
+			// Linked engine reports (including nested jars) already carry a more specific stage.
+			if (!isBuilderConnected() && !jsEngineReport(mod.file)) {
+				reportModFailure(mod.info.name, mod.info.version, "Loading Java mod", mod.runtimeError);
+			}
 			System.out.println("[webmods] Java mod translation error (" + mod.file + "): " + mod.runtimeError);
 		}
 	}
@@ -6231,6 +6234,7 @@ public final class WebMods {
 				mod.jvmTranslated = false;
 				mod.jvmSummary = "";
 				mod.runtimeError = "Failed to load offline Java mod runtime";
+				reportModFailure(mod.info.name, mod.info.version, "Starting translator", mod.runtimeError);
 				continue;
 			}
 			readyMods.add(mod);
@@ -6279,6 +6283,7 @@ public final class WebMods {
 		String source = ModJarInspector.extractJsSource(mod.file, bytes, mod.info);
 		if (source == null || source.trim().isEmpty()) {
 			mod.runtimeError = "Could not extract JS source";
+			reportModFailure(mod.info.name, mod.info.version, "Reading JavaScript mod", mod.runtimeError);
 			mod.jsRunning = false;
 			runningJsFiles.remove(mod.file);
 			refreshJvmHookFlags();
@@ -6292,6 +6297,7 @@ public final class WebMods {
 			runningJsFiles.add(mod.file);
 		} else {
 			mod.runtimeError = err;
+			reportModFailure(mod.info.name, mod.info.version, "Starting JavaScript mod", err);
 			mod.jsRunning = false;
 			runningJsFiles.remove(mod.file);
 			System.out.println("[webmods] JS mod error (" + mod.file + "): " + err);
@@ -6686,6 +6692,11 @@ public final class WebMods {
 		}
 		return s.length() > max ? s.substring(0, max) + "..." : s;
 	}
+
+	@JSBody(params = { "name", "version", "stage", "detail" }, script = ""
+		+ "var shell = typeof window !== 'undefined' && window.MinecraftWeb;"
+		+ "if (shell && shell.modFailure) { shell.modFailure({mod:name, version:version, stage:stage, detail:detail || 'Unknown error'}); }")
+	public static native void reportModFailure(String name, String version, String stage, String detail);
 
 	public static void toast(final String title, final String message) {
 		Minecraft mc = Minecraft.getInstance();
@@ -7613,6 +7624,16 @@ public final class WebMods {
 			"fnSyncLiveState", "fnListJson", "fnStatus", "fnProfileJson", "fnSelectProfile",
 			"fnAddText", "fnSetEnabled", "fnRemove", "fnExtractPack", "fnReloadAll", "fnOnListenersChanged"},
 		script = ""
+		+ "function listenerFailed(entry, event, e) {"
+		+ "  var msg = 'Unknown error';"
+		+ "  try { msg = String(e && e.message || e).slice(0, 1024); } catch (ignored) {}"
+		+ "  if (entry.failure === msg) { entry.repeats++; } else { entry.failure = msg; entry.repeats = 1; }"
+		+ "  var n = entry.repeats;"
+		+ "  if ((n & (n-1)) === 0) { console.error('[webmods] ' + event + ' listener error (' + entry.owner + ', ' + n + ' times):', e); }"
+		+ "  if (n === 1 && window.MinecraftWeb && window.MinecraftWeb.modFailure) {"
+		+ "    window.MinecraftWeb.modFailure({mod:entry.owner, stage:'JavaScript ' + event + ' listener', detail:msg});"
+		+ "  }"
+		+ "}"
 		+ "var listeners = { tick: [], frame: [], screen: [], worldJoin: [], worldLeave: [], chunkLoad: [], chunkUnload: [] };"
 		+ "var unloads = {};"
 		+ "var hudItems = {};"
@@ -7821,12 +7842,12 @@ public final class WebMods {
 		+ "    var st = getState();"
 		+ "    if (len === 1) {"
 		+ "      var single = raw[0];"
-		+ "      try { single.fn(st, tick); } catch (e) { console.error('[webmods] tick listener error (' + single.owner + '):', e); }"
+		+ "      try { single.fn(st, tick); } catch (e) { listenerFailed(single, 'tick', e); }"
 		+ "      return;"
 		+ "    }"
 		+ "    var arr = raw.slice();"
 		+ "    for (var i = 0; i < arr.length; i++) {"
-		+ "      try { arr[i].fn(st, tick); } catch (e) { console.error('[webmods] tick listener error (' + arr[i].owner + '):', e); }"
+		+ "      try { arr[i].fn(st, tick); } catch (e) { listenerFailed(arr[i], 'tick', e); }"
 		+ "    }"
 		+ "  },"
 		+ "  emitFrame: function(frame, nowMs, dtMs, fps, screen, inWorld) {"
@@ -7841,42 +7862,42 @@ public final class WebMods {
 		+ "    frameInfo.inWorld = !!inWorld;"
 		+ "    if (len === 1) {"
 		+ "      var single = raw[0];"
-		+ "      try { single.fn(frameInfo); } catch (e) { console.error('[webmods] frame listener error (' + single.owner + '):', e); }"
+		+ "      try { single.fn(frameInfo); } catch (e) { listenerFailed(single, 'frame', e); }"
 		+ "      return;"
 		+ "    }"
 		+ "    var arr = raw.slice();"
 		+ "    for (var i = 0; i < arr.length; i++) {"
-		+ "      try { arr[i].fn(frameInfo); } catch (e) { console.error('[webmods] frame listener error (' + arr[i].owner + '):', e); }"
+		+ "      try { arr[i].fn(frameInfo); } catch (e) { listenerFailed(arr[i], 'frame', e); }"
 		+ "    }"
 		+ "  },"
 		+ "  emitScreen: function(next, prev, title) {"
 		+ "    var arr = listeners.screen.slice();"
 		+ "    for (var i = 0; i < arr.length; i++) {"
-		+ "      try { arr[i].fn(next || null, prev || null, title || ''); } catch (e) { console.error('[webmods] screen listener error (' + arr[i].owner + '):', e); }"
+		+ "      try { arr[i].fn(next || null, prev || null, title || ''); } catch (e) { listenerFailed(arr[i], 'screen', e); }"
 		+ "    }"
 		+ "  },"
 		+ "  emitWorldJoin: function(dim) {"
 		+ "    var arr = listeners.worldJoin.slice();"
 		+ "    for (var i = 0; i < arr.length; i++) {"
-		+ "      try { arr[i].fn(dim); } catch (e) { console.error('[webmods] worldJoin listener error (' + arr[i].owner + '):', e); }"
+		+ "      try { arr[i].fn(dim); } catch (e) { listenerFailed(arr[i], 'worldJoin', e); }"
 		+ "    }"
 		+ "  },"
 		+ "  emitWorldLeave: function() {"
 		+ "    var arr = listeners.worldLeave.slice();"
 		+ "    for (var i = 0; i < arr.length; i++) {"
-		+ "      try { arr[i].fn(); } catch (e) { console.error('[webmods] worldLeave listener error (' + arr[i].owner + '):', e); }"
+		+ "      try { arr[i].fn(); } catch (e) { listenerFailed(arr[i], 'worldLeave', e); }"
 		+ "    }"
 		+ "  },"
 		+ "  emitChunkLoad: function(cx, cz) {"
 		+ "    var arr = listeners.chunkLoad.slice();"
 		+ "    for (var i = 0; i < arr.length; i++) {"
-		+ "      try { arr[i].fn(cx | 0, cz | 0); } catch (e) { console.error('[webmods] chunkLoad listener error (' + arr[i].owner + '):', e); }"
+		+ "      try { arr[i].fn(cx | 0, cz | 0); } catch (e) { listenerFailed(arr[i], 'chunkLoad', e); }"
 		+ "    }"
 		+ "  },"
 		+ "  emitChunkUnload: function(cx, cz) {"
 		+ "    var arr = listeners.chunkUnload.slice();"
 		+ "    for (var i = 0; i < arr.length; i++) {"
-		+ "      try { arr[i].fn(cx | 0, cz | 0); } catch (e) { console.error('[webmods] chunkUnload listener error (' + arr[i].owner + '):', e); }"
+		+ "      try { arr[i].fn(cx | 0, cz | 0); } catch (e) { listenerFailed(arr[i], 'chunkUnload', e); }"
 		+ "    }"
 		+ "  },"
 		+ "  unloadMod: function(file) {"
@@ -8619,6 +8640,7 @@ public final class WebMods {
 		+ "if (!res || typeof res !== 'object') { return; }"
 		+ "var reports = window.__eaglerJvmReports || (window.__eaglerJvmReports = {});"
 		+ "var cur = reports[filename] || {};"
+		+ "cur.engineRecord = res.engineRecord === true;"
 		+ "cur.ok = !!(res.ok || cur.ok);"
 		+ "cur.classesLoaded = res.classesLoaded ? (res.classesLoaded | 0) : (cur.classesLoaded | 0);"
 		+ "cur.entrypointsRun = Array.isArray(res.entrypointsRun) ? res.entrypointsRun.length : (res.entrypointsRun ? (res.entrypointsRun | 0) : (cur.entrypointsRun | 0));"
@@ -8635,6 +8657,9 @@ public final class WebMods {
 		+ "cur.lastHookError = typeof res.lastHookError === 'string' ? res.lastHookError.trim() : '';"
 		+ "reports[filename] = cur;")
 	private static native void jsSyncJvmReportCache(String filename, String modId);
+
+	@JSBody(params = {"filename"}, script = "var r = window.__eaglerJvmReports && window.__eaglerJvmReports[filename]; return !!(r && r.engineRecord);")
+	private static native boolean jsEngineReport(String filename);
 
 	@JSBody(params = {"filename"}, script = "var r = window.__eaglerJvmReports && window.__eaglerJvmReports[filename]; return r && r.summary ? String(r.summary) : '';")
 	private static native String jsJvmReportSummary(String filename);
