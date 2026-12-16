@@ -1921,6 +1921,16 @@ In the desktop launcher the loader starts just before the timer invocation. A ca
 
 Site 74 is `3ede2ba78bede48fcd68cdd0407244ab761f8facfc178a7b1e253746712ae219`. Local 306 crafted the tool and opened its real WidgetContainerScreen. The earlier disconnect is gone. The next step left four cobblestone on the cursor. The client loaded 46 shaping recipes and the server reported zero. No credit. The worker tests passed 19/19 and the full Node run passed 570 tests at that revision. Both strict JDK modes matched 4,680 results. Patch composition, translator, SIMD, WebGPU, bridge, world, linked packs, runtime, dependency, migration, live enum and worker launcher checks passed.
 
+## December 16 — Shared reload with 51 targets
+
+[District 301](../scripts/mod_engine/reviews/district-local-301.json) on beta 35 (site 74) completed in 1,165 seconds. The audit accepted **44 of 51** gameplay reviews. The server and client agreed on 6,926 items, 6,271 blocks, 178 entity types and 227,995 block states before and after rejoining. Both recorded zero runtime errors. These are 44 verified targets on this distribution. The earlier high of 101 on site 69 remains separate.
+
+The player took 23 crafting outputs and placed and broke 19 different blocks. A single save held four populated workstations, the Oceanographer’s refreshed trade, equipped armor and flowering garlic. After rejoin the player collected the enchanted shovel and four planks, took the repaired pickaxe and split 128 quartz into two stacks. Taking the anvil output and closing the menu put the tool in the first free hotbar slot. Damage fell from 180 to 118 and the cost was one level. The stored trade still showed one use for four emeralds and two XP.
+
+The seven partial reviews cover two missing window resources, an Inventory HUD update exception, Prickle’s 503 response, an unproven tool-stat line, two untouched settings screens and Ecologics biome and fauna behavior. Of 68 method lookups from earlier packs, three config editor calls were absent. The client and server both sampled live config sync on the two joins. No config editor claim uses the missing samples.
+
+This branch incorporates upstream main through `7852f0e`. The district run used the frozen pre-integration site, so its observations cannot establish performance or compatibility on the merged runtime.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

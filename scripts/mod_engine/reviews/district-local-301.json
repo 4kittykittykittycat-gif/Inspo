@@ -1,0 +1,1569 @@
+{
+  "build": "local-301-district",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-74",
+    "files": 5146,
+    "sha256": "3ede2ba78bede48fcd68cdd0407244ab761f8facfc178a7b1e253746712ae219"
+  },
+  "files": {
+    "build/site-astra-74/minecraft-web-jvm-translator.js": "4fff3dc767833638d1e5321b86521c60911c6fdfdbdcb475c03215ea746e0285",
+    "build/site-astra-74/wasm-gc/classes263m.wasm": "979474258ab2ef19e7f2924e005c01d1dedb2c4505e3633a11030f8c4b4ac0d4",
+    "build/pack-local-301-district/district-armor-before.jpg": "82b44381f0189310c91ebc26f073234ab0bc38188727ed97209e74062d07db65",
+    "build/pack-local-301-district/district-armor-chest.jpg": "7be1dfe3dd33f4dd256f036032048d05adfe9cdaad592c022d4551ac8a46c737",
+    "build/pack-local-301-district/district-armor-equipped.jpg": "531501123ac2a67216d82f2cb9cbfbe7ee69effc1ff9444990d107e3e042fb6a",
+    "build/pack-local-301-district/district-armor-feet.jpg": "964f42ba9d4eaed48c53045a98ffdb8b275ca237fc05efc8cf6dc33e04727cce",
+    "build/pack-local-301-district/district-armor-head.jpg": "060f9f32112dde9afb04f754fa2a07e9cba3eb843f96382dd7acc8ab838402ac",
+    "build/pack-local-301-district/district-armor-hud.jpg": "f9b4e891f186481dae9557e5e00f98ca535ff8dff6b95960fc679e17aa6749f3",
+    "build/pack-local-301-district/district-armor-legs.jpg": "fd46b24f27cfce2a2f2d387b10821ee12154614606f36ab7ba816ab70346976a",
+    "build/pack-local-301-district/district-armor-restored.jpg": "4a8b841caae95f2a4e73cab884c4fb0f1bd5fd24fc9fa0f29417674ec04de1fb",
+    "build/pack-local-301-district/district-built-10.jpg": "2a5c3c10b28010863375276f31614b3fcd1ee5703cf60b879841d7cf4862b92f",
+    "build/pack-local-301-district/district-built-11.jpg": "9df51dc1aa2bd694e8afb912ac35714a00f3472c22d54085d1852d01f4cd08c9",
+    "build/pack-local-301-district/district-built-12.jpg": "1e582180f0a102f1a036553e1d76e7ff1253e960c973492acbe07b68acfa36d6",
+    "build/pack-local-301-district/district-built-13.jpg": "2092df80cc40ee1c5d33dc2368c06818dddd00b0616383ba84e977bce14b89ad",
+    "build/pack-local-301-district/district-built-14.jpg": "e28683c066d1cc06314b99fb7a108a9ac01924c06ee98036c9a5d2cb69f5e082",
+    "build/pack-local-301-district/district-built-15.jpg": "9f9f24b99bd52e94e98cc25e2cf906e3da48f7ae594068628f09e9fa2ca68162",
+    "build/pack-local-301-district/district-built-16.jpg": "46e70ac99e5aaa5b59fba29281b4bf75d8650d96ffcafaa22f7f53fb86846a7e",
+    "build/pack-local-301-district/district-built-17.jpg": "315715baa3bcd475829da0db8557d36a37039151326bd9ba9f23b9ef4635279b",
+    "build/pack-local-301-district/district-built-18.jpg": "9f6055173605a2adb15ad6758114e9e7e3b9e72d4971993467935d7db8cf59b0",
+    "build/pack-local-301-district/district-built-19.jpg": "3ab16d2583f7b56df72fa9cad5c56c73ec116e73b18b317cfab31409f6c239f7",
+    "build/pack-local-301-district/district-built-20.jpg": "e697449e66452c426aa9f56e0a54a6870e6a6f29b91725d9863a56186052c24e",
+    "build/pack-local-301-district/district-built-21.jpg": "229d8d1839b3d7132974a83dadb7bb1e81728f7a778471ca37244e671cc40db6",
+    "build/pack-local-301-district/district-built-22.jpg": "92e09e2cd47952552c69ed08c8fc32c353f6e997075329167e21127f8aa2723c",
+    "build/pack-local-301-district/district-built-4.jpg": "f5d232bdd7b5bddc64a1cdfa5bd9dc9276a3943639586370cf6ff07eb14fc19f",
+    "build/pack-local-301-district/district-built-5.jpg": "677ab0fb3e5a5766ccc51b61e5d73ad8f1be4a3978cdac0824876b49f1cdfdb5",
+    "build/pack-local-301-district/district-built-6.jpg": "1489f5256f9e4b7b5f8740884406ba07bca2dc17ed9393deba00fea1364e1be2",
+    "build/pack-local-301-district/district-built-7.jpg": "f44fc866b8f2b5c42565d0a685d74548a58887c5386be133a91608f8957e15b3",
+    "build/pack-local-301-district/district-built-8.jpg": "3a2fb6eaaaf94bc3a8bab48c5219e498a3660a3b8a87ba6aac492a0bb8e2bf36",
+    "build/pack-local-301-district/district-built-9.jpg": "73a8275da4037ddb1bac6e6d581ff2f000433da6065f930a107d4a0bdfb737c1",
+    "build/pack-local-301-district/district-changed-20.jpg": "03c30542f72804c454679c10f7771449a98f98979f1776a3006e4e31f483f10f",
+    "build/pack-local-301-district/district-changed-21.jpg": "1a42d08c24a9c869f750995f92b74dbb4ae436ef6ce44a49bdb899ab5d58a5d5",
+    "build/pack-local-301-district/district-crafted-1.jpg": "26463386a0ecec9c723e6b417ba8fec0175adf69c7edeeec40f36a29dc6c45f3",
+    "build/pack-local-301-district/district-crafted-10.jpg": "0ac2ecd83b174ca395177a5b92dce70b543e7ea9106a6dc8cec7922de708b052",
+    "build/pack-local-301-district/district-crafted-11.jpg": "a275f0f5a8dc3cb3c554f9e5a9bc1ac3ea76e8de92f1137289d1724d55a54d50",
+    "build/pack-local-301-district/district-crafted-12.jpg": "05f7eb20f773e7ad444a53c09a4d5dcff75b282cfd976824c4c724bd9277139b",
+    "build/pack-local-301-district/district-crafted-13.jpg": "d96b01f73180307cbd033d87196282dc00bdf06cd914b46589609a6f321181b0",
+    "build/pack-local-301-district/district-crafted-14.jpg": "97b7047d9d3c2727620cd62886810d274ff2fb3904429db9b84e0f6e8baf8716",
+    "build/pack-local-301-district/district-crafted-15.jpg": "69ccd7cfc5132dea34dc68ee3541a2ddce043469ae8b332cb6ce6d165ccd9fbf",
+    "build/pack-local-301-district/district-crafted-16.jpg": "4d67bc32e544eb65e9f7af3a77e96687a14593ce13c7d87b6a6bbe9cb79bb3f8",
+    "build/pack-local-301-district/district-crafted-17.jpg": "6a244b87c8aefbef8e13288be7fa48d317eb14c16710fb723cc9d844b2125054",
+    "build/pack-local-301-district/district-crafted-18.jpg": "f0bdf4738ad6373ce6ebb341984e2c48c1c447130fa7a685c882e5e656f9baee",
+    "build/pack-local-301-district/district-crafted-19.jpg": "2ce0d12e23eda6e8599f2d07d5d9c33f2ab13f74e52341d714191e283c9b3c24",
+    "build/pack-local-301-district/district-crafted-2.jpg": "77c0736f035d26e8e62b8cefcc42f4e17bceef0471831695e9c50fab51686a8f",
+    "build/pack-local-301-district/district-crafted-20.jpg": "8fbbeea26fad22aed9a62cdf3cb4aea723a5e49aa713a9c59839d6e542b69cd5",
+    "build/pack-local-301-district/district-crafted-21.jpg": "57924c012b54fc59ceb520c22052d2b9b6e3bde9f1f2b32513460f2e316dd9da",
+    "build/pack-local-301-district/district-crafted-22.jpg": "36bb917062d0cb68a15a0a60ee340a2f3b748122911e5eadb721ad14d9a51993",
+    "build/pack-local-301-district/district-crafted-23.jpg": "0ab98214c8ce901d45221ec6c92613a736e79eab3901bd1edc97764992dcd2de",
+    "build/pack-local-301-district/district-crafted-3.jpg": "6e776fa1243b9aa872f2a5ea93569fff00e039632847bc493ec9ad007e4791e8",
+    "build/pack-local-301-district/district-crafted-4.jpg": "db7338809063a17f223e56422de4df33e6fc10335276f184228c79dc9b3d2800",
+    "build/pack-local-301-district/district-crafted-5.jpg": "0e93bc64e256162967f773c3ad6234abcc9a7c9a7c3d07842b29a44254147a63",
+    "build/pack-local-301-district/district-crafted-6.jpg": "fcbf791b269e6dc5e62aaed59d7b786cfc13fa95854da2701f2a74b23b99353f",
+    "build/pack-local-301-district/district-crafted-7.jpg": "23a287ae790eb6d1453db830e3645be226723032527ef0b3579e0c095375dadf",
+    "build/pack-local-301-district/district-crafted-8.jpg": "72764c894bf63f7fbf6ab2e19ecf8ddb5ac2739a469a234f54d1840d8fc8fe62",
+    "build/pack-local-301-district/district-crafted-9.jpg": "8fc231ffd13e604d24dc8af85aeb4f69cfe739d7db61ba7c1af3851dcad87c26",
+    "build/pack-local-301-district/district-create-methods.json": "add09a7208d9cd849edc9d378e481240ba2d8f3c146d448061134ff1bed3bb88",
+    "build/pack-local-301-district/district-create.cpuprofile": "dfe54bcac780326a9f4464e6a51421b268fa5e6238bffd2409ac7936fe58d436",
+    "build/pack-local-301-district/district-create.jpg": "ba5084ed659762832346c6d597db3c6b274e5d8ae883e71969692bf9123d0877",
+    "build/pack-local-301-district/district-crop-1-collected.jpg": "4011c69f6f51dfb9f0832f93d7f9b9ff28e799f1e305b7d5bbe7bd0493c02a83",
+    "build/pack-local-301-district/district-crop-1-planted.jpg": "c8d416b9344cadc83dfd227e67f59e4569a8106e050e296b09857881d40ab32b",
+    "build/pack-local-301-district/district-crop-1-replanted.jpg": "a74e56c07ffa29c5fe3faf07d74955f9e44d32948336dde29a8de694a99b09b5",
+    "build/pack-local-301-district/district-crop-1-ripe.jpg": "ad3aca224224bbe23163b4846bb2153d7baf508b25fae51dadf051423c98c6af",
+    "build/pack-local-301-district/district-crop-2-collected.jpg": "b0bd570de2e064a39b4d65f8d030c30ea8b25485313209f1b019d9a24e417a51",
+    "build/pack-local-301-district/district-crop-2-planted.jpg": "d1ce193e2411e19eaad5b2cefd557ba4f4f25b3c975c51f2d0d6c0cc98d88a1f",
+    "build/pack-local-301-district/district-crop-2-replanted.jpg": "3404ff4119020bef0730fc7fb68c0dcaa272534942090bb4405ffda49a937e7b",
+    "build/pack-local-301-district/district-crop-2-ripe.jpg": "c78c53f6d3561407b51600951d43315a528123f52329beb3a35f6c2e6e41ee83",
+    "build/pack-local-301-district/district-display-active.jpg": "f0a27e83a23de2e552b2bfcc46d44fc033f73b8ae769a47546dddf63fcb403ad",
+    "build/pack-local-301-district/district-display-before-clear.jpg": "991b1e47dcde96eb9a7dc535b947af40503dd60551640d3cbb9532c1e9fe81fc",
+    "build/pack-local-301-district/district-display-cleared.jpg": "b7496d51c768ac1632dd07e8cdc96a30d163f44d2dbf626da5c3e6ca7fe1e8f6",
+    "build/pack-local-301-district/district-display-control.jpg": "b25540803275f4f9934e824d479706252dcaeb07aa5922e350e78fc7200e4fb7",
+    "build/pack-local-301-district/district-display-later.jpg": "e70bbd734a23d0b762ca8965c90c230000a665287e51c68310fb63b8cc2b3afe",
+    "build/pack-local-301-district/district-held-1.jpg": "1549004a8502b6f9e7b035312308538744fc708a4f07f41331e117853185fbeb",
+    "build/pack-local-301-district/district-held-2.jpg": "efcbd06c2b3c95c9c40ad9c3f60691153504bf2af0b768be3064cdad07c9c9e8",
+    "build/pack-local-301-district/district-held-3.jpg": "78bf4c9c7f0dded4685d506a7c8ab178312eba24ed58911c50fa93d4006e4601",
+    "build/pack-local-301-district/district-held-4.jpg": "339e702a30d6336e9ed57d6798f79785a9e0455b409c59a6afaeebaf068f3eba",
+    "build/pack-local-301-district/district-held-5.jpg": "e20cc16855e93e13979b830b0af18a0ab76d93d0255ff4998fae0b712e86d1d5",
+    "build/pack-local-301-district/district-interactions-methods.json": "b3a3d6ed63e021471003ec0d670771211a72756471eda311eff9fc4c1cc275bb",
+    "build/pack-local-301-district/district-interactions.cpuprofile": "4fc45fadba66a23291d937fe294022f86a54b0949564fb217dac6d9d0430b413",
+    "build/pack-local-301-district/district-inventory.jpg": "9063ffbbae2fc82a2e45076dee529feb922e6b77a412c74af8a03c879221c920",
+    "build/pack-local-301-district/district-join-methods.json": "a62755347793aeed7927e4ab46af6c4d2056a226d71bad2a78f47d5979565925",
+    "build/pack-local-301-district/district-join.cpuprofile": "7d30ce68e394c9d3c3dfeae1ea67466d161505c77b17923d27c6ea5f230ec7c1",
+    "build/pack-local-301-district/district-market-direct.jpg": "1ca64e54e6d5409ad4eae7e2479cb657d4b65e1ca8f843aa7271367d4f4a8941",
+    "build/pack-local-301-district/district-market-open.jpg": "b8193186b1bebb4db848713cee24bc55a1cdc6a04465c82009970724cf219140",
+    "build/pack-local-301-district/district-market-preview.jpg": "d44114e784258208b291a0c5af27358e080b55cf11edb1bfe4c1f46389a83901",
+    "build/pack-local-301-district/district-market-refreshed.jpg": "a3cf7357a97576e61004563edfed15aa139760d9c6a6cb956030b93034d88283",
+    "build/pack-local-301-district/district-market-restored.jpg": "fb2f8368c7b63e9130114db8c7591f1eafc4e9acb9d484efa0f79503bd413e79",
+    "build/pack-local-301-district/district-market-taken.jpg": "06cbba9fa22f80109fb1aa5a21cd9621c24942d115cac3f52e042613e34f6226",
+    "build/pack-local-301-district/district-pair-4.jpg": "b42e55f7d968613b9b12dcea75652aaca147950741a7c9ca72f20f66c3d48ddd",
+    "build/pack-local-301-district/district-recipe-1.jpg": "5018a2752c818f9ab8a3d9d7f38f8f0eb6d825c7d4d0438038a635fdb6828ad2",
+    "build/pack-local-301-district/district-recipe-10.jpg": "ed8272738b16b9bd47fbf1e1f61131f88572bfef3cac1cad354c7ba4035523c7",
+    "build/pack-local-301-district/district-recipe-11.jpg": "3d7839b28eeb58daa804ec46ebb7e6c1b6d89dbcd600b3a6a8b4d38cfabcc36d",
+    "build/pack-local-301-district/district-recipe-12.jpg": "b46eeb7ef95080a7d0d75255df6561e5d0c294569b0ea19aea03e0297b6d79cc",
+    "build/pack-local-301-district/district-recipe-13.jpg": "06eb125debbc59abed55372f90b6e01414fda3da6f0e570db2e3211c11362526",
+    "build/pack-local-301-district/district-recipe-14.jpg": "308aabcedabc48ec637ce2c13c68ea0fc7e4b9199619c2c706a7028b59c7500a",
+    "build/pack-local-301-district/district-recipe-15.jpg": "b1718feb1ad4f2130504ad5eb688d9d4f94769039536b3ce0f27553b130b13b9",
+    "build/pack-local-301-district/district-recipe-16.jpg": "f4d8b99c0fcffa2b358a29ad68bb99f2cee14fe9627996ded26836411ef87325",
+    "build/pack-local-301-district/district-recipe-17.jpg": "f8c82fef16540be17e002bfc8f3370727ac6324279c0e9949f50d3cc6bd4082e",
+    "build/pack-local-301-district/district-recipe-18.jpg": "9bd515493008a3231901b1a76620f0e096e9feed6aad765bcb3b0e0e602ebe77",
+    "build/pack-local-301-district/district-recipe-19.jpg": "125af560dc3610d1c9c2d4f2ffaa6a8ede0621fe43cc3173a7adfd100fd18b87",
+    "build/pack-local-301-district/district-recipe-2.jpg": "dc94c800927000030a8c3065704a5d932bb72d6cd1fa11c3f5d41b2e993fd4ce",
+    "build/pack-local-301-district/district-recipe-20.jpg": "59d6b2285bddc3fd46c7c4ce9b53fc7161d574ace57df3d3b59acd3dfc57a647",
+    "build/pack-local-301-district/district-recipe-21.jpg": "a0586ab5b4b12c8f7b0011230c43b21e525f02e23c4a19f830b94a23ce05ce0a",
+    "build/pack-local-301-district/district-recipe-22.jpg": "6544e92404d70835205f8dcd6d7ab0445d96f235939d1ce9501d8739beadbfdd",
+    "build/pack-local-301-district/district-recipe-23.jpg": "35f2997c510cdafa285c3e625ccbb5deed352d69c2b9cca785e65094775fdb70",
+    "build/pack-local-301-district/district-recipe-3.jpg": "64efb8090775f50c71c7f8eaf12a2ade9d20cf34b5a0408700363c10bce348c6",
+    "build/pack-local-301-district/district-recipe-4.jpg": "d2651781eaa5ac3786e09564d687de8e0326bff4afe0aa8607aeca71345fc0fa",
+    "build/pack-local-301-district/district-recipe-5.jpg": "8ff23a5ed00129bf2620208b5fedc3d737c9041198596541efebce420b27d8e1",
+    "build/pack-local-301-district/district-recipe-6.jpg": "9d99f1d778e639869718e55744198eeef36355d2a0e44ec4ea5c17bc43b2afc2",
+    "build/pack-local-301-district/district-recipe-7.jpg": "72c6dea412d1a3d566d3bcafb7db2c3d04b57f990d51b6d26d80987deacf36a0",
+    "build/pack-local-301-district/district-recipe-8.jpg": "e0fa8854c60a28a48d4b4561eb3df8a9b9d2b31e13520948c7f515495d39c416",
+    "build/pack-local-301-district/district-recipe-9.jpg": "8e210211bff5eefbc91578a6bec4d0babc1bbc2bbd82d02bc860f74bf0a66153",
+    "build/pack-local-301-district/district-removed-10.jpg": "ed67ab63d5dcafbd3432fd6dd0c5c14d410ebce58630c118c2b47bf3cd4c0cef",
+    "build/pack-local-301-district/district-removed-11.jpg": "dfbc4c8be3c92768d859d00c17d54298cae2632c6d538b176e47767dca64cdb1",
+    "build/pack-local-301-district/district-removed-12.jpg": "f5d4f970d7ae1c538f83b79fba3f18e62034339a3963e1d6c336668d062e6238",
+    "build/pack-local-301-district/district-removed-13.jpg": "12d0b5a9023673e97d1ecf892b86696d2d4235163133651a7e7faca13d5f9b67",
+    "build/pack-local-301-district/district-removed-14.jpg": "215165df9e9ca74a1a96285903e105a999ec6a749934ec06078c64b889662314",
+    "build/pack-local-301-district/district-removed-15.jpg": "19e106d0dd7267f869b695ea0264ed234443c5df7a1ecc2ac5880baf8d5048ec",
+    "build/pack-local-301-district/district-removed-16.jpg": "5b9a45a346bf5c523b351e91f5a76b1dcd2fc75287878daa2604e64230712243",
+    "build/pack-local-301-district/district-removed-17.jpg": "fb30f95558e66b337c6d873e564b4366e7b2d064f3123c11aaa4f5423aad357c",
+    "build/pack-local-301-district/district-removed-18.jpg": "b913d0ea7f45b5c6882742e4e2dfe64bf382af6d08f2be2b417974f92eb85758",
+    "build/pack-local-301-district/district-removed-19.jpg": "b8cb71c7af47bacb02575ed52743efd82197b0a76eb2bf9ef084a6fcfffc6178",
+    "build/pack-local-301-district/district-removed-20.jpg": "fd34a2171b5466662b140dcd136a978ee470257717fd4cb0eb3af968ab7bc48d",
+    "build/pack-local-301-district/district-removed-21.jpg": "c3ad895ea241d75d940e28b1fb863af2a06007d8c5c39cc0db9443bc75b035e9",
+    "build/pack-local-301-district/district-removed-22.jpg": "5f67e6e2cd7403bb6b2e486d807ecf56e9106c7bb428c46107de7bc5f3fbf9af",
+    "build/pack-local-301-district/district-removed-4.jpg": "a4823f2327807d5a381b27077c06053d2b4e625429e2eda39ec03e55fbff53b7",
+    "build/pack-local-301-district/district-removed-5.jpg": "29a6678f72bf363105a660b2f7b28144aaa911a566f74f6b792b0eeb00544776",
+    "build/pack-local-301-district/district-removed-6.jpg": "c9519cf5efabaab9828740226f568a17fce360b5e59f43da988e71c747d00c95",
+    "build/pack-local-301-district/district-removed-7.jpg": "519a9dc2cde9c1f76ac97cdcf2057719c809c31c13816023a05107573871fde4",
+    "build/pack-local-301-district/district-removed-8.jpg": "97cc416abb69eb56bcf21e5a89a2de1c3063ef4c174fd6a9c235dcb536634ed2",
+    "build/pack-local-301-district/district-removed-9.jpg": "5f21aae0c819071a12395c74e3be93662427e8352275c26d77fb4ef916fcb66d",
+    "build/pack-local-301-district/district-server-methods.json": "6783b1d43bd934e17a095da2604fef2121c53bbb17b15126c7c0f058368d59e9",
+    "build/pack-local-301-district/district-server.cpuprofile": "8c3105d9f3ade358e631784fee32c2f3ef19384926ef5884b44b15160703fba4",
+    "build/pack-local-301-district/district-serverPlay-methods.json": "44263a42c6f46f4e63e950b042f0d917c6e51f46645078f7613c322299a2baa9",
+    "build/pack-local-301-district/district-serverPlay.cpuprofile": "f79a81f519aa46382dee67f35cee6195cf19b57c250a0286c3218d6771dc433b",
+    "build/pack-local-301-district/district-shared-pause.jpg": "68cd86bb4871fddf3010f9aec177ac85cff6211786801b5e42b3c4c9e7b96f90",
+    "build/pack-local-301-district/district-shared-reopened.jpg": "540028a968be2aa28661fde19a3cfeb9909adbe2224aa69cac3b7954a774c2cb",
+    "build/pack-local-301-district/district-shared-saved.jpg": "82682d628ac15014bf5b3105e4aaea195b1bebf52844e81cab460ce545ee9c65",
+    "build/pack-local-301-district/district-shared-world-list.jpg": "baa3f8ad315be78bdd66868043aa2c3b983ebc67e5ef21ed5dc9dec71f95b81f",
+    "build/pack-local-301-district/district-shift-1.jpg": "593fa3e80c7035c34615c2d2115456b4abd477eb0860422cd22048e5f6f517c4",
+    "build/pack-local-301-district/district-shift-2.jpg": "749e6fe232c096a55cb761755b3dadb43117fe384ee8668f3fe75cf7c34a6755",
+    "build/pack-local-301-district/district-shift-3.jpg": "3156bf3467d9a586a0654eb59570db8e7dba6f36e6575be932041a5a98b10b07",
+    "build/pack-local-301-district/district-shift-4.jpg": "9ef2c42e6110a76a5d991ea40284d77d23360a49a65351ce4879e86bf06e92d7",
+    "build/pack-local-301-district/district-shift-5.jpg": "40aad3137ce7b81db761ce4d3fbebf969885acee200c9a7bcc187f9a5b6a67a7",
+    "build/pack-local-301-district/district-single-4.jpg": "7d887463ab4c0fd8372e5b56d1c901ba3b63f18c8dca4d2a2680f4d03702df00",
+    "build/pack-local-301-district/district-startup-methods.json": "49bade391e2228bdf70fd3844777f659f7c330e38bf5c166551339f521552b53",
+    "build/pack-local-301-district/district-startup.cpuprofile": "dec0f7921a47b13011d8cef52aacacc08076d19911fba9946bc9809277ee34e5",
+    "build/pack-local-301-district/district-station-1-closed.jpg": "3a32a8368f0c3752d28e87ff352ae240337f30ce9c5f707595326902bc836e7d",
+    "build/pack-local-301-district/district-station-1-enchanted.jpg": "583c0de7ad6346c24c33abe1bc8932d4446da92e77617a34a9f86c0297fcf7d9",
+    "build/pack-local-301-district/district-station-1-filtered.jpg": "96b8895f4dbf138bc60d4c5e3bda063f017fea4acce1f04117cbee48eb24624b",
+    "build/pack-local-301-district/district-station-1-loaded.jpg": "093559b982a17da57d5504a9aa8ea76c33457c18648595676d67cc2cce198103",
+    "build/pack-local-301-district/district-station-1-repaired.jpg": "471faa6addcdccc3e4557b38591ff8f043fb9cb27b00626a27e1d2a5bc25ab19",
+    "build/pack-local-301-district/district-station-1-restored.jpg": "429211bddaab9ef103c21302ae856fddc49dc1d8e7f464f31a5d48d023f1ed8b",
+    "build/pack-local-301-district/district-station-1-taken.jpg": "079592d882f706d096058d73f93a20ddbfe093215022575adf9c7828f110bd23",
+    "build/pack-local-301-district/district-station-2-closed.jpg": "8e3c3264d408b5c5b42c24400a0b0b1d930be6287144de4aad6d83a42bc15165",
+    "build/pack-local-301-district/district-station-2-loaded.jpg": "15cfbcfa672a0470d095d6b4bfbaa85f13d07cddcdb764b5f5a20bbef1f3352e",
+    "build/pack-local-301-district/district-station-2-restored.jpg": "ab553214387c549d6b785b045275f5b3aa1aa5c90a59a5c5e9157c56aecbf7cf",
+    "build/pack-local-301-district/district-station-2-taken.jpg": "6855a121d9a9b370a26c75ace805b422555f085d8b7cbf5bb9acfeffbefed277",
+    "build/pack-local-301-district/district-station-3-closed.jpg": "0b97cefa85081238a42006414109baa1ac24041f0ef6c13d1d2c5fa9ff587830",
+    "build/pack-local-301-district/district-station-3-loaded.jpg": "e69e684729f81a25d06bdafe10809015a03b8ed07ef26ef403d60f60ed7a05c3",
+    "build/pack-local-301-district/district-station-3-restored.jpg": "f067e3a5d002611f071dc5c593def93b4847f77ed084ffec096bb68a406ae9ef",
+    "build/pack-local-301-district/district-station-3-taken.jpg": "58fb7e2abf0a377cc781a8769d52908502123af37f34ce07cea92b04b24c686e",
+    "build/pack-local-301-district/district-station-4-closed.jpg": "ed5aae311ba71022c96d28e9afbc0018af0e85bf479935d111eadaa77bac15d7",
+    "build/pack-local-301-district/district-station-4-loaded.jpg": "d2994c6329a8ec27fb388eb151e24b299bd9b0b105bc87f98dd21a1e88dd4124",
+    "build/pack-local-301-district/district-station-4-restored.jpg": "89b5096bef2fc97f0ceb9d884bafda87a36e495c19d8acdf69c7d083fcc6e687",
+    "build/pack-local-301-district/district-station-4-taken.jpg": "1a768636a9639bb7fa6d6607005965af42ef0024ee0752c757dbedf1af33c7b2",
+    "build/pack-local-301-district/district-superflat.jpg": "183df202eaec9f9c998ec9c96e5465ad9eb2a1f5a36810f1e9704ea1bc3f8d71",
+    "build/pack-local-301-district/district-title.jpg": "1396879ae8ec702211a9977bb58e767dd0be3cfde209fd362e8cf3662a3a2781",
+    "build/pack-local-301-district/district-tooltip-1.jpg": "c0faf8be060efd88bd6c932933bebe2cec5c1536ccb657d3d5fdd06cab462f5f",
+    "build/pack-local-301-district/district-tooltip-2.jpg": "d8a8556d9be60d6172b20876e881bc369a8dd65748d5d6dcfb8a69f9f92eb92b",
+    "build/pack-local-301-district/district-tooltip-3.jpg": "f7b3615bea8b7538a0ba73a3d0b759bd59c56ca41b788c26cce6e9cf192417fa",
+    "build/pack-local-301-district/district-tooltip-4.jpg": "6cd35148f759b19f855cc66de1d81437575e8434503153247739dc00b06847ab",
+    "build/pack-local-301-district/district-tooltip-5.jpg": "3d56e814aa88e4cd6d351e4dd63253826256e3a6f2b1bac43380027c8db378d2",
+    "build/pack-local-301-district/district-workbench-converted.jpg": "a38a39e7cbe20292bb8cf576186812ee98606a7a21e93e9a507323bcf4abced9",
+    "build/pack-local-301-district/district-world.jpg": "3d845e04ccb5f25376ae0726b74c34b2b0cad0ac72b99c826476592222b6c82f",
+    "build/pack-local-301-district/district.json": "bd816b870c3bda0a1320c6045d749a9d8d387dd40846592b5514c30b99995580",
+    "build/pack-local-301-district/district.log": "c3d3a6e63101e15ef342c5b777c63cf880331da9f5dd22afe0dee67517f56608"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8337/?webgl&seed=8675309",
+    "build": "local-301-district",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.13.jar",
+      "sha256": "e302098f0238e853f506fce89a29159e939e200468191c6853ff25f3137ec6a7"
+    },
+    "visits": [],
+    "recipes": [
+      {
+        "grid": [
+          "farmersdelight:cabbage_crate"
+        ],
+        "output": "farmersdelight:cabbage",
+        "count": 9,
+        "eat": false
+      },
+      {
+        "grid": [
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "farmersdelight:cooked_rice",
+          "ubesdelight:leaf_feast"
+        ],
+        "output": "ubesdelight:leaf_feast_cooked_rice_half",
+        "count": 1,
+        "eat": false
+      },
+      {
+        "grid": [
+          "ubesdelight:ube",
+          "minecraft:wheat",
+          "minecraft:wheat"
+        ],
+        "output": "ubesdelight:cookie_ube",
+        "count": 8,
+        "eat": false
+      },
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          null
+        ],
+        "output": "connectedglass:borderless_glass",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "pair": true
+      },
+      {
+        "grid": [
+          "minecraft:flower_pot",
+          "minecraft:flower_pot"
+        ],
+        "output": "beautify:multi_flower_pot",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:ice",
+          "minecraft:ice",
+          null,
+          "minecraft:ice",
+          "minecraft:ice",
+          null
+        ],
+        "output": "ecologics:ice_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          null,
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass",
+          "minecraft:glass"
+        ],
+        "output": "villagersplus:oceanographer_table",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:book",
+          null,
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:amethyst_shard",
+          "minecraft:crying_obsidian",
+          "minecraft:enchanting_table",
+          "minecraft:crying_obsidian"
+        ],
+        "output": "enchantinginfuser:enchanting_infuser",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwpaths:oak_planks_path",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          null,
+          "minecraft:oak_log",
+          null,
+          "minecraft:oak_log",
+          "minecraft:stick",
+          null
+        ],
+        "output": "mcwroofs:oak_roof",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_fence",
+          null,
+          "minecraft:oak_fence",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab",
+          "minecraft:oak_slab"
+        ],
+        "output": "mcwbridges:oak_log_bridge_middle",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick"
+        ],
+        "output": "mcwfences:oak_horse_fence",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "minecraft:blue_dye",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block",
+          "mcwholidays:red_candy_cane_block"
+        ],
+        "output": "mcwholidays:blue_candy_cane_block",
+        "count": 8,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          "minecraft:blue_concrete",
+          "minecraft:blue_concrete",
+          null,
+          null,
+          null,
+          null
+        ],
+        "output": "moarconcrete:blue_concrete_bricks",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_log",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwfurnitures:oak_stool_chair",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log",
+          null,
+          null,
+          null,
+          "minecraft:stripped_oak_log"
+        ],
+        "output": "mcwstairs:oak_loft_stairs",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:torch",
+          null,
+          null,
+          "minecraft:oak_fence",
+          null,
+          null
+        ],
+        "output": "mcwlights:oak_tiki_torch",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone",
+          "minecraft:stone"
+        ],
+        "output": "stoneworks:stone_wall",
+        "count": 6,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple",
+          "minecraft:apple"
+        ],
+        "output": "cratedelight:apple_crate",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:stick",
+          "minecraft:oak_log",
+          "minecraft:stick",
+          "minecraft:oak_log"
+        ],
+        "output": "mcwtrpdoors:oak_ranch_trapdoor",
+        "count": 2,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      },
+      {
+        "grid": [
+          "minecraft:iron_bars",
+          "minecraft:iron_bars",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null,
+          "minecraft:oak_planks",
+          "minecraft:oak_planks",
+          null
+        ],
+        "output": "mcwdoors:oak_stable_door",
+        "count": 3,
+        "eat": false,
+        "table": true,
+        "place": true,
+        "toggle": {
+          "property": "open",
+          "before": "false",
+          "after": "true"
+        }
+      },
+      {
+        "grid": [
+          null,
+          "mcwwindows:window_base",
+          null,
+          "mcwwindows:window_base",
+          "minecraft:oak_log",
+          "mcwwindows:window_base",
+          null,
+          "mcwwindows:window_base",
+          null
+        ],
+        "output": "mcwwindows:oak_window",
+        "count": 4,
+        "eat": false,
+        "table": true,
+        "place": true
+      },
+      {
+        "grid": [
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          "minecraft:bone",
+          null,
+          "minecraft:bone"
+        ],
+        "output": "immersive_armors:bone_helmet",
+        "count": 1,
+        "eat": false,
+        "table": true,
+        "place": false
+      }
+    ],
+    "recipeProgress": true,
+    "workbenchConversion": "visualworkbench:minecraft/crafting_table",
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "profileCreate": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "factories": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "eventListeners": true,
+    "frames": true,
+    "canvas": true,
+    "crops": [
+      {
+        "soil": "minecraft:soul_sand",
+        "seed": "minecraft:nether_wart",
+        "block": "minecraft:nether_wart",
+        "produce": "minecraft:nether_wart",
+        "mature": 3,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": false
+      },
+      {
+        "soil": "minecraft:farmland",
+        "seed": "ubesdelight:garlic",
+        "block": "ubesdelight:garlic_crop",
+        "produce": "ubesdelight:garlic",
+        "mature": 7,
+        "fertilizer": "minecraft:bone_meal",
+        "reload": true
+      }
+    ],
+    "armor": [
+      {
+        "slot": "head",
+        "item": "immersive_armors:bone_helmet",
+        "crafted": true
+      },
+      {
+        "slot": "chest",
+        "item": "advancednetherite:netherite_diamond_chestplate",
+        "crafted": false
+      },
+      {
+        "slot": "legs",
+        "item": "dragonloot:dragon_leggings",
+        "crafted": false
+      },
+      {
+        "slot": "feet",
+        "item": "minecraft:iron_boots",
+        "crafted": false
+      }
+    ],
+    "display": true,
+    "stations": [
+      {
+        "block": "enchantinginfuser:advanced_enchanting_infuser",
+        "screen": "InfuserScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:diamond_shovel",
+            "count": 1,
+            "damage": 120
+          }
+        ],
+        "service": {
+          "repair": {
+            "button": "InfuserRepairButton",
+            "levels": 2
+          },
+          "enchant": {
+            "button": "InfuserEnchantButton",
+            "id": "minecraft:efficiency",
+            "search": "Efficiency",
+            "add": "LevelBasedOperationButton$Add"
+          }
+        }
+      },
+      {
+        "block": "visualworkbench:minecraft/crafting_table",
+        "screen": "CraftingScreen",
+        "inputs": [
+          {
+            "index": 1,
+            "item": "minecraft:oak_log",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:crafting_table",
+        "result": {
+          "index": 0,
+          "item": "minecraft:oak_planks",
+          "count": 4,
+          "repair": false
+        }
+      },
+      {
+        "block": "easyanvils:minecraft/anvil",
+        "screen": "ModAnvilScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "damage": 180
+          },
+          {
+            "index": 1,
+            "item": "minecraft:iron_ingot",
+            "count": 1,
+            "damage": 0
+          }
+        ],
+        "item": "minecraft:anvil",
+        "result": {
+          "index": 2,
+          "item": "minecraft:iron_pickaxe",
+          "count": 1,
+          "repair": true,
+          "hotbar": {
+            "slot": 1,
+            "cost": 1,
+            "variant": "easyanvils:minecraft/chipped_anvil"
+          }
+        }
+      },
+      {
+        "block": "netherchested:nether_chest",
+        "screen": "NetherChestScreen",
+        "inputs": [
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          },
+          {
+            "index": 0,
+            "item": "minecraft:quartz",
+            "count": 64,
+            "damage": 0
+          }
+        ]
+      }
+    ],
+    "market": {
+      "job": "villagersplus:oceanographer_table",
+      "profession": "villagersplus:oceanographer",
+      "offers": [
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 3
+          },
+          "result": {
+            "id": "minecraft:sea_pickle",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 5
+          },
+          "result": {
+            "id": "minecraft:water_bucket",
+            "count": 1
+          },
+          "xp": 5
+        },
+        {
+          "cost": {
+            "id": "minecraft:seagrass",
+            "count": 4
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 1
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:kelp",
+            "count": 8
+          },
+          "result": {
+            "id": "minecraft:emerald",
+            "count": 2
+          },
+          "xp": 1
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:fish_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:diet_food",
+            "count": 1
+          },
+          "xp": 2
+        },
+        {
+          "cost": {
+            "id": "minecraft:emerald",
+            "count": 4
+          },
+          "result": {
+            "id": "villagersplus:calm_food",
+            "count": 1
+          },
+          "xp": 2
+        }
+      ],
+      "post": {
+        "block": "tradingpost:trading_post",
+        "screen": "TradingPostScreen"
+      },
+      "refresh": "CycleTradesButton"
+    },
+    "sharedSave": [
+      "armor",
+      "crops",
+      "market",
+      "stations"
+    ],
+    "superflat": true,
+    "waitTicking": true
+  },
+  "targets": {
+    "connected-glass": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The table made four borderless glass blocks. At -9,220,7 and -8,220,7 the adjacent glass shared a continuous face. Breaking the second restored the edge at the same viewpoint. The two remaining items and both removals were confirmed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "beautify-refabricated": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The crafting table combined two separate flower pots. The one crafted multi flower pot placed in survival showed two terracotta pots of different heights. The server emptied the slot and confirmed the placed block and its removal. Planting flowers is untested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ecologics": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Four ice blocks made four ice bricks. The player placed one, saw the translucent brick texture and removed the block. The server confirmed three left in inventory. The biome additions and animal behavior still require a full-world test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "villagersplus": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Crafted, placed and removed the Oceanographer table. A second table at -9,240,7 gave a fresh villager the profession and two offers. The same UUID returned after the trade and reload with two XP and one use of the Calming Food offer.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "com/lion/villagersplus/blocks/OceanographerTableBlock.newBlockEntity"
+      ],
+      "interactionMethods": [
+        "com/lion/villagersplus/client/renderer/OceanographerTableBlockEntityRenderer.extractRenderState",
+        "com/lion/villagersplus/blockentities/OceanographerTableBlockEntity.clientTick"
+      ]
+    },
+    "enchanting-infuser": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The table produced an enchanting infuser with a visible open book. The advanced infuser repaired the diamond shovel from 120 damage to zero for two levels, filtered the menu to Efficiency and charged two more for Efficiency I. The player took the undamaged enchanted shovel after reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "serverPlayMethods": [
+        "fuzs/enchantinginfuser/common/world/inventory/InfuserMenu.clickRepairButton",
+        "fuzs/enchantinginfuser/common/world/inventory/InfuserMenu.sendEnchantments"
+      ],
+      "interactionMethods": [
+        "fuzs/enchantinginfuser/common/client/gui/screens/inventory/InfuserScreen.refreshSearchResults"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Server registry synchronization and client networking ran on join. Before crafting and after a shared reload the registries agreed on 6,926 items, 6,271 blocks, 178 entity types and 227,995 block states. The trading packet reached the server and the client received the new offers.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "modules": [
+        "fabric-registry-sync-v0",
+        "fabric-networking-api-v1"
+      ],
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ],
+      "serverMethods": [
+        "net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager.createAndPopulateRegistryMap"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/FabricTradeCyclingMod.lambda$registerPacket$0"
+      ],
+      "interactionMethods": [
+        "net/fabricmc/fabric/impl/client/registry/sync/ClientRegistrySyncHandler.apply",
+        "net/fabricmc/fabric/impl/registry/sync/trackers/StateIdTracker.recalcStateMap",
+        "net/fabricmc/fabric/impl/networking/client/ClientPlayNetworkAddon.onServerReady"
+      ]
+    },
+    "macaws-paths-and-pavings": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The crafting table yielded three oak plank paths. A thin wooden path rendered on the stone floor and the server confirmed placement, two left in inventory and removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-roofs": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Three ingredients yielded two oak roof sections. One placed on the stone platform with a dark plank texture. The server counted one remaining, then confirmed the block was removed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-bridges": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The recipe yielded four oak log bridge sections. A deck and two railings were visible after placing one. Three remained and the block was removed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-fences-and-walls": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The table produced three oak horse fences. An upright wooden post rendered on the platform, placement consumed one and removal restored air.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-holidays": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Crafting returned eight blue candy cane blocks. Blue and white stripes rendered on the placed cube. The server counted seven remaining and confirmed removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "moar-concrete": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Four blue concrete bricks came out of the real crafting grid. The placed block displayed the blue brick pattern. The inventory dropped to three and the selected block broke.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-furniture": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The oak stool chair left its crafting slot and was placed in survival, leaving no stool in inventory. Its square seat and legs rendered before removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-stairs": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Crafting gave three oak loft stairs. One rendered with two separated wooden steps. Placement left two in inventory and the targeted stair was removable.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-lights-and-lamps": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The oak tiki torch recipe yielded one item. The placed torch displayed a lit bowl and wooden frame. Placing it consumed the item and breaking it restored air.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "stoneworks": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Six individual stone inputs occupied both complete rows of the grid. The table yielded six stone walls, a post rendered, placement left five items and the server confirmed removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "crate-delight": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The table converted nine apples into one apple crate. The fruit and wooden frame rendered after placement. No crate was left in inventory and the block could be removed.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-trapdoors": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Crafting returned two oak ranch trapdoors. Placement consumed one. Right click raised the panel with crossed braces, switching open from false to true. A second click closed it before removal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-doors": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Three oak stable doors were crafted. The player placed one, opened and closed it using the right button and removed it. The server confirmed the open state after each click and counted two remaining.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "macaws-windows": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The table returned four resizable oak windows. The oak frame and glass rendered and three items remained after placement. Breaking the window cleared the block. The separate window_bar item points to an absent texture and gothic/iron_bars lacks the particle reference in the locked archive.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "trading-post": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The post at -8,240,6 displayed both refreshed Oceanographer offers. Selecting the first loaded four emeralds. Taking one Calming Food consumed the payment. The rejoined merchant had two XP and the server still recorded one use.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/tradingpost/common/client/gui/screens/inventory/TradingPostScreen.mouseClicked",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.notifyTrade"
+      ]
+    },
+    "trade-cycling": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The Cycle Trades button changed the Oceanographer’s first offer from a sea pickle for three emeralds to Calming Food for four. The second offer stayed a water bucket. One purchase survived the shared reload with the other row unused.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "de/maxhenkel/tradecycling/gui/CycleTradesButton.extractContents"
+      ],
+      "serverPlayMethods": [
+        "de/maxhenkel/tradecycling/TradeCyclingMod.onCycleTrades"
+      ]
+    },
+    "puzzles-lib": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The server broadcast merchant data through MessageSender and the client handled the refreshed offers. The player paid four emeralds at the post and the trade survived the same reload as the four workstations.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/puzzleslib/fabric/impl/core/context/PayloadTypesContextFabricImpl.lambda$register$0",
+        "fuzs/tradingpost/common/network/ClientboundBuildOffersMessage$1.accept"
+      ],
+      "serverPlayMethods": [
+        "fuzs/puzzleslib/common/api/network/v4/MessageSender.broadcast",
+        "fuzs/tradingpost/common/world/item/trading/MerchantCollection.sendMerchantData"
+      ]
+    },
+    "forge-config-api-port": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "ConfigSync sent and received pending configuration on both joins. Puzzles Lib processed config events. The player used the configured anvil and infuser across the reload.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig",
+        "fuzs/puzzleslib/fabric/impl/config/FabricConfigHolderImpl$FabricConfigDataHolderImpl.onModConfig"
+      ],
+      "serverMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ],
+      "interactionMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.receiveSyncedConfig"
+      ],
+      "serverPlayMethods": [
+        "fuzs/forgeconfigapiport/fabric/impl/network/ConfigSync.syncPendingConfigs"
+      ]
+    },
+    "visual-workbench": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The placed crafting table converted to a Visual Workbench and showed the log on its top. After a reload the input still held one oak log with four planks in the output slot. Taking all four left the table empty on the server.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/visualworkbench/common/client/renderer/blockentity/CraftingTableBlockEntityRenderer.submitFloatingItemList"
+      ]
+    },
+    "easy-anvils": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The anvil kept a damaged pickaxe and one ingot through the reload. The player picked up the output and closed the screen with it on the cursor. Levels fell from 26 to 25 and damage from 180 to 118. The repaired tool landed in hotbar slot 1 and the server reported no contents left.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/easyanvils/common/client/gui/screens/inventory/ModAnvilScreen.subInit",
+        "fuzs/easyanvils/common/client/renderer/blockentity/AnvilRenderer.extractRenderState"
+      ]
+    },
+    "nether-chested": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The chest combined two deposits of 64 quartz. Its one occupied slot still showed 128 after load. A single pickup moved all 128 to the cursor. Deposits into player slots 12 and 13 left two stacks of 64 and an empty chest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.extractSlot",
+        "fuzs/netherchested/common/client/gui/screens/inventory/LimitlessContainerScreen.mouseReleased"
+      ]
+    },
+    "farmers-delight-refabricated": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The survival crafting grid converted a cabbage crate to nine cabbage. The player took all nine and also used cooked rice from this mod in a second mod's meal.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "ubes-delight": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The player crafted a cooked rice half leaf feast and eight ube cookies. Three bone meal applications grew garlic to age seven. The flowering plant survived rejoining and yielded two garlic when harvested.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "rightclickharvest": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "With random ticks off, empty-hand use reset ripe nether wart and garlic to age zero. The client and server confirmed collection of one wart and two garlic. The interaction profile includes completeHarvest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.completeHarvest"
+      ]
+    },
+    "universal-bone-meal": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Four survival uses consumed four of sixteen bone meal and brought nether wart from age zero to three with random ticks disabled. The client processed the growth particle packet and the server confirmed maturity before harvest.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "fuzs/universalbonemeal/common/handler/UseBoneMealHandler.onUseBoneMeal",
+        "fuzs/universalbonemeal/common/network/ClientboundGrowthParticlesMessage$1.accept"
+      ]
+    },
+    "jamlib": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The library dispatched cancellable interaction events and the harvest listener ran in the same profile. The player's empty-hand inputs replanted both ripe crops and produced collectible drops.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/jamalam360/jamlib/api/events/core/CancellableEvent.invokeCancellable",
+        "io/github/jamalam360/rightclickharvest/RightClickHarvest.onBlockUse"
+      ]
+    },
+    "immersive-armors": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The player crafted a bone helmet from five bones, took it and equipped that exact output from slot 18. Armor increased from zero to one, the helmet appeared on the avatar and remained equipped on rejoin.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "immersive_armors/client/OverlayRenderer.renderOverlay"
+      ]
+    },
+    "advanced-netherite": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The Netherite-Diamond Chestplate showed nine armor points and 752 durability. Equipping it raised the player’s armor from one to ten. The same chestplate was rendered and equipped after reconnect.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/autovw/advancednetherite/common/item/AdvancedArmorItem.appendHoverText"
+      ]
+    },
+    "dragonloot": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The Dragon Scale Leggings tooltip showed nine armor points. Equipping them raised server armor from 10 to 19. The avatar wore the leggings again on reload with all four slots occupied and total armor of 21.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      }
+    },
+    "cloth-config": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The client loaded its classes and ran the declared entrypoint. This pack did not open and change a configuration screen.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "status-effect-bars": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Speed II dropped from 2,394 to 1,993 ticks. The cyan duration bar shortened across the pickaxe, box and dragon egg inventory captures and the effect icon disappeared after clearing. The client sampled the bar renderer.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/a5b84/statuseffectbars/StatusEffectBarRenderer.render"
+      ]
+    },
+    "statuseffecttimer": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "With Speed II active the HUD showed II and 1m on the boots icon after notifications cleared. The observed duration fell from 2,394 to 1,993 ticks within that one-minute display range. The overlay ran during play and the text was absent in both the initial and cleared controls.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "se/icus/mag/statuseffecttimer/StatusEffectTimerRenderer.drawStatusEffectOverlay"
+      ]
+    },
+    "held-item-info": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Selecting the shulker box displayed Lapis Lazuli x 7 and Apple x 3 above the hotbar. Switching to the book replaced that list with Unbreaking II. The server confirmed both selections and the components.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "io/github/a5b84/helditeminfo/ContainerContentAppender.appendContainerContent",
+        "io/github/a5b84/helditeminfo/Appenders.appendEnchantments"
+      ]
+    },
+    "inventoryhudplus": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The overlay and key bindings ran, but both joins logged a null pointer exception while processing update information. The inventory display appears in this run. Toggling it and checking its stored layout still need verification.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "dlovin/inventoryhud/gui/overlays/InventoryOverlay.render",
+        "dlovin/inventoryhud/fabric/keybinds/FabricKeyEvents.keyBindsEvents"
+      ]
+    },
+    "shulkerboxtooltip": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The unmodified tooltip reported two stacks. Holding Shift expanded a box with seven lapis and three apples, matching the two stack counts verified by the server. Hovering left the contents intact.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/misterpemodder/shulkerboxtooltip/impl/provider/ShulkerBoxPreviewProvider.addTooltip",
+        "com/misterpemodder/shulkerboxtooltip/impl/provider/InventoryAwarePreviewProvider.getInventory"
+      ]
+    },
+    "durability-tooltip": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The diamond pickaxe carried 913 damage according to the server and inventory. Hovering it showed Durability 648 / 1561 with a colored remainder. The client sampled both the event handler and style formatter.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/supermartijn642/durabilitytooltip/DurabilityTooltipClient.onItemTooltip",
+        "com/supermartijn642/durabilitytooltip/TooltipStyle.appendTooltip"
+      ]
+    },
+    "tool-stats": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The tool stats handler and destroy-speed calculation were sampled. The pickaxe shows combat stats and remaining durability. Neither tooltip capture established a distinct mining speed or enchantability line.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      },
+      "interactionMethods": [
+        "net/darkhax/toolstats/common/ToolStatsCommon.displayTooltipInfo",
+        "net/darkhax/toolstats/common/ToolStatsCommon.getDestroySpeed"
+      ]
+    },
+    "legendary-tooltips": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The book and egg both received ornate gold tooltip frames. The pickaxe tooltip used a different border and a rendered tool model beside its title.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/legendarytooltips/tooltip/TooltipDecor.drawBorder",
+        "com/anthonyhilyard/legendarytooltips/tooltip/ItemModelComponent.extractImage"
+      ]
+    },
+    "enchantment-descriptions": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The server confirmed stored Unbreaking II. The tooltip added 'The tool loses durability slower.' with and without Shift. The translated description check and insertion ran during play.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "net/darkhax/enchdesc/common/impl/EnchantmentDescriptionsMod.canDisplayDescription",
+        "net/darkhax/enchdesc/common/impl/EnchantmentDescriptionsMod.insertDescriptions"
+      ]
+    },
+    "item-borders": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The hotbar showed a cyan outline on the enchanted book and a magenta outline on the dragon egg. Bread, the pickaxe and the shulker box in adjacent slots remained uncolored. Selecting the pickaxe kept both colored borders visible.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/itemborders/ItemBorders.renderBorder",
+        "com/anthonyhilyard/itemborders/config/ItemBordersConfig.getBorderColorForItem"
+      ]
+    },
+    "appleskin": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The bread stack of three showed food and saturation icons in the inventory tooltip. The client sampled the overlay drawing the food tooltip and the yellow saturation indicators at the hunger bar.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "squeek/appleskin/client/TooltipOverlayHandler$FoodOverlay.extractImage",
+        "squeek/appleskin/client/HUDOverlayHandler.drawSaturationOverlay"
+      ]
+    },
+    "prickle": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Both initializers completed. The update check returned 503 on both sides and there was no configuration edit or readback.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    },
+    "iceberg": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "The client gathered tooltip components and rendered a detailed item model for the pickaxe in a decorated tooltip. The server initializer ran and both registry comparisons agreed. The tool and title were visible beside the custom durability line.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/iceberg/util/Tooltips.gatherTooltipComponents",
+        "com/anthonyhilyard/iceberg/renderer/CustomItemRenderer.renderDetailModelIntoGUI"
+      ]
+    },
+    "prism-lib": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Item Borders used the library's item color lookup during the live inventory checks. The enchanted book and dragon egg rendered with separate cyan and magenta outlines matching their name colors. Ordinary bread and the box stayed uncolored.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "interactionMethods": [
+        "com/anthonyhilyard/prism/item/ItemColors.getColorForItem",
+        "com/anthonyhilyard/itemborders/config/ItemBordersConfig.getBorderColorForItem"
+      ]
+    },
+    "supermartijn642s-config-lib": {
+      "evidence": "build/pack-local-301-district/district.json",
+      "observation": "Both sides initialized and the durability tooltip was visible. Changing and reloading a setting still needs a test.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "partial",
+        "multiMod": "partial"
+      }
+    }
+  }
+}
