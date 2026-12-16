@@ -1,0 +1,228 @@
+{
+  "build": "local-321-settings",
+  "corpus": "34b2bdb3e17bc047910fd04a3c1f09baed41c4bde699dc7256166348e53d94dc",
+  "site": {
+    "root": "build/site-astra-82",
+    "files": 5220,
+    "sha256": "5054cea469500d7d078d14461a8828a45272681b1c97d2f73b2356a5991a4edb"
+  },
+  "files": {
+    "build/site-astra-82/minecraft-web-jvm-translator.js": "364370b1d6f57bd653bb184c32971050fda9d64f29813ed7d9d9927045a80805",
+    "build/site-astra-82/wasm-gc/classes263m.wasm": "e1538f9b81e3eaac5789e947bc6cca45302ef8489090c6316747762e626be8e2",
+    "build/pack-local-321-settings/settings-binding-1-after.jpg": "81c4ad20d4a88262f5162c4742852fc301d60b6942759d6832c198f9e3399a6b",
+    "build/pack-local-321-settings/settings-binding-1-before.jpg": "983e3af95afacdadf163af47a382b5df759cc3d4131ff1727a53be8bf67cab28",
+    "build/pack-local-321-settings/settings-binding-2-after.jpg": "5170559150d3c339fa91c1493f299865a73b0f3385e51cec7cef7fe60eb9086e",
+    "build/pack-local-321-settings/settings-binding-2-before.jpg": "91f2f7facc168e808a78bc610f5fc9786179f657c8c62bed3e37eee4fc58adee",
+    "build/pack-local-321-settings/settings-create.jpg": "0c5fed2c2b4919b03ea5db6c18afc91b7d0b6b66957dc54c8af7c89afa74d056",
+    "build/pack-local-321-settings/settings-input-1-active.jpg": "7092024ebc5c7f6fb080760f4c7abe54d10bd20e8eee2f5a1bd6c75d94d5ab32",
+    "build/pack-local-321-settings/settings-input-1-before.jpg": "e579da7bbbab03a074e36760d2c32bdc6dfcd2971df90889bbe2aa25e1886a49",
+    "build/pack-local-321-settings/settings-input-1-restored.jpg": "e579da7bbbab03a074e36760d2c32bdc6dfcd2971df90889bbe2aa25e1886a49",
+    "build/pack-local-321-settings/settings-input-2-active.jpg": "b0174db81bc3914cf01ef1dc61306b99903969c964ccf5c008387110f88841d0",
+    "build/pack-local-321-settings/settings-input-2-before.jpg": "0a3c10b88803b7259bc1d3399fb2f352415fc560794d792ed52eb4a4eea3197b",
+    "build/pack-local-321-settings/settings-input-2-configured-active.jpg": "ffb7ffca7561d2f9c0696f251a3a2cbd35f42eeea51af8bc0a6b88035600d4de",
+    "build/pack-local-321-settings/settings-input-2-configured-before.jpg": "0a3c10b88803b7259bc1d3399fb2f352415fc560794d792ed52eb4a4eea3197b",
+    "build/pack-local-321-settings/settings-input-2-configured-restored.jpg": "27104927ddae2db9c0c86ad71fc4ad04d01cce61d14a4b272dfb138637d5f0c3",
+    "build/pack-local-321-settings/settings-input-2-restored.jpg": "0a3c10b88803b7259bc1d3399fb2f352415fc560794d792ed52eb4a4eea3197b",
+    "build/pack-local-321-settings/settings-interactions-methods.json": "75719634cb88b61d7b48cb0d5c5bece583e0819938b0019c2aa2faac2d2cd390",
+    "build/pack-local-321-settings/settings-interactions.cpuprofile": "4f9a6c845e4414f4aaf4cbf7f05325194ffc73a1897324f98315901de5291711",
+    "build/pack-local-321-settings/settings-inventory.jpg": "296bd41e829895de26497ffa7c12bef12ce47c743aea20354b07f137ce96cf8c",
+    "build/pack-local-321-settings/settings-join-methods.json": "16975916b04ada50fb4939597ca490d9e259dfbc8d96bb80150ce15af71d5954",
+    "build/pack-local-321-settings/settings-join.cpuprofile": "4c06a0b4b7c37c61a1d1bda0a5761c6978c669d26bb3a23efabeb3f46297cf87",
+    "build/pack-local-321-settings/settings-option-2-before.jpg": "e1bf3b08c7439fb691c9aa8154a4dc9f0bf7d05ae3c05b9ca0e64b05cbfe1cde",
+    "build/pack-local-321-settings/settings-option-2-changed.jpg": "0c0b76f7c1d8c670ffc8c7fe2c593945b7f96ac6acdaf3d74ae40105d27f5ab6",
+    "build/pack-local-321-settings/settings-option-2-reopened.jpg": "42e659fd0700c8a56cd4c338f83d16880c7ca77513f4e86d87edd91c2bfaf769",
+    "build/pack-local-321-settings/settings-option-2-saved.jpg": "27265eef23b8d02c61d869a73c7f918ac412cfa987571dd199b9d4317ae926c5",
+    "build/pack-local-321-settings/settings-option-2-selection.jpg": "df3d94117d0c98e745dd1325e6584f89bc590072068da3eb60238ec44d43397c",
+    "build/pack-local-321-settings/settings-server-methods.json": "e91746897a0dc8a80462b5985658150690aa48909cdef17b3b64011e7d07aefe",
+    "build/pack-local-321-settings/settings-server.cpuprofile": "0cc7927d75e81d8deca82e75329a74c9c9d7c668dca1e81dbf1c43e8dd5fc3e2",
+    "build/pack-local-321-settings/settings-serverPlay-methods.json": "6c2d72c50b2cd2556c3b53842ba3efbbeb9426bb1749cf861537506dfdccc139",
+    "build/pack-local-321-settings/settings-serverPlay.cpuprofile": "d1a30b846535f86d7790f3227956ebe6c468288d7e7338545db5926c0d9f897f",
+    "build/pack-local-321-settings/settings-startup-methods.json": "cdba0eb90ff6615e61e0b84c99acc7e6350b897d3d915c7c3774d87676a8df88",
+    "build/pack-local-321-settings/settings-startup.cpuprofile": "4653b4acd3a1e432b229509369b357c3dd089df0035bbe6df7f13e8641afbd31",
+    "build/pack-local-321-settings/settings-superflat.jpg": "710a57e0a4a3515c29b09ac1a3ebdc0dc33dc09a213ac64297f88b1b90e9700a",
+    "build/pack-local-321-settings/settings-title.jpg": "39d905c82612e1d934d2b455ee1831fda976740e35b6c660aa213edd8d31eddd",
+    "build/pack-local-321-settings/settings-world.jpg": "bc8a42bb2e5addfe95285dcfe8904d231aaf36dee011f43ab3c6c286bf8db352",
+    "build/pack-local-321-settings/settings.json": "66ef07b8a454b28095ba7bc2e2791cecdc4843bc73969e96cd7383f8b9f7842b",
+    "build/pack-local-321-settings/settings.log": "5464d7b77d50080b2827e5501ebe0bd680f5eb845255691e9261210daff2b757"
+  },
+  "check": {
+    "url": "http://127.0.0.1:8345/?webgl&seed=8675309",
+    "build": "local-321-settings",
+    "settle": 5,
+    "interact": true,
+    "play": false,
+    "storage": false,
+    "requestedItem": "minecraft:stick",
+    "probe": {
+      "file": "world-probe-1.15.jar",
+      "sha256": "b9f3e3000a267476d89cb4c9c60d6be027ad6947b11b2be932621a64695783a9"
+    },
+    "visits": [],
+    "recipes": [],
+    "experimentalWorld": true,
+    "profileStartup": true,
+    "profileJoin": true,
+    "inspectorPipe": true,
+    "profileInteractions": true,
+    "profileServerPlay": true,
+    "profileServer": true,
+    "registryCheck": true,
+    "frames": true,
+    "canvas": true,
+    "keyTrials": [
+      {
+        "kind": "zoom",
+        "binding": "zoomify.key.zoom",
+        "assign": [
+          "J",
+          "M",
+          "P"
+        ],
+        "toggle": false
+      },
+      {
+        "kind": "screen",
+        "binding": "key.modmenu.open_menu",
+        "screen": "ModsScreen",
+        "assign": [
+          "M",
+          "J",
+          "P",
+          "Y",
+          "K"
+        ],
+        "toggle": true,
+        "settings": {
+          "provider": "zoomify",
+          "search": "zoomify",
+          "option": "Initial Zoom",
+          "initial": 4,
+          "fraction": 0.28
+        }
+      }
+    ],
+    "superflat": true
+  },
+  "targets": {
+    "zoomify": {
+      "evidence": "build/pack-local-321-settings/settings.json",
+      "observation": "Set hold zoom to J in the key bindings. The target grew as field of view moved from 70° to 17.5°, then returned to its original size on release. After saving a new 3× setting the same sequence measured 70°, 23.33° and 70°.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "startupMethods": [
+        "dev/isxander/zoomify/fabric/ZoomifyBootstrap.onInitializeClient",
+        "dev/isxander/zoomify/Zoomify.onInitializeClient"
+      ],
+      "interactionMethods": [
+        "dev/isxander/zoomify/Zoomify.tick",
+        "dev/isxander/zoomify/zoom/ZoomHelper.getZoomDivisor",
+        "net/minecraft/client/Camera.modifyReturnValue$bfk000$zoomify$modifyFovWithZoom",
+        "dev/isxander/zoomify/zoom/ZoomHelper.getInitialZoomMultiplier",
+        "dev/isxander/zoomify/fabric/integrations/ModMenuIntegration.getModConfigScreenFactory$lambda$0",
+        "dev/isxander/zoomify/config/demo/ZoomDemoImageRenderer$Companion.makeWebp"
+      ]
+    },
+    "yacl": {
+      "evidence": "build/pack-local-321-settings/settings.json",
+      "observation": "Moved the Initial Zoom slider from 4× to 3×. The page preview loaded, Save Changes became active, the JSON save path ran and the reopened page showed 3×. The view in the world reflected the new setting.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "startupMethods": [
+        "dev/isxander/yacl3/platform/PlatformEntrypoint.onInitializeClient"
+      ],
+      "interactionMethods": [
+        "dev/isxander/yacl3/gui/image/ImageRendererManager.registerOrGetImage",
+        "dev/isxander/yacl3/gui/image/impl/AnimatedDynamicTextureImage.lambda$createWEBPFromTexture$0",
+        "dev/isxander/yacl3/gui/image/impl/AnimatedDynamicTextureImage.createFromImageReader",
+        "dev/isxander/yacl3/gui/YACLScreen.finishOrSave",
+        "dev/isxander/yacl3/gui/controllers/slider/SliderControllerElement.mouseReleased",
+        "dev/isxander/yacl3/config/v3/JsonFileCodecConfig.saveToFile"
+      ]
+    },
+    "modmenu": {
+      "evidence": "build/pack-local-321-settings/settings.json",
+      "observation": "Bound the Mods screen to M. It opened from play with five entries. Searching for zoomify left one result. Selecting it opened the configuration editor and returning to the list kept the filter and selection. Closing the menu restored gameplay.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "startupMethods": [
+        "com/terraformersmc/modmenu/ModMenu.onInitializeClient"
+      ],
+      "interactionMethods": [
+        "com/terraformersmc/modmenu/gui/ModsScreen.safelyOpenConfigScreen",
+        "com/terraformersmc/modmenu/ModMenu.getConfigScreen",
+        "com/terraformersmc/modmenu/gui/ModsScreen.extractRenderState",
+        "com/terraformersmc/modmenu/gui/widget/ModListWidget.filter",
+        "com/terraformersmc/modmenu/util/mod/ModSearch.search"
+      ]
+    },
+    "fabric-language-kotlin": {
+      "evidence": "build/pack-local-321-settings/settings.json",
+      "observation": "The language adapter created the Kotlin client entry point. Property access and the zoom callback ran during the in-world key trials. The Kotlin settings integration opened the editor, saved the new divisor and used it on the next hold.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "inapplicable",
+        "serverInit": "inapplicable",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "startupMethods": [
+        "net/fabricmc/language/kotlin/KotlinAdapter.create",
+        "dev/isxander/zoomify/fabric/ZoomifyBootstrap.onInitializeClient"
+      ],
+      "methods": [
+        "kotlin/jvm/internal/MutablePropertyReference0.invoke"
+      ],
+      "interactionMethods": [
+        "kotlin/jvm/internal/MutablePropertyReference0.invoke",
+        "dev/isxander/zoomify/Zoomify$onInitializeClient$2.invoke",
+        "dev/isxander/yacl3/config/v3/AbstractReadonlyConfigEntry.get",
+        "dev/isxander/yacl3/config/v3/KotlinExtsKt.getValue"
+      ]
+    },
+    "fabric-api": {
+      "evidence": "build/pack-local-321-settings/settings.json",
+      "observation": "The client processed network registration and the server dispatched end-of-tick events. On the client, screen Mixins handled character and click events while the player searched the menu and changed the zoom multiplier. The camera then responded at the new value.",
+      "stages": {
+        "classLoading": "passed",
+        "clientInit": "passed",
+        "serverInit": "passed",
+        "worldEntry": "passed",
+        "gameplay": "passed",
+        "multiMod": "passed"
+      },
+      "methods": [
+        "net/fabricmc/fabric/impl/networking/client/ClientConfigurationNetworkAddon.receiveRegistration"
+      ],
+      "interactionMethods": [
+        "net/minecraft/client/MouseHandler.wrapOperation$bea000$fabric-screen-api-v1$invokeMouseClickedEvents",
+        "net/minecraft/client/KeyboardHandler.wrapOperation$bdo000$fabric-screen-api-v1$invokeCharTypedEvents"
+      ],
+      "serverPlayMethods": [
+        "net/fabricmc/fabric/api/event/lifecycle/v1/FabricEvent$Invoker$79.onEndTick"
+      ],
+      "modules": [
+        "fabric-lifecycle-events-v1",
+        "fabric-networking-api-v1"
+      ]
+    }
+  }
+}

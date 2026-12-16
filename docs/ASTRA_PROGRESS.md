@@ -2030,6 +2030,12 @@ Macaw’s Windows logged two missing model resources. Inventory HUD logged an up
 
 The earlier 9,040 ms warning did not repeat with the compiler and other browsers stopped. Joining still produced warnings of 2,027 and 2,907 ms. The full test-only lookup covered 227,995 block states on each side. The server spent 3.48 seconds in the entry scan and 2.10 seconds in the final scan. The 4,216 and 3,101 ms warnings coincided with those inspections. Both snapshots matched. The windows between seconds 377 and 726 covered 6,960 server ticks averaging 18.25 ms, with a 625.3 ms maximum. After rejoining, seconds 806 through 858 covered 1,040 ticks averaging 19.31 ms, with a 203.4 ms maximum. Neither gameplay interval had a backlog warning. Single ticks can still stall.
 
+## December 16 — beta 42 release checkpoint
+
+[Settings 321](../scripts/mod_engine/reviews/settings-local-321.json) verified five targets in 219 seconds. The player assigned J and M, opened the mod list, searched for Zoomify, changed Initial Zoom from 4× to 3× and reopened the saved setting. Holding J changed the field of view from 70° to 17.5° before the edit and 23.33° afterward. Releasing J restored 70° both times.
+
+Together with District 320, site 82 has **48 distinct verified targets, 7 partial and 445 without a completed review**. Fabric API appears in both packs and counts once. The follow-up queue stopped at the release checkpoint. Interrupted exploration and repair runs earn no credit. The best earlier single distribution remains at 101 verified. The 495 target is still open.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
