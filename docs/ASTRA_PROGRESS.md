@@ -1939,6 +1939,14 @@ A dedicated server main injection at the call creating level storage went unplac
 
 `WebWorkerServer`, `engine.txt` and the mod engine need to be rebuilt together. The worker transports diagnostics independently of BOOT and game packets. The release notice, shared shell, CSS, installer and boot error paths also changed. Keep the directory and offline bootstraps aligned.
 
+## December 16 — Chiseling, worker startup and sprint controls
+
+Run 307 on the frozen Beta 36 site verified four targets. Crafting a chisel, choosing a connected beam pattern and saving preserved four transformed blocks on rejoin. Placing two produced the continuous surface in the preview. The client and server traces cover the selection packet, recipe lookup and model quads. The configuration library remains partial because this run never exercised a setting. The [review](../scripts/mod_engine/reviews/shaping-local-307.json) applies only to its recorded distribution.
+
+A build without the mod engine tried to wrap the missing worker callback as a Java function. Keeping the optional JS reference raw through the null check restored new-world entry without requiring a mod payload.
+
+The shell follows SDL and GLFW relative mouse mode. It requests Keyboard Lock for gameplay shortcuts only when the canvas has pointer lock in page fullscreen. Chromium on a private X display delivered both transitions for Ctrl+W, A, S, D and 1 after Alt+Enter. Escape opened the pause menu. Ctrl+D also stayed in the game in a normal tab, where Chrome reserves Ctrl+W. The hint includes a fallback for unavailable or refused Keyboard Lock. Rebuild the engine with the matching shell.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

@@ -610,6 +610,95 @@
 		});
 	};
 
+	// Browsers reserve Ctrl+W before dispatching a key event in a tab. Keyboard
+	// Lock can deliver it in page fullscreen. Restrict both to actual gameplay.
+	(function () {
+		var canvas = null, request = null, hinted = false;
+		var codes = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyF", "KeyT",
+			"Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"];
+
+		function playing() {
+			return canvas && canvas.isConnected && !document.hidden && document.hasFocus()
+				&& (document.activeElement === canvas || document.activeElement === document.body);
+		}
+
+		function release() {
+			if (!request) { return; }
+			request = null;
+			try { navigator.keyboard.unlock(); } catch (e) {}
+		}
+
+		function warn() {
+			T.toast("Sprint controls", "Ctrl+W can close this tab. Double-tap W or rebind Sprint in Controls.");
+		}
+
+		function sync() {
+			if (!playing() || document.pointerLockElement !== canvas) {
+				release();
+				return;
+			}
+			if (document.activeElement !== canvas) {
+				if (!canvas.hasAttribute("tabindex")) { canvas.tabIndex = -1; }
+				canvas.focus({ preventScroll: true });
+			}
+			var keyboard = navigator.keyboard;
+			var available = keyboard && typeof keyboard.lock === "function";
+			var full = document.fullscreenElement;
+			if (!available || (full !== canvas && full !== document.documentElement)) {
+				release();
+				if (!hinted && !full) {
+					hinted = true;
+					if (available && document.fullscreenEnabled) {
+						T.toast("Sprint controls", "Ctrl+W can close this tab. Press Alt+Enter for fullscreen.");
+					} else {
+						warn();
+					}
+				}
+				return;
+			}
+			if (request) { return; }
+			var attempt = request = {};
+			function refused() {
+				if (request !== attempt) { return; }
+				request = null;
+				warn();
+			}
+			try {
+				var p = keyboard.lock(codes);
+				if (p && p.catch) { p.catch(refused); }
+			} catch (e) { refused(); }
+		}
+
+		T.setGameInput = function (target, active) {
+			canvas = active ? target : null;
+			sync();
+		};
+		function shortcut(e) {
+			if ((!e.ctrlKey && !e.altKey) || e.metaKey || e.isComposing || !playing()
+				|| (e.target !== canvas && e.target !== document.body)) { return; }
+			if (e.ctrlKey && !e.altKey && codes.indexOf(e.code) >= 0) {
+				// Never stop propagation. SDL/GLFW needs both transitions and repeats.
+				e.preventDefault();
+			} else if (e.altKey && !e.ctrlKey && e.code === "Enter" && document.fullscreenEnabled) {
+				// Use the original gesture. A queued game frame can miss its activation.
+				e.preventDefault();
+				if (e.type !== "keydown" || e.repeat) { return; }
+				try {
+					var p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+					if (p && p.catch) { p.catch(warn); }
+				} catch (err) { warn(); }
+			}
+		}
+		window.addEventListener("keydown", shortcut, true);
+		window.addEventListener("keyup", shortcut, true);
+		window.addEventListener("blur", release);
+		window.addEventListener("focus", sync);
+		document.addEventListener("focusin", sync);
+		document.addEventListener("visibilitychange", sync);
+		document.addEventListener("pointerlockchange", sync);
+		document.addEventListener("fullscreenchange", sync);
+	})();
+
 	T.on("title", function () {
 		if (T.linkServer && !T.quickPlaySupported) {
 			T.toast("Server link", T.linkServer + " — Multiplayer → Direct Connection", null, 15000);

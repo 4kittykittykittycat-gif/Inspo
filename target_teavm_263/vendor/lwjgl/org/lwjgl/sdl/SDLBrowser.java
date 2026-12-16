@@ -334,6 +334,7 @@ public final class SDLBrowser {
 	static void quit() {
 		active = false;
 		relativeMode = false;
+		setGameInput(canvas, false);
 		if (pointerLocked) {
 			exitPointerLock();
 		}
@@ -710,6 +711,7 @@ public final class SDLBrowser {
 
 	static void setRelativeMode(boolean enabled) {
 		relativeMode = enabled;
+		setGameInput(canvas, enabled);
 		if (touchControls != null) {
 			BrowserTouch.mode(touchControls, enabled);
 		}
@@ -1067,11 +1069,8 @@ public final class SDLBrowser {
 	private static void onFullscreenChange() {
 		documentFullscreen = isDocumentFullscreen();
 		fullscreenPending = false;
-		if (documentFullscreen) {
-			lockKeyboard();
-		} else {
+		if (!documentFullscreen) {
 			fullscreenWanted = false;
-			unlockKeyboard();
 		}
 		if (active && canvasWindowId() != 0) {
 			SDLEventQueue.pushWindow(documentFullscreen ? SDLEvents.SDL_EVENT_WINDOW_ENTER_FULLSCREEN
@@ -1210,13 +1209,9 @@ public final class SDLBrowser {
 		+ "}")
 	public static native void armUnloadPrompt(boolean armed);
 
-	@JSBody(script = "try { if (navigator.keyboard && navigator.keyboard.lock) {"
-		+ "  var p = navigator.keyboard.lock(); if (p && p.catch) { p.catch(function () {}); }"
-		+ "} } catch (e) {}")
-	public static native void lockKeyboard();
-
-	@JSBody(script = "try { if (navigator.keyboard && navigator.keyboard.unlock) { navigator.keyboard.unlock(); } } catch (e) {}")
-	public static native void unlockKeyboard();
+	@JSBody(params = {"canvas", "enabled"}, script = "if (typeof window !== 'undefined' && window.MinecraftWeb"
+		+ " && window.MinecraftWeb.setGameInput) { window.MinecraftWeb.setGameInput(canvas, enabled); }")
+	public static native void setGameInput(HTMLCanvasElement canvas, boolean enabled);
 
 	@JSBody(params = {"text"}, script = "if (!navigator.clipboard) {"
 		+ "  console.info('[sdl-web] no navigator.clipboard (insecure origin?); system clipboard not written');"

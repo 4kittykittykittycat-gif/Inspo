@@ -322,9 +322,14 @@ public final class WebWorkerServer extends MinecraftServer {
 	@org.teavm.jso.JSBody(script = "var site = typeof self !== 'undefined' && self.__minecraftEngineSite;"
 		+ "var rt = site && site.engine && site.engine.runtime;"
 		+ "return rt && typeof rt.__stepEngineThreads === 'function' ? rt.__stepEngineThreads : null;")
-	private static native YieldCallback jsEngineThreadStep();
+	private static native org.teavm.jso.JSObject jsEngineThreadStep();
 
-	private final YieldCallback engineThreadStep = jsEngineThreadStep();
+	// TeaVM converts a JSFunctor return through functionAsObject before Java
+	// can check for null. Keep the optional reference raw until it is present.
+	@org.teavm.jso.JSBody(params = {"step"}, script = "step();")
+	private static native void runEngineThreadStep(org.teavm.jso.JSObject step);
+
+	private final org.teavm.jso.JSObject engineThreadStep = jsEngineThreadStep();
 
 	@org.teavm.jso.JSBody(params = {"cb"}, script = "self.setTimeout(function() { cb(); }, 0);")
 	private static native void yieldOnce(YieldCallback cb);
@@ -1560,7 +1565,7 @@ public final class WebWorkerServer extends MinecraftServer {
 				}
 				WebWorkerServerHostV2.tickServerFast(this, tc);
 			} else if (this.engineThreadStep != null) {
-				this.engineThreadStep.run();
+				runEngineThreadStep(this.engineThreadStep);
 			}
 			this.tickLan();
 			this.savePlayersInTurn();

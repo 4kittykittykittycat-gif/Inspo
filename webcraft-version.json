@@ -1,12 +1,20 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.36",
+  "version": "26.3.3-beta.37",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.37",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed new worlds getting stuck on the loading screen without mods.",
+        "Added Alt+Enter fullscreen and kept sprint shortcuts in the game on supported browsers."
+      ]
+    },
     {
       "version": "26.3.3-beta.36",
       "date": "2026-12-16",
