@@ -1981,6 +1981,14 @@ Compact offline encodings now cover the engine too. With fast packing, silent au
 
 Eleven Python offline and preparation tests passed along with the translator, WebGPU, shader, SIMD, patch, world, bridge and Node checks. These packaging tests award no gameplay credit.
 
+## December 16 — beta 41 compressed game checks
+
+Both execution modes on site 80 matched all 4,684 JDK 25 comparisons, with no exceptions to parity. The staged table, class packs, worker launch, interface dispatch, factories, player identity, data migration and 4,096-deep completion chain passed.
+
+[Settings 310](../scripts/mod_engine/reviews/settings-local-310.json) verified five targets after 387 seconds. Holding the assigned key narrowed the field of view from 70° to 17.5°. The user interface saved a change from 4× to 3×, the reopened page retained it and the same key gave 23.33°. Releasing the key restored 70° both times. The audit located 33 of 34 reference samples. The review names only observed methods.
+
+District 310 stopped after the 21st recipe. The requested single right-click produced two client use events at ticks 10051 and 10055. The integrated server saw both uses and the stable door finished open. The required return to the original state failed. This run earns zero passes. The largest server backlog warning occurred during the inspection before the first world screenshot. Check profiler and registry observation overhead before interpreting that delay as game performance.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.
