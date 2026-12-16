@@ -5661,9 +5661,10 @@
 	function pickMatchingDepVersion(versions, parentMcVersions, preferredLoader, pickOpts) {
 		if (!versions || !versions.length) { return null; }
 		var strictMc = !!(pickOpts && pickOpts.strictMc);
+		var force263 = !!(pickOpts && pickOpts.force263);
 		var wantRange = pickOpts ? pickOpts.range : undefined;
 		var parentSet = Object.create(null);
-		var parentHas263 = false;
+		var parentHas263 = force263;
 		if (Array.isArray(parentMcVersions)) {
 			for (var i = 0; i < parentMcVersions.length; i++) {
 				var pv = String(parentMcVersions[i] || "");
@@ -5745,6 +5746,7 @@
 				else { mcRank = 4; }
 			}
 			// The game always runs 26.3: sharing an old version with a multi-version parent does not help.
+			if (force263 && !has263Family(v)) { continue; }
 			if (strictMc && !has26x(v)) { continue; }
 			var rangeHit = fabricVersionMatches(wantRange, v.versionNumber);
 			// A file whose version cannot be read is not ranked below an older one that can.
@@ -6218,12 +6220,15 @@
 					}
 
 					// Validate exactVer loader compatibility; if incompatible (e.g. Forge version_id), fall back to Fabric/Quilt versions
+					var isFabricApiDep = (meta.slug === "fabric-api" || pid === "P7dR8mSH");
 					var chosenExact = null;
 					if (exactVer) {
 						var evLoaderOk = (meta.projectType !== "mod" || !depLoader)
 							|| loaderCompatibilityRank(exactVer.loaders, depLoader) >= 0;
-						// A pin to a file for an older Minecraft line falls back to the project's 26.x files.
-						var evMcOk = meta.projectType !== "mod" || versionSupports26x(exactVer);
+						// A pin to a file for an older Minecraft line falls back to the project's 26.x files;
+						// Fabric API must always target 26.3 to match the running game engine.
+						var evMcOk = meta.projectType !== "mod"
+							|| (isFabricApiDep ? (Array.isArray(exactVer.gameVersions) && exactVer.gameVersions.some(is263FamilyVersion)) : versionSupports26x(exactVer));
 						if (evLoaderOk && evMcOk) {
 							chosenExact = exactVer;
 						}
@@ -6235,9 +6240,9 @@
 							var parentGvs = (parentNode.version && Array.isArray(parentNode.version.gameVersions) && parentNode.version.gameVersions.length)
 								? parentNode.version.gameVersions
 								: defaultMcVersions;
-							var apiRange = (parentNode.modMeta && parentNode.modMeta.rawDepends) ? lookupRawDependRange(parentNode.modMeta.rawDepends, meta) : undefined;
+							var apiRange = (!isFabricApiDep && parentNode.modMeta && parentNode.modMeta.rawDepends) ? lookupRawDependRange(parentNode.modMeta.rawDepends, meta) : undefined;
 							var picked = pickMatchingDepVersion(vlist, parentGvs, depLoader,
-								{ strictMc: meta.projectType === "mod", range: apiRange });
+								{ strictMc: meta.projectType === "mod", force263: isFabricApiDep, range: apiRange });
 							if (!picked) {
 								pushUniqStr(warnings, "No compatible " + (depLoader || "file") + " version for Minecraft 26.3 found for dependency " + (meta.title || pid));
 								return null;
@@ -6429,7 +6434,12 @@
 					return tryCandidate(cands, ci + 1, onExhausted);
 				}
 				return fetchCompatibleVersions(pid, preferredLoader).then(function (vlist) {
-					var picked = pickMatchingDepVersion(vlist, parentGvs, preferredLoader, { strictMc: meta.projectType === "mod", range: wantRange });
+					var isFabricApiCand = (lookupKey === "fabric-api" || meta.slug === "fabric-api" || pid === "P7dR8mSH");
+					var picked = pickMatchingDepVersion(vlist, parentGvs, preferredLoader, {
+						strictMc: meta.projectType === "mod",
+						force263: isFabricApiCand,
+						range: isFabricApiCand ? undefined : wantRange
+					});
 					if (!picked) {
 						rejected.push((meta.slug || pid) + " (no 26.x file)");
 						return tryCandidate(cands, ci + 1, onExhausted);

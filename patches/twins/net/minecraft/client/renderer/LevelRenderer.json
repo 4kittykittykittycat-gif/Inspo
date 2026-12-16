@@ -2794,15 +2794,19 @@
     ]
   },
   {
-    "start": 50506,
+    "start": 50352,
     "delete": 0,
-    "insert": [
-      "            if (net.minecraft.client.web.shaderpack.ShaderPacks.hasShadowPass()) {\n               BlockPos origin = section.getRenderOrigin();\n               if (net.minecraft.client.web.shaderpack.ShaderPacks.isSectionInShadowFrustum(origin.getX(), origin.getY(), origin.getZ())) {\n                  this.invalidateShadowCache();\n                  net.minecraft.client.web.shaderpack.ShaderPacks.notifyShadowGeometryChanged(",
-      {
-        "copy": 24459,
-        "length": 34
-      }
-    ]
+    "insert": "boolean offloadPlayerEdit = rebuildSync\n            && \"engine\".equals(net.minecraft.client.web.mods.WebMods.engineMode())\n            && net.minecraft.client.web.WebMeshWorker.isActive();\n         "
+  },
+  {
+    "start": 50367,
+    "delete": 0,
+    "insert": " && !offloadPlayerEdit"
+  },
+  {
+    "start": 50574,
+    "delete": 0,
+    "insert": "         }\n         if (rebuildSync && net.minecraft.client.web.shaderpack.ShaderPacks.hasShadowPass()) {\n            BlockPos origin = section.getRenderOrigin();\n            if (net.minecraft.client.web.shaderpack.ShaderPacks.isSectionInShadowFrustum(origin.getX(), origin.getY(), origin.getZ())) {\n               this.invalidateShadowCache();\n               net.minecraft.client.web.shaderpack.ShaderPacks.notifyShadowGeometryChanged();\n            }\n"
   },
   {
     "start": 51216,

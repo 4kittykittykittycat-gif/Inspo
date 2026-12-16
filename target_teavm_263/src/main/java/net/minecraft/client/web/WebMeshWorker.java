@@ -39,6 +39,12 @@ public final class WebMeshWorker implements Web263MeshOffload.Bridge {
 		}
 	}
 
+	/** True when the off-thread mesh worker is installed, active, and has queue headroom. */
+	public static boolean isActive() {
+		WebMeshWorker w = instance;
+		return w != null && w.caps() != 0 && !Web263MeshOffload.saturated();
+	}
+
 	public static void install(final boolean disabled) {
 		if (disabled) {
 			System.out.println("[26.3-web] mesh worker: off (?nomeshworker)");

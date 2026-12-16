@@ -35,9 +35,10 @@ def _prepare_module(source, out, work, tool):
     candidate = work / source.name
     mapping = candidate.with_suffix(".wasm.funcmap")
     if tool:
-        # Same choice of passes on every platform. Keep trapping operations
-        # observable by translated Java code. Include the canonicalizer in the key.
-        flags = ("--size", "--no-traps-never-happen")
+        # Same choice of passes on every platform: full -O3 speed passes like
+        # the plain engine, while keeping trapping operations observable by
+        # translated Java code. Include the canonicalizer in the key.
+        flags = ("--no-traps-never-happen",)
         script = HERE.parent / "optimize_engine.py"
         deps = [source, Path(tool), script, HERE.parent / "wsc03.py", REPO / "port263/split_huge_wasm.py"]
         key = " ".join([*flags, *map(_digest, deps)])
