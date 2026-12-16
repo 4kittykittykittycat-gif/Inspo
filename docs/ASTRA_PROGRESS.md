@@ -1997,6 +1997,25 @@ The recipe driver now queues mouse press and release together for each single pl
 
 The driver times the registry reads in both VMs and records the separate round trips including DevTools export. Check `registryInspections` against the game log before attributing an isolated pause to the application. Every numeric ID and reverse lookup still contributes to the original comparison.
 
+## December 16 — beta 42 WebGL frame waits
+
+After beta 40 one run still stalled in an animation callback with VSync off. When the oldest fence is busy, submit pending commands once and check again after 4, 8 and then 12 ms. A hidden tab waits 50 ms. Completed frames require no timer. WebGPU and normal VSync keep their existing scheduling.
+
+In Chromium on Mesa llvmpipe, the same 854×480 benchmark with VSync off and a server-confirmed seed of 123456789 measured 12.14–13.05 seconds to enter and 0.86–1.26 seconds to return to the title across three runs. On main at 7852f0e these ranges were 14.00–19.66 and 14.66–22.10 seconds. Cold startup varied from 5.16–7.77 seconds here and 5.20–6.89 on main. Browser animation callbacks sometimes remained 600 ms apart in both builds, even while the engine submitted 11–24 frames per second.
+
+For a separate motion test, alternate A and D on a fixed platform at 756×500, render distance 4, simulation distance 5 and a 60 FPS limit. Count changed images of a 448×208 patch of the private X display over 12 seconds per setting. Each group ran beta, main, main, beta in separate browsers. The second group started with VSync and allowed another 14 seconds after setup.
+
+| Test order | VSync | 7852f0e | Beta 42 |
+| --- | --- | --- | --- |
+| Off first | Off | 153, 131 | 310, 402 |
+| Off first | On | 366, 447 | 329, 396 |
+| On first | On | 190, 264 | 383, 153 |
+| On first | Off | 12, 10 | 227, 181 |
+
+The samples can miss changes between reads. Concurrent compilation and packing affected timing, especially the last trial. The VSync-off result held up across these tests. VSync-on results varied in both directions. No hardware FPS claim follows from this setup.
+
+The three unmodified shader packs each displayed terrain, shadows and post-processing on WebGL and WebGPU. The WebGPU pass counts were 1/1, 14/14 and 16/16. The WebGL test also confirmed the Ctrl+D shortcut in a focused window, Ctrl+W in fullscreen, and Escape releasing capture. The regression suite passed 594 Node tests. Patch composition, GPU, SIMD, shader, translator and offline checks passed. One CPU-starved translator test timed out and passed at normal scheduling priority with the same limits.
+
 ## Integration
 
 Reviewed NEON through ddcf221 including its second round of server, mesh and generation changes. Keep NEON’s low-end gate and pending world restore check when integrating the mod pack guard in WebWorkerServer.startPrewarm. The guard belongs immediately before the pending structures check. No changes to rendering or worker scheduling here. Reconcile any parallel webcraft-version.json entry with the pending 26.3.3-beta.3 notes before shipping.

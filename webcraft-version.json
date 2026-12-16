@@ -1,12 +1,19 @@
 {
   "schemaVersion": 1,
-  "version": "26.3.3-beta.41",
+  "version": "26.3.3-beta.42",
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
   "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
   "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
   "releases": [
+    {
+      "version": "26.3.3-beta.42",
+      "date": "2026-12-16",
+      "changes": [
+        "Fixed long waits for WebGL frames when VSync is off."
+      ]
+    },
     {
       "version": "26.3.3-beta.41",
       "date": "2026-12-16",

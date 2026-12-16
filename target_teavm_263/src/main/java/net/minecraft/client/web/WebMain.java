@@ -525,13 +525,17 @@ public class WebMain {
 	// blocking the main thread. The browser still controls vsynced frames.
 	@JSBody(params = {"gl", "resume"}, script = """
 		if (!gl.fenceSync || !gl.clientWaitSync || !gl.deleteSync) { return null; }
-		var oldest = null, latest = null, waiting = null;
+		var oldest = null, latest = null, waiting = null, delay = 0;
 		function poll() {
 			if (gl.clientWaitSync(waiting, 0, 0) === gl.TIMEOUT_EXPIRED) {
-				if (document.hidden) { window.setTimeout(poll, 50); }
-				else { window.requestAnimationFrame(poll); }
+				// Outside rAF the browser can defer flushing commands until
+				// the next composite. Submit once and yield between checks.
+				if (!delay && gl.flush) { gl.flush(); }
+				delay = Math.min(12, delay + 4);
+				window.setTimeout(poll, document.hidden ? 50 : delay);
 				return;
 			}
+			delay = 0;
 			gl.deleteSync(waiting);
 			waiting = null;
 			resume();
