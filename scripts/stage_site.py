@@ -861,6 +861,12 @@ def _apply_relays_to_net_js(args, data):
     src = data.decode("utf-8")
     relays_arg = getattr(args, "relays", None)
     no_relays = getattr(args, "no_relays", False)
+    if no_relays:
+        if relays_arg:
+            raise StageError("Choose either --relays or --no-relays")
+        if encode_relays.count_relays(src):
+            return encode_relays.patch_source(src, []).encode("utf-8"), 0, "", True
+        return data, 0, "", False
     if relays_arg:
         rpath = Path(relays_arg)
         if not rpath.is_file():
@@ -873,12 +879,10 @@ def _apply_relays_to_net_js(args, data):
     existing = encode_relays.count_relays(src)
     if existing > 0:
         return data, existing, "minecraft-web-net.js", False
-    default_file = REPO / "relays.local.txt"
-    if not no_relays and default_file.is_file():
-        entries = encode_relays.load_file(str(default_file))
-        if entries:
-            patched = encode_relays.patch_source(src, entries)
-            return patched.encode("utf-8"), len(entries), "relays.local.txt", True
+    entries, filename = encode_relays.local_entries(REPO)
+    if entries:
+        patched = encode_relays.patch_source(src, entries)
+        return patched.encode("utf-8"), len(entries), filename, True
     return data, 0, "", False
 
 def _minify_css_bytes(data):
@@ -1607,9 +1611,9 @@ def main():
                         help="do not minify staged site/*.js with uglify-js even when present")
     parser.add_argument("--relays", type=Path, default=None,
                         help="bake obfuscated built-in relays from this file into staged minecraft-web-net.js "
-                             "(default: auto-uses relays.local.txt if present and template has none)")
+                             "(default: use local relay settings if the template has none)")
     parser.add_argument("--no-relays", action="store_true",
-                        help="do not auto-load relays.local.txt when staging minecraft-web-net.js")
+                        help="stage with an empty built-in relay table")
     parser.add_argument("--no-cache", action="store_true",
                         help="ignore and do not update build/stage-cache/")
     parser.add_argument("--raw-assets", action="store_true",

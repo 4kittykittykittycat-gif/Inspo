@@ -574,7 +574,7 @@ def main():
     parser.add_argument("--relays", default=None,
                         help="site: bake obfuscated built-in relays from this file into staged site/")
     parser.add_argument("--no-relays", action="store_true",
-                        help="site: do not auto-load relays.local.txt")
+                        help="site: exclude all built-in relay entries")
     parser.add_argument("--mod-engine", metavar="DIR",
                         help="site: include the linked Java mod engine and packs from scripts/mod_engine/prepare.py")
     parser.add_argument("--experiment", action="append", default=[], metavar="TAG[,TAG...]",

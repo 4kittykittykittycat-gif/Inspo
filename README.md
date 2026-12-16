@@ -41,7 +41,9 @@ Fabric, Quilt, and Mixin `.jar` mods plus `.mrpack` modpacks load and run in the
 
 ## Multiplayer & LAN
 
-You can host a singleplayer world from the browser using Open to LAN and join friends in LAN Worlds. Eaglercraft `wss://` servers work directly in the server list. For regular Java servers, LAN discovery, and Microsoft auth, point the in-game Relays menu (or `scripts/encode_relays.py`) at a [vex](https://github.com/chiikabu/vex) relay.
+You can host a singleplayer world from the browser using Open to LAN and join friends in LAN Worlds. Eaglercraft `wss://` servers work directly in the server list. For regular Java servers, LAN discovery, and Microsoft auth, point the in-game Relays menu at a [vex](https://github.com/chiikabu/vex) relay.
+
+For private builds, keep relay addresses in the ignored `relays.local.txt` file, one per line. The optional `scripts/encode_relays.py` command now writes an ignored `relays.local.json` table that takes precedence over the text file. Its entries can be recovered from a built page. Keep private builds off GitHub. Use `--no-relays` for both site staging and offline packaging to exclude built-in relay addresses and tokens. Players can still configure relays in the menu.
 
 <p align="center">
   <img src="docs/media/lan.webp" alt="Hosting a LAN world from the browser" width="640" />

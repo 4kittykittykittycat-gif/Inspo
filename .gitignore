@@ -21,6 +21,7 @@ objects.bin*
 
 # Local settings
 relays.local.txt
+relays.local.json
 .idea/
 *.iml
 .DS_Store

@@ -5165,15 +5165,17 @@ def _resolve_net_js(relays_file=None, auto_relays=True):
         print("relays: %d built-in (obfuscated from %s)" % (len(entries), relays_file), flush=True)
         return _minify_inline_js(patched)
     staged = text(staged_path)
+    if not auto_relays:
+        # The staged copy may be minified and already contain a local table.
+        clean = encode_relays.patch_source(text(tpl_path).replace("\r\n", "\n"), [])
+        return _minify_inline_js(clean)
     if encode_relays.has_baked_relays(staged):
         return staged
-    default_relays = os.path.join(REPO, "relays.local.txt")
-    if auto_relays and os.path.isfile(default_relays):
-        entries = encode_relays.load_file(default_relays)
-        if entries:
-            patched = encode_relays.patch_source(text(tpl_path).replace("\r\n", "\n"), entries)
-            print("relays: %d built-in (obfuscated from relays.local.txt)" % len(entries), flush=True)
-            return _minify_inline_js(patched)
+    entries, filename = encode_relays.local_entries(REPO)
+    if entries:
+        patched = encode_relays.patch_source(text(tpl_path).replace("\r\n", "\n"), entries)
+        print("relays: %d built-in (obfuscated from %s)" % (len(entries), filename), flush=True)
+        return _minify_inline_js(patched)
     print("NOTE: offline bundle has 0 built-in relays (add relays.local.txt or pass --relays <file>)", flush=True)
     return staged
 
@@ -5590,10 +5592,12 @@ def main():
                         help="do not bundle any shader packs (default)")
     parser.add_argument("--relays", metavar="FILE", default=None,
                         help="bake obfuscated built-in relays from FILE into the offline bundle "
-                             "(default: keeps staged site relays or auto-uses relays.local.txt)")
+                             "(default: keep staged site relays or use local relay settings)")
     parser.add_argument("--no-relays", action="store_true",
-                        help="do not auto-load relays.local.txt when site/minecraft-web-net.js has none")
+                        help="exclude all built-in relay entries, including those from the staged site")
     args = parser.parse_args()
+    if args.no_relays and args.relays:
+        parser.error("Choose either --relays or --no-relays")
     if args.list_experiments:
         print(format_experiments_help())
         return 0
