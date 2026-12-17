@@ -3932,13 +3932,8 @@ window.__minecraftBootMain = async function (__ctx) {
 			if (engineMods && mainResult && typeof mainResult.catch === "function") {
 				mainResult.catch(function (err) {
 					pendingEngineCacheEntry = null;
-					var eMsg = err && err.message ? String(err.message) : "";
-					if (!eMsg || eMsg === "(could not fetch message)") {
-						var siteDet = window.__minecraftEngineSite && window.__minecraftEngineSite.detail ? String(window.__minecraftEngineSite.detail) : "";
-						eMsg = siteDet || (err && err.stack ? String(err.stack).split(/\r?\n/)[0].trim() : "") || (err && err.name ? String(err.name) : "") || "Mod startup threw an unhandled Java exception (check console)";
-					}
-					if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", eMsg);
-					shell.bootFailed(eMsg);
+					if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", err);
+					shell.bootFailed(err);
 					console.error("[26.3-offline] modded game failed", err);
 				});
 			}

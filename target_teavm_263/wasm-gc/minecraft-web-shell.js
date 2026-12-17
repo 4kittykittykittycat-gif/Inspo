@@ -307,15 +307,88 @@
 		T.emit("ready");
 	}
 
+	function isGenericErrText(s) {
+		if (!s) return true;
+		var t = String(s).trim();
+		return !t || t === "Error" || t === "JavaError" || t === "Exception" || t === "Throwable"
+			|| t === "(could not fetch message)" || t === "[object Object]" || t === "undefined" || t === "null";
+	}
+	function extractBootErrorDetail(error) {
+		var parts = [];
+		function add(v) {
+			if (!v) return;
+			var s = String(v).trim();
+			if (isGenericErrText(s)) return;
+			for (var i = 0; i < parts.length; i++) {
+				if (parts[i].indexOf(s) >= 0 || s.indexOf(parts[i]) >= 0) {
+					if (s.length > parts[i].length) parts[i] = s;
+					return;
+				}
+			}
+			parts.push(s);
+		}
+		if (typeof error === "string") {
+			add(error);
+		} else if (error && typeof error === "object") {
+			var cls = error.__cls ? String(error.__cls).replace(/\//g, ".") : "";
+			var msg = error.detailMessage != null ? String(error.detailMessage) : (error.message != null ? String(error.message) : "");
+			if (cls && !isGenericErrText(msg)) add(cls + ": " + msg);
+			else if (cls) add(cls);
+			else add(msg);
+			if (error.cause) {
+				var c = error.cause;
+				var cText = typeof c === "string" ? c : (c.__cls ? String(c.__cls).replace(/\//g, ".") + (c.detailMessage ? ": " + c.detailMessage : "") : (c.message || ""));
+				if (!isGenericErrText(cText)) add("Caused by: " + cText);
+			}
+			if (error.javaException && error.javaException !== error) {
+				var je = error.javaException;
+				var jeText = je.__cls ? String(je.__cls).replace(/\//g, ".") + (je.detailMessage ? ": " + je.detailMessage : "") : (je.message || "");
+				add(jeText);
+			}
+		}
+		if (window.__minecraftEngineSite && window.__minecraftEngineSite.detail) add(window.__minecraftEngineSite.detail);
+		if (window.__minecraftLastModError) add(window.__minecraftLastModError);
+		if (window.__minecraftLastConsoleError) add(window.__minecraftLastConsoleError);
+		if (parts.length === 0 && error && typeof error === "object" && error.stack) {
+			var lines = String(error.stack).split(/\r?\n/);
+			for (var li = 0; li < lines.length && parts.length < 2; li++) {
+				var ln = lines[li].trim();
+				if (!isGenericErrText(ln)) add(ln);
+			}
+		}
+		if (parts.length === 0 && error && typeof error === "object" && error.name && !isGenericErrText(error.name)) {
+			add(error.name);
+		}
+		return parts.length > 0 ? parts.slice(0, 3).join(" | ") : "Unhandled Java exception during mod startup (open browser console F12 for full stack)";
+	}
+	try {
+		if (typeof console !== "undefined" && typeof console.error === "function" && !console.__mcwebErrHook) {
+			var desc = Object.getOwnPropertyDescriptor(console, "error");
+			if (!desc || desc.writable || desc.configurable) {
+				var origConsoleErr = console.error;
+				console.__mcwebErrHook = true;
+				console.error = function () {
+					try {
+						var joined = Array.prototype.slice.call(arguments).map(function (a) {
+							if (typeof a === "string") return a;
+							if (a && typeof a === "object" && a.message && !isGenericErrText(a.message)) return String(a.message);
+							return "";
+						}).join(" ").trim();
+						if (joined && /(?:Caused by:|ReportedException:|NoSuchMethodError:|NoClassDefFoundError:|LinkageError:|VerifyError:|IllegalStateException:|NullPointerException:|ClassCastException:|java\.lang\.(?:Error|Exception|RuntimeException):)/i.test(joined)) {
+							window.__minecraftLastConsoleError = joined.slice(0, 600);
+						}
+					} catch (_ce) {}
+					return origConsoleErr.apply(console, arguments);
+				};
+			}
+		}
+	} catch (_ch) {}
+
 	T.bootFailed = function (error) {
 		booting = false;
 		T._bootFailed = true;
 		window.fetch = nativeFetch;
-		var message = error && error.message ? error.message : String(error);
-		if (!message || message === "(could not fetch message)") {
-			var siteDetail = window.__minecraftEngineSite && window.__minecraftEngineSite.detail ? String(window.__minecraftEngineSite.detail) : "";
-			message = siteDetail || (error && error.name ? String(error.name) : "") || "Java exception during startup";
-		}
+		var message = extractBootErrorDetail(error);
 		if (/out of memory/i.test(message) && /Firefox\//.test(navigator.userAgent)) {
 			T.bootStage("Firefox runs out of memory loading the game. Use Chrome, Edge, Brave, Opera or Safari.", null);
 		} else {
@@ -494,12 +567,7 @@
 	// already reported its exception to the player.
 	T.modBootFailure = function (stage, error, profile) {
 		if (!profile && window.__minecraftEngineSite && window.__minecraftEngineSite.mode === "failed") return;
-		var detail = error && error.message ? String(error.message) : "";
-		if (!detail || detail === "(could not fetch message)") {
-			var siteDetail = window.__minecraftEngineSite && window.__minecraftEngineSite.detail ? String(window.__minecraftEngineSite.detail) : "";
-			var stk = error && error.stack ? String(error.stack).split(/\r?\n/)[0].trim() : "";
-			detail = siteDetail || (stk && stk !== "Error" && stk !== "JavaError" ? stk : "") || (error && error.name ? String(error.name) : "") || "Java exception during mod startup (see console)";
-		}
+		var detail = extractBootErrorDetail(error);
 		T.modFailure({ mod: profile || "Mod loader", stage: stage, detail: detail });
 	};
 
@@ -612,7 +680,7 @@
 			var mod = clean(issue.mod, 100) || "Mod loader";
 			if (issue.version && issue.version !== "unknown") mod += " " + clean(issue.version, 48);
 			var phase = clean(issue.stage, 170) || "Loading";
-			var detail = clean(issue.detail, 700) || "Unknown error";
+			var detail = clean(issue.detail, 1200) || "Unknown error";
 			var side = issue.side === "server" ? "Server" : "Client";
 			var baseKey = mod + "\n" + phase + "\n" + detail;
 			var sideKey = baseKey + "\n" + side;

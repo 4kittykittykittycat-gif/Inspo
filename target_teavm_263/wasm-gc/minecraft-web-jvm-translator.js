@@ -1218,12 +1218,80 @@ MC_CLASS_PACK={dir:classDirectory(bytes),loaded:0,failed:new Set(),source:source
 MC_CLASS_PACK=null;
 if(typeof console!=="undefined"&&console.warn)console.warn("[EaglerJvmTranslator] Minecraft class pack unreadable:",String(e&&e.message||e));}
 return MC_CLASS_PACK;}
+const utf8Encoder=typeof TextEncoder!=="undefined"?new TextEncoder():null;
+function encodeUtf8Bytes(str){
+if(utf8Encoder)return utf8Encoder.encode(str);
+const out=[];
+for(let i=0;i<str.length;i++){
+const c=str.charCodeAt(i);
+if(c<0x80)out.push(c);
+else if(c<0x800){out.push(0xC0|(c>>6),0x80|(c&0x3F));}
+else{out.push(0xE0|(c>>12),0x80|((c>>6)&0x3F),0x80|(c&0x3F));}}
+return new Uint8Array(out);}
+const REMAP_262_TO_263_RE=/com([/.])mojang\1blaze3d\1(?:pipeline\1(RenderPipeline(?:\$(?:Builder|Snippet))?|CompiledRenderPipeline(?:\$Pending)?|ShaderSource(?:\$CachedIncludeSource)?|BlendEquation|BlendFactor|BlendFunction|BlendOp|ColorTargetState(?:\$WriteMask)?|CompareOp|DepthStencilState|IndexType|PolygonMode|PrimitiveTopology|ShaderType|UniformType|BindGroupLayout(?:\$(?:Builder|UniformDescription))?)|textures\1(AddressMode|FilterMode|GpuSampler|GpuTexture(?:\$Usage)?|GpuTextureView|TextureFormat|GpuFormat)|buffers\1(GpuBuffer(?:\$Usage)?|GpuBufferSlice(?:\$MappedView)?|TransientMemory)|vertex\1(VertexFormat(?:\$Builder)?|VertexFormatElement)|systems\1(RenderPass(?:\$(?:Draw|RenderArea|UniformUploader))?|CommandEncoder|GpuFence|GpuQuery|GpuQueryPool|GpuDevice))(?![A-Za-z0-9_$])/g;
+function remap262Utf8(str){
+return str.replace(REMAP_262_TO_263_RE,function(_m,sep,p,t,b,v,s){
+const base="com"+sep+"mojang"+sep+"renderpearl"+sep+"api"+sep;
+if(p)return base+"pipeline"+sep+p;
+if(t)return(t==="TextureFormat"||t==="GpuFormat")?base+"GpuFormat":base+"textures"+sep+t;
+if(b)return base+"buffers"+sep+b;
+if(v)return base+"vertex"+sep+v;
+if(s)return s==="GpuDevice"?base+"device"+sep+"GpuDevice":base+"commands"+sep+s;
+return _m;});}
+function remap262ClassBytes(b){
+if(!b||b.length<12||b[0]!==0xCA||b[1]!==0xFE||b[2]!==0xBA||b[3]!==0xBE)return b;
+if(!bytesContainAscii(b,"com/mojang/blaze3d/")&&!bytesContainAscii(b,"com.mojang.blaze3d."))return b;
+const count=(b[8]<<8)|b[9];
+let pos=10,changed=false;
+const chunks=[];
+let segStart=0;
+for(let i=1;i<count;i++){
+if(pos>=b.length)return b;
+const tag=b[pos];
+if(tag===1){
+if(pos+3>b.length)return b;
+const len=(b[pos+1]<<8)|b[pos+2];
+const end=pos+3+len;
+if(end>b.length)return b;
+const raw=decodeUtf8Bytes(b.subarray(pos+3,end));
+if(raw.indexOf("blaze3d")>=0){
+const rep=remap262Utf8(raw);
+if(rep!==raw){
+const enc=encodeUtf8Bytes(rep);
+if(enc.length<=65535){
+if(pos>segStart)chunks.push(b.subarray(segStart,pos));
+const hdr=new Uint8Array(3+enc.length);
+hdr[0]=1;hdr[1]=(enc.length>>8)&255;hdr[2]=enc.length&255;
+hdr.set(enc,3);
+chunks.push(hdr);
+segStart=end;
+changed=true;}}}
+pos=end;
+}else if(tag===3||tag===4||tag===9||tag===10||tag===11||tag===12||tag===17||tag===18){pos+=5;}
+else if(tag===5||tag===6){pos+=9;i++;}
+else if(tag===7||tag===8||tag===16||tag===19||tag===20){pos+=3;}
+else if(tag===15){pos+=4;}
+else return b;}
+if(!changed)return b;
+if(segStart<b.length)chunks.push(b.subarray(segStart));
+let total=0;
+for(let i=0;i<chunks.length;i++)total+=chunks[i].length;
+const out=new Uint8Array(total);
+let off=0;
+for(let i=0;i<chunks.length;i++){out.set(chunks[i],off);off+=chunks[i].length;}
+return out;}
 function materializeLazyBuffer(entry){
 if(!entry)return null;
 if(entry instanceof Uint8Array)return entry;
-if(entry.classPack)return extractZipEntry(entry.classPack,entry.meta,false);
-if(entry.method===0)return entry.comp;
-return inflateRaw(entry.comp,entry.uncompSize);}
+if(entry._remapped)return entry._remapped;
+let out;
+if(entry.classPack)out=extractZipEntry(entry.classPack,entry.meta,false);
+else if(entry.method===0)out=entry.comp;
+else out=inflateRaw(entry.comp,entry.uncompSize);
+if(entry.remap263===true&&out){
+const r=remap262ClassBytes(out);
+if(r!==out){entry._remapped=r;return r;}}
+return out;}
 function inflateGzip(input){
 const b=toUint8Array(input);
 const len=b.length;
@@ -74286,6 +74354,20 @@ let j=x;
 if(!(x&&typeof x==="object"&&typeof x.__cls==="string"&&isThrowable(x))){
 if(opts.onJsError)opts.onJsError(x);
 j=rt.wrapException(x);}
+try{
+const cls=j&&j.__cls?String(j.__cls).replace(/\//g,"."):"";
+const msg=j&&j.detailMessage!=null?String(j.detailMessage):"";
+const cause=j&&j.cause&&typeof j.cause==="object"?(j.cause.__cls?String(j.cause.__cls).replace(/\//g,".")+(j.cause.detailMessage?": "+String(j.cause.detailMessage):""):""):"";
+let modCtx="";
+try{
+const tags=String(new Error().stack||"").match(/\bjvm__\d+\b/g)||[],names=[];
+for(let i=0;i<tags.length&&names.length<3;i++){
+const m=compiledFnMeta.get(tags[i]);
+if(m)names.push(m.clsName.replace(/\//g,".")+"."+m.methodName);}
+if(names.length>0)modCtx=" (at "+names.join(" <- ")+")";}catch(_s){}
+const full=(cls+(msg?": "+msg:"")+(cause?" [caused by "+cause+"]":"")+modCtx).trim();
+if(full)globalScope.__minecraftLastModError=full;
+}catch(_m){}
 let e;
 try{e=ref(j);}catch(y){if(opts.onJsError)opts.onJsError(y);e=E.x_exception(0,String(j.__cls)+": "+String(j.detailMessage),null,null,null);}
 return new WebAssembly.Exception(TAG,[e]);}
@@ -74689,6 +74771,77 @@ else if((ms[i+3]&5)===1&&(access&(ACC_STATIC|ACC_PRIVATE))===0&&(CL[ci][2]&0x200
 // inEventLoop()): the engine's objects answer it themselves; a mod's class keeps the default it was made with.
 c.methodDefs[k]={name:ST[ms[i]],descriptor:ST[ms[i+1]],accessFlags:access,code:null};
 (c._engAsked||(c._engAsked=new Set())).add(k);}}
+if(c.name==="net/minecraft/world/level/block/state/BlockBehaviour$Properties"){
+const oldDesc="(Lnet/minecraft/world/level/block/state/BlockBehaviour$StatePredicate;)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;";
+const oldKey="isViewBlocking"+oldDesc;
+const newDesc="(Lnet/minecraft/world/level/block/state/BlockBehaviour$StateArgumentPredicate;)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;";
+if(c.methodDefs[oldKey]===undefined&&keysOf(ci).has("isViewBlocking"+newDesc)){
+c.methodDefs[oldKey]={name:"isViewBlocking",descriptor:oldDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+oldKey,compiledFn(function(r,self,pred){
+const sap="net/minecraft/world/level/block/state/BlockBehaviour$StateArgumentPredicate";
+const sp="net/minecraft/world/level/block/state/BlockBehaviour$StatePredicate";
+const map=Object.create(null);
+map["test(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Ljava/lang/Object;)Z"]=true;
+const wrapped=pred==null?null:{__cls:sap,__interfaces:[sap],__samName:"test",__samMethodMap:map,__jsCallable:function(st,lvl,pos){return r.invokeInterface(pred,sp,"test","(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",[st,lvl,pos])?1:0;}};
+return r.invokeVirtual(self,"isViewBlocking",newDesc,[wrapped]);}));}}
+if(c.name==="net/minecraft/world/level/block/state/BlockBehaviour"){
+const scDesc="(Ljava/util/function/Function;)Lcom/mojang/serialization/MapCodec;";
+const scKey="simpleCodec"+scDesc;
+if(c.methodDefs[scKey]===undefined){
+c.methodDefs[scKey]={name:"simpleCodec",descriptor:scDesc,accessFlags:ACC_PUBLIC|ACC_STATIC,code:null};
+here.set(c.name+"."+scKey,compiledFn(function(r){
+return r.invokeStatic("com/mojang/serialization/MapCodec","unit","(Ljava/lang/Object;)Lcom/mojang/serialization/MapCodec;",[null]);}));}}
+if(c.name==="net/minecraft/world/level/material/PushReaction"){
+const prAliases=[["NORMAL","PUSH_PULL"],["DESTROY","POPPED"],["BLOCK","IMMOVEABLE"],["IGNORE","IGNORE_ENTITY"],["PUSH_ONLY","PUSH"]];
+for(let pi=0;pi<prAliases.length;pi++){
+const oldN=prAliases[pi][0],newN=prAliases[pi][1];
+if(!_HOP.call(c.staticFields,oldN)){
+Object.defineProperty(c.staticFields,oldN,{configurable:true,enumerable:true,get(){return c.staticFields[newN];}});}}}
+if(c.name==="com/mojang/blaze3d/vertex/PoseStack"){
+const mpDesc="(Lorg/joml/Quaternionfc;)V",mpKey="mulPose"+mpDesc;
+if(c.methodDefs[mpKey]===undefined&&keysOf(ci).has("rotate"+mpDesc)){
+c.methodDefs[mpKey]={name:"mulPose",descriptor:mpDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+mpKey,compiledFn(function(r,self,q){return r.invokeVirtual(self,"rotate",mpDesc,[q]);}));}}
+if(c.name==="net/minecraft/world/entity/Entity"){
+const siDesc="(Z)V",siKey="setInvulnerable"+siDesc;
+if(c.methodDefs[siKey]===undefined&&keysOf(ci).has("setPermanentlyInvulnerable"+siDesc)){
+c.methodDefs[siKey]={name:"setInvulnerable",descriptor:siDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+siKey,compiledFn(function(r,self,v){return r.invokeVirtual(self,"setPermanentlyInvulnerable",siDesc,[v]);}));}}
+if(c.name==="net/minecraft/world/entity/LivingEntity"){
+const gaDesc="(F)F",gaKey="getAttackAnim"+gaDesc;
+if(c.methodDefs[gaKey]===undefined&&keysOf(ci).has("getSwingAnimation"+gaDesc)){
+c.methodDefs[gaKey]={name:"getAttackAnim",descriptor:gaDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+gaKey,compiledFn(function(r,self,pt){return r.invokeVirtual(self,"getSwingAnimation",gaDesc,[pt]);}));}
+const swDesc="(Lnet/minecraft/world/InteractionHand;)V",swKey="swing"+swDesc;
+const swNew="(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z";
+if(c.methodDefs[swKey]===undefined&&keysOf(ci).has("swing"+swNew)){
+c.methodDefs[swKey]={name:"swing",descriptor:swDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+swKey,compiledFn(function(r,self,hand){
+const defAnim=r.getStatic("net/minecraft/world/item/component/SwingAnimation","DEFAULT");
+r.invokeVirtual(self,"swing",swNew,[hand,defAnim,0]);}));}}
+if(c.name==="net/minecraft/world/entity/player/Inventory"){
+const ccDesc="(Ljava/util/function/Predicate;ILnet/minecraft/world/Container;)I",ccKey="clearOrCountMatchingItems"+ccDesc;
+const ccNew="(Ljava/util/function/Predicate;ZILnet/minecraft/world/Container;)I";
+if(c.methodDefs[ccKey]===undefined&&keysOf(ci).has("clearOrCountMatchingItems"+ccNew)){
+c.methodDefs[ccKey]={name:"clearOrCountMatchingItems",descriptor:ccDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+ccKey,compiledFn(function(r,self,pred,maxC,cont){return r.invokeVirtual(self,"clearOrCountMatchingItems",ccNew,[pred,0,maxC,cont]);}));}
+const pbDesc="(Lnet/minecraft/world/item/ItemStack;)V",pbKey="placeItemBackInInventory"+pbDesc;
+const pbNew="(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/util/Prediction;)V";
+if(c.methodDefs[pbKey]===undefined&&keysOf(ci).has("placeItemBackInInventory"+pbNew)){
+c.methodDefs[pbKey]={name:"placeItemBackInInventory",descriptor:pbDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+pbKey,compiledFn(function(r,self,st){
+const p=r.getStatic("net/minecraft/util/Prediction","SERVER_ONLY");
+return r.invokeVirtual(self,"placeItemBackInInventory",pbNew,[st,p]);}));}}
+if(c.name==="net/minecraft/client/renderer/GameRenderer"){
+const cpDesc="()V",cpKey="clearPostEffect"+cpDesc;
+if(c.methodDefs[cpKey]===undefined&&keysOf(ci).has("clearSpectatedEntityPostEffect"+cpDesc)){
+c.methodDefs[cpKey]={name:"clearPostEffect",descriptor:cpDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+cpKey,compiledFn(function(r,self){return r.invokeVirtual(self,"clearSpectatedEntityPostEffect",cpDesc,_EA);}));}}
+if(c.name==="net/minecraft/client/renderer/SubmitNodeCollector"){
+const smDesc="(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/block/MovingBlockRenderState;)V",smKey="submitMovingBlock"+smDesc;
+if(c.methodDefs[smKey]===undefined){
+c.methodDefs[smKey]={name:"submitMovingBlock",descriptor:smDesc,accessFlags:ACC_PUBLIC,code:null};
+here.set(c.name+"."+smKey,compiledFn(function(){}));}}
 const r=CL[ci][6],own=new Map();
 for(let i=0,id=fBase[ci];i<r.length;i+=4,id++){
 const name=ST[r[i]],desc=ST[r[i+1]];
@@ -77707,11 +77860,14 @@ continue;}
 const f=engineModFile(m,meta,jarBase);
 rt._registerResource(path,f,m.id);
 if(path.startsWith("META-INF/services/"))services(m,path.slice(18).trim(),decodeUtf8Bytes(materializeLazyBuffer(f)));}
+const isFapi=isEngineFabricApiMod(m);
 for(const[name,c]of classes){
 // What the game and its libraries bring comes first on the class path, then the mods in their order.
 if(classOwner.has(name))continue;
 classOwner.set(name,m);
-rt._registerLazyClass(name,engineModFile(m,c.meta,jarBase),m.id);}
+const ef=engineModFile(m,c.meta,jarBase);
+if(!isFapi)ef.remap263=true;
+rt._registerLazyClass(name,ef,m.id);}
 m.classes=classes.size;
 const wide=_IA(m.json.accessWidener)?m.json.accessWidener:[m.json.accessWidener];
 for(let i=0;i<wide.length;i++){
