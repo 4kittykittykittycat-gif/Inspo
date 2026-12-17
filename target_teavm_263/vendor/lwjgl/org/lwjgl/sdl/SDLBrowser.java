@@ -401,6 +401,7 @@ public final class SDLBrowser {
 		document.addEventListener("pointerlockchange", event -> onPointerLockChange());
 		document.addEventListener("fullscreenchange", event -> onFullscreenChange());
 		document.addEventListener("visibilitychange", event -> onVisibilityChange());
+		org.teavm.jso.browser.Window.current().addEventListener("pageshow", event -> onVisibilityChange());
 		org.teavm.jso.browser.Window.current().addEventListener("blur", event -> onFocus(false));
 		org.teavm.jso.browser.Window.current().addEventListener("focus", event -> onFocus(true));
 		org.teavm.jso.browser.Window.current().addEventListener("resize", event -> checkResize());
@@ -993,6 +994,10 @@ public final class SDLBrowser {
 		if (!active) {
 			return;
 		}
+		if (gained && pageHidden && !documentHidden()) {
+			// Ensure returning from an external auth tab/popup never leaves Window iconified.
+			onVisibilityChange();
+		}
 		if (!gained) {
 			resetKeyboard();
 			for (int button = 1; button <= 5; button++) {
@@ -1018,6 +1023,9 @@ public final class SDLBrowser {
 		if (active && canvasWindowId() != 0) {
 			SDLEventQueue.pushWindow(hidden ? SDLEvents.SDL_EVENT_WINDOW_MINIMIZED : SDLEvents.SDL_EVENT_WINDOW_RESTORED,
 				canvasWindowId(), 0, 0);
+			if (!hidden) {
+				checkResize();
+			}
 		}
 	}
 
@@ -1222,8 +1230,17 @@ public final class SDLBrowser {
 		+ "}); } catch (e) { console.info('[sdl-web] clipboard write threw: ' + e); }")
 	public static native void writeSystemClipboard(String text);
 
-	@JSBody(params = {"url"}, script = "try { var w = window.open(url, '_blank'); if (w) { try { w.opener = null; } catch (e) {} return true; } }"
-		+ " catch (e) {} return false;")
+	@JSBody(params = {"url"}, script = "try {"
+		+ " var activeGesture = !!(navigator.userActivation && navigator.userActivation.isActive);"
+		+ " var w = window.open(url, '_blank', 'noopener,noreferrer');"
+		+ " if (w) { try { w.opener = null; } catch (e) {} return true; }"
+		+ " if (activeGesture) { return true; }"
+		+ " var a = document.createElement('a');"
+		+ " a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.display = 'none';"
+		+ " (document.body || document.documentElement).appendChild(a); a.click();"
+		+ " if (a.parentNode) { a.parentNode.removeChild(a); }"
+		+ " return true;"
+		+ " } catch (e) {} return false;")
 	static native boolean openWindow(String url);
 
 	@JSBody(params = {"error", "title", "message"}, script = "if (error) { console.error('[' + title + '] ' + message); }"

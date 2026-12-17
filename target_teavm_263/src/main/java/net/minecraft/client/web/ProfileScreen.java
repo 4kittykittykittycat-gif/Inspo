@@ -176,6 +176,15 @@ public class ProfileScreen extends Screen {
 
 	private void startMicrosoftLink() {
 		boolean hasRelay = !WebRelayAuth.relayUrl().isEmpty();
+		// Normal browsers lack DirectSockets and cannot pass CORS on Xbox/Mojang endpoints,
+		// so use the configured Relay directly when DirectSockets is unavailable (avoids a
+		// wasted CORS error and prevents trapping the user mid-login on partial-CORS hosts).
+		if (hasRelay && !WebAccountVault.isDirectSocketsAvailable()) {
+			WebAccountVault.cancelDirectLink();
+			WebRelayAuth.startLink();
+			this.rebuild();
+			return;
+		}
 		// Try direct relayless Microsoft auth first; fall back to Relay automatically if browser CORS blocks it and a Relay is set.
 		WebAccountVault.startDirectLink(hasRelay ? () -> {
 			WebAccountVault.cancelDirectLink();
@@ -189,14 +198,14 @@ public class ProfileScreen extends Screen {
 		if (this.isMicrosoftPending()) {
 			this.addRenderableWidget(
 				Button.builder(Component.literal("Open Microsoft Login"), button -> this.openVerificationUri())
-					.bounds(this.width / 2 - 100, y, 98, 20).build()
+					.bounds(this.width / 2 - 100, y, 136, 20).build()
 			);
 			this.addRenderableWidget(
 				Button.builder(CommonComponents.GUI_CANCEL, button -> {
 					WebAccountVault.cancelDirectLink();
 					WebRelayAuth.cancel();
 					this.rebuild();
-				}).bounds(this.width / 2 + 2, y, 98, 20).build()
+				}).bounds(this.width / 2 + 40, y, 60, 20).build()
 			);
 		} else if (this.isMicrosoftLinked()) {
 			this.addRenderableWidget(
@@ -215,11 +224,20 @@ public class ProfileScreen extends Screen {
 	}
 
 	private void openVerificationUri() {
-		String uri = WebAccountVault.directLinkState() == WebAccountVault.DIRECT_PENDING
+		boolean direct = WebAccountVault.directLinkState() == WebAccountVault.DIRECT_PENDING;
+		String uri = direct
 			? WebAccountVault.directVerificationUriComplete()
 			: WebRelayAuth.verificationUriComplete();
+		String code = direct ? WebAccountVault.directUserCode() : WebRelayAuth.userCode();
+		if (!code.isEmpty() && this.minecraft != null) {
+			this.minecraft.keyboardHandler.setClipboard(code);
+		}
 		if (!uri.isEmpty()) {
-			com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(uri));
+			// Open synchronously during the button click so browser userActivation is preserved
+			// (Blaze3D.openUri dispatches on an async pool and can be blocked by popup blockers).
+			if (!WebMain.openUri(java.net.URI.create(uri))) {
+				com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(uri));
+			}
 		}
 	}
 
@@ -273,6 +291,17 @@ public class ProfileScreen extends Screen {
 	}
 
 	private void rebuild() {
+		if (this.minecraft != null) {
+			this.minecraft.execute(this::rebuildNow);
+		} else {
+			this.rebuildNow();
+		}
+	}
+
+	private void rebuildNow() {
+		if (this.minecraft != null && this.minecraft.gui.screen() != this) {
+			return;
+		}
 		String name = this.nameEdit != null ? this.nameEdit.getValue() : WebProfile.username();
 		this.rebuildWidgets();
 		if (this.nameEdit != null) {

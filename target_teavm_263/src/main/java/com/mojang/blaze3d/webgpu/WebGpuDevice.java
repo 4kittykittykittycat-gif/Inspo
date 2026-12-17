@@ -198,7 +198,7 @@ final class WebGpuDevice implements GpuDeviceBackend {
 
 	@Override
 	public GpuSurfaceBackend createSurface(long windowHandle, BooleanSupplier isIconified) {
-		return new WebGpuSurface();
+		return new WebGpuSurface(isIconified);
 	}
 
 	@Override

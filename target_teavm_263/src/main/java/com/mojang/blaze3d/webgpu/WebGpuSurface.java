@@ -9,12 +9,21 @@ import com.mojang.renderpearl.api.device.SurfaceException;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 final class WebGpuSurface implements GpuSurfaceBackend {
+	private final BooleanSupplier isIconified;
 	private boolean configured;
+
+	WebGpuSurface(BooleanSupplier isIconified) {
+		this.isIconified = isIconified != null ? isIconified : () -> false;
+	}
 
 	@Override
 	public void configure(GpuSurface.Configuration config) throws SurfaceException {
+		if (configured) {
+			WebGpuNatives.reconfigureSwapchain();
+		}
 		configured = true;
 	}
 
@@ -27,6 +36,9 @@ final class WebGpuSurface implements GpuSurfaceBackend {
 	public void acquireNextTexture() throws SurfaceException {
 		if (!configured) {
 			throw new SurfaceException("surface not configured");
+		}
+		if (isIconified.getAsBoolean()) {
+			throw new SurfaceException("Cannot acquire minimized window");
 		}
 	}
 

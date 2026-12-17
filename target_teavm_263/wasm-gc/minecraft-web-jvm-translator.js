@@ -77171,6 +77171,76 @@ const res=rt.getResourceBytes(n+".class");
 b=res?remap262ClassBytes(res,INTERMEDIARY_CLASSES.size>0):stubFile(n);}
 if(rawBytesCache.size<4096)rawBytesCache.set(n,b);
 return b;}
+const WEB_UI_NO_OFFICIAL_FALLBACK=new Set([
+"net/minecraft/client/gui/screens/TitleScreen",
+"net/minecraft/client/gui/screens/PauseScreen",
+"net/minecraft/client/gui/screens/worldselection/CreateWorldScreen",
+"net/minecraft/client/gui/screens/worldselection/SelectWorldScreen",
+"net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen",
+"net/minecraft/client/gui/screens/options/OptionsScreen",
+"net/minecraft/client/gui/screens/packs/PackSelectionScreen",
+"net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen"]);
+const WEB_UI_NO_HEAD_REPLACE=new Set([
+"net/minecraft/client/gui/screens/TitleScreen",
+"net/minecraft/client/gui/screens/PauseScreen",
+"net/minecraft/client/gui/screens/worldselection/CreateWorldScreen"]);
+function isWebUiTakeoverMixin(parsedMx){
+if(!parsedMx||!_IA(parsedMx.annotations)||!_IA(parsedMx.methods))return false;
+let hitsCoreUi=false;
+for(let i=0;i<parsedMx.annotations.length;i++){
+const ann=parsedMx.annotations[i];
+if(!ann||(ann.type!=="Lorg/spongepowered/asm/mixin/Mixin;"&&ann.internalName!=="org/spongepowered/asm/mixin/Mixin")||!ann.values)continue;
+const chk=function(tn){if(tn&&WEB_UI_NO_HEAD_REPLACE.has(String(tn).replace(/\./g,"/")))hitsCoreUi=true;};
+if(_IA(ann.values.value))for(const v of ann.values.value)chk(v&&(v.className||v));
+if(_IA(ann.values.targets))for(const t of ann.values.targets)chk(t);}
+if(!hitsCoreUi)return false;
+for(let mi=0;mi<parsedMx.methods.length;mi++){
+const md=parsedMx.methods[mi];
+const anns=md&&md.annotations;
+if(!_IA(anns))continue;
+for(let ai=0;ai<anns.length;ai++){
+const a=anns[ai];
+if(!a)continue;
+const tn=a.internalName||a.type||"";
+if(tn.indexOf("org/spongepowered/asm/mixin/Overwrite")>=0){
+if(md.name==="init"||md.name==="createPauseMenu"||md.name==="createNormalMenuOptions")return true;}
+if(tn.indexOf("org/spongepowered/asm/mixin/injection/Redirect")>=0&&a.values&&a.values.method){
+const ms=_IA(a.values.method)?a.values.method:[a.values.method];
+if(ms.some(function(s){const st=String(s||"");return st==="createPauseMenu"||st.startsWith("createPauseMenu(")||st==="createNormalMenuOptions"||st.startsWith("createNormalMenuOptions(");}))return true;}
+if(tn.indexOf("org/spongepowered/asm/mixin/injection/Inject")>=0&&a.values&&a.values.cancellable){
+const ms=_IA(a.values.method)?a.values.method:(a.values.method?[a.values.method]:[]);
+const targetsInit=ms.some(function(s){const st=String(s||"");return st==="init"||st.startsWith("init(")||st==="createPauseMenu"||st.startsWith("createPauseMenu(");});
+if(!targetsInit)continue;
+const ats=_IA(a.values.at)?a.values.at:(a.values.at?[a.values.at]:[]);
+const atHead=ats.some(function(at){const v=at&&at.values&&at.values.value;return String(v||"").toUpperCase()==="HEAD";});
+if(atHead)return true;}}}
+return false;}
+function filterMixinConfigJson(cfgName,rawBytes,modObj){
+try{
+const cfg=JSON.parse(decodeUtf8Bytes(rawBytes));
+const pkg=String(cfg.package||"").replace(/\./g,"/");
+let changed=false;
+const filterArr=function(arr){
+if(!_IA(arr))return arr;
+const out=[];
+for(let i=0;i<arr.length;i++){
+const mxName=arr[i];
+const rel=(pkg?(pkg.endsWith("/")?pkg:pkg+"/"):"")+String(mxName).replace(/\./g,"/")+".class";
+const mbRaw=rt.getResourceBytes(rel)||(modObj&&modObj.dir&&modObj.dir.entries.has(rel)?extractZipEntry(modObj.dir,modObj.dir.entries.get(rel),false):null);
+if(mbRaw){
+const pm=parseClass(remap262ClassBytes(mbRaw,INTERMEDIARY_CLASSES.size>0));
+if(isWebUiTakeoverMixin(pm)){
+changed=true;
+if(typeof console!=="undefined"&&console.info)console.info("[mods] Skipping desktop menu takeover mixin "+cfgName+":"+mxName+" (preserves Webcraft UI buttons)");
+continue;}}
+out.push(mxName);}
+return out;};
+if(_IA(cfg.mixins))cfg.mixins=filterArr(cfg.mixins);
+if(_IA(cfg.client))cfg.client=filterArr(cfg.client);
+return changed?encodeUtf8Bytes(JSON.stringify(cfg)):rawBytes;
+}catch(_eF){return rawBytes;}}
+const mixinConfigNames=new Map();
+for(let ci=0;ci<o.configs.length;ci++)mixinConfigNames.set(o.configs[ci].name,o.configs[ci].mod);
 /** What the port changed in one of Mojang's classes; null for all others. */
 const portOf=function(n){const p=rt.isAuthProtectedClass(n)?null:EM.portOf(n);return p===null||p[3]!==0?null:p;};
 function install(){
@@ -77200,7 +77270,7 @@ targets.has(ci)||targets.has(ci+"Returnable"))return -1;
 const instance=rt.invokeStatic(loader,"getInstance","()L"+loader+";",_EA);
 const mode=rt.invokeInterface(instance,loader,"isDevelopmentEnvironment","()Z",_EA);
 return mode===0||mode===false?0:mode===1||mode===true?1:-1;});
-rt.addMethod(HN,"officialBytes","(Ljava/lang/String;)[B",function(n){const b=portOf(n)===null?null:EM.officialBytes(n);return b?signed(b):null;});
+rt.addMethod(HN,"officialBytes","(Ljava/lang/String;)[B",function(n){if(WEB_UI_NO_OFFICIAL_FALLBACK.has(n))return null;const b=portOf(n)===null?null:EM.officialBytes(n);return b?signed(b):null;});
 rt.addMethod(HN,"changed","(Ljava/lang/String;)[Ljava/lang/String;",function(n){
 const p=portOf(n);
 if(p===null)return null;
@@ -77209,6 +77279,8 @@ for(let i=0;i<a.length;i++)a[i]=p[0][i];
 return a;});
 rt.addMethod(HN,"resource","(Ljava/lang/String;)[B",function(p){
 let b=rt.getResourceBytes(p);
+if(b&&p&&mixinConfigNames.has(p)){
+b=filterMixinConfigJson(p,b,mixinConfigNames.get(p));}
 if(b&&INTERMEDIARY_CLASSES.size>0&&p&&p.endsWith("refmap.json")){
 const txt=decodeUtf8Bytes(b),rep=remapCompatUtf8(txt,true);
 if(rep!==txt)b=encodeUtf8Bytes(rep);}
@@ -77311,6 +77383,7 @@ const mxBytesRaw=rt.getResourceBytes(rel)||(m&&m.dir&&m.dir.entries.has(rel)?ext
 if(!mxBytesRaw)return null;
 const mxBytes=remap262ClassBytes(mxBytesRaw,INTERMEDIARY_CLASSES.size>0);
 const parsedMx=parseClass(mxBytes);
+if(isWebUiTakeoverMixin(parsedMx))continue;
 const hasAccOrInv=function(pm){
 if(!pm||!_IA(pm.methods))return false;
 for(let mi=0;mi<pm.methods.length;mi++){
@@ -78629,6 +78702,9 @@ for(let round=0;round<64;round++){
 const has=new Set(_OK(ENGINE_PROVIDED));
 for(const id of elsewhere)has.add(id);
 for(const m of list){has.add(m.id);if(_IA(m.json.provides))for(const p of m.json.provides)has.add(String(p));}
+if(has.has("fabric-api")){
+has.add("fabric");has.add("fabric-item-group-api-v1");has.add("fabric-key-binding-api-v1");
+has.add("fabric-resource-loader-v0");has.add("fabric-rendering-v1");has.add("fabric-networking-api-v1");has.add("fabric-lifecycle-events-v1");}
 const keep=[];
 for(const m of list){
 const d=m.json.depends&&typeof m.json.depends==="object"?_OK(m.json.depends):[];
@@ -79370,8 +79446,8 @@ if(jarHashes.some(function(h){return!h;}))return{cache:null,digests:pd};
 const spec="mcweb-mxcache-v1|"+side+"|"+pd[0]+"|"+pd[1]+"|"+pd[2]+"|"+sorted.map(function(j,i){return j.filename+":"+j.bytes.length+":"+jarHashes[i];}).join(",");
 const keyHex=await sha256Hex(new TextEncoder().encode(spec));
 if(!keyHex)return{cache:null,digests:pd};
-const key="v3:"+side+":"+keyHex;
-const incKey="v4:"+side+":"+pd[0]+":"+pd[1]+":"+pd[2];
+const key="v5:"+side+":"+keyHex;
+const incKey="v6:"+side+":"+pd[0]+":"+pd[1]+":"+pd[2];
 const both=await Promise.all([readMixinCache(key),readMixinCache(incKey)]);
 const jarMap=Object.create(null);
 for(let i=0;i<sorted.length;i++)jarMap[sorted[i].filename]=jarHashes[i];

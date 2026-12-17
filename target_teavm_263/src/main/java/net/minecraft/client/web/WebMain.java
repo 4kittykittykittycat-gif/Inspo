@@ -349,6 +349,7 @@ public class WebMain {
 		}
 		System.out.println("[26.3-web] GL " + glIdentity(rawContext) + "; canvas "
 			+ canvas.getWidth() + "x" + canvas.getHeight() + " backing");
+		installGlContextLossGuard(canvas);
 		initRenderThread();
 		WebGL2RenderingContext gl = rawContext.cast();
 		GlApi.captureMode = capture;
@@ -411,7 +412,11 @@ public class WebMain {
 		visibilitySyncInstalled = true;
 		pageHiddenCached = queryPageHiddenRaw();
 		Window.current().getDocument().addEventListener("visibilitychange", event -> {
-			pageHiddenCached = queryPageHiddenRaw();
+			boolean hidden = queryPageHiddenRaw();
+			pageHiddenCached = hidden;
+			if (!hidden && com.mojang.blaze3d.webgpu.WebGpuBackend.live()) {
+				com.mojang.blaze3d.webgpu.WebGpuNatives.reconfigureSwapchain();
+			}
 		});
 	}
 
@@ -747,7 +752,7 @@ public class WebMain {
 		}
 	}
 
-	private static boolean openUri(java.net.URI uri) {
+	public static boolean openUri(java.net.URI uri) {
 		String scheme = uri.getScheme();
 		if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
 			return false;
@@ -763,9 +768,30 @@ public class WebMain {
 		return true;
 	}
 
-	@JSBody(params = { "url" }, script = "try { return !!window.open(url, '_blank', 'noopener,noreferrer'); }"
-		+ " catch (e) { return false; }")
+	@JSBody(params = { "url" }, script = "try {"
+		+ " var active = !!(navigator.userActivation && navigator.userActivation.isActive);"
+		+ " var w = window.open(url, '_blank', 'noopener,noreferrer');"
+		+ " if (w) { return true; }"
+		+ " if (active) { return true; }"
+		+ " var a = document.createElement('a');"
+		+ " a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.display = 'none';"
+		+ " (document.body || document.documentElement).appendChild(a); a.click();"
+		+ " if (a.parentNode) { a.parentNode.removeChild(a); }"
+		+ " return true;"
+		+ " } catch (e) { return false; }")
 	private static native boolean openTab(String url);
+
+	@JSBody(params = { "canvas" }, script = "if (!canvas || canvas.__wcGlLossHooked) { return; }"
+		+ " canvas.__wcGlLossHooked = true;"
+		+ " canvas.addEventListener('webglcontextlost', function (e) {"
+		+ "   if (e && e.preventDefault) { e.preventDefault(); }"
+		+ "   console.warn('[26.3-web] WebGL2 context lost (background tab / GPU reset); awaiting restore');"
+		+ " }, false);"
+		+ " canvas.addEventListener('webglcontextrestored', function () {"
+		+ "   console.warn('[26.3-web] WebGL2 context restored; reloading to rebuild GPU resources');"
+		+ "   try { window.location.reload(); } catch (e) {}"
+		+ " }, false);")
+	private static native void installGlContextLossGuard(HTMLCanvasElement canvas);
 
 	private static void drainDeferredWork() {
 		if (!Trampoline.hasDeferred()) {

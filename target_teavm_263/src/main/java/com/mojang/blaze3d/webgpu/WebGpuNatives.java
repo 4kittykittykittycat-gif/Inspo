@@ -243,6 +243,15 @@ public final class WebGpuNatives {
 	static native boolean configureCanvas();
 
 	@JSBody(params = {}, script =
+		"try {\n"
+		+ "  var G = window.__mcgpu;\n"
+		+ "  if (G && G.ctx && G.dev && G.fmt) {\n"
+		+ "    G.ctx.configure({ device: G.dev, format: G.fmt, alphaMode: 'opaque' });\n"
+		+ "  }\n"
+		+ "} catch (e) {}")
+	public static native void reconfigureSwapchain();
+
+	@JSBody(params = {}, script =
 		"if (window.__mcgpu && window.__mcgpu.release) { window.__mcgpu.release(); }\n"
 		+ "else if (window.__mcgpu && window.__mcgpu.invalidateBundles) { window.__mcgpu.invalidateBundles(); }\n"
 		+ "try { if (window.__minecraftWebGpuContext) { window.__minecraftWebGpuContext.unconfigure(); } } catch (e) {}\n"
@@ -1410,7 +1419,7 @@ public final class WebGpuNatives {
 		+ "  + '@group(0) @binding(0) var t: texture_2d<f32>; @group(0) @binding(1) var s: sampler;\\n'\n"
 		+ "  + '@fragment fn fs(i: VO) -> @location(0) vec4<f32> { return vec4<f32>(textureSample(t, s, i.uv).rgb, 1.0); }\\n';\n"
 		+ "G.blit = function (view) {\n"
-		+ "  if (!G.ctx) { return false; }\n"
+		+ "  if (!G.ctx || (typeof document !== 'undefined' && document.hidden)) { return false; }\n"
 		+ "  if (G.pass) { G.passEnd(); }\n"
 		+ "  var st = G.blitState;\n"
 		+ "  if (!st) {\n"
@@ -1423,7 +1432,16 @@ public final class WebGpuNatives {
 		+ "      sampler: G.dev.createSampler({ magFilter: 'nearest', minFilter: 'nearest' }), view: null, group: null };\n"
 		+ "  }\n"
 		+ "  if (st.view !== view) { st.view = view; st.group = G.dev.createBindGroup({ layout: st.bgl, entries: [{ binding: 0, resource: view }, { binding: 1, resource: st.sampler }] }); }\n"
-		+ "  G.blitAtt.view = G.ctx.getCurrentTexture().createView();\n"
+		+ "  var curTex = null;\n"
+		+ "  try { curTex = G.ctx.getCurrentTexture(); } catch (e) { curTex = null; }\n"
+		+ "  if (!curTex || !curTex.width || !curTex.height) {\n"
+		+ "    try {\n"
+		+ "      G.ctx.configure({ device: G.dev, format: G.fmt, alphaMode: 'opaque' });\n"
+		+ "      curTex = G.ctx.getCurrentTexture();\n"
+		+ "    } catch (e2) { return false; }\n"
+		+ "  }\n"
+		+ "  if (!curTex || !curTex.width || !curTex.height) { return false; }\n"
+		+ "  G.blitAtt.view = curTex.createView();\n"
 		+ "  var p = G.encoder().beginRenderPass(G.blitDesc);\n"
 		+ "  G.blitAtt.view = null;\n"
 		+ "  p.setPipeline(st.pipeline); p.setBindGroup(0, st.group); p.draw(3, 1, 0, 0); p.end(); G.blits++;\n"

@@ -216,10 +216,13 @@ public final class WebProfile {
 	public static PlayerSkin skin() {
 		if (customPng != null) {
 			if (!customPng.equals(customSkinPng)) {
-				customSkinTexLoaded = uploadCustomSkinTexture(customPng);
-				customSkinPng = customPng;
-				customSkin = customSkinTexLoaded ? buildCustomSkin(slim) : null;
-				customSkinSlim = slim;
+				Minecraft mc = Minecraft.getInstance();
+				if (mc != null && mc.getTextureManager() != null) {
+					customSkinTexLoaded = uploadCustomSkinTexture(customPng);
+					customSkinPng = customPng;
+					customSkin = customSkinTexLoaded ? buildCustomSkin(slim) : null;
+					customSkinSlim = slim;
+				}
 			} else if (customSkinTexLoaded && (customSkin == null || customSkinSlim != slim)) {
 				customSkin = buildCustomSkin(slim);
 				customSkinSlim = slim;
@@ -311,9 +314,19 @@ public final class WebProfile {
 	private static void acceptUpload(final String dataUrl) {
 		customPng = dataUrl;
 		set(KEY_PNG, dataUrl);
-		applySkin();
-		if (customSkinListener != null) {
-			customSkinListener.run();
+		Runnable applyAndNotify = () -> {
+			applySkin();
+			if (customSkinListener != null) {
+				customSkinListener.run();
+			}
+		};
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null) {
+			// Defer GPU texture upload and widget rebuild to the main render loop so async
+			// WebSocket/FileReader callbacks never mutate WebGL/WebGPU state mid-frame.
+			mc.execute(applyAndNotify);
+		} else {
+			applyAndNotify.run();
 		}
 	}
 
