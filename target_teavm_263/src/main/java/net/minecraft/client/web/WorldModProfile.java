@@ -84,11 +84,38 @@ public final class WorldModProfile {
 		"distanthorizons", "distant-horizons", "distant_horizons", "voxy", "bobby", "farsight",
 		"cull-less-leaves", "culllessleaves", "cullleaves", "bettergrass", "bettergrassify", "bettermounthud",
 		"betterf3", "better-f3", "notenoughanimations", "3dskinlayers", "skinlayers3d", "firstperson",
-		"fallingleaves", "falling-leaves", "blur", "smoothboot", "fpsdisplay", "fadeless",
+		"fallingleaves", "falling-leaves", "blur", "smoothboot", "fpsdisplay", "fadeless", "nochatreports",
 		"minihud", "litematica", "tweakeroo", "itemscroller", "malilib", "invmove", "held-item-info",
 		"detailab", "fabrishot", "fancymenu", "main-menu-credits", "isxander-main-menu-credits",
-		"paginatedadvancements", "yosbr", "rrls", "ixeris", "mixintrace", "crash-assistant",
-		"freecam", "replaymod", "flashback", "screenshot-to-clipboard"
+		"paginatedadvancements", "yosbr", "rrls", "ixeris", "mixintrace", "crash-assistant", "e4mc",
+		"freecam", "replaymod", "flashback", "screenshot-to-clipboard",
+		"emi", "rei", "roughlyenoughitems", "jei", "jade", "wthit"
+	)));
+
+	/**
+	 * Pure support libraries / APIs (e.g. Fabric API, Cloth Config, Balm, Architectury) that
+	 * provide hooks/libraries for other mods without altering world saves on their own.
+	 * On their own they NEVER mark a world as {@code [Modded]} or clutter the World Mods picker,
+	 * yet when a real world mod or Modpack depends on them they are automatically included as
+	 * transitive server/LAN dependencies.
+	 */
+	private static final Set<String> KNOWN_SUPPORT_LIBRARY_IDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		"fabric-api", "fabric", "fabric-api-base",
+		"fabric-language-kotlin", "fabric-language-scala",
+		"cloth-config", "cloth-config2", "cloth-basic-math",
+		"yet-another-config-lib-v3", "yet_another_config_lib_v3", "yacl",
+		"midnightlib", "placeholder-api", "owo", "owo-lib",
+		"architectury", "puzzleslib", "balm", "collective",
+		"bookshelf", "forgeconfigapiport", "forge-config-api-port",
+		"resourcefullib", "resourcefulconfig",
+		"fzzy-config", "fzzy_config",
+		"supermartijn642corelib", "supermartijn642configlib",
+		"cupboard", "cristellib", "cicada",
+		"yumi-mc-core", "yumi_mc_core",
+		"obsidianui", "iceberg", "prism", "mixinextras",
+		"ferritecore", "badoptimizations", "krypton",
+		"packetfixer", "packet-fixer", "debugify",
+		"cardinal-components", "cardinal-components-base"
 	)));
 
 	private static final Map<String, WorldModProfile> CACHE = new HashMap<>();
@@ -434,6 +461,9 @@ public final class WorldModProfile {
 				if (st == null || !st.enabled || !st.toggleable || st.clientSideOnly || st.filename.isEmpty()) {
 					continue;
 				}
+				if (isKnownSupportLibraryId(st.modId) || isKnownSupportLibraryFilename(st.filename)) {
+					continue;
+				}
 				if (chosenPack != null && packFilesLower.contains(st.filename.toLowerCase(Locale.ROOT))) {
 					continue;
 				}
@@ -449,6 +479,91 @@ public final class WorldModProfile {
 			return EMPTY;
 		}
 		return b.build();
+	}
+
+	/**
+	 * True when at least one eligible world-affecting mod or modpack with world content/datapacks
+	 * is installed on the client (excluding client-only mods and standalone support libraries such
+	 * as Fabric API).
+	 */
+	public static boolean hasEligibleWorldMods() {
+		return hasEligibleWorldMods(
+			snapshotCurrentClientStates(WebMods.listMods()),
+			WebMods.listModpacks());
+	}
+
+	/** Pure-Java testable overload of {@link #hasEligibleWorldMods()}. */
+	public static boolean hasEligibleWorldMods(
+			final Collection<ClientModState> installedMods,
+			final Collection<WebMods.InstalledModpack> installedModpacks) {
+		if (installedMods != null) {
+			for (ClientModState st : installedMods) {
+				if (st == null || !st.toggleable || st.clientSideOnly || st.filename.isEmpty()) {
+					continue;
+				}
+				if (isKnownSupportLibraryId(st.modId) || isKnownSupportLibraryFilename(st.filename)) {
+					continue;
+				}
+				return true;
+			}
+		}
+		if (installedModpacks != null && !installedModpacks.isEmpty()) {
+			Map<String, ClientModState> byFileLower = new LinkedHashMap<>();
+			if (installedMods != null) {
+				for (ClientModState st : installedMods) {
+					if (st != null && !st.filename.isEmpty()) {
+						byFileLower.put(st.filename.toLowerCase(Locale.ROOT), st);
+					}
+				}
+			}
+			for (WebMods.InstalledModpack pack : installedModpacks) {
+				if (pack == null) {
+					continue;
+				}
+				if (pack.dataPacks != null && !pack.dataPacks.isEmpty()) {
+					return true;
+				}
+				if (pack.modFiles != null) {
+					for (String pf : pack.modFiles) {
+						if (pf == null || pf.isEmpty()) {
+							continue;
+						}
+						ClientModState st = byFileLower.get(pf.toLowerCase(Locale.ROOT));
+						if (st != null && st.toggleable && !st.clientSideOnly
+								&& !isKnownSupportLibraryId(st.modId)
+								&& !isKnownSupportLibraryFilename(st.filename)) {
+							return true;
+						}
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	/** True when any saved world currently has a non-empty modded profile on disk/cache. */
+	public static boolean hasAnySavedModdedWorld() {
+		for (WorldModProfile cached : CACHE.values()) {
+			if (cached != null && cached.isModded()) {
+				return true;
+			}
+		}
+		try {
+			File dir = new File(CONFIG_DIR);
+			String[] names = dir.list();
+			if (names != null) {
+				for (String name : names) {
+					if (name != null && name.endsWith(".json")) {
+						WorldModProfile p = readProfileAt(CONFIG_DIR + "/" + name);
+						if (p != null && p.isModded()) {
+							return true;
+						}
+					}
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		return false;
 	}
 
 	public Builder toBuilder() {
@@ -510,7 +625,7 @@ public final class WorldModProfile {
 	 * either an explicit Modpack is selected OR &gt;= 1 non-client-side-only world mod is enabled.
 	 */
 	public boolean isModded() {
-		return isModded(WorldModProfile::isClientSideOnlyFile, WorldModProfile::isKnownClientOnlyId);
+		return isModded(WorldModProfile::isNonWorldModdingFile, WorldModProfile::isKnownNonWorldModdingId);
 	}
 
 	/**
@@ -525,11 +640,12 @@ public final class WorldModProfile {
 	}
 
 	/**
-	 * Returns the non-client-side-only enabled world mod filenames (and fallback mod IDs if no
-	 * filename list was populated). Client-only mods are ALWAYS filtered out here.
+	 * Returns the non-client-side-only, non-support-library enabled world mod filenames (and fallback
+	 * mod IDs if no filename list was populated). Client-only mods and standalone support libraries
+	 * (e.g. Fabric API on its own) are ALWAYS filtered out here.
 	 */
 	public List<String> getEffectiveWorldModFiles() {
-		return effectiveWorldModKeys(WorldModProfile::isClientSideOnlyFile, WorldModProfile::isKnownClientOnlyId);
+		return effectiveWorldModKeys(WorldModProfile::isNonWorldModdingFile, WorldModProfile::isKnownNonWorldModdingId);
 	}
 
 	private List<String> effectiveWorldModKeys(
@@ -585,7 +701,7 @@ public final class WorldModProfile {
 	 * {@code "[Modpack: <name>]"} when a modpack is selected, or {@code "[Modded · N mods]"}.
 	 */
 	public String badgeText() {
-		return badgeText(WorldModProfile::isClientSideOnlyFile, WorldModProfile::isKnownClientOnlyId);
+		return badgeText(WorldModProfile::isNonWorldModdingFile, WorldModProfile::isKnownNonWorldModdingId);
 	}
 
 	public String badgeText(final Predicate<String> clientOnlyFileCheck, final Predicate<String> clientOnlyIdCheck) {
@@ -613,7 +729,7 @@ public final class WorldModProfile {
 			return "Mods: Off";
 		}
 		if (this.hasModpack()) {
-			int extra = extraWorldModCount(WorldModProfile::isClientSideOnlyFile, WorldModProfile::isKnownClientOnlyId);
+			int extra = extraWorldModCount(WorldModProfile::isNonWorldModdingFile, WorldModProfile::isKnownNonWorldModdingId);
 			String name = truncate(displayModpackName(), extra > 0 ? 15 : 20);
 			return extra > 0 ? "Modpack: " + name + " (+" + extra + ")" : "Modpack: " + name;
 		}
@@ -734,7 +850,7 @@ public final class WorldModProfile {
 		List<String> cleanFiles = new ArrayList<>();
 		Set<String> seenFiles = new HashSet<>();
 		for (String f : parsed.enabledModFiles) {
-			if (isKnownClientOnlyFilename(f)) {
+			if (isKnownClientOnlyFilename(f) || isKnownSupportLibraryFilename(f)) {
 				continue;
 			}
 			if (seenFiles.add(f.toLowerCase(Locale.ROOT))) {
@@ -744,7 +860,7 @@ public final class WorldModProfile {
 		List<String> cleanIds = new ArrayList<>();
 		Set<String> seenIds = new HashSet<>();
 		for (String id : parsed.enabledModIds) {
-			if (isKnownClientOnlyId(id)) {
+			if (isKnownClientOnlyId(id) || isKnownSupportLibraryId(id)) {
 				continue;
 			}
 			if (seenIds.add(id)) {
@@ -829,7 +945,7 @@ public final class WorldModProfile {
 		if ("server".equals(env) || "required".equals(srv)) {
 			return false;
 		}
-		if (isKnownClientOnlyId(modId) || isKnownClientOnlyFilename(filename)) {
+		if (isKnownClientOnlyId(modId) || ((modId == null || modId.trim().isEmpty()) && isKnownClientOnlyFilename(filename))) {
 			return true;
 		}
 		if (dataFileCount <= 0 && entrypoints != null && !entrypoints.isEmpty()) {
@@ -866,6 +982,152 @@ public final class WorldModProfile {
 			|| KNOWN_CLIENT_ONLY_IDS.contains(norm.replace('-', '_'));
 	}
 
+	private static final Set<String> KNOWN_FABRIC_API_MODULE_IDS = Set.of(
+			"fabric", "fabric-api", "fabric-api-base",
+			"fabric-advancement-api-v1", "fabric-api-lookup-api-v1", "fabric-biome-api-v1",
+			"fabric-block-api-v1", "fabric-block-getter-api-v2", "fabric-block-view-api-v2",
+			"fabric-blockrenderlayer-v1", "fabric-client-gametest-api-v1", "fabric-client-tags-api-v1",
+			"fabric-command-api-v1", "fabric-command-api-v2", "fabric-commands-v0",
+			"fabric-content-registries-v0", "fabric-convention-tags-v1", "fabric-convention-tags-v2",
+			"fabric-crash-report-info-v1", "fabric-creative-tab-api-v1", "fabric-data-attachment-api-v1",
+			"fabric-data-generation-api-v1", "fabric-debug-api-v1", "fabric-dimensions-v1",
+			"fabric-entity-events-v1", "fabric-events-interaction-v0", "fabric-events-lifecycle-v0",
+			"fabric-game-rule-api-v1", "fabric-gametest-api-v1", "fabric-item-api-v1",
+			"fabric-item-group-api-v1", "fabric-key-binding-api-v1", "fabric-key-mapping-api-v1",
+			"fabric-lifecycle-events-v1", "fabric-loot-api-v2", "fabric-loot-api-v3",
+			"fabric-menu-api-v1", "fabric-message-api-v1", "fabric-mining-level-api-v1",
+			"fabric-mod-protocol-api-v1", "fabric-model-loading-api-v1", "fabric-models-v0",
+			"fabric-networking-api-v1", "fabric-object-builder-api-v1", "fabric-particles-v1",
+			"fabric-permission-api-v1", "fabric-recipe-api-v1", "fabric-registry-sync-v0",
+			"fabric-renderer-api-v1", "fabric-renderer-indigo", "fabric-renderer-registries-v1",
+			"fabric-rendering-data-attachment-v1", "fabric-rendering-fluids-v1", "fabric-rendering-v0",
+			"fabric-rendering-v1", "fabric-resource-conditions-api-v1", "fabric-resource-loader-v0",
+			"fabric-resource-loader-v1", "fabric-screen-api-v1", "fabric-screen-handler-api-v1",
+			"fabric-serialization-api-v1", "fabric-sound-api-v1", "fabric-tag-api-v1",
+			"fabric-transfer-api-v1", "fabric-transitive-access-wideners-v1"
+	);
+
+	/**
+	 * Returns true if {@code modId} is a pure support library / API (e.g. {@code fabric-api},
+	 * {@code cloth-config}, {@code balm}, {@code architectury}) that does not add world content
+	 * on its own.
+	 */
+	public static boolean isKnownSupportLibraryId(final String modId) {
+		String norm = normalizeModId(modId);
+		if (norm.isEmpty()) {
+			return false;
+		}
+		String dash = norm.replace('_', '-');
+		return KNOWN_SUPPORT_LIBRARY_IDS.contains(norm)
+				|| KNOWN_SUPPORT_LIBRARY_IDS.contains(dash)
+				|| KNOWN_SUPPORT_LIBRARY_IDS.contains(norm.replace('-', '_'))
+				|| KNOWN_FABRIC_API_MODULE_IDS.contains(dash);
+	}
+
+	public static boolean isKnownNonWorldModdingId(final String modId) {
+		return isKnownClientOnlyId(modId) || isKnownSupportLibraryId(modId);
+	}
+
+	public static boolean isSupportLibrary(final WebMods.InstalledMod mod) {
+		if (mod == null) {
+			return false;
+		}
+		ModJarInspector.ModInfo info = mod.info;
+		if (info != null && info.isServerOnly()) {
+			return false;
+		}
+		String id = info == null ? "" : info.id;
+		if (id != null && !id.trim().isEmpty()) {
+			return isKnownSupportLibraryId(id);
+		}
+		return isKnownSupportLibraryFilename(mod.file);
+	}
+
+	public static boolean isSupportLibraryFile(final String filename) {
+		String clean = sanitizeFilenameEntry(filename);
+		if (clean.isEmpty()) {
+			return false;
+		}
+		WebMods.InstalledMod installed = findInstalledByFilename(clean);
+		if (installed != null) {
+			return isSupportLibrary(installed);
+		}
+		return isKnownSupportLibraryFilename(clean);
+	}
+
+	/**
+	 * Returns true if {@code mod} should NEVER mark a world as {@code [Modded]} on its own:
+	 * either strictly client-side-only OR a standalone support library / API (e.g. Fabric API).
+	 */
+	public static boolean isNonWorldModding(final WebMods.InstalledMod mod) {
+		return isClientSideOnly(mod) || isSupportLibrary(mod);
+	}
+
+	public static boolean isNonWorldModdingFile(final String filename) {
+		return isClientSideOnlyFile(filename) || isSupportLibraryFile(filename);
+	}
+
+	private static boolean isKnownSupportLibraryFilename(final String filename) {
+		if (filename == null || filename.isEmpty()) {
+			return false;
+		}
+		String low = filename.toLowerCase(Locale.ROOT);
+		if (low.endsWith(".jar")) {
+			low = low.substring(0, low.length() - 4);
+		} else if (low.endsWith(".mcmod.zip")) {
+			low = low.substring(0, low.length() - 10);
+		} else if (low.endsWith(".zip")) {
+			low = low.substring(0, low.length() - 4);
+		} else {
+			return false;
+		}
+		if (KNOWN_SUPPORT_LIBRARY_IDS.contains(low)) {
+			return true;
+		}
+		String compact = low.replace('_', '-').replace(' ', '-');
+		for (String known : KNOWN_SUPPORT_LIBRARY_IDS) {
+			String k = known.replace('_', '-');
+			if ("fabric".equals(k)) {
+				// Avoid matching arbitrary "fabric-<modname>.jar" files; "fabric-api" handles Fabric API JARs.
+				if (compact.equals("fabric") || compact.startsWith("fabric-0.") || compact.startsWith("fabric-1.")) {
+					return true;
+				}
+				continue;
+			}
+			if (compact.equals(k) || matchesVersionOrLoaderPrefixed(compact, k)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean matchesVersionOrLoaderPrefixed(final String compact, final String prefix) {
+		if (compact.length() <= prefix.length() || !compact.startsWith(prefix)) {
+			return false;
+		}
+		char sep = compact.charAt(prefix.length());
+		if (sep != '-' && sep != '+' && sep != '_' && sep != '.') {
+			return false;
+		}
+		String rest = compact.substring(prefix.length() + 1);
+		if (rest.isEmpty()) {
+			return false;
+		}
+		char c0 = rest.charAt(0);
+		if (c0 >= '0' && c0 <= '9') {
+			return true;
+		}
+		if (c0 == 'v' && rest.length() > 1 && rest.charAt(1) >= '0' && rest.charAt(1) <= '9') {
+			return true;
+		}
+		return rest.equals("fabric") || rest.startsWith("fabric-") || rest.startsWith("fabric+")
+				|| rest.equals("quilt") || rest.startsWith("quilt-")
+				|| rest.equals("mc") || rest.startsWith("mc-") || (rest.startsWith("mc") && rest.length() > 2 && rest.charAt(2) >= '0' && rest.charAt(2) <= '9')
+				|| rest.equals("universal") || rest.startsWith("universal-")
+				|| rest.equals("common") || rest.startsWith("common-")
+				|| rest.equals("api") || rest.startsWith("api-");
+	}
+
 	private static boolean isKnownClientOnlyFilename(final String filename) {
 		if (filename == null || filename.isEmpty()) {
 			return false;
@@ -887,8 +1149,7 @@ public final class WorldModProfile {
 		String compact = low.replace('_', '-').replace(' ', '-');
 		for (String known : KNOWN_CLIENT_ONLY_IDS) {
 			String k = known.replace('_', '-');
-			if (compact.equals(k) || compact.startsWith(k + "-") || compact.startsWith(k + "+")
-					|| compact.startsWith(k + "_") || compact.startsWith(k + ".")
+			if (compact.equals(k) || matchesVersionOrLoaderPrefixed(compact, k)
 					|| matchesNormalizedStem(compact, k)) {
 				return true;
 			}
@@ -1337,7 +1598,7 @@ public final class WorldModProfile {
 	 * switched on when it was off: without it the mod that needs it would not start.
 	 */
 	private static void keepRequiredDeps(final List<ClientModState> states, final Map<String, Boolean> delta) {
-		if (delta == null || delta.isEmpty() || states == null) {
+		if (delta == null || states == null || states.isEmpty()) {
 			return;
 		}
 		Map<String, ClientModState> byFile = new HashMap<>();
@@ -1427,7 +1688,7 @@ public final class WorldModProfile {
 		}
 		List<String> conflicts = new ArrayList<>();
 		for (WebMods.InstalledMod mod : WebMods.listMods()) {
-			if (mod == null || !mod.enabled || !mod.isToggleable() || isClientSideOnly(mod)) {
+			if (mod == null || !mod.enabled || !mod.isToggleable() || isNonWorldModding(mod)) {
 				continue;
 			}
 			if (!allowedLower.contains(mod.file.toLowerCase(Locale.ROOT))) {
@@ -1554,7 +1815,7 @@ public final class WorldModProfile {
 			}
 		}
 		for (String wf : profile.enabledModFiles) {
-			if (isKnownClientOnlyFilename(wf)) {
+			if (isKnownClientOnlyFilename(wf) || isKnownSupportLibraryFilename(wf)) {
 				continue;
 			}
 			String low = wf.toLowerCase(Locale.ROOT);
@@ -1576,7 +1837,7 @@ public final class WorldModProfile {
 		}
 		if (missing.isEmpty() && profile.enabledModFiles.isEmpty()) {
 			for (String wid : profile.enabledModIds) {
-				if (isKnownClientOnlyId(wid)) {
+				if (isKnownClientOnlyId(wid) || isKnownSupportLibraryId(wid)) {
 					continue;
 				}
 				String low = wid.toLowerCase(Locale.ROOT);
@@ -1687,7 +1948,41 @@ public final class WorldModProfile {
 		}
 		WebMods.InstalledModpack livePack = profile.hasModpack() ? resolveInstalledModpack(profile) : null;
 		List<String> resolvedPackFiles = resolveModpackFiles(profile);
-		List<WebMods.LanModEntry> selected = profile.filterLanManifest(available, resolvedPackFiles);
+		List<WebMods.LanModEntry> selected = new ArrayList<>(profile.filterLanManifest(available, resolvedPackFiles));
+		if (!selected.isEmpty()) {
+			Map<String, WebMods.LanModEntry> availByFileLower = new LinkedHashMap<>();
+			for (WebMods.LanModEntry e : available) {
+				if (e != null && e.filename != null && !e.filename.isEmpty()) {
+					availByFileLower.put(e.filename.toLowerCase(Locale.ROOT), e);
+				}
+			}
+			Set<String> seenSelected = new HashSet<>();
+			for (WebMods.LanModEntry e : selected) {
+				if (e != null && e.filename != null) {
+					seenSelected.add(e.filename.toLowerCase(Locale.ROOT));
+				}
+			}
+			List<WebMods.LanModEntry> snapshot = new ArrayList<>(selected);
+			for (WebMods.LanModEntry e : snapshot) {
+				if (e == null || e.filename == null || e.filename.isEmpty()) {
+					continue;
+				}
+				for (String depFile : WebMods.getInstalledRequiredDepKeys(e.filename)) {
+					if (depFile == null || depFile.isEmpty()) {
+						continue;
+					}
+					String depLow = depFile.toLowerCase(Locale.ROOT);
+					if (seenSelected.contains(depLow)) {
+						continue;
+					}
+					WebMods.LanModEntry depEntry = availByFileLower.get(depLow);
+					if (depEntry != null && !isLanEntryClientOnly(depEntry)) {
+						seenSelected.add(depLow);
+						selected.add(depEntry);
+					}
+				}
+			}
+		}
 		boolean modded = profile.hasModpack() || !selected.isEmpty() || profile.isModded();
 		String badge = modded ? profile.badgeText() : "";
 		String packVersion = (livePack != null && livePack.version != null && !livePack.version.isEmpty())
@@ -2032,7 +2327,7 @@ public final class WorldModProfile {
 		Set<String> seenFiles = new HashSet<>();
 		Set<String> seenIds = new HashSet<>();
 		for (String f : raw.enabledModFiles) {
-			if (isClientSideOnlyFile(f)) {
+			if (isNonWorldModdingFile(f)) {
 				continue;
 			}
 			String low = f.toLowerCase(Locale.ROOT);
@@ -2048,7 +2343,7 @@ public final class WorldModProfile {
 			}
 		}
 		for (String id : raw.enabledModIds) {
-			if (isKnownClientOnlyId(id)) {
+			if (isKnownNonWorldModdingId(id)) {
 				continue;
 			}
 			if (seenIds.add(id)) {

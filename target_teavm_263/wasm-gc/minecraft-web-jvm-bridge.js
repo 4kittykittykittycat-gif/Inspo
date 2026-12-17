@@ -20678,7 +20678,7 @@ try{
 var out=cfgValToJs(cfgObj,0);
 if(out&&typeof out==="object"){VFS.writeString(path,JSON.stringify(out,null,2),false);}}catch(eCs){logHookErrorOnce(ctx,"config.save:"+path,"",eCs);}}
 function buildInteractiveConfigScreen(ctx0,spec){
-var scr=_O(_MGS+"Screen",{_title:makeComponentLiteral(ctx0,spec&&spec.title?String(spec.title):"Mod Config"),_parent:(spec&&spec.parent)||null});
+var scr=_O(_MGS+"Screen",{_title:makeComponentLiteral(ctx0,spec&&spec.title?String(spec.title):"Mod Config"),_parent:(spec&&spec.parent)||null,_jsCfgScreen:true});
 var cats=(spec&&spec.categories&&spec.categories.length)?spec.categories:[{name:"General",entries:[]}];
 var activeCatIdx=0;
 var workingVals=new Map();
@@ -26874,7 +26874,11 @@ var prevHostH=(wasHostActive&&(ctx._modScreenLastH|0)>0)?(ctx._modScreenLastH|0)
 var m=computeWindowMetrics(ctx);
 var mc=getMinecraftInstance(ctx);
 var fnt=getFontInstance(ctx);
-scr.minecraft=mc;
+if(scr&&scr.__e!==undefined&&ctx.rt&&ctx.rt._engine&&typeof ctx.rt.invokeStatic==="function"){
+var mcLive=null;
+try{mcLive=ctx.rt.invokeStatic(_MC+"Minecraft","getInstance","()L"+_MC+"Minecraft;",[]);}catch(_eMcL){}
+scr.minecraft=mcLive||mc;}else{
+scr.minecraft=mc;}
 scr.font=fnt;
 ctx._modScreenLastW=prevHostW;
 ctx._modScreenLastH=prevHostH;
@@ -27207,7 +27211,15 @@ ctx._cmdPrevCount=-1;
 return consumed;}
 function getMinecraftInstance(ctx){
 if(!ctx.minecraftSingleton){
-ctx.minecraftSingleton=ctx.makeObj(_MC+"Minecraft");
+var mcObj=ctx.makeObj(_MC+"Minecraft");
+var mcDef=ctx.nativeDefs&&ctx.nativeDefs[_MC+"Minecraft"]&&ctx.nativeDefs[_MC+"Minecraft"].methods;
+if(mcDef&&typeof mcObj.getTextureManager!=="function"){
+var mks=Object.keys(mcDef);
+for(var mi=0;mi<mks.length;mi++){
+var mk=mks[mi];
+if(typeof mcObj[mk]!=="function"&&typeof mcDef[mk]==="function"){
+Object.defineProperty(mcObj,mk,{value:mcDef[mk],enumerable:false,configurable:true,writable:true});}}}
+ctx.minecraftSingleton=mcObj;
 Object.defineProperties(ctx.minecraftSingleton,{
 player:{enumerable:true,configurable:true,get(){return getPlayerInstance(ctx);}},
 level:{enumerable:true,configurable:true,get(){return getLevelInstance(ctx);}},
@@ -27226,16 +27238,30 @@ hitResult:{enumerable:true,configurable:true,get(){return ctx._hitResultOverride
 debugEntries:{enumerable:true,configurable:true,get(){return ctx._debugEntriesSingleton||(ctx._debugEntriesSingleton=ctx.makeObj(_MGC+"debug/DebugScreenEntryList",{}));}},
 gameDirectory:{enumerable:true,configurable:true,get(){return ctx._gameDirFile||(ctx._gameDirFile=ctx.makeObj(_JI+"File",{_path:"/"}));}},
 resourceManager:{enumerable:true,configurable:true,get(){return ctx._resourceManagerSingleton||(ctx._resourceManagerSingleton=ctx.makeObj(_MS+"packs/resources/ReloadableResourceManager",{}));}},
-textureManager:{enumerable:true,configurable:true,get(){return this.getTextureManager();}},
+textureManager:{enumerable:true,configurable:true,get(){if(typeof this.getTextureManager==="function"){return this.getTextureManager();}if(!ctx._gpuBridgeInstalled&&typeof ctx._ensureGpuBridge==="function"){ctx._ensureGpuBridge();}return ctx._textureManagerSingleton||(ctx._textureManagerSingleton=ctx.makeObj(_MR+"texture/TextureManager",{_byPath:Object.create(null)}));}},
 soundManager:{enumerable:true,configurable:true,get(){return resolveTargetLiveObject(ctx,_MC+"sounds/SoundManager");}},
-modelManager:{enumerable:true,configurable:true,get(){return this.getModelManager();}},
+modelManager:{enumerable:true,configurable:true,get(){if(typeof this.getModelManager==="function"){return this.getModelManager();}return ctx._modelManagerSingleton||(ctx._modelManagerSingleton=ctx.makeObj(_MCR+"model/ModelManager",{}));}},
 gameMode:{enumerable:true,configurable:true,get(){return resolveTargetLiveObject(ctx,_MCM+"MultiPlayerGameMode");}},
 connection:{enumerable:true,configurable:true,get(){return resolveTargetLiveObject(ctx,_MCM+"ClientPacketListener");}},
 resourcePackRepository:{enumerable:true,configurable:true,get(){return ctx._packRepoSingleton||(ctx._packRepoSingleton=ctx.makeObj(_MS+"packs/repository/PackRepository",{sources:ctx.makeObj(_JU+"LinkedHashSet",{_arr:[]})}));}}});}
 return ctx.minecraftSingleton;}
+function ensureWindowJsMethods(ctx,w){
+if(!w||typeof w.getGuiScaledWidth==="function"){return w;}
+w.handle=function(){return makeLong(ctx,1);};
+w.getWindow=function(){return makeLong(ctx,1);};
+w.isFocused=function(){return typeof document!=="undefined"&&typeof document.hasFocus==="function"?!!document.hasFocus():true;};
+w.getGuiScaledWidth=function(){return computeWindowMetrics(ctx).guiWidth;};
+w.getGuiScaledHeight=function(){return computeWindowMetrics(ctx).guiHeight;};
+w.getWidth=function(){return computeWindowMetrics(ctx).fbW;};
+w.getHeight=function(){return computeWindowMetrics(ctx).fbH;};
+w.getScreenWidth=function(){return computeWindowMetrics(ctx).cssW;};
+w.getScreenHeight=function(){return computeWindowMetrics(ctx).cssH;};
+w.getGuiScale=function(){return computeWindowMetrics(ctx).guiScale;};
+w.isFullscreen=function(){return false;};
+return w;}
 function getWindowInstance(ctx){
 if(!ctx.windowSingleton){ctx.windowSingleton=ctx.makeObj(_B3+"platform/Window");}
-return ctx.windowSingleton;}
+return ensureWindowJsMethods(ctx,ctx.windowSingleton);}
 function getFontInstance(ctx){
 if(!ctx.fontSingleton){ctx.fontSingleton=ctx.makeObj(_MG+"Font",{lineHeight:9});}
 return ctx.fontSingleton;}
@@ -34243,6 +34269,38 @@ SDL_GetDisplays:RET_NULL,
 SDL_GetWindowFlags(){return makeLong(ctx,0);},
 SDL_SetWindowTitle:NOOP_FN,
 SDL_FlashWindow:RET_TRUE}});
+_R("org/lwjgl/opengl/GLCapabilities",{
+fields:{
+OpenGL11:1,OpenGL12:1,OpenGL13:1,OpenGL14:1,OpenGL15:1,
+OpenGL20:1,OpenGL21:1,OpenGL30:1,OpenGL31:1,OpenGL32:1,OpenGL33:1,
+OpenGL40:0,OpenGL41:0,OpenGL42:0,OpenGL43:0,OpenGL44:0,OpenGL45:0,OpenGL46:0,
+GL_ARB_buffer_storage:0,GL_ARB_direct_state_access:0,GL_EXT_direct_state_access:0,
+GL_ARB_multi_draw_indirect:0,GL_ARB_vertex_attrib_binding:0,GL_ARB_clip_control:0,
+GL_ARB_invalidate_subdata:1,GL_ARB_sync:1,GL_ARB_timer_query:0,GL_KHR_debug:0,
+GL_EXT_debug_label:0,GL_ARB_texture_storage:1,GL_ARB_uniform_buffer_object:1,
+GL_ARB_instanced_arrays:1,GL_ARB_copy_buffer:1,GL_ARB_framebuffer_object:1,
+GL_ARB_vertex_array_object:1,GL_ARB_sampler_objects:1,GL_ARB_pixel_buffer_object:1,
+GL_ARB_draw_buffers_blend:0},
+methods:{"<init>":NOOP_FN}});
+_R("org/lwjgl/opengl/GL",{staticMethods:{
+getCapabilities(){
+if(!ctx._glCapabilities){ctx._glCapabilities=_O("org/lwjgl/opengl/GLCapabilities",{
+OpenGL11:1,OpenGL12:1,OpenGL13:1,OpenGL14:1,OpenGL15:1,
+OpenGL20:1,OpenGL21:1,OpenGL30:1,OpenGL31:1,OpenGL32:1,OpenGL33:1,
+OpenGL40:0,OpenGL41:0,OpenGL42:0,OpenGL43:0,OpenGL44:0,OpenGL45:0,OpenGL46:0,
+GL_ARB_buffer_storage:0,GL_ARB_direct_state_access:0,GL_EXT_direct_state_access:0,
+GL_ARB_multi_draw_indirect:0,GL_ARB_vertex_attrib_binding:0,GL_ARB_clip_control:0,
+GL_ARB_invalidate_subdata:1,GL_ARB_sync:1,GL_ARB_timer_query:0,GL_KHR_debug:0,
+GL_EXT_debug_label:0,GL_ARB_texture_storage:1,GL_ARB_uniform_buffer_object:1,
+GL_ARB_instanced_arrays:1,GL_ARB_copy_buffer:1,GL_ARB_framebuffer_object:1,
+GL_ARB_vertex_array_object:1,GL_ARB_sampler_objects:1,GL_ARB_pixel_buffer_object:1,
+GL_ARB_draw_buffers_blend:0});}
+return ctx._glCapabilities;},
+"getCapabilities()Lorg/lwjgl/opengl/GLCapabilities;"(){return _ND["org/lwjgl/opengl/GL"].staticMethods.getCapabilities();},
+createCapabilities(){return _ND["org/lwjgl/opengl/GL"].staticMethods.getCapabilities();},
+"createCapabilities()Lorg/lwjgl/opengl/GLCapabilities;"(){return _ND["org/lwjgl/opengl/GL"].staticMethods.getCapabilities();},
+"createCapabilities(Z)Lorg/lwjgl/opengl/GLCapabilities;"(){return _ND["org/lwjgl/opengl/GL"].staticMethods.getCapabilities();},
+setCapabilities(c){ctx._glCapabilities=c||null;}}});
 // LWJGL's MathUtil (org.lwjgl.system), the bit helpers mods size buffers with.
 function lwU64(v){return BigInt.asUintN(64,typeof v==="bigint"?v:BigInt(Math.trunc(Number(v)||0)));}
 function lwS64(v){return BigInt.asIntN(64,typeof v==="bigint"?v:BigInt(Math.trunc(Number(v)||0)));}
@@ -69682,6 +69740,7 @@ if(!found&&ctx0._autoCfgByModId&&ctx0._autoCfgByModId[lowId]){
 found={kind:"autoconfig",cls:ctx0._autoCfgByModId[lowId],modId:targetId};}
 if(!found&&ctx0._midnightCfgClasses&&(ctx0._midnightCfgClasses[targetId]||ctx0._midnightCfgClasses[lowId])){
 found={kind:"midnight",modId:ctx0._midnightCfgClasses[targetId]?targetId:lowId};}
+if(typeof ctx0._buildInteractiveConfigScreen==="function"){
 if(!found&&ctx0._modConfigSpecsByMod&&Array.isArray(ctx0._modConfigSpecsByMod[lowId])){
 var nonEmptySpecs=ctx0._modConfigSpecsByMod[lowId].filter(function(s){return s&&Array.isArray(s._values)&&s._values.length>0;});
 if(nonEmptySpecs.length>0){found={kind:"modConfigSpec",specs:nonEmptySpecs,modId:targetId};}}
@@ -69690,7 +69749,7 @@ if(countNightConfigEditableEntries(ctx0,ctx0._nightConfigsByMod[lowId])>0){
 found={kind:"nightConfig",records:ctx0._nightConfigsByMod[lowId],modId:targetId};}}
 if(!found){
 var vfsFiles=findVfsConfigFilesForMod(lowId);
-if(vfsFiles.length>0){found={kind:"vfsConfig",files:vfsFiles,modId:targetId};}}
+if(vfsFiles.length>0){found={kind:"vfsConfig",files:vfsFiles,modId:targetId};}}}
 if(!found&&lowId==="modmenu"&&rt0.classes&&(rt0.classes.has("com/terraformersmc/modmenu/gui/ModsScreen")||(rt0._lazyClasses&&rt0._lazyClasses.has("com/terraformersmc/modmenu/gui/ModsScreen")))){
 found={kind:"class",className:"com/terraformersmc/modmenu/gui/ModsScreen",modId:targetId};}
 if(!skipModMenu){
@@ -69723,7 +69782,18 @@ var ne="No config screen registered for "+String(modId||filename||"mod");
 ctx0._lastConfigError=ne;Bridge._lastConfigError=ne;
 return false;}
 var rt0=ctx0.rt;
-var parentScr=ctx0._activeModScreen||makeScreenObj(ctx0,"ModsScreen","Mods");
+var realMc=null,realGui=null,realCurScr=null;
+if(rt0&&rt0._engine&&typeof rt0.invokeStatic==="function"){
+try{
+realMc=rt0.invokeStatic(_MC+"Minecraft","getInstance","()L"+_MC+"Minecraft;",[]);
+realGui=realMc&&typeof rt0.getField==="function"?rt0.getField(realMc,"gui","L"+_MG+"Gui;"):null;
+}catch(_eEngineScr){realMc=null;realGui=null;}
+if(realGui){
+try{
+if(typeof rt0.invokeVirtual==="function"){realCurScr=rt0.invokeVirtual(realGui,"screen","()L"+_MGS+"Screen;",[]);}
+}catch(_eCurScrM){
+try{if(typeof rt0.getField==="function"){realCurScr=rt0.getField(realGui,"screen","L"+_MGS+"Screen;");}}catch(_eCurScrF){realCurScr=null;}}}}
+var parentScr=realCurScr||ctx0._activeModScreen||makeScreenObj(ctx0,"ModsScreen","Mods");
 var scr=null;
 var lowId=String(entry.modId||"").toLowerCase();
 try{
@@ -69802,6 +69872,15 @@ if(fbVfs0.length>0){scr=buildVfsConfigScreenImpl(ctx0,entry.modId,fbVfs0,parentS
 if(scr&&typeof scr==="object"&&scr!==parentScr){
 ctx0._lastConfigError="";Bridge._lastConfigError="";
 ctx0._activeConfigFallbackFn=null;
+if(rt0._engine&&!scr._jsCfgScreen&&(realGui||realMc)&&typeof rt0.isInstance==="function"&&rt0.isInstance(scr,_MGS+"Screen")){
+try{
+if(realGui){rt0.invokeVirtual(realGui,"setScreen","(L"+_MGS+"Screen;)V",[scr]);}
+else{rt0.invokeVirtual(realMc,"setScreenAndShow","(L"+_MGS+"Screen;)V",[scr]);}
+return true;
+}catch(eNativeScr){
+var nMsg=formatHookError(eNativeScr);
+ctx0._lastConfigError=nMsg;Bridge._lastConfigError=nMsg;
+return false;}}
 if(entry.kind==="modmenu"||entry.kind==="archCfg"||entry.kind==="forgeExt"||entry.kind==="factoryObj"){
 ctx0._activeConfigFallbackFn=function(){
 if(ctx0._autoCfgByModId&&ctx0._autoCfgByModId[lowId]){

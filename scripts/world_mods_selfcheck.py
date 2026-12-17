@@ -876,6 +876,147 @@ public class WorldModProfileAdversarialTest {
                         && dpOrder.contains("BiomesOPlenty-fabric-26.3.jar"),
                     "server_mods_expand_required_deps_and_topo_sort",
                     "srv=" + srvOrder + " dp=" + dpOrder);
+
+                // =========================================================================
+                // 14. SUPPORT LIBRARIES (Fabric API, Cloth Config, YACL, Balm) CLASSIFICATION
+                // =========================================================================
+                // 14a. Fabric API alone NEVER marks a new world as modded!
+                List<WorldModProfile.ClientModState> stFapiOnly = Collections.singletonList(
+                    new WorldModProfile.ClientModState("fabric-api-0.169.0+26.3.jar", "fabric-api", true, true, false)
+                );
+                WorldModProfile defFapiOnly = WorldModProfile.defaultForNewWorld(stFapiOnly, Collections.emptyList());
+                check(!defFapiOnly.isModded() && defFapiOnly.isEmpty() && "Mods: Off".equals(defFapiOnly.createButtonLabel())
+                        && defFapiOnly.badgeText().isEmpty(),
+                    "support_lib_fabric_api_alone_stays_vanilla",
+                    "label=" + defFapiOnly.createButtonLabel() + " files=" + defFapiOnly.enabledModFiles());
+
+                // 14b. Fabric API + Xaero + Cloth Config + YACL -> STILL Vanilla (Mods: Off)!
+                List<WorldModProfile.ClientModState> stClientAndLibs = Arrays.asList(
+                    new WorldModProfile.ClientModState("fabric-api-0.169.0+26.3.jar", "fabric-api", true, true, false),
+                    new WorldModProfile.ClientModState("xaerominimap-fabric-26.3-26.6.3.jar", "xaerominimap", true, true, true),
+                    new WorldModProfile.ClientModState("cloth-config-17.0.jar", "cloth-config", true, true, false),
+                    new WorldModProfile.ClientModState("yet_another_config_lib_v3-3.6.jar", "yet_another_config_lib_v3", true, true, false)
+                );
+                WorldModProfile defClientAndLibs = WorldModProfile.defaultForNewWorld(stClientAndLibs, Collections.emptyList());
+                check(!defClientAndLibs.isModded() && defClientAndLibs.isEmpty() && "Mods: Off".equals(defClientAndLibs.createButtonLabel()),
+                    "support_libs_plus_client_mods_stay_vanilla",
+                    "label=" + defClientAndLibs.createButtonLabel() + " files=" + defClientAndLibs.enabledModFiles());
+
+                // 14c. Profile containing only Fabric API is NOT modded, empty badge, empty server/LAN mods
+                WorldModProfile fapiProfile = WorldModProfile.builder()
+                    .addEnabledModFile("fabric-api-0.169.0+26.3.jar")
+                    .addEnabledModId("fabric-api")
+                    .build();
+                check(!fapiProfile.isModded() && fapiProfile.badgeText().isEmpty() && "Mods: Off".equals(fapiProfile.createButtonLabel()),
+                    "support_lib_only_profile_is_not_modded",
+                    "badge=" + fapiProfile.badgeText());
+                WorldModProfile.saveForWorld("FapiOnlyWorld", fapiProfile);
+                check(!WorldModProfile.isWorldModded("FapiOnlyWorld")
+                        && WorldModProfile.getActiveServerModFiles("FapiOnlyWorld").isEmpty()
+                        && WorldModProfile.buildLanRequiredManifest("FapiOnlyWorld").isEmpty(),
+                    "support_lib_only_saved_world_has_zero_server_or_lan_mods", "");
+
+                // 14d. Fabric API + Balm + Waystones -> Mods: 1 (Waystones), yet server & LAN expand transitive deps!
+                WebMods.MODS.clear();
+                WebMods.PACKS.clear();
+                ModJarInspector.ModInfo fapiInfo = new ModJarInspector.ModInfo();
+                fapiInfo.id = "fabric-api"; fapiInfo.name = "Fabric API"; fapiInfo.environment = "*";
+                ModJarInspector.ModInfo balmInfo = new ModJarInspector.ModInfo();
+                balmInfo.id = "balm"; balmInfo.name = "Balm"; balmInfo.environment = "*";
+                balmInfo.depends = Collections.singletonList("fabric-api");
+                ModJarInspector.ModInfo wayInfo = new ModJarInspector.ModInfo();
+                wayInfo.id = "waystones"; wayInfo.name = "Waystones"; wayInfo.environment = "*";
+                wayInfo.depends = Arrays.asList("balm", "fabric-api");
+                WebMods.MODS.add(new WebMods.InstalledMod("waystones-fabric-26.3.jar", wayInfo, true));
+                WebMods.MODS.add(new WebMods.InstalledMod("balm-fabric-26.3.jar", balmInfo, true));
+                WebMods.MODS.add(new WebMods.InstalledMod("fabric-api-0.169.0+26.3.jar", fapiInfo, true));
+
+                List<WorldModProfile.ClientModState> stWay = Arrays.asList(
+                    new WorldModProfile.ClientModState("waystones-fabric-26.3.jar", "waystones", true, true, false),
+                    new WorldModProfile.ClientModState("balm-fabric-26.3.jar", "balm", true, true, false),
+                    new WorldModProfile.ClientModState("fabric-api-0.169.0+26.3.jar", "fabric-api", true, true, false)
+                );
+                WorldModProfile defWay = WorldModProfile.defaultForNewWorld(stWay, Collections.emptyList());
+                check(defWay.isModded()
+                        && defWay.enabledModFiles().equals(Collections.singletonList("waystones-fabric-26.3.jar"))
+                        && "Mods: 1".equals(defWay.createButtonLabel())
+                        && "[Modded · 1 mod]".equals(defWay.badgeText()),
+                    "world_mod_with_support_libs_counts_only_content_mod",
+                    "files=" + defWay.enabledModFiles() + " label=" + defWay.createButtonLabel() + " badge=" + defWay.badgeText());
+                WorldModProfile.saveForWorld("WaystonesLibWorld", defWay);
+                List<String> waySrv = WorldModProfile.getActiveServerModFiles("WaystonesLibWorld");
+                List<WebMods.LanModEntry> wayLan = WorldModProfile.buildLanRequiredManifest("WaystonesLibWorld");
+                Set<String> wayLanFiles = new HashSet<>();
+                for (WebMods.LanModEntry e : wayLan) wayLanFiles.add(e.filename);
+                check(waySrv.equals(Arrays.asList("fabric-api-0.169.0+26.3.jar", "balm-fabric-26.3.jar", "waystones-fabric-26.3.jar"))
+                        && wayLanFiles.contains("waystones-fabric-26.3.jar")
+                        && wayLanFiles.contains("balm-fabric-26.3.jar")
+                        && wayLanFiles.contains("fabric-api-0.169.0+26.3.jar"),
+                    "world_mod_expands_support_lib_deps_for_server_and_lan",
+                    "srv=" + waySrv + " lan=" + wayLanFiles);
+
+                // 14e. Local Fabric API & Balm alone do NOT show up as conflicting mods on a Vanilla LAN server!
+                WebMods.MODS.remove(0); // remove waystones, leaving only balm + fabric-api enabled
+                List<String> libConflicts = WorldModProfile.findConflictingLocalWorldMods(Collections.emptyList());
+                check(libConflicts.isEmpty(), "support_libs_not_flagged_as_lan_conflicts", String.valueOf(libConflicts));
+
+                // 14f. Authoritative descriptor metadata beats filename heuristics (balm-addon-1.0.jar with id balm_addon is content!)
+                ModJarInspector.ModInfo balmAddonInfo = new ModJarInspector.ModInfo();
+                balmAddonInfo.id = "balm_addon"; balmAddonInfo.name = "Balm Addon"; balmAddonInfo.environment = "*";
+                WebMods.InstalledMod balmAddonMod = new WebMods.InstalledMod("balm-addon-1.0.jar", balmAddonInfo, true);
+                WebMods.MODS.add(balmAddonMod);
+                check(!WorldModProfile.isSupportLibrary(balmAddonMod)
+                        && !WorldModProfile.isNonWorldModding(balmAddonMod)
+                        && !WorldModProfile.isSupportLibraryFile("balm-addon-1.0.jar"),
+                    "authoritative_id_beats_support_lib_filename_prefix", "");
+                check(!WorldModProfile.isSupportLibraryFile("balm-addon-uninstalled-1.0.jar")
+                        && !WorldModProfile.isKnownSupportLibraryId("fabric-houses-v1"),
+                    "strict_support_lib_filename_and_fabric_module_matching", "");
+                WorldModProfile balmAddonProf = WorldModProfile.builder()
+                    .addEnabledModFile("balm-addon-1.0.jar")
+                    .addEnabledModId("balm_addon")
+                    .build();
+                WorldModProfile.saveForWorld("BalmAddonWorld", balmAddonProf);
+                WorldModProfile loadedAddon = WorldModProfile.loadForWorld("BalmAddonWorld");
+                check(loadedAddon.isModded()
+                        && loadedAddon.enabledModFiles().contains("balm-addon-1.0.jar"),
+                    "balm_addon_preserved_on_save", "files=" + loadedAddon.enabledModFiles());
+
+                // 14g. Disabled required support library IS enabled when opening world whose content mod is ALREADY enabled!
+                WebMods.MODS.clear();
+                WebMods.MODS.add(new WebMods.InstalledMod("waystones-fabric-26.3.jar", wayInfo, true)); // already enabled!
+                WebMods.MODS.add(new WebMods.InstalledMod("balm-fabric-26.3.jar", balmInfo, false));     // disabled!
+                WebMods.MODS.add(new WebMods.InstalledMod("fabric-api-0.169.0+26.3.jar", fapiInfo, false)); // disabled!
+                Map<String, Boolean> previewWay = WorldModProfile.previewClientModsForWorld("WaystonesLibWorld");
+                check(Boolean.TRUE.equals(previewWay.get("waystones-fabric-26.3.jar"))
+                        && Boolean.TRUE.equals(previewWay.get("balm-fabric-26.3.jar"))
+                        && Boolean.TRUE.equals(previewWay.get("fabric-api-0.169.0+26.3.jar")),
+                    "disabled_required_support_libs_enabled_even_when_content_mod_already_on",
+                    String.valueOf(previewWay));
+
+                // 15. hasEligibleWorldMods gating (hide Mods button when no eligible world mods/packs exist)
+                check(!WorldModProfile.hasEligibleWorldMods(
+                        List.of(
+                            new WorldModProfile.ClientModState("fabric-api-0.169.0+26.3.jar", "fabric-api", true, true, false),
+                            new WorldModProfile.ClientModState("xaerominimap-26.3.jar", "xaerominimap", true, true, true),
+                            new WorldModProfile.ClientModState("bsl-shaders.zip", "bsl", true, false, false)
+                        ),
+                        Collections.emptyList()),
+                    "eligible_world_mods_false_with_only_fapi_client_and_packs",
+                    "expected false");
+                check(WorldModProfile.hasEligibleWorldMods(
+                        List.of(
+                            new WorldModProfile.ClientModState("fabric-api-0.169.0+26.3.jar", "fabric-api", true, true, false),
+                            new WorldModProfile.ClientModState("waystones-fabric-26.3.jar", "waystones", false, true, false)
+                        ),
+                        Collections.emptyList()),
+                    "eligible_world_mods_true_when_world_mod_installed",
+                    "expected true");
+                check(WorldModProfile.hasEligibleWorldMods(
+                        Collections.emptyList(),
+                        List.of(new WebMods.InstalledModpack("p1", "pack", "DataPackOnly", "1.0", "dp.mrpack", "26.3", "datapack", Collections.emptyList(), List.of("pack_dp.zip")))),
+                    "eligible_world_mods_true_when_modpack_has_datapack",
+                    "expected true");
             } finally {
                 WebMods.MODS.clear();
                 WebMods.MODS.addAll(savedModsSnap);
@@ -943,10 +1084,12 @@ def main() -> int:
     lifecycle = (JAVA_WEB / "WebWorkerLifecycle.java").read_text(encoding="utf-8")
     idx_active = lifecycle.find("WorldModProfile.setActiveWorldProfile(spec.levelId);")
     idx_collect = lifecycle.find("collectDataPacks(spec);", idx_active if idx_active >= 0 else 0)
+    if idx_collect < 0:
+        idx_collect = lifecycle.find("appendDataPacksTo(spec, WorldModProfile.getAllowedDataPackModFiles(spec.levelId));", idx_active if idx_active >= 0 else 0)
     idx_push = lifecycle.find("pushServerSideModsForWorld(spec.levelId);")
     idx_open = lifecycle.find("post(WebLifecycleMsg.encodeOpen(spec));")
     if idx_active < 0 or idx_collect < 0 or idx_collect <= idx_active:
-        static_errors.append("WebWorkerLifecycle.requestOpen must run collectDataPacks(spec) AFTER setActiveWorldProfile")
+        static_errors.append("WebWorkerLifecycle.requestOpen must collect/append data packs AFTER setActiveWorldProfile")
     if idx_push < 0 or idx_open < 0 or idx_push >= idx_open:
         static_errors.append("WebWorkerLifecycle.requestOpen must pushServerSideModsForWorld BEFORE encodeOpen")
 

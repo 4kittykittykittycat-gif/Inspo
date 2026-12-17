@@ -1483,7 +1483,6 @@
 							var wgslScript = document.createElement("script");
 							wgslScript.src = "minecraft-web-wgsl.js";
 							wgslScript.async = true;
-							try { wgslScript.fetchPriority = "low"; } catch (e) {}
 							window.__minecraftWgslScript = new Promise(function (resolve) {
 								wgslScript.onload = function () { resolve(!!window.__mcwgsl); };
 								wgslScript.onerror = function () { window.__minecraftWgslScript = null; resolve(false); };
@@ -1492,12 +1491,18 @@
 						}
 						return window.__minecraftWgslScript;
 					};
-					if (window.__minecraftEarlyWebGpuWanted && shaderPackSelected()) {
-						window.__minecraftEnsureWgsl();
+					var wgslReady = Promise.resolve(true);
+					if (window.__minecraftEarlyWebGpuWanted && (shaderPackSelected() || window.__minecraftEngineParts || hasSavedJavaMods)) {
+						wgslReady = window.__minecraftEnsureWgsl().then(function (ok) {
+							if (ok && window.__mcwgsl && typeof window.__mcwgsl.preloadModule === "function") {
+								return window.__mcwgsl.preloadModule();
+							}
+							return ok;
+						}).catch(function () { return false; });
 					}
 					engine.then(function () { shell.mark("engine"); });
 					// Wait for deferred <head> scripts (net, mesh, simd-kernels, asset_pack) before starting main()
-					var joined = await Promise.all([shardsReady, engine, before, modScripts, earlyIndexes, domReady]);
+					var joined = await Promise.all([shardsReady, engine, before, modScripts, earlyIndexes, domReady, wgslReady]);
 					var shardPack = joined[0];
 					var meta = shardPack.meta;
 					var shardArr = shardPack.arr;

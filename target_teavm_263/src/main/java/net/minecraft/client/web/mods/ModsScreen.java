@@ -1472,15 +1472,19 @@ public class ModsScreen extends Screen {
 			return;
 		}
 		this.commitPendingChanges();
-		if (!WebMods.openModConfigScreen(mod) || !WebMods.isBridgeModScreenActive()) {
+		boolean opened = WebMods.openModConfigScreen(mod);
+		boolean nativeOpened = this.minecraft != null && this.minecraft.gui != null
+			&& this.minecraft.gui.screen() != this && this.minecraft.gui.screen() != null;
+		if (!opened || (!WebMods.isBridgeModScreenActive() && !nativeOpened)) {
 			String reason = WebMods.getLastConfigScreenError();
 			this.transientStatus = (reason != null && !reason.isEmpty())
 				? ("Config unavailable for " + mod.info.name + ": " + reason)
 				: ("Could not open config screen for " + mod.info.name + " (no screen returned)");
 			return;
 		}
-		// Ensure the opened mod config screen is hosted inside a real MC 26.3 Screen (never unhosted over TitleScreen)
-		if (this.minecraft != null && this.minecraft.gui != null
+		// Ensure JS-backed mod config screens stay hosted inside ModConfigHostScreen (while real
+		// Minecraft Screens opened in engine mode render directly through mc.gui.screen()).
+		if (!nativeOpened && this.minecraft != null && this.minecraft.gui != null
 				&& !(this.minecraft.gui.screen() instanceof ModConfigHostScreen)) {
 			WebMods.openModHostScreen(mod.info.name);
 		}

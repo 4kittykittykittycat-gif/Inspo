@@ -158,7 +158,7 @@ keep net/minecraft/util/worldupdate/UpgradeProgress
 keep com/mojang/renderpearl/backend/api/
 keep com/mojang/renderpearl/backend/common/
 keep com/mojang/renderpearl/backend/opengl/GlApi
-only com/mojang/renderpearl/backend/opengl/GlApi glBindBuffer glBindBufferRange glBindTexture glBufferData glBufferSubData glGenBuffers glInvalidateDrawDepth multiDrawTerrainZeroBase ready sectionTableBinding terrainBatchReady terrainMultiDrawAvailable uploadTerrainSectionRows
+only com/mojang/renderpearl/backend/opengl/GlApi glBindBuffer glBindBufferRange glBindTexture glBufferData glBufferSubData glGenBuffers glGetError glGetFloat glGetInteger glGetInteger64 glGetString glInvalidateDrawDepth multiDrawTerrainZeroBase ready sectionTableBinding terrainBatchReady terrainMultiDrawAvailable uploadTerrainSectionRows
 keep com/mojang/renderpearl/backend/opengl/GlPipelineRecompiler
 only com/mojang/renderpearl/backend/opengl/GlPipelineRecompiler abortParallelBatch beginParallelBatch endParallelBatch submitParallelBatch
 keep com/mojang/blaze3d/webgpu/WebGpuBackend

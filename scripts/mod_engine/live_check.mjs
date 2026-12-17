@@ -830,7 +830,7 @@ try {
 	result.state = JSON.parse(await ev("(() => { const s = EaglerMods.getState(); return JSON.stringify({ fps: s.fps, screen: s.screenName, user: s.username, dim: s.dimension, gm: s.player && s.player.gameMode }); })()"));
 	// fps over a few seconds, in world with no screen open
 	result.fps = JSON.parse(await ev(`(async () => { const t = performance.now(); let n = 0; await new Promise((r) => { const f = () => { n++; if (performance.now() - t < 4000) { requestAnimationFrame(f); } else { r(); } }; requestAnimationFrame(f); }); return JSON.stringify({ raf: Math.round(n / ((performance.now() - t) / 1000)), game: EaglerMods.getState().fps }); })()`));
-	result.site = await ev("(() => { try { const s = window.__minecraftEngineSite; return s ? JSON.stringify({ mode: s.mode, detail: s.detail, files: s.files, fabric: s.fabric, tries: localStorage.getItem('minecraft.webmods.engineTries'), last: localStorage.getItem('minecraft.webmods.engineLast'), hint: localStorage.getItem('minecraft.webmods.hasJavaMods'), parts: !!window.__minecraftEngineParts, wanted: window.__minecraftEngineWanted, imports: window.__minecraftWebSharedModule ? WebAssembly.Module.imports(window.__minecraftWebSharedModule).some((i) => i.module === 'webeng') : null }) : 'no site state'; } catch (e) { return 'ERR ' + e.message; } })()");
+	result.site = await ev("(() => { try { const s = window.__minecraftEngineSite; return s ? JSON.stringify({ mode: s.mode, detail: s.detail, files: s.files, fabric: s.fabric, serverMods: s.serverMods, tries: localStorage.getItem('minecraft.webmods.engineTries'), last: localStorage.getItem('minecraft.webmods.engineLast'), hint: localStorage.getItem('minecraft.webmods.hasJavaMods'), parts: !!window.__minecraftEngineParts, wanted: window.__minecraftEngineWanted, imports: window.__minecraftWebSharedModule ? WebAssembly.Module.imports(window.__minecraftWebSharedModule).some((i) => i.module === 'webeng') : null }) : 'no site state'; } catch (e) { return 'ERR ' + e.message; } })()");
 	const installed = jars.map(p => basename(p));
 	const snapshot = await ev("("+function(names,isPack) {
 		const t = window.EaglerJvmTranslator, reports = {}, dataOnly = {};
@@ -844,6 +844,7 @@ try {
 		}
 		const mx = runtime._engine?.mixins;
 		return {reports, dataOnly, unhooked: mx?.unhooked || [], bytecodeOnly: mx?.bytecodeOnly || {},
+			dormant: mx?.dormant ? mx.dormant.length : 0, woken: mx?.woken ? mx.woken.length : 0,
 			left: mx?.left || [], sitesWrong: mx?.sitesWrong || []};
 	}+")("+JSON.stringify(installed)+",("+isDataOnly+"))");
 	result.reports = snapshot.reports;
@@ -852,8 +853,47 @@ try {
 	result.unhooked = snapshot.unhooked;
 	result.bytecodeOnly = snapshot.bytecodeOnly;
 	result.unverified = Object.keys(snapshot.bytecodeOnly).filter(k => !snapshot.bytecodeOnly[k]);
+	result.dormant = snapshot.dormant;
+	result.woken = snapshot.woken;
 	result.left = snapshot.left;
 	result.sitesWrong = snapshot.sitesWrong;
+	const siteSnap = JSON.parse(result.site);
+	if (siteSnap.serverMods === false) {
+		let nativeServer = null;
+		let genWorkerCount = 0;
+		for (const session of [...workers.keys()].reverse()) {
+			let probe;
+			try {
+				probe = await raw("Runtime.evaluate", {returnByValue:true, expression:"("+function() {
+					const hasServerMod = !!globalThis.__minecraftServerModule;
+					const site = globalThis.__minecraftEngineSite;
+					const isEngine = !!(site && site.mode === "engine");
+					const hasGen = typeof globalThis.__minecraftGenWorkers === "number" ? globalThis.__minecraftGenWorkers : null;
+					const isGen = !hasServerMod && !!globalThis.TeaVM && !site;
+					return {hasServerMod, isEngine, hasGen, isGen};
+				}+")()"}, session);
+			} catch (e) {
+				if (!workers.has(session) || /Session with given id not found/.test(e.message)) continue;
+				throw e;
+			}
+			const v = probe && probe.result && probe.result.value;
+			if (!v) continue;
+			if (v.hasServerMod && !nativeServer) nativeServer = v;
+			else if (v.isGen) genWorkerCount++;
+		}
+		if (!nativeServer) throw Error("No live native integrated server worker found");
+		if (nativeServer.isEngine) throw Error("Server worker booted mod engine despite site.serverMods === false");
+		const genReadyIds = new Set();
+		for (const l of log) {
+			const m = l.match(/\[26\.3-server\] gen worker (\d+) ready/);
+			if (m) genReadyIds.add(m[1]);
+		}
+		genWorkerCount = Math.max(genWorkerCount, genReadyIds.size);
+		const serverOnlyOnClient = installed.filter(n => result.reports[n] && result.reports[n][1] === "elsewhere");
+		if (serverOnlyOnClient.length) throw Error("Server-only mod(s) skipped by native fast path: " + serverOnlyOnClient.join(", "));
+		result.server = {nativeFastPath:true, genWorkers:genWorkerCount, unhooked:[], left:[], sitesWrong:[], bytecodeOnly:{}, runs:[], failed:[]};
+		result.serverLoader = [];
+	} else {
 	// Query the live integrated server too. Worker warnings alone do not include
 	// failed hook lookups or a translated method that never got called.
 	for (const session of [...workers.keys()].reverse()) {
@@ -867,6 +907,7 @@ try {
 				if (!mx) return null;
 				const mods = r._modLoader?.mods || [];
 				return {unhooked:mx.unhooked, left:mx.left, sitesWrong:mx.sitesWrong,
+					dormant:mx.dormant ? mx.dormant.length : 0, woken:mx.woken ? mx.woken.length : 0,
 					bytecodeOnly:mx.bytecodeOnly || {}, packFailureCallbacks:mx.packFailures, runs:Object.keys(site.runs || {}),
 					failed:mods.filter(m => m.errors.length).map(m => [m.id, String(m.errors[0])])};
 			}+")()"}, session);
@@ -886,6 +927,7 @@ try {
 		}
 	}
 	if (!result.server) throw Error("No live integrated server report");
+	}
 	for (const k of Object.keys(result.server.bytecodeOnly)) {
 		if (!result.server.bytecodeOnly[k]) result.unverified.push("server " + k);
 	}
@@ -894,6 +936,9 @@ try {
 	result.site = JSON.parse(result.site);
 	result.inactive = installed.filter(name => {
 		const report = result.reports[name];
+		if (report && report[1] === "elsewhere") {
+			return !(result.server && Array.isArray(result.server.runs) && result.server.runs.includes(name));
+		}
 		if (report && (!report[0] || report[1] !== "active")) return true;
 		if (result.dataOnly[name]) return !result.serverPacks.includes(result.dataOnly[name]);
 		return !report;

@@ -2,7 +2,7 @@
 
 package io.netty.handler.codec;
 
-public class DecoderException extends RuntimeException {
+public class DecoderException extends CodecException {
 	public DecoderException() {
 	}
 

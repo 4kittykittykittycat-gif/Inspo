@@ -96,9 +96,10 @@ public final class WebWorkerTransport {
 			+ "  }\n"
 			+ "  var fail = function(error) { setTimeout(function() { throw error; }, 0); };\n"
 			+ compilePassthroughShim()
+			+ webengNoopHelper()
 			+ "  try {\n"
 			+ "    self.__minecraftServerModule = d.module;\n"
-			+ "    Promise.resolve(self.TeaVM.wasmGC.load(d.module, loadOpts)).then(function(teavm) {\n"
+			+ "    Promise.resolve(self.TeaVM.wasmGC.load(d.module, installNoopWebeng(d.module, loadOpts))).then(function(teavm) {\n"
 			+ "      try { var s = self.__mcWebSimd || self.__twitSimd; var m = self.__teavmMemory || (teavm && teavm.exports && teavm.exports['teavm.memory']); if (s && m) { s.bind(m); } } catch (err2) {}\n"
 			+ "      if (d.genWasm && d.genRuntime) { WebAssembly.compile(d.genWasm, {builtins: ['js-string']}).then(function(gm) { self.__minecraftGenModule = gm; d.genWasm = null; }).catch(fail); }\n"
 			+ "      return teavm.exports.main([]);\n"
@@ -346,10 +347,11 @@ public final class WebWorkerTransport {
 			+ "  if (!self.TeaVM || !self.TeaVM.wasmGC) throw new Error('TeaVM server WASM-GC runtime did not load');\n"
 			+ "  var fail = function(error) { setTimeout(function() { throw error; }, 0); };\n"
 			+ compilePassthroughShim()
+			+ webengNoopHelper()
 			+ "  try { Promise.resolve(WebAssembly.compile(d.serverWasm, {builtins: ['js-string']}).then(function(module) {\n"
 			+ "    self.__minecraftServerModule = module;\n"
 			+ "    d.serverWasm = null;\n"
-			+ "    return self.TeaVM.wasmGC.load(module, {stackDeobfuscator: {enabled: false}});\n"
+			+ "    return self.TeaVM.wasmGC.load(module, installNoopWebeng(module, {stackDeobfuscator: {enabled: false}}));\n"
 			+ "  }).then(function(teavm) {\n"
 			+ "    if (typeof teavm.exports.main !== 'function') throw new Error('TeaVM server WASM-GC module did not export main');\n"
 			+ "    if (d.genWasm && d.genRuntime) { WebAssembly.compile(d.genWasm, {builtins: ['js-string']}).then(function(m) { self.__minecraftGenModule = m; d.genWasm = null; }).catch(fail); }\n"
@@ -416,7 +418,8 @@ public final class WebWorkerTransport {
 			+ "      if (d.runtime) { (0, eval)(d.runtime); }\n"
 			+ "      else { try { importScripts(new URL('minecraft-web-simd-kernels.js', self.__minecraftBase).href); } catch (e) {} importScripts(new URL('wasm-gc/classes263.wasm-runtime.js', self.__minecraftBase).href); }\n"
 			+ compilePassthroughShim()
-			+ "      Promise.resolve(self.TeaVM.wasmGC.load(d.module, {stackDeobfuscator: {enabled: false}}).then(function(teavm) {\n"
+			+ webengNoopHelper()
+			+ "      Promise.resolve(self.TeaVM.wasmGC.load(d.module, installNoopWebeng(d.module, {stackDeobfuscator: {enabled: false}})).then(function(teavm) {\n"
 			+ "        try { var s = self.__mcWebSimd || self.__twitSimd; var m = self.__teavmMemory || (teavm && teavm.exports && teavm.exports['teavm.memory']); if (s && m) { s.bind(m); } } catch (e) {}\n"
 			+ "        return teavm.exports.main([]);\n"
 			+ "      })).catch(fail);\n"
@@ -431,6 +434,29 @@ public final class WebWorkerTransport {
 	private static String compilePassthroughShim() {
 		return "  var compile = WebAssembly.compile;\n"
 			+ "  WebAssembly.compile = function(src, opts) { return src instanceof WebAssembly.Module ? Promise.resolve(src) : compile.call(WebAssembly, src, opts); };\n";
+	}
+
+	private static String webengNoopHelper() {
+		return "  var installNoopWebeng = function(mod, opts) {\n"
+			+ "    if (!(mod instanceof WebAssembly.Module)) return opts;\n"
+			+ "    var imps = WebAssembly.Module.imports(mod), need = [];\n"
+			+ "    for (var i = 0; i < imps.length; i++) { if (imps[i].module === 'webeng') need.push(imps[i].name); }\n"
+			+ "    if (need.length === 0) return opts;\n"
+			+ "    var o = opts || {};\n"
+			+ "    var prev = o.installImports;\n"
+			+ "    o.installImports = function(imp) {\n"
+			+ "      if (prev) prev(imp);\n"
+			+ "      if (!imp.webeng) {\n"
+			+ "        var we = {}, noop = function() { return 0; }, retNull = function() { return null; }, retNeg = function() { return -1; };\n"
+			+ "        for (var j = 0; j < need.length; j++) {\n"
+			+ "          var n = need[j];\n"
+			+ "          we[n] = (n === 'fileSize') ? retNeg : (n === 'fileList' || n === 'fileRead' || n === 'inLine') ? retNull : noop;\n"
+			+ "        }\n"
+			+ "        imp.webeng = we;\n"
+			+ "      }\n"
+			+ "    };\n"
+			+ "    return o;\n"
+			+ "  };\n";
 	}
 
 	@JSBody(script = "return (typeof self !== 'undefined' && self.__minecraftBase) ? self.__minecraftBase : '';")

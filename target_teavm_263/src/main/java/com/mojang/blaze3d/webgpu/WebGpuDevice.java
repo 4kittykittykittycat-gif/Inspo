@@ -53,7 +53,18 @@ final class WebGpuDevice implements GpuDeviceBackend {
 	private final DeviceInfo info;
 	final WebGpuCommandEncoder encoder;
 	private final Map<String, JSObject> modules = new HashMap<>();
+	private final Map<String, RuntimeStage> runtimeStages = new HashMap<>();
 	private final JsonObject manifest;
+
+	private static final class RuntimeStage {
+		final JSObject module;
+		final int[][] bindings;
+
+		RuntimeStage(final JSObject module, final int[][] bindings) {
+			this.module = module;
+			this.bindings = bindings;
+		}
+	}
 	final Map<String, Integer> bindingOf = new HashMap<>();
 	final int uniformAlignment;
 	final boolean indirectEnabled;
@@ -68,6 +79,7 @@ final class WebGpuDevice implements GpuDeviceBackend {
 
 	WebGpuDevice() {
 		WebGpuNatives.install();
+		WebGpuNatives.preloadWgslTranslator();
 		JsonObject m = loadManifest();
 		this.manifest = m;
 		if (m != null) {
@@ -438,6 +450,9 @@ final class WebGpuDevice implements GpuDeviceBackend {
 	@Nullable
 	private WebGpuPipeline compile(BackendRenderPipeline.CreateInfo createInfo) {
 		String label = createInfo.name();
+		if (hasRuntimeShader(createInfo)) {
+			return compileRuntimeModPipeline(createInfo);
+		}
 		if (manifest == null) {
 			return null;
 		}
@@ -471,6 +486,167 @@ final class WebGpuDevice implements GpuDeviceBackend {
 			}
 		}
 		return new WebGpuPipeline(this, createInfo, vert, frag, bindings(v), bindings(f), inputs, label);
+	}
+
+	private static boolean hasRuntimeShader(final BackendRenderPipeline.CreateInfo createInfo) {
+		for (BackendRenderPipeline.CreateInfo.Shader shader : createInfo.shaders()) {
+			if (shader.module() instanceof SPIRVModule sm && sm.runtimeShader != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Nullable
+	private WebGpuPipeline compileRuntimeModPipeline(final BackendRenderPipeline.CreateInfo createInfo) {
+		String label = createInfo.name();
+		try {
+			com.mojang.renderpearl.frontend.shaders.RuntimeModShader.linkStageVaryings(createInfo.shaders());
+		} catch (Exception ex) {
+			warnOnce("runtime mod pipeline " + label + " varying link error: " + ex.getMessage());
+			return null;
+		}
+		JSObject vert = null;
+		JSObject frag = null;
+		int[][] vertBindings = null;
+		int[][] fragBindings = null;
+		Map<String, Integer> inputs = new HashMap<>();
+
+		for (BackendRenderPipeline.CreateInfo.Shader shader : createInfo.shaders()) {
+			if (!(shader.module() instanceof SPIRVModule sm)) {
+				warnOnce("runtime mod pipeline " + label + " has non-SPIRVModule stage");
+				return null;
+			}
+			boolean isFrag = sm.type() == ShaderType.FRAGMENT;
+			if (sm.runtimeShader != null) {
+				String glsl450 = sm.runtimeShader.emitVulkanGlsl450(this.bindingOf);
+				String cacheKey = (isFrag ? "F:" : "V:") + glsl450;
+				RuntimeStage stage = this.runtimeStages.get(cacheKey);
+				if (stage == null) {
+					String jsonStr = WebGpuNatives.translateGlsl450Sync(isFrag, glsl450);
+					JsonObject resp;
+					try {
+						resp = JsonParser.parseString(jsonStr).getAsJsonObject();
+					} catch (Exception ex) {
+						warnOnce("runtime WGSL JSON parse error for " + label + ": " + ex.getMessage());
+						return null;
+					}
+					if (!resp.has("ok") || !resp.get("ok").getAsBoolean() || !resp.has("stage")) {
+						String err = resp.has("error") ? resp.get("error").getAsString() : "unknown error";
+						warnOnce("runtime WGSL translation failed for " + label + " (" + shader.name() + "): " + err);
+						return null;
+					}
+					JsonObject stObj = resp.getAsJsonObject("stage");
+					String wgsl = stObj.get("wgsl").getAsString();
+					JSObject mod = WebGpuNatives.createModule(wgsl, label + (isFrag ? ".frag" : ".vert"));
+					if (mod == null) {
+						warnOnce("runtime WGSL module creation failed for " + label + " (" + shader.name() + ")");
+						return null;
+					}
+					int[][] bnd = runtimeBindings(stObj, label);
+					if (bnd == null) {
+						return null;
+					}
+					stage = new RuntimeStage(mod, bnd);
+					this.runtimeStages.put(cacheKey, stage);
+				}
+				if (isFrag) {
+					frag = stage.module;
+					fragBindings = stage.bindings;
+				} else {
+					vert = stage.module;
+					vertBindings = stage.bindings;
+					inputs.putAll(sm.runtimeShader.vertexInputLocations());
+				}
+			} else if (sm.bakeKey != null && manifest != null) {
+				String file = findBakedStageFile(sm.bakeKey, isFrag);
+				if (file == null) {
+					warnOnce("runtime mod pipeline " + label + " references unbaked vanilla stage " + sm.bakeKey);
+					return null;
+				}
+				JSObject mod = module(file);
+				if (mod == null) {
+					return null;
+				}
+				JsonObject sObj = manifest.getAsJsonObject("shaders").getAsJsonObject(file);
+				int[][] bnd = bindings(sObj);
+				if (isFrag) {
+					frag = mod;
+					fragBindings = bnd;
+				} else {
+					vert = mod;
+					vertBindings = bnd;
+					if (sObj.has("inputs")) {
+						for (Map.Entry<String, JsonElement> e : sObj.getAsJsonObject("inputs").entrySet()) {
+							inputs.put(e.getKey(), e.getValue().getAsInt());
+						}
+					}
+				}
+			} else {
+				warnOnce("runtime mod pipeline " + label + " missing shader stage " + shader.name());
+				return null;
+			}
+		}
+
+		if (vert == null || frag == null || vertBindings == null || fragBindings == null) {
+			warnOnce("runtime mod pipeline " + label + " incomplete stages");
+			return null;
+		}
+		return new WebGpuPipeline(this, createInfo, vert, frag, vertBindings, fragBindings, inputs, label);
+	}
+
+	@Nullable
+	private String findBakedStageFile(final String bakeKey, final boolean isFrag) {
+		if (manifest == null) {
+			return null;
+		}
+		String[] parts = bakeKey.split("\\|", -1);
+		if (parts.length != 4) {
+			return null;
+		}
+		String wantName = parts[0];
+		String wantVals = parts[2].replace(',', ';');
+		String wantFlags = parts[3].replace(',', ';');
+		JsonObject pipelines = manifest.getAsJsonObject("pipelines");
+		for (Map.Entry<String, JsonElement> e : pipelines.entrySet()) {
+			String[] kp = e.getKey().split("\\|", -1);
+			if (kp.length != 4) {
+				continue;
+			}
+			String stageName = isFrag ? kp[1] : kp[0];
+			if (wantName.equals(stageName) && wantVals.equals(kp[2]) && wantFlags.equals(kp[3])) {
+				return e.getValue().getAsJsonObject().get(isFrag ? "frag" : "vert").getAsString();
+			}
+		}
+		return null;
+	}
+
+	@Nullable
+	private static int[][] runtimeBindings(final JsonObject stObj, final String label) {
+		List<int[]> out = new ArrayList<>();
+		for (JsonElement e : stObj.getAsJsonArray("bindings")) {
+			int binding = e.getAsJsonArray().get(0).getAsInt();
+			String rawKind = e.getAsJsonArray().get(1).getAsString();
+			String normalizedKind = switch (rawKind) {
+				case "uniform" -> "uniform";
+				case "storage" -> "storage";
+				case "sampler" -> "sampler";
+				case "texture_2d", "texture:float:2d" -> "texture_2d";
+				case "texture_cube", "texture:float:cube" -> "texture_cube";
+				case "texture:sint:2d" -> "texture_sint_2d";
+				case "texture:uint:2d" -> "texture_uint_2d";
+				case "texture:depth:2d" -> "texture_depth_2d";
+				case "texture:float:2d-array" -> "texture_2d_array";
+				case "texture:float:3d" -> "texture_3d";
+				default -> null;
+			};
+			if (normalizedKind == null) {
+				warnOnce("runtime WGSL binding " + binding + " in " + label + " uses unsupported WebGPU resource kind: " + rawKind);
+				return null;
+			}
+			out.add(new int[]{binding, WebGpuPipeline.kindCode(normalizedKind)});
+		}
+		return out.toArray(new int[0][]);
 	}
 
 	private static int[][] bindings(JsonObject shader) {

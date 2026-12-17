@@ -979,7 +979,13 @@ public final class GlApi {
 		}
 		return (long)jsNumber(gl.getParameter(pname));
 	}
-	public static String glGetString(int name) { return gl.getParameter(name).<JSString>cast().stringValue(); }
+	public static String glGetString(int name) {
+		if (gl == null) {
+			return "";
+		}
+		JSObject value = gl.getParameter(name);
+		return value == null ? "" : value.<JSString>cast().stringValue();
+	}
 	public static void glPixelStorei(int pname, int param) {
 		switch (pname) {
 			case 3314 -> {

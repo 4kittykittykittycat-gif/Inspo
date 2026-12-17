@@ -12,6 +12,11 @@ public abstract class MessageToMessageDecoder<I> extends ChannelInboundHandlerAd
 
 	protected abstract void decode(ChannelHandlerContext ctx, I msg, List<Object> out) throws Exception;
 
+	@SuppressWarnings("unchecked")
+	public final void callDecodeDirectly(final ChannelHandlerContext ctx, final Object msg, final List<Object> out) throws Exception {
+		this.decode(ctx, (I)msg, out);
+	}
+
 	public boolean acceptInboundMessage(final Object msg) throws Exception {
 		return true;
 	}

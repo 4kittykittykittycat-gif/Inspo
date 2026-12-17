@@ -1573,6 +1573,7 @@ BOOT_SHELL = r""""use strict";
 
 			if (wasmEl && restEl) {
 				var cacheKey = getCacheKey();
+				var engineCacheKey = cacheKey ? (cacheKey + ":engine2") : null;
 				var skipCache = /[?&]nocache=1(?:[&]|$)/.test(location.search || "");
 				offlineCache = (!skipCache && cacheKey && window.__minecraftInstallOfflineCache)
 					? window.__minecraftInstallOfflineCache() : null;
@@ -1789,7 +1790,7 @@ BOOT_SHELL = r""""use strict";
 				extraAssets: warmExtraAssets, extraIndex: warmExtraIndex,
 				sfxLoaderB64: sfxLoaderB64, offlineCache: offlineCache,
 				pendingOfflineCacheWrite: pendingOfflineCacheWrite,
-				structKey: structKey, warmHit: warmHit
+				structKey: structKey, engineCacheKey: typeof engineCacheKey !== "undefined" ? engineCacheKey : null, warmHit: warmHit
 			});
 		} catch (error) {
 			shell.bootFailed(error);
@@ -1828,7 +1829,7 @@ window.__minecraftBootMain = async function (__ctx) {
 	var rest = __ctx.rest, compilePromise = __ctx.compilePromise;
 	var warmExtraAssets = __ctx.extraAssets || null, warmExtraIndex = __ctx.extraIndex || null;
 	var sfxLoaderB64 = __ctx.sfxLoaderB64, offlineCache = __ctx.offlineCache;
-	var pendingOfflineCacheWrite = __ctx.pendingOfflineCacheWrite, structKey = __ctx.structKey, warmHit = !!__ctx.warmHit;
+	var pendingOfflineCacheWrite = __ctx.pendingOfflineCacheWrite, structKey = __ctx.structKey, engineCacheKey = __ctx.engineCacheKey || null, warmHit = !!__ctx.warmHit;
 	__ctx = null;
 	var earlyParsedIndex = null;
 	var earlyPanoramaStarted = false;
@@ -3184,7 +3185,7 @@ window.__minecraftBootMain = async function (__ctx) {
 			};
 			var packedWgslJs = null, packedWgslWasm = null, packedWgslWsc03 = null, packedWgslWsc04 = null, packedWgslWsc05 = null;
 			if (window.__minecraftEarlyWebGpuWanted) {
-				if (shaderPackSelected()) {
+				if (shaderPackSelected() || hasSavedJavaMods || window.__minecraftEngineParts) {
 					if (rest.wgsl_wasm && rest.wgsl_wasm.length) { window.__minecraftWgslTranslatorBytes = rest.wgsl_wasm.slice(); }
 					else if (rest.wgsl_wsc05 && rest.wgsl_wsc05.length && window.__minecraftUnpackWsc05) {
 						window.__minecraftWgslTranslatorBytes = window.__minecraftUnpackWsc05(rest.wgsl_wsc05);
@@ -3193,7 +3194,12 @@ window.__minecraftBootMain = async function (__ctx) {
 					} else if (rest.wgsl_wsc03 && rest.wgsl_wsc03.length && window.__minecraftUnpackWsc03) {
 						window.__minecraftWgslTranslatorBytes = window.__minecraftUnpackWsc03(rest.wgsl_wsc03);
 					}
-					if (rest.js_wgsl && rest.js_wgsl.length) { (0, eval)(td.decode(rest.js_wgsl)); }
+					if (rest.js_wgsl && rest.js_wgsl.length) {
+						(0, eval)(td.decode(rest.js_wgsl));
+						if (window.__mcwgsl && typeof window.__mcwgsl.preloadModule === "function") {
+							window.__mcwgsl.preloadModule();
+						}
+					}
 				} else {
 					packedWgslJs = (rest.js_wgsl && rest.js_wgsl.length) ? rest.js_wgsl.slice() : null;
 					packedWgslWasm = (rest.wgsl_wasm && rest.wgsl_wasm.length) ? rest.wgsl_wasm.slice() : null;
@@ -3203,7 +3209,10 @@ window.__minecraftBootMain = async function (__ctx) {
 				}
 			}
 			window.__minecraftEnsureWgsl = function () {
-				if (window.__mcwgsl) { return Promise.resolve(true); }
+				if (window.__mcwgsl) {
+					if (typeof window.__mcwgsl.preloadModule === "function") { window.__mcwgsl.preloadModule(); }
+					return Promise.resolve(true);
+				}
 				try {
 					if (packedWgslWasm) { window.__minecraftWgslTranslatorBytes = packedWgslWasm; packedWgslWasm = null; }
 					else if (packedWgslWsc05 && window.__minecraftUnpackWsc05) {
@@ -3217,6 +3226,9 @@ window.__minecraftBootMain = async function (__ctx) {
 						packedWgslWsc03 = null;
 					}
 					if (packedWgslJs) { (0, eval)(td.decode(packedWgslJs)); packedWgslJs = null; }
+					if (window.__mcwgsl && typeof window.__mcwgsl.preloadModule === "function") {
+						window.__mcwgsl.preloadModule();
+					}
 					return Promise.resolve(!!window.__mcwgsl);
 				} catch (err) {
 					console.error("[26.3-offline] lazy WGSL compiler eval failed", err);
@@ -3607,20 +3619,31 @@ window.__minecraftBootMain = async function (__ctx) {
 				}
 				return window.__minecraftPayloadDecodeAsync(s, enc, loader);
 			}
-			function startEngineWasmCompile() {
+			function startEngineWasmCompile(capturedWasmRef) {
 				return engineData("wasm").then(function (rawWasmGz) {
 					var gz = new Blob([rawWasmGz]);
 					var stream = gz.stream().pipeThrough(new DecompressionStream("gzip"));
-					var response = new Response(stream, { headers: { "Content-Type": "application/wasm" } });
-					if (splitWasm || typeof WebAssembly.compileStreaming !== "function") {
-						return response.arrayBuffer().then(function (buf) {
-							engineWasmBytes = new Uint8Array(buf);
-							return WebAssembly.compile(engineWasmBytes, { builtins: ["js-string"] });
-						});
+					var needCapture = !!(capturedWasmRef && offlineCache && engineCacheKey);
+					if (!needCapture && !splitWasm && typeof WebAssembly.compileStreaming === "function") {
+						var response = new Response(stream, { headers: { "Content-Type": "application/wasm" } });
+						return WebAssembly.compileStreaming(response, { builtins: ["js-string"] });
 					}
-					return WebAssembly.compileStreaming(response, { builtins: ["js-string"] });
+					if (needCapture && !splitWasm && typeof WebAssembly.compileStreaming === "function" && typeof stream.tee === "function") {
+						var pair = stream.tee();
+						capturedWasmRef.promise = new Response(pair[1]).arrayBuffer().then(function (buf) {
+							return new Uint8Array(buf);
+						}, function () { return null; });
+						var responseT = new Response(pair[0], { headers: { "Content-Type": "application/wasm" } });
+						return WebAssembly.compileStreaming(responseT, { builtins: ["js-string"] });
+					}
+					return new Response(stream).arrayBuffer().then(function (buf) {
+						engineWasmBytes = new Uint8Array(buf);
+						if (capturedWasmRef) { capturedWasmRef.promise = Promise.resolve(engineWasmBytes); }
+						return WebAssembly.compile(engineWasmBytes, { builtins: ["js-string"] });
+					});
 				});
 			}
+			var pendingEngineCacheEntry = null;
 			if (engineWanted) {
 				if (!await window.__minecraftEnsureJvmMods() || typeof window.EaglerJvmTranslator.engineBegin !== "function") {
 					throw new Error("The embedded Java mod runtime did not load");
@@ -3637,23 +3660,68 @@ window.__minecraftBootMain = async function (__ctx) {
 					parts.classes = "embedded:engine-classes.wcp.gz";
 					parts.mixins = "embedded:mixin-classes.wcp.gz";
 					if (engineMetaObj.fabric) { parts.fabric = "embedded:fabric-api.jar"; }
-					// Decode all engine parts and start streaming WasmGC compilation in parallel with engineBegin.
-					engineWasmPrefetch = startEngineWasmCompile();
-					var decodedParts = await Promise.all([
-						engineData("table"),
-						engineData("classes"),
-						engineData("mixins"),
-						engineMetaObj.fabric ? engineData("fabric") : Promise.resolve(null)
-					]);
-					rawEngine = {
-						translator: jvmModSources.translator,
-						bridge: jvmModSources.bridge,
-						table: decodedParts[0],
-						classes: decodedParts[1],
-						mixins: decodedParts[2],
-						fabric: decodedParts[3]
-					};
-					decodedParts = null;
+					var cachedEngine = null;
+					if (offlineCache && engineCacheKey) {
+						try {
+							var ewKey = engineCacheKey + ":w", etKey = engineCacheKey + ":t", ecKey = engineCacheKey + ":c", emKey = engineCacheKey + ":m", efKey = engineCacheKey + ":f";
+							var ceReqs = [
+								Promise.resolve(offlineCache.get(ewKey)).catch(function () { return null; }),
+								Promise.resolve(offlineCache.get(etKey)).catch(function () { return null; }),
+								Promise.resolve(offlineCache.get(ecKey)).catch(function () { return null; }),
+								Promise.resolve(offlineCache.get(emKey)).catch(function () { return null; })
+							];
+							if (engineMetaObj.fabric) {
+								ceReqs.push(Promise.resolve(offlineCache.get(efKey)).catch(function () { return null; }));
+							}
+							var ceArr = await Promise.all(ceReqs);
+							if (ceArr[0] && isWasmMagic(ceArr[0]) && ceArr[1] && ceArr[1].byteLength && ceArr[2] && ceArr[2].byteLength && ceArr[3] && ceArr[3].byteLength
+								&& (!engineMetaObj.fabric || (ceArr[4] && ceArr[4].byteLength))) {
+								cachedEngine = { wasm: ceArr[0], table: ceArr[1], classes: ceArr[2], mixins: ceArr[3], fabric: ceArr[4] || null };
+							}
+						} catch (eCe) { cachedEngine = null; }
+					}
+					if (cachedEngine) {
+						engineWasmPrefetch = WebAssembly.compile(cachedEngine.wasm, { builtins: ["js-string"] });
+						if (splitWasm) { engineWasmBytes = cachedEngine.wasm; }
+						rawEngine = {
+							translator: jvmModSources.translator,
+							bridge: jvmModSources.bridge,
+							table: cachedEngine.table,
+							classes: cachedEngine.classes,
+							mixins: cachedEngine.mixins,
+							fabric: cachedEngine.fabric || null
+						};
+						cachedEngine = null;
+						console.info("[26.3-offline] warm-boot mod engine hit from IndexedDB cache");
+					} else {
+						// Decode all engine parts and start streaming WasmGC compilation in parallel with engineBegin.
+						var capturedWasmRef = { promise: null };
+						engineWasmPrefetch = startEngineWasmCompile(capturedWasmRef);
+						var decodedParts = await Promise.all([
+							engineData("table"),
+							engineData("classes"),
+							engineData("mixins"),
+							engineMetaObj.fabric ? engineData("fabric") : Promise.resolve(null)
+						]);
+						rawEngine = {
+							translator: jvmModSources.translator,
+							bridge: jvmModSources.bridge,
+							table: decodedParts[0],
+							classes: decodedParts[1],
+							mixins: decodedParts[2],
+							fabric: decodedParts[3]
+						};
+						if (offlineCache && engineCacheKey) {
+							pendingEngineCacheEntry = {
+								wasmPromise: capturedWasmRef.promise,
+								table: decodedParts[0],
+								classes: decodedParts[1],
+								mixins: decodedParts[2],
+								fabric: decodedParts[3]
+							};
+						}
+						decodedParts = null;
+					}
 				}
 				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, raw: rawEngine, off: engineOff });
 				rawEngine = null;
@@ -3669,6 +3737,7 @@ window.__minecraftBootMain = async function (__ctx) {
 				if (!compilePromise) {
 					compilePromise = WebAssembly.compile(wasm, { builtins: ["js-string"] });
 				}
+				pendingEngineCacheEntry = null;
 			}
 			// Unrequested payloads never need decoding. Remove them from the DOM.
 			["", "-table", "-classes", "-mixins", "-fabric", "-wasm"].forEach(function (suffix) {
@@ -3862,8 +3931,14 @@ window.__minecraftBootMain = async function (__ctx) {
 			var mainResult = teavm.exports.main([]);
 			if (engineMods && mainResult && typeof mainResult.catch === "function") {
 				mainResult.catch(function (err) {
-					if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", err);
-					shell.bootFailed(err);
+					pendingEngineCacheEntry = null;
+					var eMsg = err && err.message ? String(err.message) : "";
+					if (!eMsg || eMsg === "(could not fetch message)") {
+						var siteDet = window.__minecraftEngineSite && window.__minecraftEngineSite.detail ? String(window.__minecraftEngineSite.detail) : "";
+						eMsg = siteDet || (err && err.stack ? String(err.stack).split(/\r?\n/)[0].trim() : "") || (err && err.name ? String(err.name) : "") || "Mod startup threw an unhandled Java exception (check console)";
+					}
+					if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", eMsg);
+					shell.bootFailed(eMsg);
 					console.error("[26.3-offline] modded game failed", err);
 				});
 			}
@@ -3892,8 +3967,37 @@ window.__minecraftBootMain = async function (__ctx) {
 				notifyOfflineTitle();
 				var job = pendingOfflineCacheWrite;
 				pendingOfflineCacheWrite = null;
+				var clearPending = function () { window.__minecraftPendingAssetsCache = false; };
+				var flushEngineToCache = function () {
+					var eJob = pendingEngineCacheEntry;
+					pendingEngineCacheEntry = null;
+					if (!eJob || !offlineCache || !engineCacheKey || !eJob.wasmPromise) { return Promise.resolve(); }
+					return Promise.resolve(eJob.wasmPromise).then(function (wasmBytes) {
+						if (!wasmBytes || !isWasmMagic(wasmBytes)) { return; }
+						var ePuts = [
+							[engineCacheKey + ":w", wasmBytes],
+							[engineCacheKey + ":t", eJob.table],
+							[engineCacheKey + ":c", eJob.classes],
+							[engineCacheKey + ":m", eJob.mixins]
+						];
+						var eKeys = [engineCacheKey + ":w", engineCacheKey + ":t", engineCacheKey + ":c", engineCacheKey + ":m"];
+						if (eJob.fabric) {
+							ePuts.push([engineCacheKey + ":f", eJob.fabric]);
+							eKeys.push(engineCacheKey + ":f");
+						}
+						var putP = (typeof offlineCache.putMany === "function")
+							? Promise.resolve(offlineCache.putMany(ePuts))
+							: Promise.all(ePuts.map(function (ent) { return Promise.resolve(offlineCache.put(ent[0], ent[1])); }));
+						return putP.then(function () {
+							if (window.__minecraftAddCacheHints) { window.__minecraftAddCacheHints(offlineCache, eKeys); }
+							else if (window.__minecraftAddCacheHint) {
+								for (var ei = 0; ei < eKeys.length; ei++) { window.__minecraftAddCacheHint(offlineCache, eKeys[ei]); }
+							}
+						}, function () {});
+					}, function () {});
+				};
 				if (!job || !job.cache) {
-					window.__minecraftPendingAssetsCache = false;
+					flushEngineToCache().then(clearPending, clearPending);
 					return;
 				}
 				var cStore = job.cache, wKey = job.wasmKey, mKey = job.miscKey, aKey = job.assetsKey, iKey = job.indexKey, xaKey = job.extraAssetsKey, xiKey = job.extraIndexKey, rKey = job.restKey, sKey = job.structKey;
@@ -3907,16 +4011,15 @@ window.__minecraftBootMain = async function (__ctx) {
 				job.unpackedAssets = null; job.unpackedIndex = null;
 				job.extraAssets = null; job.extraIndex = null;
 				job.earlyWritePromise = null;
-				var clearPending = function () { window.__minecraftPendingAssetsCache = false; };
 				Promise.resolve(earlyWriteP).then(function (earlyOk) {
 					if (!earlyOk && miscPersisted) {
 						wRef = null; rRef = null; pRef = null; uaRef = null; uiRef = null; xeRef = null; xiRef = null;
-						clearPending();
+						flushEngineToCache().then(clearPending, clearPending);
 						return;
 					}
 					var putEntries = [];
 					var putKeys = [];
-					var keepKeys = [wKey];
+					var keepKeys = engineCacheKey ? [wKey, engineCacheKey + ":w", engineCacheKey + ":t", engineCacheKey + ":c", engineCacheKey + ":m", engineCacheKey + ":f"] : [wKey];
 					var wroteStruct = hasStruct;
 					if (wRef) {
 						putEntries.push([wKey, wRef]);
@@ -4016,8 +4119,9 @@ window.__minecraftBootMain = async function (__ctx) {
 							for (var kpi = 0; kpi < putKeys.length; kpi++) { window.__minecraftAddCacheHint(cStore, putKeys[kpi]); }
 						}
 						if ((useSplit || keepKeys.length > 1) && window.__minecraftPruneStore) {
-							return window.__minecraftPruneStore(cStore, keepKeys);
+							return Promise.resolve(window.__minecraftPruneStore(cStore, keepKeys)).then(flushEngineToCache);
 						}
+						return flushEngineToCache();
 					}, clearPending);
 				}, clearPending).catch(clearPending);
 			}

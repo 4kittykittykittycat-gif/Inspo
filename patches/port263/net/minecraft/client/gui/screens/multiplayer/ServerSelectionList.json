@@ -108,5 +108,49 @@
         "length": 88
       }
     ]
+  },
+  {
+    "start": 13845,
+    "delete": 0,
+    "insert": "net.minecraft.network.Connection.rememberViaServerProtocol("
+  },
+  {
+    "start": 13860,
+    "delete": 37,
+    "insert": ""
+  },
+  {
+    "start": 13898,
+    "delete": 48,
+    "insert": [
+      "ip, this.serverData.protocol",
+      {
+        "copy": 14189,
+        "length": 36
+      },
+      "boolean compatible ="
+    ]
+  },
+  {
+    "start": 14065,
+    "delete": 5,
+    "insert": [
+      "|| net.minecraft.network.Connection.isViaProtocolSupported(this.serverData.protocol",
+      {
+        "copy": 14189,
+        "length": 41
+      },
+      "serverData.setState(compatible"
+    ]
+  },
+  {
+    "start": 14089,
+    "delete": 42,
+    "insert": ""
+  },
+  {
+    "start": 14152,
+    "delete": 37,
+    "insert": ""
   }
 ]

@@ -19,6 +19,11 @@ public abstract class MessageToByteEncoder<I> extends ChannelOutboundHandlerAdap
 
 	protected abstract void encode(ChannelHandlerContext ctx, I msg, ByteBuf out) throws Exception;
 
+	@SuppressWarnings("unchecked")
+	public final void callEncodeDirectly(final ChannelHandlerContext ctx, final Object msg, final ByteBuf out) throws Exception {
+		this.encode(ctx, (I)msg, out);
+	}
+
 	public boolean acceptOutboundMessage(final Object msg) throws Exception {
 		return true;
 	}

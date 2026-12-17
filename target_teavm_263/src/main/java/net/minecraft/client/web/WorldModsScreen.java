@@ -152,14 +152,14 @@ public final class WorldModsScreen extends Screen {
 				continue;
 			}
 			installedByFileLower.put(mod.file.toLowerCase(Locale.ROOT), mod);
-			if (!WorldModProfile.isClientSideOnly(mod) && mod.info != null && !mod.info.id.isEmpty()) {
+			if (!WorldModProfile.isNonWorldModding(mod) && mod.info != null && !mod.info.id.isEmpty()) {
 				installedWorldByIdLower.putIfAbsent(mod.info.id.toLowerCase(Locale.ROOT), mod);
 			}
 		}
 
 		Set<String> loadedNonClientIds = new LinkedHashSet<>();
 		for (String id : profile.enabledModIds()) {
-			if (!WorldModProfile.isKnownClientOnlyId(id)) {
+			if (!WorldModProfile.isKnownNonWorldModdingId(id)) {
 				loadedNonClientIds.add(id.toLowerCase(Locale.ROOT));
 			}
 		}
@@ -177,7 +177,7 @@ public final class WorldModsScreen extends Screen {
 		}
 
 		for (String f : profile.enabledModFiles()) {
-			if (WorldModProfile.isClientSideOnlyFile(f)) {
+			if (WorldModProfile.isNonWorldModdingFile(f)) {
 				continue;
 			}
 			WebMods.InstalledMod exact = installedByFileLower.get(f.toLowerCase(Locale.ROOT));
@@ -429,7 +429,7 @@ public final class WorldModsScreen extends Screen {
 	private void enableAllWorldMods() {
 		boolean changed = false;
 		for (WebMods.InstalledMod mod : WebMods.listMods()) {
-			if (mod == null || mod.file == null || mod.file.isEmpty() || WorldModProfile.isClientSideOnly(mod)) {
+			if (mod == null || mod.file == null || mod.file.isEmpty() || WorldModProfile.isNonWorldModding(mod)) {
 				continue;
 			}
 			if (this.isFileInSelectedModpack(mod.file) || this.isWorldModSelected(mod.file)) {
@@ -483,7 +483,7 @@ public final class WorldModsScreen extends Screen {
 			this.removedMissingModFiles.remove(filename);
 			for (String depFile : WebMods.getInstalledRequiredDepKeys(filename)) {
 				if (depFile != null && !depFile.isEmpty()
-						&& !WorldModProfile.isClientSideOnlyFile(depFile)
+						&& !WorldModProfile.isNonWorldModdingFile(depFile)
 						&& !this.isFileInSelectedModpack(depFile)
 						&& !this.isWorldModSelected(depFile)) {
 					this.selectedWorldModFiles.add(depFile);
@@ -592,7 +592,7 @@ public final class WorldModsScreen extends Screen {
 		if (this.enableAllButton != null) {
 			boolean anyUnselected = false;
 			for (WebMods.InstalledMod mod : WebMods.listMods()) {
-				if (mod == null || mod.file == null || mod.file.isEmpty() || WorldModProfile.isClientSideOnly(mod)) {
+				if (mod == null || mod.file == null || mod.file.isEmpty() || WorldModProfile.isNonWorldModding(mod)) {
 					continue;
 				}
 				if (!this.isFileInSelectedModpack(mod.file) && !this.isWorldModSelected(mod.file)) {
@@ -782,7 +782,7 @@ public final class WorldModsScreen extends Screen {
 					continue;
 				}
 				installedLower.put(mod.file.toLowerCase(Locale.ROOT), mod);
-				if (!WorldModProfile.isClientSideOnly(mod)) {
+				if (!WorldModProfile.isNonWorldModding(mod)) {
 					worldMods.add(mod);
 				}
 			}

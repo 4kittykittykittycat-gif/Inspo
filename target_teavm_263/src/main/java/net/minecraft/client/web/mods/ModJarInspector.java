@@ -309,6 +309,26 @@ public final class ModJarInspector {
 			return !this.isClientSideOnly();
 		}
 
+		/**
+		 * Returns true when this mod is a pure support library / API (e.g. Fabric API, Cloth Config,
+		 * Balm, Architectury) that provides shared hooks for other mods without adding standalone
+		 * world content on its own.
+		 */
+		public boolean isSupportLibrary() {
+			if (this.isServerOnly()) {
+				return false;
+			}
+			return isKnownSupportLibraryId(this.id);
+		}
+
+		/**
+		 * Returns true when this mod adds or alters server/world content on its own (neither
+		 * strictly client-side-only nor a standalone support library).
+		 */
+		public boolean isWorldContentMod() {
+			return !this.isClientSideOnly() && !this.isSupportLibrary();
+		}
+
 		public boolean canRunInBrowser() {
 			return this.kind.canRunInBrowser();
 		}
@@ -841,27 +861,54 @@ public final class ModJarInspector {
 	}
 
 	private static final Set<String> KNOWN_CLIENT_ONLY_IDS = Set.of(
-		"sodium", "sodium-extra", "reeses-sodium-options", "reeses_sodium_options",
-		"iris", "indium", "modmenu", "mod-menu",
-		"xaerominimap", "xaeros-minimap", "xaeroworldmap", "xaeros-world-map", "xaerolib",
+		"sodium", "sodium-extra", "sodium_extra", "reeses-sodium-options", "reeses_sodium_options",
+		"iris", "indium", "modmenu", "mod-menu", "mod_menu",
+		"xaerominimap", "xaerominimapfair", "xaerosminimap", "xaeros-minimap", "xaero-minimap",
+		"xaeros-fairplay-minimap", "xaeroworldmap", "xaerosworldmap", "xaeros-world-map",
+		"xaeros-worldmap", "xaero-worldmap", "xaerolib",
 		"journeymap", "voxelmap",
-		"zoomify", "ok_zoomer", "ok-zoomer", "zume", "logical_zoom", "logical-zoom", "justzoom",
-		"entityculling", "entity-texture-features", "entity-model-features",
-		"fullbright", "gammautils", "gamma-utils", "lambdynlights", "lambdynamiclights",
-		"dynamic-fps", "dynamicfps",
-		"immediatelyfast", "continuity", "moreculling", "betterf3", "blur", "chat-heads",
-		"controlling", "detailab", "eatinganimationid", "fabrishot", "fancymenu", "fpsdisplay",
+		"zoomify", "ok_zoomer", "ok-zoomer", "okzoomer", "wi_zoom", "wi-zoom", "wizoom",
+		"zume", "logical_zoom", "logical-zoom", "justzoom",
+		"entityculling", "entity-culling", "entity-texture-features", "entity_texture_features",
+		"entity-model-features", "entity_model_features", "emf", "etf",
+		"fullbright", "fullbright-ub", "gammautils", "gamma-utils", "boostedbrightness",
+		"lambdynlights", "lambdynamiclights", "dynamic-fps", "dynamicfps", "dynamic_fps",
+		"immediatelyfast", "immediately-fast", "continuity", "moreculling", "more-culling",
+		"betterf3", "better-f3", "blur", "chat-heads", "chat_heads",
+		"controlling", "controlify", "detailab", "eatinganimationid", "fabrishot", "fancymenu", "fpsdisplay",
 		"held-item-info", "invmove", "itemscroller", "litematica", "malilib", "minihud", "tweakeroo",
-		"notenoughanimations", "presencefootsteps", "replaymod", "shulkerboxtooltip",
-		"visuality", "waveycapes", "freecam", "distanthorizons", "bobby", "appleskin",
+		"notenoughanimations", "presencefootsteps", "replaymod", "flashback", "screenshot-to-clipboard",
+		"shulkerboxtooltip", "shulker-box-tooltip",
+		"visuality", "waveycapes", "freecam", "distanthorizons", "distant-horizons", "distant_horizons",
+		"voxy", "bobby", "farsight", "appleskin",
 		"bettergrass", "bettergrassify", "bettermounthud", "capes", "cape-provider",
-		"cullleaves", "cull-less-leaves", "fadeless", "nochatreports", "paginatedadvancements",
-		"puzzle", "animatica", "citresewn", "optigui", "polytone", "ebe", "enhancedblockentities",
-		"modelgapfix", "modelfix", "fastquit", "main-menu-credits", "isxander-main-menu-credits",
+		"cullleaves", "cull-less-leaves", "culllessleaves", "fadeless", "nochatreports",
+		"paginatedadvancements", "puzzle", "respackopts", "animatica", "citresewn", "optigui",
+		"polytone", "ebe", "enhancedblockentities", "modelgapfix", "modelfix", "fastquit",
+		"smoothboot", "main-menu-credits", "isxander-main-menu-credits",
 		"yosbr", "rrls", "ixeris", "fabricskyboxes", "fsb-interop", "mixintrace",
-		"crash-assistant", "e4mc", "ferritecore", "cloth-config", "yet-another-config-lib-v3",
-		"yacl", "3dskinlayers", "skinlayers3d", "firstperson", "fallingleaves", "falling-leaves",
-		"sound-physics-remastered", "emi", "rei", "roughlyenoughitems", "jei", "jade", "wthit"
+		"crash-assistant", "e4mc", "3dskinlayers", "skinlayers3d", "firstperson",
+		"fallingleaves", "falling-leaves", "sound-physics-remastered", "sound_physics_remastered",
+		"emi", "rei", "roughlyenoughitems", "jei", "jade", "wthit"
+	);
+
+	private static final Set<String> KNOWN_SUPPORT_LIBRARY_IDS = Set.of(
+		"fabric-api", "fabric", "fabric-api-base",
+		"fabric-language-kotlin", "fabric-language-scala",
+		"cloth-config", "cloth-config2", "cloth-basic-math",
+		"yet-another-config-lib-v3", "yet_another_config_lib_v3", "yacl",
+		"midnightlib", "placeholder-api", "owo", "owo-lib",
+		"architectury", "puzzleslib", "balm", "collective",
+		"bookshelf", "forgeconfigapiport", "forge-config-api-port",
+		"resourcefullib", "resourcefulconfig",
+		"fzzy-config", "fzzy_config",
+		"supermartijn642corelib", "supermartijn642configlib",
+		"cupboard", "cristellib", "cicada",
+		"yumi-mc-core", "yumi_mc_core",
+		"obsidianui", "iceberg", "prism", "mixinextras",
+		"ferritecore", "badoptimizations", "krypton",
+		"packetfixer", "packet-fixer", "debugify",
+		"cardinal-components", "cardinal-components-base"
 	);
 
 	/** True when {@code modId} is a well-known client-side-only mod (minimap, HUD, graphics, QoL). */
@@ -875,6 +922,39 @@ public final class ModJarInspector {
 		}
 		String dash = low.replace('_', '-');
 		return KNOWN_CLIENT_ONLY_IDS.contains(dash);
+	}
+
+	/**
+	 * True when {@code modId} is a pure support library / API (such as Fabric API or Cloth Config)
+	 * that should not mark a world as modded on its own when no content mod requires it.
+	 */
+	public static boolean isKnownSupportLibraryId(final String modId) {
+		if (modId == null || modId.isEmpty()) {
+			return false;
+		}
+		String low = modId.trim().toLowerCase(Locale.ROOT);
+		String dash = low.replace('_', '-');
+		if (KNOWN_SUPPORT_LIBRARY_IDS.contains(low) || KNOWN_SUPPORT_LIBRARY_IDS.contains(dash)) {
+			return true;
+		}
+		return isFabricApiModuleId(dash);
+	}
+
+	private static boolean isFabricApiModuleId(final String dashId) {
+		if (!dashId.startsWith("fabric-") || dashId.length() < 11) {
+			return false;
+		}
+		int vIdx = dashId.lastIndexOf("-v");
+		if (vIdx <= 7 || vIdx + 2 >= dashId.length()) {
+			return false;
+		}
+		for (int i = vIdx + 2; i < dashId.length(); i++) {
+			char c = dashId.charAt(i);
+			if (c < '0' || c > '9') {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Sanitize an uploaded filename for safe flat storage under {@code /config/mods/}. */

@@ -15,6 +15,10 @@ public abstract class ByteToMessageDecoder extends ChannelInboundHandlerAdapter 
 
 	protected abstract void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) throws Exception;
 
+	public final void callDecodeDirectly(final ChannelHandlerContext ctx, final ByteBuf in, final List<Object> out) throws Exception {
+		this.decode(ctx, in, out);
+	}
+
 	protected void handlerRemoved0(final ChannelHandlerContext ctx) throws Exception {
 	}
 

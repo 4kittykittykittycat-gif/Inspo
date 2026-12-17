@@ -309,8 +309,13 @@
 
 	T.bootFailed = function (error) {
 		booting = false;
+		T._bootFailed = true;
 		window.fetch = nativeFetch;
 		var message = error && error.message ? error.message : String(error);
+		if (!message || message === "(could not fetch message)") {
+			var siteDetail = window.__minecraftEngineSite && window.__minecraftEngineSite.detail ? String(window.__minecraftEngineSite.detail) : "";
+			message = siteDetail || (error && error.name ? String(error.name) : "") || "Java exception during startup";
+		}
 		if (/out of memory/i.test(message) && /Firefox\//.test(navigator.userAgent)) {
 			T.bootStage("Firefox runs out of memory loading the game. Use Chrome, Edge, Brave, Opera or Safari.", null);
 		} else {
@@ -325,6 +330,7 @@
 
 	var recoveryNotice = null;
 	T.bootRecovery = function (profile, message) {
+		T._bootFailed = false;
 		var text = message || ("Mod profile '" + profile + "' failed to boot \u2014 falling back to Vanilla 26.3...");
 		recoveryNotice = text;
 		clearTimeout(splashTimer);
@@ -488,7 +494,13 @@
 	// already reported its exception to the player.
 	T.modBootFailure = function (stage, error, profile) {
 		if (!profile && window.__minecraftEngineSite && window.__minecraftEngineSite.mode === "failed") return;
-		T.modFailure({ mod: profile || "Mod loader", stage: stage, detail: String(error && error.message || error || "Unknown error") });
+		var detail = error && error.message ? String(error.message) : "";
+		if (!detail || detail === "(could not fetch message)") {
+			var siteDetail = window.__minecraftEngineSite && window.__minecraftEngineSite.detail ? String(window.__minecraftEngineSite.detail) : "";
+			var stk = error && error.stack ? String(error.stack).split(/\r?\n/)[0].trim() : "";
+			detail = siteDetail || (stk && stk !== "Error" && stk !== "JavaError" ? stk : "") || (error && error.name ? String(error.name) : "") || "Java exception during mod startup (see console)";
+		}
+		T.modFailure({ mod: profile || "Mod loader", stage: stage, detail: detail });
 	};
 
 	// Only structured mod diagnostics enter the report. Copying is explicit.
@@ -648,7 +660,30 @@
 		};
 	})();
 
+	var pendingGameToasts = [];
+	T._flushGameToasts = function () {
+		if (typeof T._inGameToast !== "function" || !pendingGameToasts.length) { return; }
+		var queued = pendingGameToasts.splice(0, pendingGameToasts.length);
+		for (var qi = 0; qi < queued.length; qi++) {
+			try { T._inGameToast(queued[qi][0], queued[qi][1]); } catch (e) {}
+		}
+	};
+
 	T.toast = function (title, body, actions, ms) {
+		if ((!actions || !actions.length) && !T._bootFailed) {
+			var tStr = String(title || "Notice");
+			var bStr = String(body || "");
+			if (typeof T._inGameToast === "function") {
+				try {
+					T._inGameToast(tStr, bStr);
+					return;
+				} catch (e) {}
+			}
+			if (pendingGameToasts.length < 8) {
+				pendingGameToasts.push([tStr, bStr]);
+				return;
+			}
+		}
 		ready(function () {
 			var stack = document.getElementById("tc-toasts") || document.body.appendChild(el("div", { id: "tc-toasts", "aria-live": "polite" }));
 			var row = el("div", { class: "tc-toast-actions" });
@@ -712,11 +747,14 @@
 				release();
 				if (!hinted && !full) {
 					hinted = true;
-					if (available && document.fullscreenEnabled) {
-						T.toast("Sprint controls", "Ctrl+W can close this tab. Press Alt+Enter for fullscreen.");
-					} else {
-						warn();
-					}
+					setTimeout(function () {
+						if (!playing() || document.pointerLockElement !== canvas || document.fullscreenElement) { return; }
+						if (available && document.fullscreenEnabled) {
+							T.toast("Sprint controls", "Ctrl+W can close this tab. Press Alt+Enter for fullscreen.");
+						} else {
+							warn();
+						}
+					}, 2200);
 				}
 				return;
 			}

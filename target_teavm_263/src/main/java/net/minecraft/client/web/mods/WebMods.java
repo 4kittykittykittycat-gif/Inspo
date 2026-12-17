@@ -4648,16 +4648,39 @@ public final class WebMods {
 		return arr.toString();
 	}
 
-	/** Return filenames of all currently enabled server-capable (non-client-only) mods. */
+	/**
+	 * True when this mod is a pure support library / API (e.g. Fabric API, Cloth Config, Balm)
+	 * that does not alter world saves on its own.
+	 */
+	public static boolean isSupportLibrary(final InstalledMod mod) {
+		if (mod == null || mod.info == null) {
+			return false;
+		}
+		return mod.info.isSupportLibrary();
+	}
+
+	/**
+	 * True when this mod should never mark a world modded or require a server reload on its own
+	 * (either strictly client-side-only or a standalone support library).
+	 */
+	public static boolean isNonWorldModding(final InstalledMod mod) {
+		return isClientSideOnly(mod) || isSupportLibrary(mod);
+	}
+
+	/** Return filenames of all currently enabled server-capable (non-client-only) mods, omitting standalone support libraries when no real server/world mod is enabled. */
 	public static List<String> listServerSideModFiles() {
 		List<InstalledMod> active = listMods();
 		List<String> out = new ArrayList<>();
+		boolean hasWorldContent = false;
 		for (InstalledMod mod : active) {
 			if (mod != null && mod.enabled && !isClientSideOnly(mod)) {
+				if (!isSupportLibrary(mod)) {
+					hasWorldContent = true;
+				}
 				out.add(mod.file);
 			}
 		}
-		return out;
+		return hasWorldContent ? out : new ArrayList<>();
 	}
 
 	/** Delete a stored mod and clean up live JS listeners, extracted packs, and staged Fabric builds. */
@@ -4942,6 +4965,50 @@ public final class WebMods {
 		return !asked.isEmpty();
 	}
 
+	/**
+	 * True when opening a world with {@code states} requires reloading the page to match its mod
+	 * set. Unlike {@link #engineSetDiffers}, an already-loaded pure support library (such as
+	 * Fabric API or Cloth Config) that is unused by a vanilla world does not force a needless page
+	 * reload on its own; turning a support library ON when it was not loaded still triggers a reload.
+	 */
+	public static boolean engineWorldDiffers(final @Nullable Map<String, Boolean> states) {
+		if (!jsEngineAvailable()) {
+			return false;
+		}
+		if (!scanned) {
+			loadPersistedState();
+			scanStorage();
+		}
+		Set<String> asked = new HashSet<>();
+		String raw = jsEngineAsked();
+		if (raw != null && !raw.isEmpty()) {
+			for (String name : raw.split("\n")) {
+				if (!name.isEmpty()) {
+					asked.add(name);
+				}
+			}
+		}
+		for (InstalledMod mod : mods.values()) {
+			if (mod == null) {
+				continue;
+			}
+			if (!isEngineMod(mod)) {
+				asked.remove(mod.file);
+				continue;
+			}
+			Boolean named = states == null ? null : states.get(mod.file);
+			boolean on = named != null ? named.booleanValue() : mod.enabled;
+			boolean wasAsked = asked.remove(mod.file);
+			if (on != wasAsked) {
+				if (!on && wasAsked && isSupportLibrary(mod)) {
+					continue;
+				}
+				return true;
+			}
+		}
+		return !asked.isEmpty();
+	}
+
 	/** True when the Java mods that are switched on are not the ones that run: a reload brings them in line. */
 	public static boolean engineNeedsReload() {
 		long now = System.currentTimeMillis();
@@ -4968,7 +5035,7 @@ public final class WebMods {
 		StringBuilder out = new StringBuilder();
 		int more = 0;
 		for (InstalledMod mod : mods.values()) {
-			if (mod == null || !isEngineMod(mod) || isClientSideOnly(mod)) {
+			if (mod == null || !isEngineMod(mod) || isNonWorldModding(mod)) {
 				continue;
 			}
 			Boolean named = states == null ? null : states.get(mod.file);
@@ -6123,7 +6190,7 @@ public final class WebMods {
 			System.out.println("[webmods] Java mod waits for a reload (" + mod.file + "): " + mod.jvmSummary);
 			return;
 		}
-		if ("inactive".equals(mod.jvmRuntimeStatus)) {
+		if ("inactive".equals(mod.jvmRuntimeStatus) || "elsewhere".equals(mod.jvmRuntimeStatus)) {
 			mod.jvmTranslated = false;
 			mod.jvmSummary = mod.jvmRuntimeReason.isEmpty() ? "Not used here" : mod.jvmRuntimeReason;
 			mod.runtimeError = "";
@@ -6751,10 +6818,10 @@ public final class WebMods {
 		if (mc == null || mc.gui == null) {
 			return;
 		}
-		SystemToast.addOrUpdate(
+		SystemToast.add(
 			mc.gui.toastManager(),
 			SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-			Component.literal(title == null ? "Mod" : title),
+			Component.literal(title == null ? "Notice" : title),
 			Component.literal(message == null ? "" : message));
 	}
 
@@ -9563,50 +9630,6 @@ public final class WebMods {
 		+ "function lsSetSafe(k, v) { try { if (!v) { window.localStorage.removeItem(k); } else { window.localStorage.setItem(k, v); } } catch (e) {} }"
 		+ "function trimSlash(u) { return String(u || '').replace(/\\/+$/, ''); }"
 		+ "function shortText(s, max) { var t = String(s == null ? '' : s); return t.length > max ? (t.substring(0, max - 3) + '...') : t; }"
-		+ "function ensureMcToastStyles() {"
-		+ "  if (document.getElementById('eagler-mod-build-style')) { return; }"
-		+ "  var st = document.createElement('style');"
-		+ "  st.id = 'eagler-mod-build-style';"
-		+ "  st.textContent = ''"
-		+ "    + '#eagler-mod-build-toast, #eagler-mod-build-pill {'"
-		+ "    + '  position: fixed; top: 10px; right: 10px; z-index: 1250; box-sizing: border-box;'"
-		+ "    + '  width: min(328px, calc(100vw - 20px)); padding: 8px 10px; border-radius: 0;'"
-		+ "    + '  background: rgba(16, 16, 16, 0.93); border: 2px solid #000000;'"
-		+ "    + '  box-shadow: inset 2px 2px 0 #6b6b6b, inset -2px -2px 0 #373737;'"
-		+ "    + '  color: #ffffff; font-family: var(--mc-font, \"Minecraft\", \"Minecraftia\", ui-monospace, Menlo, Consolas, monospace);'"
-		+ "    + '  font-size: 12px; line-height: 1.35; text-shadow: 1px 1px 0 #000000;'"
-		+ "    + '  pointer-events: none; user-select: none; -webkit-user-select: none; image-rendering: pixelated;'"
-		+ "    + '}'"
-		+ "    + '#eagler-mod-build-toast.mc-ready, #eagler-mod-build-pill.mc-ready { box-shadow: inset 2px 2px 0 #55ff55, inset -2px -2px 0 #1f6f1f; }'"
-		+ "    + '#eagler-mod-build-toast.mc-error, #eagler-mod-build-pill.mc-error { box-shadow: inset 2px 2px 0 #ff5555, inset -2px -2px 0 #6f1f1f; }'"
-		+ "    + '#eagler-mod-build-toast.mc-building, #eagler-mod-build-pill.mc-building { box-shadow: inset 2px 2px 0 #80ff20, inset -2px -2px 0 #3a5c1a; }'"
-		+ "    + '#eagler-mod-build-toast .mc-hdr, #eagler-mod-build-pill .mc-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; }'"
-		+ "    + '#eagler-mod-build-toast .mc-title, #eagler-mod-build-pill .mc-title { font-size: 13px; color: #ffff55; text-shadow: 2px 2px 0 #3f3f15; }'"
-		+ "    + '#eagler-mod-build-toast.mc-ready .mc-title, #eagler-mod-build-pill.mc-ready .mc-title { color: #55ff55; text-shadow: 2px 2px 0 #153f15; }'"
-		+ "    + '#eagler-mod-build-toast.mc-error .mc-title, #eagler-mod-build-pill.mc-error .mc-title { color: #ff5555; text-shadow: 2px 2px 0 #3f1515; }'"
-		+ "    + '#eagler-mod-build-toast.mc-offline .mc-title, #eagler-mod-build-pill.mc-offline .mc-title { color: #ffaa00; text-shadow: 2px 2px 0 #3f2a00; }'"
-		+ "    + '#eagler-mod-build-toast .mc-msg, #eagler-mod-build-pill .mc-msg { margin-top: 4px; color: #e8e8e8; word-break: break-word; }'"
-		+ "    + '#eagler-mod-build-toast .mc-track, #eagler-mod-build-pill .mc-track {'"
-		+ "    + '  margin-top: 6px; height: 10px; box-sizing: border-box; padding: 1px; border-radius: 0;'"
-		+ "    + '  background: #181818; border: 2px solid #000000; box-shadow: inset 1px 1px 0 #333333;'"
-		+ "    + '}'"
-		+ "    + '#eagler-mod-build-toast .mc-fill, #eagler-mod-build-pill .mc-fill {'"
-		+ "    + '  height: 100%; width: 0%; border-radius: 0;'"
-		+ "    + '  background: linear-gradient(to bottom, #80ff20 0%, #55ff55 60%, #34a81a 100%);'"
-		+ "    + '  transition: width 0.25s steps(20, end);'"
-		+ "    + '}'"
-		+ "    + '#eagler-mod-build-toast .mc-actions, #eagler-mod-build-pill .mc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }'"
-		+ "    + '#eagler-mod-build-toast .mc-btn, #eagler-mod-build-pill .mc-btn {'"
-		+ "    + '  pointer-events: auto; cursor: pointer; border-radius: 0;'"
-		+ "    + '  font-family: inherit; font-size: 12px; line-height: 1; padding: 5px 10px 6px;'"
-		+ "    + '  color: #ffffff; text-shadow: 2px 2px 0 #3f3f3f; background: #6f6f6f;'"
-		+ "    + '  border: 2px solid #000000; box-shadow: inset 2px 2px 0 #a9a9a9, inset -2px -3px 0 #4a4a4a;'"
-		+ "    + '}'"
-		+ "    + '#eagler-mod-build-toast .mc-btn:hover, #eagler-mod-build-pill .mc-btn:hover { border-color: #ffffff; background: #7e8a9c; color: #ffffa0; }'"
-		+ "    + '#eagler-mod-build-toast .mc-btn:active, #eagler-mod-build-pill .mc-btn:active { box-shadow: inset 2px 2px 0 #4a4a4a, inset -2px -2px 0 #a9a9a9; }'"
-		+ "    + '#eagler-mod-build-toast .mc-close, #eagler-mod-build-pill .mc-close { padding: 2px 6px 3px; font-size: 11px; }';"
-		+ "  (document.head || document.documentElement).appendChild(st);"
-		+ "}"
 		+ "function clearAutoHide() {"
 		+ "  if (state.autoHideTimer) { clearTimeout(state.autoHideTimer); state.autoHideTimer = null; }"
 		+ "}"
@@ -9618,69 +9641,17 @@ public final class WebMods {
 		+ "  var el = document.getElementById('eagler-mod-build-toast');"
 		+ "  if (el && el.parentNode) { el.parentNode.removeChild(el); }"
 		+ "}"
-		+ "function ensureToastEl() {"
-		+ "  ensureMcToastStyles();"
-		+ "  var el = document.getElementById('eagler-mod-build-toast');"
-		+ "  if (!el) {"
-		+ "    el = document.createElement('div');"
-		+ "    el.id = 'eagler-mod-build-toast';"
-		+ "    el.setAttribute('role', 'status');"
-		+ "    document.body.appendChild(el);"
-		+ "  }"
-		+ "  return el;"
-		+ "}"
 		+ "function renderMcToast(mode, title, detail, showBar, pct, buttons, dismissible, autoHideMs) {"
 		+ "  clearAutoHide();"
-		+ "  var el = ensureToastEl();"
-		+ "  el.className = 'mc-' + mode;"
-		+ "  while (el.firstChild) { el.removeChild(el.firstChild); }"
-		+ "  var hdr = document.createElement('div');"
-		+ "  hdr.className = 'mc-hdr';"
-		+ "  var tNode = document.createElement('div');"
-		+ "  tNode.className = 'mc-title';"
-		+ "  tNode.textContent = title;"
-		+ "  hdr.appendChild(tNode);"
-		+ "  if (dismissible) {"
-		+ "    var xBtn = document.createElement('button');"
-		+ "    xBtn.type = 'button';"
-		+ "    xBtn.className = 'mc-btn mc-close';"
-		+ "    xBtn.textContent = 'X';"
-		+ "    xBtn.onclick = function() { cancelAutoReload(); hideToastEl(); };"
-		+ "    hdr.appendChild(xBtn);"
+		+ "  hideToastEl();"
+		+ "  if (title || detail) {"
+		+ "    fnToast(title || 'Mods', shortText(detail || '', 140));"
 		+ "  }"
-		+ "  el.appendChild(hdr);"
-		+ "  if (detail) {"
-		+ "    var mNode = document.createElement('div');"
-		+ "    mNode.className = 'mc-msg';"
-		+ "    mNode.textContent = detail;"
-		+ "    el.appendChild(mNode);"
-		+ "  }"
-		+ "  if (showBar) {"
-		+ "    var track = document.createElement('div');"
-		+ "    track.className = 'mc-track';"
-		+ "    var fill = document.createElement('div');"
-		+ "    fill.className = 'mc-fill';"
-		+ "    var clamped = Math.max(0, Math.min(100, pct | 0));"
-		+ "    fill.style.width = clamped + '%';"
-		+ "    track.appendChild(fill);"
-		+ "    el.appendChild(track);"
-		+ "  }"
-		+ "  if (buttons && buttons.length) {"
-		+ "    var row = document.createElement('div');"
-		+ "    row.className = 'mc-actions';"
-		+ "    for (var i = 0; i < buttons.length; i++) {"
-		+ "      var spec = buttons[i];"
-		+ "      var btn = document.createElement('button');"
-		+ "      btn.type = 'button';"
-		+ "      btn.className = 'mc-btn';"
-		+ "      btn.textContent = spec.label;"
-		+ "      btn.onclick = spec.onClick;"
-		+ "      row.appendChild(btn);"
-		+ "    }"
-		+ "    el.appendChild(row);"
-		+ "  }"
-		+ "  if (autoHideMs && autoHideMs > 0) {"
-		+ "    state.autoHideTimer = setTimeout(function() { hideToastEl(); }, autoHideMs);"
+		+ "}"
+		+ "if (window.MinecraftWeb) {"
+		+ "  window.MinecraftWeb._inGameToast = function(t, m) { fnToast(t, m); };"
+		+ "  if (typeof window.MinecraftWeb._flushGameToasts === 'function') {"
+		+ "    try { window.MinecraftWeb._flushGameToasts(); } catch (eFl) {}"
 		+ "  }"
 		+ "}"
 		+ "function normalizePct(val, fallback) {"
@@ -9829,7 +9800,6 @@ public final class WebMods {
 		+ "      { label: btnLabel, onClick: doReload },"
 		+ "      { label: 'Cancel', onClick: function() { cancelAutoReload(); renderMcToast('ready', title, detail, true, 100, [{ label: btnLabel, onClick: doReload }], true, 0); } }"
 		+ "    ], true, 0);"
-		+ "    fnToast(title, shortText(countdownDetail, 96));"
 		+ "    state.autoReloadTimer = setTimeout(function() {"
 		+ "      state.autoReloadTimer = null;"
 		+ "      if (fnIsSafeAutoReload()) { fnFlushSaves(); fnReloadNow(); }"
@@ -9838,7 +9808,6 @@ public final class WebMods {
 		+ "    return;"
 		+ "  }"
 		+ "  renderMcToast('ready', title, detail, true, 100, [{ label: btnLabel, onClick: doReload }], true, 0);"
-		+ "  fnToast(title, shortText(detail, 96));"
 		+ "}"
 		+ "function markBuildingFiles(newState, errMsg, jobMods) {"
 		+ "  var keys = Object.keys(state.fileStates);"
@@ -9890,7 +9859,6 @@ public final class WebMods {
 		+ "    renderMcToast('error', 'Mod Build Failed', shortText(errMsg, 160), false, 0, ["
 		+ "      { label: 'Retry', onClick: function() { triggerBuild(state.activeProfile || 'dropped'); } }"
 		+ "    ], true, 0);"
-		+ "    fnToast('Mod Build Failed', shortText(errMsg, 92));"
 		+ "    return;"
 		+ "  }"
 		+ "  if (jState === 'debouncing' || jState === 'scanning' || jState === 'baking' || jState === 'linking' || jState === 'splitting' || jState === 'queued' || jState === 'building') {"
@@ -9900,7 +9868,6 @@ public final class WebMods {
 		+ "    state.statusText = 'Building mods (' + pct + '%): ' + stageText + elapsedSuffix;"
 		+ "    markBuildingFiles('building', '', job.mods);"
 		+ "    bump();"
-		+ "    renderMcToast('building', 'Building Fabric Mods (' + pct + '%)', stageText + elapsedSuffix, true, pct, [], false, 0);"
 		+ "    if (state.lastToastStage !== jState) {"
 		+ "      state.lastToastStage = jState;"
 		+ "      fnToast('Building Fabric Mods', shortText(stageText + ' (' + pct + '%)', 90));"
@@ -9943,7 +9910,6 @@ public final class WebMods {
 		+ "  state.statusText = 'Stored locally (run serve_minecraft_web.py to auto-build Fabric JARs)';"
 		+ "  bump();"
 		+ "  renderMcToast('offline', 'Fabric Mod Stored Locally', 'Run serve_minecraft_web.py to auto-build Fabric JARs. Assets/data active now.', false, 0, [], true, 8000);"
-		+ "  fnToast('Stored locally', 'Run serve_minecraft_web.py to auto-build Fabric JARs.');"
 		+ "}"
 		+ "function importFabricJar(filename, displayTitle, int8Data) {"
 		+ "  cancelAutoReload();"
@@ -9993,7 +9959,6 @@ public final class WebMods {
 		+ "        bump();"
 		+ "        var errTitle = st === 'conflict' ? 'Mixin Conflict' : 'Mod Incompatible';"
 		+ "        renderMcToast('error', errTitle, shortText(blockReason, 180), false, 0, [], true, 0);"
-		+ "        fnToast(errTitle, shortText(blockReason, 92));"
 		+ "      } else if (st === 'runtime_only') {"
 		+ "        state.building = false; delete state.fileStates[filename];"
 		+ "        state.statusText = reason || (displayTitle + ' runs directly in browser');"
@@ -10009,7 +9974,6 @@ public final class WebMods {
 		+ "        renderMcToast('error', 'Mod Build Failed', shortText(failMsg, 160), false, 0, ["
 		+ "          { label: 'Retry', onClick: function() { triggerBuild(prof); } }"
 		+ "        ], true, 0);"
-		+ "        fnToast('Mod Build Failed', shortText(failMsg, 92));"
 		+ "      }"
 		+ "    });"
 		+ "  }).catch(function() { handleOfflineImport(filename); });"
@@ -10148,7 +10112,6 @@ public final class WebMods {
 		+ "        state.building = false; state.lastError = msg; state.statusText = msg;"
 		+ "        bump();"
 		+ "        renderMcToast('error', 'Mod Build Failed', shortText(msg, 160), false, 0, [{ label: 'Retry', onClick: function() { triggerBuild(prof); } }], true, 0);"
-		+ "        fnToast('Mod Build Failed', shortText(msg, 92));"
 		+ "      }"
 		+ "    });"
 		+ "  }).catch(function() { handleOfflineImport(''); });"

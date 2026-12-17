@@ -1254,6 +1254,14 @@ def build(args, out, work):
                     rel = "assets/" + p.relative_to(extra_assets_dir).as_posix()
                     files[rel] = p.read_bytes()
                     extra_count += 1
+        via_assets_dir = REPO / "target_teavm_263" / "build" / "viaversion-assets"
+        if via_assets_dir.is_dir():
+            for p in sorted(via_assets_dir.rglob("*")):
+                if p.is_file():
+                    rel_posix = p.relative_to(via_assets_dir).as_posix()
+                    key = ("assets/" + rel_posix) if rel_posix.startswith("viaversion/") else rel_posix
+                    files[key] = p.read_bytes()
+                    extra_count += 1
         if extra_count:
             print("extra:     %d bundled web resource asset(s)" % extra_count)
         experiments = getattr(args, "experiments", ()) or ()

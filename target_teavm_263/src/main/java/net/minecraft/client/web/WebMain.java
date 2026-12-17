@@ -266,6 +266,7 @@ public class WebMain {
 			WebProfile.install();
 			WebRelayAuth.restore();
 			WebPacks.install();
+			net.minecraft.client.web.via.WebVia.installHooks();
 			net.minecraft.util.Util.openUriHandler = WebMain::openUri;
 			minecraft.options.prioritizeChunkUpdates().set(net.minecraft.client.PrioritizeChunkUpdates.PLAYER_AFFECTED);
 			if (firstRun || !FAST_DEFAULTS_VERSION.equals(lsGet(KEY_DEFAULTS))) {

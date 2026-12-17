@@ -22826,8 +22826,10 @@ _ii(l,_progressListener,name,"(Ljavax/imageio/ImageReader;"+args+")V",[this,...v
 function _irRegion(p,w,h,dst,src,out){
 if(!src||!out)throw _mEx(_IAE,"Missing region");
 const r=p&&p._sourceRegion,xs=p&&p._xSub||1,ys=p&&p._ySub||1;
-let x=r?r.x:0,y=r?r.y:0,dx=p&&p._destX||0,dy=p&&p._destY||0;
-const right=r?Math.min(w,x+r.width):w,bottom=r?Math.min(h,y+r.height):h;
+const rx=r?(r.x!=null?r.x:(r._x||0)):0,ry=r?(r.y!=null?r.y:(r._y||0)):0;
+const rw=r?(r.width!=null?r.width:(r._width||w)):w,rh=r?(r.height!=null?r.height:(r._height||h)):h;
+let x=rx,y=ry,dx=p&&p._destX||0,dy=p&&p._destY||0;
+const right=r?Math.min(w,rx+rw):w,bottom=r?Math.min(h,ry+rh):h;
 x+=(p&&p._xOff||0)+Math.max(0,-dx)*xs;
 y+=(p&&p._yOff||0)+Math.max(0,-dy)*ys;
 dx=Math.max(0,dx);dy=Math.max(0,dy);
@@ -22851,15 +22853,21 @@ if(!r._meta)throw _mEx("javax/imageio/IIOException","Cannot decode image");};
 const _irRead=function(idx,param){
 _irCheckReady(this,idx);
 const png=this._bytes?phase3DecodePngToArgb(this._bytes):null;
-let img;
-if(png)img=makeBufferedImage(png.width,png.height,2,png.pixels);
-else throw _mEx("javax/imageio/IIOException","No decoder for image data");
-const r=param&&param._sourceRegion;
-if(r){
-const rx=r.x!=null?r.x:(r._x||0),ry=r.y!=null?r.y:(r._y||0);
-const rw=r.width!=null?r.width:(r._width||img._width),rh=r.height!=null?r.height:(r._height||img._height);
-if(rw>0&&rh>0)img=_iv(img,"getSubimage","(IIII)Ljava/awt/image/BufferedImage;",[rx|0,ry|0,rw|0,rh|0]);}
-return img;};
+if(!png)throw _mEx("javax/imageio/IIOException","No decoder for image data");
+const w=png.width,h=png.height,srcImg=makeBufferedImage(w,h,2,png.pixels);
+if(!param)return srcImg;
+const dest=param._dest&&param._dest._raster?param._dest:null;
+const xs=param._xSub||1,ys=param._ySub||1;
+if(!dest&&!param._sourceRegion&&!(param._destX|0)&&!(param._destY|0)&&!(param._xOff|0)&&!(param._yOff|0)&&xs===1&&ys===1)return srcImg;
+const srcR={x:0,y:0,width:w,height:h},dstR={x:0,y:0,width:w,height:h};
+_irRegion(param,w,h,dest,srcR,dstR);
+const target=dest||makeBufferedImage(dstR.x+dstR.width,dstR.y+dstR.height,2,null);
+for(let y=0;y<dstR.height;y++){
+const sy=srcR.y+y*ys;
+for(let x=0;x<dstR.width;x++){
+const sx=srcR.x+x*xs;
+if(sx>=0&&sx<w&&sy>=0&&sy<h)_writeArgb(target,dstR.x+x,dstR.y+y,_readArgb(srcImg,sx,sy));}}
+return target;};
 regNew(_reader,{
 staticMethods:{"computeRegions(Ljavax/imageio/ImageReadParam;IILjava/awt/image/BufferedImage;Ljava/awt/Rectangle;Ljava/awt/Rectangle;)V":_irRegion},
 methods:withBare({
@@ -22900,7 +22908,11 @@ return this._meta?1:0;},
 "read(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;"(idx,param){return _irRead.call(this,idx,param);},
 "getImageMetadata(I)Ljavax/imageio/metadata/IIOMetadata;"(){return null;},
 "getStreamMetadata()Ljavax/imageio/metadata/IIOMetadata;"(){return null;},
-"getImageTypes(I)Ljava/util/Iterator;"(){return _iioEmptyIter();},
+"getImageTypes(I)Ljava/util/Iterator;"(idx){
+_irCheckReady(this,idx);
+const list=_ni(_AL,_EA);
+_iv(list,"add",_DOZ,[{__cls:_imageSpec,_type:2}]);
+return _iv(list,"iterator",_DIT,_EA);},
 "reset()V"(){_readerInput.call(this,null,0,0);this._iioWarning=this._iioProgress=null;this._abort=0;},
 "dispose()V"(){this._input=null;this._bytes=null;this._meta=null;this._disposed=true;}})});
 const makeImageReader=function(fmt){return{__cls:"javax/imageio/ImageReader",_format:fmt||"png",_input:null,_bytes:null,_meta:null,_disposed:false};};
@@ -53145,6 +53157,7 @@ if(curName===tgt){res=true;break;}
 const cls=this._resolveClassNoInit(curName);
 if(!cls)continue;
 if(cls._engSample!==undefined&&this._engine.sampleIs(cls,tgt)){res=true;break;}
+if(this._workerIsDedicatedServer===true&&curName===_MC+"client/web/WebWorkerServer")queue.push(_MC+"server/dedicated/DedicatedServer");
 if(cls.superName)queue.push(cls.superName);
 if(cls.interfaces){
 for(let i=0;i<cls.interfaces.length;i++)queue.push(cls.interfaces[i]);}
@@ -74630,7 +74643,7 @@ if(d.added[i].name!=="<clinit>"){override(c,d.added[i]);continue;}
 c.methodDefs["<clinit>()V"]=c._engInit;
 c._engInit=null;
 c.initState=0;}}
-const mixins={classes:0,methods:0,split:0,placed:[],sitesWrong:[],whole:[],added:0,overrides:0,unhooked:[],bytecodeOnly:Object.create(null),restoredCallers:[],left:[],held:[]};
+const mixins={classes:0,methods:0,split:0,placed:[],sitesWrong:[],whole:[],added:0,overrides:0,unhooked:[],bytecodeOnly:Object.create(null),restoredCallers:[],left:[],held:[],dormant:[],woken:[]};
 /** A class file is missing for classes only the port has: what the table says is enough to use them. */
 function madeClass(ci){
 const r=CL[ci],fields=[],methods=[];
@@ -75734,6 +75747,171 @@ if(target===method){
 const body=restoredBody(name,k);
 if(body)restore(name,k,body);}}}
 if(mixins.restoredCallers.length)rt._invalidateCaches(false);}
+const DORMANT_HANDLER_RE=/^(?:handler|redirect|wrapOperation|wrapMethod|modify|modifyExpressionValue|modifyArg|modifyArgs|modifyVariable|modifyConstant|modifyReturnValue|modifyReceiver|wrapWithCondition|localvar|constant|args)\$[a-z0-9]+\$([^$]+)\$/;
+const DORMANT_ANY_MIXIN_RE=/^(?!lambda\$|access\$|web\$)[a-zA-Z0-9_]+\$[a-z0-9]{4,}\$/;
+const DORMANT_SAFE_OWNER_RE=/^(?:net\/minecraft\/|com\/mojang\/|java\/|javax\/|it\/unimi\/|org\/joml\/|com\/google\/|org\/slf4j\/|org\/apache\/|io\/netty\/|org\/lwjgl\/|org\/jspecify\/|com\/ibm\/|org\/spongepowered\/asm\/mixin\/|com\/llamalad7\/mixinextras\/|net\/fabricmc\/fabric\/|net\/fabricmc\/loader\/)/;
+const DORMANT_RULES=new Map([
+["net/minecraft/world/level/chunk/LevelChunkSection.setBlockState(IIILnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;",{g:"block_air",m:["fabric-block-api-v1"]}],
+["net/minecraft/world/level/chunk/LevelChunkSection$1BlockCounter.accept(Lnet/minecraft/world/level/block/state/BlockState;I)V",{g:"block_air",m:["fabric-block-api-v1"]}],
+["net/minecraft/core/MappedRegistry.get(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;",{g:"registry_alias",m:["fabric-registry-sync-v0"]}],
+["net/minecraft/core/MappedRegistry.get(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;",{g:"registry_alias",m:["fabric-registry-sync-v0"]}],
+["net/minecraft/core/MappedRegistry.getValue(Lnet/minecraft/resources/Identifier;)Ljava/lang/Object;",{g:"registry_alias",m:["fabric-registry-sync-v0"]}],
+["net/minecraft/core/MappedRegistry.getValue(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/Object;",{g:"registry_alias",m:["fabric-registry-sync-v0"]}],
+["net/minecraft/core/MappedRegistry.containsKey(Lnet/minecraft/resources/Identifier;)Z",{g:"registry_alias",m:["fabric-registry-sync-v0"]}],
+["net/minecraft/core/MappedRegistry.containsKey(Lnet/minecraft/resources/ResourceKey;)Z",{g:"registry_alias",m:["fabric-registry-sync-v0"]}],
+["net/minecraft/client/gui/Gui.extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/Gui.tick()V",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/screens/Screen.extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/Hud.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/Hud.extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/Hud.extractPlayerHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/Hud.extractVehicleHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/Hud.extractSelectedItemName(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/Hud.extractEffects(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/components/SubtitleOverlay.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/GameRenderer.extract(Lnet/minecraft/client/DeltaTracker;Z)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/extract/LevelExtractor.extract(Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/Camera;F)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/extract/LevelExtractor.extractBlockOutline(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/LevelRenderState;)V",{g:["level_render_events","renderer_api"],m:["fabric-rendering-v1","fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.prepareChunkRenders(Lorg/joml/Matrix4fc;Z)Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.prepareChunkRendersIndirect(Lorg/joml/Matrix4fc;Z)Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.frameHasAlwaysOnTopGizmos()Z",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.lambda$addMainPass$0(Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;ZLnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;ZZ)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.submitFeatures(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;Z)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.executeSolid(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.submitBlockOutline(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/LevelRenderState;)V",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/render/GuiRenderer.addElementToMesh(Lnet/minecraft/client/renderer/state/gui/GuiElementRenderState;)V",{g:"gui_connected_topo",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/entity/LivingEntityRenderer.extractRenderState(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V",{g:"armor_renderer",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer.submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;FF)V",{g:"armor_renderer",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer.renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",{g:"armor_renderer",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/block/ModelBlockRenderer.computeTintColor(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;I)I",{g:"block_tint",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/multiplayer/ClientLevel.getBlockTint(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/ColorResolver;)I",{g:"block_tint",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/multiplayer/ClientLevel.onChunkLoaded(Lnet/minecraft/world/level/ChunkPos;)V",{g:"block_tint",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/multiplayer/ClientLevel.clearTintCaches()V",{g:"block_tint",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/chunk/SectionCompiler.compile(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer.submitBlockDestroyAnimation(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/LevelRenderState;)V",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/extract/LevelExtractor.extractPlayerState(Lnet/minecraft/client/Camera;Lnet/minecraft/client/DeltaTracker;FLnet/minecraft/client/renderer/state/level/PlayerRenderState;)V",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer.buildGroup(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/item/CuboidItemModelWrapper.update(Lnet/minecraft/client/renderer/item/ItemStackRenderState;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/client/renderer/item/ItemModelResolver;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/world/entity/ItemOwner;I)V",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState.submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState.clear()V",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/resources/model/SimpleModelWrapper.bake(Lnet/minecraft/client/resources/model/ModelBaker;Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/renderer/block/dispatch/ModelState;)Lnet/minecraft/client/renderer/block/dispatch/BlockStateModelPart;",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/player/LocalPlayer.aiStep()V",{g:"custom_fluids",m:["fabric-content-registries-v0"]}],
+["net/minecraft/client/player/LocalPlayer.shouldStopSwimSprinting()Z",{g:"custom_fluids",m:["fabric-content-registries-v0"]}],
+["net/minecraft/client/player/LocalPlayer.isSprintingPossible(Z)Z",{g:"custom_fluids",m:["fabric-content-registries-v0"]}],
+["net/minecraft/world/entity/LivingEntity.aiStep()V",{g:"custom_fluids",m:["fabric-content-registries-v0"]}],
+["net/minecraft/world/entity/LivingEntity.baseTick()V",{g:"custom_fluids",m:["fabric-content-registries-v0"]}],
+["net/minecraft/world/entity/LivingEntity.travelInFluid(Lnet/minecraft/world/phys/Vec3;)V",{g:"custom_fluids",m:["fabric-content-registries-v0"]}],
+["net/minecraft/client/gui/Hud.extractAirBubbles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/entity/player/Player;III)V",{g:"custom_fluids",m:["fabric-content-registries-v0"]}],
+["net/minecraft/world/level/pathfinder/PathfindingContext.getPathTypeFromState(III)Lnet/minecraft/world/level/pathfinder/PathType;",{g:"land_path_type",m:["fabric-content-registries-v0"]}],
+["net/minecraft/world/level/pathfinder/WalkNodeEvaluator.getPathTypeFromState(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;",{g:"land_path_type",m:["fabric-content-registries-v0"]}],
+["net/minecraft/client/Minecraft.tick()V",{g:"client_tick_events",m:["fabric-lifecycle-events-v1"]}],
+["net/minecraft/client/multiplayer/ClientLevel.tickEntities()V",{g:"client_tick_events",m:["fabric-lifecycle-events-v1"]}],
+["net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V",{g:"server_tick_events",m:["fabric-lifecycle-events-v1"]}],
+["net/minecraft/server/level/ServerLevel.tick(Ljava/util/function/BooleanSupplier;)V",{g:"server_tick_events",m:["fabric-lifecycle-events-v1"]}],
+["net/minecraft/world/item/ItemStack.getTooltipLines(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;)Ljava/util/List;",{g:"item_tooltip",m:["fabric-item-api-v1"]}],
+["net/minecraft/world/item/ItemStack.addDetailsToTooltip(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/item/component/TooltipDisplay;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;Ljava/util/function/Consumer;)V",{g:"item_tooltip",m:["fabric-item-api-v1"]}],
+["net/minecraft/client/resources/model/ModelManager.reload(Lnet/minecraft/server/packs/resources/PreparableReloadListener$SharedState;Ljava/util/concurrent/Executor;Lnet/minecraft/server/packs/resources/PreparableReloadListener$PreparationBarrier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelManager.loadBlockModels(Lnet/minecraft/server/packs/resources/ResourceManager;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelManager.lambda$loadBlockModels$2(Ljava/util/Map$Entry;)Lcom/mojang/datafixers/util/Pair;",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelManager.discoverModelDependencies(Ljava/util/Map;Lnet/minecraft/client/resources/model/BlockStateModelLoader$LoadedModels;Lnet/minecraft/client/resources/model/ClientItemInfoLoader$LoadedClientInfos;)Lnet/minecraft/client/resources/model/ModelManager$ResolvedModels;",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelManager.apply(Lnet/minecraft/client/resources/model/ModelManager$ReloadState;)V",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelBakery.bakeModels(Lnet/minecraft/client/resources/model/sprite/MaterialBaker;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelBakery.lambda$bakeModels$0(Lnet/minecraft/client/resources/model/ModelBakery$ModelBakerImpl;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel$UnbakedRoot;)Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelBakery.lambda$bakeModels$1(Lnet/minecraft/client/resources/model/ModelBakery$ModelBakerImpl;Lnet/minecraft/client/resources/model/ModelBakery$MissingModels;Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/renderer/item/ClientItem;)Lnet/minecraft/client/renderer/item/ItemModel;",{g:"model_loading",m:["fabric-model-loading-api-v1"]}]
+]);
+const DORMANT_SITE_RULES=new Map([
+["net/minecraft/client/gui/Gui",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/screens/Screen",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen",{g:"screen_events",m:["fabric-screen-api-v1"]}],
+["net/minecraft/client/gui/components/SubtitleOverlay",{g:"hud_elements",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/GameRenderer",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/extract/LevelExtractor",{g:["level_render_events","renderer_api"],m:["fabric-rendering-v1","fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/LevelRenderer",{g:"level_render_events",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/gui/render/GuiRenderer",{g:"gui_connected_topo",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/entity/LivingEntityRenderer",{g:"armor_renderer",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer",{g:"armor_renderer",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/block/ModelBlockRenderer",{g:"block_tint",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/multiplayer/ClientLevel",{g:"block_tint",m:["fabric-rendering-v1"]}],
+["net/minecraft/client/renderer/chunk/SectionCompiler",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/item/CuboidItemModelWrapper",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/resources/model/SimpleModelWrapper",{g:"renderer_api",m:["fabric-renderer-api-v1"]}],
+["net/minecraft/client/Minecraft",{g:"client_tick_events",m:["fabric-lifecycle-events-v1"]}],
+["net/minecraft/server/MinecraftServer",{g:"server_tick_events",m:["fabric-lifecycle-events-v1"]}],
+["net/minecraft/server/level/ServerLevel",{g:"server_tick_events",m:["fabric-lifecycle-events-v1"]}],
+["net/minecraft/world/item/ItemStack",{g:"item_tooltip",m:["fabric-item-api-v1"]}],
+["net/minecraft/client/resources/model/ModelManager",{g:"model_loading",m:["fabric-model-loading-api-v1"]}],
+["net/minecraft/client/resources/model/ModelBakery",{g:"model_loading",m:["fabric-model-loading-api-v1"]}]
+]);
+const dormantDisabled=typeof globalScope!=="undefined"&&/[?&]nodormant=1(?:[&]|$)/.test(String(globalScope.__minecraftQuery||(globalScope.location&&globalScope.location.search)||""));
+const dormantByGroup=new Map(),dormantById=new Map(),dormantMethods=new Set(),awakeGroups=new Set();
+/** Returns the dormant group name(s) if c.k was modified SOLELY by that rule's Fabric API mixin(s), else null. */
+function dormantGroupFor(c,k,md){
+if(dormantDisabled||!md||!md.code||!md.code.bytes||!c.cp)return null;
+let rule=DORMANT_RULES.get(c.name+"."+k);
+if(rule===undefined&&k.startsWith("web$site$"))rule=DORMANT_SITE_RULES.get(c.name);
+if(rule===undefined)return null;
+const gs=_IA(rule.g)?rule.g:[rule.g];
+for(let i=0;i<gs.length;i++){if(awakeGroups.has(gs[i]))return null;}
+const b=md.code.bytes,at=insnStarts(b);
+if(!at)return null;
+let found=0;
+for(let i=0;i+1<at.length;i++){
+const op=b[at[i]];
+if(op<0xB6||op>0xB9)continue;
+const ref=c.cp[u2At(b,at[i]+1)];
+if(!ref||typeof ref.name!=="string")continue;
+const m=DORMANT_HANDLER_RE.exec(ref.name);
+if(m!==null){
+if(rule.m.indexOf(m[1])<0)return null;
+found++;
+continue;}
+if(DORMANT_ANY_MIXIN_RE.test(ref.name))return null;
+if(typeof ref.owner==="string"&&ref.owner!==c.name&&!DORMANT_SAFE_OWNER_RE.test(ref.owner))return null;}
+return found>0?gs:null;}
+function parkDormant(groups,ci,id,c,k,run){
+replaced.set(id,run);
+E.x_replace(id,0);
+const key=c.name+"."+k;
+const gs=_IA(groups)?groups:[groups];
+const entry={ci,id,c,k,key,woken:false};
+dormantMethods.add(key);
+dormantById.set(id,gs);
+for(let i=0;i<gs.length;i++){
+let list=dormantByGroup.get(gs[i]);
+if(list===undefined)dormantByGroup.set(gs[i],list=[]);
+list.push(entry);}
+mixins.dormant.push(key);}
+function wakeDormant(group){
+if(awakeGroups.has(group))return 0;
+awakeGroups.add(group);
+const list=dormantByGroup.get(group);
+if(list===undefined||list.length===0)return 0;
+dormantByGroup.delete(group);
+let n=0;
+for(let i=0;i<list.length;i++){
+const e=list[i];
+if(e.woken)continue;
+e.woken=true;
+dormantMethods.delete(e.key);
+dormantById.delete(e.id);
+let set=changed.get(e.c);
+if(set===undefined)changed.set(e.c,set=new Set());
+set.add(e.k);
+E.x_replace(e.id,1);
+if(!flagged.has(e.ci)){flagged.add(e.ci);E.x_flag(e.ci,1);}
+forget(e.c,e.k);
+mixins.woken.push(e.key);
+n++;}
+if(n>0)rt._invalidateCaches(false);
+return n;}
 /** Hands the methods of a class whose bytecode changed over to JavaScript. */
 function redirect(name,keys){
 const ci=classNo.get(name);
@@ -75774,7 +75952,10 @@ at.given=a;
 try{return direct(r,self,...at.pos.map(function(i){return a[i];}));}finally{at.given=was;}};
 const o=overrides.get(id);
 if(o!==undefined){o.own=run;o.by.clear();}
-else replaceMethod(ci,id,run);
+else{
+const grp=k==="<clinit>()V"?null:dormantGroupFor(c,k,c.methodDefs[k]);
+if(grp!==null){set.delete(k);parkDormant(grp,ci,id,c,k,run);}
+else replaceMethod(ci,id,run);}
 n++;}
 return n;}
 // A method a mixin adds where a class above has one: the engine only knows the one above, which then asks here.
@@ -75796,6 +75977,8 @@ if((m.access&ACC_ABSTRACT)===0){mixins.unhooked.push(u.name+"."+key+" for "+c.na
 return;}
 let o=overrides.get(id);
 if(o===undefined){
+const dg=dormantById.get(id);
+if(dg!==undefined){for(let j=0;j<dg.length;j++)wakeDormant(dg[j]);}
 overrides.set(id,o={cls:u,key,by:new Map(),own:replaced.get(id)||null});
 const at=o;
 replaceMethod(u._eng,id,function(r,self,...a){
@@ -75824,6 +76007,32 @@ if(field!==undefined){
 const pos=key.indexOf("()");
 if(pos<1||key.endsWith(")V"))throw Error("Expected a getter for "+field);
 here.set(cls+"."+field+":"+key.slice(pos+2),function(self){return f(rt,self);});}}
+/** Wraps a Java method call (engine or mod) so cb(rt, args) runs before the real body. */
+function watchCall(clsName,key,cb,once){
+const full=clsName+"."+key;
+if(here.has(full))return false;
+let orig=null,isEng=false,origCompiled=null;
+here.set(full,compiledFn(function(r,...args){
+if(orig===null){
+const ci=classNo.get(clsName),id=ci===undefined?undefined:keysOf(ci).get(key),s=id===undefined?null:stub(id);
+if(s!==null){isEng=true;orig=function(rr,...aa){return s(rr,aa);};}
+else{
+const c=r._resolveClassNoInit(clsName),md=c&&c.methodDefs?c.methodDefs[key]:null;
+if(!md||!md.code)return undefined;
+origCompiled=compileJvmMethod(r,md._source||c,md);
+orig=function(rr,...aa){return origCompiled(rr,aa);};}}
+const done=cb(r,args);
+if(once===true||done===true){
+here.delete(full);
+const c=r._resolveClassNoInit(clsName);
+if(c&&c.methods){
+if(isEng)delete c.methods[key];
+else if(origCompiled)c.methods[key]=origCompiled;}
+r._invalidateCaches(false);}
+return orig(r,...args);}));
+const existing=(rt.definedClasses&&rt.definedClasses.get(clsName))||(classNo.has(clsName)?defs[classNo.get(clsName)]:null);
+if(existing&&existing.methods&&_HOP.call(existing.methods,key))delete existing.methods[key];
+return true;}
 /** The answer for a method of a class that is not the engine's. */
 const given=function(c,md){const f=here.size===0?undefined:here.get(c.name+"."+md.name+md.descriptor);return f===undefined?null:f;};
 const blocked=function(what){return compiledFn(function(){throw rt.makeException(_JL+"SecurityException",what+" is not for mods");});};
@@ -75917,7 +76126,7 @@ return{
 lacking,lacks,
 initialize:makeReady,
 options:opts,classBytes,officialBytes,portOf,mixins,hasFile,generated,
-isTable,owns,resolve,compile,compileSplit,given,allocFor,sampleIs,arraySet,arrayPut,redirect,restoreCallers,replace,relayout,answer,drain,imports,
+isTable,owns,resolve,compile,compileSplit,given,allocFor,sampleIs,arraySet,arrayPut,redirect,restoreCallers,replace,relayout,answer,watchCall,wakeDormant,drain,imports,
 /** The engine's own body of a method, to call as (rt, [self,] ...arguments), or null if it has none for calls from here. */
 own(name,key){
 const ci=classNo.get(name),id=ci===undefined?undefined:keysOf(ci).get(key),s=id===undefined?null:stub(id);
@@ -76568,7 +76777,8 @@ const EM=rt._engine,WM=MIXIN_NS+"WebMixin",HN=MIXIN_NS+"JsHost",pack=getMixinPac
 const targets=new Set(),dropped=[],busy=[],early=new Set(),times=Object.create(null);
 const modOf=new Map();
 const mc=o.mixinCache&&typeof o.mixinCache==="object"?o.mixinCache:null;
-const cachedMap=new Map(),extrasMap=new Map();
+const cachedMap=new Map(),extrasMap=new Map(),rawBytesCache=new Map(),signedBytesCache=new Map(),incHitExtrasByCfg=new Map();
+let incSigByTarget=null,incSaveEntries=[];
 let owned=[],ready=false,applied=0,launcher=null,liveReady=false,configErrors=0,inArm=false,lastCacheRec=undefined,saveTimer=null,cacheDirty=false;
 const MIXIN_ANNO_BYTES=(function(){const s="org/spongepowered/asm/mixin/Mixin",a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;})();
 function bytesHasAscii(buf,pat){
@@ -76589,7 +76799,11 @@ const stubFile=function(n){const m=pack.dir.entries.get("jdk/"+n+".class");retur
 /** A class file as it is before mixins. Classes that guard the account have none for anybody. */
 function classBytes(n){
 if(rt.isAuthProtectedClass(n))return null;
-return EM.classBytes(n)||rt.getResourceBytes(n+".class")||stubFile(n);}
+let b=rawBytesCache.get(n);
+if(b!==undefined)return b;
+b=EM.classBytes(n)||rt.getResourceBytes(n+".class")||stubFile(n);
+if(rawBytesCache.size<4096)rawBytesCache.set(n,b);
+return b;}
 /** What the port changed in one of Mojang's classes; null for all others. */
 const portOf=function(n){const p=rt.isAuthProtectedClass(n)?null:EM.portOf(n);return p===null||p[3]!==0?null:p;};
 function install(){
@@ -76605,7 +76819,13 @@ rt._registerServiceProvider("org.spongepowered.asm.service.IMixinService",servic
 rt._registerServiceProvider("org.spongepowered.asm.service.IMixinServiceBootstrap",service+"$Bootstrap",MIXIN_LIB);
 rt._registerServiceProvider("org.spongepowered.asm.service.IGlobalPropertyService",service+"$Properties",MIXIN_LIB);
 rt._resolveClassNoInit(HN);
-rt.addMethod(HN,"classBytes","(Ljava/lang/String;)[B",function(n){const b=classBytes(n);return b?signed(b):null;});
+rt.addMethod(HN,"classBytes","(Ljava/lang/String;)[B",function(n){
+let s=signedBytesCache.get(n);
+if(s!==undefined)return s;
+const b=classBytes(n);
+s=b?signed(b):null;
+if(signedBytesCache.size<4096)signedBytesCache.set(n,s);
+return s;});
 rt.addMethod(HN,"developmentMode","()I",function(){
 const loader="net/fabricmc/loader/api/FabricLoader",ci="org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
 if(!ready||!rt.nativeClasses.has(loader)||targets.has(loader)||targets.has("net/fabricmc/loader/impl/FabricLoaderImpl")||
@@ -76652,6 +76872,95 @@ if(k&&v&&v.buffer){
 const name=k.replace(/\./g,"/");
 if(!extrasMap.has(name))extrasMap.set(name,new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice());}}
 }catch(_e){}}
+function jarHashOfMod(m){
+if(!mc||!mc.jarHashes)return "";
+let cur=m;
+while(cur&&cur.parent)cur=cur.parent;
+return(cur&&cur.file&&mc.jarHashes[cur.file])||"";}
+function analyzeStaticTargets(){
+if(!mc||!mc.jarHashes)return null;
+try{
+const byTarget=new Map(),pluginSigs=[],atByTarget=new Map(),pkgList=[];
+let dynamicPlugins=0;
+const loader=rt._modLoader;
+if(loader&&loader.mods){
+for(const m of loader.mods){
+const awPath=m&&m.json&&typeof m.json.accessWidener==="string"?m.json.accessWidener:null;
+if(!awPath)continue;
+const awMeta=m.dir&&m.dir.entries?m.dir.entries.get(awPath):null;
+if(!awMeta)continue;
+const awTxt=decodeUtf8Bytes(extractZipEntry(m.dir,awMeta,false));
+for(const rawL of awTxt.split(/\r?\n/)){
+const ln=rawL.split("#")[0].trim();
+if(!ln||ln.startsWith("accessWidener"))continue;
+const ps=ln.split(/\s+/);
+if(ps.length>=3&&ps[2]){
+const tn=ps[2].replace(/\./g,"/");
+let arr=atByTarget.get(tn);
+if(!arr){arr=[];atByTarget.set(tn,arr);}
+arr.push(ln);}}}}
+const SCOPED_MIXIN_PLUGINS=new Set([
+"net.fabricmc.fabric.impl.client.indigo.IndigoMixinConfigPlugin",
+"xaero.lib.mixin.plugin.MixinPlugin",
+"net.blay09.mods.kuma.KumaMixinPlugin",
+"nl.enjarai.doabarrelroll.compat.modmenu.ModMenuPlugin",
+"me.jellysquid.mods.sodium.mixin.SodiumMixinPlugin",
+"net.caffeinemc.mods.sodium.mixin.SodiumMixinPlugin",
+"net.coderbot.iris.mixin.IrisMixinConfigPlugin",
+"net.irisshaders.iris.mixin.IrisMixinConfigPlugin"
+]);
+const modsSig=(loader&&loader.byId)?Array.from(loader.byId.keys()).sort().join(","):"";
+for(let i=0;i<o.configs.length;i++){
+const c=o.configs[i],m=c.mod,jh=jarHashOfMod(m);
+if(!jh)return null;
+const resB=rt.getResourceBytes(c.name)||(m&&m.dir&&m.dir.entries.has(c.name)?extractZipEntry(m.dir,m.dir.entries.get(c.name),false):null);
+if(!resB)return null;
+const cfgJson=JSON.parse(decodeUtf8Bytes(resB));
+const pkg=String(cfgJson.package||"").replace(/\./g,"/");
+if(pkg){
+const pk=pkg.endsWith("/")?pkg:(pkg+"/");
+if(pkgList.indexOf(pk)<0)pkgList.push(pk);}
+let scopedPlug="";
+if(cfgJson.plugin){
+if(SCOPED_MIXIN_PLUGINS.has(cfgJson.plugin)){
+scopedPlug=":"+cfgJson.plugin+"@"+modsSig;
+}else{
+const pSig=c.name+"="+jh+":"+cfgJson.plugin;
+pluginSigs.push(pSig);
+dynamicPlugins++;}}
+const cSig=c.name+"="+jh+scopedPlug;
+const mixList=[];
+if(_IA(cfgJson.mixins))for(const x of cfgJson.mixins)mixList.push(x);
+if(o.side==="client"&&_IA(cfgJson.client))for(const x of cfgJson.client)mixList.push(x);
+if(o.side==="server"&&_IA(cfgJson.server))for(const x of cfgJson.server)mixList.push(x);
+for(const mxName of mixList){
+const rel=(pkg?(pkg.endsWith("/")?pkg:pkg+"/"):"")+String(mxName).replace(/\./g,"/")+".class";
+const mxBytes=rt.getResourceBytes(rel)||(m&&m.dir&&m.dir.entries.has(rel)?extractZipEntry(m.dir,m.dir.entries.get(rel),false):null);
+if(!mxBytes)return null;
+const parsedMx=parseClass(mxBytes);
+const anns=parsedMx&&parsedMx.annotations;
+let foundTgt=false;
+if(_IA(anns))for(const ann of anns){
+if(!ann||(ann.type!=="Lorg/spongepowered/asm/mixin/Mixin;"&&ann.internalName!=="org/spongepowered/asm/mixin/Mixin")||!ann.values)continue;
+const addTgt=function(tn){
+if(!tn)return;
+const norm=String(tn).replace(/\./g,"/");
+let s=byTarget.get(norm);
+if(!s){s=new Set();byTarget.set(norm,s);}
+s.add(cSig);foundTgt=true;};
+if(_IA(ann.values.value))for(const v of ann.values.value)addTgt(v&&(v.className||v));
+if(_IA(ann.values.targets))for(const t of ann.values.targets)addTgt(t);}
+if(!foundTgt)dynamicPlugins++;}}
+if(dynamicPlugins>0)return null;
+pluginSigs.sort();
+const pHead=pluginSigs.join(",");
+const sigs=new Map();
+for(const[tn,cfgs]of byTarget){
+const cfgArr=Array.from(cfgs).sort().join(",");
+const atArr=atByTarget.has(tn)?atByTarget.get(tn).slice().sort().join(";"):"";
+sigs.set(tn,pHead+"|"+cfgArr+"|"+atArr);}
+return{sigs,pkgList};
+}catch(_eAna){return null;}}
 function flushCache(){
 if(!mc||typeof mc.save!=="function"||early.size!==0||configErrors!==0)return;
 if(!cacheDirty)return;
@@ -76666,6 +76975,24 @@ const extras=[];
 for(const[k,v]of extrasMap)extras.push([k,v]);
 mc.save(mc.key,{v:1,side:o.side,ts:Date.now(),targets:Array.from(targets),owned:owned.slice(),
 dropped:dropped.slice(),launcher:launcher?Array.from(launcher):null,transformed,extras});
+if(mc.incKey&&incSigByTarget){
+const prevByKey=new Map();
+if(mc.incHit&&mc.incHit.v===2&&_IA(mc.incHit.byKey)){
+for(const row of mc.incHit.byKey)if(row&&typeof row[0]==="string")prevByKey.set(row[0],row);}
+const nowTs=Date.now();
+for(const[tCls,tSig]of incSigByTarget){
+const k2=tCls+"\n"+tSig;
+const v2=cachedMap.get(tCls);
+if(v2===undefined)continue;
+prevByKey.set(k2,v2===null?[k2,null,nowTs]:[k2,[v2.bytes,v2.edits,v2.base,v2.restored],nowTs]);}
+let rows=Array.from(prevByKey.values());
+if(rows.length>1500){rows.sort(function(a,b){return(b[2]||0)-(a[2]||0);});rows=rows.slice(0,1500);}
+const prevExtras=(mc.incHit&&mc.incHit.v===2&&_IA(mc.incHit.extras))?mc.incHit.extras:[];
+const extraMap=new Map(prevExtras);
+for(const[ek,ev]of extrasMap)extraMap.set(ek,ev);
+let extraRows=Array.from(extraMap.entries());
+if(extraRows.length>256)extraRows=extraRows.slice(-256);
+mc.save(mc.incKey,{v:2,side:o.side,ts:nowTs,byKey:rows,extras:extraRows});}
 }catch(_e){}}
 function scheduleSaveCache(now){
 if(!mc||typeof mc.save!=="function"||early.size!==0||configErrors!==0)return;
@@ -76735,6 +77062,40 @@ EM.restoreCallers();
 times.apply=clock()-t1;
 if(typeof console!=="undefined"&&console.log)console.log("[mods] "+o.side+" mixin cache hit ("+applied+" classes in "+Math.round(times.apply)+" ms)");
 return;}
+let incPartialHits=0;
+const analyzed=analyzeStaticTargets();
+if(analyzed){
+incSigByTarget=analyzed.sigs;
+if(mc&&mc.incHit&&mc.incHit.v===2&&_IA(mc.incHit.byKey)){
+const incMap=new Map();
+for(const row of mc.incHit.byKey)if(row&&typeof row[0]==="string")incMap.set(row[0],row[1]);
+for(const[tCls,tSig]of incSigByTarget){
+const hitRec=incMap.get(tCls+"\n"+tSig);
+if(hitRec===undefined)continue;
+incPartialHits++;
+if(hitRec===null)cachedMap.set(tCls,null);
+else cachedMap.set(tCls,{bytes:hitRec[0] instanceof Uint8Array?hitRec[0]:new Uint8Array(hitRec[0]),
+edits:hitRec[1]||null,base:hitRec[2]?(hitRec[2] instanceof Uint8Array?hitRec[2]:new Uint8Array(hitRec[2])):null,restored:hitRec[3]||null});}
+if(_IA(mc.incHit.extras))for(const row of mc.incHit.extras){
+if(row&&typeof row[0]==="string"&&row[1])extrasMap.set(row[0],row[1] instanceof Uint8Array?row[1]:new Uint8Array(row[1]));}}
+if(incSigByTarget.size>0&&incPartialHits===incSigByTarget.size){
+for(const tCls of incSigByTarget.keys())targets.add(tCls);
+owned=analyzed.pkgList.slice();
+const t1=clock();
+times.setup=t1-t0;
+times.prepare=0;
+ready=true;
+EM.options.transform=transform;
+EM.options.edits=getEdits;
+EM.options.base=getBase;
+EM.options.restored=getRestored;
+EM.options.generate=generate;
+for(const n of targets)if(EM.isTable(n)&&!rt.isAuthProtectedClass(n))rt._resolveClassNoInit(n);
+EM.restoreCallers();
+times.apply=clock()-t1;
+if(typeof console!=="undefined"&&console.log)console.log("[mods] "+o.side+" mixin incremental cache hit ("+applied+" classes in "+Math.round(times.apply)+" ms)");
+scheduleSaveCache(true);
+return;}}
 ensureLiveMixin();
 const t1=clock();
 times.setup=t1-t0;
@@ -76753,8 +77114,9 @@ for(const n of targets)if(EM.isTable(n)&&!rt.isAuthProtectedClass(n))rt._resolve
 EM.restoreCallers();
 collectExtras();
 times.apply=clock()-t2;
+if(typeof console!=="undefined"&&console.log)console.log("[mods] "+o.side+" mixin timing: setup="+Math.round(times.setup)+"ms prepare="+Math.round(times.prepare)+"ms apply="+Math.round(times.apply)+"ms (reused "+incPartialHits+"/"+targets.size+")");
 scheduleSaveCache(true);
-}finally{inArm=false;rt.currentModId=mod;}}
+}finally{inArm=false;rt.currentModId=mod;rawBytesCache.clear();signedBytesCache.clear();}}
 function wants(n){
 if(targets.has(n))return true;
 for(let i=0;i<owned.length;i++)if(n.startsWith(owned[i]))return true;
@@ -76997,6 +77359,90 @@ s.current=current;
 s.retargets=(s.retargets+1)|0;};
 engine.answer(SI,"target("+L+")V",function(r,s,to){if(to!==s.current)aim(s,to,to);});
 engine.answer(SI,"target(Ljava/lang/invoke/MethodHandle;"+L+")V",function(r,s,handle,to){aim(s,to===null?s._idle:to,to);});}
+/** Wires exact Fabric API registration/mutation triggers to wake dormant mixins on demand. */
+function engineFabricDormant(rt,engine){
+if(!engine||typeof engine.watchCall!=="function"||!engine.mixins||engine.mixins.dormant.length===0)return;
+const wake=function(g){engine.wakeDormant(g);};
+const watch=function(cls,key,cb,once){if(rt._classExists(cls))engine.watchCall(cls,key,cb,once);};
+const wakeOn=function(cls,key,groups){
+const gs=_IA(groups)?groups:[groups];
+watch(cls,key,function(){for(let i=0;i<gs.length;i++)wake(gs[i]);return true;},true);};
+// 1. All Fabric Event<T> registrations flow through ArrayBackedEvent.register(Identifier, Object).
+watch("net/fabricmc/fabric/impl/base/event/ArrayBackedEvent","register(Lnet/minecraft/resources/Identifier;Ljava/lang/Object;)V",function(r,args){
+const ev=args[0],ct=ev&&ev.componentType,tn=ct&&ct._internalName;
+if(typeof tn!=="string")return false;
+if(tn==="net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$BeforeExtract"
+||tn==="net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$AfterExtract"
+||tn==="net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$AfterBackground"
+||tn==="net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$AfterForeground"
+||tn==="net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$BeforeTick"
+||tn==="net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$AfterTick")wake("screen_events");
+else if(tn.startsWith("net/fabricmc/fabric/api/client/rendering/v1/level/LevelRenderEvents$")
+||tn.startsWith("net/fabricmc/fabric/api/client/rendering/v1/level/LevelExtractionEvents$")
+||tn==="net/fabricmc/fabric/api/client/rendering/v1/InvalidateRenderStateCallback")wake("level_render_events");
+else if(tn.startsWith("net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$"))wake("client_tick_events");
+else if(tn.startsWith("net/fabricmc/fabric/api/event/lifecycle/v1/ServerTickEvents$"))wake("server_tick_events");
+else if(tn==="net/fabricmc/fabric/api/client/item/v1/ItemTooltipCallback")wake("item_tooltip");
+return false;},false);
+// 2. Custom air blocks (fabric-block-api-v1).
+wakeOn("net/minecraft/world/level/block/state/BlockBehaviour$Properties","air()Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;","block_air");
+// 3. Registry aliases (fabric-registry-sync-v0).
+wakeOn("net/minecraft/core/MappedRegistry","addAlias(Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;)V","registry_alias");
+// 4. Custom HUD elements & status bar heights (fabric-rendering-v1).
+const HEI="net/fabricmc/fabric/impl/client/rendering/hud/HudElementRegistryImpl";
+const ID="Lnet/minecraft/resources/Identifier;",HE="Lnet/fabricmc/fabric/api/client/rendering/v1/hud/HudElement;";
+wakeOn(HEI,"addFirst("+ID+HE+")V","hud_elements");
+wakeOn(HEI,"addLast("+ID+HE+")V","hud_elements");
+wakeOn(HEI,"attachElementBefore("+ID+ID+HE+")V","hud_elements");
+wakeOn(HEI,"attachElementAfter("+ID+ID+HE+")V","hud_elements");
+wakeOn(HEI,"removeElement("+ID+")V","hud_elements");
+wakeOn(HEI,"replaceElement("+ID+"Ljava/util/function/Function;)V","hud_elements");
+const HSB="net/fabricmc/fabric/impl/client/rendering/hud/HudStatusBarHeightRegistryImpl";
+const HP="Lnet/fabricmc/fabric/api/client/rendering/v1/hud/StatusBarHeightProvider;";
+wakeOn(HSB,"addLeft("+ID+HP+")V","hud_elements");
+wakeOn(HSB,"addRight("+ID+HP+")V","hud_elements");
+wakeOn(HSB,"replaceLeft("+ID+"Ljava/util/function/Function;)V","hud_elements");
+wakeOn(HSB,"replaceRight("+ID+"Ljava/util/function/Function;)V","hud_elements");
+// 5. Always-on-top gizmo render phase (fabric-rendering-v1).
+wakeOn("net/fabricmc/fabric/api/client/rendering/v1/SubmitRenderPhases","lambda$static$13(Lnet/minecraft/client/renderer/SubmitNodeCollection;)Lnet/minecraft/client/renderer/feature/phase/FeatureRenderPhase;","level_render_events");
+// 6. Connected primitive topologies in GUI pipelines (fabric-rendering-v1).
+watch("com/mojang/renderpearl/api/pipeline/RenderPipeline$Builder","withPrimitiveTopology(Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;",function(r,args){
+const topo=args[1];
+if(topo!=null&&r.getField(topo,"com/mojang/renderpearl/api/pipeline/PrimitiveTopology","connectedPrimitives","Z")){wake("gui_connected_topo");return true;}
+return false;},false);
+// 7. Custom armor renderers (fabric-rendering-v1).
+const ARI="net/fabricmc/fabric/impl/client/rendering/ArmorRendererRegistryImpl";
+wakeOn(ARI,"register(Lnet/fabricmc/fabric/api/client/rendering/v1/ArmorRenderer$Factory;[Lnet/minecraft/world/level/ItemLike;)V","armor_renderer");
+wakeOn(ARI,"register(Lnet/fabricmc/fabric/api/client/rendering/v1/ArmorRenderer;[Lnet/minecraft/world/level/ItemLike;)V","armor_renderer");
+// 8. Custom block tints & color resolvers (fabric-rendering-v1).
+const BCR="net/fabricmc/fabric/api/client/rendering/v1/BlockColorRegistry";
+wakeOn(BCR,"register(Ljava/util/List;[Lnet/minecraft/world/level/block/Block;)V","block_tint");
+wakeOn(BCR,"register(Lnet/fabricmc/fabric/api/client/rendering/v1/BlockTintsFactory;[Lnet/minecraft/world/level/block/Block;)V","block_tint");
+wakeOn("net/fabricmc/fabric/impl/client/rendering/ColorResolverRegistryImpl","register(Lnet/minecraft/world/level/ColorResolver;)V","block_tint");
+// 9. Fabric Renderer API & custom models (fabric-renderer-api-v1, fabric-model-loading-api-v1).
+watch("net/fabricmc/fabric/impl/client/renderer/RendererManager","registerRenderer(Lnet/fabricmc/fabric/api/client/renderer/v1/Renderer;)V",function(r,args){
+const ren=args[0];
+if(ren!=null&&ren.__cls!=="net/fabricmc/fabric/impl/client/indigo/renderer/IndigoRenderer"){wake("renderer_api");return true;}
+return false;},false);
+wakeOn("net/fabricmc/fabric/api/client/renderer/v1/model/MeshQuadCollection","<init>(Lnet/fabricmc/fabric/api/client/renderer/v1/mesh/Mesh;)V","renderer_api");
+wakeOn("net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState","emitter()Lnet/fabricmc/fabric/api/client/renderer/v1/mesh/QuadEmitter;","renderer_api");
+wakeOn("net/fabricmc/fabric/impl/client/model/loading/CompositeBlockStateModelImpl$Unbaked","bake(Lnet/minecraft/client/resources/model/ModelBaker;)Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;","renderer_api");
+const MLP="net/fabricmc/fabric/impl/client/model/loading/ModelLoadingPluginManager";
+wakeOn(MLP,"registerPlugin(Lnet/fabricmc/fabric/api/client/model/loading/v1/ModelLoadingPlugin;)V",["model_loading","renderer_api"]);
+wakeOn(MLP,"registerPlugin(Lnet/fabricmc/fabric/api/client/model/loading/v1/PreparableModelLoadingPlugin$DataLoader;Lnet/fabricmc/fabric/api/client/model/loading/v1/PreparableModelLoadingPlugin;)V",["model_loading","renderer_api"]);
+wakeOn("net/fabricmc/fabric/impl/client/model/loading/UnbakedModelDeserializerRegistry","register("+ID+"Lnet/fabricmc/fabric/api/client/model/loading/v1/UnbakedModelDeserializer;)V",["model_loading","renderer_api"]);
+watch("net/fabricmc/fabric/api/client/model/loading/v1/CustomUnbakedBlockStateModel","register("+ID+"Lcom/mojang/serialization/MapCodec;)V",function(r,args){
+const idStr=args[0]!=null?String(r.invokeVirtual(args[0],"toString","()Ljava/lang/String;",_EA)):"";
+if(idStr!=="fabric:composite"){wake("renderer_api");return true;}
+return false;},false);
+// 10. Custom fluids & land path types (fabric-content-registries-v0).
+wakeOn("net/fabricmc/fabric/impl/content/registry/fluid/EntityFluidInteractionRegistryImpl","register(Lnet/minecraft/tags/TagKey;Lnet/fabricmc/fabric/api/registry/fluid/FluidBehavior;)V","custom_fluids");
+const LPT="net/fabricmc/fabric/api/registry/LandPathTypeRegistry";
+wakeOn(LPT,"register(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/pathfinder/PathType;Lnet/minecraft/world/level/pathfinder/PathType;)V","land_path_type");
+wakeOn(LPT,"register(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$StaticPathTypeProvider;)V","land_path_type");
+wakeOn(LPT,"registerDynamic(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$DynamicPathTypeProvider;)V","land_path_type");
+// 11. Custom item component tooltip providers (fabric-item-api-v1).
+wakeOn("net/fabricmc/fabric/impl/item/ItemComponentTooltipProviderRegistryImpl","onModified()V","item_tooltip");}
 /*engine-loader-v1*/
 // In engine mode mods load the way Fabric Loader loads them: every mod is one of its own, the nested ones included;
 // of each the newest version is taken; they start in the order of their ids; and the Mixin library changes the
@@ -77008,6 +77454,98 @@ const ENGINE_PROVIDED={minecraft:1,java:1,fabricloader:1,"fabric-loader":1,mixin
 const ENGINE_GAME_VERSION="26.3";
 const ENGINE_COMPAT_VERSIONS=["26.3","26.2","26.1.2","26.1.1","26.1"];
 const ENGINE_FABRIC_API_RE=/^fabric(?:-api(?:-base)?|-[a-z0-9-]+-v\d+)?$/;
+const ENGINE_CLIENT_ONLY_IDS=new Set([
+"xaerominimap","xaerominimapfair","xaeroworldmap","xaerosminimap","xaerosworldmap",
+"xaeros-minimap","xaero-minimap","xaeros-worldmap","xaero-worldmap","xaeros-world-map",
+"xaeros-fairplay-minimap","xaerolib","journeymap","voxelmap",
+"zoomify","ok_zoomer","ok-zoomer","okzoomer","wi_zoom","wi-zoom","wizoom",
+"logical_zoom","logical-zoom","justzoom","zume",
+"appleskin","sodium","sodium-extra","sodium_extra","reeses-sodium-options","reeses_sodium_options",
+"iris","indium","modmenu","mod-menu","mod_menu",
+"fullbright","fullbright-ub","gammautils","gamma-utils","boostedbrightness",
+"entityculling","entity-culling","immediatelyfast","immediately-fast",
+"dynamicfps","dynamic-fps","dynamic_fps","moreculling","more-culling",
+"continuity","lambdynamiclights","lambdynlights","animatica","citresewn","optigui",
+"entity_model_features","entity-model-features","entity_texture_features","entity-texture-features",
+"emf","etf","capes","cape-provider","waveycapes","fabricskyboxes","fsb-interop",
+"polytone","puzzle","respackopts","visuality","presencefootsteps",
+"sound_physics_remastered","sound-physics-remastered","eatinganimationid",
+"chat_heads","chat-heads","shulkerboxtooltip","shulker-box-tooltip","controlify","controlling",
+"ebe","enhancedblockentities","modelgapfix","modelfix","fastquit",
+"distanthorizons","distant-horizons","distant_horizons","voxy","bobby","farsight",
+"cull-less-leaves","culllessleaves","cullleaves","bettergrass","bettergrassify","bettermounthud",
+"betterf3","better-f3","notenoughanimations","3dskinlayers","skinlayers3d","firstperson",
+"fallingleaves","falling-leaves","blur","smoothboot","fpsdisplay","fadeless","nochatreports",
+"minihud","litematica","tweakeroo","itemscroller","malilib","invmove","held-item-info",
+"detailab","fabrishot","fancymenu","main-menu-credits","isxander-main-menu-credits",
+"paginatedadvancements","yosbr","rrls","ixeris","mixintrace","crash-assistant","e4mc",
+"freecam","replaymod","flashback","screenshot-to-clipboard",
+"emi","rei","roughlyenoughitems","jei","jade","wthit"]);
+const ENGINE_SUPPORT_LIB_IDS=new Set([
+"fabric-api","fabric","fabric-api-base",
+"fabric-language-kotlin","fabric-language-scala",
+"cloth-config","cloth-config2","cloth-basic-math",
+"yet-another-config-lib-v3","yet_another_config_lib_v3","yacl",
+"midnightlib","placeholder-api","owo","owo-lib",
+"architectury","puzzleslib","balm","collective",
+"bookshelf","forgeconfigapiport","forge-config-api-port",
+"resourcefullib","resourcefulconfig","fzzy-config","fzzy_config",
+"supermartijn642corelib","supermartijn642configlib","cupboard","cristellib","cicada",
+"yumi-mc-core","yumi_mc_core","obsidianui","iceberg","prism","mixinextras",
+"ferritecore","badoptimizations","krypton","packetfixer","packet-fixer","debugify",
+"cardinal-components","cardinal-components-base"]);
+const ENGINE_FABRIC_API_MODULE_IDS=new Set([
+"fabric","fabric-api","fabric-api-base",
+"fabric-advancement-api-v1","fabric-api-lookup-api-v1","fabric-biome-api-v1",
+"fabric-block-api-v1","fabric-block-getter-api-v2","fabric-block-view-api-v2",
+"fabric-blockrenderlayer-v1","fabric-client-gametest-api-v1","fabric-client-tags-api-v1",
+"fabric-command-api-v1","fabric-command-api-v2","fabric-commands-v0",
+"fabric-content-registries-v0","fabric-convention-tags-v1","fabric-convention-tags-v2",
+"fabric-crash-report-info-v1","fabric-creative-tab-api-v1","fabric-data-attachment-api-v1",
+"fabric-data-generation-api-v1","fabric-debug-api-v1","fabric-dimensions-v1",
+"fabric-entity-events-v1","fabric-events-interaction-v0","fabric-events-lifecycle-v0",
+"fabric-game-rule-api-v1","fabric-gametest-api-v1","fabric-item-api-v1",
+"fabric-item-group-api-v1","fabric-key-binding-api-v1","fabric-key-mapping-api-v1",
+"fabric-lifecycle-events-v1","fabric-loot-api-v2","fabric-loot-api-v3",
+"fabric-menu-api-v1","fabric-message-api-v1","fabric-mining-level-api-v1",
+"fabric-mod-protocol-api-v1","fabric-model-loading-api-v1","fabric-models-v0",
+"fabric-networking-api-v1","fabric-object-builder-api-v1","fabric-particles-v1",
+"fabric-permission-api-v1","fabric-recipe-api-v1","fabric-registry-sync-v0",
+"fabric-renderer-api-v1","fabric-renderer-indigo","fabric-renderer-registries-v1",
+"fabric-rendering-data-attachment-v1","fabric-rendering-fluids-v1","fabric-rendering-v0",
+"fabric-rendering-v1","fabric-resource-conditions-api-v1","fabric-resource-loader-v0",
+"fabric-resource-loader-v1","fabric-screen-api-v1","fabric-screen-handler-api-v1",
+"fabric-serialization-api-v1","fabric-sound-api-v1","fabric-tag-api-v1",
+"fabric-transfer-api-v1","fabric-transitive-access-wideners-v1"]);
+function isEngineClientOrSupportId(id){
+if(!id||typeof id!=="string")return false;
+const low=id.trim().toLowerCase(),dash=low.replace(/_/g,"-");
+return ENGINE_CLIENT_ONLY_IDS.has(low)||ENGINE_CLIENT_ONLY_IDS.has(dash)
+||ENGINE_SUPPORT_LIB_IDS.has(low)||ENGINE_SUPPORT_LIB_IDS.has(dash)
+||ENGINE_FABRIC_API_MODULE_IDS.has(low)||ENGINE_FABRIC_API_MODULE_IDS.has(dash);}
+function isEngineFabricApiMod(m){
+if(!m)return false;
+if(m.bundled===true)return true;
+const custom=m.json&&m.json.custom;
+if(custom&&typeof custom==="object"&&custom["fabric-api:module-lifecycle"]!=null)return true;
+const low=String(m.id||"").trim().toLowerCase(),dash=low.replace(/_/g,"-");
+return ENGINE_FABRIC_API_MODULE_IDS.has(low)||ENGINE_FABRIC_API_MODULE_IDS.has(dash);}
+/** True when at least one active resolved server mod (including nested JiJ) needs the server mod engine. */
+function engineJarsNeedServer(jars){
+if(!jars||jars.length===0)return false;
+let hasUserJar=false;
+for(let i=0;i<jars.length;i++){if(jars[i]&&jars[i].bundled!==true){hasUserJar=true;break;}}
+if(!hasUserJar)return false;
+const ldr=createEngineLoader(null);
+ldr.plan(jars,{side:"server"});
+for(let i=0;i<ldr.mods.length;i++){
+const m=ldr.mods[i];
+if(!m||m.bundled===true)continue;
+const env=String(m.json&&m.json.environment||"*").toLowerCase();
+if(env==="server"||env==="dedicated_server")return true;
+if(isEngineFabricApiMod(m)||isEngineClientOrSupportId(m.id))continue;
+return true;}
+return false;}
 const ENGINE_RESTART="Reload to start this mod";
 const ENGINE_READ=new WeakMap();
 /** Whether a version meets what a mod asks for, in Fabric's notation: alternatives in a list, conditions in one string. */
@@ -77086,7 +77624,7 @@ problems.push(text+(x?": "+formatErrorShort(x):""));
 if(typeof console!=="undefined"&&console.warn)console.warn("[mod-loader] "+text+(x?": "+formatErrorShort(x):""));};
 // ---- Finding mods.
 /** A mod file with everything it contains; null when the file is no mod. */
-function read(bytes,file,parent){
+function read(bytes,file,parent,bundled){
 // The same file is read for the plan, for the question about Fabric API and for the start: its list is kept.
 let dir=ENGINE_READ.get(bytes);
 if(dir===undefined){
@@ -77101,7 +77639,7 @@ const other=String(json._loader||json.loader||"fabric").toLowerCase();
 if(other.indexOf("forge")>=0){
 if(parent===null)foreign.set(file,other);
 return null;}
-return{id:String(json.id),version:json.version?String(json.version):"0.0.0",json,dir,file,parent,nested:null,errors:[],ran:[]};}
+return{id:String(json.id),version:json.version?String(json.version):"0.0.0",json,dir,file,parent,bundled:parent?!!parent.bundled:!!bundled,nested:null,errors:[],ran:[]};}
 function nestedOf(m){
 if(m.nested!==null)return m.nested;
 m.nested=[];
@@ -77112,7 +77650,7 @@ const meta=m.dir.entries.get(path);
 if(!meta){if(path)say(m.id+" lacks its nested file "+path);continue;}
 let inner=ENGINE_READ.get(meta);
 if(inner===undefined)ENGINE_READ.set(meta,inner=extractZipEntry(m.dir,meta,false));
-const n=read(inner,path.slice(path.lastIndexOf("/")+1),m);
+const n=read(inner,path.slice(path.lastIndexOf("/")+1),m,m.bundled);
 if(n!==null){n.inside=path;m.nested.push(n);}}
 return m.nested;}
 function loads(m){
@@ -77492,7 +78030,7 @@ const roots=[],of=new Map();
 for(let i=0;i<jars.length;i++){
 const j=jars[i];
 if(!j)continue;
-const file=String(j.filename||j.name||"mod_"+i+".jar"),m=read(toUint8Array(j.bytes||j.uint8Array||j.data),file,null);
+const file=String(j.filename||j.name||"mod_"+i+".jar"),m=read(toUint8Array(j.bytes||j.uint8Array||j.data),file,null,j.bundled===true);
 of.set(i,m);
 if(m!==null)roots.push(m);}
 // What a mod set aside carries inside goes with it, so the choice is made again until nothing more falls out.
@@ -77604,6 +78142,7 @@ if(getMixinPack()===null)say("The Mixin library is missing: mods cannot change t
 else{
 mixins=createEngineMixins(rt,{configs,side,say,mixinCache:opts.mixinCache});
 mixins.arm();
+engineFabricDormant(rt,rt._engine);
 for(const d of mixins.dropped){const m=byId.get(d.modId);if(m)problem(m,"Applying Mixin","Mixin "+d.config+":"+d.mixin+(d.target?" into "+d.target:"")+" left out: "+d.reason);}}}
 invoke("preLaunch","net/fabricmc/loader/api/entrypoint/PreLaunchEntrypoint","onPreLaunch");
 const list=[];
@@ -77658,6 +78197,13 @@ skippedDuplicate:true,supersededBy:win.version,runtimeStatus:"active",runtimeRea
 const r={ok:true,engineRecord:true,id:m.id,name:m.json.name?String(m.json.name):m.id,version:m.version,filename:file,loader:String(m.json._loader||"fabric"),side,environment:String(m.json.environment||"*"),
 classesLoaded:0,methodsCompiled:0,entrypointsRun:[],mixinsAttached:0,mixinsUnsupported:0,unsupportedTargets:[],mixinReport:null,modClasses:[],errors:[],setAside:true,
 runtimeStatus:"inactive",runtimeReason:m.aside,summary:m.aside};
+records.set(m.id,r);
+return r;}
+if(!byId.has(m.id)&&elsewhere.has(m.id)){
+const reason="Runs on the "+(side==="server"?"client":"server")+" only";
+const r={ok:true,engineRecord:true,id:m.id,name:m.json.name?String(m.json.name):m.id,version:m.version,filename:file,loader:String(m.json._loader||"fabric"),side,environment:String(m.json.environment||"*"),
+classesLoaded:0,methodsCompiled:0,entrypointsRun:[],mixinsAttached:0,mixinsUnsupported:0,unsupportedTargets:[],mixinReport:null,modClasses:[],errors:[],setAside:true,
+runtimeStatus:"elsewhere",runtimeReason:reason,summary:reason};
 records.set(m.id,r);
 return r;}
 const won=byId.get(m.id)===m,r={engineRecord:true,id:m.id,name:m.json.name?String(m.json.name):m.id,version:m.version,filename:file,loader:String(m.json._loader||"fabric"),side,
@@ -77808,6 +78354,8 @@ skip(_MC+"server/MinecraftServer","runServer()V","web263SkipRunServer");}
     a dedicated server. The game's own code keeps its own answer. */
 function serverAlone(rt){
 const yes=function(){return 1;};
+rt._workerIsDedicatedServer=true;
+if(typeof rt._invalidateCaches==="function")rt._invalidateCaches(false);
 rt._engine.answer(_MC+"client/web/WebWorkerServer","isDedicatedServer()Z",yes);
 rt._engine.answer(_MC+"server/MinecraftServer","isDedicatedServer()Z",yes);}
 /** What mods put into the start of the official server (DedicatedServer.initServer), run around the start of the
@@ -78315,8 +78863,11 @@ const spec="mcweb-mxcache-v1|"+side+"|"+pd[0]+"|"+pd[1]+"|"+pd[2]+"|"+sorted.map
 const keyHex=await sha256Hex(new TextEncoder().encode(spec));
 if(!keyHex)return{cache:null,digests:pd};
 const key="v1:"+side+":"+keyHex;
-const hit=await readMixinCache(key);
-return{cache:{key,hit,save:writeMixinCache},digests:pd};
+const incKey="v2:"+side+":"+pd[0]+":"+pd[1]+":"+pd[2];
+const both=await Promise.all([readMixinCache(key),readMixinCache(incKey)]);
+const jarMap=Object.create(null);
+for(let i=0;i<sorted.length;i++)jarMap[sorted[i].filename]=jarHashes[i];
+return{cache:{key,hit:both[0],incKey,incHit:both[1],jarHashes:jarMap,save:writeMixinCache},digests:pd};
 }catch(_e){return{cache:null,digests:null};}}
 function engineTries(v){
 try{
@@ -78401,6 +78952,7 @@ site.fabric=willAddFabric;
 if(asks!=="")say(site.fabric?"adding Fabric API: "+asks:"Fabric API is missing and this site has none to add: "+asks);
 }else site.fabric=o.fabric===true&&hasFabric;
 const baseJars=jars.slice();
+const forceServerMods=!worker&&/[?&]servermods=1(?:[&]|$)/.test(String(g.__minecraftQuery||(g.location&&g.location.search)||""));
 const pTable=raw&&raw.table?engineRawBytes(raw.table,sizes.table):enginePartBytes(parts.table,sizes.table);
 const pClasses=raw&&raw.classes?engineRawBytes(raw.classes,sizes.classes):enginePartBytes(parts.classes,sizes.classes);
 const pMixins=raw&&raw.mixins?engineRawBytes(raw.mixins,sizes.mixins):enginePartBytes(parts.mixins,sizes.mixins);
@@ -78413,13 +78965,15 @@ const tableObj=JSON.parse(new TextDecoder("utf-8").decode(v[0]));
 g.__minecraftMcClassPack=v[1];
 g.__minecraftMixinPack=v[2];
 if(v[4]!==null)jars.push({filename:"fabric-api.jar",bytes:v[4],bundled:true});
+const needServerMods=worker?true:(forceServerMods||engineJarsNeedServer(jars));
+if(!worker)site.serverMods=needServerMods;
 const mx=await prepareMixinCache(g,side,v[0],v[1],v[2],jars,v[5]||null);
-if(!worker&&raw){
+if(!worker&&raw&&needServerMods){
 g.__minecraftWorkerEngineData={translator:raw.translator,bridge:raw.bridge,table:raw.table,classes:raw.classes,mixins:raw.mixins,fabric:site.fabric?raw.fabric:null,jars:baseJars,configs:v[3],digests:mx.digests};}
 else if(worker&&g.__minecraftWorkerEngineData){g.__minecraftWorkerEngineData=null;}
 modBootProgress(g,worker,1);
 say("parts are here, "+jars.length+" mod file(s)"+(v[4]!==null?", Fabric API added":""));
-return{table:tableObj,jars,configs:v[3],mixinCache:mx.cache};});});
+return{table:tableObj,jars,configs:v[3],mixinCache:mx.cache,needServerMods};});});
 // The engine with mods is loaded here; any other one as before.
 const T=g.TeaVM&&g.TeaVM.wasmGC,real=T?T.load:null;
 const mine=function(src){
@@ -78453,7 +79007,7 @@ site.packs=!!(L&&L.byId&&(L.byId.has("fabric-resource-loader-v0")||L.byId.has("f
 site.tags=!!(L&&L.byId&&L.byId.has("fabric-convention-tags-v2"));
 site.mode="engine";
 modBootProgress(g,worker,2);
-say("started with "+(L?L.mods.length:0)+" mod(s), "+put+" config file(s)"+(L&&L.mixins?", mixins left out "+L.mixins.dropped.length:""));
+say("started with "+(L?L.mods.length:0)+" mod(s), "+put+" config file(s)"+(L&&L.mixins?", mixins left out "+L.mixins.dropped.length:"")+(m.runtime._engine&&m.runtime._engine.mixins?", dormant hooks "+m.runtime._engine.mixins.dormant.length:""));
 for(const r of records)if(r.errors&&r.errors.length&&typeof console!=="undefined"&&console.warn)console.warn("[mods] "+r.id+": "+r.errors.slice(0,6).join(" | "));
 return tv;});
 }).catch(function(x){
@@ -78464,6 +79018,9 @@ return prep.then(function(p){
 last(p!==null);
 if(p===null)return null;
 if(worker)return{wasm:parts.wasm};
+if(!p.needServerMods){
+say("server worker stays native WASM with parallel gen workers (client/library mods only)");
+return{wasm:parts.wasm};}
 // The server worker: the engine's runtime script with this start behind it, kept for every worker of this page.
 g.__minecraftGenWorkers=0;
 const was=typeof g.__minecraftWorkerServerRuntime==="string"&&g.__minecraftWorkerServerRuntime?g.__minecraftWorkerServerRuntime:null;
@@ -78515,6 +79072,7 @@ storedMods,
 storedConfigs,
 engineMods,
 planEngineMods,
+engineJarsNeedServer,
 /** Starts the game with the stored mods: see the head of the engine-start part. */
 engineBegin,
 engineTitle,

@@ -244,6 +244,106 @@
 		mainInCap = cap;
 	}
 
+	function ensureMainExportsSync() {
+		if (mainExports) { return null; }
+		if (!compiledModule) {
+			var embedded = g.__minecraftWgslTranslatorBytes;
+			if (embedded) {
+				try {
+					var raw = null;
+					if (embedded instanceof Uint8Array) { raw = embedded; }
+					else if (embedded instanceof ArrayBuffer) { raw = new Uint8Array(embedded); }
+					else if (typeof embedded === "string") { raw = decodeBase64ToBytes(embedded); }
+					if (raw && raw.byteLength > 0) {
+						compiledModule = new WebAssembly.Module(raw);
+						g.__minecraftWgslTranslatorBytes = null;
+					}
+				} catch (eEmb) {
+					return "WGSL WASM compile failed: " + String(eEmb);
+				}
+			}
+		}
+		if (!compiledModule) {
+			try {
+				if (typeof XMLHttpRequest === "function") {
+					var xhr = new XMLHttpRequest();
+					xhr.open("GET", resolveWasmUrl(), false);
+					if (typeof xhr.overrideMimeType === "function") {
+						xhr.overrideMimeType("text/plain; charset=x-user-defined");
+					}
+					xhr.send(null);
+					if (xhr.status === 200 || xhr.status === 0) {
+						var txt = xhr.responseText || "";
+						var len = txt.length;
+						if (len > 0) {
+							var buf = new Uint8Array(len);
+							for (var i = 0; i < len; i++) { buf[i] = txt.charCodeAt(i) & 0xFF; }
+							compiledModule = new WebAssembly.Module(buf);
+						}
+					}
+				}
+			} catch (eXhr) {
+				return "WGSL WASM sync load failed: " + String(eXhr);
+			}
+		}
+		if (!compiledModule) {
+			return "WGSL WASM module unavailable";
+		}
+		try {
+			mainExports = new WebAssembly.Instance(compiledModule, {}).exports;
+			return null;
+		} catch (eInst) {
+			resetMainInstance();
+			return "WGSL WASM instantiate failed: " + String(eInst);
+		}
+	}
+
+	function translateGlsl450Sync(isFragment, glslSource) {
+		var err = ensureMainExportsSync();
+		if (err) { return errorJson(err); }
+		try {
+			var src = typeof glslSource === "string" ? glslSource : String(glslSource || "");
+			var srcLen, pa;
+			if (textEncoder && typeof textEncoder.encodeInto === "function") {
+				var maxNeed = src.length * 3 + 16;
+				ensureMainIn(maxNeed);
+				syncMainMem();
+				pa = mainInPtr;
+				srcLen = textEncoder.encodeInto(src, mainMemU8.subarray(pa, pa + src.length * 3 + 4)).written;
+			} else {
+				var bytes = encodeUtf8(src);
+				srcLen = bytes.length;
+				ensureMainIn(srcLen);
+				syncMainMem();
+				pa = mainInPtr;
+				mainMemU8.set(bytes, pa);
+			}
+			var r = mainExports.mcw_translate(isFragment ? 1 : 0, pa, srcLen, 0, 0);
+			syncMainMem();
+			var len = mainMemDv.getUint32(r, true);
+			var json = decodeUtf8(mainMemU8.subarray(r + 4, r + 4 + len));
+			mainExports.mcw_free_result(r);
+			if (mainExports.memory.buffer.byteLength > MAX_WASM_HEAP_BYTES) {
+				resetMainInstance();
+			}
+			return json;
+		} catch (ex) {
+			resetMainInstance();
+			try { mainExports = new WebAssembly.Instance(compiledModule, {}).exports; } catch (e2) {}
+			return errorJson("translator trapped: " + String(ex));
+		}
+	}
+
+	function preloadModule() {
+		if (compiledModule || compilePromise) { return; }
+		try {
+			var p = compileWasmModule();
+			if (p && typeof p.catch === "function") {
+				p.catch(function () {});
+			}
+		} catch (e) {}
+	}
+
 	function runMainThread(vs, fs) {
 		if (!mainExports) {
 			mainExports = new WebAssembly.Instance(compiledModule, {}).exports;
@@ -697,7 +797,9 @@
 	g.__mcwgsl = {
 		ready: isReady,
 		ensureReady: ensureReady,
+		preloadModule: preloadModule,
 		translateProgram: translateProgram,
+		translateGlsl450Sync: translateGlsl450Sync,
 		releaseWorkers: releaseWorkers
 	};
 })();

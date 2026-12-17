@@ -18,4 +18,8 @@ public interface ChannelHandler {
 
 	default void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
 	}
+
+	default void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
+		ctx.fireExceptionCaught(cause);
+	}
 }

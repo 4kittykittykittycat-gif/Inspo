@@ -43,6 +43,18 @@ public interface Channel extends AttributeMap {
 
 	ChannelPromise voidPromise();
 
+	default ChannelFuture newSucceededFuture() {
+		ChannelPromise promise = this.newPromise();
+		promise.trySuccess();
+		return promise;
+	}
+
+	default ChannelFuture newFailedFuture(final Throwable cause) {
+		ChannelPromise promise = this.newPromise();
+		promise.tryFailure(cause);
+		return promise;
+	}
+
 	ChannelFuture write(Object msg);
 
 	ChannelFuture write(Object msg, ChannelPromise promise);

@@ -209,7 +209,7 @@ public final class WebWorkerLifecycle {
 			return false;
 		}
 		java.util.Map<String, Boolean> wanted = WorldModProfile.previewClientModsForWorld(spec.levelId);
-		if (!net.minecraft.client.web.mods.WebMods.engineSetDiffers(wanted)) {
+		if (!net.minecraft.client.web.mods.WebMods.engineWorldDiffers(wanted)) {
 			return false;
 		}
 		String why = null;

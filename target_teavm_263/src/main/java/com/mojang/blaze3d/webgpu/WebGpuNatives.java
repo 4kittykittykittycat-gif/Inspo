@@ -477,6 +477,16 @@ public final class WebGpuNatives {
 	@JSBody(params = {"wgsl", "label"}, script = "return window.__mcgpu ? window.__mcgpu.packShaderModule(wgsl, label) : 0;")
 	static native int packShaderModule(String wgsl, String label);
 
+	@JSBody(script = "try { if (!window.__mcwgsl && typeof window.__minecraftEnsureWgsl === 'function') { window.__minecraftEnsureWgsl().then(function (ok) { if (ok && window.__mcwgsl && typeof window.__mcwgsl.preloadModule === 'function') { window.__mcwgsl.preloadModule(); } }); } else if (window.__mcwgsl && typeof window.__mcwgsl.preloadModule === 'function') { window.__mcwgsl.preloadModule(); } } catch (e) {}")
+	static native void preloadWgslTranslator();
+
+	@JSBody(params = {"isFragment", "glslSource"}, script =
+		"if (!window.__mcwgsl && typeof window.__minecraftEnsureWgsl === 'function') { try { window.__minecraftEnsureWgsl(); } catch (e) {} }"
+		+ " if (!window.__mcwgsl || typeof window.__mcwgsl.translateGlsl450Sync !== 'function') {"
+		+ " return '{\"ok\":false,\"error\":\"window.__mcwgsl.translateGlsl450Sync unavailable\"}';"
+		+ "} return window.__mcwgsl.translateGlsl450Sync(!!isFragment, glslSource);")
+	static native String translateGlsl450Sync(boolean isFragment, String glslSource);
+
 	@JSBody(params = {"specJson"}, script = "return window.__mcgpu ? window.__mcgpu.packLayout(specJson) : 0;")
 	static native int packLayout(String specJson);
 

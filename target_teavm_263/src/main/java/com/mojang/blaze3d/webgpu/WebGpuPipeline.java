@@ -31,6 +31,11 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 	static final int KIND_SAMPLER = 2;
 	static final int KIND_TEXTURE_2D = 3;
 	static final int KIND_TEXTURE_CUBE = 4;
+	static final int KIND_TEXTURE_SINT_2D = 5;
+	static final int KIND_TEXTURE_UINT_2D = 6;
+	static final int KIND_TEXTURE_DEPTH_2D = 7;
+	static final int KIND_TEXTURE_2D_ARRAY = 8;
+	static final int KIND_TEXTURE_3D = 9;
 
 	final BackendRenderPipeline.CreateInfo info;
 	final int id = WebGpuIds.next();
@@ -273,6 +278,11 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 			case "storage" -> KIND_STORAGE;
 			case "sampler" -> KIND_SAMPLER;
 			case "texture_cube" -> KIND_TEXTURE_CUBE;
+			case "texture_sint_2d" -> KIND_TEXTURE_SINT_2D;
+			case "texture_uint_2d" -> KIND_TEXTURE_UINT_2D;
+			case "texture_depth_2d" -> KIND_TEXTURE_DEPTH_2D;
+			case "texture_2d_array" -> KIND_TEXTURE_2D_ARRAY;
+			case "texture_3d" -> KIND_TEXTURE_3D;
 			default -> KIND_TEXTURE_2D;
 		};
 	}
@@ -447,9 +457,13 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 			if (kind == KIND_TEXTURE_2D) {
 				d = (depthTextureMask & (1L << texIndex)) != 0;
 				texIndex++;
+			} else if (kind == KIND_TEXTURE_DEPTH_2D || kind == KIND_TEXTURE_SINT_2D || kind == KIND_TEXTURE_UINT_2D) {
+				d = true;
 			} else if (kind == KIND_SAMPLER) {
 				Integer texKind = kinds.get(binding - 1);
-				d = texKind != null && texKind == KIND_TEXTURE_2D && i > 0 && depth[i - 1];
+				d = texKind != null && i > 0 && depth[i - 1]
+					&& (texKind == KIND_TEXTURE_2D || texKind == KIND_TEXTURE_DEPTH_2D
+						|| texKind == KIND_TEXTURE_SINT_2D || texKind == KIND_TEXTURE_UINT_2D);
 			}
 			depth[i] = d;
 			if (kind == KIND_UNIFORM) {
@@ -459,7 +473,16 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 				layout.append(',');
 			}
 			layout.append("{\"b\":").append(binding).append(",\"v\":").append(visibility.get(binding))
-				.append(",\"k\":\"").append(kindName(kind)).append("\",\"d\":").append(d).append('}');
+				.append(",\"k\":\"").append(kindName(kind)).append("\",\"d\":").append(d);
+			String sampleType = kindSampleType(kind);
+			if (sampleType != null) {
+				layout.append(",\"st\":\"").append(sampleType).append('"');
+			}
+			String viewDim = kindViewDimension(kind);
+			if (viewDim != null) {
+				layout.append(",\"dim\":\"").append(viewDim).append('"');
+			}
+			layout.append('}');
 			i++;
 		}
 		layout.append(']');
@@ -480,6 +503,23 @@ final class WebGpuPipeline implements BackendRenderPipeline {
 			case KIND_SAMPLER -> "sampler";
 			case KIND_TEXTURE_CUBE -> "texture_cube";
 			default -> "texture_2d";
+		};
+	}
+
+	private static String kindSampleType(int kind) {
+		return switch (kind) {
+			case KIND_TEXTURE_SINT_2D -> "sint";
+			case KIND_TEXTURE_UINT_2D -> "uint";
+			case KIND_TEXTURE_DEPTH_2D -> "depth";
+			default -> null;
+		};
+	}
+
+	private static String kindViewDimension(int kind) {
+		return switch (kind) {
+			case KIND_TEXTURE_2D_ARRAY -> "2d-array";
+			case KIND_TEXTURE_3D -> "3d";
+			default -> null;
 		};
 	}
 

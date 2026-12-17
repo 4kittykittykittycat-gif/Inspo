@@ -716,6 +716,86 @@ public class TCollections extends TObject {
         };
     }
 
+    public static <T> TSortedSet<T> unmodifiableSortedSet(final TSortedSet<T> s) {
+        TObjects.requireNonNull(s);
+        return new UnmodifiableSortedSet<>(s);
+    }
+
+    private static final class UnmodifiableSortedSet<T> extends TAbstractSet<T> implements TSortedSet<T> {
+        private final TSortedSet<T> s;
+
+        UnmodifiableSortedSet(final TSortedSet<T> s) {
+            this.s = s;
+        }
+
+        @Override public TIterator<T> iterator() {
+            return unmodifiableIterator(s.iterator());
+        }
+        @Override public int size() {
+            return s.size();
+        }
+        @Override public boolean isEmpty() {
+            return s.isEmpty();
+        }
+        @Override public boolean contains(Object o) {
+            return s.contains(o);
+        }
+        @Override public boolean containsAll(TCollection<?> coll) {
+            return s.containsAll(coll);
+        }
+        @Override public void forEach(Consumer<? super T> action) {
+            s.forEach(action);
+        }
+        @Override public Object[] toArray() {
+            return s.toArray();
+        }
+        @Override public <E> E[] toArray(E[] a) {
+            return s.toArray(a);
+        }
+        @Override public boolean equals(Object o) {
+            return o == this || s.equals(o);
+        }
+        @Override public int hashCode() {
+            return s.hashCode();
+        }
+        @Override public String toString() {
+            return s.toString();
+        }
+        @Override public TComparator<? super T> comparator() {
+            return s.comparator();
+        }
+        @Override public TSortedSet<T> subSet(T fromElement, T toElement) {
+            return unmodifiableSortedSet(s.subSet(fromElement, toElement));
+        }
+        @Override public TSortedSet<T> headSet(T toElement) {
+            return unmodifiableSortedSet(s.headSet(toElement));
+        }
+        @Override public TSortedSet<T> tailSet(T fromElement) {
+            return unmodifiableSortedSet(s.tailSet(fromElement));
+        }
+        @Override public T first() {
+            return s.first();
+        }
+        @Override public T last() {
+            return s.last();
+        }
+        @Override public T getFirst() {
+            return s.getFirst();
+        }
+        @Override public T getLast() {
+            return s.getLast();
+        }
+        @Override public T removeFirst() {
+            throw new UnsupportedOperationException();
+        }
+        @Override public T removeLast() {
+            throw new UnsupportedOperationException();
+        }
+        @Override public TSortedSet<T> reversed() {
+            return unmodifiableSortedSet(s.reversed());
+        }
+    }
+
     public static <K, V> TSortedMap<K, V> unmodifiableSortedMap(TSortedMap<K, ? extends V> map) {
         @SuppressWarnings("unchecked")
         TSortedMap<K, V> typed = (TSortedMap<K, V>) map;

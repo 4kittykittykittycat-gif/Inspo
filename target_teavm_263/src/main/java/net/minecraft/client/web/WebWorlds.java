@@ -46,6 +46,7 @@ public final class WebWorlds {
 		SelectWorldScreen.importWorldOverride = WebWorlds::importWorld;
 		SelectWorldScreen.importWorldTitleOverride = Component.literal("Import World");
 		SelectWorldScreen.editWorldModsOverride = WebWorlds::openExistingWorldMods;
+		SelectWorldScreen.showWorldModsHook = () -> WorldModProfile.hasEligibleWorldMods() || WorldModProfile.hasAnySavedModdedWorld();
 		EditWorldScreen.openWorldFolderOverride = WebWorlds::exportWorld;
 		EditWorldScreen.openWorldFolderTitleOverride = Component.literal("Download World (.zip)");
 		// The worlds live with the worker: until it has listed them, "no worlds" is not known, and no new one is started.
@@ -57,6 +58,9 @@ public final class WebWorlds {
 		CreateWorldScreen.openWorldModsHook = WebWorlds::openCreateWorldMods;
 		CreateWorldScreen.worldModsLabelHook = screen -> {
 			WorldModProfile draft = draftProfileOf(screen);
+			if (!draft.isModded() && !WorldModProfile.hasEligibleWorldMods()) {
+				return null;
+			}
 			Component label = Component.literal(draft.createButtonLabel());
 			if (draft.hasModpack()) {
 				return label.copy().withColor(0xFFD48BFF);

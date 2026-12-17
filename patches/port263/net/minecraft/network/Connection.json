@@ -1,1 +1,106 @@
-[{"start":761,"delete":0,"insert":"import io.netty.channel.local.LocalAddress;\n"},{"start":4494,"delete":0,"insert":["   private static volatile @Nullable RemoteConnector remoteConnector;\n\n   @FunctionalInterface\n   public interface RemoteConnector {\n      ChannelFuture connect(\n         InetSocketAddress address,",{"copy":17621,"length":44},"Connection connection, ChannelInitializer<Channel> initializer\n      );\n   }\n\n   public static void setRemoteConnector(@Nullable RemoteConnector connector) {\n      remoteConnector = connector;\n   }\n"]},{"start":17374,"delete":0,"insert":"   public boolean isLocalTransport() {\n      return this.isMemoryConnection() || this.address instanceof LocalAddress;\n   }\n\n"},{"start":18203,"delete":6,"insert":"ChannelInitializer<Channel>"},{"start":18210,"delete":3,"insert":"initializer"},{"start":18214,"delete":65,"insert":"= "},{"start":18853,"delete":0,"insert":";\n      RemoteConnector connector = remoteConnector;\n      if (connector != null"},{"start":18854,"delete":0,"insert":[" {\n         return connector.",{"copy":17925,"length":49},", initializer);\n      }\n\n      ",{"copy":18203,"length":76},"initializer)\n         "]}]
+[
+  {
+    "start": 761,
+    "delete": 0,
+    "insert": "import io.netty.channel.local.LocalAddress;\n"
+  },
+  {
+    "start": 4494,
+    "delete": 0,
+    "insert": [
+      "   private static volatile @Nullable RemoteConnector remoteConnector;\n\n   @FunctionalInterface\n   public interface RemoteConnector {\n      ChannelFuture connect(\n         InetSocketAddress address,",
+      {
+        "copy": 17621,
+        "length": 44
+      },
+      "Connection connection, ChannelInitializer<Channel> initializer\n      );\n   }\n\n   public interface ViaHooks {\n      @Nullable ChannelFuture probeThenConnect(\n         InetSocketAddress address,",
+      {
+        "copy": 17621,
+        "length": 44
+      },
+      "java.util.function.Supplier<ChannelFuture> connectAction\n      );\n\n      void attachIfOlderServer(Channel channel, String hostName, int port);\n\n      void rememberServerProtocol(String rawAddress, int protocol);\n\n      boolean isProtocolSupported(int protocol);\n   }\n\n   private static volatile @Nullable ViaHooks viaHooks;\n\n   public static void setRemoteConnector(@Nullable RemoteConnector connector) {\n      remoteConnector = connector;\n   }\n\n   public static void setViaHooks(@Nullable ViaHooks hooks) {\n      viaHooks = hooks;\n   }\n\n   public static void rememberViaServerProtocol(final String rawAddress, final int protocol) {\n      ViaHooks hooks = viaHooks;\n      if (hooks != null) {\n         hooks.rememberServerProtocol(rawAddress, protocol",
+      {
+        "copy": 21153,
+        "length": 34
+      },
+      "boolean isViaProtocolSupported(final int protocol) {\n      ViaHooks hooks = viaHooks;\n      return hooks != null && hooks.isProtocolSupported(protocol);\n   }\n"
+    ]
+  },
+  {
+    "start": 13074,
+    "delete": 0,
+    "insert": [
+      "            if (intent != ClientIntent.STATUS && !this.isLocalTransport()) {\n               ViaHooks hooks = viaHooks;\n               if (hooks != null) {\n                  hooks.attachIfOlderServer(this.channel, hostName, port",
+      {
+        "copy": 6814,
+        "length": 34
+      }
+    ]
+  },
+  {
+    "start": 17374,
+    "delete": 0,
+    "insert": "   public boolean isLocalTransport() {\n      return this.isMemoryConnection() || this.address instanceof LocalAddress;\n   }\n\n"
+  },
+  {
+    "start": 18203,
+    "delete": 6,
+    "insert": "ChannelInitializer<Channel>"
+  },
+  {
+    "start": 18210,
+    "delete": 3,
+    "insert": "initializer"
+  },
+  {
+    "start": 18214,
+    "delete": 65,
+    "insert": "= "
+  },
+  {
+    "start": 18853,
+    "delete": 0,
+    "insert": ";\n      java.util.function.Supplier<ChannelFuture> connectAction = () -> {\n         RemoteConnector connector = remoteConnector;\n         if (connector != null"
+  },
+  {
+    "start": 18854,
+    "delete": 91,
+    "insert": [
+      " {\n            return connector.",
+      {
+        "copy": 17925,
+        "length": 49
+      },
+      ", initializer);\n         }\n\n         ",
+      {
+        "copy": 18203,
+        "length": 76
+      },
+      "initializer)\n            ",
+      {
+        "copy": 18854,
+        "length": 93
+      },
+      "\n      };\n      ViaHooks hooks = viaHooks;\n      if (hooks",
+      {
+        "copy": 14626,
+        "length": 35
+      },
+      "probed = hooks.probeThenC",
+      {
+        "copy": 17926,
+        "length": 45
+      },
+      "Action);\n         if (probed != null) {\n            return probed;\n         }\n      }\n\n      ",
+      {
+        "copy": 18203,
+        "length": 7
+      },
+      "connectAction.get",
+      {
+        "copy": 18223,
+        "length": 1
+      }
+    ]
+  }
+]
