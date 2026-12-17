@@ -75680,17 +75680,23 @@ v.__ev=p.calls;
 return e;}
 /** An object JavaScript keeps itself although the engine has its class (mods cannot extend that one): the engine
     gets an object of its own class with the same fields. */
+const copyOutActive=new Map();
 function copyOut(v,c){
+const active=copyOutActive.get(v);
+if(active!==undefined)return active;
 const base=baseOf(c),n=allocNo.get(base._eng);
 if(n===undefined)throw rt.makeException(_JL+"InstantiationError",base.name);
 const o=new(ctorOf(base))(null);
 o.__e=E["a_"+(n>>8)](n&255,o,null);
+copyOutActive.set(v,o.__e);
+try{
 for(let u=base,d=0;u&&u._eng!==undefined&&d<64;d++){
 const p=protoOf(u);
 for(const k of Object.getOwnPropertyNames(p)){
 const a=Object.getOwnPropertyDescriptor(p,k);
 if(a&&a.set&&k!=="__fields"&&v[k]!==undefined)a.set.call(o,v[k]);}
 u=u.superName?rt._resolveClassNoInit(u.superName):null;}
+}finally{copyOutActive.delete(v);}
 return o.__e;}
 // ---- Calls from the engine.
 const replaced=new Map();

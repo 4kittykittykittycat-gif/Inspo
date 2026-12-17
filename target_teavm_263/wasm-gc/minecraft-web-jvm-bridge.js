@@ -69786,13 +69786,13 @@ var realMc=null,realGui=null,realCurScr=null;
 if(rt0&&rt0._engine&&typeof rt0.invokeStatic==="function"){
 try{
 realMc=rt0.invokeStatic(_MC+"Minecraft","getInstance","()L"+_MC+"Minecraft;",[]);
-realGui=realMc&&typeof rt0.getField==="function"?rt0.getField(realMc,"gui","L"+_MG+"Gui;"):null;
+realGui=realMc&&typeof rt0.getField==="function"?rt0.getField(realMc,_MC+"Minecraft","gui","L"+_MG+"Gui;"):null;
 }catch(_eEngineScr){realMc=null;realGui=null;}
 if(realGui){
 try{
 if(typeof rt0.invokeVirtual==="function"){realCurScr=rt0.invokeVirtual(realGui,"screen","()L"+_MGS+"Screen;",[]);}
 }catch(_eCurScrM){
-try{if(typeof rt0.getField==="function"){realCurScr=rt0.getField(realGui,"screen","L"+_MGS+"Screen;");}}catch(_eCurScrF){realCurScr=null;}}}}
+try{if(typeof rt0.getField==="function"){realCurScr=rt0.getField(realGui,_MG+"Gui","screen","L"+_MGS+"Screen;");}}catch(_eCurScrF){realCurScr=null;}}}}
 var parentScr=realCurScr||ctx0._activeModScreen||makeScreenObj(ctx0,"ModsScreen","Mods");
 var scr=null;
 var lowId=String(entry.modId||"").toLowerCase();
