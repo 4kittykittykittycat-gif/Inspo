@@ -26,7 +26,9 @@ import net.minecraft.client.renderer.block.dispatch.WeightedVariants;
 import net.minecraft.client.renderer.block.dispatch.multipart.MultiPartModel;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.SimpleModelWrapper;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -2601,9 +2603,13 @@ public final class Web263MeshOffload {
 
       int traits;
       int id;
-      if (model instanceof SingleVariant single) {
+      if (model != null && model.getClass() == SingleVariant.class) {
+         SingleVariant single = (SingleVariant)model;
          BlockStateModelPart part = single.web263Part();
          int part0 = partId(part);
+         if (part0 == 65535) {
+            return 65535;
+         }
          traits = partTraits.get(part);
          id = modelIds.size();
          recordStart = defLength;
@@ -2611,7 +2617,8 @@ public final class Web263MeshOffload {
          d16(id);
          d8(0);
          d16(part0);
-      } else if (model instanceof WeightedVariants weighted) {
+      } else if (model != null && model.getClass() == WeightedVariants.class) {
+         WeightedVariants weighted = (WeightedVariants)model;
          List<Weighted<BlockStateModel>> entries = weighted.web263List().unwrap();
          int[] children = new int[entries.size()];
          int total = 0;
@@ -2640,7 +2647,8 @@ public final class Web263MeshOffload {
             d32(entries.get(i).weight());
             d16(children[i]);
          }
-      } else if (model instanceof MultiPartModel multi) {
+      } else if (model != null && model.getClass() == MultiPartModel.class) {
+         MultiPartModel multi = (MultiPartModel)model;
          List<BlockStateModel> models = multi.web263Models();
          int[] children = new int[models.size()];
          traits = 0;
@@ -2679,6 +2687,13 @@ public final class Web263MeshOffload {
    }
 
    private static int partId(final BlockStateModelPart part) {
+      if (part == null || part.getClass() != SimpleModelWrapper.class) {
+         return 65535;
+      }
+      QuadCollection qc = ((SimpleModelWrapper)part).quads();
+      if (qc == null || qc.getClass() != QuadCollection.class) {
+         return 65535;
+      }
       Integer existing = partIds.get(part);
       if (existing != null) {
          return existing;

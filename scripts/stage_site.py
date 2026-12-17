@@ -93,6 +93,7 @@ ENGINE_FILES = ("classes263.wasm", "classes263.wasm-runtime.js")
 MOD_ENGINE_WASM = "classes263m.wasm"
 MOD_ENGINE_PARTS = (("table", "engine-table.json"), ("classes", "engine-classes.zip"), ("mixins", "mixin-classes.zip"))
 MOD_ENGINE_FABRIC = "fabric-api.jar"
+MOD_ENGINE_INTERMEDIARY = "intermediary-121.pack"
 MOD_ENGINE_PIN = REPO / "scripts" / "mod_engine" / "fabric_api.json"
 ENGINE_PARTS_MARK = "/*ENGINE_PARTS*/null/*ENGINE_PARTS_END*/"
 WGSL_TRANSLATOR_WASM = "minecraft_web_wgsl.wasm"
@@ -983,6 +984,11 @@ def stage_mod_engine(args, out):
                 raise StageError("%s is not the Fabric API that %s names" % (fabric, MOD_ENGINE_PIN.name))
         (engine / MOD_ENGINE_FABRIC).write_bytes(data)
         parts["fabric"] = "engine/%s?v=%s" % (MOD_ENGINE_FABRIC, sha256(data)[:12])
+    intermediary = folder / MOD_ENGINE_INTERMEDIARY
+    if intermediary.is_file():
+        idata = intermediary.read_bytes()
+        (engine / MOD_ENGINE_INTERMEDIARY).write_bytes(idata)
+        parts["intermediary"] = "engine/%s?v=%s" % (MOD_ENGINE_INTERMEDIARY, sha256(idata)[:12])
         sizes.append("%s %s" % (MOD_ENGINE_FABRIC, megabytes(len(data))))
     print("mod engine: %s %s; %s" % (MOD_ENGINE_WASM, megabytes(len(wasm)), "; ".join(sizes)))
     return parts
@@ -1100,6 +1106,7 @@ def stage_page(args, jar, out, work):
             ("webcraft-update-feed", app_ver_meta.get("feedUrl", "")),
             ("webcraft-download-url", app_ver_meta.get("downloadUrl", "")),
             ("webcraft-offline-url", app_ver_meta.get("offlineHtmlUrl", "")),
+            ("webcraft-offline-silent-url", app_ver_meta.get("offlineSilentHtmlUrl", "")),
         )
         for mname, mval in meta_pairs:
             if mval:

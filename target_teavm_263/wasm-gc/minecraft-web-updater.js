@@ -8,8 +8,9 @@
 
 	var LS_IGNORED = "webcraft.updater.ignoredVersion";
 	var DEFAULT_FEED = "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json";
-	var DEFAULT_DOWNLOAD = "https://github.com/chiikabu/webcraft/releases/latest";
-	var DEFAULT_OFFLINE_HTML = "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html";
+	var DEFAULT_DOWNLOAD = "https://chiikabu.moe/minecraft/download";
+	var DEFAULT_OFFLINE_HTML = "https://chiikabu.moe/minecraft/download";
+	var DEFAULT_OFFLINE_SILENT_HTML = "https://chiikabu.moe/minecraft/download-silent";
 	var FETCH_TIMEOUT_MS = 6000;
 	var SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
 
@@ -146,6 +147,18 @@
 		return false;
 	}
 
+	function isSilentBuild() {
+		try {
+			if (root.__minecraftHasSounds === false) { return true; }
+			if (root.__minecraftHasSounds === true) { return false; }
+			var buildMeta = readMeta("minecraft-build", "").toLowerCase();
+			if (buildMeta.indexOf("silent") >= 0) { return true; }
+			if (buildMeta.indexOf("sound") >= 0) { return false; }
+			if (readMeta("minecraft-has-sfx", "") === "1") { return false; }
+		} catch (e) {}
+		return false;
+	}
+
 	function fetchJsonWithTimeout(url, timeoutMs) {
 		if (typeof fetch !== "function") { return Promise.reject(new Error("fetch unavailable")); }
 		var ctrl = typeof AbortController === "function" ? new AbortController() : null;
@@ -169,6 +182,7 @@
 	var configuredFeed = root.__webcraftUpdateFeed || readMeta("webcraft-update-feed", DEFAULT_FEED);
 	var configuredDownload = root.__webcraftDownloadUrl || readMeta("webcraft-download-url", DEFAULT_DOWNLOAD);
 	var configuredOfflineHtml = root.__webcraftOfflineHtmlUrl || readMeta("webcraft-offline-url", DEFAULT_OFFLINE_HTML);
+	var configuredOfflineSilentHtml = root.__webcraftOfflineSilentHtmlUrl || readMeta("webcraft-offline-silent-url", DEFAULT_OFFLINE_SILENT_HTML);
 
 	var state = {
 		checked: false,
@@ -180,6 +194,7 @@
 		releases: [],
 		downloadUrl: configuredDownload,
 		offlineHtmlUrl: configuredOfflineHtml,
+		offlineSilentHtmlUrl: configuredOfflineSilentHtml,
 		ignored: false,
 		error: ""
 	};
@@ -210,6 +225,7 @@
 			releaseDate: new Date().toISOString().slice(0, 10),
 			downloadUrl: configuredDownload,
 			offlineHtmlUrl: configuredOfflineHtml,
+			offlineSilentHtmlUrl: configuredOfflineSilentHtml,
 			releases: [
 				{
 					version: mockVer,
@@ -246,6 +262,9 @@
 		}
 		if (typeof manifest.offlineHtmlUrl === "string" && manifest.offlineHtmlUrl.trim()) {
 			state.offlineHtmlUrl = manifest.offlineHtmlUrl.trim();
+		}
+		if (typeof manifest.offlineSilentHtmlUrl === "string" && manifest.offlineSilentHtmlUrl.trim()) {
+			state.offlineSilentHtmlUrl = manifest.offlineSilentHtmlUrl.trim();
 		}
 		var ignoredVer = getIgnoredVersion();
 		state.ignored = (ignoredVer === remoteVer);
@@ -354,15 +373,18 @@
 	function applyUpdate() {
 		var offline = isOfflineBuild();
 		if (offline) {
-			var targetUrl = state.offlineHtmlUrl || state.downloadUrl || DEFAULT_DOWNLOAD;
+			var silent = isSilentBuild();
+			var targetUrl = silent
+				? (state.offlineSilentHtmlUrl || DEFAULT_OFFLINE_SILENT_HTML)
+				: (state.offlineHtmlUrl || state.downloadUrl || DEFAULT_DOWNLOAD);
 			statusNote = "Opening download for v" + state.latestVersion + ". Open the downloaded file to finish updating.";
 			try {
 				var a = document.createElement("a");
 				a.href = targetUrl;
 				a.target = "_blank";
 				a.rel = "noopener noreferrer";
-				if (state.offlineHtmlUrl && targetUrl === state.offlineHtmlUrl) {
-					a.download = "webcraft-" + state.latestVersion + ".html";
+				if (/\.html(?:[?#]|$)/i.test(targetUrl)) {
+					a.download = (silent ? "webcraft-silent-" : "webcraft-") + state.latestVersion + ".html";
 				}
 				document.body.appendChild(a);
 				a.click();
@@ -423,6 +445,8 @@
 				releases: state.releases.slice(),
 				downloadUrl: state.downloadUrl,
 				offlineHtmlUrl: state.offlineHtmlUrl,
+				offlineSilentHtmlUrl: state.offlineSilentHtmlUrl,
+				isSilent: isSilentBuild(),
 				ignored: state.ignored,
 				isOffline: isOfflineBuild(),
 				note: statusNote,

@@ -11,8 +11,9 @@
 	<meta name="webcraft-version" content="26.3.1" />
 	<meta name="webcraft-experiments" content="" />
 	<meta name="webcraft-update-feed" content="https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json" />
-	<meta name="webcraft-download-url" content="https://github.com/chiikabu/webcraft/releases/latest" />
-	<meta name="webcraft-offline-url" content="https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html" />
+	<meta name="webcraft-download-url" content="https://chiikabu.moe/minecraft/download" />
+	<meta name="webcraft-offline-url" content="https://chiikabu.moe/minecraft/download" />
+	<meta name="webcraft-offline-silent-url" content="https://chiikabu.moe/minecraft/download-silent" />
 	<link rel="icon" href="favicon.png" />
 	<script src="minecraft-web-auth-vault.js"></script>
 	<script>
@@ -1365,16 +1366,32 @@
 						if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", reason, requestedProfile);
 						if (engineMods) {
 							engineMods = null;
-							console.error("[26.3-wasm-gc] the mods failed to start; going on without them", reason);
+							console.error("[26.3-wasm-gc] the mods failed to start; recovering", reason);
 							window.__minecraftWebSharedModule = null;
 							window.__minecraftEngineChosen = false;
-							var modsNotice = "The mods failed to start \u2014 starting without them...";
+							var rec = null;
+							try {
+								if (window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.engineRecoverFromFailure === "function") {
+									rec = window.EaglerJvmTranslator.engineRecoverFromFailure(reason, "Starting game with mods");
+								}
+							} catch (recErr) {}
+							if (rec && rec.action === "reload") {
+								var isoNotice = (rec.culprit ? rec.culprit : "A mod") + " failed to load \u2014 restarting without it...";
+								if (shell && typeof shell.bootRecovery === "function") {
+									shell.bootRecovery("mods", isoNotice);
+								} else {
+									stage(isoNotice, null);
+								}
+								setTimeout(function () { location.reload(); }, 450);
+								return "reloading";
+							}
+							var modsNotice = (rec && rec.culprit ? rec.culprit + " failed to load" : "Mods failed to start") + " \u2014 starting without broken mods...";
 							if (shell && typeof shell.bootRecovery === "function") {
 								shell.bootRecovery("mods", modsNotice);
 							} else {
 								stage(modsNotice, null);
 							}
-							return;
+							return "vanilla";
 						}
 						console.error("[26.3-wasm-gc] mod profile '" + requestedProfile + "' failed to boot; falling back to vanilla", reason);
 						try { window.localStorage.removeItem(MOD_PROFILE_LS_KEY); } catch (e) {}
@@ -1823,7 +1840,8 @@
 						shell.on("ready", onReadyClearSaved);
 					}
 					async function recoverFromMainCrash(err) {
-						fallbackToVanilla(err);
+						var fbAction = fallbackToVanilla(err);
+						if (fbAction === "reloading") { return; }
 						window.__minecraftParsedAssetsIndex = undefined;
 						if (savedAssetsIndex != null) {
 							window.__minecraftAssetsIndex = savedAssetsIndex;

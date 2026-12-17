@@ -18,6 +18,7 @@ _FILES = {
     "mixins": "engine/mixin-classes.wcp.gz",
     "table": "engine/engine-table.json.gz",
     "fabric": "engine/fabric-api.jar",
+    "intermediary": "engine/intermediary-121.pack",
 }
 
 
@@ -72,7 +73,7 @@ def collect(site):
         raise ValueError("Unexpected mod engine runtime or SIMD script")
     content = {}
     for key, filename in _FILES.items():
-        if key == "fabric" and key not in parts:
+        if key in ("fabric", "intermediary") and key not in parts:
             continue
         data = (root / filename).read_bytes()
         tag = _tag(data)
@@ -96,4 +97,6 @@ def collect(site):
         if key not in ("translator", "bridge"):
             content[key] = data
     meta = {"sizes": sizes, "fabric": "fabric" in content}
+    if "intermediary" in content:
+        meta["intermediary"] = True
     return json.dumps(meta, separators=(",", ":")), content

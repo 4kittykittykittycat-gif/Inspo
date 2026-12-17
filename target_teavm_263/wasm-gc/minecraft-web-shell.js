@@ -348,10 +348,14 @@
 		}
 		if (window.__minecraftEngineSite && window.__minecraftEngineSite.detail) add(window.__minecraftEngineSite.detail);
 		if (window.__minecraftLastModError) add(window.__minecraftLastModError);
+		if (window.__minecraftLastModCulprit && window.__minecraftLastModCulprit.detail) add(window.__minecraftLastModCulprit.detail);
 		if (window.__minecraftLastConsoleError) add(window.__minecraftLastConsoleError);
-		if (parts.length === 0 && error && typeof error === "object" && error.stack) {
+		// If we only have a bare Java exception class (e.g. "java.lang.AssertionError") with no message or location,
+		// also append top JS/JVM stack frames so the error is always actionable.
+		var needsMoreDetail = parts.length === 0 || (parts.length === 1 && /^[a-z0-9_$.]+$/i.test(parts[0]));
+		if (needsMoreDetail && error && typeof error === "object" && error.stack) {
 			var lines = String(error.stack).split(/\r?\n/);
-			for (var li = 0; li < lines.length && parts.length < 2; li++) {
+			for (var li = 0; li < lines.length && parts.length < 3; li++) {
 				var ln = lines[li].trim();
 				if (!isGenericErrText(ln)) add(ln);
 			}
@@ -374,7 +378,7 @@
 							if (a && typeof a === "object" && a.message && !isGenericErrText(a.message)) return String(a.message);
 							return "";
 						}).join(" ").trim();
-						if (joined && /(?:Caused by:|ReportedException:|NoSuchMethodError:|NoClassDefFoundError:|LinkageError:|VerifyError:|IllegalStateException:|NullPointerException:|ClassCastException:|java\.lang\.(?:Error|Exception|RuntimeException):)/i.test(joined)) {
+						if (joined && /(?:Caused by:|ReportedException:|AssertionError|NoSuchMethodError|NoClassDefFoundError|LinkageError|VerifyError|IllegalStateException|NullPointerException|ClassCastException|java\.lang\.(?:Error|Exception|RuntimeException))/i.test(joined)) {
 							window.__minecraftLastConsoleError = joined.slice(0, 600);
 						}
 					} catch (_ce) {}

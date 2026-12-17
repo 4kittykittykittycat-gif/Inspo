@@ -3272,6 +3272,15 @@
 		return s.indexOf("26.") === 0;
 	}
 
+	function is121xVersion(v) {
+		var s = String(v || "");
+		return s === "1.21" || s.indexOf("1.21.") === 0 || s.indexOf("1.21-") === 0;
+	}
+
+	function isCompatMcVersion(v) {
+		return is26xVersion(v) || is121xVersion(v);
+	}
+
 	function parseMcVersionKey(raw) {
 		var s = String(raw || "").trim();
 		if (!s) { return [0, 0, 0, 0, 0, 0]; }
@@ -3417,6 +3426,8 @@
 				facets.push(["versions:26.3", "versions:26.3.0", "versions:26.3.1", "versions:26.3.2", "versions:26.3-rc-1", "versions:26.3-rc-2", "versions:26.3-rc-3"]);
 			} else if (mcVersion === "26.x") {
 				facets.push(["versions:26.3", "versions:26.3.0", "versions:26.3.1", "versions:26.3.2", "versions:26.2", "versions:26.1.2", "versions:26.1.1", "versions:26.1"]);
+			} else if (mcVersion === "1.21.x" || mcVersion === "1.21") {
+				facets.push(["versions:1.21.11", "versions:1.21.10", "versions:1.21.8", "versions:1.21.7", "versions:1.21.6", "versions:1.21.5", "versions:1.21.4", "versions:1.21.3", "versions:1.21.1", "versions:1.21"]);
 			} else {
 				facets.push(["versions:" + mcVersion]);
 			}
@@ -5704,6 +5715,16 @@
 			}
 			return false;
 		}
+		function has121x(v) {
+			if (!v.gameVersions) { return false; }
+			for (var k = 0; k < v.gameVersions.length; k++) {
+				if (is121xVersion(v.gameVersions[k])) { return true; }
+			}
+			return false;
+		}
+		function hasCompatMc(v) {
+			return has26x(v) || has121x(v);
+		}
 		// A file whose version number names another 26.x game version ("5.4.4+26.4" tagged 26.3 on
 		// Modrinth) is built against that game's API; one that names 26.3, or no game version, wins.
 		function namedGameRank(v) {
@@ -5737,17 +5758,19 @@
 				else if (has263Family(v)) { mcRank = 1; }
 				else if (hasOverlap(v)) { mcRank = 2; }
 				else if (has26x(v)) { mcRank = 3; }
-				else { mcRank = 4; }
+				else if (has121x(v)) { mcRank = 4; }
+				else { mcRank = 5; }
 			} else {
 				if (hasOverlap(v)) { mcRank = 0; }
 				else if (hasExact263(v)) { mcRank = 1; }
 				else if (has263Family(v)) { mcRank = 2; }
 				else if (has26x(v)) { mcRank = 3; }
-				else { mcRank = 4; }
+				else if (has121x(v)) { mcRank = 4; }
+				else { mcRank = 5; }
 			}
-			// The game always runs 26.3: sharing an old version with a multi-version parent does not help.
+			// The game always runs 26.3: Fabric API must stay on 26.3; regular mods allow 26.x and 1.21.x compat.
 			if (force263 && !has263Family(v)) { continue; }
-			if (strictMc && !has26x(v)) { continue; }
+			if (strictMc && !hasCompatMc(v)) { continue; }
 			var rangeHit = fabricVersionMatches(wantRange, v.versionNumber);
 			// A file whose version cannot be read is not ranked below an older one that can.
 			var rangeRank = rangeHit === false ? 1 : 0;
@@ -5779,7 +5802,7 @@
 		var preferredLoader = String((opts && opts.loader) || "fabric");
 		var defaultMcVersions = (opts && Array.isArray(opts.mcVersions) && opts.mcVersions.length)
 			? opts.mcVersions
-			: ["26.3", "26.3.2", "26.3.1", "26.3.0", "26.2", "26.1.2", "26.1.1", "26.1"];
+			: ["26.3", "26.3.2", "26.3.1", "26.3.0", "26.2", "26.1.2", "26.1.1", "26.1", "1.21.11", "1.21.10", "1.21.8", "1.21.7", "1.21.6", "1.21.5", "1.21.4", "1.21.3", "1.21.1", "1.21"];
 		var maxDepth = Math.max(1, Math.min(16, (opts && (opts.maxDepth | 0)) || 8));
 		var maxDeps = Math.max(1, Math.min(64, (opts && (opts.maxDeps | 0)) || 32));
 		var inspectJars = (opts && opts.inspectJars !== undefined) ? !!opts.inspectJars : true;
@@ -5851,10 +5874,10 @@
 			});
 		}
 
-		function versionSupports26x(v) {
+		function versionSupportsCompat(v) {
 			if (!v || !Array.isArray(v.gameVersions)) { return false; }
 			for (var k = 0; k < v.gameVersions.length; k++) {
-				if (is26xVersion(v.gameVersions[k])) { return true; }
+				if (isCompatMcVersion(v.gameVersions[k])) { return true; }
 			}
 			return false;
 		}
@@ -6225,10 +6248,10 @@
 					if (exactVer) {
 						var evLoaderOk = (meta.projectType !== "mod" || !depLoader)
 							|| loaderCompatibilityRank(exactVer.loaders, depLoader) >= 0;
-						// A pin to a file for an older Minecraft line falls back to the project's 26.x files;
+						// A pin to a file for an older Minecraft line falls back to the project's 26.x / 1.21.x files;
 						// Fabric API must always target 26.3 to match the running game engine.
 						var evMcOk = meta.projectType !== "mod"
-							|| (isFabricApiDep ? (Array.isArray(exactVer.gameVersions) && exactVer.gameVersions.some(is263FamilyVersion)) : versionSupports26x(exactVer));
+							|| (isFabricApiDep ? (Array.isArray(exactVer.gameVersions) && exactVer.gameVersions.some(is263FamilyVersion)) : versionSupportsCompat(exactVer));
 						if (evLoaderOk && evMcOk) {
 							chosenExact = exactVer;
 						}
@@ -6441,7 +6464,7 @@
 						range: isFabricApiCand ? undefined : wantRange
 					});
 					if (!picked) {
-						rejected.push((meta.slug || pid) + " (no 26.x file)");
+						rejected.push((meta.slug || pid) + " (no 26.x/1.21.x file)");
 						return tryCandidate(cands, ci + 1, onExhausted);
 					}
 					var trusted = lookupKey === "fabric-api" || isCuratedModSlug(lookupKey, meta.slug);

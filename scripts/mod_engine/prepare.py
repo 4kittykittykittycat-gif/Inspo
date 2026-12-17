@@ -127,6 +127,11 @@ def prepare(args):
             shutil.copyfile(path, args.out / path.name)
         if args.fabric_api:
             shutil.copyfile(args.fabric_api, args.out / "fabric-api.jar")
+        try:
+            import intermediary_pack
+            intermediary_pack.ensure_pack(args.out / "intermediary-121.pack", REPO / "build/cache/intermediary-121.pack")
+        except Exception as exc:
+            print(f"mod engine: skipped intermediary-121.pack ({exc})", flush=True)
 
 
 if __name__ == "__main__":

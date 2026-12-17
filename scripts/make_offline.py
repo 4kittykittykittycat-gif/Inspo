@@ -3660,10 +3660,11 @@ window.__minecraftBootMain = async function (__ctx) {
 					parts.classes = "embedded:engine-classes.wcp.gz";
 					parts.mixins = "embedded:mixin-classes.wcp.gz";
 					if (engineMetaObj.fabric) { parts.fabric = "embedded:fabric-api.jar"; }
+					if (engineMetaObj.intermediary) { parts.intermediary = "embedded:intermediary-121.pack"; }
 					var cachedEngine = null;
 					if (offlineCache && engineCacheKey) {
 						try {
-							var ewKey = engineCacheKey + ":w", etKey = engineCacheKey + ":t", ecKey = engineCacheKey + ":c", emKey = engineCacheKey + ":m", efKey = engineCacheKey + ":f";
+							var ewKey = engineCacheKey + ":w", etKey = engineCacheKey + ":t", ecKey = engineCacheKey + ":c", emKey = engineCacheKey + ":m", efKey = engineCacheKey + ":f", eiKey = engineCacheKey + ":i";
 							var ceReqs = [
 								Promise.resolve(offlineCache.get(ewKey)).catch(function () { return null; }),
 								Promise.resolve(offlineCache.get(etKey)).catch(function () { return null; }),
@@ -3672,11 +3673,19 @@ window.__minecraftBootMain = async function (__ctx) {
 							];
 							if (engineMetaObj.fabric) {
 								ceReqs.push(Promise.resolve(offlineCache.get(efKey)).catch(function () { return null; }));
+							} else {
+								ceReqs.push(Promise.resolve(null));
+							}
+							if (engineMetaObj.intermediary) {
+								ceReqs.push(Promise.resolve(offlineCache.get(eiKey)).catch(function () { return null; }));
+							} else {
+								ceReqs.push(Promise.resolve(null));
 							}
 							var ceArr = await Promise.all(ceReqs);
 							if (ceArr[0] && isWasmMagic(ceArr[0]) && ceArr[1] && ceArr[1].byteLength && ceArr[2] && ceArr[2].byteLength && ceArr[3] && ceArr[3].byteLength
-								&& (!engineMetaObj.fabric || (ceArr[4] && ceArr[4].byteLength))) {
-								cachedEngine = { wasm: ceArr[0], table: ceArr[1], classes: ceArr[2], mixins: ceArr[3], fabric: ceArr[4] || null };
+								&& (!engineMetaObj.fabric || (ceArr[4] && ceArr[4].byteLength))
+								&& (!engineMetaObj.intermediary || (ceArr[5] && ceArr[5].byteLength))) {
+								cachedEngine = { wasm: ceArr[0], table: ceArr[1], classes: ceArr[2], mixins: ceArr[3], fabric: ceArr[4] || null, intermediary: ceArr[5] || null };
 							}
 						} catch (eCe) { cachedEngine = null; }
 					}
@@ -3689,7 +3698,8 @@ window.__minecraftBootMain = async function (__ctx) {
 							table: cachedEngine.table,
 							classes: cachedEngine.classes,
 							mixins: cachedEngine.mixins,
-							fabric: cachedEngine.fabric || null
+							fabric: cachedEngine.fabric || null,
+							intermediary: cachedEngine.intermediary || null
 						};
 						cachedEngine = null;
 						console.info("[26.3-offline] warm-boot mod engine hit from IndexedDB cache");
@@ -3701,7 +3711,8 @@ window.__minecraftBootMain = async function (__ctx) {
 							engineData("table"),
 							engineData("classes"),
 							engineData("mixins"),
-							engineMetaObj.fabric ? engineData("fabric") : Promise.resolve(null)
+							engineMetaObj.fabric ? engineData("fabric") : Promise.resolve(null),
+							engineMetaObj.intermediary ? engineData("intermediary") : Promise.resolve(null)
 						]);
 						rawEngine = {
 							translator: jvmModSources.translator,
@@ -3709,7 +3720,8 @@ window.__minecraftBootMain = async function (__ctx) {
 							table: decodedParts[0],
 							classes: decodedParts[1],
 							mixins: decodedParts[2],
-							fabric: decodedParts[3]
+							fabric: decodedParts[3],
+							intermediary: decodedParts[4]
 						};
 						if (offlineCache && engineCacheKey) {
 							pendingEngineCacheEntry = {
@@ -3717,13 +3729,33 @@ window.__minecraftBootMain = async function (__ctx) {
 								table: decodedParts[0],
 								classes: decodedParts[1],
 								mixins: decodedParts[2],
-								fabric: decodedParts[3]
+								fabric: decodedParts[3],
+								intermediary: decodedParts[4]
 							};
 						}
 						decodedParts = null;
 					}
 				}
-				engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, raw: rawEngine, off: engineOff });
+				try {
+					engineMods = await window.EaglerJvmTranslator.engineBegin({ parts: parts, raw: rawEngine, off: engineOff });
+				} catch (enginePrepErr) {
+					console.error("[26.3-offline] mods failed to prepare; continuing without broken mods", enginePrepErr);
+					var prepRec = null;
+					try {
+						if (window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.engineRecoverFromFailure === "function") {
+							prepRec = window.EaglerJvmTranslator.engineRecoverFromFailure(enginePrepErr, "Preparing mods");
+						}
+					} catch (_pr) {}
+					if (prepRec && prepRec.action === "reload") {
+						if (shell && typeof shell.bootRecovery === "function") {
+							shell.bootRecovery("mods", (prepRec.culprit ? prepRec.culprit : "A mod") + " failed to load \u2014 restarting without it...");
+						}
+						setTimeout(function () { location.reload(); }, 450);
+						return;
+					}
+					if (!prepRec && shell.modBootFailure) { shell.modBootFailure("Preparing mods", enginePrepErr); }
+					engineMods = null;
+				}
 				rawEngine = null;
 			}
 			startingMods = !!engineMods;
@@ -3740,7 +3772,7 @@ window.__minecraftBootMain = async function (__ctx) {
 				pendingEngineCacheEntry = null;
 			}
 			// Unrequested payloads never need decoding. Remove them from the DOM.
-			["", "-table", "-classes", "-mixins", "-fabric", "-wasm"].forEach(function (suffix) {
+			["", "-table", "-classes", "-mixins", "-fabric", "-intermediary", "-wasm"].forEach(function (suffix) {
 				removeEl(document.getElementById("p-engine" + suffix));
 			});
 			var module = await compilePromise;
@@ -3928,13 +3960,45 @@ window.__minecraftBootMain = async function (__ctx) {
 			fitCanvas();
 			shell.engineStarting();
 			startingMods = !!engineMods;
-			var mainResult = teavm.exports.main([]);
+			var offlineModRecovering = false;
+			function recoverOfflineModCrash(err) {
+				if (offlineModRecovering) { return true; }
+				if (!engineMods) { return false; }
+				offlineModRecovering = true;
+				pendingEngineCacheEntry = null;
+				console.error("[26.3-offline] modded game failed; recovering so game still loads", err);
+				var rec = null;
+				try {
+					if (window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.engineRecoverFromFailure === "function") {
+						rec = window.EaglerJvmTranslator.engineRecoverFromFailure(err, "Starting game with mods");
+					}
+				} catch (_re) {}
+				if (!rec && shell.modBootFailure) { shell.modBootFailure("Starting game with mods", err); }
+				var notice = (rec && rec.culprit ? rec.culprit + " failed to load" : "A mod failed to load")
+					+ (rec && rec.isolated ? " \u2014 restarting without it..." : " \u2014 restarting without broken mods...");
+				if (shell && typeof shell.bootRecovery === "function") {
+					shell.bootRecovery("mods", notice);
+				} else {
+					stage(notice, null);
+				}
+				setTimeout(function () { location.reload(); }, 500);
+				return true;
+			}
+			var mainResult;
+			try {
+				mainResult = teavm.exports.main([]);
+			} catch (syncMainErr) {
+				if (recoverOfflineModCrash(syncMainErr)) { return; }
+				throw syncMainErr;
+			}
 			if (engineMods && mainResult && typeof mainResult.catch === "function") {
 				mainResult.catch(function (err) {
-					pendingEngineCacheEntry = null;
-					if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", err);
-					shell.bootFailed(err);
-					console.error("[26.3-offline] modded game failed", err);
+					if (!recoverOfflineModCrash(err)) {
+						pendingEngineCacheEntry = null;
+						if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", err);
+						shell.bootFailed(err);
+						console.error("[26.3-offline] modded game failed", err);
+					}
 				});
 			}
 			startingMods = false;
@@ -3979,6 +4043,10 @@ window.__minecraftBootMain = async function (__ctx) {
 						if (eJob.fabric) {
 							ePuts.push([engineCacheKey + ":f", eJob.fabric]);
 							eKeys.push(engineCacheKey + ":f");
+						}
+						if (eJob.intermediary) {
+							ePuts.push([engineCacheKey + ":i", eJob.intermediary]);
+							eKeys.push(engineCacheKey + ":i");
 						}
 						var putP = (typeof offlineCache.putMany === "function")
 							? Promise.resolve(offlineCache.putMany(ePuts))
@@ -4152,7 +4220,22 @@ window.__minecraftBootMain = async function (__ctx) {
 			seedShaderPacks(shaderPacks, meta.shaderpacks);
 			shaderPacks = null;
 		} catch (error) {
-			if (startingMods && shell.modBootFailure) shell.modBootFailure("Starting game with mods", error);
+			if (startingMods) {
+				try {
+					var catchRec = window.EaglerJvmTranslator && typeof window.EaglerJvmTranslator.engineRecoverFromFailure === "function"
+						? window.EaglerJvmTranslator.engineRecoverFromFailure(error, "Starting game with mods")
+						: null;
+					if (catchRec) {
+						var catchNotice = (catchRec.culprit ? catchRec.culprit + " failed to load" : "A mod failed to load")
+							+ " \u2014 restarting without broken mods...";
+						if (shell && typeof shell.bootRecovery === "function") { shell.bootRecovery("mods", catchNotice); }
+						setTimeout(function () { location.reload(); }, 500);
+						console.error("[26.3-offline] modded startup failed; recovering", error);
+						return;
+					}
+				} catch (_ce) {}
+				if (shell.modBootFailure) shell.modBootFailure("Starting game with mods", error);
+			}
 			shell.bootFailed(error);
 			console.error("[26.3-offline] startup failed", error);
 		}
@@ -5576,6 +5659,8 @@ def render(fmt, parts, archive, variant, html_encoding="uutf4", xml_encoding="xu
         head.append('<meta name="webcraft-download-url" content="%s" />' % _xml_attr(app_ver_info["downloadUrl"]))
     if app_ver_info.get("offlineHtmlUrl"):
         head.append('<meta name="webcraft-offline-url" content="%s" />' % _xml_attr(app_ver_info["offlineHtmlUrl"]))
+    if app_ver_info.get("offlineSilentHtmlUrl"):
+        head.append('<meta name="webcraft-offline-silent-url" content="%s" />' % _xml_attr(app_ver_info["offlineSilentHtmlUrl"]))
     if archive["meta"].get("hasStructures"):
         head.append('<meta name="minecraft-has-structures" content="1" />')
     if archive.get("sfx_packed"):

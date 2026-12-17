@@ -907,7 +907,7 @@
         {
           "path": "port263/java/net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen.java",
           "edits": "port263/net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen.json",
-          "sha256": "91963228e6d894ea15924567a26a57bdd4277c42dd47cd82b11bbf364146e994"
+          "sha256": "2497154877358340c8a57cbd867e666cbe4bcaf6ce53b08f9b16a5a202ad15cd"
         }
       ]
     },

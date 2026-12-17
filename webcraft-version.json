@@ -4,8 +4,9 @@
   "minecraftVersion": "26.3",
   "releaseDate": "2026-12-16",
   "feedUrl": "https://raw.githubusercontent.com/chiikabu/webcraft/main/webcraft-version.json",
-  "downloadUrl": "https://github.com/chiikabu/webcraft/releases/latest",
-  "offlineHtmlUrl": "https://github.com/chiikabu/webcraft/releases/latest/download/webcraft-26.3.html",
+  "downloadUrl": "https://chiikabu.moe/minecraft/download",
+  "offlineHtmlUrl": "https://chiikabu.moe/minecraft/download",
+  "offlineSilentHtmlUrl": "https://chiikabu.moe/minecraft/download-silent",
   "releases": [
     {
       "version": "26.3.3-beta.44",
