@@ -5,6 +5,7 @@
   python3 eaglercraftonline/apply.py game    after `build.py sources`, before `build.py jar`: the reconstructed game files
 
 Pull a newer Webcraft, run it, build. It changes files in place: run it on a build's checkout, and don't commit the result."""
+import hashlib
 import json
 import os
 import re
@@ -312,6 +313,17 @@ def code():
     assets = ROOT / "target_teavm_263/src/main/resources/assets"
     shutil.copytree(HERE / "assets", assets, dirs_exist_ok=True)
 
+
+    # ---- the compiler: comparisons with NaN, as in Java (test/NanCompare.java)
+    patch = ROOT / "patches/compiler.patch"
+    ours = (HERE / "compiler-nan.patch").read_bytes()
+    kept = patch.read_bytes()
+    if ours not in kept:
+        patch.write_bytes(kept.rstrip(b"\n") + b"\n" + ours)
+        listed = ROOT / "patches/manifest.json"
+        entry = json.loads(listed.read_text(encoding="utf-8"))
+        entry["compiler"]["patch_sha256"] = hashlib.sha256(patch.read_bytes()).hexdigest()
+        listed.write_text(json.dumps(entry, indent=1), encoding="utf-8")
 
     # ---- Webcraft's self-checks of what was just taken out
     checks = ROOT / "scripts"

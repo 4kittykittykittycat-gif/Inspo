@@ -1,0 +1,246 @@
+diff --git a/core/src/main/java/org/teavm/ast/optimization/ExprOptimizer.java b/core/src/main/java/org/teavm/ast/optimization/ExprOptimizer.java
+index f141e3d..357f259 100644
+--- a/core/src/main/java/org/teavm/ast/optimization/ExprOptimizer.java
++++ b/core/src/main/java/org/teavm/ast/optimization/ExprOptimizer.java
+@@ -18,6 +18,7 @@ package org.teavm.ast.optimization;
+ import org.teavm.ast.BinaryExpr;
+ import org.teavm.ast.BinaryOperation;
+ import org.teavm.ast.Expr;
++import org.teavm.ast.OperationType;
+ import org.teavm.ast.UnaryExpr;
+ import org.teavm.ast.UnaryOperation;
+ 
+@@ -35,6 +36,11 @@ final class ExprOptimizer {
+             BinaryExpr binary = (BinaryExpr) expr;
+             Expr a = binary.getFirstOperand();
+             Expr b = binary.getSecondOperand();
++            if ((binary.getType() == OperationType.FLOAT || binary.getType() == OperationType.DOUBLE)
++                    && binary.getOperation() != BinaryOperation.EQUALS
++                    && binary.getOperation() != BinaryOperation.NOT_EQUALS) {
++                return Expr.invert(expr); // with NaN neither "less" nor "greater or equal" is true
++            }
+             switch (binary.getOperation()) {
+                 case EQUALS:
+                     return Expr.binary(BinaryOperation.NOT_EQUALS, binary.getType(), a, b, expr.getLocation());
+diff --git a/core/src/main/java/org/teavm/ast/optimization/OptimizingVisitor.java b/core/src/main/java/org/teavm/ast/optimization/OptimizingVisitor.java
+index 3278031..2377b91 100644
+--- a/core/src/main/java/org/teavm/ast/optimization/OptimizingVisitor.java
++++ b/core/src/main/java/org/teavm/ast/optimization/OptimizingVisitor.java
+@@ -60,6 +60,7 @@ import org.teavm.ast.SwitchClause;
+ import org.teavm.ast.SwitchStatement;
+ import org.teavm.ast.ThrowStatement;
+ import org.teavm.ast.TryCatchStatement;
++import org.teavm.ast.OperationType;
+ import org.teavm.ast.UnaryExpr;
+ import org.teavm.ast.UnaryOperation;
+ import org.teavm.ast.UnwrapArrayExpr;
+@@ -107,6 +108,63 @@ class OptimizingVisitor implements StatementVisitor, ExprVisitor {
+         return expr instanceof BinaryExpr && ((BinaryExpr) expr).getOperation() == BinaryOperation.COMPARE;
+     }
+ 
++    private static boolean isFloatComparison(Expr expr) {
++        if (expr instanceof UnaryExpr && ((UnaryExpr) expr).getOperation() == UnaryOperation.NEGATE) {
++            expr = ((UnaryExpr) expr).getOperand();
++        }
++        return isComparison(expr) && (((BinaryExpr) expr).getType() == OperationType.FLOAT
++                || ((BinaryExpr) expr).getType() == OperationType.DOUBLE);
++    }
++
++    private static BinaryOperation flip(BinaryOperation operation) {
++        switch (operation) {
++            case LESS:
++                return BinaryOperation.GREATER;
++            case LESS_OR_EQUALS:
++                return BinaryOperation.GREATER_OR_EQUALS;
++            case GREATER:
++                return BinaryOperation.LESS;
++            case GREATER_OR_EQUALS:
++                return BinaryOperation.LESS_OR_EQUALS;
++            default:
++                return operation;
++        }
++    }
++
++    /** "compare(x, y) op 0" without the call. The comparison answers -1 when x or y is NaN. */
++    private static Expr compareFloats(BinaryOperation operation, Expr p, boolean zeroFirst) {
++        if (zeroFirst) {
++            operation = flip(operation);
++        }
++        if (p instanceof UnaryExpr) {
++            operation = flip(operation);
++            p = ((UnaryExpr) p).getOperand();
++        }
++        BinaryExpr comparison = (BinaryExpr) p;
++        boolean not = false;
++        switch (operation) {
++            case EQUALS:
++            case NOT_EQUALS:
++            case GREATER:
++            case GREATER_OR_EQUALS:
++                break;
++            case LESS:
++                operation = BinaryOperation.GREATER_OR_EQUALS;
++                not = true;
++                break;
++            case LESS_OR_EQUALS:
++                operation = BinaryOperation.GREATER;
++                not = true;
++                break;
++            default:
++                return null;
++        }
++        Expr result = Expr.binary(operation, comparison.getType(), comparison.getFirstOperand(),
++                comparison.getSecondOperand(), comparison.getLocation());
++        result.setVariableIndex(comparison.getVariableIndex());
++        return not ? Expr.invert(result) : result;
++    }
++
+     private void pushLocation(TextLocation location) {
+         locationStack.push(location);
+         if (location != null) {
+@@ -178,7 +236,13 @@ class OptimizingVisitor implements StatementVisitor, ExprVisitor {
+                 q = tmp;
+                 invert = true;
+             }
+-            if (isComparison(p) && isZero(q)) {
++            if (isZero(q) && isFloatComparison(p)) {
++                Expr result = compareFloats(expr.getOperation(), p, invert);
++                if (result != null) {
++                    resultExpr = result;
++                    return;
++                }
++            } else if (isComparison(p) && isZero(q)) {
+                 switch (expr.getOperation()) {
+                     case EQUALS:
+                     case NOT_EQUALS:
+diff --git a/core/src/main/java/org/teavm/backend/wasm/WasmRuntime.java b/core/src/main/java/org/teavm/backend/wasm/WasmRuntime.java
+index 0ae1aa6..b8eaee5 100644
+--- a/core/src/main/java/org/teavm/backend/wasm/WasmRuntime.java
++++ b/core/src/main/java/org/teavm/backend/wasm/WasmRuntime.java
+@@ -48,12 +48,22 @@ public final class WasmRuntime {
+ 
+     @Unmanaged
+     public static int compare(float a, float b) {
+-        return gt(a, b) ? 1 : lt(a, b) ? -1 : 0;
++        return gt(a, b) ? 1 : lt(a, b) ? -1 : isNumber(a) && isNumber(b) ? 0 : -1; // -1 for NaN, like FCMPL
+     }
+ 
+     @Unmanaged
+     public static int compare(double a, double b) {
+-        return gt(a, b) ? 1 : lt(a, b) ? -1 : 0;
++        return gt(a, b) ? 1 : lt(a, b) ? -1 : isNumber(a) && isNumber(b) ? 0 : -1; // -1 for NaN, like DCMPL
++    }
++
++    @Unmanaged
++    private static boolean isNumber(float a) {
++        return gt(a, Float.NEGATIVE_INFINITY) || lt(a, Float.POSITIVE_INFINITY);
++    }
++
++    @Unmanaged
++    private static boolean isNumber(double a) {
++        return gt(a, Double.NEGATIVE_INFINITY) || lt(a, Double.POSITIVE_INFINITY);
+     }
+ 
+     @Unmanaged
+diff --git a/core/src/main/java/org/teavm/backend/wasm/generate/common/methods/BaseWasmGenerationVisitor.java b/core/src/main/java/org/teavm/backend/wasm/generate/common/methods/BaseWasmGenerationVisitor.java
+index 01127dc..ef20a64 100644
+--- a/core/src/main/java/org/teavm/backend/wasm/generate/common/methods/BaseWasmGenerationVisitor.java
++++ b/core/src/main/java/org/teavm/backend/wasm/generate/common/methods/BaseWasmGenerationVisitor.java
+@@ -1556,15 +1556,7 @@ public abstract class BaseWasmGenerationVisitor implements StatementVisitor, Exp
+                 return WasmFloatBinaryOperation.NE;
+             case NE:
+                 return WasmFloatBinaryOperation.EQ;
+-            case LT:
+-                return WasmFloatBinaryOperation.GE;
+-            case LE:
+-                return WasmFloatBinaryOperation.GT;
+-            case GT:
+-                return WasmFloatBinaryOperation.LE;
+-            case GE:
+-                return WasmFloatBinaryOperation.LT;
+-            default:
++            default: // the opposite of "less" isn't "greater or equal" when one side is NaN
+                 return null;
+         }
+     }
+diff --git a/core/src/main/java/org/teavm/model/Interpreter.java b/core/src/main/java/org/teavm/model/Interpreter.java
+index b72aa01..9ef80bf 100644
+--- a/core/src/main/java/org/teavm/model/Interpreter.java
++++ b/core/src/main/java/org/teavm/model/Interpreter.java
+@@ -261,7 +261,7 @@ public class Interpreter {
+                             result = a % b;
+                             break;
+                         case COMPARE:
+-                            result = Float.compare(a, b);
++                            result = a > b ? 1 : a == b ? 0 : -1;
+                             break;
+                         case AND:
+                         case OR:
+@@ -295,7 +295,7 @@ public class Interpreter {
+                             result = a % b;
+                             break;
+                         case COMPARE:
+-                            result = Double.compare(a, b);
++                            result = a > b ? 1 : a == b ? 0 : -1;
+                             break;
+                         case AND:
+                         case OR:
+diff --git a/core/src/main/java/org/teavm/model/optimization/GlobalValueNumbering.java b/core/src/main/java/org/teavm/model/optimization/GlobalValueNumbering.java
+index 3b205d0..2bf2b3b 100644
+--- a/core/src/main/java/org/teavm/model/optimization/GlobalValueNumbering.java
++++ b/core/src/main/java/org/teavm/model/optimization/GlobalValueNumbering.java
+@@ -485,7 +485,7 @@ public class GlobalValueNumbering implements MethodOptimization {
+                             }
+                             break;
+                         case COMPARE:
+-                            evaluatedConstant = p > q ? 1 : p < q ? -1 : p == q ? 0 : 1;
++                            evaluatedConstant = p > q ? 1 : p == q ? 0 : -1;
+                             break;
+                         case AND:
+                         case OR:
+@@ -521,7 +521,7 @@ public class GlobalValueNumbering implements MethodOptimization {
+                             }
+                             break;
+                         case COMPARE:
+-                            evaluatedConstant = p > q ? 1 : p < q ? -1 : p == q ? 0 : 1;
++                            evaluatedConstant = p > q ? 1 : p == q ? 0 : -1;
+                             break;
+                         case AND:
+                         case OR:
+diff --git a/core/src/main/java/org/teavm/parsing/ProgramParser.java b/core/src/main/java/org/teavm/parsing/ProgramParser.java
+index fe756cb..ed04f85 100644
+--- a/core/src/main/java/org/teavm/parsing/ProgramParser.java
++++ b/core/src/main/java/org/teavm/parsing/ProgramParser.java
+@@ -1432,7 +1432,15 @@ public class ProgramParser {
+                     emitNeg(NumericOperandType.DOUBLE, a, r);
+                     break;
+                 }
+-                case Opcodes.FCMPG:
++                case Opcodes.FCMPG: {
++                    // COMPARE answers -1 for NaN, as FCMPL does; FCMPG answers 1, and is the same the other way round
++                    int b = popSingle();
++                    int a = popSingle();
++                    int r = pushSingle();
++                    emitBinary(BinaryOperation.COMPARE, NumericOperandType.FLOAT, b, a, r);
++                    emitNeg(NumericOperandType.INT, r, r);
++                    break;
++                }
+                 case Opcodes.FCMPL: {
+                     int b = popSingle();
+                     int a = popSingle();
+@@ -1447,7 +1455,14 @@ public class ProgramParser {
+                     emitBinary(BinaryOperation.COMPARE, NumericOperandType.LONG, a, b, r);
+                     break;
+                 }
+-                case Opcodes.DCMPG:
++                case Opcodes.DCMPG: {
++                    int b = popDouble();
++                    int a = popDouble();
++                    int r = pushSingle();
++                    emitBinary(BinaryOperation.COMPARE, NumericOperandType.DOUBLE, b, a, r);
++                    emitNeg(NumericOperandType.INT, r, r);
++                    break;
++                }
+                 case Opcodes.DCMPL: {
+                     int b = popDouble();
+                     int a = popDouble();

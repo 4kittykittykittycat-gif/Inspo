@@ -18,3 +18,4 @@
 | B-14 | The game froze for good in a boat, after 6 to 14 minutes of play (4 times in 6 long runs) | The old head angle becomes NaN. Java leaves `while (angle >= 180)` then; compiled for the browser the test is turned round and never ends | The angles are checked right before, without a comparison that can meet NaN | |
 | B-15 | After an unban the host read "isn't banned" | Wrong text | "can join again" | |
 | B-16 | Done in Edit Profile threw away the Java account's skin | The profile's own (default) skin was saved over it | Nothing is saved there while an account is in use | |
+| B-17 | A boat that leaves the ground breaks: the player and the boat drift apart, it can't be steered, and sometimes B-14 follows. No mods needed | The TeaVM compiler didn't tell Java's two float comparisons apart, so with NaN `if (x > 0)` counted as true (29 of 92 lines wrong in `test/NanCompare.java`) | Fixed in the compiler (`compiler-nan.patch`): 92 of 92 lines as in Java | |
