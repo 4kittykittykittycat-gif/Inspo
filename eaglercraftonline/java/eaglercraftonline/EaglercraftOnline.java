@@ -34,7 +34,7 @@ public final class EaglercraftOnline {
         // a mod that breaks the main menu would leave nothing to click, on every start
         noButtons = minecraft.gui.screen() instanceof TitleScreen menu && minecraft.gui.overlay() == null && menu.children().isEmpty() ? noButtons + 1 : 0;
         if (noButtons == 40) {
-            EoPage.get().call("eoMenuBroken");
+            broken();
         }
         if (!asked && minecraft.gui.screen() instanceof TitleScreen title && minecraft.gui.overlay() == null) {
             asked = true;
@@ -43,6 +43,11 @@ public final class EaglercraftOnline {
                 RealmsScreen.join(title, realm);
             }
         }
+    }
+
+    /** A mod stopped the menu or the picture: true when the page starts again without it. */
+    public static boolean broken() {
+        return EoPage.get().call("eoMenuBroken").equals("1");
     }
 
     /** The title screen's bottom left. */

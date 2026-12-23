@@ -673,7 +673,7 @@ globalThis.eoRealmMods = (code, protocol, version, again) => {
   });
   return '';
 };
-// The main menu has no buttons: a mod broke it. The page starts again without that mod (or without mods, when it can't tell).
+// The main menu has no buttons, or no picture comes any more: a mod broke it. The page starts again without that mod (or without mods, when it can't tell).
 let menuBroken = false;
 globalThis.eoMenuBroken = () => {
   const engine = window.EaglerJvmTranslator;
@@ -685,6 +685,7 @@ globalThis.eoMenuBroken = () => {
     if (!next?.persisted) return '';
     window.MinecraftWeb?.allowUnload?.();
     location.reload();
+    return '1';
   } catch (error) { log('WARN', `restart without the mod: ${error.message}`); }
   return '';
 };

@@ -86,7 +86,11 @@ def code():
     (CW / "WebUpdater.java").write_text((HERE / "java/hooks/WebUpdater.java").read_text(encoding="utf-8"), encoding="utf-8")
     (CW / "WebUpdateScreen.java").unlink()
     edit(CW / "WebMain.java", ("console credit", "System.out.println(Credits.banner());", 'System.out.println("%s by maz_35");' % TITLE),
-         ("frame hook", "WebUpdater.onFrame(minecraft);", "eaglercraftonline.EaglercraftOnline.frame(minecraft);"))
+         ("frame hook", "WebUpdater.onFrame(minecraft);", "eaglercraftonline.EaglercraftOnline.frame(minecraft);"),
+         ("frames that keep failing", "\t\t\tif (inWindow >= MAX_FAILURES_PER_WINDOW) {\n",
+          "\t\t\tif ((consecutiveFrameFailures == 12 && minecraft.level == null || inWindow >= MAX_FAILURES_PER_WINDOW)\n"
+          "\t\t\t\t\t&& eaglercraftonline.EaglercraftOnline.broken()) {\n\t\t\t\treturn;\n\t\t\t}\n"
+          "\t\t\tif (inWindow >= MAX_FAILURES_PER_WINDOW) {\n"))
     edit(CW / "WebModErrors.java", ("update screen", re.compile(r"\n\t*\|\| screen instanceof WebUpdateScreen"), ""))
     edit(ROOT / "scripts/mod_engine/engine.txt",
          ("credits entry", "only net/minecraft/client/web/CreditsScreen <init> authorButton button guard line", "only net/minecraft/client/web/CreditsScreen authorButton guard line"))
