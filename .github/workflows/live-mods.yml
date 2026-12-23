@@ -1,0 +1,93 @@
+name: Live Mods build
+# The finished file contains Minecraft, so it never leaves this job readable: it is encrypted to
+# eaglercraftonline/ci/build-cert.pem and only that is pushed to the locked-build branch.
+on:
+  push:
+    branches: [live-mods]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: live-mods-build, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    defaults: { run: { shell: bash } }
+    env:
+      MC: /home/runner/mc
+      LIBS: /home/runner/game-libs
+      MIXIN: /home/runner/mixin-libs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17\n25" }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Memory and tools
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p ~/logs ~/Tools
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo fallocate -l 14G /extra.swap && sudo chmod 600 /extra.swap && sudo mkswap /extra.swap && sudo swapon /extra.swap
+          free -g; df -h /
+          python3 -m pip install -q -r scripts/requirements-ci.txt brotli ziglang==0.16.0
+          ln -s "$(python3 -c 'import ziglang,os;print(os.path.dirname(ziglang.__file__))')" ~/Tools/zig
+          gh release download --repo WebAssembly/binaryen --pattern '*x86_64-linux.tar.gz' --dir ~/Tools
+          mkdir ~/Tools/binaryen && tar xzf ~/Tools/binaryen-*.tar.gz -C ~/Tools/binaryen --strip-components=1
+          echo "$HOME/Tools/zig" >> "$GITHUB_PATH"; echo "$HOME/Tools/binaryen/bin" >> "$GITHUB_PATH"
+          echo "JDK17_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"; echo "JDK25_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          rustup target add wasm32-unknown-unknown
+          cargo install -q naga-cli --version 30.0.0 --locked || cargo install -q naga-cli || echo "no naga"
+      - name: Minecraft and Mixin
+        run: |
+          python3 eaglercraftonline/ci/get_minecraft.py "$MC" "$LIBS"
+          bash eaglercraftonline/ci/get_mixin.sh "$MIXIN"
+          python3 - <<'P'
+          import hashlib, json, os, urllib.request
+          pin = json.load(open("scripts/mod_engine/fabric_api.json"))
+          req = urllib.request.Request(pin["url"], headers={"User-Agent": "4kittykittykittycat-gif/Inspo build"})
+          data = urllib.request.urlopen(req, timeout=90).read()
+          assert hashlib.sha512(data).hexdigest() == pin["sha512"]
+          open(os.path.expanduser("~/fabric-api.jar"), "wb").write(data)
+          P
+      - name: Sources, jar, compiler
+        run: |
+          set -o pipefail
+          for s in sources jar compiler; do python3 build.py $s --minecraft-dir "$MC" 2>&1 | tee ~/logs/$s.log; done
+      - name: Link the plain game
+        run: set -o pipefail; python3 build.py link --minecraft-dir "$MC" 2>&1 | tee ~/logs/link.log
+      - name: Link the mod engine
+        env: { JAVA_TOOL_OPTIONS: '-Xss32m' }
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain "-Dmaven.repo.local=$PWD/build/teavm/maven" \
+            "-Porg.gradle.java.installations.paths=$JDK17_HOME,$JDK25_HOME" \
+            "-Pgame263.reconstructedJar=$PWD/build/client-26.3-patched.jar" \
+            -Pweb263.linkMemoryMb=12288 -Pweb263.modEngine=true :target_teavm_263:generateWasmGC 2>&1 | tee ~/logs/modlink.log
+      - name: Prepare mods and stage
+        run: |
+          set -o pipefail
+          python3 -I scripts/mod_engine/prepare.py --jdk "$JDK25_HOME" --jar "$MC/versions/26.3/26.3.jar" --libraries "$LIBS" \
+            --mixin-libs "$MIXIN" --fabric-api ~/fabric-api.jar --out build/mod-engine 2>&1 | tee ~/logs/prepare.log
+          python3 build.py site --minecraft-dir "$MC" --mod-engine build/mod-engine --no-relays --brotli-quality 4 2>&1 | tee ~/logs/site.log
+      - name: Pack one HTML
+        run: |
+          set -o pipefail
+          python3 scripts/make_offline.py --web site --minecraft-dir "$MC" --formats html --variants sound --profile extreme \
+            --no-relays --out-dir ~/dist 2>&1 | tee ~/logs/pack.log
+          ls -la ~/dist
+      - name: Lock and hand over
+        if: always()
+        run: |
+          mkdir -p ~/logs ~/dist ~/locked && cd ~/locked && git init -q -b locked-build
+          cp "$GITHUB_WORKSPACE/LICENSE" LICENSE.txt; cp "$GITHUB_WORKSPACE/NOTICE" NOTICE.txt
+          lock() { openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER "$GITHUB_WORKSPACE/eaglercraftonline/ci/build-cert.pem"; }
+          tar cz -C ~ logs | lock > logs.enc
+          if ls ~/dist/*.html >/dev/null 2>&1; then tar c -C ~ dist | lock | split -b 45m - game.enc.; fi
+          echo "run ${{ github.run_id }} ${{ job.status }} ${{ github.sha }}" > STATUS
+          sha256sum -- * > SHA256SUMS
+          git add -A && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Locked build ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" locked-build
