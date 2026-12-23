@@ -681,6 +681,45 @@ globalThis.eoRealmMods = (code, protocol, version, again) => {
   });
   return '';
 };
+// ---- One world, one tab ----
+// The browser's own lock: it lets go by itself when a tab closes or crashes. Every tab reads the worlds once, when it
+// starts, so a world that another tab played since then has to be read again.
+const PLAYED = 'eaglercraftonline.played', page = Math.random().toString(36).slice(2);
+let opened = {id: '', state: 'free', free: null};
+const played = () => { try { const v = JSON.parse(keys.getItem(PLAYED) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
+globalThis.eoWorldAsk = id => {
+  globalThis.eoWorldFree();
+  const mine = opened = {id, state: '', free: null};
+  const start = () => {
+    const last = played()[id];
+    mine.state = last && last.page !== page && last.at > performance.timeOrigin ? 'changed' : 'free';
+    if (mine.state === 'free') globalThis.eoWorldPlayed();
+  };
+  if (!navigator.locks?.request) { start(); return ''; }
+  navigator.locks.request(`eaglercraftonline.world.${id}`, {ifAvailable: true}, lock => {
+    if (!lock) { mine.state = 'taken'; return undefined; }
+    start();
+    return opened !== mine || mine.state !== 'free' ? undefined : new Promise(done => { mine.free = done; });
+  }).catch(() => { if (!mine.state) start(); }); // a browser without locks for this page: as before
+  return '';
+};
+globalThis.eoWorldState = () => opened.state;
+globalThis.eoWorldPlayed = () => {
+  if (!opened.id) return '';
+  const all = played();
+  all[opened.id] = {page, at: Date.now()};
+  const ids = Object.keys(all).sort((a, b) => all[a].at - all[b].at);
+  while (ids.length > 60) delete all[ids.shift()];
+  try { keys.setItem(PLAYED, JSON.stringify(all)); } catch (_) {}
+  return '';
+};
+globalThis.eoWorldFree = () => {
+  if (opened.id && opened.state === 'free') globalThis.eoWorldPlayed();
+  opened.free?.();
+  opened = {id: '', state: 'free', free: null};
+  return '';
+};
+
 // The main menu has no buttons, or no picture comes any more: a mod broke it. The page starts again without that mod (or without mods, when it can't tell).
 let menuBroken = false;
 globalThis.eoMenuBroken = () => {

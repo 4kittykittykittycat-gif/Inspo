@@ -33,6 +33,7 @@ public final class EaglercraftOnline {
         lastTick = now;
         EoAccounts.tick(minecraft);
         WorldRealm.tick(minecraft);
+        WorldGuard.tick(minecraft);
         if (!hooked) {
             hooked = true;
             ChatComponent.eoTag = ChromiumTag::chat;

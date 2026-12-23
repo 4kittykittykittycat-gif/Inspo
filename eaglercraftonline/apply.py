@@ -291,6 +291,10 @@ def code():
          ("title button", "TitleScreen.relaysScreen = RelaysScreen::new;", "TitleScreen.relaysScreen = eaglercraftonline.RealmsScreen::new;"),
          ("pause menu button", "PauseScreen.openToLanScreen = OpenToLanScreen::new;", "PauseScreen.openToLanScreen = eaglercraftonline.RealmHostScreen::new;"))
     edit(CW / "WebWorkerLifecycle.java",
+         ("one world, one tab", "\t\tLanServers.endLanModSession(0L);\n\t\tresetLanUiDefaults();\n\t\tif (engineHoldsWorld(spec)) {\n",
+          "\t\tif (spec.create && spec.packNames.isEmpty()) {\n\t\t\tcollectUserDataPacks(spec);\n\t\t}\n"
+          "\t\tif (eaglercraftonline.WorldGuard.ask(spec)) {\n\t\t\treturn;\n\t\t}\n"
+          "\t\tLanServers.endLanModSession(0L);\n\t\tresetLanUiDefaults();\n\t\tif (engineHoldsWorld(spec)) {\n"),
          ("from the worker", "\tpublic static void receive(final byte[] message) {\n", "\tpublic static void receive(final byte[] message) {\n\t\tif (eaglercraftonline.WorldRealm.receive(message)) {\n\t\t\treturn;\n\t\t}\n"),
          ("to the worker", "\tprivate static void post(final byte[] message) {\n", "\tpublic static void eoPost(final byte[] message) {\n\t\tpost(message);\n\t}\n\n\tprivate static void post(final byte[] message) {\n"))
     server = CW / "WebWorkerServer.java"
