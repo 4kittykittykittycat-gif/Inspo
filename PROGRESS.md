@@ -3,7 +3,7 @@
 | Step | State |
 |---|---|
 | 1. Unchanged build | Done. Built, played, saved, reloaded, opened again: 0 page errors |
-| 2. Old project's wires | Updater, Discord and old addresses removed (`apply.py`). network log: see the long test |
+| 2. Old project's wires | Updater, Discord and old addresses removed (`apply.py`). the 45 minute test asked only our own `/api/servers` |
 | 3. Name and credits | Title screen, tab, loading, console, error report done. Mod screens still to read through |
 | 4. Online features | Realms, Regions, Accounts and tag moved from 26.3-Preformance- `chromium-v1` and connected to Webcraft |
 | 5. Mod list | Seen in build 4: Works, Not tested, Doesn't work with reasons; no way in by double-click, Enter, button, Details, needed mod, dropped file or modpack file. **No real Modrinth mod tested yet** (blocked, see below) |
@@ -22,7 +22,9 @@
 | Thief mod (120 ways, three rounds, also from mixins) against 5 stored fake accounts | 11 | 0 stolen, 0 requests |
 | Mods that crash at the start, in the menu, while drawing (build 7), in the world, or hang | 11 | nobody locked out |
 | Realm with 4 mods: the guest sees them, adds them, joins by itself; a mod only the host has | 11 | passed |
-| The 9 Realms points, tag in chat, tab list and over the head, Wardrobe skin and cape, public list | 7 | passed |
+| The 9 Realms points, tag in chat, tab list and over the head, Wardrobe skin and cape | 11 | passed, 15 of 15, slowest answer 1.05 s |
+| Joining from the public list | 7 | passed |
+| 45 minutes with 10 test mods: 120 activities, Nether, End, boats, TNT, deaths | 11 | no crash, no freeze, 0 page errors, 0 game errors, page memory level at 631 to 670 MB; the only address asked was our own `/api/servers` |
 
 Not tested: the live hub and regions, a real Java account, real Modrinth mods, guests on other versions, a real graphics card.
 

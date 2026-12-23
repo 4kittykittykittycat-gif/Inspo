@@ -162,7 +162,7 @@ final class RealmModsScreen extends EoScreen {
             y += ROW;
         }
         String below = !status.isEmpty() ? status
-                : blocked ? "This realm can't be joined: some of its mods don't work here."
+                : blocked ? "This realm can't be joined: some of its mods can't be added here."
                 : "The game loads again, then joins by itself.";
         centered(graphics, font.plainSubstrByWidth(below, width - 10), height - 44, blocked ? 0xFFFF7070 : GRAY);
     }
