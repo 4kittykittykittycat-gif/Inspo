@@ -3,7 +3,8 @@
 	// properties, not in a listing, not in another tab's storage events. eaglercraftonline/web/eo.js claims the real ones
 	// once, before any mod can run. Nothing is deleted: the launcher uses some of them too.
 	(function () {
-		var OURS = /^(?:chromium\.account|eaglercraftonline\.|wispcraft)/i;
+		// eaglercraftonline.mods only says which mods failed here, and the mod list has to read it. Mods themselves can't.
+		var OURS = /^(?:chromium\.account|eaglercraftonline\.(?!mods$)|wispcraft)/i;
 		var ACCOUNT_HOST = /^(?:[a-z0-9-]+\.)*(?:eaglercraft\.online|eaglercraftonline\.com|chromiumclient\.com)$/;
 		var native = { get: callStorageGet, set: callStorageSet, key: callStorageKey };
 		if (!nativeLocalStorage || !native.get || !native.set || !native.key || typeof Proxy !== "function") { return; }

@@ -130,6 +130,7 @@ public final class ModStatus {
         }
         if (info.no()) {
             graphics.fill(left, top, right, y - 1, 0xA0101010);
+            graphics.fill(left, y - 1, x - 4, y + 9, 0xA0101010); // the rest of the picture
         }
         graphics.text(font, info.label(), x, y, info.color());
         if (hovered && !info.why().isEmpty()) {

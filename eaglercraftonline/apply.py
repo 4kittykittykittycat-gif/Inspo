@@ -199,6 +199,19 @@ def code():
          ("gate", "\t\tif (v == null || v.fileUrl.isEmpty()) {\n\t\t\treturn;\n\t\t}\n", "\t\tif (v == null || v.fileUrl.isEmpty() || !eaglercraftonline.ModStatus.allowed(this.hit, v)) {\n\t\t\treturn;\n\t\t}\n"),
          ("check", "\t\tthis.depPreviewVersionId = sel.id;\n", "\t\tthis.depPreviewVersionId = sel.id;\n\t\teaglercraftonline.ModStatus.check(this.hit, sel);\n"),
          ("tick", "\t@Override\n\tpublic void onClose() {\n", "\t@Override\n\tpublic void tick() {\n\t\tsuper.tick();\n\t\tif (eaglercraftonline.ModStatus.changed()) {\n\t\t\tthis.updateButtons();\n\t\t}\n\t}\n\n\t@Override\n\tpublic void onClose() {\n"))
+    # a file dropped in, whose needed mod can't run here, doesn't stay either
+    edit(CW / "mods/WebMods.java",
+         ("dropped files", "if (!imported.isEmpty()) installMissingDependencies(imported);", "if (!imported.isEmpty()) {\n\t\t\t\teoImported = imported;\n\t\t\t\tinstallMissingDependencies(imported);\n\t\t\t}"),
+         ("dropped file", "\t\t\t\telse installMissingDependencies(List.of(mod));\n", "\t\t\t\telse {\n\t\t\t\t\teoImported = List.of(mod);\n\t\t\t\t\tinstallMissingDependencies(eoImported);\n\t\t\t\t}\n"),
+         ("imported list", "\tstatic void installMissingDependencies(List<InstalledMod> targets) {\n", "\tprivate static List<InstalledMod> eoImported = List.of();\n\n\tstatic void installMissingDependencies(List<InstalledMod> targets) {\n"),
+         ("needed mod refused", "\t\t\t\tstatus = message;\n\t\t\t\ttoast(ok ? \"Mod dependencies\"",
+          "\t\t\t\tif (!ok && message.startsWith(\"Needs \") && targets == eoImported) {\n"
+          "\t\t\t\t\tfor (InstalledMod mod : new ArrayList<>(targets)) {\n"
+          "\t\t\t\t\t\tif (mods.get(mod.file) == mod && !getMissingExternalDepIds(mod).isEmpty()) {\n"
+          "\t\t\t\t\t\t\tremove(mod.file);\n"
+          "\t\t\t\t\t\t\tmessage = mod.info.name + \" can't be added: \" + message;\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n"
+          "\t\t\t\t\tstatus = message;\n\t\t\t\t\ttoast(\"Not added\", truncate(message, 110));\n\t\t\t\t\tnotifyChanged();\n\t\t\t\t\treturn;\n\t\t\t\t}\n"
+          "\t\t\t\tstatus = message;\n\t\t\t\ttoast(ok ? \"Mod dependencies\""))
     edit(CW / "mods/WebMods.java",
          ("last gate", "\t\tModJarInspector.ModInfo info = ModJarInspector.inspect(filename, bytes);\n\t\tif (source == ImportSource.MISSING_DEPENDENCY && info.isJavaScript()) {",
           "\t\tModJarInspector.ModInfo info = ModJarInspector.inspect(filename, bytes);\n"
@@ -214,6 +227,8 @@ def code():
     edit(translator, ("crashed mod", "failedMods[culprit.filename]={id:culprit.id,mod:culprit.name,version:culprit.version,stage:stageStr,detail};}",
                       "failedMods[culprit.filename]={id:culprit.id,mod:culprit.name,version:culprit.version,stage:stageStr,detail};\n"
                       'try{const k="eaglercraftonline.mods",v=JSON.parse(g.localStorage.getItem(k)||"null")||{files:{}};v.files[culprit.filename]={why:"It stopped the game on this computer",id:"",build:""};g.localStorage.setItem(k,JSON.stringify(v));}catch(_eM){}}'))
+    if not any(f["result"] == "works" for m in status["mods"].values() for f in m["files"]):
+        edit(CW / "mods/ModsScreen.java", ("first list", "BrowseFilter filterMode = BrowseFilter.COMPAT;", "BrowseFilter filterMode = BrowseFilter.ALL;"))
     refuse = '"Modpacks can\'t be added here. Add their mods one by one."'
     edit(CW / "mods/ModrinthClient.java",
          ("quick install", "\t\t\t\tquickInstallModpackInternal(project, onProgress, guarded);\n", "\t\t\t\tguarded.accept(false, %s);\n" % refuse),
