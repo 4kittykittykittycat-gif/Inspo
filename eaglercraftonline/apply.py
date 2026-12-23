@@ -172,6 +172,48 @@ def code():
          ("Modpacks tab", ".addTabs(this.installedTabDef, this.modrinthTabDef, this.modpacksTabDef)", ".addTabs(this.installedTabDef, this.modrinthTabDef)"),
          ("Modpacks hint", "or switch to Browse Mods / Modpacks above", "or switch to Browse Mods above"))
     edit(CW / "mods/ModsScreen.java", ("file hint", "Drop a .jar, .mrpack, .js, or .mcmod.zip here", "Drop a mod's .jar here"), count=2)
+    # which mods work: shown on every mod, and checked again before a file is stored
+    page_mods = WEB / "minecraft-web-modrinth.js"
+    status = json.loads((HERE / "mod-status.json").read_text(encoding="utf-8"))
+    rules = (HERE / "web/mods-eo.js").read_text(encoding="utf-8")
+    assert rules.count("/*EO_STATUS*/{ mods: {} }") == 1
+    rules = rules.replace("/*EO_STATUS*/{ mods: {} }", json.dumps(status, separators=(",", ":")).replace("</", "<\\/"))
+    edit(page_mods, ("mod status", "\n\tvar api = {\n", "\n" + rules + "\tvar api = {\n\t\teoState: eoState,\n\t\teoCheck: eoCheck,\n\t\teoFileProblem: eoFileProblem,\n"
+                     "\t\teoRemember: eoRemember,\n\t\teoRevision: function () { return eoRevision; },\n"))
+    edit(CW / "mods/ModsScreen.java",
+         ("filters", '\t\tCOMPAT("Compat", "compatible", "any"),\n\t\tMC_263("MC 26.3", "compatible", "26.3"),\n', '\t\tCOMPAT("Works", "compatible", "works"),\n'),
+         ("add button", '\t\t\t\tthis.mrInstallButton.setMessage(Component.literal(installed ? "Reinstall" : "Install"));\n\t\t\t\tthis.mrInstallButton.active = true;\n',
+          "\t\t\t\teaglercraftonline.ModStatus.button(this.mrInstallButton, hit, null, installed);\n"),
+         ("selected", "\t\t\tModsScreen.this.updateModrinthButtons();\n\t\t}\n\n\t\t@Override\n\t\tpublic int getRowWidth",
+          "\t\t\tif (!this.rebuilding) {\n\t\t\t\teaglercraftonline.ModStatus.check(ModsScreen.this.selectedHit(), null);\n\t\t\t}\n\t\t\tModsScreen.this.updateModrinthButtons();\n\t\t}\n\n\t\t@Override\n\t\tpublic int getRowWidth"),
+         ("tick", "\tpublic void tick() {\n\t\tsuper.tick();\n", "\tpublic void tick() {\n\t\tsuper.tick();\n\t\tif (eaglercraftonline.ModStatus.changed()) {\n\t\t\tthis.updateModrinthButtons();\n\t\t}\n"),
+         ("gate", "ModrinthClient.isInstallInProgress() || hit == null) {\n\t\t\treturn;\n\t\t}\n\t\tfinal String title",
+          "ModrinthClient.isInstallInProgress() || hit == null || !eaglercraftonline.ModStatus.allowed(hit, null)) {\n\t\t\treturn;\n\t\t}\n\t\tfinal String title"),
+         ("tag", "\t\t\t\tint line3X = tx;\n\t\t\t\tint line3Rem = textW;\n",
+          "\t\t\t\tint eoTag = eaglercraftonline.ModStatus.tag(graphics, ModsScreen.this.font, this.hit, x, y, x + w, tx, y + 27, hovered, mouseX, mouseY);\n"
+          "\t\t\t\tint line3X = tx + eoTag;\n\t\t\t\tint line3Rem = textW - eoTag;\n"))
+    details = CW / "mods/ModrinthProjectScreen.java"
+    edit(details,
+         ("button", '\t\t\t\tthis.installButton.setMessage(Component.literal(this.isInstalledCached() ? "Reinstall" : "Install"));\n\t\t\t\tthis.installButton.active = sel != null;\n',
+          "\t\t\t\teaglercraftonline.ModStatus.button(this.installButton, this.hit, sel, this.isInstalledCached());\n\t\t\t\tthis.installButton.active &= sel != null;\n"),
+         ("gate", "\t\tif (v == null || v.fileUrl.isEmpty()) {\n\t\t\treturn;\n\t\t}\n", "\t\tif (v == null || v.fileUrl.isEmpty() || !eaglercraftonline.ModStatus.allowed(this.hit, v)) {\n\t\t\treturn;\n\t\t}\n"),
+         ("check", "\t\tthis.depPreviewVersionId = sel.id;\n", "\t\tthis.depPreviewVersionId = sel.id;\n\t\teaglercraftonline.ModStatus.check(this.hit, sel);\n"),
+         ("tick", "\t@Override\n\tpublic void onClose() {\n", "\t@Override\n\tpublic void tick() {\n\t\tsuper.tick();\n\t\tif (eaglercraftonline.ModStatus.changed()) {\n\t\t\tthis.updateButtons();\n\t\t}\n\t}\n\n\t@Override\n\tpublic void onClose() {\n"))
+    edit(CW / "mods/WebMods.java",
+         ("last gate", "\t\tModJarInspector.ModInfo info = ModJarInspector.inspect(filename, bytes);\n\t\tif (source == ImportSource.MISSING_DEPENDENCY && info.isJavaScript()) {",
+          "\t\tModJarInspector.ModInfo info = ModJarInspector.inspect(filename, bytes);\n"
+          "\t\tif (isJvmTranslatableKind(info.kind)) {\n"
+          "\t\t\tString eoRefused = eaglercraftonline.ModStatus.refuse(ModJarInspector.sanitizeFilename(filename), bytes, () -> accept(filename, bytes, source));\n"
+          "\t\t\tif (eoRefused == null || !eoRefused.isEmpty()) {\n"
+          "\t\t\t\tModJarInspector.clearUnzipCache();\n"
+          "\t\t\t\tstatus = eoRefused == null ? \"Checking \" + filename + \"...\" : info.name + \" can't be added: \" + eoRefused;\n"
+          "\t\t\t\tif (eoRefused != null) {\n\t\t\t\t\ttoast(\"Not added\", truncate(status, 110));\n\t\t\t\t}\n"
+          "\t\t\t\tnotifyChanged();\n\t\t\t\treturn eoRefused;\n\t\t\t}\n\t\t}\n"
+          "\t\tif (source == ImportSource.MISSING_DEPENDENCY && info.isJavaScript()) {"))
+    # a mod that stopped the game is marked on this computer
+    edit(translator, ("crashed mod", "failedMods[culprit.filename]={id:culprit.id,mod:culprit.name,version:culprit.version,stage:stageStr,detail};}",
+                      "failedMods[culprit.filename]={id:culprit.id,mod:culprit.name,version:culprit.version,stage:stageStr,detail};\n"
+                      'try{const k="eaglercraftonline.mods",v=JSON.parse(g.localStorage.getItem(k)||"null")||{files:{}};v.files[culprit.filename]={why:"It stopped the game on this computer",id:"",build:""};g.localStorage.setItem(k,JSON.stringify(v));}catch(_eM){}}'))
     refuse = '"Modpacks can\'t be added here. Add their mods one by one."'
     edit(CW / "mods/ModrinthClient.java",
          ("quick install", "\t\t\t\tquickInstallModpackInternal(project, onProgress, guarded);\n", "\t\t\t\tguarded.accept(false, %s);\n" % refuse),

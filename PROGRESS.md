@@ -6,7 +6,7 @@
 | 2. Old project's wires | Updater, Discord and old addresses removed (`apply.py`). 10 minute network log still to do |
 | 3. Name and credits | Title screen, tab, loading, console, error report done. Mod screens still to read through |
 | 4. Online features | Realms, Regions, Accounts and tag moved from 26.3-Preformance- `chromium-v1` and connected to Webcraft |
-| 5. Mod list | Not started |
+| 5. Mod list | Written: Works, Checking, Not tested, Doesn't work, with a gate on every way in (`test/mods.test.mjs`, 21 checks). To see in the game |
 | 6. Mods and accounts | Our keys and account server protected, accounts off with mods. A real test **mod** still to do |
 | 7. Polish | Not started |
 
