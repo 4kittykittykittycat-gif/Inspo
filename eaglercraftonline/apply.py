@@ -373,17 +373,22 @@ def game():
                 "   public static java.util.function.BiFunction<String, Component, Component> eoTag = (name, shown) -> shown;\n\n"
                 "   private Component eoDisplayName() {\n"))
 
-    # a broken old angle (seen while riding a boat) made "turn by 360 until it fits" go on forever: the game froze
+    # An old head angle that isn't a number (seen after getting into a boat): Java leaves "while (angle >= 180)" then, but
+    # compiled for the browser the test is turned round and never ends: the game froze. So no comparison here can meet a NaN.
     living = ROOT / "port263/java/net/minecraft/world/entity/LivingEntity.java"
     edit(living, ("endless turn", re.compile(r"( +)while \(this\.getYRot\(\) - this\.yRotO < -180\.0F\) \{\n"), r"\1this.eoAngles();\n\1while (this.getYRot() - this.yRotO < -180.0F) {\n"),
          ("angles", "   public interface WebServerDamageHook {\n",
+          "   private static float eoOldAngle(final float now, final float old) {\n"
+          "      float turn = now - old;\n"
+          "      if (!Float.isFinite(turn)) {\n         return now;\n      }\n"
+          "      return Math.abs(turn) > 1080.0F ? now : old;\n   }\n\n"
           "   private void eoAngles() {\n"
-          "      if (!(Math.abs(this.getYRot() - this.yRotO) <= 1080.0F)) {\n         this.yRotO = this.getYRot();\n      }\n"
           "      if (!Float.isFinite(this.yBodyRot)) {\n         this.yBodyRot = this.getYRot();\n      }\n"
-          "      if (!(Math.abs(this.yBodyRot - this.yBodyRotO) <= 1080.0F)) {\n         this.yBodyRotO = this.yBodyRot;\n      }\n"
-          "      if (!(Math.abs(this.getXRot() - this.xRotO) <= 1080.0F)) {\n         this.xRotO = this.getXRot();\n      }\n"
           "      if (!Float.isFinite(this.yHeadRot)) {\n         this.yHeadRot = this.getYRot();\n      }\n"
-          "      if (!(Math.abs(this.yHeadRot - this.yHeadRotO) <= 1080.0F)) {\n         this.yHeadRotO = this.yHeadRot;\n      }\n   }\n\n"
+          "      this.yRotO = eoOldAngle(this.getYRot(), this.yRotO);\n"
+          "      this.xRotO = eoOldAngle(this.getXRot(), this.xRotO);\n"
+          "      this.yBodyRotO = eoOldAngle(this.yBodyRot, this.yBodyRotO);\n"
+          "      this.yHeadRotO = eoOldAngle(this.yHeadRot, this.yHeadRotO);\n   }\n\n"
           "   public interface WebServerDamageHook {\n"))
 
     record((living, chat, tab, body, servers, player, twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
