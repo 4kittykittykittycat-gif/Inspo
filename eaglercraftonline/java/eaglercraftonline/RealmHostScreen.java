@@ -50,6 +50,7 @@ public final class RealmHostScreen extends EoScreen {
     }
 
     private static void start(boolean open) {
+        RealmModsScreen.offer();
         EoPage.get().call("eoRealmStart", open ? "1" : "", secure ? "1" : "",
                 String.valueOf(net.minecraft.SharedConstants.getProtocolVersion()),
                 net.minecraft.SharedConstants.getCurrentVersion().name());

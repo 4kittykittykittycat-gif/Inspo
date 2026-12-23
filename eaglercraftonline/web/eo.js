@@ -205,7 +205,29 @@ globalThis.eoSkinRestore = () => {
   } catch (_) { return ''; }
 };
 globalThis.eoAccountsLocked = () => locked ? '1' : '';
-globalThis.eoAccountCape = () => current?.cape || undefined;
+// ---- What players wear from the launcher's Wardrobe ----
+// GET /api/wardrobe?u=<name> answers {skin, slim, cape}: PNG pictures as data URLs, like the launcher's own message.
+const looks = new Map(); // name -> {skin, slim, cape, at}
+let lookRev = 1;
+const picture64 = url => /^data:image\/png;base64,([A-Za-z0-9+/=]{20,90000})$/.exec(String(url || ''))?.[1] || '';
+globalThis.eoLookRev = () => `${rev}.${lookRev}`;
+// "skin<TAB>slim<TAB>cape" (base64), or '' for nothing. An empty name is this player: only the cape, the skin is set already.
+globalThis.eoLook = name => {
+  if (locked) return '';
+  if (!name) return current?.cape ? `\t\t${btoa(String.fromCharCode(...current.cape))}` : '';
+  if (!/^[a-z0-9_]{1,16}$/.test(name)) return '';
+  const known = looks.get(name);
+  if (!known || Date.now() - known.at > 600000) {
+    looks.set(name, {...(known || {text: ''}), at: Date.now()});
+    if (looks.size > 200) looks.delete(looks.keys().next().value);
+    net(`${API}/wardrobe?u=${encodeURIComponent(name)}`, {credentials: 'omit'}).then(r => r.ok ? r.json() : null).then(d => {
+      const skin = picture64(d?.skin), cape = picture64(d?.cape), text = skin || cape ? [skin, d.slim ? 1 : 0, cape].join('\t') : '';
+      if (text !== (looks.get(name)?.text || '')) lookRev++;
+      looks.set(name, {text, at: Date.now()});
+    }).catch(() => {});
+  }
+  return looks.get(name)?.text || '';
+};
 globalThis.eoAccountsList = () => locked ? '' : list().map(a => [a.id, a.kind, a.name, a.id === activeId() ? '1' : '0'].join('\t')).join('\n');
 globalThis.eoAccountUse = id => { if (locked) return; if (list().some(a => a.id === id)) { setActive(id); useLocal(); } };
 globalThis.eoAccountUseProfile = () => { setActive(''); useLocal(); };
@@ -599,6 +621,68 @@ globalThis.eoRealmsList = now => {
   return list.text;
 };
 
+// ---- Which mods a realm needs ----
+// A guest's game asks the host's game before it joins, over an ordinary connection to the realm whose address says
+// "<code>.mods.eaglerhost.xyz". The host's page answers it here; the world never sees it. The answer is one packet with
+// text in it, like a login refusal, so the hub passes it on as it is.
+const varint = n => { const b = []; do { let x = n & 127; n >>>= 7; if (n) x |= 128; b.push(x); } while (n); return b; };
+const readVarint = (b, at) => { let n = 0, s = 0, x; do { if (at >= b.length || s > 28) return null; x = b[at++]; n |= (x & 127) << s; s += 7; } while (x & 128); return [n >>> 0, at]; };
+const text8 = t => { const b = new TextEncoder().encode(t); return [...varint(b.length), ...b]; };
+const joined8 = parts => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+const packetOf = body => joined8([varint(body.length), body]);
+let hostMods = '';
+globalThis.eoRealmModsSet = json => { hostMods = String(json || '').slice(0, 200000); };
+/** The host's name in a connection's first packet; '' when it isn't one, null while it isn't all here. */
+function firstAddress(bytes) {
+  const l = readVarint(bytes, 0); if (!l) return bytes.length > 4 ? '' : null;
+  if (l[0] > 1100) return ''; if (bytes.length < l[1] + l[0]) return null;
+  let at = l[1]; if (bytes[at++] !== 0) return '';
+  const proto = readVarint(bytes, at); if (!proto) return '';
+  const size = readVarint(bytes, proto[1]); if (!size) return '';
+  return new TextDecoder().decode(bytes.subarray(size[1], size[1] + size[0]));
+}
+const modsAnswer = () => { const t = new TextEncoder().encode(JSON.stringify({eo: 1, mods: hostMods})); return packetOf(joined8([[0], varint(t.length), t])); };
+
+const asked = new Map(); // code -> {text, at}
+/** '' while it runs; '-' when the realm needs none, isn't this version, or can't say; else the host's list. */
+globalThis.eoRealmMods = (code, protocol, version, again) => {
+  const known = asked.get(code);
+  if (known && !again && Date.now() - known.at < 30000) return known.text;
+  const mine = {text: '', at: Date.now()};
+  asked.set(code, mine);
+  const host = `${code}.${DOMAIN}`;
+  const talk = (name, next, extra, read, done) => {
+    let got = new Uint8Array(0), over = false;
+    const end = value => { if (over) return; over = true; clearTimeout(timer); try { s.close(); } catch (_) {} done(value); };
+    const timer = setTimeout(() => end(null), 5000);
+    const s = globalThis.__minecraftDirectTcp.open(host, 25565, (kind, data) => {
+      if (kind === 1) {
+        got = joined8([got, new Uint8Array(data.buffer, data.byteOffset, data.byteLength)]);
+        const l = readVarint(got, 0);
+        if (!l || got.length < l[1] + l[0]) return;
+        const t = readVarint(got, l[1] + 1);
+        try { end(read(JSON.parse(new TextDecoder().decode(got.subarray(t[1], t[1] + t[0]))))); } catch (_) { end(null); }
+      } else if (kind > 1) end(null);
+    });
+    s.send(new Int8Array(joined8([packetOf([0, ...varint(+protocol), ...text8(name), 0x63, 0xdd, next]), ...extra]).buffer));
+  };
+  const finish = value => { mine.text = value || '-'; };
+  talk(host, 1, [packetOf([0])], d => String(d?.version?.name || ''), name => {
+    if (name !== version) return finish('-'); // another version, or no such realm: joining says it
+    talk(`${code}.mods.${DOMAIN}`, 2, [], d => d?.eo === 1 ? String(d.mods || '') : '', finish);
+  });
+  return '';
+};
+// A join to go on with after the page was loaded again with the realm's mods.
+globalThis.eoJoinLater = code => { try { sessionStorage.setItem('eaglercraftonline.join', JSON.stringify({code, at: Date.now()})); } catch (_) {} };
+globalThis.eoJoinNow = () => {
+  try {
+    const j = JSON.parse(sessionStorage.getItem('eaglercraftonline.join') || 'null');
+    sessionStorage.removeItem('eaglercraftonline.join');
+    return j && Date.now() - j.at < 600000 && /^[a-z0-9]{3,8}$/.test(j.code) ? j.code : '';
+  } catch (_) { return ''; }
+};
+
 // ---- Hosting ----
 let host = null; // {ws, code, isPublic, secure, streams: Map(hubStream -> pipeId), timer, error}
 let lastError = '', starting = false;
@@ -666,7 +750,7 @@ async function openRealm(isPublic, secure, protocol, version) {
   let ws;
   try { ws = new WebSocket(HUB); } catch (_) { lastError = "Couldn't reach the Realms server."; engine.chromium_realm_unpublish(); return; }
   ws.binaryType = 'arraybuffer';
-  host = {ws, code: '', isPublic, secure, streams: new Map(), timer: 0, info: 0};
+  host = {ws, code: '', isPublic, secure, streams: new Map(), fresh: new Map(), timer: 0, info: 0};
   const opened = setTimeout(() => { if (host?.ws === ws && !host.code) stop("The Realms server didn't answer. Try again."); }, 10000);
   ws.onopen = () => {
     ws.send(frame(1, 0, json({public: isPublic, proto: protocol, version, mode, max: 8, secure})));
@@ -688,13 +772,23 @@ async function openRealm(isPublic, secure, protocol, version) {
         clearTimeout(opened);
         log('INFO', `realm open: ${host.code}.${DOMAIN} (${isPublic ? 'public' : 'private'})`);
       } else if (type === 2) {
-        const id = engine.chromium_peer_accept();
-        if (!id) { send(frame(4, stream)); continue; }
-        host.streams.set(stream, id);
+        host.fresh.set(stream, new Uint8Array(0)); // a guest, or only a question about the mods
       } else if (type === 3) {
+        let data = body;
+        if (host.fresh.has(stream)) {
+          data = joined8([host.fresh.get(stream), body]);
+          const address = firstAddress(data);
+          if (address === null) { host.fresh.set(stream, data); continue; }
+          host.fresh.delete(stream);
+          if (/^[^.]+\.mods\./i.test(address)) { send(frame(3, stream, modsAnswer())); send(frame(4, stream)); continue; }
+          const id = engine.chromium_peer_accept();
+          if (!id) { send(frame(4, stream)); continue; }
+          host.streams.set(stream, id);
+        }
         const id = host.streams.get(stream);
-        if (id !== undefined && !engine.chromium_peer_push(id, body)) closeStream(stream, true);
+        if (id !== undefined && !engine.chromium_peer_push(id, data)) closeStream(stream, true);
       } else if (type === 4) {
+        host.fresh.delete(stream);
         closeStream(stream, false);
       }
     }

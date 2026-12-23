@@ -94,7 +94,15 @@ public final class RealmsScreen extends EoScreen {
         return clean.matches("[a-z0-9]{3,8}") ? clean + "." + DOMAIN : null;
     }
 
+    /** Asks for the realm's mods first; goes on to {@link #connect} when nothing is missing. */
     static void join(Screen parent, String code) {
+        String address = address(code);
+        if (address != null) {
+            Minecraft.getInstance().gui.setScreen(new RealmModsScreen(parent, address.substring(0, address.indexOf('.'))));
+        }
+    }
+
+    static void connect(Screen parent, String code) {
         String address = address(code);
         if (address != null) {
             ConnectScreen.startConnecting(

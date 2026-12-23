@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -13,6 +14,7 @@ import net.minecraft.network.chat.Component;
 public final class EaglercraftOnline {
 
     private static long lastTick;
+    private static boolean asked;
 
     private EaglercraftOnline() {}
 
@@ -28,6 +30,13 @@ public final class EaglercraftOnline {
         EoAccounts.tick(minecraft);
         WorldRealm.tick(minecraft);
         ChromiumTag.tick(minecraft);
+        if (!asked && minecraft.gui.screen() instanceof TitleScreen title && minecraft.gui.overlay() == null) {
+            asked = true;
+            String realm = EoPage.get().call("eoJoinNow");
+            if (!realm.isEmpty()) {
+                RealmsScreen.join(title, realm);
+            }
+        }
     }
 
     /** The title screen's bottom left. */

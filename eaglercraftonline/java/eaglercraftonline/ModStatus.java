@@ -70,6 +70,23 @@ public final class ModStatus {
         });
     }
 
+    private static boolean asked;
+
+    /** Whether the rules are here; asks the page for them the first time. */
+    static boolean ready() {
+        if (!loaded() && !asked) {
+            asked = true;
+            load(() -> {});
+        }
+        return loaded();
+    }
+
+    /** "" when one exact file of a project may be added, or why not. */
+    static String problem(String project, String version, String sha1) {
+        String[] answer = state(project, "", version, sha1).split("\\|", 2);
+        return answer[0].equals("no") ? answer.length > 1 ? answer[1] : "Doesn't work here" : "";
+    }
+
     /** True once after something about a mod changed. */
     public static boolean changed() {
         int now = revision();

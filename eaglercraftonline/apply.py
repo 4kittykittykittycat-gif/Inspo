@@ -311,7 +311,12 @@ def game():
     edit(ROOT / "port263/java/net/minecraft/client/gui/screens/PauseScreen.java", ("Realms button", 'Component.literal("Open to LAN")', 'Component.literal("Realms")'))
 
 
-    record((twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
+    servers = twin / "screens/multiplayer/ServerSelectionList.java"
+    edit(servers, ("Top servers", re.compile(r"(\n +)(\w+)\.add\(this\.lanHeader\);\n"), r"\1eaglercraftonline.TopServers.add(this, this.screen, \2);\1\2.add(this.lanHeader);" + "\n"))
+    player = JAVA / "net/minecraft/client/multiplayer/PlayerInfo.java"
+    edit(player, ("looks", "   public PlayerSkin getSkin() {\n", "   public PlayerSkin getSkin() {\n      return eaglercraftonline.Looks.of(this.profile, this.eoSkin());\n   }\n\n   private PlayerSkin eoSkin() {\n"))
+
+    record((servers, player, twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
             ROOT / "port263/java/net/minecraft/client/gui/screens/PauseScreen.java"))
 
 
