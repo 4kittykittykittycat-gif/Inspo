@@ -77,7 +77,7 @@
 			var open = uncurryApply.bind(null, NativeXHR.prototype.open);
 			nativeDefineProperty(NativeXHR.prototype, "open", {
 				value: function (method, url) { if (accountServer(url)) { throw refuse(url); } return open(this, arguments); },
-				writable: false, configurable: false
+				writable: true, configurable: true // the single file puts its own over this one; the native one stays out of reach
 			});
 		}
 		if (root.navigator && typeof root.navigator.sendBeacon === "function" && root.Navigator) {

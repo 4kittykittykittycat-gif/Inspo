@@ -103,6 +103,7 @@ def code():
     edit(WEB / "minecraft-web-shell.js",
          ("Discord link", re.compile(r',\n\t*el\("a", \{ class: "tc-btn tc-small", href: "https://discord\.gg/[^\n]*\n[^\n]*\)\n'), "\n"),
          ("Discord hint", "Need help? Copy the report and share it in Discord.", "Need help? Copy the report and send it to maz_35."),
+         ("console credit", 'console.info("minecraft-web by " + T.credit.author + " - " + T.credit.github);', 'console.info("%s by maz_35");' % TITLE),
          ("report title", 'return "Webcraft " + clean(', 'return "%s " + clean(' % TITLE))
 
     # ---- the updater: gone from the page, the staging and the single file
