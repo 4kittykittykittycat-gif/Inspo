@@ -38,7 +38,7 @@ class Server:
     def __init__(self, name, port, online):
         d = f"{W}/{name}"; os.makedirs(d, exist_ok=True); self.log = d + "/out.log"
         open(d + "/eula.txt", "w").write("eula=true\n")
-        open(d + "/server.properties", "w").write(f"server-port={port}\nserver-ip=127.0.0.1\nonline-mode={str(online).lower()}\nlevel-type=minecraft\\:flat\nview-distance=5\nsimulation-distance=4\nmotd=Test {name}\nspawn-protection=0\nenforce-secure-profile=false\npause-when-empty-seconds=0\ngamemode=creative\ndifficulty=peaceful\n")
+        open(d + "/server.properties", "w").write(f"server-port={port}\nserver-ip=127.0.0.1\nonline-mode={str(online).lower()}\nlevel-type=minecraft\\:flat\nview-distance=5\nsimulation-distance=4\nmotd=Test {name}\nspawn-protection=0\nenforce-secure-profile=false\nwhite-list=false\nenforce-whitelist=false\npause-when-empty-seconds=0\ngamemode=creative\ndifficulty=peaceful\n")
         props = [f"-Dminecraft.api.{k}.host=http://127.0.0.1:9901" for k in ("auth", "account", "session", "services", "profiles", "discovery")] + ["-Dminecraft.api.env=custom"] if online else []
         java = os.path.join(os.environ.get("JDK25_HOME", ""), "bin/java") if os.environ.get("JDK25_HOME") else "java"
         env = {k: v for k, v in os.environ.items() if k != "JAVA_TOOL_OPTIONS"}
@@ -100,10 +100,11 @@ click(427, 244, 3); shot("01-servers")
 
 def join(addr, srv, tag):
     at = len(srv.text())
+    if "DisconnectedScreen" in frame(): click(427, 297, 2)
     if not screen("JoinMultiplayerScreen", 5):
         if "TitleScreen" in frame(): click(427, 244, 3)
     click(427, 396, 2); pg.keyboard.press("Control+a"); wait(.2); pg.keyboard.press("Backspace"); typ(addr); shot(tag + "-address"); t = time.time(); key("Enter", 1)
-    ok = srv.wait("joined the game", 60, at, wait); took = time.time() - t
+    ok = srv.wait("joined the game", 40, at, wait); took = time.time() - t
     end = time.time() + 30
     while time.time() < end and "level=true" not in frame(): wait(.4)
     wait(4); shot(tag + "-world"); return ok and "level=true" in frame(), "%.1f s" % took
