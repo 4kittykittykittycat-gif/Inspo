@@ -3,7 +3,7 @@ name: Live Mods build
 # eaglercraftonline/ci/build-cert.pem and only that is pushed, to the locked-<branch> branch.
 on:
   push:
-    branches: [live-mods, live-mods-online]
+    branches: [live-mods, live-mods-online, live-mods-bench]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 permissions: { contents: write }
@@ -28,7 +28,7 @@ jobs:
       - name: Memory and tools
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          mkdir -p ~/logs ~/Tools
+          mkdir -p ~/logs ~/Tools; echo "BENCH_START=$(date +%s)" >> "$GITHUB_ENV"
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           sudo fallocate -l 14G /extra.swap && sudo chmod 600 /extra.swap && sudo mkswap /extra.swap && sudo swapon /extra.swap
           free -g; df -h /
@@ -106,3 +106,7 @@ jobs:
           sha256sum -- * > SHA256SUMS
           git add -A && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Locked build ${{ github.run_id }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" locked-${{ github.ref_name }}
+      - name: Test bench
+        if: success() && github.ref_name == 'live-mods-bench'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: python3 eaglercraftonline/ci/bench.py
