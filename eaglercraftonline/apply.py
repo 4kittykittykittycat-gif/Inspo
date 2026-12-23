@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Puts Eaglercraft Online into a checkout of Webcraft. Every hook is in this file. One that doesn't fit stops it by name.
+
+  python3 eaglercraftonline/apply.py code    before `build.py sources`: Webcraft's own files
+  python3 eaglercraftonline/apply.py game    after `build.py sources`, before `build.py jar`: the reconstructed game files
+
+Pull a newer Webcraft, run it, build. It changes files in place: run it on a build's checkout, and don't commit the result."""
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+WEB = ROOT / "target_teavm_263/wasm-gc"
+JAVA = ROOT / "target_teavm_263/src/main/java"
+CW = JAVA / "net/minecraft/client/web"
+TITLE = "Eaglercraft Live Mods 26.3 V2"
+problems = []
+done = 0
+
+
+def edit(path, *pairs, count=1):
+    """(name, old, new): old, text or a compiled pattern, must be there exactly `count` times (None: at least once)."""
+    global done
+    path = Path(path)
+    if not path.is_file():
+        problems.append("%s: missing file" % path.relative_to(ROOT))
+        return
+    text = path.read_text(encoding="utf-8")
+    for name, old, new in pairs:
+        found = text.count(old) if isinstance(old, str) else len(old.findall(text))
+        if found != count and not (count is None and found):
+            problems.append("%s: %s (found %d times)" % (path.relative_to(ROOT), name, found))
+            continue
+        text = text.replace(old, new) if isinstance(old, str) else old.sub(lambda m: m.expand(new), text)
+        done += 1
+    path.write_text(text, encoding="utf-8")
+
+
+def credits():
+    """Credits.java's text is also the key to file names, settings and the save version: put the real values in."""
+    text = (CW / "Credits.java").read_text(encoding="utf-8")
+    value = lambda n: re.search(r'String %s = "([^"]*)"' % n, text).group(1)
+    key = 0x811C9DC5
+    for c in "%s\n%s\n%s" % (value("AUTHOR"), value("GITHUB"), value("PROJECT")):
+        key = ((key ^ ord(c)) * 0x01000193) & 0xFFFFFFFF
+
+    def open_(m):
+        state, out = key, ""
+        for n in m.group(1).split(","):
+            state = (state * 1103515245 + 12345) & 0xFFFFFFFF
+            out += chr((int(n) ^ (state >> 16)) & 0xFFFF)
+        if not re.fullmatch(r"[A-Za-z0-9_./-]+", out):
+            raise SystemExit("apply.py: Credits.open no longer unlocks as expected: %r" % out)
+        return '"%s"' % out
+
+    def number(m):
+        n = (int(m.group(1)) ^ key) & 0xFFFFFFFF
+        return str(n - (1 << 32) if n >> 31 else n)
+
+    opened = {}
+    for path in sorted(JAVA.rglob("*.java")):
+        text = path.read_text(encoding="utf-8")
+        if path.name == "Credits.java" or "Credits." not in text:
+            continue
+        text = re.sub(r"Credits\.open\(([-\d, ]+)\)", open_, text)
+        text = re.sub(r"Credits\.n\((-?\d+)\)", number, text)
+        path.write_text(text, encoding="utf-8")
+        opened[path.name] = text
+    if "SCHEMA = 1;" not in opened.get("WebSaves.java", ""):
+        problems.append("WebSaves.java: the save version is no longer 1, look before building")
+
+
+def code():
+    if (JAVA / "eaglercraftonline").exists():
+        raise SystemExit("apply.py: already applied here")
+    credits()
+    # ---- our classes
+    shutil.copytree(HERE / "java/eaglercraftonline", JAVA / "eaglercraftonline")
+
+    # ---- names and credits on screen. The game's files keep calling these two classes, so the names stay.
+    (CW / "Credits.java").unlink()
+    (CW / "CreditsScreen.java").write_text((HERE / "java/hooks/CreditsScreen.java").read_text(encoding="utf-8"), encoding="utf-8")
+    (CW / "WebUpdater.java").write_text((HERE / "java/hooks/WebUpdater.java").read_text(encoding="utf-8"), encoding="utf-8")
+    (CW / "WebUpdateScreen.java").unlink()
+    edit(CW / "WebMain.java", ("console credit", "System.out.println(Credits.banner());", 'System.out.println("%s by maz_35");' % TITLE),
+         ("frame hook", "WebUpdater.onFrame(minecraft);", "eaglercraftonline.EaglercraftOnline.frame(minecraft);"))
+    edit(CW / "WebModErrors.java", ("update screen", re.compile(r"\n\t*\|\| screen instanceof WebUpdateScreen"), ""))
+    edit(ROOT / "scripts/mod_engine/engine.txt",
+         ("credits entry", "only net/minecraft/client/web/CreditsScreen <init> authorButton button guard line", "only net/minecraft/client/web/CreditsScreen authorButton guard line"))
+    screen = CW / "WebModErrorsScreen.java"
+    edit(screen,
+         ("Discord address", re.compile(r'\tprivate static final String DISCORD_URL = [^\n]*\n'), ""),
+         ("Discord field", "\tprivate Button discordButton;\n", ""),
+         ("Discord button", re.compile(r"\t\tthis\.discordButton = buttons\.addChild\(\n(?:[^\n]*\n)*?\t\t\t\t\.build\(\)\);\n"), ""),
+         ("Discord resize", re.compile(r"\t\tif \(this\.discordButton != null\) \{\n(?:[^\n]*\n)*?\t\t\}\n"), ""),
+         ("Discord open", re.compile(r"\tprivate void openDiscord\(\) \{\n(?:[^\n]*\n)*?\t\}\n\n"), ""),
+         ("button count", "instanceof ModsScreen ? 3 : 4;", "instanceof ModsScreen ? 2 : 3;"),
+         ("Discord hint", "Need help? Copy the report and share it in Discord.", "Need help? Copy the report and send it to maz_35."))
+    edit(screen, ("unused imports", re.compile(r"import (?:java\.net\.URI|com\.mojang\.blaze3d\.Blaze3D);\n"), ""), count=2)
+    edit(WEB / "minecraft-web-shell.js",
+         ("Discord link", re.compile(r',\n\t*el\("a", \{ class: "tc-btn tc-small", href: "https://discord\.gg/[^\n]*\n[^\n]*\)\n'), "\n"),
+         ("Discord hint", "Need help? Copy the report and share it in Discord.", "Need help? Copy the report and send it to maz_35."),
+         ("report title", 'return "Webcraft " + clean(', 'return "%s " + clean(' % TITLE))
+
+    # ---- the updater: gone from the page, the staging and the single file
+    (WEB / "minecraft-web-updater.js").unlink()
+    page = WEB / "index.html"
+    edit(page,
+         ("title", "<title>webcraft</title>", "<title>%s</title>" % TITLE),
+         ("description", re.compile(r'\t<meta name="description" content="[^"]*" />\n'), ""),
+         ("author", re.compile(r'\t<meta name="author" content="[^"]*" />\n'), ""),
+         ("loading label", 'aria-label="Loading webcraft"', 'aria-label="Loading"'),
+         ("updater start", re.compile(r'\t*loadScriptsOrdered\(\["minecraft-web-updater\.js"\]\)\.then\((?:[^\n]*\n)*?\t*\}\)\.catch\(function \(\) \{\}\);\n'), ""))
+    edit(page, ("update addresses", re.compile(r'\t<meta name="webcraft-(?:update-feed|download-url|offline-url|offline-silent-url)"[^\n]*\n'), ""), count=4)
+    edit(ROOT / "scripts/stage_site.py", ("updater file", ', "minecraft-web-updater.js")', ")"))
+    offline = ROOT / "scripts/make_offline.py"
+    edit(offline,
+         ("updater file", '    ("js_updater", "minecraft-web-updater.js"),\n', ""),
+         ("title", "'<title>webcraft</title>',", "'<title>%s</title>'," % TITLE),
+         ("svg title", "'<title>webcraft</title>\\n'", "'<title>%s</title>\\n'" % TITLE),
+         ("author", re.compile(r"        '<meta name=\"author\" content=\"[^\n]*\n"), ""),
+         ("loading label", 'aria-label="Loading webcraft"', 'aria-label="Loading"'),
+         # a build saved by Webcraft's own updater in this browser must never start in place of ours
+         ("saved updates", 'const pendingKey = "webcraft.ota.pendingBoot";', 'const pendingKey = "eaglercraftonline.none"; return;'),
+         ("update list address", re.compile(r'manifest_url = ota_manifest_url or [^\n]*\n'), 'manifest_url = ""\n'),
+         ("source address", re.compile(r'github_url = app_ver_info[^\n]*\n'), 'github_url = ""\n'))
+    edit(offline, ("update addresses", re.compile(r'    if app_ver_info\.get\("(?:feedUrl|downloadUrl|offlineHtmlUrl|offlineSilentHtmlUrl)"\):\n[^\n]*\n'), ""), count=4)
+    version = json.loads((ROOT / "webcraft-version.json").read_text(encoding="utf-8"))
+    kept = {k: version[k] for k in ("schemaVersion", "version", "minecraftVersion", "releaseDate")}
+    none = "none"
+    kept.update(feedUrl=none, downloadUrl=none, offlineHtmlUrl=none,
+                releases=[{"version": version["version"], "date": version["releases"][0]["date"], "changes": ["Built %s" % TITLE]}])
+    (ROOT / "webcraft-version.json").write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
+
+    # ---- the page: our script, the vault, and only Modrinth for mods
+    net = WEB / "minecraft-web-net.js"
+    net.write_text(net.read_text(encoding="utf-8").rstrip() + "\n\n" + (HERE / "web/eo.js").read_text(encoding="utf-8"), encoding="utf-8")
+    edit(net, ("TCP bridge", "if (globalThis.__minecraftDirectTcp) { return; }", "return; // eaglercraftonline/web/eo.js has it"))
+    edit(WEB / "minecraft-web-auth-vault.js",
+         ("our keys", "\t// 3) Define immutable non-configurable globals on root\n",
+          (HERE / "web/vault-eo.js").read_text(encoding="utf-8") + "\t// 3) Define immutable non-configurable globals on root\n"),
+         ("mods' storage", "var MOD_PROTECTED_STORAGE_RE = /(?:", "var MOD_PROTECTED_STORAGE_RE = /(?:chromium\\.account|eaglercraftonline\\.|wispcraft|"),
+         ("mods' network", '\t\t"sessionserver.mojang.com",\n\t\t"authserver.mojang.com",',
+          '\t\t"eaglercraft.online",\n\t\t"www.eaglercraft.online",\n\t\t"eaglercraftonline.com",\n\t\t"www.eaglercraftonline.com",\n\t\t"chromiumclient.com",\n\t\t"www.chromiumclient.com",\n\t\t"sessionserver.mojang.com",\n\t\t"authserver.mojang.com",'))
+    edit(WEB / "minecraft-web-modrinth.js",
+         ("update sites", re.compile(r"\tvar ALLOWED_OTA_HOSTS = new Set\(\[\n(?:[^\n]*\n)*?\t\]\);\n"), "\tvar ALLOWED_OTA_HOSTS = new Set();\n"),
+         ("user agent", '"chiikabu/minecraft-web/26.3 (modrinth-relay-client)"', '"4kittykittykittycat-gif/live-mods/26.3"'))
+    # why a mod can't run: the same sentences in both scripts, which Webcraft checks against each other
+    for name in ("minecraft-web-modrinth.js", "minecraft-web-jvm-translator.js"):
+        text = (WEB / name).read_text(encoding="utf-8")
+        for old, new in (("in Webcraft's browser renderer", "in the browser"), ("use Webcraft's built-in", "use the built-in"),
+                         ("not present in Webcraft's browser runtime", "not there in a browser"), ("cannot run in Webcraft", "cannot run in a browser"),
+                         ("(Webcraft supports", "(this game supports"), ("(Webcraft runs", "(this game runs")):
+            text = text.replace(old, new)
+        (WEB / name).write_text(text, encoding="utf-8")
+    for path, old, new in ((CW / "ProfileScreen.java", "the next time Webcraft loads", "the next time the game loads"),
+                           (CW / "WebProfilePack.java", "Not a valid Webcraft profile .epk file.", "Not a valid profile .epk file.")):
+        edit(path, ("name", old, new))
+
+    # ---- accounts: off before a mod runs, and joining online-mode servers
+    edit(CW / "mods/WebMods.java",
+         ("JS mod start", re.compile(r"(\tprivate static void runJsMod\([^\n]*\{\n)"), r"\1\t\teaglercraftonline.EoAccounts.modsLoaded();\n"),
+         ("Java mod start", re.compile(r"(\tprivate static void runJavaMod\([^\n]*\{\n)"), r"\1\t\teaglercraftonline.EoAccounts.modsLoaded();\n"))
+    edit(CW / "WebRelayAuth.java",
+         ("join", "\t\tfinal long epoch = authEpoch;\n\t\tif (!WebAccountVault.hasRelayAccount()) {",
+          "\t\tif (eaglercraftonline.EoAccounts.java()) {\n"
+          "\t\t\tawaitEoJoin(eaglercraftonline.EoAccounts.joinStart(serverId, publicKeyDer, challenge), callback);\n"
+          "\t\t\treturn;\n\t\t}\n"
+          "\t\tfinal long epoch = authEpoch;\n\t\tif (!WebAccountVault.hasRelayAccount()) {"),
+         ("join answer", "\tpublic static void join(final String serverId,",
+          "\tprivate static void awaitEoJoin(final String id, final JoinCallback callback) {\n"
+          "\t\torg.teavm.jso.browser.Window.setTimeout(() -> {\n"
+          "\t\t\tString[] answer = eaglercraftonline.EoAccounts.joinState(id);\n"
+          "\t\t\tif (answer.length == 0) {\n\t\t\t\tawaitEoJoin(id, callback);\n"
+          "\t\t\t} else if (answer.length == 4 && answer[0].equals(\"ok\")) {\n"
+          "\t\t\t\tcallback.done(JoinResult.ok(b64d(answer[1]), b64d(answer[2]), b64d(answer[3])));\n"
+          "\t\t\t} else {\n\t\t\t\tcallback.done(JoinResult.fail(answer.length > 1 ? answer[1] : \"Couldn't sign in\"));\n\t\t\t}\n"
+          "\t\t}, 100);\n\t}\n\n\tpublic static void join(final String serverId,"))
+    edit(JAVA / "net/minecraft/client/multiplayer/WebLoginHooks.java",
+         ("signed in", "if (WebRelayAuth.state() != WebRelayAuth.LINKED) {", "if (WebRelayAuth.state() != WebRelayAuth.LINKED && !eaglercraftonline.EoAccounts.java()) {"),
+         ("message", '"Link a Microsoft account to join this server"',
+          'eaglercraftonline.EoAccounts.lockedByMods()\n\t\t\t\t\t? "This server needs a Java account, and accounts are off while mods are loaded"\n\t\t\t\t\t: "This server needs a Java account: Edit Profile, Sign in with Microsoft"'))
+    edit(CW / "ProfileScreen.java", ("Microsoft tab", "button -> this.selectTab(true))", "button -> this.minecraft.gui.setScreen(new eaglercraftonline.AccountsScreen(this)))"))
+
+    # ---- Realms and Regions
+    edit(CW / "RelaysScreen.java",
+         ("title button", "TitleScreen.relaysScreen = RelaysScreen::new;", "TitleScreen.relaysScreen = eaglercraftonline.RealmsScreen::new;"),
+         ("pause menu button", "PauseScreen.openToLanScreen = OpenToLanScreen::new;", "PauseScreen.openToLanScreen = eaglercraftonline.RealmHostScreen::new;"))
+    edit(CW / "WebWorkerLifecycle.java",
+         ("from the worker", "\tpublic static void receive(final byte[] message) {\n", "\tpublic static void receive(final byte[] message) {\n\t\tif (eaglercraftonline.WorldRealm.receive(message)) {\n\t\t\treturn;\n\t\t}\n"),
+         ("to the worker", "\tprivate static void post(final byte[] message) {\n", "\tpublic static void eoPost(final byte[] message) {\n\t\tpost(message);\n\t}\n\n\tprivate static void post(final byte[] message) {\n"))
+    server = CW / "WebWorkerServer.java"
+    edit(server,
+         ("from the page", re.compile(r"(\tpublic static void serve\(final byte\[\] message\) \{\n)"), r"\1\t\tif (eaglercraftonline.RealmServer.receive(message, current)) {\n\t\t\treturn;\n\t\t}\n"),
+         ("to the page", "\tprivate static void reply(final byte[] message) {\n",
+          "\tpublic static void eoReply(final byte[] message) {\n\t\treply(message);\n\t}\n\n"
+          "\t/** Open to a realm's guests: the world no longer pauses, and chunks are sent at a guest's pace. */\n"
+          "\tpublic void eoShare(final boolean on, final int players) {\n\t\tthis.published = on;\n\t\tthis.lanMaxPlayers = players;\n\t\tapplyLanFlags(on);\n\t}\n\n"
+          "\tprivate static void reply(final byte[] message) {\n"),
+         ("tick", "\t\t\tthis.tickLan();\n", "\t\t\tthis.tickLan();\n\t\t\teaglercraftonline.RealmServer.tick(this);\n"),
+         ("stop", "\t\tcloseLan();\n\t\tcurrent = null;\n", "\t\tcloseLan();\n\t\teaglercraftonline.RealmServer.stopped();\n\t\tcurrent = null;\n"))
+    # ---- resources: the tag's font, staged with the game's own
+    assets = ROOT / "target_teavm_263/src/main/resources/assets"
+    shutil.copytree(HERE / "assets", assets, dirs_exist_ok=True)
+
+
+    # ---- Webcraft's self-checks of what was just taken out
+    checks = ROOT / "scripts"
+    mjs = checks / "test_runtime_js_fixes.mjs"
+    text = mjs.read_text(encoding="utf-8")
+    first, last = text.find('test("concurrent forced update checks'), text.find('test("shader warm-up deadline')
+    if 0 < first < last:
+        mjs.write_text(text[:first] + re.sub(r"(?m)^(\t?)test\(", r"\1test.skip(", text[first:last]) + text[last:], encoding="utf-8")
+    else:
+        problems.append("test_runtime_js_fixes.mjs: updater checks")
+    edit(checks / "test_profile_epk_and_version.py",
+         ("version check", re.compile(r"    def test_first_frame_version\(self\):\n(?:[^\n]*\n)*?(?=    def )"), ""),
+         ("name", "Not a valid Webcraft profile .epk file.", "Not a valid profile .epk file."))
+    edit(checks / "test_ota_update.py", ("update page check", re.compile(r"    def test_render_and_release\("), "    def removed_render_and_release("))
+
+
+def game():
+    twin = JAVA / "net/minecraft/client/gui"
+    edit(twin / "screens/TitleScreen.java",
+         ("version line", re.compile(r"graphics\.text\(this\.font, versionString, 2, this\.height - 10, ARGB\.white\(widgetFade\)\);"), ""),
+         ("Realms button", 'Component.literal("Relays', 'Component.literal("Realms'))
+    edit(twin / "screens/multiplayer/JoinMultiplayerScreen.java",
+         ("Realms button", re.compile(r'Component\.literal\("LAN Worlds"\), var1x -> [^\n]*new JoinMultiplayerScreen\([^\n]*, true\)\)'),
+          'Component.literal("Realms"), var1x -> this.minecraft.gui.setScreen(new eaglercraftonline.RealmsScreen(this))'),
+         ("Regions chip", re.compile(r"(\n      if \(this\.lanView\) \{\n         this\.initLanView\(\);\n         return;\n      \}\n)"),
+          r"\1      this.addRenderableWidget(eaglercraftonline.EaglercraftOnline.regionsChip(this));" + "\n"))
+    edit(ROOT / "port263/java/net/minecraft/client/gui/screens/PauseScreen.java", ("Realms button", 'Component.literal("Open to LAN")', 'Component.literal("Realms")'))
+
+
+phase = sys.argv[1] if len(sys.argv) == 2 else ""
+if phase not in ("code", "game"):
+    raise SystemExit(__doc__)
+{"code": code, "game": game}[phase]()
+if problems:
+    raise SystemExit("apply.py: these hooks didn't fit, so nothing should be built:\n  " + "\n  ".join(problems))
+print("Eaglercraft Online: %s, %d hooks in place" % (phase, done))

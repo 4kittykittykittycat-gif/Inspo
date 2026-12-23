@@ -1,0 +1,5 @@
+{
+  "providers": [
+    { "type": "bitmap", "file": "minecraft:font/eo_chromium_logo.png", "ascent": 7, "height": 8, "chars": ["\uE001\uE002\uE003"] }
+  ]
+}

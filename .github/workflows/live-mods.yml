@@ -1,13 +1,13 @@
 name: Live Mods build
 # The finished file contains Minecraft, so it never leaves this job readable: it is encrypted to
-# eaglercraftonline/ci/build-cert.pem and only that is pushed to the locked-build branch.
+# eaglercraftonline/ci/build-cert.pem and only that is pushed, to the locked-<branch> branch.
 on:
   push:
-    branches: [live-mods]
+    branches: [live-mods, live-mods-online]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 permissions: { contents: write }
-concurrency: { group: live-mods-build, cancel-in-progress: true }
+concurrency: { group: 'live-mods-build-${{ github.ref_name }}', cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -56,7 +56,16 @@ jobs:
       - name: Sources, jar, compiler
         run: |
           set -o pipefail
-          for s in sources jar compiler; do python3 build.py $s --minecraft-dir "$MC" 2>&1 | tee ~/logs/$s.log; done
+          python3 eaglercraftonline/apply.py code 2>&1 | tee ~/logs/apply.log
+          python3 build.py sources --minecraft-dir "$MC" 2>&1 | tee ~/logs/sources.log
+          python3 eaglercraftonline/apply.py game 2>&1 | tee -a ~/logs/apply.log
+          for s in jar compiler; do python3 build.py $s --minecraft-dir "$MC" 2>&1 | tee ~/logs/$s.log; done
+      - name: Compile our Java
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain "-Dmaven.repo.local=$PWD/build/teavm/maven" \
+            "-Porg.gradle.java.installations.paths=$JDK17_HOME,$JDK25_HOME" \
+            "-Pgame263.reconstructedJar=$PWD/build/client-26.3-patched.jar" :target_teavm_263:compileJava 2>&1 | tee ~/logs/compile.log
       - name: Link the plain game
         run: set -o pipefail; python3 build.py link --minecraft-dir "$MC" 2>&1 | tee ~/logs/link.log
       - name: Link the mod engine
@@ -82,7 +91,7 @@ jobs:
       - name: Lock and hand over
         if: always()
         run: |
-          mkdir -p ~/logs ~/dist ~/locked && cd ~/locked && git init -q -b locked-build
+          mkdir -p ~/logs ~/dist ~/locked && cd ~/locked && git init -q -b locked-${{ github.ref_name }}
           cp "$GITHUB_WORKSPACE/LICENSE" LICENSE.txt; cp "$GITHUB_WORKSPACE/NOTICE" NOTICE.txt
           lock() { openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER "$GITHUB_WORKSPACE/eaglercraftonline/ci/build-cert.pem"; }
           tar cz -C ~ logs | lock > logs.enc
@@ -90,4 +99,4 @@ jobs:
           echo "run ${{ github.run_id }} ${{ job.status }} ${{ github.sha }}" > STATUS
           sha256sum -- * > SHA256SUMS
           git add -A && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Locked build ${{ github.run_id }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" locked-build
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" locked-${{ github.ref_name }}
