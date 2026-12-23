@@ -15,6 +15,7 @@ public final class EaglercraftOnline {
 
     private static long lastTick;
     private static boolean asked;
+    private static int noButtons;
 
     private EaglercraftOnline() {}
 
@@ -30,6 +31,11 @@ public final class EaglercraftOnline {
         EoAccounts.tick(minecraft);
         WorldRealm.tick(minecraft);
         ChromiumTag.tick(minecraft);
+        // a mod that breaks the main menu would leave nothing to click, on every start
+        noButtons = minecraft.gui.screen() instanceof TitleScreen menu && minecraft.gui.overlay() == null && menu.children().isEmpty() ? noButtons + 1 : 0;
+        if (noButtons == 40) {
+            EoPage.get().call("eoMenuBroken");
+        }
         if (!asked && minecraft.gui.screen() instanceof TitleScreen title && minecraft.gui.overlay() == null) {
             asked = true;
             String realm = EoPage.get().call("eoJoinNow");

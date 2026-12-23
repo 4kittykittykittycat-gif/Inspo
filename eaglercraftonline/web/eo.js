@@ -673,6 +673,21 @@ globalThis.eoRealmMods = (code, protocol, version, again) => {
   });
   return '';
 };
+// The main menu has no buttons: a mod broke it. The page starts again without that mod (or without mods, when it can't tell).
+let menuBroken = false;
+globalThis.eoMenuBroken = () => {
+  const engine = window.EaglerJvmTranslator;
+  if (menuBroken || !locked || !engine?.engineRecoverFromFailure) return '';
+  menuBroken = true;
+  try {
+    const why = window.__minecraftLastModError || window.__minecraftLastModCulprit?.detail || 'The main menu has no buttons';
+    const next = engine.engineRecoverFromFailure(new Error(String(why)), 'Main menu', {persistHeld: true});
+    if (!next?.persisted) return '';
+    window.MinecraftWeb?.allowUnload?.();
+    location.reload();
+  } catch (error) { log('WARN', `restart without the mod: ${error.message}`); }
+  return '';
+};
 // A join to go on with after the page was loaded again with the realm's mods.
 globalThis.eoJoinLater = code => { try { keys.setItem('eaglercraftonline.join', JSON.stringify({code, at: Date.now()})); } catch (_) {} };
 globalThis.eoJoinNow = () => {
