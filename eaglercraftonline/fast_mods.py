@@ -144,8 +144,9 @@ try{
 if(doc.readyState==="loading")await new Promise(function(ok){doc.addEventListener("DOMContentLoaded",ok,{once:true});});
 const el=doc.getElementById("p-mxseed");
 if(!el)return;
-const res=await fetch("data:application/octet-stream;base64,"+el.textContent.trim());
-const raw=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+const text=atob(el.textContent.trim()),packed=new Uint8Array(text.length);
+for(let i=0;i<packed.length;i++)packed[i]=text.charCodeAt(i);
+const raw=new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 const n=new DataView(raw.buffer).getUint32(0),head=JSON.parse(new TextDecoder().decode(raw.subarray(4,4+n)));
 if(head.engine!==pd.join(":"))return;
 let at=4+n;
