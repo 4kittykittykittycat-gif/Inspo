@@ -12,3 +12,8 @@ Webcraft is by chiikabu, under the Apache License 2.0 (`LICENSE`, `NOTICE`). maz
 - Main menu: Singleplayer, Multiplayer, Realms and Mods in full width, Options and Edit Profile below.
 - Adding a mod keeps the work done for the mods before it, and Fabric API comes prepared in the file.
 - No modpacks.
+- The mod list says Works, Not tested or Doesn't work and why, and mods that can't run can't be added in any way.
+- Realms with mods: guests see which mods they need, add them, and join by themselves.
+- A mod that breaks the main menu or the picture is left out at the next start by itself.
+- A world can be open in one tab only.
+- The compiler (TeaVM) treats comparisons with NaN as Java does (`eaglercraftonline/compiler-nan.patch`). This also fixes boats that leave the ground.
