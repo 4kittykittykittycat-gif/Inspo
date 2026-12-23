@@ -124,7 +124,7 @@ def code():
          ("author", re.compile(r"        '<meta name=\"author\" content=\"[^\n]*\n"), ""),
          ("loading label", 'aria-label="Loading webcraft"', 'aria-label="Loading"'),
          # a build saved by Webcraft's own updater in this browser must never start in place of ours
-         ("saved updates", 'const pendingKey = "webcraft.ota.pendingBoot";', 'const pendingKey = "eaglercraftonline.none"; return;'),
+         ("saved updates", "async function loadActive() {\n", "async function loadActive() {\n\t\treturn null;\n"),
          ("update list address", re.compile(r'manifest_url = ota_manifest_url or [^\n]*\n'), 'manifest_url = ""\n'),
          ("source address", re.compile(r'github_url = app_ver_info[^\n]*\n'), 'github_url = ""\n'))
     edit(offline, ("update addresses", re.compile(r'    if app_ver_info\.get\("(?:feedUrl|downloadUrl|offlineHtmlUrl|offlineSilentHtmlUrl)"\):\n[^\n]*\n'), ""), count=4)
