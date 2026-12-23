@@ -28,7 +28,7 @@ def edit(path, *pairs, count=1):
     if not path.is_file():
         problems.append("%s: missing file" % path.relative_to(ROOT))
         return
-    text = path.read_text(encoding="utf-8")
+    text = path.read_bytes().decode("utf-8")
     for name, old, new in pairs:
         found = text.count(old) if isinstance(old, str) else len(old.findall(text))
         if found != count and not (count is None and found):
@@ -36,7 +36,7 @@ def edit(path, *pairs, count=1):
             continue
         text = text.replace(old, new) if isinstance(old, str) else old.sub(lambda m: m.expand(new), text)
         done += 1
-    path.write_text(text, encoding="utf-8")
+    path.write_bytes(text.encode("utf-8"))
 
 
 def credits():
@@ -233,6 +233,34 @@ def game():
          ("Regions chip", re.compile(r"(\n      if \(this\.lanView\) \{\n         this\.initLanView\(\);\n         return;\n      \}\n)"),
           r"\1      this.addRenderableWidget(eaglercraftonline.EaglercraftOnline.regionsChip(this));" + "\n"))
     edit(ROOT / "port263/java/net/minecraft/client/gui/screens/PauseScreen.java", ("Realms button", 'Component.literal("Open to LAN")', 'Component.literal("Realms")'))
+
+
+    record((twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
+            ROOT / "port263/java/net/minecraft/client/gui/screens/PauseScreen.java"))
+
+
+def record(paths):
+    """Writes our changes to the game's files down the way Webcraft keeps its own (patches/), which the mod engine checks."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import source_edits
+    from buildlib import io_utils
+    manifest_path = ROOT / "patches/manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for path in paths:
+        name = path.relative_to(ROOT).as_posix()
+        family, output = next(((f, o) for f, c in manifest["classes"].items() for o in c["outputs"] if o["path"] == name), (None, None))
+        if not output:
+            problems.append("%s: not in patches/manifest.json" % name)
+            continue
+        raw = (ROOT / "build/raw" / (family + ".java")).read_bytes().decode("utf-8")
+        now = path.read_bytes().decode("utf-8")
+        edits = source_edits.make_edits(raw, now)
+        if source_edits.apply_edits(raw, edits) != now:
+            problems.append("%s: could not be written down" % name)
+            continue
+        (ROOT / "patches" / output["edits"]).write_text(json.dumps(edits), encoding="utf-8")
+        output["sha256"] = io_utils.bytes_sha256(now.encode("utf-8"))
+    manifest_path.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
 
 
 phase = sys.argv[1] if len(sys.argv) == 2 else ""

@@ -59,6 +59,7 @@ jobs:
           python3 eaglercraftonline/apply.py code 2>&1 | tee ~/logs/apply.log
           python3 build.py sources --minecraft-dir "$MC" 2>&1 | tee ~/logs/sources.log
           python3 eaglercraftonline/apply.py game 2>&1 | tee -a ~/logs/apply.log
+          python3 scripts/mod_engine/ranges.py . /tmp/ranges.txt
           for s in jar compiler; do python3 build.py $s --minecraft-dir "$MC" 2>&1 | tee ~/logs/$s.log; done
       - name: Compile our Java
         run: |
