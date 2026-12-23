@@ -1,0 +1,1 @@
+package eaglercraftonline; public final class EoAccounts { public static java.util.List<Object> saved() { return null; } public static String playingAs() { return null; } public static String joinStart(String s, byte[] a, byte[] b) { return null; } public static void modsLoaded() {} public static boolean lockedByMods() { return true; } }

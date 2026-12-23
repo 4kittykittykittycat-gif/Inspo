@@ -1,0 +1,1 @@
+package net.minecraft.client; public class User { public String getAccessToken() { return null; } }

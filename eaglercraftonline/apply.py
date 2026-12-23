@@ -247,7 +247,16 @@ def code():
          ("signed in", "if (WebRelayAuth.state() != WebRelayAuth.LINKED) {", "if (WebRelayAuth.state() != WebRelayAuth.LINKED && !eaglercraftonline.EoAccounts.java()) {"),
          ("message", '"Link a Microsoft account to join this server"',
           'eaglercraftonline.EoAccounts.lockedByMods()\n\t\t\t\t\t? "This server needs a Java account, and accounts are off while mods are loaded"\n\t\t\t\t\t: "This server needs a Java account: Edit Profile, Sign in with Microsoft"'))
-    edit(CW / "ProfileScreen.java", ("Microsoft tab", "button -> this.selectTab(true))", "button -> this.minecraft.gui.setScreen(new eaglercraftonline.AccountsScreen(this)))"))
+    edit(CW / "ProfileScreen.java",
+         ("Microsoft tab", "button -> this.selectTab(true))", "button -> this.minecraft.gui.setScreen(new eaglercraftonline.AccountsScreen(this)))"),
+         ("account's name in the box", "\t\tthis.nameEdit.setValue(WebProfile.username());\n\t\tthis.nameEdit.setResponder(",
+          "\t\tthis.nameEdit.setValue(eaglercraftonline.EoAccounts.shownName(WebProfile.username()));\n"
+          "\t\tthis.nameEdit.setEditable(!eaglercraftonline.EoAccounts.active());\n\t\tthis.nameEdit.setResponder("))
+    edit(CW / "ProfileScreen.java",
+         ("name after a rebuild", "this.nameEdit.setValue(name);", "this.nameEdit.setValue(eaglercraftonline.EoAccounts.shownName(name));"),
+         ("own name kept", "WebProfile.save(this.nameEdit.getValue(), ", "WebProfile.save(eaglercraftonline.EoAccounts.keptName(this.nameEdit.getValue()), "), count=2)
+    edit(CW / "WebProfile.java", ("account stays in use", "\tpublic static void applySession(final String name) {\n",
+         "\tpublic static void applySession(final String name) {\n\t\tif (eaglercraftonline.EoAccounts.keepUser()) {\n\t\t\treturn;\n\t\t}\n"))
 
     # ---- Realms and Regions
     edit(CW / "RelaysScreen.java",

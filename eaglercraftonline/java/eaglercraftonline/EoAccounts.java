@@ -28,6 +28,7 @@ public final class EoAccounts {
     private static boolean slim;
     private static boolean dirty;
     private static boolean checked;
+    private static String shown = "";
 
     private EoAccounts() {}
 
@@ -119,6 +120,43 @@ public final class EoAccounts {
         DefaultPlayerSkin.setLocalSkin(account.getProfileId(), WebProfile.skin());
         // applyLinkedSkin finishes on the next frame, under the profile's own id
         minecraft.execute(() -> DefaultPlayerSkin.setLocalSkin(account.getProfileId(), WebProfile.skin()));
+    }
+
+    /** An account is in use, so the profile's own name isn't. */
+    public static boolean active() {
+        refresh();
+        return user != null;
+    }
+
+    /** The name Edit Profile shows: the account's while one is in use. */
+    public static String shownName(String typed) {
+        refresh();
+        User account = user;
+        if (account != null) {
+            shown = account.getName();
+            return shown;
+        }
+        boolean old = typed.equals(shown);
+        shown = "";
+        return old ? WebProfile.username() : typed;
+    }
+
+    /** The name to save for the profile: never the account's. */
+    public static String keptName(String typed) {
+        return active() || typed.equals(shown) ? WebProfile.username() : typed;
+    }
+
+    /** Edit Profile was saved: the account goes on being the player. */
+    public static boolean keepUser() {
+        User account = user;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (account == null || minecraft == null) {
+            return false;
+        }
+        if (minecraft.level == null) {
+            minecraft.setUser(account);
+        }
+        return true;
     }
 
     static List<Saved> saved() {

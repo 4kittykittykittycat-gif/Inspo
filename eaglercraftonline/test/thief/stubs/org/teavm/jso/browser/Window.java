@@ -1,0 +1,1 @@
+package org.teavm.jso.browser; public abstract class Window { public static Window current() { return null; } public abstract Storage getLocalStorage(); }

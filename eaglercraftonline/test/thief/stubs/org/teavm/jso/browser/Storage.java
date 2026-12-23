@@ -1,0 +1,1 @@
+package org.teavm.jso.browser; public abstract class Storage { public static Storage getLocalStorage() { return null; } public abstract String getItem(String k); }

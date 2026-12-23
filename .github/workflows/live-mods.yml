@@ -106,3 +106,19 @@ jobs:
           sha256sum -- * > SHA256SUMS
           git add -A && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Locked build ${{ github.run_id }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" locked-${{ github.ref_name }}
+      # After the hand-over, so a slow test never holds up a build. Results go the same locked way: logs and pictures only.
+      - name: Join a real 26.3 server
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          mkdir -p ~/server-test ~/test-result
+          npm install --no-audit --no-fund --prefix ~/server-test ws >/dev/null
+          python3 -u eaglercraftonline/test/server/test.py ~/dist/*.html 2>&1 | tee ~/test-result/test.log
+      - name: Lock the test results
+        if: always()
+        run: |
+          mkdir -p ~/test-result ~/locked-test && cd ~/locked-test && git init -q -b locked-${{ github.ref_name }}-test
+          tar cz -C ~ test-result | openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER "$GITHUB_WORKSPACE/eaglercraftonline/ci/build-cert.pem" > logs.enc
+          echo "run ${{ github.run_id }} ${{ job.status }} ${{ github.sha }}" > STATUS
+          git add -A && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Locked test results ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" locked-${{ github.ref_name }}-test

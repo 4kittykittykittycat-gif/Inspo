@@ -1,0 +1,1 @@
+package eaglercraftonline; public final class EoPage { public static EoPage get() { return null; } public String call(String n, String... a) { return null; } }

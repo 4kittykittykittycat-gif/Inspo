@@ -1,0 +1,1 @@
+package net.minecraft.client.web; public class WebAccountVault {}
