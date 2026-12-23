@@ -276,6 +276,7 @@ def code():
          ("message", '"Link a Microsoft account to join this server"',
           'eaglercraftonline.EoAccounts.lockedByMods()\n\t\t\t\t\t? "This server needs a Java account, and accounts are off while mods are loaded"\n\t\t\t\t\t: "This server needs a Java account: Edit Profile, Sign in with Microsoft"'))
     edit(CW / "ProfileScreen.java",
+         ("account's skin kept", "\tprivate void saveOfflineEdits() {\n\t\tif (!this.microsoftTab", "\tprivate void saveOfflineEdits() {\n\t\tif (!eaglercraftonline.EoAccounts.active() && !this.microsoftTab"),
          ("Microsoft tab", "button -> this.selectTab(true))", "button -> this.minecraft.gui.setScreen(new eaglercraftonline.AccountsScreen(this)))"),
          ("account's name in the box", "\t\tthis.nameEdit.setValue(WebProfile.username());\n\t\tthis.nameEdit.setResponder(",
           "\t\tthis.nameEdit.setValue(eaglercraftonline.EoAccounts.shownName(WebProfile.username()));\n"

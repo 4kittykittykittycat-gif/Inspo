@@ -17,3 +17,4 @@
 | B-13 | A dark mod's picture was only half dark; the list started on an empty "Works" | Drawing order; no tested mods yet | Whole picture; starts on All until mods are tested | |
 | B-14 | The game froze for good in a boat, after 6 to 14 minutes of play (4 times in 6 long runs) | The old head angle becomes NaN. Java leaves `while (angle >= 180)` then; compiled for the browser the test is turned round and never ends | The angles are checked right before, without a comparison that can meet NaN | |
 | B-15 | After an unban the host read "isn't banned" | Wrong text | "can join again" | |
+| B-16 | Done in Edit Profile threw away the Java account's skin | The profile's own (default) skin was saved over it | Nothing is saved there while an account is in use | |
