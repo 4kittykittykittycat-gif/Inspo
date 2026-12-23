@@ -13,7 +13,10 @@ class Session(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); body = b"{}"; code = 200
-        if u.path.endswith("/hasJoined"):
+        sent = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        print("asked", self.command, self.path[:160], flush=True)
+        if sent.startswith(b"{"): q.update({k: str(v) for k, v in json.loads(sent).items()})
+        if u.path.endswith(("/verify", "/hasJoined")):
             end = time.time() + 8; same = False
             while time.time() < end and not same: same = q.get("serverId") in digests; time.sleep(.05)
             asked.append(same); print("hasJoined", q.get("username"), "SAME KEY" if same else "NO MATCH", flush=True)
@@ -21,7 +24,7 @@ class Session(http.server.BaseHTTPRequestHandler):
             else: code, body = 204, b""
         elif self.command == "GET":
             H = "http://127.0.0.1:9901/session/minecraft/"
-            m = {n: {"uri": H + n, "validUris": [H + n]} for n in ("hasJoined", "hasJoinedServer", "join", "joinServer", "profile", "getProfile", "getPublicKeys", "publicKeys", "blockedServers")}
+            m = {n: {"uri": H + n, "validUris": [H + n]} for n in ("verify", "hasJoined", "join", "getProfileById", "getByName", "getTexture", "getPublicKeys", "getBlocklist", "getAttributes")}
             g = {"endpoints": m, **m}
             body = json.dumps({"environment": "test", "product": "minecraft", "discovery": {k: g for k in ("authentication", "session", "player", "profiles")}}).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
