@@ -6,6 +6,7 @@
 
 Pull a newer Webcraft, run it, build. It changes files in place: run it on a build's checkout, and don't commit the result."""
 import json
+import os
 import re
 import shutil
 import sys
@@ -19,6 +20,10 @@ CW = JAVA / "net/minecraft/client/web"
 TITLE = "Eaglercraft Live Mods 26.3 V2"
 problems = []
 done = 0
+
+
+# Marks of mods that failed on somebody's computer count for one build: the next one may run them.
+BUILD = os.environ.get("GITHUB_SHA", "local")[:10]
 
 
 def edit(path, *pairs, count=1):
@@ -179,6 +184,7 @@ def code():
     # which mods work: shown on every mod, and checked again before a file is stored
     page_mods = WEB / "minecraft-web-modrinth.js"
     status = json.loads((HERE / "mod-status.json").read_text(encoding="utf-8"))
+    status["build"] = BUILD
     rules = (HERE / "web/mods-eo.js").read_text(encoding="utf-8")
     assert rules.count("/*EO_STATUS*/{ mods: {} }") == 1
     rules = rules.replace("/*EO_STATUS*/{ mods: {} }", json.dumps(status, separators=(",", ":")).replace("</", "<\\/"))
@@ -208,6 +214,9 @@ def code():
          ("dropped files", "if (!imported.isEmpty()) installMissingDependencies(imported);", "if (!imported.isEmpty()) {\n\t\t\t\teoImported = imported;\n\t\t\t\tinstallMissingDependencies(imported);\n\t\t\t}"),
          ("dropped file", "\t\t\t\telse installMissingDependencies(List.of(mod));\n", "\t\t\t\telse {\n\t\t\t\t\teoImported = List.of(mod);\n\t\t\t\t\tinstallMissingDependencies(eoImported);\n\t\t\t\t}\n"),
          ("imported list", "\tstatic void installMissingDependencies(List<InstalledMod> targets) {\n", "\tprivate static List<InstalledMod> eoImported = List.of();\n\n\tstatic void installMissingDependencies(List<InstalledMod> targets) {\n"),
+         ("failed at the start", "\t\t\tSystem.out.println(\"[webmods] Java mod translation error (\" + mod.file",
+          "\t\t\tif (mod.runtimeError.startsWith(\"Entrypoint\")) {\n\t\t\t\teaglercraftonline.ModStatus.failed(mod.file);\n\t\t\t}\n"
+          "\t\t\tSystem.out.println(\"[webmods] Java mod translation error (\" + mod.file"),
          ("needed mod refused", "\t\t\t\tstatus = message;\n\t\t\t\ttoast(ok ? \"Mod dependencies\"",
           "\t\t\t\tif (!ok && message.startsWith(\"Needs \") && targets == eoImported) {\n"
           "\t\t\t\t\tfor (InstalledMod mod : new ArrayList<>(targets)) {\n"
@@ -230,7 +239,7 @@ def code():
     # a mod that stopped the game is marked on this computer
     edit(translator, ("crashed mod", "failedMods[culprit.filename]={id:culprit.id,mod:culprit.name,version:culprit.version,stage:stageStr,detail};}",
                       "failedMods[culprit.filename]={id:culprit.id,mod:culprit.name,version:culprit.version,stage:stageStr,detail};\n"
-                      'try{const k="eaglercraftonline.mods",v=JSON.parse(g.localStorage.getItem(k)||"null")||{files:{}};v.files[culprit.filename]={why:"It stopped the game on this computer",id:"",build:""};g.localStorage.setItem(k,JSON.stringify(v));}catch(_eM){}}'))
+                      'try{const k="eaglercraftonline.mods",v=JSON.parse(g.localStorage.getItem(k)||"null")||{files:{}};v.files[culprit.filename]={why:"It stopped the game on this computer",id:"",build:%s};g.localStorage.setItem(k,JSON.stringify(v));}catch(_eM){}}' % json.dumps(BUILD)))
     if not any(f["result"] == "works" for m in status["mods"].values() for f in m["files"]):
         edit(CW / "mods/ModsScreen.java", ("first list", "BrowseFilter filterMode = BrowseFilter.COMPAT;", "BrowseFilter filterMode = BrowseFilter.ALL;"))
     refuse = '"Modpacks can\'t be added here. Add their mods one by one."'

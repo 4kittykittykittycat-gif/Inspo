@@ -148,6 +148,19 @@ public final class ModStatus {
         return refuse(name, Int8Array.copyFromJavaArray(bytes));
     }
 
+    /** A mod that couldn't start: the list says so from now on. */
+    public static void failed(String file) {
+        if (ready()) {
+            remember(file);
+        } else {
+            load(() -> remember(file));
+        }
+    }
+
+    @JSBody(params = "file", script = "var m = window.MinecraftWebModrinth;"
+            + " if (m && m.eoRemember) { m.eoRemember(file, 'It could not start on this computer', ''); }")
+    private static native void remember(String file);
+
     @JSFunctor
     private interface Done extends JSObject {
         void run();

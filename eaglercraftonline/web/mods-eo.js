@@ -14,7 +14,10 @@
 	function eoSaved() {
 		var v = null;
 		try { v = JSON.parse(localStorage.getItem(EO_KEY) || "null"); } catch (e) { v = null; }
-		return v && typeof v === "object" && v.files && typeof v.files === "object" ? v : { files: {} };
+		if (!v || typeof v !== "object" || !v.files || typeof v.files !== "object") { return { files: {} }; }
+		// a newer build may run what an older one couldn't
+		for (var k in v.files) { if (EO_STATUS.build && v.files[k] && v.files[k].build && v.files[k].build !== EO_STATUS.build) { delete v.files[k]; } }
+		return v;
 	}
 	/** Remembers why one file can't be used on this computer. */
 	function eoRemember(key, why, id) {
