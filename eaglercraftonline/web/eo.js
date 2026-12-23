@@ -674,11 +674,11 @@ globalThis.eoRealmMods = (code, protocol, version, again) => {
   return '';
 };
 // A join to go on with after the page was loaded again with the realm's mods.
-globalThis.eoJoinLater = code => { try { sessionStorage.setItem('eaglercraftonline.join', JSON.stringify({code, at: Date.now()})); } catch (_) {} };
+globalThis.eoJoinLater = code => { try { keys.setItem('eaglercraftonline.join', JSON.stringify({code, at: Date.now()})); } catch (_) {} };
 globalThis.eoJoinNow = () => {
   try {
-    const j = JSON.parse(sessionStorage.getItem('eaglercraftonline.join') || 'null');
-    sessionStorage.removeItem('eaglercraftonline.join');
+    const j = JSON.parse(keys.getItem('eaglercraftonline.join') || 'null');
+    keys.removeItem('eaglercraftonline.join');
     return j && Date.now() - j.at < 600000 && /^[a-z0-9]{3,8}$/.test(j.code) ? j.code : '';
   } catch (_) { return ''; }
 };

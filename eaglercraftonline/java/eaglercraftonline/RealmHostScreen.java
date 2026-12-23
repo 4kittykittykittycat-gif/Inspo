@@ -69,7 +69,7 @@ public final class RealmHostScreen extends EoScreen {
         centered(graphics, "Realms", 20, WHITE);
         Realm realm = Realm.now();
         if (!realm.hosting()) {
-            centered(graphics, "Let friends on any version join this world", cy() - 70, WHITE);
+            centered(graphics, "Let friends join this world", cy() - 70, WHITE);
             centered(
                     graphics,
                     fits(
@@ -116,7 +116,9 @@ public final class RealmHostScreen extends EoScreen {
         centered(
                 graphics,
                 fits(
-                        "§7Players: §f" + realm.players() + "§7   Any version can join, Java too: §f" + address,
+                        "§7Players: §f" + realm.players() + (RealmModsScreen.needed > 0
+                                ? "§7   They need your " + RealmModsScreen.needed + (RealmModsScreen.needed == 1 ? " mod" : " mods") + " §f"
+                                : "§7   Any version can join, Java too: §f") + address,
                         () -> "§7Players: §f" + realm.players() + "§7   §f" + address),
                 cy() + 4,
                 WHITE);

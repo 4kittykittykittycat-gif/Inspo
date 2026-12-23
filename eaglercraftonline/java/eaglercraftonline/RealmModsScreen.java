@@ -21,6 +21,9 @@ final class RealmModsScreen extends EoScreen {
     private static final int TOP = 62;
     private static final int ROW = 14;
 
+    /** How many of the host's mods a guest has to have. */
+    static int needed;
+
     private final String code;
     private final List<Missing> missing = new ArrayList<>();
     private boolean blocked;
@@ -37,6 +40,10 @@ final class RealmModsScreen extends EoScreen {
     /** The host's list, for guests who ask. */
     static void offer() {
         LanGate.LanModManifest mods = WebWorkerLifecycle.buildCurrentLanManifest();
+        needed = 0;
+        for (LanGate.LanModItem mod : mods.mods) {
+            needed += mods.modded && mod.clientRequired && !mod.serverOnly ? 1 : 0;
+        }
         EoPage.get().call("eoRealmModsSet", mods.modded ? mods.canonicalJson : "");
     }
 
