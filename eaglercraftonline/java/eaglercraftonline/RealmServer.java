@@ -206,7 +206,10 @@ public final class RealmServer {
                 tellHost("Banned " + name + ". They can't join this world's realm anymore.", ChatFormatting.YELLOW);
             }
             case "unban" ->
-                tellHost(guard.unban(name) ? "Unbanned " + name + "." : name + " isn't banned.", ChatFormatting.GREEN);
+                {
+                guard.unban(name);
+                tellHost(name + " can join again.", ChatFormatting.GREEN);
+            }
             case "reset" -> {
                 if (!guard.reset(name)) {
                     tellHost(name + " doesn't have a login on this world.", ChatFormatting.GRAY);

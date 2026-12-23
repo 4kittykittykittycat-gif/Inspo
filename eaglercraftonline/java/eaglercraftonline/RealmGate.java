@@ -255,7 +255,7 @@ final class RealmGate extends ChannelDuplexHandler {
                 } else if (++tries >= RealmGuard.MAX_TRIES) {
                     kick("Wrong password too many times.");
                 } else {
-                    say("Wrong password. " + (RealmGuard.MAX_TRIES - tries) + " tries left.", ChatFormatting.RED);
+                    say("Wrong password. " + (RealmGuard.MAX_TRIES - tries) + (RealmGuard.MAX_TRIES - tries == 1 ? " try left." : " tries left."), ChatFormatting.RED);
                 }
             }
         }
