@@ -373,7 +373,20 @@ def game():
                 "   public static java.util.function.BiFunction<String, Component, Component> eoTag = (name, shown) -> shown;\n\n"
                 "   private Component eoDisplayName() {\n"))
 
-    record((chat, tab, body, servers, player, twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
+    # a broken old angle (seen while riding a boat) made "turn by 360 until it fits" go on forever: the game froze
+    living = ROOT / "port263/java/net/minecraft/world/entity/LivingEntity.java"
+    edit(living, ("endless turn", re.compile(r"( +)while \(this\.getYRot\(\) - this\.yRotO < -180\.0F\) \{\n"), r"\1this.eoAngles();\n\1while (this.getYRot() - this.yRotO < -180.0F) {\n"),
+         ("angles", "   public interface WebServerDamageHook {\n",
+          "   private void eoAngles() {\n"
+          "      if (!(Math.abs(this.getYRot() - this.yRotO) <= 1080.0F)) {\n         this.yRotO = this.getYRot();\n      }\n"
+          "      if (!Float.isFinite(this.yBodyRot)) {\n         this.yBodyRot = this.getYRot();\n      }\n"
+          "      if (!(Math.abs(this.yBodyRot - this.yBodyRotO) <= 1080.0F)) {\n         this.yBodyRotO = this.yBodyRot;\n      }\n"
+          "      if (!(Math.abs(this.getXRot() - this.xRotO) <= 1080.0F)) {\n         this.xRotO = this.getXRot();\n      }\n"
+          "      if (!Float.isFinite(this.yHeadRot)) {\n         this.yHeadRot = this.getYRot();\n      }\n"
+          "      if (!(Math.abs(this.yHeadRot - this.yHeadRotO) <= 1080.0F)) {\n         this.yHeadRotO = this.yHeadRot;\n      }\n   }\n\n"
+          "   public interface WebServerDamageHook {\n"))
+
+    record((living, chat, tab, body, servers, player, twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
             ROOT / "port263/java/net/minecraft/client/gui/screens/PauseScreen.java"))
 
 

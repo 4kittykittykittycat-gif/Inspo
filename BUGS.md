@@ -15,3 +15,5 @@
 | B-11 | The same world could be open in two tabs, which can ruin it | No lock | One world, one tab, and a changed world is read again first | |
 | B-12 | "Any version can join" on a realm with mods | Fixed text | Says how many mods guests need | |
 | B-13 | A dark mod's picture was only half dark; the list started on an empty "Works" | Drawing order; no tested mods yet | Whole picture; starts on All until mods are tested | |
+| B-14 | The game froze for good in a boat, after 6 to 14 minutes of play (4 times in 6 long runs) | `LivingEntity.tick` turns an old angle by 360 degrees until it fits; with a broken old pitch that never ends | The angles are checked right before | |
+| B-15 | After an unban the host read "isn't banned" | Wrong text | "can join again" | |
