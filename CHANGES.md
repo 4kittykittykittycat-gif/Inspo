@@ -8,3 +8,7 @@ Webcraft is by chiikabu, under the Apache License 2.0 (`LICENSE`, `NOTICE`). maz
 - Removed the Discord links.
 - Changed the names shown to players. The credits in `Credits.java`, which other values were computed from, are replaced by those values.
 - The account vault also protects our own account keys and server. Accounts are off while mods are loaded.
+
+- Main menu: Singleplayer, Multiplayer, Realms and Mods in full width, Options and Edit Profile below.
+- Adding a mod keeps the work done for the mods before it, and Fabric API comes prepared in the file.
+- No modpacks.

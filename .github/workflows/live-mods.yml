@@ -89,6 +89,11 @@ jobs:
           python3 scripts/make_offline.py --web site --minecraft-dir "$MC" --formats html --variants sound --profile extreme \
             --no-relays --out-dir ~/dist 2>&1 | tee ~/logs/pack.log
           ls -la ~/dist
+      - name: Prepare Fabric API in the file
+        run: |
+          set -o pipefail
+          python3 -m pip install -q playwright
+          python3 eaglercraftonline/seed.py ~/dist/*.html 2>&1 | tee ~/logs/seed.log
       - name: Lock and hand over
         if: always()
         run: |

@@ -161,6 +161,27 @@ def code():
                            (CW / "WebProfilePack.java", "Not a valid Webcraft profile .epk file.", "Not a valid profile .epk file.")):
         edit(path, ("name", old, new))
 
+    # ---- adding a mod: quick, and without modpacks
+    translator = WEB / "minecraft-web-jvm-translator.js"
+    sys.path.insert(0, str(HERE))
+    import fast_mods
+    translator.write_text(fast_mods.patch(translator.read_text(encoding="utf-8")), encoding="utf-8")
+    edit(offline, ("loading words", '\t\t\tvar engineMods = null, startingMods = engineWanted && !engineOff;\n',
+                   '\t\t\tvar engineMods = null, startingMods = engineWanted && !engineOff;\n\t\t\tif (startingMods) { stage("Loading mods", 50); }\n'))
+    edit(CW / "mods/ModsScreen.java",
+         ("Modpacks tab", ".addTabs(this.installedTabDef, this.modrinthTabDef, this.modpacksTabDef)", ".addTabs(this.installedTabDef, this.modrinthTabDef)"),
+         ("Modpacks hint", "or switch to Browse Mods / Modpacks above", "or switch to Browse Mods above"))
+    edit(CW / "mods/ModsScreen.java", ("file hint", "Drop a .jar, .mrpack, .js, or .mcmod.zip here", "Drop a mod's .jar here"), count=2)
+    refuse = '"Modpacks can\'t be added here. Add their mods one by one."'
+    edit(CW / "mods/ModrinthClient.java",
+         ("quick install", "\t\t\t\tquickInstallModpackInternal(project, onProgress, guarded);\n", "\t\t\t\tguarded.accept(false, %s);\n" % refuse),
+         ("version install", "\t\t\t\tinstallModpackFromUrlInternal(projectId, projectSlug, projectTitle, version.id,\n\t\t\t\t\tversion.fileUrl, version.filename, version.sha1, version.sha512, onProgress, guarded);\n",
+          "\t\t\t\tguarded.accept(false, %s);\n" % refuse))
+    edit(CW / "mods/WebMods.java",
+         ("file picker", "input.accept = '.js,.mjs,.jar,.zip,.mrpack,", "input.accept = '.js,.mjs,.jar,.zip,"),
+         ("dropped modpack", re.compile(r'(return "Expected a mod JAR";\n)\t\t\tfinal String packLabel = (?:[^\n]*\n)*?\t\t\treturn null;\n'),
+          "\\1\t\t\tstatus = %s;\n\t\t\ttoast(\"Not added\", status);\n\t\t\tnotifyChanged();\n\t\t\treturn null;\n" % refuse))
+
     # ---- accounts: off before a mod runs, and joining online-mode servers
     edit(CW / "mods/WebMods.java",
          ("JS mod start", re.compile(r"(\tprivate static void runJsMod\([^\n]*\{\n)"), r"\1\t\teaglercraftonline.EoAccounts.modsLoaded();\n"),
@@ -210,6 +231,17 @@ def code():
 
     # ---- Webcraft's self-checks of what was just taken out
     checks = ROOT / "scripts"
+    engine = checks / "mod_engine"
+    edit(engine / "mod_ui_compat.test.mjs",
+         ("saved classes", 'key: "full", incKey: "partial", hit, incHit,', 'key: "full", lastKey: "last", hit, snaps: [incHit].filter(Boolean),'),
+         # its two boots claim different configs under one jar hash, which a real jar can't
+         ("one hash, two jars", "[boot(name, false, old), boot(name, false, null, plain.partial)]", "[boot(name, false, old)]"),
+         ("plugins", 'assert.equal(cold.full, undefined, "', 'assert.equal(cold.full.pluginFree, false, "'))
+    edit(engine / "mod_ui_compat.test.mjs", ("saved list", ".partial.byKey.length", ".full.sigs.length"), (("saved entry", re.compile(r"\b(plain|cold|first)\.partial\b"), r"\1.full")), count=None)
+    edit(engine / "mixin_md_and_unsafe.test.mjs",
+         ("key", '/const key="v15:"', '/const key="v18:"'), ("last key", '/const incKey="v16:"', '/const lastKey="v19:"'))
+    edit(engine / "worker_boot.test.mjs", ("last key", "'const incKey=\"v16:\"", "'const lastKey=\"v19:\""))
+    edit(engine / "worker_boot.test.mjs", ("keys", '["v15:client:", "v16:client:", "v15:server:", "v16:server:"]', '["v18:client:", "v19:client:", "v18:server:", "v19:server:"]'), count=2)
     mjs = checks / "test_runtime_js_fixes.mjs"
     text = mjs.read_text(encoding="utf-8")
     first, last = text.find('test("concurrent forced update checks'), text.find('test("shader warm-up deadline')
@@ -227,7 +259,8 @@ def game():
     twin = JAVA / "net/minecraft/client/gui"
     edit(twin / "screens/TitleScreen.java",
          ("version line", re.compile(r"graphics\.text\(this\.font, versionString, 2, this\.height - 10, ARGB\.white\(widgetFade\)\);"), ""),
-         ("Realms button", 'Component.literal("Relays', 'Component.literal("Realms'))
+         ("Realms button", 'Component.literal("Relays', 'Component.literal("Realms'),
+         ("button layout", "      net.minecraft.client.web.WebUpdater.triggerCheckOnce();\n", "      eaglercraftonline.TitleLayout.apply(this);\n      net.minecraft.client.web.WebUpdater.triggerCheckOnce();\n"))
     edit(twin / "screens/multiplayer/JoinMultiplayerScreen.java",
          ("Realms button", re.compile(r'Component\.literal\("LAN Worlds"\), var1x -> [^\n]*new JoinMultiplayerScreen\([^\n]*, true\)\)'),
           'Component.literal("Realms"), var1x -> this.minecraft.gui.setScreen(new eaglercraftonline.RealmsScreen(this))'),
