@@ -214,7 +214,15 @@ globalThis.eoLookRev = () => `${rev}.${lookRev}`;
 // "skin<TAB>slim<TAB>cape" (base64), or '' for nothing. An empty name is this player: only the cape, the skin is set already.
 globalThis.eoLook = name => {
   if (locked) return '';
-  if (!name) return current?.cape ? `\t\t${btoa(String.fromCharCode(...current.cape))}` : '';
+  if (!name) {
+    if (current?.cape) return `\t\t${btoa(String.fromCharCode(...current.cape))}`;
+    // outside the launcher: the Wardrobe of the Eaglercraft Online account signed in on this site
+    let own = '';
+    try { own = String(JSON.parse(keys.getItem('chromium.account.v1') || 'null')?.user?.username || '').toLowerCase(); } catch (_) {}
+    if (!own) return '';
+    const cape = globalThis.eoLook(own).split('\t')[2];
+    return cape ? `\t\t${cape}` : '';
+  }
   if (!/^[a-z0-9_]{1,16}$/.test(name)) return '';
   const known = looks.get(name);
   if (!known || Date.now() - known.at > 600000) {

@@ -344,7 +344,23 @@ def game():
     player = JAVA / "net/minecraft/client/multiplayer/PlayerInfo.java"
     edit(player, ("looks", "   public PlayerSkin getSkin() {\n", "   public PlayerSkin getSkin() {\n      return eaglercraftonline.Looks.of(this.profile, this.eoSkin());\n   }\n\n   private PlayerSkin eoSkin() {\n"))
 
-    record((servers, player, twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
+    # the tag: before a name in chat, in the tab list and over a head
+    chat = ROOT / "port263/java/net/minecraft/client/gui/components/ChatComponent.java"
+    # (these two are compiled before our own code, which puts itself in the hook: EaglercraftOnline.frame)
+    edit(chat, ("tag in chat", "\n      if (webChatLineHook != null) {\n", "\n      contents = eoTag.apply(contents);\n      if (webChatLineHook != null) {\n"),
+         ("chat hook", "UnaryOperator<Component> webChatLineHook;\n", "UnaryOperator<Component> webChatLineHook;\n   public static java.util.function.UnaryOperator<Component> eoTag = line -> line;\n"))
+    tab = twin / "components/PlayerTabOverlay.java"
+    edit(tab, ("tag in the tab list", re.compile(r"   public Component getNameForDisplay\((?:final )?PlayerInfo (\w+)\) \{\n"),
+               r"   public Component getNameForDisplay(final PlayerInfo \1) {\n      return eaglercraftonline.ChromiumTag.before(\1.getProfile().name(), this.eoNameForDisplay(\1));\n   }\n\n"
+               r"   private Component eoNameForDisplay(final PlayerInfo \1) {\n"))
+    body = next(ROOT / o["path"] for o in json.loads((ROOT / "patches/manifest.json").read_text(encoding="utf-8"))["classes"]["net/minecraft/world/entity/player/Player"]["outputs"])
+    edit(body, ("tag over the head", "   public Component getDisplayName() {\n",
+                "   public Component getDisplayName() {\n      Component eoName = this.eoDisplayName();\n"
+                "      return this.level().isClientSide() ? eoTag.apply(this.getGameProfile().name(), eoName) : eoName;\n   }\n\n"
+                "   public static java.util.function.BiFunction<String, Component, Component> eoTag = (name, shown) -> shown;\n\n"
+                "   private Component eoDisplayName() {\n"))
+
+    record((chat, tab, body, servers, player, twin / "screens/TitleScreen.java", twin / "screens/multiplayer/JoinMultiplayerScreen.java",
             ROOT / "port263/java/net/minecraft/client/gui/screens/PauseScreen.java"))
 
 

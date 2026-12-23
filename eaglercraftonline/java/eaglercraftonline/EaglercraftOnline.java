@@ -4,17 +4,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 
 /** What the hooks in Webcraft's own code call (see apply.py). */
 public final class EaglercraftOnline {
 
     private static long lastTick;
     private static boolean asked;
+    private static boolean hooked;
     private static int noButtons;
 
     private EaglercraftOnline() {}
@@ -30,6 +33,11 @@ public final class EaglercraftOnline {
         lastTick = now;
         EoAccounts.tick(minecraft);
         WorldRealm.tick(minecraft);
+        if (!hooked) {
+            hooked = true;
+            ChatComponent.eoTag = ChromiumTag::chat;
+            Player.eoTag = ChromiumTag::before;
+        }
         ChromiumTag.tick(minecraft);
         // a mod that breaks the main menu would leave nothing to click, on every start
         noButtons = minecraft.gui.screen() instanceof TitleScreen menu && minecraft.gui.overlay() == null && menu.children().isEmpty() ? noButtons + 1 : 0;
