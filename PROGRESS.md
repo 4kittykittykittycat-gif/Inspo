@@ -18,4 +18,4 @@ a real Java account, realms with mods.
 Not moved yet: Top servers in the Multiplayer list, Wardrobe (capes, other players' looks), needed mods shown before joining a realm.
 For the main chat: the hub's details have no place for a realm's mod list. Joining needs one to show the mods first.
 
-Checks: `python3 eaglercraftonline/test/...`: `page.test.mjs` (real Chrome, fake accounts) and `SplitterTest.java`.
+Checks: `eaglercraftonline/test/page.test.mjs` (Node, real Chrome, fake accounts) and `SplitterTest.java`.
