@@ -57,4 +57,23 @@ index = json.loads(get(ix["url"], root / "assets/indexes" / (ix["id"] + ".json")
 with ThreadPoolExecutor(24) as pool:
     list(pool.map(library, meta["libraries"]))
     list(pool.map(asset, sorted({o["hash"] for o in index["objects"].values()})))
+# The port's own list can name a library that Mojang's version file leaves out: take it from the
+# same library server or Maven Central, checked against the published checksum.
+for rel in json.loads(Path("patches/manifest.json").read_text())["libraries"]:
+    if (root / "libraries" / rel).is_file():
+        continue
+    print("not in the version file:", rel, flush=True)
+    for base in ("https://libraries.minecraft.net/", "https://repo1.maven.org/maven2/"):
+        try:
+            with urllib.request.urlopen(base + rel + ".sha1", timeout=60) as r:
+                digest = r.read().decode().split()[0]
+        except OSError:
+            continue
+        data = get(base + rel, root / "libraries" / rel, digest)
+        if "natives" not in rel:
+            (game_libs / Path(rel).name).write_bytes(data)
+        break
+    else:
+        raise SystemExit("no source for " + rel)
+
 print("Minecraft %s: %d libraries, %d assets" % (VERSION, len(list(game_libs.glob("*.jar"))), len(index["objects"])))
