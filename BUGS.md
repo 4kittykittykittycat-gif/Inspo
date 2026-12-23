@@ -5,3 +5,13 @@
 | B-1 | Our first build stayed on the loading screen | Skipping saved updates also ended the start script | Only that one function returns early | Build 2 |
 | B-2 | "Cannot assign to read only property 'open'" at start | The vault froze XMLHttpRequest.open, which the single file replaces | Not frozen; the native one stays out of reach | Build 2 |
 | B-3 | "Done" covers "Players & Bans" in some window sizes | Its place didn't count the third row | Placed under the last row | Build 2 |
+| B-4 | Edit Profile showed the profile's name while a Java account was in use, and Done switched back to it, so joining online-mode servers would fail | The profile screen put its own name back | The account's name is shown and stays in use | |
+| B-5 | Mods that failed couldn't be remembered, and the console filled up with vault messages | Our own vault kept `eaglercraftonline.mods` from the mod list | Only that key is readable for the page; mods still can't | |
+| B-6 | A dropped mod file stayed although the mod it needs can't run | Only a message was shown | The file is taken out again and the message says why | |
+| B-7 | After adding a realm's mods the join didn't go on by itself | The note for it was kept from our own page too | Kept with our own keys | |
+| B-8 | A mod that breaks the main menu left it without buttons, on every start | Nothing noticed | The game starts again without that mod and marks it | |
+| B-9 | A mod that breaks drawing left a black picture, on every start | The frame loop stopped | The same restart | |
+| B-10 | The tag's logo never showed in chat, in the tab list or over a head | The code was there, nothing called it | Hooks in chat, tab list and name | |
+| B-11 | The same world could be open in two tabs, which can ruin it | No lock | One world, one tab, and a changed world is read again first | |
+| B-12 | "Any version can join" on a realm with mods | Fixed text | Says how many mods guests need | |
+| B-13 | A dark mod's picture was only half dark; the list started on an empty "Works" | Drawing order; no tested mods yet | Whole picture; starts on All until mods are tested | |
