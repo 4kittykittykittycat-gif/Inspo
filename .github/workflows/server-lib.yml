@@ -1,0 +1,24 @@
+name: What the 26.3 server's login asks for
+# Reads the names in the login library of Mojang's server, for the pretend session service in eaglercraftonline/test/server.
+on:
+  push:
+    branches: [live-mods-online]
+    paths: ['.github/workflows/server-lib.yml']
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request as u, hashlib
+          g = lambda x: u.urlopen(x).read()
+          v = json.loads(g(next(x["url"] for x in json.loads(g("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))["versions"] if x["id"] == "26.3")))
+          s = v["downloads"]["server"]; d = g(s["url"]); assert hashlib.sha1(d).hexdigest() == s["sha1"]; open("server.jar", "wb").write(d)
+          P
+          unzip -q -o server.jar 'META-INF/libraries/com/mojang/authlib/*' -d lib; j=$(find lib -name 'authlib*.jar')
+          c=$(unzip -l "$j" | awk '{print $4}' | grep -iE '(session|discover|service|environment|HasJoined).*class$' | sed 's/\.class$//; s#/#.#g' | tr '\n' ' ')
+          javap -p -c -constants -cp "$j" $c 2>/dev/null | grep -E '// String |^(public|class|final|abstract)|SerializedName|final java.lang.String .*=|static final com' | sort -u | cut -c1-200 | head -260
