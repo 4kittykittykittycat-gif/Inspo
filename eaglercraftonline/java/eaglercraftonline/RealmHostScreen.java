@@ -46,7 +46,7 @@ public final class RealmHostScreen extends EoScreen {
             button(left, cy() + 14, 98, "Private", () -> start(false));
             button(left + 102, cy() + 14, 98, "Public", () -> start(true));
         }
-        button(left, Math.min(height / 4 + 144, height - 26), 200, CommonComponents.GUI_DONE, this::onClose);
+        button(left, Math.min(Math.max(height / 4 + 144, cy() + (hosting ? 72 : 38)), height - 26), 200, CommonComponents.GUI_DONE, this::onClose);
     }
 
     private static void start(boolean open) {
